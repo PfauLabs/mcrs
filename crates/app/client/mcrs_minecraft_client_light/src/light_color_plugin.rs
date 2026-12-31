@@ -8,19 +8,11 @@ use mcrs_minecraft_assets::asset::{CorpusReadError, load_json_corpus};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_item::Items;
 use mcrs_minecraft_light_color::colors::{CORPUS_DIRECTORY, LightColors, LightType};
-use mcrs_minecraft_light_color::item::{self, ItemLights};
 use mcrs_minecraft_registries::CurrentRegistries;
-
-#[derive(Resource, Clone, Debug)]
-pub struct HeldItemLights(pub ItemLights);
 
 #[derive(Resource)]
 struct PendingLightColors(Task<Option<(LightColors, usize)>>);
-
-#[derive(Resource)]
-struct PendingItemLights(Task<Option<ItemLights>>);
 
 pub struct LightColorPlugin;
 
@@ -29,10 +21,8 @@ impl Plugin for LightColorPlugin {
         app.add_systems(
             PreUpdate,
             (
-                (start_light_colors, start_item_lights)
-                    .run_if(resource_exists_and_changed::<CurrentRegistries>),
+                start_light_colors.run_if(resource_exists_and_changed::<CurrentRegistries>),
                 poll_light_colors.run_if(resource_exists::<PendingLightColors>),
-                poll_item_lights.run_if(resource_exists::<PendingItemLights>),
             )
                 .chain(),
         );
@@ -101,39 +91,6 @@ fn poll_light_colors(mut commands: Commands, mut pending: ResMut<PendingLightCol
                 "loaded light colours"
             );
             commands.insert_resource(colors);
-        }
-    }
-}
-
-fn start_item_lights(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-    blocks: Res<Blocks>,
-    items: Res<Items>,
-    registries: Res<CurrentRegistries>,
-) {
-    let asset_server = asset_server.clone();
-    let blocks = blocks.clone();
-    let items = items.clone();
-    let registries = registries.clone();
-    commands.insert_resource(PendingItemLights(IoTaskPool::get().spawn(async move {
-        let files = read_corpus(asset_server, item::CORPUS_DIRECTORY).await?;
-        match ItemLights::from_files(files, &blocks, &items, &registries) {
-            Ok(lights) => Some(lights),
-            Err(error) => {
-                bevy::log::error!(%error, "the item lights do not load; they stay as they were");
-                None
-            }
-        }
-    })));
-}
-
-fn poll_item_lights(mut commands: Commands, mut pending: ResMut<PendingItemLights>) {
-    if let Some(result) = check_ready(&mut pending.0) {
-        commands.remove_resource::<PendingItemLights>();
-        if let Some(lights) = result {
-            bevy::log::info!(items = lights.mapped_count(), "loaded item lights");
-            commands.insert_resource(HeldItemLights(lights));
         }
     }
 }

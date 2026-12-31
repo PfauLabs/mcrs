@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
+use mcrs_minecraft_client_connection::refuse_packet;
 use mcrs_minecraft_engine_entity_data::{EntityDataAppExt, ReceivedTarget};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_kind::{is_living, is_tame};
@@ -136,9 +136,10 @@ fn on_set_entity_data(
         _ => None,
     });
     if let Some(error) = unreadable {
-        refuse(
+        refuse_packet(
             commands,
             event.entity,
+            ClientboundSetEntityData::NAME,
             format!("a text did not decode: {error}"),
         );
         return;
@@ -166,16 +167,10 @@ fn on_set_entity_data(
         Some(Err(error)) => format!("{UNKNOWN_ID}: {error}"),
         None => UNKNOWN_ID.to_owned(),
     };
-    refuse(commands, event.entity, cause);
-}
-
-fn refuse(mut commands: Commands, entity: Entity, cause: String) {
-    close_connection_later(
-        commands.reborrow(),
-        entity,
-        ConnectionEnd::PacketError {
-            packet: ClientboundSetEntityData::NAME,
-            cause,
-        },
+    refuse_packet(
+        commands,
+        event.entity,
+        ClientboundSetEntityData::NAME,
+        cause,
     );
 }

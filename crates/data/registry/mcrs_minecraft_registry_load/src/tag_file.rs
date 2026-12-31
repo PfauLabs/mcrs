@@ -165,11 +165,8 @@ fn read_nodes(
     stack: &PackStack,
     skipped: &mut Vec<Diagnostic>,
 ) -> Vec<Node> {
-    let mut ordered: Vec<(ResourceLocationBuf, Vec<PackFile<'_>>)> = files.into_iter().collect();
-    ordered.sort_by(|a, b| a.0.cmp(&b.0));
-
     let mut nodes: Vec<Node> = Vec::new();
-    for (name, files) in ordered {
+    for (name, files) in files {
         let mut exists = false;
         let mut valid: Vec<(TagFile, PackIndex)> = Vec::new();
         for file in files {

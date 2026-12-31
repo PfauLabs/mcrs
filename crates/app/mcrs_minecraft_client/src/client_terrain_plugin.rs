@@ -69,12 +69,10 @@ fn step_debug_view(
     views: Res<mcrs_minecraft_render::DebugViews>,
     mut selected: ResMut<mcrs_minecraft_render::SelectedView>,
 ) {
-    if keys.just_pressed(KeyCode::F10) {
-        let back = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
-        selected.set_if_neq(mcrs_minecraft_render::SelectedView(
-            views.step(selected.0, back),
-        ));
-    }
+    let back = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    selected.set_if_neq(mcrs_minecraft_render::SelectedView(
+        views.step(selected.0, back),
+    ));
 }
 
 fn toggle_culls(

@@ -158,9 +158,7 @@ fn deliver_client_packets(
     if packets.peek().is_some() {
         world.write_message_batch(packets.map(|(_, packet)| packet));
     }
-    if !lists.packets.is_empty() {
-        world.write_message_batch(lists.packets.drain(..));
-    }
+    tab_list_plugin::write(world, &mut lists.packets);
 }
 
 fn route_handoff(world: &mut World, handoff: CommandHandoff) {

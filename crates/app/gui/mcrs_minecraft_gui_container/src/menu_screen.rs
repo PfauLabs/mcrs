@@ -57,12 +57,7 @@ pub fn slot_sprites() -> impl Iterator<Item = &'static str> {
 pub(crate) const RECIPE_BOOK_SPRITES: [&str; 2] = [RECIPE_BOOK, RECIPE_BOOK_HIGHLIGHTED];
 
 pub(crate) fn recipe_book_button(corner: GuiPoint) -> GuiRect {
-    GuiRect::new(
-        corner.x.saturating_add(RECIPE_BOOK_BUTTON.x),
-        corner.y.saturating_add(RECIPE_BOOK_BUTTON.y),
-        RECIPE_BOOK_BUTTON.width,
-        RECIPE_BOOK_BUTTON.height,
-    )
+    RECIPE_BOOK_BUTTON.offset(corner)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -119,36 +114,48 @@ pub fn menu_screen(
     if let Some(at) = highlight {
         layer.push(highlight_sprite(at, SLOT_HIGHLIGHT_BACK));
     }
-    let carried_stack = stacks.carried();
-    let carried = carried_stack.and_then(&icon_of);
     for entry in geometry.entries() {
         let at = top_left + entry.corner.ivec2();
-        if let Some(preview) = drag.entry(entry.index)
-            && carried_stack.is_some()
-        {
-            draw_previewed_entry(layer, at, preview, carried);
-            continue;
-        }
-        match stacks.get(entry.index) {
-            Some(stack) => {
-                if let Some(slot) = icon_of(stack) {
-                    ItemIcons::draw_icon(layer, at, slot.icon, slot.overlay, Overlays::Stack);
-                }
-            }
-            None => {
-                if let Some(icon) = empty_icon(entry.index).filter(|_| inventory) {
-                    layer.push(sprite(at, IVec2::splat(16), icon));
-                }
-            }
-        }
+        let empty = empty_icon(entry.index).filter(|_| inventory);
+        draw_entry(layer, at, entry.index, stacks, drag, empty, &icon_of);
     }
     if let Some(at) = highlight {
         layer.push(highlight_sprite(at, SLOT_HIGHLIGHT_FRONT));
     }
+    let carried = stacks.carried().and_then(&icon_of);
     draw_carried(layer, carried, drag, cursor);
 }
 
-pub fn draw_previewed_entry(
+pub fn draw_entry(
+    layer: &mut GuiLayer,
+    at: IVec2,
+    index: u16,
+    stacks: &MenuStacks,
+    drag: &DragPreview,
+    empty: Option<&'static str>,
+    icon_of: impl Fn(Entity) -> Option<SlotIcon>,
+) {
+    if let Some(preview) = drag.entry(index)
+        && let Some(carried) = stacks.carried()
+    {
+        draw_previewed_entry(layer, at, preview, icon_of(carried));
+        return;
+    }
+    match stacks.get(index) {
+        Some(stack) => {
+            if let Some(slot) = icon_of(stack) {
+                ItemIcons::draw_icon(layer, at, slot.icon, slot.overlay, Overlays::Stack);
+            }
+        }
+        None => {
+            if let Some(icon) = empty {
+                layer.push(sprite(at, IVec2::splat(16), icon));
+            }
+        }
+    }
+}
+
+fn draw_previewed_entry(
     layer: &mut GuiLayer,
     at: IVec2,
     preview: EntryPreview,

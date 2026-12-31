@@ -7,10 +7,39 @@ use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
+use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems};
+use mcrs_minecraft_gui_screen::despawn_without_entry;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
+use crate::lays_out::{lays_out, spawned_without_menu};
 use crate::menu::Menu;
+use crate::menu_input_systems::MenuInputSystems;
 use crate::widgets_of::widgets_of;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct WidgetScreenLayoutSystems;
+
+pub fn add_widget_screen<K: WidgetScreen>(app: &mut App) {
+    app.configure_sets(
+        PreUpdate,
+        WidgetScreenLayoutSystems
+            .after(GuiPointerSystems)
+            .before(MenuInputSystems),
+    )
+    .add_observer(despawn_without_entry::<K>)
+    .add_systems(
+        PreUpdate,
+        lay_out_widget_screen::<K>
+            .run_if(lays_out::<K>())
+            .in_set(WidgetScreenLayoutSystems),
+    )
+    .add_systems(
+        PostUpdate,
+        lay_out_widget_screen::<K>
+            .run_if(spawned_without_menu::<K>())
+            .before(GuiPhase::Draw),
+    );
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rearrange {
@@ -32,7 +61,7 @@ pub trait WidgetScreen: Component {
     ) -> Option<impl IntoIterator<Item = Widget>>;
 }
 
-pub fn lay_out_widget_screen<K: WidgetScreen>(
+fn lay_out_widget_screen<K: WidgetScreen>(
     mut screens: Query<(Entity, &K, Option<&mut Menu>)>,
     (size, pointer, time): (Res<GuiSize>, Res<GuiPointer>, Res<Time<Real>>),
     (language, font): (Res<ClientLanguage>, Res<Font>),

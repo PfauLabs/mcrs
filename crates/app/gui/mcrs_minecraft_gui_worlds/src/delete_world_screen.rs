@@ -1,8 +1,8 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::{Component, Res, *};
 use mcrs_minecraft_client_local_world::{DeleteWorld, ReadWorldList, WorldList};
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
-use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind};
+use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, row_texts, wrap};
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
     Child, LayoutCell, Padding, Stack, text_line_extent, text_lines_extent,
@@ -46,11 +46,8 @@ impl WidgetScreen for DeleteWorldScreen {
         font: &Font,
         source: &SystemParamItem<'_, '_, Self::Source>,
     ) -> Option<impl IntoIterator<Item = Widget>> {
-        let worlds = match &**source {
-            WorldList::Ready(worlds) => worlds.as_slice(),
-            WorldList::Reading | WorldList::Unavailable(_) => &[],
-        };
-        let name = worlds
+        let name = source
+            .worlds()
             .iter()
             .find(|world| world.folder_id == self.folder_id)
             .map_or(self.folder_id.as_str(), |world| world.name());
@@ -74,10 +71,7 @@ pub(crate) fn delete_world_screen(
     let mut rows = Vec::new();
     wrap(&warning, width, Wrap::Tooltip, font, &mut rows);
     rows.truncate(MESSAGE_ROWS);
-    let lines: Vec<String> = rows
-        .iter()
-        .map(|row| row.iter().map(|span| span.text.as_str()).collect())
-        .collect();
+    let lines = row_texts(&rows);
     let across = |top| LayoutCell {
         padding: Padding {
             top,
@@ -106,15 +100,7 @@ pub(crate) fn delete_world_screen(
     let (title_rect, message_rect, row) = (rects.next()?, rects.next()?, rects.next()?);
     let mut buttons = buttons.rects(row.x, row.y);
     Some([
-        Widget::new(
-            TITLE,
-            title_rect,
-            title.to_owned(),
-            WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            },
-        ),
+        Widget::new(TITLE, title_rect, title.to_owned(), WidgetKind::LABEL),
         Widget::new(
             MESSAGE,
             message_rect,

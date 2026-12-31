@@ -124,18 +124,11 @@ pub(crate) fn receive_packets(
             Some(_) => connection.ended = None,
             None => {}
         }
-        loop {
+        let failure = loop {
             let packet = match connection.raw.try_recv() {
                 Ok(Some(packet)) => packet,
-                Ok(None) => break,
-                Err(_) => {
-                    close_connection_later(
-                        commands.reborrow(),
-                        entity,
-                        ConnectionEnd::Lost("the server closed the connection".into()),
-                    );
-                    break;
-                }
+                Ok(None) => break None,
+                Err(_) => break Some("the server closed the connection".into()),
             };
             let trigger = match connection.dispatcher.dispatch_for(
                 connection.raw.profile(),
@@ -148,12 +141,7 @@ pub(crate) fn receive_packets(
                     if let Some(line) = &malformed.log {
                         warn!("{line}");
                     }
-                    close_connection_later(
-                        commands.reborrow(),
-                        entity,
-                        ConnectionEnd::Lost(format!("Internal Exception: {}", malformed.cause)),
-                    );
-                    break;
+                    break Some(format!("Internal Exception: {}", malformed.cause));
                 }
             };
             if state == ConnectionState::Game && packet.id == ClientboundBundleDelimiter::ID {
@@ -166,20 +154,10 @@ pub(crate) fn receive_packets(
             let ends_state = connection.dispatcher.ends_state(state, packet.id);
             match &mut connection.bundle {
                 Some(_) if ends_state => {
-                    close_connection_later(
-                        commands.reborrow(),
-                        entity,
-                        ConnectionEnd::Lost("Terminal message received in bundle".into()),
-                    );
-                    break;
+                    break Some("Terminal message received in bundle".into());
                 }
                 Some(bundle) if bundle.len() >= MAX_BUNDLE_PACKETS => {
-                    close_connection_later(
-                        commands.reborrow(),
-                        entity,
-                        ConnectionEnd::Lost("Too many packets in a bundle".into()),
-                    );
-                    break;
+                    break Some("Too many packets in a bundle".into());
                 }
                 Some(bundle) => bundle.push((trigger, packet.payload)),
                 None => {
@@ -190,8 +168,11 @@ pub(crate) fn receive_packets(
             }
             if ends_state {
                 connection.ended = Some(state);
-                break;
+                break None;
             }
+        };
+        if let Some(cause) = failure {
+            close_connection_later(commands.reborrow(), entity, ConnectionEnd::Lost(cause));
         }
     }
 }

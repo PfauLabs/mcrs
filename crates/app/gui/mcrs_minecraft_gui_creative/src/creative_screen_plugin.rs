@@ -99,12 +99,9 @@ impl Plugin for CreativeScreenPlugin {
             .add_systems(
                 PostUpdate,
                 (
-                    rebuild_creative_text
-                        .before(draw_creative_screen)
-                        .run_if(resource_exists_and_changed::<ClientLanguage>),
+                    rebuild_creative_text.run_if(resource_exists_and_changed::<ClientLanguage>),
                     draw_creative_screen,
                     request_creative_item_tooltip
-                        .after(draw_creative_screen)
                         .run_if(resource_exists::<ItemTable>)
                         .run_if(any_with_component::<CreativeScreen>),
                 )

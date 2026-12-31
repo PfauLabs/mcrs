@@ -23,7 +23,6 @@ use mcrs_minecraft_gui_menu::modifiers;
 use mcrs_minecraft_gui_menu::option_caption;
 use mcrs_minecraft_gui_menu::widgets_of;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
-use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::TopScreen;
 
 pub(crate) const DISPLAY: WidgetId = WidgetId(3);
@@ -298,10 +297,7 @@ pub(crate) fn tooltips(language: &ClientLanguage) -> Vec<WidgetTooltip> {
         ),
     ]
     .into_iter()
-    .map(|(widget, key)| WidgetTooltip {
-        widget,
-        text: vec![Span::new(language.get(key), WHITE)],
-    })
+    .map(|(widget, key)| WidgetTooltip::translated(widget, language, key))
     .collect()
 }
 
@@ -366,12 +362,7 @@ fn max_framerate_caption(language: &ClientLanguage, max_framerate: u16) -> Strin
     let value: String = if max_framerate == *MAX_FRAMERATE_RANGE.end() {
         language.get("options.framerateLimit.max").to_owned()
     } else {
-        let frames = [vec![Span::new(max_framerate.to_string(), 0)]];
-        language
-            .translate("options.framerate", 0, &frames)
-            .into_iter()
-            .map(|span| span.text)
-            .collect()
+        translated_count(language, "options.framerate", max_framerate)
     };
     option_caption(
         language,
@@ -407,17 +398,20 @@ fn menu_background_blur_caption(language: &ClientLanguage, radius: u8) -> String
 }
 
 fn distance_caption(language: &ClientLanguage, name_key: &str, columns: i32) -> String {
-    let chunks = [vec![Span::new(columns.to_string(), 0)]];
-    let value: String = language
-        .translate("options.chunks", 0, &chunks)
-        .into_iter()
-        .map(|span| span.text)
-        .collect();
+    let value = translated_count(language, "options.chunks", columns);
     option_caption(language, "options.generic_value", name_key, &value)
 }
 
+fn translated_count(language: &ClientLanguage, key: &str, count: impl ToString) -> String {
+    let args = [vec![Span::new(count.to_string(), 0)]];
+    language
+        .translate(key, 0, &args)
+        .into_iter()
+        .map(|span| span.text)
+        .collect()
+}
+
 impl OptionScreen for VideoSettingsScreen {
-    const DONE: WidgetId = option_sub_screen::DONE;
     const TOGGLES: &'static [OptionToggle] = &TOGGLES;
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {

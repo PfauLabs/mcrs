@@ -21,7 +21,7 @@ use mcrs_minecraft_heightmap::{MotionHeightmap, SolidHeightmap, SurfaceHeightmap
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use crate::spawn_blocks::{SpawnBlocks, SpawnColumnHeights, lower_face_centre};
+use crate::spawn_blocks::{SpawnBlocks, SpawnColumnHeights};
 
 const MAX_SEARCH_RADIUS: u32 = 15;
 
@@ -100,14 +100,7 @@ impl SpawnSite<'_, '_> {
         };
         Some(Respawn {
             dimension: target.label,
-            transform: Transform {
-                translation,
-                rotation: self
-                    .saved
-                    .as_deref()
-                    .map(SavedSpawn::rotation)
-                    .unwrap_or_default(),
-            },
+            transform: self.facing(translation),
             search,
         })
     }
@@ -121,14 +114,7 @@ impl SpawnSite<'_, '_> {
         }
         self.placement()
             .map_or(ArrivedSpawn::Waiting, |translation| {
-                ArrivedSpawn::At(Transform {
-                    translation,
-                    rotation: self
-                        .saved
-                        .as_deref()
-                        .map(SavedSpawn::rotation)
-                        .unwrap_or_default(),
-                })
+                ArrivedSpawn::At(self.facing(translation))
             })
     }
 
@@ -146,6 +132,23 @@ impl SpawnSite<'_, '_> {
     pub(crate) fn spawn_hold(&self) -> Option<HotTicket> {
         let target = self.respawn_dimension()?;
         self.is_own(target).then(|| self.join_hold())
+    }
+
+    fn facing(&self, translation: DVec3) -> Transform {
+        Transform {
+            translation,
+            rotation: self
+                .saved
+                .as_deref()
+                .map(SavedSpawn::rotation)
+                .unwrap_or_default(),
+        }
+    }
+
+    fn can_land(&self, column: ColumnPos) -> bool {
+        self.store
+            .as_deref()
+            .is_some_and(|store| store.can_land(column))
     }
 
     fn spawn_centre(&self) -> DVec3 {
@@ -188,11 +191,7 @@ impl SpawnSite<'_, '_> {
             return false;
         };
         self.join_columns().columns().all(|column| {
-            let can_land = self
-                .store
-                .as_deref()
-                .is_some_and(|store| store.can_land(column));
-            !can_land
+            !self.can_land(column)
                 || index
                     .get(&column)
                     .is_some_and(|slot| self.columns.contains(slot.entity))
@@ -203,8 +202,7 @@ impl SpawnSite<'_, '_> {
         let Ok((dimension, config, &top, index)) = self.dimension.single() else {
             return Poll::Ready(None);
         };
-        let can_land = |store: &ColumnStoreLink| store.can_land(column);
-        if !self.store.as_deref().is_some_and(can_land) {
+        if !self.can_land(column) {
             return Poll::Ready(None);
         }
         let landed = |slot: &ColumnSlot| self.columns.contains(slot.entity);
@@ -252,7 +250,7 @@ impl SpawnSite<'_, '_> {
     }
 
     fn adjusted(&self, spawn: BlockPos) -> DVec3 {
-        let centre = lower_face_centre(spawn);
+        let centre = spawn.bottom_centre();
         let Ok((dimension, config, &top, index)) = self.dimension.single() else {
             return centre;
         };

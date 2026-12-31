@@ -37,13 +37,6 @@ impl PlacedFeatureSet {
             PlacedFeatureSet::List(entries) => entries,
         }
     }
-
-    fn tagged<E: serde::de::Error>(text: &str) -> Result<Self, E> {
-        let tag = text.strip_prefix('#').unwrap_or(text);
-        ResourceLocationBuf::read(tag)
-            .map(PlacedFeatureSet::Tag)
-            .map_err(E::custom)
-    }
 }
 
 impl<'de> Deserialize<'de> for PlacedFeatureSet {
@@ -59,8 +52,10 @@ impl<'de> ReadHeld<'de> for PlacedFeatureSet {
         }
         if held.kind() == DataKind::String {
             let text = held.read::<String>()?;
-            if text.starts_with('#') {
-                return PlacedFeatureSet::tagged(&text);
+            if let Some(tag) = text.strip_prefix('#') {
+                return ResourceLocationBuf::read(tag)
+                    .map(PlacedFeatureSet::Tag)
+                    .map_err(A::Error::custom);
             }
         }
         held.read().map(|only| PlacedFeatureSet::List(vec![only]))

@@ -3,9 +3,10 @@ use bevy::prelude::Component;
 use mcrs_minecraft_client_widget::Widgets;
 use mcrs_minecraft_widget_kernel::WidgetId;
 
-use mcrs_minecraft_font::Span;
+use mcrs_minecraft_font::{ClientLanguage, Span};
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
+use mcrs_minecraft_gui_scene::WHITE;
 
 #[derive(Component, Debug)]
 pub struct Menu {
@@ -56,6 +57,16 @@ pub struct MenuSeparators {
 pub struct WidgetTooltip {
     pub widget: WidgetId,
     pub text: Vec<Span>,
+}
+
+impl WidgetTooltip {
+    #[must_use]
+    pub fn translated(widget: WidgetId, language: &ClientLanguage, key: &str) -> Self {
+        Self {
+            widget,
+            text: vec![Span::new(language.get(key), WHITE)],
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -32,33 +32,33 @@ impl Command for ApplyInventoryInput {
 }
 
 fn apply_input(world: &mut World, input: &InventoryInput, id: MessageId<InventoryInput>) {
-    let (applied, change) = match *input {
-        InventoryInput::Click { .. } => match apply_click(world, input, id) {
-            Ok(change) => (Ok(()), change),
-            Err(error) => {
+    let change = match *input {
+        InventoryInput::Click { .. } => apply_click(world, input, id).unwrap_or_else(|error| {
+            tracing::warn!(%error, "an inventory input did not apply");
+            None
+        }),
+        InventoryInput::CreativeSet { player, .. } => {
+            if let Err(error) = world.run_system_cached_with(apply_creative_packet, input) {
                 tracing::warn!(%error, "an inventory input did not apply");
-                (Ok(()), None)
             }
-        },
-        InventoryInput::CreativeSet { player, .. } => (
-            world.run_system_cached_with(apply_creative_packet, input),
-            Some(MenuViewChange::CreativeSet { player, input: id }),
-        ),
+            Some(MenuViewChange::CreativeSet { player, input: id })
+        }
         InventoryInput::Close { player } => {
             world.commands().entity(player).close_menu_from_viewer();
-            (Ok(()), None)
+            None
         }
-        InventoryInput::Hand { player, action } => (Ok(()), apply_hand(world, player, action)),
+        InventoryInput::Hand { player, action } => apply_hand(world, player, action),
         InventoryInput::SelectSlot { player, slot } => {
             if let Ok(slot) = u8::try_from(slot) {
-                request_action(world, player, InventoryActionKind::SelectSlot(slot));
+                PlayerInventoryAction {
+                    player,
+                    kind: InventoryActionKind::SelectSlot(slot),
+                }
+                .request(world.commands());
             }
-            (Ok(()), None)
+            None
         }
     };
-    if let Err(error) = applied {
-        tracing::warn!(%error, "an inventory input did not apply");
-    }
     if let Some(change) = change {
         world.trigger(change);
     }
@@ -71,7 +71,11 @@ fn apply_hand(world: &mut World, player: Entity, action: HandAction) -> Option<M
             .get_resource::<Messages<RequestResult>>()
             .map(Messages::get_cursor_current)
     });
-    request_action(world, player, InventoryActionKind::Hand(action));
+    PlayerInventoryAction {
+        player,
+        kind: InventoryActionKind::Hand(action),
+    }
+    .request(world.commands());
     let mut results = results??;
     world.flush();
     let selected = world.get::<Selected>(player)?.0;
@@ -85,10 +89,4 @@ fn apply_hand(world: &mut World, player: Entity, action: HandAction) -> Option<M
                 && result.outcome.is_err()
         });
     rejected.then_some(MenuViewChange::RejectedSwap { player, selected })
-}
-
-fn request_action(world: &mut World, player: Entity, kind: InventoryActionKind) {
-    let action = PlayerInventoryAction { player, kind };
-    world.write_message(action.clone());
-    world.trigger(action);
 }

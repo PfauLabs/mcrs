@@ -18,6 +18,11 @@ impl LayoutCell {
         alignment: Alignment::CENTER,
     };
 
+    pub const TOP_CENTER: Self = Self {
+        alignment: Alignment { x: 0.5, y: 0.0 },
+        ..Self::CENTER
+    };
+
     #[must_use]
     pub fn place(self, size: GuiExtent, area: GuiRect) -> GuiRect {
         let padding = self.padding;

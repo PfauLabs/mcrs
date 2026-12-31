@@ -67,7 +67,7 @@ pub(crate) fn open_menu_sync(
         return;
     };
     let Some(kind) = layout.kind() else {
-        if viewer_menus.iter().next() == Some(menu) {
+        if viewer_menus.first() == Some(menu) {
             commands.entity(menu).insert((
                 ContainerId(INVENTORY_CONTAINER_ID),
                 MenuSync::new(layout.len()),

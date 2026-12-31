@@ -198,6 +198,14 @@ pub struct HealthSnapshot {
 }
 
 impl HealthSnapshot {
+    pub(crate) fn full(max_health: f32) -> Self {
+        Self {
+            health: HealthState::new(max_health),
+            timers: HurtTimersState::default(),
+            record: HitRecordState::default(),
+        }
+    }
+
     const fn of(health: &Health, timers: &HurtTimers, record: &HitRecord) -> Self {
         Self {
             health: *health.state(),

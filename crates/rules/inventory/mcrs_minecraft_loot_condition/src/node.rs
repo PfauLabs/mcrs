@@ -248,9 +248,7 @@ impl Condition {
             Condition::Named { reads, .. } | Condition::MatchBlock { reads, .. } => *reads,
             Condition::Inverted(term) => term.reads(),
             Condition::AnyOf(terms) | Condition::AllOf(terms) => {
-                terms.iter().fold(ContextParams::EMPTY, |reads, term| {
-                    reads.union(term.reads())
-                })
+                ContextParams::union_all(terms.iter().map(Condition::reads))
             }
             Condition::SurvivesExplosion => ContextParams::of(&[ContextParam::ExplosionRadius]),
             Condition::RandomChance(chance) => chance.reads(),
@@ -263,7 +261,7 @@ impl Condition {
             }
             Condition::EnchantedBonus(_) => ContextParams::of(&[ContextParam::AttackingEntity]),
             Condition::KilledByPlayer => ContextParams::of(&[ContextParam::LastDamagePlayer]),
-            Condition::EntityScores { target, scores } => union(
+            Condition::EntityScores { target, scores } => ContextParams::union_all(
                 scores
                     .iter()
                     .flat_map(|score| score.range.providers())
@@ -275,8 +273,12 @@ impl Condition {
             }
             Condition::WeatherCheck { .. } => ContextParams::EMPTY,
             Condition::TimeCheck(time) => time.reads(),
-            Condition::IntValueCheck(check) => union(check.providers().map(IntProvider::reads)),
-            Condition::FloatValueCheck(check) => union(check.providers().map(FloatProvider::reads)),
+            Condition::IntValueCheck(check) => {
+                ContextParams::union_all(check.providers().map(IntProvider::reads))
+            }
+            Condition::FloatValueCheck(check) => {
+                ContextParams::union_all(check.providers().map(FloatProvider::reads))
+            }
             Condition::EnchantmentActiveCheck { .. } => {
                 ContextParams::of(&[ContextParam::EnchantmentActive])
             }
@@ -287,7 +289,7 @@ impl Condition {
 
 impl TimeCheck {
     fn reads(&self) -> ContextParams {
-        union(self.value.providers().map(IntProvider::reads))
+        ContextParams::union_all(self.value.providers().map(IntProvider::reads))
     }
 }
 
@@ -301,7 +303,9 @@ impl IntProvider {
             IntProvider::Binary(_, first, second)
             | IntProvider::Pow(first, second)
             | IntProvider::Uniform(first, second) => first.reads().union(second.reads()),
-            IntProvider::Aggregate(_, inputs) => union(inputs.iter().map(IntProvider::reads)),
+            IntProvider::Aggregate(_, inputs) => {
+                ContextParams::union_all(inputs.iter().map(IntProvider::reads))
+            }
             IntProvider::Conditional {
                 condition,
                 on_true,
@@ -310,14 +314,14 @@ impl IntProvider {
                 .reads()
                 .union(on_true.reads())
                 .union(on_false.reads()),
-            IntProvider::Dispatcher { cases, default } => union(
+            IntProvider::Dispatcher { cases, default } => ContextParams::union_all(
                 cases
                     .iter()
                     .map(|case| case.condition.reads().union(case.value.reads())),
             )
             .union(default.reads()),
             IntProvider::WeightedList { entries, .. } => {
-                union(entries.iter().map(|entry| entry.data.reads()))
+                ContextParams::union_all(entries.iter().map(|entry| entry.data.reads()))
             }
             IntProvider::Environment(read) => environment_reads(read.positional),
             IntProvider::Storage { fallback, .. } => fallback.reads(),
@@ -327,10 +331,6 @@ impl IntProvider {
             } => score_reads(target).union(fallback.reads()),
         }
     }
-}
-
-fn union(reads: impl Iterator<Item = ContextParams>) -> ContextParams {
-    reads.fold(ContextParams::EMPTY, ContextParams::union)
 }
 
 fn environment_reads(positional: bool) -> ContextParams {
@@ -359,7 +359,9 @@ impl FloatProvider {
             | FloatProvider::Mod(first, second)
             | FloatProvider::Pow(first, second)
             | FloatProvider::Uniform(first, second) => first.reads().union(second.reads()),
-            FloatProvider::Aggregate(_, inputs) => union(inputs.iter().map(FloatProvider::reads)),
+            FloatProvider::Aggregate(_, inputs) => {
+                ContextParams::union_all(inputs.iter().map(FloatProvider::reads))
+            }
             FloatProvider::Conditional {
                 condition,
                 on_true,
@@ -368,14 +370,14 @@ impl FloatProvider {
                 .reads()
                 .union(on_true.reads())
                 .union(on_false.reads()),
-            FloatProvider::Dispatcher { cases, default } => union(
+            FloatProvider::Dispatcher { cases, default } => ContextParams::union_all(
                 cases
                     .iter()
                     .map(|case| case.condition.reads().union(case.value.reads())),
             )
             .union(default.reads()),
             FloatProvider::WeightedList { entries, .. } => {
-                union(entries.iter().map(|entry| entry.data.reads()))
+                ContextParams::union_all(entries.iter().map(|entry| entry.data.reads()))
             }
             FloatProvider::Environment(read) => environment_reads(read.positional),
             FloatProvider::Storage { fallback, .. } => fallback.reads(),

@@ -30,7 +30,6 @@ use crate::menu_content::SyncedMenu;
 use crate::menu_content::menu_content;
 use crate::menu_content::wire_stack;
 use crate::menu_sync::MenuSync;
-use crate::slot_stack::slot_stack;
 use crate::sync_work::Entry;
 use crate::sync_work::SyncWork;
 use crate::unshown_entries::unshown_entries;
@@ -149,7 +148,7 @@ pub(crate) fn sync_menus(
             Entry::Menu(index) => MenuSlots { layout, parts }.slot(index),
             Entry::Cursor => player_holders.map(PlayerHolders::cursor_slot),
         };
-        let stack = slot.and_then(|slot| slot_stack(&holders, slot));
+        let stack = slot.and_then(|slot| slot.stack(&holders));
         let send = match check(view, stack, &mut stacks, &names, hashes) {
             Check::Matches => continue,
             Check::Confirmed(value) => {
@@ -184,7 +183,7 @@ fn mark_unshown(
     menus: &Query<MenuItem<'static>>,
     dirty: &mut Vec<Dirty>,
 ) {
-    let Some(first) = viewer_menus.iter().next() else {
+    let Some(first) = viewer_menus.first() else {
         return;
     };
     let slots = |menu| {

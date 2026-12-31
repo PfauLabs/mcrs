@@ -77,11 +77,7 @@ pub(crate) fn apply_view_change(
             else {
                 return;
             };
-            let Some(first) = viewers
-                .get(player)
-                .ok()
-                .and_then(|menus| menus.iter().next())
-            else {
+            let Some(first) = viewers.get(player).ok().and_then(Menus::first) else {
                 return;
             };
             let (Ok((_, _, mut sync)), Ok(index)) = (menus.get_mut(first), u16::try_from(*slot))
@@ -128,11 +124,7 @@ fn forget_unshown(
     let Ok(&MenuOf(viewer)) = owners.get(clicked) else {
         return;
     };
-    let Some(first) = viewers
-        .get(viewer)
-        .ok()
-        .and_then(|menus| menus.iter().next())
-    else {
+    let Some(first) = viewers.get(viewer).ok().and_then(Menus::first) else {
         return;
     };
     let Ok([(layout, parts, _), first]) = menus.get_many_mut([clicked, first]) else {

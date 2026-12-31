@@ -1,3 +1,4 @@
+mod centred_line;
 mod cursor_grab;
 mod edit_input;
 mod lays_out;
@@ -10,6 +11,7 @@ mod option_caption;
 mod widget_screen;
 mod widgets_of;
 
+pub use centred_line::centred_line;
 pub use cursor_grab::{CursorGrab, grab};
 pub use edit_input::{clipboard_text, copy_text, pastes, screen_key};
 pub use lays_out::{lays_out, spawned_without_menu};
@@ -21,5 +23,5 @@ pub use menu_input::{capture_key, gui_key, modifiers, text_width};
 pub use menu_input_systems::MenuInputSystems;
 pub use menu_plugin::MenuPlugin;
 pub use option_caption::option_caption;
-pub use widget_screen::{Rearrange, WidgetScreen, lay_out_widget_screen};
+pub use widget_screen::{Rearrange, WidgetScreen, WidgetScreenLayoutSystems, add_widget_screen};
 pub use widgets_of::widgets_of;

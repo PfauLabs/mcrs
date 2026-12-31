@@ -76,7 +76,6 @@ impl Plugin for OnlineLoginPlugin {
             wake,
         ));
         app.add_observer(cancel_has_joined_call);
-        app.add_observer(complete_key_exchange);
         app.add_observer(complete_has_joined_call);
         app.add_systems(
             PreGamePass,
@@ -156,14 +155,6 @@ struct KeyTask {
 type KeyWork = WakingTask<Result<EstablishedKeys, KeyFailure>>;
 
 #[derive(EntityEvent)]
-struct KeyTaskFinished {
-    #[event_target]
-    connection: Entity,
-    name: String,
-    outcome: Option<Result<EstablishedKeys, KeyFailure>>,
-}
-
-#[derive(EntityEvent)]
 struct HasJoinedFinished {
     #[event_target]
     connection: Entity,
@@ -186,7 +177,7 @@ struct AwaitingOptionsApplied(Option<Release>);
 
 const KEY_EXCHANGE_FAILED: &str = "key exchange failed";
 
-fn internal_exception(detail: impl fmt::Display) -> Text {
+pub(crate) fn internal_exception(detail: impl fmt::Display) -> Text {
     Text::translate(
         "disconnect.genericReason",
         [Text::text(format!("Internal Exception: {detail}"))],
@@ -367,36 +358,42 @@ fn handle_key_packet_26_3(
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
-fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut commands: Commands) {
-    for (connection, mut key_task) in &mut logins {
+fn finish_key_tasks(
+    mut logins: Query<(Entity, &mut KeyTask, Option<&mut ServerSideConnection>)>,
+    settings: Res<LoginSettings>,
+    mut link: ResMut<HasJoinedLink>,
+    mut commands: Commands,
+) {
+    for (connection, mut key_task, con) in &mut logins {
         let Poll::Ready(outcome) = key_task.work.poll() else {
             continue;
         };
         let name = mem::take(&mut key_task.name);
         commands.entity(connection).try_remove::<KeyTask>();
-        commands.trigger(KeyTaskFinished {
+        let (Some(outcome), Some(con)) = (outcome, con) else {
+            continue;
+        };
+        complete_key_exchange(
+            commands.reborrow(),
             connection,
+            con,
             name,
             outcome,
-        });
+            &settings,
+            &mut link,
+        );
     }
 }
 
 fn complete_key_exchange(
-    mut finished: On<KeyTaskFinished>,
-    mut logins: Query<&mut ServerSideConnection>,
-    settings: Res<LoginSettings>,
-    mut link: ResMut<HasJoinedLink>,
     mut commands: Commands,
+    connection: Entity,
+    mut con: Mut<ServerSideConnection>,
+    name: String,
+    outcome: Result<EstablishedKeys, KeyFailure>,
+    settings: &LoginSettings,
+    link: &mut HasJoinedLink,
 ) {
-    let connection = finished.connection;
-    let name = mem::take(&mut finished.event_mut().name);
-    let (Some(outcome), Ok(mut con)) = (
-        finished.event_mut().outcome.take(),
-        logins.get_mut(connection),
-    ) else {
-        return;
-    };
     let established = match outcome {
         Ok(established) => established,
         Err(failure) => {

@@ -2,7 +2,6 @@ use mcrs_minecraft_core::{Axis, Direction};
 use mcrs_minecraft_worldgen_feature::template::PaletteState;
 
 use crate::rules::{self, BlueprintError, state};
-use crate::turn::{Turn, turned};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cell {
@@ -37,14 +36,4 @@ pub fn log(block: &str, axis: Axis) -> Cell {
         state(block).map(|state| rules::with(&state, "axis", axis.name())),
         Cell::Exact,
     )
-}
-
-impl Cell {
-    pub fn turned(&self, turn: Turn) -> Cell {
-        match self {
-            Cell::Exact(state) => Cell::Exact(turned(state, turn)),
-            Cell::Settled(state) => Cell::Settled(turned(state, turn)),
-            other => other.clone(),
-        }
-    }
 }

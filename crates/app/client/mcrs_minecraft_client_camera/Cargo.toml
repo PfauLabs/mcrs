@@ -41,6 +41,5 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

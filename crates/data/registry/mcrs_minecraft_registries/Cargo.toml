@@ -26,8 +26,5 @@ mcrs_minecraft_static_registry = { workspace = true, features = ["std"] }
 mcrs_minecraft_wire = { workspace = true, features = ["resource"] }
 serde.workspace = true
 
-[dev-dependencies]
-mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
-
 [lints]
 workspace = true

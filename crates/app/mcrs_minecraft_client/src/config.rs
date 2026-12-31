@@ -72,14 +72,6 @@ fn async_compute_threads() -> usize {
 
 #[cfg(not(target_family = "wasm"))]
 pub const IO_THREADS: usize = 2;
-#[cfg(target_family = "wasm")]
-pub const IO_THREADS: usize = 1;
-
-#[cfg(target_family = "wasm")]
-fn async_compute_threads() -> usize {
-    1
-}
-
 #[cfg(not(target_family = "wasm"))]
 const MESH_IN_FLIGHT: usize = 2048;
 #[cfg(not(target_family = "wasm"))]
@@ -314,6 +306,7 @@ impl Knobs {
         self.flag("LIGHT_LEVELS") == Some(true)
     }
 
+    #[cfg(not(target_family = "wasm"))]
     pub fn async_threads(&self) -> usize {
         self.parsed_or("ASYNC", async_compute_threads())
     }

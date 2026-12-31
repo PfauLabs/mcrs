@@ -15,7 +15,6 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 glam.workspace = true
-libm.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_block.workspace = true
@@ -23,7 +22,6 @@ mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_health.workspace = true
-mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_shape.workspace = true

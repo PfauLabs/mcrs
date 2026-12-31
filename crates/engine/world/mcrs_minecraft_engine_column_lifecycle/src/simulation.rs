@@ -229,13 +229,6 @@ pub struct SimulationTicket {
     area: SimulationArea,
 }
 
-impl SimulationTicket {
-    #[must_use]
-    pub fn new(dim: Entity, area: SimulationArea) -> Self {
-        Self { dim, area }
-    }
-}
-
 #[derive(SystemParam)]
 pub(crate) struct Dimensions<'w, 's> {
     dims: Query<'w, 's, (&'static mut SectionSimulation, &'static ColumnLoading)>,
@@ -271,7 +264,6 @@ impl Plugin for PlayerSimulationPlugin {
             track_simulation_tickets
                 .run_if(simulation_tickets_stale)
                 .in_set(ChunkSpawnSet)
-                .before_ignore_deferred(track_held_simulation_areas)
                 .before_ignore_deferred(SectionEntitySet),
         );
     }
@@ -314,55 +306,22 @@ fn track_simulation_tickets(
             dim: in_dim.0,
             area: SimulationArea::around(SectionPos::from(transform.translation), *distance),
         };
-        follow(&mut dims, commands.reborrow(), player, wanted, held);
+        let Some(mut held) = held else {
+            commands.entity(player).try_insert(wanted);
+            continue;
+        };
+        let old = *held;
+        if old == wanted {
+            continue;
+        }
+        if old.dim == wanted.dim {
+            dims.shift_in(wanted.dim, Some(old.area), Some(wanted.area));
+        } else {
+            dims.shift_in(old.dim, Some(old.area), None);
+            dims.shift_in(wanted.dim, None, Some(wanted.area));
+        }
+        held.set_if_neq(wanted);
     }
-}
-
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HeldSimulationArea(SimulationTicket);
-
-impl HeldSimulationArea {
-    #[must_use]
-    pub fn new(dim: Entity, area: SimulationArea) -> Self {
-        Self(SimulationTicket::new(dim, area))
-    }
-}
-
-pub(crate) fn track_held_simulation_areas(
-    mut holders: Populated<
-        (Entity, &HeldSimulationArea, Option<&mut SimulationTicket>),
-        Changed<HeldSimulationArea>,
-    >,
-    mut dims: Dimensions,
-    mut commands: Commands,
-) {
-    for (holder, &HeldSimulationArea(wanted), held) in &mut holders {
-        follow(&mut dims, commands.reborrow(), holder, wanted, held);
-    }
-}
-
-fn follow(
-    dims: &mut Dimensions<'_, '_>,
-    mut commands: Commands<'_, '_>,
-    holder: Entity,
-    wanted: SimulationTicket,
-    held: Option<Mut<SimulationTicket>>,
-) {
-    let Some(mut held) = held else {
-        commands.entity(holder).try_insert(wanted);
-        return;
-    };
-    let old = *held;
-    if old == wanted {
-        return;
-    }
-    if old.dim == wanted.dim {
-        dims.shift_in(wanted.dim, Some(old.area), Some(wanted.area));
-    } else {
-        dims.shift_in(old.dim, Some(old.area), None);
-        dims.shift_in(wanted.dim, None, Some(wanted.area));
-    }
-    held.set_if_neq(wanted);
 }
 
 pub(crate) fn raise_simulation_ticket(

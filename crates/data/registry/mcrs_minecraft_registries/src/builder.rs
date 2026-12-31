@@ -19,7 +19,6 @@ pub enum Coverage {
 
 enum Value<'s> {
     Source(Source<'s>),
-    Nothing,
     Absent(String),
 }
 
@@ -30,15 +29,6 @@ pub struct Entry<'s> {
 }
 
 impl<'s> Entry<'s> {
-    #[must_use]
-    pub fn bare(name: ResourceLocationBuf, origin: Option<usize>) -> Self {
-        Self {
-            name,
-            origin,
-            value: Value::Nothing,
-        }
-    }
-
     #[must_use]
     pub fn sourced(name: ResourceLocationBuf, origin: Option<usize>, source: Source<'s>) -> Self {
         Self {
@@ -382,10 +372,6 @@ fn collect<'s>(
             match value {
                 Value::Source(source) => sources.push(source),
                 Value::Absent(message) => {
-                    report.errors.push(Diagnostic::entry(key, &name, message));
-                }
-                Value::Nothing => {
-                    let message = "the entry has no value";
                     report.errors.push(Diagnostic::entry(key, &name, message));
                 }
             }

@@ -17,6 +17,16 @@ pub enum WorldList {
     Unavailable(WorldStoreError),
 }
 
+impl WorldList {
+    #[must_use]
+    pub fn worlds(&self) -> &[WorldSummary] {
+        match self {
+            Self::Ready(list) => list,
+            Self::Reading | Self::Unavailable(_) => &[],
+        }
+    }
+}
+
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub enum WorldTypes {
     #[default]

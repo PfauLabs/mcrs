@@ -1,5 +1,6 @@
 use core::convert::Infallible;
 use mcrs_minecraft_gui_menu::{CursorGrab, grab};
+use mcrs_minecraft_inventory_client::CreativeScreen;
 
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
@@ -91,7 +92,7 @@ impl Plugin for InventoryClicksPlugin {
                         container_draw,
                         crate::menu_item_tooltip::request_menu_item_tooltip
                             .run_if(resource_exists::<ItemTable>)
-                            .run_if(not(MenuScreenKind::Creative.on_any_menu())),
+                            .run_if(not(any_with_component::<CreativeScreen>)),
                     )
                         .chain()
                         .in_set(GuiPhase::Draw)
@@ -201,16 +202,9 @@ fn click_in_menu(
     mut state: Local<ClickState<ScreenEvent>>,
     mut menu_stacks: Local<MenuStacks>,
 ) {
-    match stacks.clicked() {
-        Some(MenuScreenKind::Container) => {}
-        Some(MenuScreenKind::Creative) => {
-            state.reset(&mut gestures);
-            return;
-        }
-        None => {
-            state.reset(&mut gestures);
-            return;
-        }
+    if stacks.clicked() != Some(MenuScreenKind::Container) {
+        state.reset(&mut gestures);
+        return;
     }
     if state.restart_if_stale(&mut gestures, &mut world_and_outputs.p1()) {
         return;

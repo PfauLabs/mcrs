@@ -1,5 +1,6 @@
 use bevy_app::App;
 use bevy_app::Plugin;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
@@ -47,6 +48,10 @@ impl Plugin for InventoryDecodePlugin {
             .add_observer(close_container)
             .add_observer(set_creative_mode_slot);
     }
+}
+
+fn is_dead(health: &Query<&Health>, player: Entity) -> bool {
+    health.get(player).is_ok_and(|health| !health.has_health())
 }
 
 fn close_container(received: On<Received<ServerboundContainerClose>>, mut commands: Commands) {
@@ -106,10 +111,7 @@ fn set_carried_item(
     health: Query<&Health>,
     mut commands: Commands,
 ) {
-    if health
-        .get(received.entity)
-        .is_ok_and(|health| !health.has_health())
-    {
+    if is_dead(&health, received.entity) {
         return;
     }
     let Some(packet) = received.packet() else {
@@ -130,10 +132,7 @@ fn set_creative_mode_slot(
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
-    if health
-        .get(received.entity)
-        .is_ok_and(|health| !health.has_health())
-    {
+    if is_dead(&health, received.entity) {
         return;
     }
     let Some(packet) = received.packet() else {
@@ -171,11 +170,7 @@ fn pick_item_from_block(
     health: Query<&Health>,
     mut commands: Commands,
 ) {
-    if unloaded.contains(received.entity)
-        || health
-            .get(received.entity)
-            .is_ok_and(|health| !health.has_health())
-    {
+    if unloaded.contains(received.entity) || is_dead(&health, received.entity) {
         return;
     }
     let Some(packet) = received.packet() else {

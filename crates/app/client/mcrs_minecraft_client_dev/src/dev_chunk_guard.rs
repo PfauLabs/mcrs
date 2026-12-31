@@ -15,7 +15,6 @@ impl Plugin for ChunkGuardPlugin {
         app.insert_resource(ChunkGuard {
             level: self.level,
             armed: false,
-            reported: 0,
         })
         .add_systems(Update, check);
     }
@@ -25,7 +24,6 @@ impl Plugin for ChunkGuardPlugin {
 pub struct ChunkGuard {
     level: Guard,
     armed: bool,
-    reported: usize,
 }
 
 fn check(
@@ -56,7 +54,6 @@ fn check(
     if !guard.armed {
         return;
     }
-    guard.reported += 1;
     error!(
         col_x = column.x,
         col_z = column.z,

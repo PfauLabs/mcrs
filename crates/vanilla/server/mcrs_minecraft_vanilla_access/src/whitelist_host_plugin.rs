@@ -10,7 +10,6 @@ pub(crate) struct WhitelistHostPlugin;
 
 impl Plugin for WhitelistHostPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Whitelist>();
         app.add_observer(apply_whitelist_edit);
         app.add_observer(enforce_whitelist);
     }

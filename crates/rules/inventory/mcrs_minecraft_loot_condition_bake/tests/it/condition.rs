@@ -18,7 +18,7 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
 };
-use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionProblem, ConditionRejection};
+use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionProblem};
 use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -127,27 +127,34 @@ fn a_condition_is_validated_against_the_key_set_of_the_node() {
     let cases = [
         (
             r#"{"type": "minecraft:entity_properties", "entity": "this"}"#,
-            Ok(()),
+            (vec![], Ok(())),
         ),
         (
             r#"{"type": "minecraft:entity_properties", "entity": "attacker"}"#,
-            Err(ConditionRejection::NotAllowed(ParamNotAllowed {
-                param: ContextParam::AttackingEntity,
-                key_set: ContextKeySet::CommandPredicate,
-            })),
+            (
+                vec![],
+                Err(ParamNotAllowed {
+                    param: ContextParam::AttackingEntity,
+                    key_set: ContextKeySet::CommandPredicate,
+                }),
+            ),
         ),
         (
             r#"{"type": "minecraft:killed_by_player"}"#,
-            Err(ConditionRejection::NotAllowed(ParamNotAllowed {
-                param: ContextParam::LastDamagePlayer,
-                key_set: ContextKeySet::CommandPredicate,
-            })),
+            (
+                vec![],
+                Err(ParamNotAllowed {
+                    param: ContextParam::LastDamagePlayer,
+                    key_set: ContextKeySet::CommandPredicate,
+                }),
+            ),
         ),
         (
             r#"{"type": "minecraft:inverted", "term": "t:nope"}"#,
-            Err(ConditionRejection::Unresolved(
-                ConditionProblem::UnknownPredicate("t:nope".to_owned()),
-            )),
+            (
+                vec![ConditionProblem::UnknownPredicate("t:nope".to_owned())],
+                Ok(()),
+            ),
         ),
     ];
     let items = test_item_table();
@@ -157,11 +164,9 @@ fn a_condition_is_validated_against_the_key_set_of_the_node() {
             ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
                 .expect("the loot registries are declared");
         let file: ConditionFile = serde_json::from_str(json).expect(json);
-        assert_eq!(
-            baker.validate(&file, ContextKeySet::CommandPredicate),
-            expected,
-            "{json}"
-        );
+        let baked = baker.condition(&file);
+        let checked = baked.value.reads().check(ContextKeySet::CommandPredicate);
+        assert_eq!((baked.report.problems, checked), expected, "{json}");
     }
 }
 

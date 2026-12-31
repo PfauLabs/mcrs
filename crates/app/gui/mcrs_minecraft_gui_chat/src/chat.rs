@@ -98,7 +98,7 @@ pub(crate) fn chat_lines<'c>(
     });
     let text_origin = |slot: usize| text_origin(size, slot);
     let (hovered, hovered_message) = pointer.as_ref().map_or((None, None), |pointer| {
-        text_under(lines, page, text_origin, pointer.at, font).map_or((None, None), |under| {
+        text_under(lines, page, size, pointer.at, font).map_or((None, None), |under| {
             (
                 under.span.hover.and_then(|index| events.hover(index)),
                 Some(under.message),

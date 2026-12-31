@@ -3,7 +3,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
-use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::In;
@@ -22,6 +21,7 @@ use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_item::capacity;
 use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_session::Owner as PlayerOwner;
 use mcrs_minecraft_engine_slot_gate::GateQuery;
@@ -44,13 +44,16 @@ use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_motion_state::Transform;
 
-use crate::Collect;
-use crate::ItemCollector;
 use crate::Owner;
 use crate::PickedUp;
-use crate::max_count::max_count;
 use crate::merge_items::ITEM_SIZE;
 use crate::step_items::Stepped;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Collect {
+    Survival,
+    Creative,
+}
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct Claimed(Vec<Entity>);
@@ -88,7 +91,6 @@ pub(crate) fn collect_items(
     stepped: Res<Stepped>,
     items: Query<(&ItemEntity, &Transform, Option<&Owner>)>,
     players: Query<PlayerParts, (With<Player>, With<PlayerOwner>)>,
-    others: Query<(Entity, &ItemCollector), Without<Player>>,
     mut claimed: ResMut<Claimed>,
     mut sorted: Local<Vec<Collector>>,
 ) {
@@ -99,17 +101,11 @@ pub(crate) fn collect_items(
             Some(Collector {
                 uuid: uuid.as_u128(),
                 entity,
-                reach: pickup_box(shape.bounds(transform.translation), None),
+                reach: pickup_box(shape.bounds(transform.translation)),
                 mode: player_mode(game_mode, health)?,
             })
         },
     ));
-    sorted.extend(others.iter().map(|(entity, collector)| Collector {
-        uuid: collector.uuid,
-        entity,
-        reach: pickup_box(collector.bounds, collector.vehicle),
-        mode: collector.mode,
-    }));
     sorted.sort_unstable_by_key(|collector| (collector.uuid, collector.entity));
     for stepped in &stepped.0 {
         let Ok((item, transform, owner)) = items.get(stepped.stack) else {
@@ -188,9 +184,6 @@ fn pick_up(
     mut claimed: ResMut<Claimed>,
     mut changes: Option<ResMut<Messages<SlotChanged>>>,
 ) {
-    if claimed.0.contains(&offer.stack) {
-        return;
-    }
     let (Ok((slots, selected)), Ok(id)) =
         (collectors.get(offer.collector), dropped.get(offer.stack))
     else {
@@ -200,7 +193,7 @@ fn pick_up(
     let Some(count) = reader.count(offer.stack).map(Count::get) else {
         return;
     };
-    let max = max_count(&reader, offer.stack);
+    let max = capacity(&reader, offer.stack);
     let damage: Option<Damage> = reader.view(offer.stack).and_then(|view| Holds::get(&view));
     let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
         Stacking::Alone
@@ -320,10 +313,6 @@ fn keep_or_destroy(
 }
 
 #[must_use]
-pub fn pickup_box(player: Aabb, vehicle: Option<Aabb>) -> Aabb {
-    match vehicle {
-        Some(vehicle) => Aabb::new(player.min.min(vehicle.min), player.max.max(vehicle.max))
-            .inflate(DVec3::new(1.0, 0.0, 1.0)),
-        None => player.inflate(DVec3::new(1.0, 0.5, 1.0)),
-    }
+pub fn pickup_box(player: Aabb) -> Aabb {
+    player.inflate(DVec3::new(1.0, 0.5, 1.0))
 }

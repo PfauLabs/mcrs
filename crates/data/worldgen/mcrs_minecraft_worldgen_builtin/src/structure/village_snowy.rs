@@ -61,7 +61,7 @@ fn steep_roof(c: &mut Canvas, gable: Gable) {
 fn slabbed_roof(c: &mut Canvas, x: i32, y: i32) {
     let slabs = [x, x + 2, x + 3, x + 5];
     let gable = Gable::new(X, [0, 6], [x, x + 5], y, 4);
-    c.stepped_gable(gable, &S.spruce_planks, None, Some(&S.spruce_planks));
+    c.stepped_gable(gable, &S.spruce_planks, Some(&S.spruce_planks));
     c.fill(&S.spruce_slab_top, slabs, y - 1, [0, 6]);
     for step in 0..4 {
         c.fill(&K.slab, slabs, y + 1 + step, [step, 6 - step]);
@@ -1100,7 +1100,7 @@ fn snowy_masons_house_2(c: &mut Canvas) {
     c.fill(&K.slab, 2..=8, 4, [0, 8]);
     for y in [4, 5] {
         let gable = Gable::new(X, [1, 7], [2, 8], y, 4);
-        c.stepped_gable(gable, &S.spruce_planks, None, Some(&S.spruce_planks));
+        c.stepped_gable(gable, &S.spruce_planks, Some(&S.spruce_planks));
     }
     c.fill(&K.slab, 2..=8, 7, [2, 6]);
     c.fill(&K.slab, 2..=8, 8, [3, 5]);

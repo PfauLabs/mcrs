@@ -1,4 +1,4 @@
-use bevy_ecs::system::Query;
+use bevy_ecs::system::{Query, Res, SystemParam};
 use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::PathFailure;
@@ -10,22 +10,26 @@ use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
 
-pub(crate) struct PathTargets<'a> {
-    pub(crate) index: &'a EntityIndex,
-    pub(crate) positions: &'a Query<'a, 'a, &'static Transform>,
-    pub(crate) blocks: MobBlocks<'a>,
+#[derive(SystemParam)]
+pub(crate) struct TargetParts<'w, 's> {
+    index: Res<'w, EntityIndex>,
+    positions: Query<'w, 's, &'static Transform>,
 }
 
-impl PathTargets<'_> {
-    pub(crate) fn locate(&self, target: PathTarget) -> Result<BlockPos, PathFailure> {
+impl TargetParts<'_, '_> {
+    pub(crate) fn locate(
+        &self,
+        blocks: &MobBlocks<'_>,
+        target: PathTarget,
+    ) -> Result<BlockPos, PathFailure> {
         let at = match target {
             PathTarget::Block(at) => at,
             PathTarget::Entity(key) => self.block_of(key).ok_or(PathFailure::TargetGone)?,
         };
         ground_target(
-            &self.blocks.unmasked(),
-            self.blocks.table,
-            self.blocks.blocks.block_ys(),
+            &blocks.unmasked(),
+            blocks.table,
+            blocks.blocks.block_ys(),
             at,
         )
         .ok_or(PathFailure::ColumnNotLoaded)

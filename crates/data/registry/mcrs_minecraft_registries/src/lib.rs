@@ -24,7 +24,7 @@ pub use diagnostics::{Diagnostic, Diagnostics, Missing, Referrer};
 pub use mcrs_minecraft_registries_derive::{FromWire, Resolve, registry_value};
 pub use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 pub use mcrs_minecraft_static_registry as static_key;
-pub use mcrs_minecraft_static_registry::{StaticEntry, static_registry};
+pub use mcrs_minecraft_static_registry::static_registry;
 pub use mcrs_minecraft_wire::{FromWire, WireId, WireNames, wire_as_named};
 pub use network::{ClientPacks, NetworkSnapshot};
 pub use origin::Origin;

@@ -17,7 +17,6 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::Holder;
-use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::PlayerHolders;
 use crate::player_policy::{ArmourGates, player_policy};
@@ -36,38 +35,24 @@ pub fn restore_holders(
         .entity(player)
         .load_inventory(stacks.slots.into())
         .insert(Selected(stacks.selected));
-    load_carried(
-        commands.reborrow(),
-        holders,
-        stacks.cursor,
-        stacks.craft_grid,
-    );
+    commands
+        .entity(holders.cursor)
+        .load_inventory(vec![stacks.cursor]);
+    commands
+        .entity(holders.craft_grid)
+        .load_inventory(stacks.craft_grid.into());
     commands
         .entity(holders.craft_result)
         .load_inventory(vec![None]);
-}
-
-fn load_carried(
-    mut commands: Commands<'_, '_>,
-    holders: PlayerHolders,
-    cursor: Option<ItemStack>,
-    craft_grid: [Option<ItemStack>; 4],
-) {
-    commands.entity(holders.cursor).load_inventory(vec![cursor]);
-    commands
-        .entity(holders.craft_grid)
-        .load_inventory(craft_grid.into());
 }
 
 pub(crate) fn hold_new_player(
     add: On<Add<Player>>,
     mut commands: Commands,
     players: Query<Option<&PlayerHolders>>,
-    armour: Option<Res<ArmourGates>>,
 ) {
     let player = add.entity;
     if let Ok(None) = players.get(player) {
-        holders_of(commands.reborrow(), player, None, armour.as_deref());
         commands.run_system_cached_with(restore_holders, (player, PlayerItems::default()));
     }
 }

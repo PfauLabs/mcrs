@@ -15,9 +15,9 @@ use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::insert_stack::max_stack_size;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_request::RequestPurpose;
 use mcrs_minecraft_inventory_transaction::Op;
@@ -105,7 +105,9 @@ pub(crate) fn is_creative(game_mode: Option<&PlayerGameMode>) -> bool {
 }
 
 pub(crate) fn fits(stack: Option<&ItemStack>, table: &ItemTable) -> bool {
-    stack.is_none_or(|stack| stack.count().get() <= max_stack_size(stack, table))
+    stack.is_none_or(|stack| {
+        stack.count().get() <= StackWithTable::new(stack, table).max_stack_size()
+    })
 }
 
 pub(crate) fn despawn_if_rejected(world: &mut World, player: Entity, stack: Entity, id: RequestId) {

@@ -37,7 +37,6 @@ use mcrs_minecraft_inventory_transaction::Planned;
 use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_inventory_transaction::plan;
 use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::Denial;
 use crate::Refusal;
@@ -308,15 +307,8 @@ fn apply(world: &mut World, holder: Entity, id: RequestId, settlement: &mut Sett
         else {
             continue;
         };
-        let mut earlier = settlement.placed.iter().take(index);
-        let unplaced = Placement::of(world, original) == Some(Placement::Nowhere)
-            && !earlier
-                .any(|placed| matches!(placed.source, Source::Same(same) if same == original));
-        let stack = if unplaced {
-            Some(original)
-        } else {
-            spawn_copy(world, original, count)
-        };
+        let earlier = settlement.placed.iter().take(index);
+        let stack = resolve_copy(world, original, count, earlier.map(|placed| &placed.source));
         if let (Some(stack), Some(placed)) = (stack, settlement.placed.get_mut(index)) {
             placed.source = Source::Same(stack);
         }
@@ -329,18 +321,10 @@ fn apply(world: &mut World, holder: Entity, id: RequestId, settlement: &mut Sett
         else {
             continue;
         };
-        let reused = |source: &Source| matches!(*source, Source::Same(same) if same == original);
-        let unplaced = Placement::of(world, original) == Some(Placement::Nowhere)
-            && !settlement
-                .placed
-                .iter()
-                .any(|placed| reused(&placed.source))
-            && !(settlement.dropped.iter().take(index)).any(|earlier| reused(&earlier.source));
-        let stack = if unplaced {
-            Some(original)
-        } else {
-            spawn_copy(world, original, count)
-        };
+        let placed = settlement.placed.iter().map(|placed| &placed.source);
+        let earlier = settlement.dropped.iter().take(index);
+        let taken = placed.chain(earlier.map(|dropped| &dropped.source));
+        let stack = resolve_copy(world, original, count, taken);
         if let (Some(stack), Some(dropped)) = (stack, settlement.dropped.get_mut(index)) {
             dropped.source = Source::Same(stack);
         }
@@ -375,6 +359,21 @@ fn apply(world: &mut World, holder: Entity, id: RequestId, settlement: &mut Sett
     }
 }
 
+fn resolve_copy<'a>(
+    world: &mut World,
+    original: Entity,
+    count: u8,
+    mut taken: impl Iterator<Item = &'a Source>,
+) -> Option<Entity> {
+    let unplaced = Placement::of(world, original) == Some(Placement::Nowhere)
+        && !taken.any(|source| matches!(*source, Source::Same(same) if same == original));
+    if unplaced {
+        Some(original)
+    } else {
+        spawn_copy(world, original, count)
+    }
+}
+
 fn set_count(world: &mut World, stack: Entity, count: u8) {
     if let (Some(count), Some(mut current)) = (Count::new(count), world.get_mut::<Count>(stack)) {
         current.set_if_neq(count);
@@ -382,14 +381,10 @@ fn set_count(world: &mut World, stack: Entity, count: u8) {
 }
 
 fn spawn_copy(world: &mut World, original: Entity, count: u8) -> Option<Entity> {
-    let mut value = (world.run_system_cached_with(value_of, original).ok())??;
+    let mut value = Stacks::value_in(world, original)?;
     value.set_count(Count::new(count)?);
     let entity = world.spawn_empty();
     let copy = entity.id();
     spawn_stack(entity, value);
     Some(copy)
-}
-
-fn value_of(In(stack): In<Entity>, mut stacks: Stacks) -> Option<ItemStack> {
-    stacks.to_value(stack)
 }

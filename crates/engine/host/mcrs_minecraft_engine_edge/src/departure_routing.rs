@@ -6,15 +6,6 @@ use mcrs_minecraft_engine_channel::{RoutedDeparture, ToDim};
 use mcrs_minecraft_engine_player_flow::PlayerTransfer;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionAnchors, SessionPlacement};
 
-fn placed_anchor(host: &World, session: PlayerSession, source: Entity) -> Option<Entity> {
-    host.get_resource::<SessionAnchors>()
-        .and_then(|anchors| anchors.get(session))
-        .filter(|&anchor| {
-            host.get::<SessionPlacement>(anchor)
-                .is_some_and(|placement| placement.place().dim() == Some(source))
-        })
-}
-
 fn has_ended(host: &World, session: PlayerSession) -> bool {
     host.get_resource::<SessionAnchors>()
         .is_none_or(|anchors| anchors.get(session).is_none())
@@ -65,8 +56,11 @@ fn hand_over(
     if let Err(error) = host.try_run_schedule(OutboundFlush) {
         tracing::warn!("the packets of a player leaving were not flushed: {error}");
     }
-    let Some(mut placement) = placed_anchor(host, session, source)
+    let Some(mut placement) = host
+        .get_resource::<SessionAnchors>()
+        .and_then(|anchors| anchors.get(session))
         .and_then(|anchor| host.get_mut::<SessionPlacement>(anchor))
+        .filter(|placement| placement.place().dim() == Some(source))
     else {
         return false;
     };

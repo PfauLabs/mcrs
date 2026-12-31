@@ -13,6 +13,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_item::capacity;
 use mcrs_minecraft_engine_section::SectionSearch;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -24,7 +25,6 @@ use mcrs_minecraft_motion_state::Transform;
 use rustc_hash::FxHashSet;
 
 use crate::Owner;
-use crate::max_count::max_count;
 use crate::step_items::Stepped;
 
 pub(crate) const ITEM_SIZE: f32 = 0.25;
@@ -120,7 +120,7 @@ pub(crate) fn merge_pairs(
             continue;
         };
         let (first_count, second_count) = (first_count.get(), second_count.get());
-        let max = max_count(&reader, pair.first);
+        let max = capacity(&reader, pair.first);
         let total = u16::from(first_count) + u16::from(second_count);
         let merges = first_owner == second_owner
             && first.can_merge(first_count, max)

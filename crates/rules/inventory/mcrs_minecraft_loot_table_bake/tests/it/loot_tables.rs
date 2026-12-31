@@ -4,10 +4,12 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootCondition;
-use mcrs_minecraft_loot_condition::{ContextParam, LootContext, LootInputs, ParamNotAllowed};
+use mcrs_minecraft_loot_condition::{
+    ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed,
+};
 use mcrs_minecraft_loot_condition_bake::{ConditionProblem, LootRegistriesMissing};
 use mcrs_minecraft_loot_condition_file::ConditionFile;
-use mcrs_minecraft_loot_table::{BakedLoot, LootScratch, LootTables, PredicateRef, RollError};
+use mcrs_minecraft_loot_table::{BakedLoot, LootScratch, LootTables, RollError};
 use mcrs_minecraft_loot_table_bake::{
     LootIssue, LootProbe, LootProblem, LootRejection, LootTableFile, ModifierFile, add_loot_tables,
     bake_loot_tables,
@@ -816,21 +818,23 @@ fn a_named_and_a_baked_predicate_are_tested_alike() {
     let baked = LootProbe::new(&loot.tables, &loot.named, blocks(), registries, &item_names)
         .bake_predicate(&file, ContextKeySet::Block)
         .expect("the predicate bakes");
+    let named = |name| {
+        let id = predicate_id(name);
+        &loot.named.predicates.get(id.index()).expect(name).node
+    };
     let cases = [
-        (PredicateRef::Named(predicate_id("c:always")), true),
-        (PredicateRef::Named(predicate_id("c:never")), false),
-        (PredicateRef::Baked(&baked), true),
+        (named("c:always"), true),
+        (named("c:never"), false),
+        (&baked, true),
     ];
-    for (predicate, expected) in cases {
-        let tested = loot.tables.test_predicate(
-            &loot.named,
-            predicate,
-            &context,
-            &world,
-            &mut random,
-            &mut scratch,
-        );
-        assert_eq!(tested, Some(expected), "{predicate:?}");
+    for (condition, expected) in cases {
+        let inputs = LootInputs {
+            named: &loot.named,
+            context: &context,
+            world: &world,
+        };
+        let tested = ConditionEvaluation::new(inputs, &mut random, &mut scratch).test(condition);
+        assert_eq!(tested, expected, "{condition:?}");
     }
 }
 

@@ -1373,7 +1373,8 @@ fn an_item_and_a_block_of_one_name_keep_their_own_numbers() {
     assert_eq!(blocks.by_name(&stone), Some(Block::Stone.id()));
 
     let mut differing = 0;
-    for (item, name) in items.iter() {
+    for name in items.names().iter() {
+        let item = items.by_name(name).unwrap();
         let Some(block) = blocks.by_name(name) else {
             continue;
         };

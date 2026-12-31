@@ -2,11 +2,12 @@ use std::path::Path;
 
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_dimension::WorldSave;
-use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, load_player, write_player};
+use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, write_player};
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, PlayerFlying};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_player_file_fixtures::load_player_file;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
@@ -60,7 +61,7 @@ pub(crate) fn a_vanilla_player_file_writes_back_equal(world: &mut World, dir: &P
         ))
         .id();
 
-    load_player(world, player);
+    load_player_file(world, player, dir, id);
     assert!(
         world.get::<UnreadablePlayerDat>(player).is_none(),
         "the load rejected the file"

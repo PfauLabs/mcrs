@@ -81,7 +81,7 @@ The author read the facts at commit `f406832b5`. The tree commands are those of 
 - `ask_world_columns` calls `DimCells::take_generation_asks`. That call drains the asks of each
   dimension. `deliver_world_columns` calls `DimCells::deliver_generated`.
 
-Thus the engine has a generation seam today: `GenerationAsk` and `GenerationAnswer` of
+Thus the engine has a generation seam today: `ColumnWant` and `GenerationAnswer` of
 `engine_columns`. The seam has one consumer by its shape. A second plugin gets no ask, because
 the first one drains them all.
 

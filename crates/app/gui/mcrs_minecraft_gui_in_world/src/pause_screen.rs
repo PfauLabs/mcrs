@@ -1,9 +1,9 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::*;
 use mcrs_minecraft_client_local_world::LocalServer;
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, GuiExtent, GuiRect};
-use mcrs_minecraft_gui_layout::{Child, Grid, LayoutCell, Padding, RowFill, text_line_extent};
+use mcrs_minecraft_gui_layout::{Child, Grid, LayoutCell, Padding, RowFill};
 use mcrs_minecraft_widget_kernel::WidgetId;
 
 use mcrs_minecraft_font::ClientLanguage;
@@ -11,7 +11,7 @@ use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
 
-use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu::{WidgetScreen, centred_line};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
@@ -34,14 +34,6 @@ pub(crate) fn pause_screen(
     font: &Font,
     last_key: &str,
 ) -> Option<[Widget; 4]> {
-    let title = language.get("menu.game");
-    let title_size = text_line_extent(font.str_width(title), None);
-    let title_at = GuiRect::new(
-        screen.width / 2 - title_size.width / 2,
-        TITLE_TOP,
-        title_size.width,
-        title_size.height,
-    );
     let cell = LayoutCell {
         padding: Padding {
             left: 4,
@@ -76,14 +68,12 @@ pub(crate) fn pause_screen(
     let button =
         |id, rect, key| Widget::new(id, rect, language.get(key).to_owned(), WidgetKind::Button);
     Some([
-        Widget::new(
+        centred_line(
             TITLE,
-            title_at,
-            title.to_owned(),
-            WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            },
+            TITLE_TOP,
+            language.get("menu.game").to_owned(),
+            screen,
+            font,
         ),
         button(BACK_TO_GAME, rects.next()?, "menu.returnToGame"),
         button(OPTIONS, rects.next()?, "menu.options"),

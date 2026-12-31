@@ -95,21 +95,14 @@ pub(crate) fn put_in(world: &mut World, holder: Entity, stack: Entity) -> Option
     let in_holder = entity
         .get::<InSlot>()
         .is_some_and(|slot| slot.holder() == holder);
-    let free = world.get::<Slots>(holder).and_then(Slots::first_free);
-    let placement = match (in_holder, free) {
-        (true, _) => None,
-        (false, Some(index)) => Some(Placement::Slot(InSlot::new_raw(holder, index))),
-        (false, None) => {
+    if !in_holder {
+        let Some(index) = world.get::<Slots>(holder).and_then(Slots::first_free) else {
             given.remainder = Some(stack);
-            None
-        }
-    };
-    if given.remainder.is_none() {
-        given.stack.get_or_insert(stack);
+            return Some(given);
+        };
+        Placement::Slot(InSlot::new_raw(holder, index)).apply_raw(world, stack);
     }
-    if let Some(placement) = placement {
-        placement.apply_raw(world, stack);
-    }
+    given.stack.get_or_insert(stack);
     Some(given)
 }
 

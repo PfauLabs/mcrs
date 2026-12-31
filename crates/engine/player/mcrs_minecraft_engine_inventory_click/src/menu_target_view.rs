@@ -1,61 +1,39 @@
-use core::ops::Range;
-
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_inventory_menu::MenuButtons;
-use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_inventory_click::Menu;
 use mcrs_minecraft_inventory_click::Slots;
 use mcrs_minecraft_inventory_drag::DragEntry;
 use mcrs_minecraft_inventory_drag::DragKind;
 use mcrs_minecraft_inventory_drag::DragSplit;
-use mcrs_minecraft_inventory_menu::MenuLayout;
 
 use crate::click_menu::ClickMenu;
-use crate::click_slots::ClickSlots;
 
-pub struct MenuTargetView<'w> {
-    pub(crate) layout: &'w MenuLayout,
-    pub(crate) parts: &'w MenuParts,
-    pub(crate) buttons: MenuButtons,
-    pub(crate) shown: Option<Range<u16>>,
-    pub(crate) slots: ClickSlots<'w>,
-}
+pub struct MenuTargetView<'w>(pub(crate) ClickMenu<'w>);
 
 impl MenuTargetView<'_> {
-    fn menu(&self) -> ClickMenu<'_> {
-        ClickMenu {
-            layout: self.layout,
-            parts: self.parts,
-            buttons: self.buttons,
-            shown: self.shown.clone(),
-            slots: &self.slots,
-        }
-    }
-
     #[must_use]
     pub fn joins_drag(&self, index: u16) -> Option<DragEntry> {
-        mcrs_minecraft_inventory_click::joins_drag(&self.menu(), &self.slots, index)
+        mcrs_minecraft_inventory_click::joins_drag(&self.0, &self.0.slots, index)
     }
 
     #[must_use]
     pub fn stays_in_drag(&self, index: u16) -> Option<DragEntry> {
-        mcrs_minecraft_inventory_click::stays_in_drag(&self.menu(), &self.slots, index)
+        mcrs_minecraft_inventory_click::stays_in_drag(&self.0, &self.0.slots, index)
     }
 
     #[must_use]
     pub fn drag_split(&self, kind: DragKind, size: u32) -> Option<DragSplit> {
-        let carried = self.slots.load(self.slots.cursor())?.stack?;
+        let carried = self.0.slots.load(self.0.slots.cursor())?.stack?;
         Some(DragSplit::from_carried(kind, &carried, size))
     }
 
     #[must_use]
     pub fn permits_pick_up_all(&self, index: u16) -> bool {
-        self.menu().permits_pick_up_all(index)
+        self.0.permits_pick_up_all(index)
     }
 
     #[must_use]
     pub fn entry_count(&self) -> u16 {
-        self.menu().entry_count()
+        self.0.entry_count()
     }
 
     #[must_use]
@@ -66,8 +44,8 @@ impl MenuTargetView<'_> {
         alike: impl FnOnce(Entity) -> bool,
     ) -> bool {
         mcrs_minecraft_inventory_click::shift_double_click_moves(
-            &self.menu(),
-            &self.slots,
+            &self.0,
+            &self.0.slots,
             target,
             index,
             |stack| alike(stack.entity),

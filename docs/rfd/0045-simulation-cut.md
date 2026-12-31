@@ -385,6 +385,6 @@ owned column directly. The three save systems copy or take the ticks directly an
 of `ColumnSaveSet`. `LandedTicks`, `ColumnTicksAsk`, `ColumnTicksAnswer`, `TickHandoff`,
 `ColumnTicksExchange` and `hand_over_column_ticks` are gone. `StepState` is a public type of
 `simulation`. The system that sends the hold of a cold column to the store is
-`report_cold_columns`.
+`write_cold_columns`.
 
 Open point for the author: a tile task still owns two empty queues.

@@ -1,4 +1,6 @@
+use mcrs_minecraft_anvil::section_row;
 use mcrs_minecraft_chunk::{LightLayer, LightStorage};
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
@@ -113,7 +115,7 @@ fn set_bit(mask: &mut Vec<u64>, bit_idx: usize) {
 const MASK_WORD_BITS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
 
 pub fn build_fullbright_light_data(rows: usize) -> LightData<'static> {
-    let words = rows / MASK_WORD_BITS + usize::from(rows % MASK_WORD_BITS != 0);
+    let words = Divisor::<NonZeroUsize>::new(MASK_WORD_BITS).div_ceil(rows);
     let all_rows: Vec<u64> = (0..words)
         .map(|word| u64::MAX >> (64 - (rows - word * 64).min(64)))
         .collect();
@@ -148,11 +150,7 @@ fn pack_sections(
     sections.sort_unstable_by_key(|section| section.y);
     let mut packer = LayerPacker::with_capacity(sections.len());
     for section in sections.iter() {
-        let row = section
-            .y
-            .checked_sub(min_section_y)
-            .and_then(|index| usize::try_from(index).ok())
-            .and_then(|index| index.checked_add(1));
+        let row = section_row(min_section_y, section.y).and_then(|index| index.checked_add(1));
         if let Some(row) = row {
             pack_chunk(
                 WireRow::Section,

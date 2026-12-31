@@ -14,9 +14,6 @@ use mcrs_minecraft_command_context::{
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct HandlerKey(pub(crate) u16);
-
 #[derive(Clone, Copy)]
 pub struct Installed<F> {
     pub system: Entity,
@@ -38,18 +35,17 @@ struct Prototype<Q: Send + Sync + 'static, G: Send + Sync + 'static> {
 #[derive(Default)]
 pub(crate) struct DefinitionStore {
     world: World,
-    by_key: Vec<Option<Entity>>,
+    pub(crate) by_key: Vec<Entity>,
 }
 
 impl DefinitionStore {
     fn get(&self, index: usize) -> Option<EntityRef<'_>> {
-        let definition = (*self.by_key.get(index)?)?;
-        self.world.get_entity(definition).ok()
+        self.world.get_entity(*self.by_key.get(index)?).ok()
     }
 }
 
 pub(crate) struct NewHandler<'a> {
-    pub(crate) key: HandlerKey,
+    pub(crate) key: u16,
     pub(crate) definitions: &'a mut DefinitionStore,
 }
 
@@ -63,22 +59,14 @@ impl NewHandler<'_> {
         O: 'static,
         M: 'static,
     {
-        let HandlerKey(key) = self.key;
         let DefinitionStore { world, by_key } = self.definitions;
         let definition = Definition {
             call,
             install: install::<Q, G, I, O, M>,
         };
         let definition = world.spawn((definition, Prototype { system, given }));
-        let definition = definition.id();
-        let index = usize::from(key);
-        if by_key.len() <= index {
-            by_key.resize(index + 1, None);
-        }
-        if let Some(slot) = by_key.get_mut(index) {
-            *slot = Some(definition);
-        }
-        Handler::new(key, HandlerWorld::SourceDimension)
+        by_key.push(definition.id());
+        Handler::new(self.key, HandlerWorld::SourceDimension)
     }
 }
 
@@ -276,13 +264,13 @@ mod tests {
         let system = |_: In<Invocation>| -> CommandResult { Ok(0) };
         let call: RunFn<i32> = |_, _, _, _, _| Ok(0);
         let new = NewHandler {
-            key: HandlerKey(1),
+            key: 0,
             definitions: &mut store,
         };
         new.define(system, GivenNothing(()), call);
         let mut world = World::new();
         world.insert_resource(Handlers::new(HandlerDefinitions::new(store)));
-        for (key, found) in [(1, true), (0, false), (9, false)] {
+        for (key, found) in [(0, true), (1, false), (9, false)] {
             let handler = Handler::new(key, HandlerWorld::Any);
             let run = Handlers::find::<RunFn<i32>>(&mut world, handler);
             assert_eq!(run.is_some(), found, "key {key}");

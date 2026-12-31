@@ -51,12 +51,7 @@ impl CreativeGeometry {
 
     #[must_use]
     pub const fn search_box(&self) -> GuiRect {
-        GuiRect::new(
-            self.window.x.saturating_add(SEARCH_BOX.x),
-            self.window.y.saturating_add(SEARCH_BOX.y),
-            SEARCH_BOX.width,
-            SEARCH_BOX.height,
-        )
+        SEARCH_BOX.offset(self.window)
     }
 
     pub fn tabs(&self) -> impl Iterator<Item = CreativeTabPicture> + use<> {

@@ -20,6 +20,7 @@ mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_widget.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_command.workspace = true
+mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_edit_box.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true

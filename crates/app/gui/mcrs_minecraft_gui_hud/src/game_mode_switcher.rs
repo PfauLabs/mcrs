@@ -29,6 +29,7 @@ use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
 use mcrs_minecraft_gui_scene::{
@@ -71,7 +72,6 @@ const SLOT_SIZE: i32 = 26;
 const ICON_INSET: i32 = 5;
 const SLOT_AREA_PADDED: i32 = 31;
 const ALL_SLOTS_WIDTH: i32 = ICONS.len() as i32 * SLOT_AREA_PADDED - 5;
-const WHITE: u32 = 0xFFFF_FFFF;
 const AQUA: u32 = 0xFF55_FFFF;
 
 pub fn next(mode: GameMode) -> GameMode {
@@ -148,10 +148,8 @@ impl Plugin for GameModeSwitcherPlugin {
             )
             .add_systems(
                 PostUpdate,
-                ((
-                    rebuild_switcher_text
-                        .before(draw)
-                        .run_if(resource_exists_and_changed::<ClientLanguage>),
+                (
+                    rebuild_switcher_text.run_if(resource_exists_and_changed::<ClientLanguage>),
                     draw,
                 )
                     .chain()
@@ -163,7 +161,7 @@ impl Plugin for GameModeSwitcherPlugin {
                             .or_else(resource_exists_and_changed::<ClientLanguage>)
                             .or_else(ItemIcons::changed())
                             .or_else(resource_changed::<SwitcherText>),
-                    ),),
+                    ),
             );
     }
 }
@@ -314,7 +312,7 @@ pub fn rebuild_switcher_text(language: Res<ClientLanguage>, mut text: ResMut<Swi
     }
     let key = vec![Span::new(language.get(SWITCH_KEY_NAME), AQUA)];
     let hint = language.translate("debug.gamemodes.select_next", WHITE, &[key]);
-    text.map_unchanged(|text| &mut text.hint).set_if_neq(hint);
+    text.hint = hint;
 }
 
 struct SwitcherFrame {

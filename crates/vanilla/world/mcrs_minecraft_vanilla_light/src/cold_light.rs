@@ -3,11 +3,8 @@ use bevy_ecs::prelude::{
     IntoScheduleConfigs, Res, ResMut, Resource, resource_changed, resource_exists_and_changed,
 };
 use mcrs_engine_link::{Link, StageHost};
-use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle::LoadCentres;
-use mcrs_minecraft_engine_columns::{
-    ColdLightEdit, ColdStageLandSet, ColumnLight, ColumnProduction, LitSection,
-};
+use mcrs_minecraft_engine_columns::{ColdLightEdit, ColdStageLandSet, ColumnProduction};
 use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 
 use crate::light_budget::LightBudget;
@@ -93,18 +90,7 @@ fn land_cold_light(mut production: ResMut<ColumnProduction>, mut light: ResMut<C
             continue;
         };
         for column in columns {
-            production.lit(ColumnLight {
-                column: column.column,
-                sections: column
-                    .sections
-                    .into_iter()
-                    .map(|section| LitSection {
-                        y: section.pos.y,
-                        block_light: BlockLight(section.block_light.unwrap_or_default()),
-                        sky_light: SkyLight(section.sky_light.unwrap_or_default()),
-                    })
-                    .collect(),
-            });
+            production.lit(column);
         }
     }
 }

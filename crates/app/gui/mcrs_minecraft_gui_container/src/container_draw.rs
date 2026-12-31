@@ -60,7 +60,7 @@ pub(crate) fn container_draw(
     let Ok((player, player_menus)) = player.single() else {
         return;
     };
-    let occupant = |slot: SlotRef| holders.get(slot.holder).ok()?.get(usize::from(slot.index));
+    let occupant = |slot: SlotRef| slot.stack(&holders);
     let icon_of = |stack| icons.get(stack).ok().copied();
     let Some(open) = player_menus.open() else {
         return;

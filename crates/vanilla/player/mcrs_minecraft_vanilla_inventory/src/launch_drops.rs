@@ -57,30 +57,28 @@ pub(crate) fn launch_drops(
         let Ok((transform, pose, attributes, profile)) = players.get(player) else {
             continue;
         };
-        let eye_height = eye_height_of(pose, attributes);
         launch_from_player(
             commands.entity(drop.stack),
             transform,
-            eye_height,
+            pose,
+            attributes,
             profile,
             cause,
         );
     }
 }
 
-pub fn eye_height_of(pose: Option<&Pose>, attributes: Option<&Attributes>) -> f32 {
-    player_dimensions(pose.copied().unwrap_or_default(), attributes).eye_height
-}
-
-pub(crate) fn launch_from_player(
+pub fn launch_from_player(
     mut stack: EntityCommands<'_>,
     transform: Option<&Transform>,
-    eye_height: f32,
+    pose: Option<&Pose>,
+    attributes: Option<&Attributes>,
     profile: Option<&GameProfile>,
     cause: Cause,
 ) {
     let transform = transform.copied().unwrap_or(Transform::IDENTITY);
     let source = profile.map_or(0, |profile| profile.id.as_u128());
+    let eye_height = player_dimensions(pose.copied().unwrap_or_default(), attributes).eye_height;
     stack.launch(hand_launch(transform, eye_height, source, cause));
     if cause == Cause::Throw
         && let Some(profile) = profile

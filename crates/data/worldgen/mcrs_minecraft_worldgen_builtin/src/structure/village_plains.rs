@@ -314,7 +314,7 @@ fn plains_accessory_1(c: &mut Canvas) {
 fn plains_animal_pen_1(c: &mut Canvas) {
     c.solid(&GROUND, [0, 0, 0], [4, 0, 5]);
     c.fence_ring(&K.fence, &K.gate, [0, 1, 0], [4, 5], &[[2, 0]]);
-    c.place(&K.gate.turned(Turn::HALF), 2, 1, 5);
+    c.place(&gate("minecraft:oak_fence_gate", South), 2, 1, 5);
     c.entrance([0, 1, 2], EMPTY, GATE_EAST);
     c.place(&S.poppy, 1, 1, 1);
     c.scatter(&S.short_grass, 1, &[[2, 2], [3, 3]]);
@@ -805,7 +805,7 @@ fn big_house_1(c: &mut Canvas, v: Village) {
     c.boxes(&K.planks, &[([2, 4, 2], [3, 4, 8]), ([4, 4, 7], [4, 4, 8])]);
     c.place(&K.planks, 4, 4, 2);
 
-    c.stepped_gable(Gable::new(Z, [0, 6], [0, 10], 7, 4), &K.planks, None, ridge);
+    c.stepped_gable(Gable::new(Z, [0, 6], [0, 10], 7, 4), &K.planks, ridge);
     c.fill(&K.planks, 1..=5, 8, [1, 9]);
     c.fill(&K.planks, 2..=4, 9, [1, 9]);
     c.fill(&S.pane, 3, [2, 6], [1, 9]);

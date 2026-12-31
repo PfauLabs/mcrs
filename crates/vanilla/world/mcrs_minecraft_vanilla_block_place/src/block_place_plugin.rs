@@ -6,6 +6,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, In, Query, Res};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_block::is_operator_block;
 use mcrs_minecraft_block_behaviour::PlaceRequest;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
@@ -34,10 +35,9 @@ use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::PlaceWrite;
-use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
+use mcrs_minecraft_swing::SwingAnimation;
 use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
 use mcrs_minecraft_volume::{BlockVolume, Volume};
@@ -58,15 +58,6 @@ impl Plugin for BlockPlacePlugin {
     }
 }
 
-const OPERATOR_BLOCKS: [Block; 7] = [
-    Block::CommandBlock,
-    Block::ChainCommandBlock,
-    Block::RepeatingCommandBlock,
-    Block::StructureBlock,
-    Block::Jigsaw,
-    Block::TestBlock,
-    Block::TestInstanceBlock,
-];
 const OPERATOR_LEVEL: u8 = 2;
 const LOWEST_CURSOR: f32 = -0.5;
 const HIGHEST_CURSOR: f32 = 1.5;
@@ -148,7 +139,7 @@ fn request_placement(
         } else {
             Direction::Down
         };
-        packets.write_batch(height_message(session, side, &heights));
+        packets.write(height_message(session, side, &heights));
         return;
     }
     let slot = match request.hand {
@@ -202,7 +193,12 @@ fn request_placement(
     let requested = Requested {
         dimension: dimension.0,
         spends: (mode.0 != GameMode::Creative).then_some(stack),
-        swing: placement_swing(request.entity, request.hand, item.interact),
+        swing: SwingPlayer::animated(
+            request.entity,
+            SwingSource::Interaction,
+            request.hand,
+            item.interact.unwrap_or_default(),
+        ),
         refresh,
     };
     let place = PlaceWrite {
@@ -255,7 +251,7 @@ struct Refresh {
 impl Refresh {
     fn refuse(self, view: &impl Volume, packets: &mut MessageWriter<OutboundPlayerPacket>) {
         if self.limit_message {
-            packets.write_batch(height_message(self.session, self.face, &view.block_ys()));
+            packets.write(height_message(self.session, self.face, &view.block_ys()));
         }
     }
 
@@ -283,10 +279,8 @@ impl Placer {
         if self.mode == GameMode::Spectator {
             return false;
         }
-        let operator_block = OPERATOR_BLOCKS
-            .iter()
-            .any(|operator| operator.id() == block);
-        !operator_block || (self.mode == GameMode::Creative && self.op_level >= OPERATOR_LEVEL)
+        !is_operator_block(block)
+            || (self.mode == GameMode::Creative && self.op_level >= OPERATOR_LEVEL)
     }
 }
 
@@ -308,22 +302,6 @@ struct BlockItem {
     block: Id<Block>,
     state: BlockStateId,
     interact: Option<SwingAnimation>,
-}
-
-fn placement_swing(player: Entity, hand: Hand, animation: Option<SwingAnimation>) -> SwingPlayer {
-    let animation = animation.unwrap_or_default();
-    let kind = match animation.kind {
-        SwingKind::None => SwingAnimationKind::None,
-        SwingKind::Whack => SwingAnimationKind::Whack,
-        SwingKind::Stab => SwingAnimationKind::Stab,
-    };
-    SwingPlayer::new(
-        player,
-        SwingSource::Interaction,
-        hand,
-        kind,
-        animation.duration.max(0),
-    )
 }
 
 fn block_item(
@@ -348,7 +326,7 @@ fn height_message(
     session: PlayerSession,
     side: Direction,
     heights: &RangeInclusive<i32>,
-) -> Option<OutboundPlayerPacket> {
+) -> OutboundPlayerPacket {
     let (key, limit) = if side == Direction::Up {
         ("build.tooHigh", *heights.end())
     } else {
@@ -356,11 +334,11 @@ fn height_message(
     };
     let text: Text =
         Text::translate_args(key, vec![TranslateArg::Number(NbtTag::Int(limit))]).color(Color::RED);
-    Some(to(
+    to(
         session,
         PacketPayload::SystemChat {
             content: text,
             overlay: true,
         },
-    ))
+    )
 }

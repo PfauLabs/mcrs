@@ -191,7 +191,7 @@ fn with_lists(world: &mut World, run: impl FnOnce(&World, &mut TabLists)) {
     }
 }
 
-fn write(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
+pub(crate) fn write(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
     if !packets.is_empty() {
         world.write_message_batch(packets.drain(..));
     }

@@ -4,9 +4,9 @@ use bevy_ecs::prelude::{
     Changed, Component, DetectChangesMut, Entity, MessageWriter, Mut, On, Populated, Query, Res,
     With, Without, on_message,
 };
-use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::SystemParam;
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::{If, Single};
+use bevy_ecs::system::{ScheduleSystem, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_bus::{
     DisconnectCause, GameTime, OutboundPlayerPacket, PacketPayload, disconnect, to,
@@ -126,32 +126,25 @@ impl Plugin for MovementPlugin {
         );
         app.add_systems(
             FixedPreUpdate,
-            (
-                apply_player_requests.run_if(messages_pending::<PlayerRequest>),
-                send_level_packets.run_if(on_message::<LevelLoadStarts>),
-            )
-                .chain_ignore_deferred()
-                .in_set(PlayerMotionSet::OrderRequests),
+            player_requests().in_set(PlayerMotionSet::OrderRequests),
         );
         app.add_systems(
             FixedUpdate,
             (
-                (
-                    apply_player_requests.run_if(messages_pending::<PlayerRequest>),
-                    send_level_packets.run_if(on_message::<LevelLoadStarts>),
-                )
-                    .chain_ignore_deferred()
-                    .in_set(PlayerMotionSet::PacketRequests),
-                (
-                    apply_player_requests.run_if(messages_pending::<PlayerRequest>),
-                    send_level_packets.run_if(on_message::<LevelLoadStarts>),
-                )
-                    .chain_ignore_deferred()
-                    .in_set(PlayerMotionSet::Requests),
+                player_requests().in_set(PlayerMotionSet::PacketRequests),
+                player_requests().in_set(PlayerMotionSet::Requests),
             ),
         );
         app.add_systems(FixedPostUpdate, teleport.in_set(PlayerMotionSet::Teleport));
     }
+}
+
+fn player_requests() -> ScheduleConfigs<ScheduleSystem> {
+    (
+        apply_player_requests.run_if(messages_pending::<PlayerRequest>),
+        send_level_packets.run_if(on_message::<LevelLoadStarts>),
+    )
+        .chain_ignore_deferred()
 }
 
 fn sense_player_fluids(
@@ -311,8 +304,7 @@ impl MovingPlayers<'_, '_> {
         if let Some(destination) = state.resend_due(time) {
             let destination = destination.with_rotation(transform.rotation);
             let id = state.sent(destination, time);
-            self.packets
-                .write(resend(owner, id, destination, transform.rotation));
+            self.packets.write(resend(owner, id, destination));
         }
         true
     }
@@ -396,16 +388,11 @@ fn reachable(position: DVec3) -> DVec3 {
     position.clamp(-MAX_POS, MAX_POS)
 }
 
-fn resend(
-    owner: &Owner,
-    teleport_id: i32,
-    destination: Transform,
-    rotation: Rotation,
-) -> OutboundPlayerPacket {
+fn resend(owner: &Owner, teleport_id: i32, destination: Transform) -> OutboundPlayerPacket {
     let teleport = Teleport {
         position: destination.translation,
         velocity: DVec3::ZERO,
-        look: rotation.into(),
+        look: destination.rotation.into(),
         relative: RelativeFlags::empty(),
     };
     position(owner, teleport_id, &teleport)
@@ -437,10 +424,7 @@ fn teleport(
         let teleport = teleport_to(known, *transform);
         let destination = landing(known, &teleport);
         let teleport_id = state.sent(destination, *time);
-        packet_writer.write(to(
-            owner.0,
-            PacketPayload::PlayerPosition(position_packet(teleport_id, &teleport)),
-        ));
+        packet_writer.write(position(owner, teleport_id, &teleport));
     }
 }
 

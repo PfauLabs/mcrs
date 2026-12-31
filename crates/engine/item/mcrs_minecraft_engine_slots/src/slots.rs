@@ -8,12 +8,12 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::message::Messages;
+use bevy_ecs::system::Query;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_numeric::Divisor;
 
 use crate::Selected;
 use crate::SlotChanged;
-use crate::SlotRef;
 use crate::write_slot_changed;
 
 const WORD: NonZeroUsize = NonZeroUsize::new(u64::BITS as usize).unwrap();
@@ -119,6 +119,19 @@ impl Slots {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SlotRef {
+    pub holder: Entity,
+    pub index: u16,
+}
+
+impl SlotRef {
+    #[must_use]
+    pub fn stack(self, holders: &Query<&Slots>) -> Option<Entity> {
+        holders.get(self.holder).ok()?.get(usize::from(self.index))
+    }
+}
+
 fn set_bits(mut word: u64) -> impl Iterator<Item = usize> {
     iter::from_fn(move || {
         if word == 0 {
@@ -145,12 +158,6 @@ fn despawn_stacks(mut world: DeferredWorld, context: HookContext) {
             );
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Occupant {
-    pub index: u16,
-    pub stack: Entity,
 }
 
 #[cfg(test)]

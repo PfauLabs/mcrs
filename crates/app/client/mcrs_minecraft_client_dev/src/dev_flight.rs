@@ -14,7 +14,6 @@ pub struct ScriptedFlightSystems;
 pub struct ScriptedFlight {
     pub flying_speed: f32,
     pub turn_at: Option<f32>,
-    pub turned: bool,
     pub cruise_height: Option<f64>,
 }
 
@@ -43,10 +42,9 @@ pub(crate) fn fly_scripted(
     let blocked = motion.horizontal_collision;
     let climbing = transform.translation.y < cruise_height;
     if let Some(turn_at) = scripted.turn_at
-        && !scripted.turned
         && time.elapsed_secs() >= turn_at
     {
-        scripted.turned = true;
+        scripted.turn_at = None;
         let rotation = transform.rotation;
         transform.rotation = Rotation::new(rotation.yaw() + 180.0, rotation.pitch());
     }

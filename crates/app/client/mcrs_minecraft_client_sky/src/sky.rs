@@ -1,9 +1,6 @@
-use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
-use bevy::render::render_resource::{
-    Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
-};
+use bevy::render::render_resource::{TextureViewDescriptor, TextureViewDimension};
 use bevy::render::renderer::RenderDevice;
 use bevy::render::{Extract, ExtractSchedule, MainWorld, RenderApp};
 use bevy::transform::TransformSystems;
@@ -36,7 +33,7 @@ use mcrs_minecraft_mob_effect::{
 };
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_render::sky::{ExtractedSky, SkyDrawsOnly, SkyEffects, SkyRenderPlugin};
-use mcrs_minecraft_render::texture_side;
+use mcrs_minecraft_render::{layered_image, texture_side};
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_minecraft_render_layout::SkyUniform;
 use mcrs_minecraft_render_terrain::{RenderDistance, WorldFog};
@@ -613,7 +610,7 @@ fn load_sky_textures(
     let clouds = load_clouds(pack.files(), limit).unwrap_or_else(|error| {
         error!("the sky has no clouds: {error}");
         CloudField {
-            image: sky_image((1, 1), 1, vec![0; 4]),
+            image: layered_image((1, 1), 1, vec![0; 4], ImageSampler::nearest()),
             width: None,
         }
     });
@@ -648,7 +645,12 @@ fn load_celestials(files: &PackFiles, limit: u32) -> LoadedCelestials {
         .iter()
         .flat_map(|layer| layer.resized(side, side).rgba)
         .collect();
-    let mut image = sky_image((side, side), layers.len() as u32, pixels);
+    let mut image = layered_image(
+        (side, side),
+        layers.len() as u32,
+        pixels,
+        ImageSampler::nearest(),
+    );
     image.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
         ..default()
@@ -668,25 +670,9 @@ fn load_clouds(files: &PackFiles, limit: u32) -> Result<CloudField, PackError> {
         height,
     } = files.image_within(CLOUDS, limit)?;
     Ok(CloudField {
-        image: sky_image((width, height), 1, rgba),
+        image: layered_image((width, height), 1, rgba, ImageSampler::nearest()),
         width: NonZero::new(width),
     })
-}
-
-fn sky_image((width, height): (u32, u32), layers: u32, pixels: Vec<u8>) -> Image {
-    let mut image = Image::new(
-        Extent3d {
-            width,
-            height,
-            depth_or_array_layers: layers,
-        },
-        TextureDimension::D2,
-        pixels,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    image.sampler = ImageSampler::nearest();
-    image
 }
 
 fn log_array(name: &str, image: &Image) {

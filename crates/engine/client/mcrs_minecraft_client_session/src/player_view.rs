@@ -99,9 +99,7 @@ fn send_view_distance(
     connection.write_packet(&ServerboundClientInformation(join::client_information(
         requested.0,
     )));
-    if sent.0 != requested.0 {
-        sent.0 = requested.0;
-    }
+    sent.0 = requested.0;
 }
 
 fn on_set_chunk_cache_center(

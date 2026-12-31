@@ -1,4 +1,3 @@
-use core::num::NonZero;
 use std::collections::HashMap;
 
 use crate::sign_text_layout::SignQuad;
@@ -39,8 +38,6 @@ pub(crate) struct TextAssets {
     pub(crate) page: GlyphPage,
     pub(crate) image: Handle<Image>,
 }
-
-const CELL_WIDTH: NonZero<u32> = NonZero::new(CELL as u32).unwrap();
 
 pub(crate) struct GlyphPage {
     width: u32,
@@ -149,16 +146,15 @@ impl GlyphPage {
             };
             let (x, y) = cell_origin(cell);
             let at = self.unifont.as_uvec2() + UVec2::new(x, y);
-            blit(pixels, self.width, at, &cell_pixels, CELL_WIDTH);
+            blit(pixels, self.width, at, &cell_pixels);
         }
     }
 }
 
-fn blit(target: &mut [u8], stride: u32, at: UVec2, source: &[u8], width: NonZero<u32>) {
-    let row = width.get() as usize * 4;
-    for (line, source_row) in source.chunks(row).take(source.len() / row).enumerate() {
+fn blit(target: &mut [u8], stride: u32, at: UVec2, source: &[u8]) {
+    for (line, source_row) in source.as_chunks::<{ CELL * 4 }>().0.iter().enumerate() {
         let start = ((at.y as usize + line) * stride as usize + at.x as usize) * 4;
-        if let Some(target) = target.get_mut(start..start + row) {
+        if let Some(target) = target.get_mut(start..start + source_row.len()) {
             target.copy_from_slice(source_row);
         }
     }
@@ -187,6 +183,23 @@ fn build_assets(
         page,
         image: images.add(image),
     });
+}
+
+pub(crate) fn push_triangles<V: Copy>(
+    corners: [Vec3; 4],
+    uv: [[f32; 2]; 4],
+    vertex: impl Fn(Vec3, [f32; 2]) -> V,
+    out: &mut Vec<V>,
+) {
+    let [corner_0, corner_1, corner_2, corner_3] = corners;
+    let [uv_0, uv_1, uv_2, uv_3] = uv;
+    let [a, b, c, d] = [
+        vertex(corner_0, uv_0),
+        vertex(corner_1, uv_1),
+        vertex(corner_2, uv_2),
+        vertex(corner_3, uv_3),
+    ];
+    out.extend([a, b, c, a, c, d]);
 }
 
 pub(crate) fn linear(argb: u32) -> [f32; 3] {

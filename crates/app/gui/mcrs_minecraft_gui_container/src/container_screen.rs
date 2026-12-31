@@ -71,7 +71,7 @@ pub(crate) fn follow_open_menu(
     let Some(open) = menus.open() else {
         return;
     };
-    let shows_container = menus.iter().next() != Some(open);
+    let shows_container = menus.first() != Some(open);
     if shows_container {
         for shown in screens.iter().filter(|&shown| shown != open) {
             MenuScreenKind::close(commands.entity(shown));

@@ -307,10 +307,8 @@ fn remesh_on_biome_tints(tints: Option<Res<BiomeTints>>, mut loader: ResMut<Load
     }
 }
 
-fn reload_chunks(mut requests: MessageReader<ReloadChunks>, mut loader: ResMut<Loader>) {
-    if requests.read().count() > 0 {
-        loader.mark_all_stale();
-    }
+fn reload_chunks(mut loader: ResMut<Loader>) {
+    loader.mark_all_stale();
 }
 
 fn admit_meshing(
@@ -323,13 +321,13 @@ fn admit_meshing(
     shade: Res<TerrainShade>,
     blend: Res<BiomeBlend>,
     focus: Res<StreamFocus>,
-    uploads: Option<Res<Uploads>>,
+    uploads: Res<Uploads>,
     backlog: Res<UploadBacklog>,
 ) {
     let Some(tints) = tints.filter(|_| catalog.caught_up()) else {
         return;
     };
-    if uploads.is_some_and(|uploads| uploads.waiting_bytes() > backlog.limit) {
+    if uploads.waiting_bytes() > backlog.limit {
         return;
     }
     let _admitting = info_span!("stream admit").entered();

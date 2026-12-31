@@ -110,7 +110,7 @@ impl<C: Component> Plugin for LightLevelsPlugin<C> {
 }
 
 fn toggle(keys: Res<ButtonInput<KeyCode>>, mut levels: ResMut<LightLevels>) {
-    if keys.just_pressed(KeyCode::F4) && !keys.pressed(DEBUG_MODIFIER) {
+    if !keys.pressed(DEBUG_MODIFIER) {
         *levels = levels.next();
     }
 }
@@ -120,9 +120,6 @@ fn sync_pool(
     mut commands: Commands,
     labels: Query<Entity, With<LightLabel>>,
 ) {
-    if !levels.is_changed() {
-        return;
-    }
     if !levels.visible() {
         for label in &labels {
             commands.entity(label).despawn();

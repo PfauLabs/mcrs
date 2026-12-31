@@ -140,7 +140,7 @@ impl Serialize for BlockStateRef {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LightColorFile {
+pub(crate) struct LightColorFile {
     pub color: LightColor,
     pub blocks: Vec<BlockStateRef>,
 }

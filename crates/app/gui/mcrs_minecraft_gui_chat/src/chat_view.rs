@@ -50,7 +50,7 @@ pub(crate) fn open_chat_span_at<'c>(
     font: &Font,
 ) -> Option<&'c Span> {
     let page = per_page(ChatFocus::Focused);
-    text_under(lines, page, |slot| text_origin(size, slot), at, font).map(|under| under.span)
+    text_under(lines, page, size, at, font).map(|under| under.span)
 }
 
 pub(crate) fn text_origin(size: GuiSize, slot: usize) -> IVec2 {
@@ -65,14 +65,14 @@ pub(crate) struct TextUnder<'c> {
 pub(crate) fn text_under<'c>(
     lines: &'c mcrs_minecraft_chat_client::ChatLines<Vec<Span>>,
     page: usize,
-    origin: impl Fn(usize) -> IVec2,
+    size: GuiSize,
     at: IVec2,
     font: &Font,
 ) -> Option<TextUnder<'c>> {
     let mut message = 0;
     for (slot, line) in lines.visible(page) {
         message += usize::from(line.last);
-        if let Some(span) = span_at(font, origin(slot), &line.content, at) {
+        if let Some(span) = span_at(font, text_origin(size, slot), &line.content, at) {
             return Some(TextUnder { span, message });
         }
     }

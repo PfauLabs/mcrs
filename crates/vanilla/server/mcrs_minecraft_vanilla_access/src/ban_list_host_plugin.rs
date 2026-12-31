@@ -10,7 +10,6 @@ pub(crate) struct BanListHostPlugin;
 
 impl Plugin for BanListHostPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<BanList>();
         app.add_observer(apply_ban_edit);
         app.add_observer(enforce_bans);
     }

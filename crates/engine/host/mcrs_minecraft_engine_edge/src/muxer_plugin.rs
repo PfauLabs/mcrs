@@ -3,7 +3,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_engine_bridge::{BridgePlugin, OutboundFlush, dispatch_encode};
 use mcrs_minecraft_engine_packet_events::Triggers;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, PlayTable};
-use mcrs_minecraft_engine_session::{PlayerSessionCounter, SessionAnchors};
+use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
 use crate::backlog;
@@ -22,7 +22,6 @@ impl Plugin for MuxerPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(BridgePlugin);
         app.init_resource::<PlayerSessionCounter>();
-        app.init_resource::<SessionAnchors>();
         app.add_plugins(TabListPlugin);
         app.add_observer(muxer_link::acknowledge_batch);
         app.add_observer(muxer_link::acknowledge_scenery);

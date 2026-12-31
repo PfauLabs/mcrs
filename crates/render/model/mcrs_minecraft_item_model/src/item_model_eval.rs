@@ -295,7 +295,7 @@ impl Evaluator<'_> {
             RangeProperty::Count { normalize } => scaled(
                 *normalize,
                 self.stack.count() as f32,
-                self.stack.max_stack_size(),
+                self.stack.raw_max_stack_size(),
             ),
             RangeProperty::CustomModelData { index } => {
                 let data: Option<CustomModelData<'_>> = Holds::get(&self.stack);

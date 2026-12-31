@@ -24,7 +24,6 @@ use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::attribute_value;
-use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_mob_control::raise_cauldrons;
 use mcrs_minecraft_path::Path;
@@ -66,7 +65,7 @@ pub(crate) struct SearchBuffers {
 pub(crate) struct SearchPass<'a> {
     pub(crate) difficulty: Difficulty,
     pub(crate) tick: u64,
-    pub(crate) blocks: &'a DimensionView<'a>,
+    pub(crate) blocks: MobBlocks<'a>,
     pub(crate) tables: &'a Tables,
     pub(crate) tracing: Tracing,
 }
@@ -105,7 +104,10 @@ pub(crate) fn search_paths(
     let pass = SearchPass {
         tick,
         difficulty: difficulty.difficulty(),
-        blocks: &blocks,
+        blocks: MobBlocks {
+            blocks: &blocks,
+            table: &tables.collision,
+        },
         tables: &tables,
         tracing: if traces.is_some() {
             Tracing::On
@@ -144,14 +146,11 @@ impl SearchPass<'_> {
         else {
             return;
         };
-        let blocks = MobBlocks {
-            blocks: self.blocks,
-            table: &self.tables.collision,
-        };
+        let blocks = self.blocks;
         let navigation = walker.navigation.into_inner();
         let walk = walk.into_inner();
         if let Some(Some(search)) = turns.get(&walker.mob) {
-            let found = self.find(&blocks, &facts, fighter.health(), search, buffers);
+            let found = self.find(&facts, fighter.health(), search, buffers);
             walk.accept(
                 navigation,
                 found.then_some(&mut buffers.path),
@@ -172,7 +171,6 @@ impl SearchPass<'_> {
 
     pub(crate) fn find(
         &self,
-        blocks: &MobBlocks<'_>,
         walker: &WalkerFacts<'_>,
         fighter: Option<FighterHealth>,
         search: &QueuedSearch,
@@ -201,6 +199,7 @@ impl SearchPass<'_> {
             mob.path.malus = malus.clone();
         }
         mob.fall_limit = fall_limit(fighter, self.difficulty);
+        let blocks = self.blocks;
         let region = SearchRegion::new(
             mob.path.block_position,
             search.length,

@@ -4,9 +4,8 @@ use bevy::log::warn;
 use bevy::prelude::{Component, Query, With};
 use mcrs_minecraft_client_player::HardcoreMode;
 use mcrs_minecraft_client_session::LocalPlayer;
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
-use mcrs_minecraft_gui_layout::text_line_extent;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_widget_kernel::WidgetId;
@@ -18,7 +17,7 @@ use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
-use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu::{WidgetScreen, centred_line};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
@@ -71,20 +70,6 @@ impl DeathScreen {
             HardcoreMode::Off => ("deathScreen.title", "deathScreen.respawn"),
             HardcoreMode::On => ("deathScreen.title.hardcore", "deathScreen.spectate"),
         };
-        let centred_text = |id, top, caption: String| {
-            let size = text_line_extent(font.str_width(&caption), None);
-            let rect = GuiRect::new(
-                screen.width / 2 - size.width / 2,
-                top,
-                size.width,
-                size.height,
-            );
-            let kind = WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            };
-            Widget::new(id, rect, caption, kind)
-        };
         let button = |id, row, key| {
             let rect = GuiRect::new(
                 screen.width / 2 - BUTTON_WIDTH / 2,
@@ -98,8 +83,20 @@ impl DeathScreen {
             widget
         };
         [
-            centred_text(TITLE, TITLE_TOP, language.get(title_key).to_owned()),
-            centred_text(MESSAGE, MESSAGE_TOP, language.plain_text(&self.message)),
+            centred_line(
+                TITLE,
+                TITLE_TOP,
+                language.get(title_key).to_owned(),
+                screen,
+                font,
+            ),
+            centred_line(
+                MESSAGE,
+                MESSAGE_TOP,
+                language.plain_text(&self.message),
+                screen,
+                font,
+            ),
             button(RESPAWN, 0, respawn_key),
             button(TITLE_SCREEN, 1, "deathScreen.titleScreen"),
         ]

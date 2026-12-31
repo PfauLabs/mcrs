@@ -27,6 +27,7 @@ use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
 pub use crate::login_settings::{LoginSettings, ServicesKeysSource};
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
+use crate::online_login::internal_exception;
 use crate::online_login::{FinishOnlineLogins, OnlineLogin, OnlineLoginPlugin, OnlineStart};
 use crate::session_state::{LoginState, SessionsById};
 use crate::singleplayer_profile::{claims_host, hello_profile};
@@ -79,15 +80,6 @@ fn is_valid_player_name(name: &str) -> bool {
     name.len() <= 16 && name.bytes().all(|byte| (b'!'..=b'~').contains(&byte))
 }
 
-fn invalid_player_name_reason() -> Text {
-    Text::translate(
-        "disconnect.genericReason",
-        [Text::text(
-            "Internal Exception: java.lang.IllegalStateException: Invalid characters in username",
-        )],
-    )
-}
-
 #[derive(Component, Debug)]
 pub struct AwaitingForwarding;
 
@@ -122,7 +114,7 @@ pub(crate) fn handle_hello_packet(
         con.kick(
             commands.entity(event.entity),
             DisconnectCause::InvalidName,
-            &invalid_player_name_reason(),
+            &internal_exception("java.lang.IllegalStateException: Invalid characters in username"),
             &NoNames,
         );
         return;
@@ -291,7 +283,7 @@ pub(crate) fn handle_login_acknowledged(
         con.kick(
             commands.entity(event.entity),
             DisconnectCause::UnexpectedPacket,
-            &premature_acknowledgement_reason(),
+            &internal_exception("unexpected login_acknowledged"),
             &NoNames,
         );
         return;
@@ -301,15 +293,6 @@ pub(crate) fn handle_login_acknowledged(
         .entity(event.entity)
         .try_remove::<LoginStarted>()
         .try_insert(ConnectionState::Configuration);
-}
-
-fn premature_acknowledgement_reason() -> Text {
-    Text::translate(
-        "disconnect.genericReason",
-        [Text::text(
-            "Internal Exception: unexpected login_acknowledged",
-        )],
-    )
 }
 
 pub(crate) fn on_login_accepted(
