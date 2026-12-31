@@ -1,7 +1,7 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::{Component, *};
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
-use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind};
+use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, row_texts, wrap};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect, LINE_HEIGHT};
 use mcrs_minecraft_gui_layout::text_lines_extent;
 use mcrs_minecraft_gui_menu::{MenuEvent, MenuEventKind, WidgetScreen};
@@ -61,10 +61,7 @@ pub(crate) fn world_list_error_screen(
     let width = screen.width - REASON_MARGIN;
     let mut rows = Vec::new();
     wrap(&reason, width, Wrap::Tooltip, font, &mut rows);
-    let lines: Vec<String> = rows
-        .iter()
-        .map(|row| row.iter().map(|span| span.text.as_str()).collect())
-        .collect();
+    let lines = row_texts(&rows);
     let title_width = font.str_width(title);
     let reason_height = text_lines_extent(lines.iter().map(|line| font.str_width(line))).height;
     [
@@ -77,10 +74,7 @@ pub(crate) fn world_list_error_screen(
                 LINE_HEIGHT,
             ),
             title.to_owned(),
-            WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            },
+            WidgetKind::LABEL,
         ),
         Widget::new(
             REASON,

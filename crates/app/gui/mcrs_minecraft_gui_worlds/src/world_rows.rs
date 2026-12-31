@@ -6,7 +6,7 @@ use mcrs_minecraft_client_widget::{Widget, WidgetKind, Widgets};
 use mcrs_minecraft_save::WorldSummary;
 
 use crate::select_world_screen::{
-    DELETE, LIST, PLAY, SelectWorldScreen, search_query, shown_worlds,
+    DELETE, LIST, PLAY, SelectWorldScreen, search_query, selected_row, shown_worlds,
 };
 use crate::world_entry::{DOTS_FRAME_MS, LocalOffset, loading_entry, world_entry};
 use mcrs_minecraft_font::{ClientLanguage, Font};
@@ -96,8 +96,7 @@ pub(crate) fn project_world_rows(
             menu.rows.push(entry);
         }
     }
-    let world = list_rows(&menu.widgets)
-        .and_then(|(_, selected)| selected)
+    let world = selected_row(&menu.widgets)
         .and_then(|row| shown.worlds.get(row))
         .and_then(|&index| ready(&worlds).get(index));
     let play = world.is_some_and(|world| !world.is_disabled());
@@ -120,7 +119,7 @@ fn list_rows(widgets: &Widgets) -> Option<(usize, Option<usize>)> {
     }
 }
 
-fn ready(worlds: &WorldList) -> &[WorldSummary] {
+pub(crate) fn ready(worlds: &WorldList) -> &[WorldSummary] {
     match worlds {
         WorldList::Ready(list) => list,
         WorldList::Reading | WorldList::Unavailable(_) => &[],

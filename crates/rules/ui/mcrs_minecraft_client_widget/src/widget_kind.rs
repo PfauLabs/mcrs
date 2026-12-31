@@ -35,6 +35,11 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
+    pub const LABEL: Self = Self::Text {
+        max_width: None,
+        overflow: Overflow::Cut,
+    };
+
     pub(crate) const fn is_text(&self) -> bool {
         matches!(self, Self::Text { .. } | Self::MultiLineText { .. })
     }

@@ -5,12 +5,11 @@ use mcrs_minecraft_client_local_world::{LocalServerStopped, WorldTypes};
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_menu::{
-    Menu, MenuEvent, MenuEventKind, MenuInputSystems, lay_out_widget_screen, lays_out,
-    spawned_without_menu,
+    Menu, MenuEvent, MenuEventKind, MenuInputSystems, WidgetScreenLayoutSystems, add_widget_screen,
 };
 use mcrs_minecraft_gui_menu_draw::MenuDrawSystems;
-use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems, layer_stale};
-use mcrs_minecraft_gui_screen::{GuiFade, ScreenStack, TopScreen, despawn_without_entry};
+use mcrs_minecraft_gui_scene::{GuiPhase, layer_stale};
+use mcrs_minecraft_gui_screen::{GuiFade, ScreenStack, TopScreen};
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::disconnected_screen::{self, DisconnectReason, DisconnectedScreen};
@@ -26,14 +25,15 @@ pub struct SessionScreensPlugin;
 
 impl Plugin for SessionScreensPlugin {
     fn build(&self, app: &mut App) {
+        add_widget_screen::<DisconnectedScreen>(app);
+        add_widget_screen::<LevelLoadingScreen>(app);
+        add_widget_screen::<MessageScreen>(app);
+        add_widget_screen::<ReconfiguringScreen>(app);
         app.init_resource::<GuiFade>()
             .init_resource::<DisconnectReason>()
             .add_message::<LocalServerStopped>()
             .add_message::<ConnectionEnded>()
-            .add_observer(despawn_without_entry::<DisconnectedScreen>)
-            .add_observer(despawn_without_entry::<LevelLoadingScreen>)
-            .add_observer(despawn_without_entry::<MessageScreen>)
-            .add_observer(despawn_without_entry::<ReconfiguringScreen>)
+            .configure_sets(PreUpdate, WidgetScreenLayoutSystems.after(SessionSystems))
             .add_systems(
                 PreUpdate,
                 (
@@ -46,18 +46,6 @@ impl Plugin for SessionScreensPlugin {
                         )
                         .in_set(SessionSystems)
                         .after(InputSystems)
-                        .before(MenuInputSystems),
-                    (
-                        lay_out_widget_screen::<DisconnectedScreen>
-                            .run_if(lays_out::<DisconnectedScreen>()),
-                        lay_out_widget_screen::<LevelLoadingScreen>
-                            .run_if(lays_out::<LevelLoadingScreen>()),
-                        lay_out_widget_screen::<MessageScreen>.run_if(lays_out::<MessageScreen>()),
-                        lay_out_widget_screen::<ReconfiguringScreen>
-                            .run_if(lays_out::<ReconfiguringScreen>()),
-                    )
-                        .after(GuiPointerSystems)
-                        .after(follow_session)
                         .before(MenuInputSystems),
                     follow_disconnected_screen
                         .run_if(on_message::<MenuEvent>)
@@ -75,17 +63,6 @@ impl Plugin for SessionScreensPlugin {
             .add_systems(
                 PostUpdate,
                 (
-                    (
-                        lay_out_widget_screen::<DisconnectedScreen>
-                            .run_if(spawned_without_menu::<DisconnectedScreen>()),
-                        lay_out_widget_screen::<LevelLoadingScreen>
-                            .run_if(spawned_without_menu::<LevelLoadingScreen>()),
-                        lay_out_widget_screen::<MessageScreen>
-                            .run_if(spawned_without_menu::<MessageScreen>()),
-                        lay_out_widget_screen::<ReconfiguringScreen>
-                            .run_if(spawned_without_menu::<ReconfiguringScreen>()),
-                    )
-                        .before(GuiPhase::Draw),
                     (
                         message_screen::draw.run_if(
                             layer_stale::<MessageLayer>()

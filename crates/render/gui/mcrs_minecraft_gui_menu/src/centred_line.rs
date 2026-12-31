@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::text_line_extent;
@@ -19,9 +19,6 @@ pub fn centred_line(
         size.width,
         size.height,
     );
-    let kind = WidgetKind::Text {
-        max_width: None,
-        overflow: Overflow::Cut,
-    };
+    let kind = WidgetKind::LABEL;
     Widget::new(id, rect, caption, kind)
 }

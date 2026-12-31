@@ -6,10 +6,8 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::player_killed::PlayerKilled;
 use mcrs_minecraft_client_world::request_respawn::RequestRespawn;
 use mcrs_minecraft_engine_health::{Health, HealthSet};
-use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems};
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::close_top_screen;
-use mcrs_minecraft_gui_screen::despawn_without_entry;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
@@ -18,27 +16,20 @@ use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
-use mcrs_minecraft_gui_menu::lay_out_widget_screen;
+use mcrs_minecraft_gui_menu::add_widget_screen;
 use mcrs_minecraft_gui_menu::{CursorGrab, grab};
-use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
 
 pub struct DeathScreenPlugin;
 
 impl Plugin for DeathScreenPlugin {
     fn build(&self, app: &mut App) {
+        add_widget_screen::<DeathScreen>(app);
         app.add_message::<PlayerKilled>()
-            .add_observer(despawn_without_entry::<DeathScreen>)
             .add_systems(
                 PreUpdate,
-                (
-                    lay_out_widget_screen::<DeathScreen>
-                        .run_if(lays_out::<DeathScreen>())
-                        .after(GuiPointerSystems)
-                        .before(MenuInputSystems),
-                    follow_death_screen_buttons
-                        .after(MenuInputSystems)
-                        .run_if(on_message::<MenuEvent>),
-                ),
+                (follow_death_screen_buttons
+                    .after(MenuInputSystems)
+                    .run_if(on_message::<MenuEvent>),),
             )
             .add_systems(
                 Update,
@@ -56,12 +47,6 @@ impl Plugin for DeathScreenPlugin {
                     .chain()
                     .after(HealthSet::FrameRequests)
                     .before(close_top_screen),
-            )
-            .add_systems(
-                PostUpdate,
-                lay_out_widget_screen::<DeathScreen>
-                    .run_if(spawned_without_menu::<DeathScreen>())
-                    .before(GuiPhase::Draw),
             )
             .add_systems(
                 FixedUpdate,

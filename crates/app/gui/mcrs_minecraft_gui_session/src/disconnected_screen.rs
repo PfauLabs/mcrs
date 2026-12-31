@@ -2,7 +2,7 @@ use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::{Component, Res, Resource};
 use mcrs_minecraft_client_connection::ConnectionEnd;
 use mcrs_minecraft_client_local_world::{LocalServerError, WorldStoreError};
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
     Child, LayoutCell, Padding, Stack, text_line_extent, text_lines_extent,
@@ -11,7 +11,7 @@ use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_widget_kernel::WidgetId;
 
-use mcrs_minecraft_font::{ClientLanguage, Wrap, wrap};
+use mcrs_minecraft_font::{ClientLanguage, Wrap, row_texts, wrap};
 use mcrs_minecraft_font::{Font, Span};
 use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
@@ -126,10 +126,7 @@ pub(crate) fn disconnected_screen(
         font,
         &mut rows,
     );
-    let lines: Vec<String> = rows
-        .iter()
-        .map(|row| row.iter().map(|span| span.text.as_str()).collect())
-        .collect();
+    let lines = row_texts(&rows);
     let children = [
         Child::new(
             text_line_extent(font.str_width(title), None),
@@ -149,15 +146,7 @@ pub(crate) fn disconnected_screen(
         GuiRect::new(0, 0, screen.width, screen.height).align(column.size(), Alignment::CENTER);
     let mut rects = column.rects(at.x, at.y);
     Some([
-        Widget::new(
-            TITLE,
-            rects.next()?,
-            title.to_owned(),
-            WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            },
-        ),
+        Widget::new(TITLE, rects.next()?, title.to_owned(), WidgetKind::LABEL),
         Widget::new(
             REASON,
             rects.next()?,

@@ -45,8 +45,6 @@ enum SessionScreen {
     Disconnected,
 }
 
-const NO_SCREEN: SessionScreen = SessionScreen::NoWorldScreen;
-
 #[derive(Default)]
 pub(crate) struct LoadingTimes {
     joined_at: Option<Duration>,
@@ -90,7 +88,7 @@ fn shown_screen(session: &SessionState) -> SessionScreen {
     } else if !session.world_screens.is_empty() {
         SessionScreen::OtherWorldScreen
     } else {
-        NO_SCREEN
+        SessionScreen::NoWorldScreen
     }
 }
 
@@ -116,7 +114,7 @@ pub(crate) fn follow_session(
     if next != SessionScreen::LevelLoading {
         *loading = LoadingTimes::default();
     }
-    if next == NO_SCREEN {
+    if next == SessionScreen::NoWorldScreen {
         for stacked in session.stack.iter() {
             commands
                 .entity(stacked)
@@ -124,9 +122,9 @@ pub(crate) fn follow_session(
         }
     }
     if let Some(mut cursor) = cursor {
-        if left.is_none() && next == NO_SCREEN {
+        if left.is_none() && next == SessionScreen::NoWorldScreen {
             grab(&mut cursor, CursorGrab::Grabbed);
-        } else if shown == NO_SCREEN && session.stack.is_empty() {
+        } else if shown == SessionScreen::NoWorldScreen && session.stack.is_empty() {
             grab(&mut cursor, CursorGrab::Free);
         }
     }
@@ -206,7 +204,7 @@ fn after_session(reason: &DisconnectReason) -> SessionScreen {
     if reason.0.is_some() {
         SessionScreen::Disconnected
     } else {
-        NO_SCREEN
+        SessionScreen::NoWorldScreen
     }
 }
 
@@ -235,7 +233,9 @@ fn entry_screen(
         ) => local
             .is_some_and(|local| local.phase == LocalServerPhase::Running)
             .then_some(SessionScreen::LevelLoading),
-        SessionScreen::LevelLoading => level_loading_closes(session, loading).then_some(NO_SCREEN),
+        SessionScreen::LevelLoading => {
+            level_loading_closes(session, loading).then_some(SessionScreen::NoWorldScreen)
+        }
         _ => None,
     }
 }

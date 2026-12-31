@@ -1,6 +1,6 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::Component;
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{Child, Stack, text_line_extent};
@@ -59,10 +59,7 @@ impl WidgetScreen for ReconfiguringScreen {
         let at =
             GuiRect::new(0, 0, extent.width, extent.height).align(column.size(), Alignment::CENTER);
         let mut rects = column.rects(at.x, at.y);
-        let line = WidgetKind::Text {
-            max_width: None,
-            overflow: Overflow::Cut,
-        };
+        let line = WidgetKind::LABEL;
         let text = Widget::new(TEXT, rects.next()?, text.to_owned(), line);
         let mut button = Widget::new(
             DISCONNECT,

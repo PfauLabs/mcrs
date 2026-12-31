@@ -1,8 +1,7 @@
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_local_world::{
-    CreateWorld, DeleteWorld, OpenLocalWorld, PlayWorld, ReadWorldList, WorldList,
-    WorldStoreFailed, WorldTypes,
+    CreateWorld, DeleteWorld, PlayWorld, ReadWorldList, WorldList, WorldStoreFailed, WorldTypes,
 };
 use mcrs_minecraft_client_options::ClientOptions;
 use time::UtcOffset;
@@ -23,17 +22,15 @@ use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
-use mcrs_minecraft_gui_menu::lay_out_widget_screen;
-use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
+use mcrs_minecraft_gui_menu::spawned_without_menu;
+use mcrs_minecraft_gui_menu::{WidgetScreenLayoutSystems, add_widget_screen};
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointerSystems;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
-use mcrs_minecraft_gui_session::{
-    MessageScreen, SessionSystems, SingleplayerEntry, show_title_screen,
-};
+use mcrs_minecraft_gui_session::{SessionSystems, SingleplayerEntry, show_title_screen};
 
 pub struct WorldsPlugin {
     pub preselected_world: Option<String>,
@@ -48,16 +45,15 @@ impl Plugin for WorldsPlugin {
             .init_resource::<WorldList>()
             .init_resource::<WorldTypes>()
             .init_resource::<NewWorldForm>()
-            .add_message::<OpenLocalWorld>()
             .add_message::<ReadWorldList>()
             .add_message::<PlayWorld>()
             .add_message::<DeleteWorld>()
             .add_message::<CreateWorld>()
             .add_message::<WorldStoreFailed>()
             .add_observer(despawn_without_entry::<SelectWorldScreen>)
-            .add_observer(despawn_without_entry::<CreateWorldScreen>)
-            .add_observer(despawn_without_entry::<DeleteWorldScreen>)
-            .add_observer(despawn_without_entry::<WorldListErrorScreen>);
+            .add_observer(despawn_without_entry::<CreateWorldScreen>);
+        add_widget_screen::<DeleteWorldScreen>(app);
+        add_widget_screen::<WorldListErrorScreen>(app);
         if self.singleplayer {
             app.insert_resource(SingleplayerEntry(open_world_list));
         }
@@ -86,14 +82,11 @@ fn add_world_screens(app: &mut App) {
             follow_list_answer
                 .run_if(any_match_filter::<(With<SelectWorldScreen>, With<TopScreen>)>)
                 .after(SessionSystems)
-                .before(lay_out_widget_screen::<MessageScreen>)
+                .before(WidgetScreenLayoutSystems)
                 .before(MenuInputSystems),
             (
                 lay_out_select_world.run_if(lays_out_world_form::<SelectWorldScreen>()),
                 lay_out_create_world.run_if(lays_out_world_form::<CreateWorldScreen>()),
-                lay_out_widget_screen::<DeleteWorldScreen>.run_if(lays_out::<DeleteWorldScreen>()),
-                lay_out_widget_screen::<WorldListErrorScreen>
-                    .run_if(lays_out::<WorldListErrorScreen>()),
             )
                 .after(GuiPointerSystems)
                 .after(SessionSystems)
@@ -129,10 +122,6 @@ fn add_world_screens(app: &mut App) {
         (
             lay_out_select_world.run_if(spawned_without_menu::<SelectWorldScreen>()),
             lay_out_create_world.run_if(spawned_without_menu::<CreateWorldScreen>()),
-            lay_out_widget_screen::<DeleteWorldScreen>
-                .run_if(spawned_without_menu::<DeleteWorldScreen>()),
-            lay_out_widget_screen::<WorldListErrorScreen>
-                .run_if(spawned_without_menu::<WorldListErrorScreen>()),
         )
             .before(GuiPhase::Draw),
     );

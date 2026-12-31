@@ -1,15 +1,16 @@
 use crate::create_world_screen::{CreateWorldParent, NewWorldForm, spawn_create_world_screen};
 use crate::delete_world_screen::DeleteWorldScreen;
+use crate::world_rows::ready;
 use bevy::prelude::{Commands, Component, *};
 use bevy::time::Real;
 use mcrs_minecraft_client_local_world::{PlayWorld, ReadWorldList, WorldList};
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::{GuiInput, Overflow, Widget, WidgetKind, WidgetValue, Widgets};
+use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetKind, WidgetValue, Widgets};
 use mcrs_minecraft_edit_box::EditBox;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
-use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
-    Child, Grid, GridChild, HeaderContentFooter, LayoutCell, Padding, Stack, text_line_extent,
+    Child, Grid, GridChild, HeaderContentFooter, LayoutCell, Stack, text_line_extent,
 };
 use mcrs_minecraft_gui_menu::{Menu, MenuEvent, MenuEventKind, WidgetHint, widgets_of};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
@@ -41,16 +42,6 @@ const WIDE: GuiExtent = GuiExtent::new(150, 20);
 const NARROW: GuiExtent = GuiExtent::new(71, 20);
 const HINT_COLOR: u32 = 0xFFAA_AAAA;
 
-const ACROSS: LayoutCell = LayoutCell {
-    padding: Padding {
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-    },
-    alignment: Alignment { x: 0.5, y: 0.0 },
-};
-
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(
     ScreenEntry = ScreenEntry { replace: ScreenReplace::All },
@@ -73,12 +64,15 @@ pub(crate) fn select_world_screen(
     let title = language.get("selectWorld.title");
     let search = EditBox::default();
     let column = [
-        Child::new(text_line_extent(font.str_width(title), None), ACROSS),
-        Child::new(SEARCH_BOX, ACROSS),
+        Child::new(
+            text_line_extent(font.str_width(title), None),
+            LayoutCell::TOP_CENTER,
+        ),
+        Child::new(SEARCH_BOX, LayoutCell::TOP_CENTER),
     ];
     let column = Stack::column(HEADER_GAP, &column);
     let cell = |child, row, column, column_span| GridChild {
-        child: Child::new(child, ACROSS),
+        child: Child::new(child, LayoutCell::TOP_CENTER),
         row,
         column,
         row_span: 1,
@@ -123,15 +117,7 @@ pub(crate) fn select_world_screen(
     let button =
         |id, rect, key| Widget::new(id, rect, language.get(key).to_owned(), WidgetKind::Button);
     let widgets = [
-        Widget::new(
-            TITLE,
-            header.next()?,
-            title.to_owned(),
-            WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            },
-        ),
+        Widget::new(TITLE, header.next()?, title.to_owned(), WidgetKind::LABEL),
         Widget::new(
             SEARCH,
             header.next()?,
@@ -160,10 +146,7 @@ pub(crate) fn shown_worlds<'a>(
     list: &'a WorldList,
     query: &str,
 ) -> impl Iterator<Item = (usize, &'a WorldSummary)> {
-    let worlds = match list {
-        WorldList::Ready(worlds) => worlds.as_slice(),
-        WorldList::Reading | WorldList::Unavailable(_) => &[],
-    };
+    let worlds = ready(list);
     let query = query.to_lowercase();
     worlds.iter().enumerate().filter(move |(_, world)| {
         query.is_empty()
@@ -203,31 +186,6 @@ pub(crate) fn world_at<'a>(
         .map(|(_, world)| world)
 }
 
-enum SelectAction {
-    Play(usize),
-    PlaySelected,
-    Delete,
-    Create,
-    Back,
-}
-
-fn action(kind: MenuEventKind) -> Option<SelectAction> {
-    match kind {
-        MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) => match widget {
-            PLAY => Some(SelectAction::PlaySelected),
-            DELETE => Some(SelectAction::Delete),
-            CREATE => Some(SelectAction::Create),
-            BACK => Some(SelectAction::Back),
-            _ => None,
-        },
-        MenuEventKind::Widget(WidgetEvent::RowActivated { widget: LIST, row }) => {
-            Some(SelectAction::Play(row))
-        }
-        MenuEventKind::CloseRequested => Some(SelectAction::Back),
-        _ => None,
-    }
-}
-
 pub(crate) fn follow_select_world(
     mut events: MessageReader<MenuEvent>,
     screens: Query<&Menu, With<SelectWorldScreen>>,
@@ -245,45 +203,42 @@ pub(crate) fn follow_select_world(
         let Ok(menu) = screens.get(event.screen) else {
             continue;
         };
-        let Some(action) = action(event.kind) else {
-            continue;
-        };
-        let row = match action {
-            SelectAction::Play(row) => Some(Some(row)),
-            SelectAction::PlaySelected => Some(selected_row(&menu.widgets)),
-            SelectAction::Delete | SelectAction::Create | SelectAction::Back => None,
-        };
-        if let Some(row) = row {
-            if let Some(world) = row
-                .and_then(|row| world_at(&menu.widgets, &worlds, row))
-                .filter(|world| !world.is_disabled())
-            {
-                plays.write(PlayWorld {
-                    folder_id: world.folder_id.clone(),
-                });
-                spawn_message_screen(commands.reborrow(), ScreenMessage::ReadingWorldData);
-                left = true;
+        let played = match event.kind {
+            MenuEventKind::Widget(WidgetEvent::Activated { widget: PLAY, .. }) => {
+                selected_row(&menu.widgets)
             }
-            continue;
-        }
-        match action {
-            SelectAction::Play(_) | SelectAction::PlaySelected => {}
-            SelectAction::Delete => {
+            MenuEventKind::Widget(WidgetEvent::RowActivated { widget: LIST, row }) => Some(row),
+            MenuEventKind::Widget(WidgetEvent::Activated { widget: DELETE, .. }) => {
                 if let Some(world) = selected_world(&menu.widgets, &worlds) {
                     commands.spawn(DeleteWorldScreen {
                         folder_id: world.folder_id.clone(),
                     });
                 }
+                continue;
             }
-            SelectAction::Create => {
+            MenuEventKind::Widget(WidgetEvent::Activated { widget: CREATE, .. }) => {
                 form.set_if_neq(NewWorldForm::opened(time.elapsed()));
                 spawn_create_world_screen(commands.reborrow(), CreateWorldParent::SelectWorld);
+                continue;
             }
-            SelectAction::Back => {
+            MenuEventKind::Widget(WidgetEvent::Activated { widget: BACK, .. })
+            | MenuEventKind::CloseRequested => {
                 commands.entity(event.screen).try_despawn();
                 spawn_title_screen(commands.reborrow(), TitleScreen::focused(SINGLEPLAYER));
                 left = true;
+                continue;
             }
+            _ => continue,
+        };
+        if let Some(world) = played
+            .and_then(|row| world_at(&menu.widgets, &worlds, row))
+            .filter(|world| !world.is_disabled())
+        {
+            plays.write(PlayWorld {
+                folder_id: world.folder_id.clone(),
+            });
+            spawn_message_screen(commands.reborrow(), ScreenMessage::ReadingWorldData);
+            left = true;
         }
     }
 }
@@ -301,15 +256,7 @@ fn select_world_menu(
 }
 
 pub(crate) fn lay_out_select_world(
-    mut screens: Query<
-        (
-            Entity,
-            Option<&mut Menu>,
-            Has<TopScreen>,
-            Option<Ref<TopScreen>>,
-        ),
-        With<SelectWorldScreen>,
-    >,
+    mut screens: Query<(Entity, Option<&mut Menu>, Ref<TopScreen>), With<SelectWorldScreen>>,
     (size, pointer, time): (Res<GuiSize>, Res<GuiPointer>, Res<Time<Real>>),
     (language, font): (Res<ClientLanguage>, Res<Font>),
     (options, world): (Res<ClientOptions>, Res<WorldShown>),
@@ -317,12 +264,8 @@ pub(crate) fn lay_out_select_world(
     mut events: Local<Vec<WidgetEvent>>,
 ) {
     let extent = GuiExtent::new(size.width, size.height);
-    for (screen, menu, is_top, top) in &mut screens {
-        if !is_top {
-            continue;
-        }
-        let returned = top.is_some_and(|top| top.is_added())
-            && menu.as_ref().is_none_or(|menu| !menu.is_added());
+    for (screen, menu, top) in &mut screens {
+        let returned = top.is_added() && menu.as_ref().is_none_or(|menu| !menu.is_added());
         let input = menu.as_ref().map_or_else(
             || GuiInput::new(pointer.point()),
             |menu| menu.widgets.input(),

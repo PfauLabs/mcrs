@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{ClientOptions, FOV_RANGE};
-use mcrs_minecraft_client_widget::{GuiInput, Overflow, Widget, WidgetKind, WidgetValue};
+use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{
     Alignment, BUTTON_GAP, BUTTON_HEIGHT, BUTTON_WIDTH, DONE_BUTTON_WIDTH, GuiExtent,
 };
@@ -14,7 +14,6 @@ use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::controls_screen::ControlsScreen;
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
-use crate::option_toggle::OptionToggle;
 use crate::video_settings_screen::VideoSettingsScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::Menu;
@@ -50,17 +49,9 @@ pub(crate) fn options_screen(
     let title = language.get("options.title");
     let title_size = text_line_extent(font.str_width(title), None);
     let button = GuiExtent::new(BUTTON_WIDTH, BUTTON_HEIGHT);
-    let row_children = [Child::new(button, LayoutCell::default())];
-    let row = Stack::row(BUTTON_GAP, &row_children);
     let column_children = [
-        Child::new(
-            title_size,
-            LayoutCell {
-                alignment: Alignment { x: 0.5, y: 0.0 },
-                ..LayoutCell::default()
-            },
-        ),
-        Child::new(row.size(), LayoutCell::default()),
+        Child::new(title_size, LayoutCell::TOP_CENTER),
+        Child::new(button, LayoutCell::default()),
     ];
     let column = Stack::column(BUTTON_GAP, &column_children);
     let grid_cell = LayoutCell {
@@ -101,21 +92,12 @@ pub(crate) fn options_screen(
     let done_at = parts.next()?;
     let mut column_rects = column.rects(column_at.x, column_at.y);
     let title_at = column_rects.next()?;
-    let row_at = column_rects.next()?;
-    let slider_at = row.rects(row_at.x, row_at.y).next()?;
+    let slider_at = column_rects.next()?;
     let mut grid_rects = grid.rects(grid_at.x, grid_at.y);
     let button =
         |id, rect, key| Widget::new(id, rect, language.get(key).to_owned(), WidgetKind::Button);
     Some([
-        Widget::new(
-            TITLE,
-            title_at,
-            title.to_owned(),
-            WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            },
-        ),
+        Widget::new(TITLE, title_at, title.to_owned(), WidgetKind::LABEL),
         Widget::new(
             FOV,
             slider_at,
@@ -140,7 +122,6 @@ fn fov_caption(language: &ClientLanguage, fov: u8) -> String {
 
 impl OptionScreen for OptionsScreen {
     const DONE: WidgetId = DONE;
-    const TOGGLES: &'static [OptionToggle] = &[];
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {
         let widgets = options_screen(extent, layout.language, layout.font, layout.options.fov)?;

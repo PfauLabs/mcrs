@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_widget::{AreaSlot, Overflow, Widget, WidgetKind};
+use mcrs_minecraft_client_widget::{AreaSlot, Widget, WidgetKind};
 use mcrs_minecraft_gui_geometry::{
     BUTTON_HEIGHT, BUTTON_WIDTH, FOOTER_HEIGHT, GuiExtent, GuiRect, HEADER_HEIGHT,
 };
@@ -32,15 +32,7 @@ pub(crate) fn option_sub_screen(
     }
     .rects(screen);
     Some([
-        Widget::new(
-            TITLE,
-            parts.next()?,
-            title.to_owned(),
-            WidgetKind::Text {
-                max_width: None,
-                overflow: Overflow::Cut,
-            },
-        ),
+        Widget::new(TITLE, parts.next()?, title.to_owned(), WidgetKind::LABEL),
         Widget::new(
             DONE,
             parts.next()?,

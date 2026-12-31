@@ -10,6 +10,7 @@ use mcrs_minecraft_gui_scene::{GuiPointer, GuiSize, gui_clock};
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_widget_kernel::{KeyModifiers, WidgetEvent, WidgetId};
 
+use crate::option_sub_screen;
 use crate::option_toggle::OptionToggle;
 
 #[derive(Clone, Copy)]
@@ -27,8 +28,8 @@ pub(crate) struct OptionInput {
 }
 
 pub(crate) trait OptionScreen: Component {
-    const DONE: WidgetId;
-    const TOGGLES: &'static [OptionToggle];
+    const DONE: WidgetId = option_sub_screen::DONE;
+    const TOGGLES: &'static [OptionToggle] = &[];
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu>;
 
@@ -146,7 +147,6 @@ pub(crate) fn follow_option_screen<K: OptionScreen>(
                 K::open(widget, commands.reborrow())
             }
             MenuEventKind::CloseRequested => true,
-            MenuEventKind::Widget(_) | MenuEventKind::Confirmed => false,
             _ => false,
         };
         if leaves {
