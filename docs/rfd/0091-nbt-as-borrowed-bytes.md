@@ -1047,7 +1047,7 @@ impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Option<Written<'e>>, E>) -> Resul
 // mcrs_minecraft_nbt_serde pub const DEFAULT_INFLATE_LIMIT: usize; pub struct Deserializer<'i, 'de>; //
 From<TagView<'i, 'de>>, From<Tag>, From<&'de Tag>, From<&'de Compound>, From<Number> pub fn from_view<'de, T:
 Deserialize<'de>>(tag: TagView<'_, 'de>) -> Result<T, Error>; pub fn from_file<'de, T: Deserialize<'de>>(input:
-&'de [u8], index: &mut Index) -> Result<T, Error>; // no budget: a file pub fn from_tag<T: DeserializeOwned>(tag:
+&'de [u8], budget: &mut Budget, index: &mut Index) -> Result<T, Error>; pub fn from_tag<T: DeserializeOwned>(tag:
 Tag) -> Result<T, Error>; // moves the strings pub fn from_tag_ref<'de, T: Deserialize<'de>>(tag: &'de Tag) ->
 Result<T, Error>; pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de Compound) -> Result<T, Error>; pub
 fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; pub fn write_file<T:
@@ -1056,6 +1056,9 @@ Serialize + ?Sized>(value: &T) -> Result<Tag, Error>; pub fn levels_of<T: Serial
 &mut Vec<u8>) -> Result<u32, Error>; pub fn to_compound<T: Serialize + ?Sized>(value: &T) -> Result<Compound,
 Error>; pub fn inflate(input: &[u8], limit: usize, out: &mut Vec<u8>) -> Result<(), Error>; pub fn
 write_gzip_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; ```
+
+`from_file` takes a budget, as each other read of bytes does. A caller that reads a file passes
+`Budget::unlimited()`.
 
 `nbt_serde` also keeps `whole`, `nbt_flag` and the visitor of an array, and it adds the three array
 newtypes. `nbt` publishes the names of the array newtypes, because the serde impl of `Tag` and the format
