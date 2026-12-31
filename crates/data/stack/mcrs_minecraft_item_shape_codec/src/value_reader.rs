@@ -651,7 +651,7 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
     }
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let mut tag = self.splitter().split_nbt(input)?;
+        let mut tag = self.splitter().split_nbt(input)?.as_bytes();
         let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
             .map_err(|_| self.bad())?;
         check_events(self.table, self.root, self.names, &text)?;
@@ -664,7 +664,7 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let mut tag = self.splitter().split_nbt(input)?;
+        let mut tag = self.splitter().split_nbt(input)?.as_bytes();
         let seed = SavedSeed::of_node(self.table, self.root, self.names, item, output);
         let read =
             mcrs_minecraft_nbt_serde::from_network_seed(seed, &mut tag, &mut Budget::unlimited());
@@ -676,18 +676,13 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
         let tag = self.splitter().split_compound(input)?;
-        self.positive_zero_copy(tag, output)
+        tag.tag().write_canonical(output);
+        Ok(())
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
         let tag = self.splitter().split_nbt(input)?;
-        self.positive_zero_copy(tag, output)
-    }
-
-    fn positive_zero_copy(self, tag: &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let start = output.len();
-        output.extend_from_slice(tag);
-        let copied = output.get_mut(start..).unwrap_or_default();
-        mcrs_minecraft_nbt::positive_zero_in_place(copied).map_err(|_| self.bad())
+        tag.tag().write_canonical(output);
+        Ok(())
     }
 }

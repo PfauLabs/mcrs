@@ -5,8 +5,8 @@ use std::io::Cursor;
 use mcrs_minecraft_nbt::nbt_read_helper::{NbtReadHelper, get_nbt_string};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{
-    Budget, COMPOUND_ID, EncodedTag, Error, ReadError, WriteError, positive_zero_in_place,
-    split_wire, split_wire_below, split_wire_payload,
+    Budget, COMPOUND_ID, EncodedTag, Error, Kind, NetworkTag, ReadError, WriteError, split_wire,
+    split_wire_below,
 };
 use mcrs_minecraft_wire::Decode;
 
@@ -190,7 +190,10 @@ pub(crate) fn forward_below(input: &[u8], level: u32) -> Option<(&[u8], usize)> 
 
 pub(crate) fn forward_payload(input: &[u8], kind: u8) -> Option<(&[u8], usize)> {
     let mut rest = input;
-    let tag = split_wire_payload(&mut rest, kind, 0).ok()?;
+    let tag =
+        EncodedTag::read_payload(&mut rest, Kind::from_id(kind)?, 0, &mut Budget::unlimited())
+            .ok()?
+            .payload();
     Some((tag, rest.len()))
 }
 
@@ -233,8 +236,13 @@ pub(crate) fn double_from_code(value: f64) -> Tag {
     from_crate(&NbtTag::double(value))
 }
 
-pub(crate) fn positive_zero(bytes: &mut [u8]) -> bool {
-    positive_zero_in_place(bytes).is_ok()
+pub(crate) fn positive_zero(mut bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut canonical = Vec::new();
+    NetworkTag::read(&mut bytes, &mut Budget::unlimited())
+        .ok()?
+        .tag()
+        .write_canonical(&mut canonical);
+    Some(canonical)
 }
 
 pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {

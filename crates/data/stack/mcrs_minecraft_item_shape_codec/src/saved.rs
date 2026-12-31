@@ -679,7 +679,11 @@ impl<'a, L: NameIds + IdNames> Value<'a, L> {
                         let value = self.next(root.map_err(S::Error::custom)?, input);
                         map.serialize_entry(key, &value.map_err(S::Error::custom)?)?;
                     } else {
-                        let value = walk.splitter().split_nbt(input).map_err(S::Error::custom)?;
+                        let value = walk
+                            .splitter()
+                            .split_nbt(input)
+                            .map_err(S::Error::custom)?
+                            .as_bytes();
                         map.serialize_entry(key, &NetworkNbt(value))?;
                     }
                 }

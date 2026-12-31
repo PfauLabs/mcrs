@@ -1,9 +1,9 @@
-use std::io::{Cursor, Seek, SeekFrom, Write};
+use std::io::Cursor;
 
 use mcrs_minecraft_wire::{Error, ErrorKind, Result};
 
 use crate::nbt_read_helper::NbtReadHelper;
-use crate::nbt_tag::{NbtTag, Step, skip_run};
+use crate::nbt_tag::{NbtTag, skip_run};
 
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
     split_wire_below(r, 0)
@@ -16,25 +16,9 @@ pub fn split_wire_below<'a>(r: &mut &'a [u8], level: u32) -> Result<&'a [u8]> {
     if tag_id == crate::END_ID {
         return Err(Error::invalid("a network NBT tag must not be TAG_End"));
     }
-    split_payload(r, tag_id, level, Root::Tag)
-}
-
-pub fn split_wire_payload<'a>(r: &mut &'a [u8], tag_id: u8, level: u32) -> Result<&'a [u8]> {
-    split_payload(r, tag_id, level, Root::Payload)
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Root {
-    Tag,
-    Payload,
-}
-
-fn split_payload<'a>(r: &mut &'a [u8], tag_id: u8, level: u32, root: Root) -> Result<&'a [u8]> {
     let input = *r;
     let mut reader = NbtReadHelper::new(Cursor::new(input)).below_level(level);
-    if root == Root::Tag {
-        reader.read_root_kind()?;
-    }
+    reader.read_root_kind()?;
     NbtTag::walk_data(&mut reader, tag_id, &mut skip_run)?;
     let end = usize::try_from(reader.reader.position())
         .map_err(|_| Error::from(ErrorKind::UnexpectedEnd))?;
@@ -43,47 +27,6 @@ fn split_payload<'a>(r: &mut &'a [u8], tag_id: u8, level: u32, root: Root) -> Re
         .ok_or(ErrorKind::UnexpectedEnd)?;
     *r = rest;
     Ok(tag)
-}
-
-pub fn positive_zero_in_place(tag: &mut [u8]) -> Result<()> {
-    let Some(&tag_id) = tag.first() else {
-        return Err(ErrorKind::UnexpectedEnd.into());
-    };
-    crate::without_nbt_budget(|| {
-        let mut reader = NbtReadHelper::new(Cursor::new(tag));
-        reader.read_root_kind()?;
-        NbtTag::walk_data(&mut reader, tag_id, &mut positive_zero_run)
-    })
-    .map_err(Error::from)
-}
-
-fn positive_zero_run(
-    reader: &mut NbtReadHelper<Cursor<&mut [u8]>>,
-    step: Step,
-) -> std::result::Result<(), crate::Error> {
-    let Step::Run(run) = step else {
-        return skip_run(reader, step);
-    };
-    let zero: &[u8] = match run.kind {
-        crate::FLOAT_ID => &[0; 4],
-        crate::DOUBLE_ID => &[0; 8],
-        _ => return reader.skip_bytes(run.count as i64 * run.size),
-    };
-    for _ in 0..run.count {
-        let negative_zero = if run.kind == crate::FLOAT_ID {
-            reader.get_i32()? == i32::MIN
-        } else {
-            reader.get_i64()? == i64::MIN
-        };
-        if negative_zero {
-            reader
-                .reader
-                .seek(SeekFrom::Current(-run.size))
-                .and_then(|_| reader.reader.write_all(zero))
-                .map_err(crate::Error::Incomplete)?;
-        }
-    }
-    Ok(())
 }
 
 impl From<crate::error::ReadError> for mcrs_minecraft_wire::Error {

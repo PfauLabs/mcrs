@@ -2,11 +2,10 @@ use core::ops::Range;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::{
-    COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, LIST_ID, double_identity, float_identity,
-    split_wire_payload,
+    Budget, COMPOUND_ID, DOUBLE_ID, END_ID, EncodedTag, FLOAT_ID, Kind, LIST_ID, NetworkTag,
+    ReadError, double_identity, float_identity,
 };
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_wire::ErrorKind;
 use serde::Deserialize;
 
 use crate::shape::Equality;
@@ -1127,7 +1126,10 @@ fn name<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
 }
 
 fn skip_payload(kind: u8, input: &mut &[u8]) -> Option<()> {
-    split_wire_payload(input, kind, 0).ok().map(drop)
+    let kind = Kind::from_id(kind)?;
+    EncodedTag::read_payload(input, kind, 0, &mut Budget::unlimited())
+        .ok()
+        .map(drop)
 }
 
 fn same_payload(kind: u8, left: &mut &[u8], right: &mut &[u8]) -> Option<bool> {
@@ -1489,7 +1491,7 @@ impl<'t> ValueSplit<'t> {
         self.split_nbt(input).map(drop)
     }
 
-    pub fn split_compound<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
+    pub fn split_compound<'a>(self, input: &mut &'a [u8]) -> Result<NetworkTag<'a>, ShapeError> {
         match input.first() {
             Some(&COMPOUND_TAG) => self.split_nbt(input),
             Some(_) => Err(self.bad()),
@@ -1497,9 +1499,9 @@ impl<'t> ValueSplit<'t> {
         }
     }
 
-    pub fn split_nbt<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
-        mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind {
-            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+    pub fn split_nbt<'a>(self, input: &mut &'a [u8]) -> Result<NetworkTag<'a>, ShapeError> {
+        NetworkTag::read(input, &mut Budget::unlimited()).map_err(|error| match error {
+            ReadError::UnexpectedEnd => ShapeError::UnexpectedEnd,
             _ => self.bad(),
         })
     }

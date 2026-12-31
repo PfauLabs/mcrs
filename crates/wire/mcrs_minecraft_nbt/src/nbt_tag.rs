@@ -208,14 +208,7 @@ impl NbtTag {
         F: FnMut(&mut NbtReadHelper<R>, Step) -> Result<(), Error>,
     {
         if let Some(size) = fixed_size(tag_id) {
-            return run(
-                reader,
-                Step::Run(FixedRun {
-                    kind: tag_id,
-                    size,
-                    count: 1,
-                }),
-            );
+            return run(reader, Step::Run(FixedRun { size, count: 1 }));
         }
         match tag_id {
             END_ID => Ok(()),
@@ -234,14 +227,7 @@ impl NbtTag {
                 } = read_list_header(reader)?;
                 reader.push_depth()?;
                 if let Some(size) = fixed_size(tag_type_id) {
-                    run(
-                        reader,
-                        Step::Run(FixedRun {
-                            kind: tag_type_id,
-                            size,
-                            count: len,
-                        }),
-                    )?;
+                    run(reader, Step::Run(FixedRun { size, count: len }))?;
                 } else {
                     for _ in 0..len {
                         Self::walk_data(reader, tag_type_id, run)?;
@@ -261,7 +247,6 @@ impl NbtTag {
                 run(
                     reader,
                     Step::Run(FixedRun {
-                        kind: INT_ID,
                         size: 4,
                         count: len,
                     }),
@@ -272,7 +257,6 @@ impl NbtTag {
                 run(
                     reader,
                     Step::Run(FixedRun {
-                        kind: LONG_ID,
                         size: 8,
                         count: len,
                     }),
@@ -516,7 +500,6 @@ impl NbtTag {
 
 #[derive(Clone, Copy)]
 pub(crate) struct FixedRun {
-    pub(crate) kind: u8,
     pub(crate) size: i64,
     pub(crate) count: usize,
 }

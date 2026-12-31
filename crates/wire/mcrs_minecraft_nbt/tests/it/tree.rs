@@ -89,9 +89,9 @@ fn the_positive_zero_pass_changes_each_negative_zero_and_keeps_the_rest() {
         ("0a0500016e 80000001 00", "0a0500016e 80000001 00"),
     ];
     for (input, expected) in cases {
-        let mut bytes = unhex(&input.replace(' ', ""));
-        assert!(positive_zero(&mut bytes), "{input}");
-        assert_eq!(bytes, unhex(&expected.replace(' ', "")), "{input}");
+        let bytes = unhex(&input.replace(' ', ""));
+        let expected = unhex(&expected.replace(' ', ""));
+        assert_eq!(positive_zero(&bytes), Some(expected), "{input}");
     }
-    assert!(!positive_zero(&mut unhex("0a050001618000")));
+    assert_eq!(positive_zero(&unhex("0a050001618000")), None);
 }

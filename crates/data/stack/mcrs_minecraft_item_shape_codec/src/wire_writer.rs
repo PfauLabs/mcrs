@@ -496,12 +496,12 @@ impl<'t, L: NameIds + IdNames> WireWriter<'t, L> {
     }
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(self.splitter().split_compound(input)?);
+        output.extend_from_slice(self.splitter().split_compound(input)?.as_bytes());
         Ok(())
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(self.splitter().split_nbt(input)?);
+        output.extend_from_slice(self.splitter().split_nbt(input)?.as_bytes());
         Ok(())
     }
 }
