@@ -192,9 +192,7 @@ fn plan_click(
         if !scratch.touched.contains(&slot) {
             continue;
         }
-        let stack = (holders.get(slot.holder).ok())
-            .and_then(|slots| slots.get(usize::from(slot.index)))
-            .and_then(|stack| stacks.to_value(stack));
+        let stack = (slot.stack(&holders)).and_then(|stack| stacks.to_value(stack));
         scratch.before.push(EntryBefore { entry, slot, stack });
     }
     planned.request = names.names().is_some().then_some(request);
@@ -210,12 +208,9 @@ fn claim_click(
 ) -> Option<ClickClaims> {
     let names = names.names()?;
     let ClickScratch { before, hash, .. } = scratch;
-    let occupant = |slot: SlotRef| {
-        (holders.get(slot.holder).ok()).and_then(|slots| slots.get(usize::from(slot.index)))
-    };
     let mut changed = Vec::new();
     for before in before.iter() {
-        let after = occupant(before.slot);
+        let after = before.slot.stack(&holders);
         let unchanged = match (before.stack.as_ref(), after) {
             (None, None) => true,
             (Some(value), Some(stack)) => stacks.equals_value(stack, value),
@@ -227,12 +222,10 @@ fn claim_click(
         let value = after.and_then(|stack| stacks.to_value(stack));
         changed.push((before.entry, claim(value.as_ref(), &names, hash)));
     }
-    let cursor = players.get(viewer).ok().and_then(|player_holders| {
-        occupant(SlotRef {
-            holder: player_holders.cursor,
-            index: 0,
-        })
-    });
+    let cursor = players
+        .get(viewer)
+        .ok()
+        .and_then(|player_holders| player_holders.cursor_slot().stack(&holders));
     let cursor = cursor.and_then(|stack| stacks.to_value(stack));
     Some(ClickClaims {
         changed,

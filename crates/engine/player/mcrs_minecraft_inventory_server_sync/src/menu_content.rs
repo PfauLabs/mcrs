@@ -11,7 +11,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetCon
 use mcrs_minecraft_wire::VarInt;
 
 use crate::menu_sync::MenuSync;
-use crate::slot_stack::slot_stack;
 use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
 
@@ -38,13 +37,13 @@ pub(crate) fn menu_content(
     for index in 0..menu.layout.len() {
         let stack = menu
             .slot(index)
-            .and_then(|slot| slot_stack(holders, slot))
+            .and_then(|slot| slot.stack(holders))
             .and_then(|stack| stacks.to_value(stack));
         slot_data.push(wire_stack(stack.as_ref(), names, bytes));
         sync.know(ViewSlot::Menu(usize::from(index)), stack);
     }
     let cursor = cursor
-        .and_then(|slot| slot_stack(holders, slot))
+        .and_then(|slot| slot.stack(holders))
         .and_then(|stack| stacks.to_value(stack));
     let carried_item = wire_stack(cursor.as_ref(), names, bytes);
     sync.know(ViewSlot::Cursor, cursor);

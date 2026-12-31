@@ -10,7 +10,6 @@ mod menu_sync;
 mod open_menu_sync;
 mod send_full_state;
 mod sent_selected;
-mod slot_stack;
 mod sync_held_slot;
 mod sync_menus;
 mod sync_work;

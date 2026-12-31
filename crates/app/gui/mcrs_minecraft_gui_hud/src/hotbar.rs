@@ -94,7 +94,7 @@ pub(crate) fn hotbar_draw(
     let Ok((player, player_menus, selected, mode)) = player.single() else {
         return;
     };
-    let occupant = |slot: SlotRef| holders.get(slot.holder).ok()?.get(usize::from(slot.index));
+    let occupant = |slot: SlotRef| slot.stack(&holders);
     let icon_of = |stack| icons.get(stack).ok().copied();
     if mode.is_some_and(|PlayerGameMode(mode)| *mode == GameMode::Spectator) {
         return;

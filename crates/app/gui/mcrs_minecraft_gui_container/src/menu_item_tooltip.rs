@@ -177,7 +177,6 @@ impl MenuItemTooltip {
             let after_first = 1..1;
             self.parts.splice(after_first, self.added.drain(..));
         }
-        self.lines.clear();
         if splits_lines(stack, items) {
             self.write_split(sources);
         } else {
@@ -285,12 +284,7 @@ fn hovered_entry<'a>(
         menu,
         slot: TooltipSlot::Entry(entry),
         stack: HoveredStack::Entity(stack),
-        bounds: GuiRect::new(
-            corner.x.saturating_add(area.x),
-            corner.y.saturating_add(area.y),
-            area.width,
-            area.height,
-        ),
+        bounds: area.offset(corner),
     })
 }
 
@@ -310,28 +304,25 @@ pub(crate) fn request_menu_item_tooltip(
     if sources.changed() {
         tooltip.forget();
     }
-    let shown = (player.single().ok()).and_then(|(_, menus, _)| screens.on_top(menus));
-    if shown.is_none() {
+    let Ok((player, player_menus, attributes)) = player.single() else {
+        return;
+    };
+    if screens.on_top(player_menus).is_none() {
         return;
     }
-    let occupant = |slot: SlotRef| holders.get(slot.holder).ok()?.get(usize::from(slot.index));
     let pointer = pointer.point();
-    let player = player.single().ok();
     let attack = AttackBases::of(
-        player.and_then(|(_, _, attributes)| attributes.map(Attributes::instances)),
+        attributes.map(Attributes::instances),
         attribute_bases(EntityType::Player),
     );
-    let hovered = player.and_then(|(player, player_menus, _)| {
-        let cursor = SlotRef {
-            holder: player.cursor,
-            index: 0,
-        };
-        if occupant(cursor).is_some() {
-            return None;
-        }
-        let menu = player_menus.open()?;
+    if player.cursor_slot().stack(&holders).is_some() {
+        return;
+    }
+    let hovered = player_menus.open().and_then(|menu| {
         let (layout, parts) = menus.get(menu).ok()?;
-        hovered_entry(*size, pointer, menu, layout, parts, occupant)
+        hovered_entry(*size, pointer, menu, layout, parts, |slot| {
+            slot.stack(&holders)
+        })
     });
     let Some(hovered) = hovered else {
         return;

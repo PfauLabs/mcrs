@@ -60,23 +60,12 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_text.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
-    "async_executor",
-    "bevy_asset",
     "bevy_log",
     "bevy_window",
-    "bevy_render",
-    "bevy_core_pipeline",
-    "bevy_image",
     "bevy_clipboard",
     "keyboard",
     "mouse",
 ] }
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-bevy = { version = "0.20.1", default-features = false, features = ["multi_threaded"] }
-
-[target.'cfg(target_family = "wasm")'.dependencies]
-bevy = { version = "0.20.1", default-features = false, features = ["web"] }
 
 [dev-dependencies]
 mcrs_minecraft_item_component_key.workspace = true

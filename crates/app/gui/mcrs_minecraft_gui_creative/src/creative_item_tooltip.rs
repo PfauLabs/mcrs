@@ -5,7 +5,7 @@ use mcrs_minecraft_creative_geometry::{CreativeHit, CreativeTabKind};
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_slots::{SlotRef, Slots};
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_gui_geometry::GuiRect;
@@ -57,11 +57,6 @@ pub(crate) fn request_creative_item_tooltip(
     if screens.on_top(player_menus) != Some(MenuScreenKind::Creative) {
         return;
     }
-    let occupant = |slot: SlotRef| holders.get(slot.holder).ok()?.get(usize::from(slot.index));
-    let cursor = SlotRef {
-        holder: player.cursor,
-        index: 0,
-    };
     let pointer = pointer.point();
     let geometry = creative.geometry(*size, &content);
     let window = geometry.window();
@@ -69,7 +64,7 @@ pub(crate) fn request_creative_item_tooltip(
     let hit = geometry.hit(pointer);
     let menu = player_menus.open();
     let hovered = menu
-        .filter(|_| occupant(cursor).is_none())
+        .filter(|_| player.cursor_slot().stack(&holders).is_none())
         .and_then(|menu| {
             let (stack, slot) = if let CreativeHit::GridSlot(slot) = hit {
                 (
@@ -81,7 +76,7 @@ pub(crate) fn request_creative_item_tooltip(
                 let (layout, parts) = menus.get(menu).ok()?;
                 let held = layout.entry(entry).and_then(|slot| parts.slot(slot))?;
                 (
-                    HoveredStack::Entity(occupant(held)?),
+                    HoveredStack::Entity(held.stack(&holders)?),
                     TooltipSlot::Entry(entry),
                 )
             };
@@ -90,12 +85,7 @@ pub(crate) fn request_creative_item_tooltip(
                 menu,
                 slot,
                 stack,
-                bounds: GuiRect::new(
-                    window.x.saturating_add(corner.x),
-                    window.y.saturating_add(corner.y),
-                    ENTRY_SIZE,
-                    ENTRY_SIZE,
-                ),
+                bounds: GuiRect::new(corner.x, corner.y, ENTRY_SIZE, ENTRY_SIZE).offset(window),
             })
         });
     let Some(hovered) = hovered else {

@@ -1,8 +1,9 @@
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_container_gesture::TargetEntry;
-use mcrs_minecraft_creative_geometry::{CreativeGeometry, CreativeHit, CreativeTabKind};
+use mcrs_minecraft_creative_geometry::{CreativeHit, CreativeTabKind};
 use mcrs_minecraft_gui_container::hover::{Hover, ScreenArea, ScreenHover, ScreenTarget};
 use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_inventory_input::CreativeArea;
 use mcrs_minecraft_item_stack::ItemStack;
 
@@ -20,15 +21,11 @@ pub(crate) struct CreativeGrid<'a> {
 
 impl GridStacks for CreativeGrid<'_> {
     fn stack(&self, slot: u16) -> Option<&ItemStack> {
-        CreativeGrid::stack(*self, slot)
+        self.state.grid_stack(slot, self.content)
     }
 }
 
-impl<'a> CreativeGrid<'a> {
-    pub(crate) fn stack(self, slot: u16) -> Option<&'a ItemStack> {
-        self.state.grid_stack(slot, self.content)
-    }
-
+impl CreativeGrid<'_> {
     pub(crate) fn menu_area(self) -> CreativeArea {
         match self.state.selected().kind() {
             CreativeTabKind::SurvivalInventory => CreativeArea::Inventory,
@@ -38,14 +35,8 @@ impl<'a> CreativeGrid<'a> {
         }
     }
 
-    pub(crate) fn hit(self, width: i32, height: i32, pointer: GuiPoint) -> CreativeHit {
-        CreativeGeometry::new(
-            width,
-            height,
-            self.state.selected(),
-            self.content.visible_tabs(),
-        )
-        .hit(pointer)
+    pub(crate) fn hit(self, size: GuiSize, pointer: GuiPoint) -> CreativeHit {
+        self.state.geometry(size, self.content).hit(pointer)
     }
 
     pub(crate) fn searches(self) -> bool {

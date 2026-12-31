@@ -18,7 +18,7 @@ use mcrs_minecraft_container_gesture::{
 };
 use mcrs_minecraft_engine_inventory_click::{MenuTargetView, MenuTargets};
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
-use mcrs_minecraft_engine_slots::{SlotRef, Slots};
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_inventory_input::{MenuAction, MenuInput};
 use mcrs_minecraft_inventory_menu::MenuLayout;
@@ -205,19 +205,12 @@ impl OpenMenu<'_> {
         MenuGeometry::of_layout(self.layout)
     }
 
-    fn cursor(self) -> SlotRef {
-        SlotRef {
-            holder: self.holders.cursor,
-            index: 0,
-        }
-    }
-
     pub fn read_targets<'t>(
         self,
         targets: Option<&'t mut MenuTargets>,
         shown: Option<Range<u16>>,
     ) -> Option<MenuTargetView<'t>> {
-        targets?.read(self.viewer, self.cursor(), shown)
+        targets?.read(self.viewer, self.holders.cursor_slot(), shown)
     }
 }
 
@@ -252,10 +245,7 @@ impl LocalStacks<'_, '_> {
 
     pub fn collect_stacks(&self, open: OpenMenu, stacks: &mut MenuStacks) {
         stacks.collect(open.layout, open.parts, open.holders.cursor, |slot| {
-            self.holders
-                .get(slot.holder)
-                .ok()?
-                .get(usize::from(slot.index))
+            slot.stack(&self.holders)
         });
     }
 }

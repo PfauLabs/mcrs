@@ -90,11 +90,7 @@ fn project_slot_icons(
     } else {
         for change in changes.read() {
             let slot = change.slot;
-            let occupant = holders
-                .get(slot.holder)
-                .ok()
-                .and_then(|slots| slots.get(usize::from(slot.index)));
-            dirty.extend(occupant);
+            dirty.extend(slot.stack(&holders));
         }
     }
     dirty.sort_unstable();

@@ -245,19 +245,16 @@ fn plan_creative(
     let Ok((layout, parts)) = menus.get(menu) else {
         return CreativePlan::Refused;
     };
-    let occupant = |slot: SlotRef| {
-        (holders.get(slot.holder).ok()).and_then(|slots| slots.get(usize::from(slot.index)))
-    };
     for entry in 0..ENTRIES {
         let slot = layout.entry(entry).and_then(|entry| parts.slot(entry));
-        let stack = (slot.and_then(occupant)).and_then(|stack| stacks.to_value(stack));
+        let stack =
+            (slot.and_then(|slot| slot.stack(&holders))).and_then(|stack| stacks.to_value(stack));
         scratch.entries.push(EntryBefore { slot, stack });
     }
-    let cursor_slot = SlotRef {
-        holder: player_holders.cursor,
-        index: 0,
-    };
-    let cursor = occupant(cursor_slot).and_then(|stack| stacks.to_value(stack));
+    let cursor_slot = player_holders.cursor_slot();
+    let cursor = cursor_slot
+        .stack(&holders)
+        .and_then(|stack| stacks.to_value(stack));
     let click = creative.click;
     let shown = creative.area.shown_entries();
     let plan = match (creative.area, click.clicked) {
@@ -351,8 +348,7 @@ fn note_request(
 }
 
 fn held_at(holders: &Query<&Slots>, stacks: &mut Stacks, slot: SlotRef) -> Option<ItemStack> {
-    let stack =
-        (holders.get(slot.holder).ok()).and_then(|slots| slots.get(usize::from(slot.index)))?;
+    let stack = slot.stack(holders)?;
     stacks.to_value(stack)
 }
 
@@ -528,8 +524,7 @@ fn send_creative(
         let Some(slot) = before.slot else {
             continue;
         };
-        let after =
-            (holders.get(slot.holder).ok()).and_then(|slots| slots.get(usize::from(slot.index)));
+        let after = slot.stack(&holders);
         let unchanged = match (before.stack.as_ref(), after) {
             (None, None) => true,
             (Some(value), Some(stack)) => stacks.equals_value(stack, value),

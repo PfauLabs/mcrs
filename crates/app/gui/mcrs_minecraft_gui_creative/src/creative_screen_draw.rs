@@ -81,9 +81,7 @@ pub(crate) fn draw_creative_screen(
     else {
         return;
     };
-    stacks.collect(layout, parts, player.cursor, |slot| {
-        holders.get(slot.holder).ok()?.get(usize::from(slot.index))
-    });
+    stacks.collect(layout, parts, player.cursor, |slot| slot.stack(&holders));
     let no_drag = DragPreview::default();
     let now_ms = gui_clock(&time);
     let frame = CreativeFrame {
@@ -280,7 +278,15 @@ fn draw_slots(
                 icons.draw_stack(layer, at, stack, Overlays::Stack);
             }
         } else if let Some(index) = slot.menu_index() {
-            draw_entry(frame, at, index, layer);
+            menu_screen::draw_entry(
+                layer,
+                at,
+                index,
+                frame.stacks,
+                frame.drag,
+                menu_screen::empty_icon(index),
+                |stack| frame.slot_icon(stack),
+            );
         }
     }
     if let Some(at) = highlight {
@@ -288,31 +294,6 @@ fn draw_slots(
             at,
             menu_screen::SLOT_HIGHLIGHT_FRONT,
         ));
-    }
-}
-
-fn draw_entry(frame: &CreativeFrame, at: IVec2, index: u16, layer: &mut GuiLayer) {
-    if let Some(preview) = frame.drag.entry(index)
-        && frame.stacks.carried().is_some()
-    {
-        menu_screen::draw_previewed_entry(layer, at, preview, frame.carried());
-        return;
-    }
-    match frame.stacks.get(index) {
-        Some(stack) => {
-            if let Some(slot) = frame.slot_icon(stack) {
-                ItemIcons::draw_icon(layer, at, slot.icon, slot.overlay, Overlays::Stack);
-            }
-        }
-        None => {
-            if let Some(icon) = menu_screen::empty_icon(index) {
-                layer.push(mcrs_minecraft_gui_scene::sprite(
-                    at,
-                    IVec2::splat(ENTRY_SIZE),
-                    icon,
-                ));
-            }
-        }
     }
 }
 
