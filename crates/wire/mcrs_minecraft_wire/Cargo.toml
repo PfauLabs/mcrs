@@ -30,6 +30,12 @@ voxel = ["dep:mcrs_voxel"]
 std = ["glam?/std", "mcrs_voxel?/std"]
 
 [dev-dependencies]
+criterion.workspace = true
+rand_xoshiro.workspace = true
 mcrs_minecraft_wire = { path = ".", features = ["bytes", "glam", "resource", "serde", "uuid", "voxel"] }
 mcrs_test_alloc.workspace = true
 serde_json.workspace = true
+
+[[bench]]
+name = "var_int"
+harness = false
