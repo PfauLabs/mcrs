@@ -236,7 +236,9 @@ The agent built steps 1 and 2 with these changes. The maintainer decided points 
    calls. Step 5 deletes the rest.
 7. **Sound holders.** `sound_holder` returns a `SoundHolder` value, and a rule replaces the holder
    field with it. The positional cursor writes the same value.
-8. **Wire crate.** The borrowed NBT type is `WireNbt` in `mcrs_minecraft_nbt`.
+8. **Wire crate.** Superseded by RFD 91: `WireNbt` is deleted, and the borrowed NBT type is
+   `EncodedTag` in `mcrs_minecraft_nbt`. This also applies to the other places of this RFD that
+   name `WireNbt`.
 9. **Open question 3.** `rest` stays a method of `Editor`. `entry` becomes the free function
    `edit_entry`. A text component is a field that the rule gives to `Hovers::edit_text`, which
    replaces the field when a hover changes. So `nbt_strings` has no method form. Step 3 gives the
