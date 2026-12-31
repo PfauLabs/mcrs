@@ -11006,6 +11006,7 @@ dependencies = [
 name = "mcrs_minecraft_nbt_serde"
 version = "0.6.0"
 dependencies = [
+ "criterion",
  "flate2",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
