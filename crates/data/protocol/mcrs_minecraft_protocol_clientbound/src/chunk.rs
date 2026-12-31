@@ -12,6 +12,8 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_wire::Sink;
 use mcrs_minecraft_wire::{Decode, Encode};
+
+use crate::reservation::reservation;
 use std::borrow::Cow;
 use std::hash::Hash;
 
@@ -357,14 +359,17 @@ impl ColumnBiomesData<'_> {
     ) -> std::result::Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>, SectionsError> {
         let direct_bits = direct_bits(biome_registry_len);
         let mut r = self.data;
-        let sections = (0..section_count)
-            .map(|index| {
+        let mut sections = Vec::with_capacity(
+            reservation::<PalettedContainer<u8, { Biomes::SIZE }>>(section_count, r.len()),
+        );
+        for index in 0..section_count {
+            let section =
                 decode_container(&mut r, direct_bits).map_err(|error| SectionsError::Biomes {
                     index,
                     error: error.into(),
-                })
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+                })?;
+            sections.push(section);
+        }
         if !r.is_empty() {
             return Err(SectionsError::TrailingBytes(r.len()));
         }
@@ -382,12 +387,12 @@ impl ChunkData<'_> {
         let direct_bits =
             SectionDirectBits::of_block_states_and_biomes(block_state_count, biome_registry_len);
         let mut r = self.data;
-        let sections = (0..section_count)
-            .map(|index| {
-                ChunkSection::read(&mut r, direct_bits)
-                    .map_err(|error| SectionsError::Blocks { index, error })
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let mut sections = Vec::with_capacity(reservation::<ChunkSection>(section_count, r.len()));
+        for index in 0..section_count {
+            let section = ChunkSection::read(&mut r, direct_bits)
+                .map_err(|error| SectionsError::Blocks { index, error })?;
+            sections.push(section);
+        }
         if !r.is_empty() {
             return Err(SectionsError::TrailingBytes(r.len()));
         }

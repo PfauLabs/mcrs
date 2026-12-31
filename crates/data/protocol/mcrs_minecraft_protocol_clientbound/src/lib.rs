@@ -11,6 +11,7 @@ mod mob_effect_flags;
 pub mod packet_ids;
 pub mod player_list;
 pub mod recipe;
+mod reservation;
 pub mod table;
 pub mod trade;
 

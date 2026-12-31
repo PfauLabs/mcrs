@@ -7,6 +7,7 @@ use crate::map_item::{MapDecoration, MapRegion};
 use crate::mob_effect_flags::MobEffectFlags;
 use crate::player_list::{PlayerListActions, PlayerListEntry};
 use crate::recipe::{RecipeBookEntry, RecipeBookSettings, RecipePropertySet, SelectableRecipe};
+use crate::reservation::reservation;
 use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
@@ -596,7 +597,10 @@ impl<'a> Decode<'a> for ClientboundPlayerInfoUpdate<'a> {
     fn decode(input: &mut &'a [u8]) -> Result<Self> {
         let actions = PlayerListActions::decode(input)?;
         let count = decode_count(input, usize::MAX)?;
-        let mut entries = Vec::new();
+        let mut entries = Vec::with_capacity(reservation::<PlayerListEntry>(
+            count,
+            input.len() / size_of::<Uuid>(),
+        ));
         for _ in 0..count {
             entries.push(PlayerListEntry::decode_row(actions, input)?);
         }
