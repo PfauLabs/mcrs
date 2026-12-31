@@ -2,24 +2,46 @@ use core::ops::{Deref, DerefMut};
 
 use crate::{Decode, Encode, ErrorKind, Result, Sink};
 
+const CONTINUATION: u64 = 0x8080_8080_8080_8080;
+
 const fn group_count(value: u64) -> usize {
     ((u64::BITS + 6 - (value | 1).leading_zeros()) / 7) as usize
 }
 
-const fn encode_groups<const N: usize>(value: u64) -> VarBytes<N> {
-    let len = group_count(value);
-    let mut bytes = [0; N];
-    let mut rest: &mut [u8] = &mut bytes;
-    let mut index = 0;
-    while let Some((byte, tail)) = rest.split_first_mut() {
-        *byte = (value >> (7 * index)) as u8 & 0x7f;
-        index += 1;
-        if index < len {
-            *byte |= 0x80;
-        }
-        rest = tail;
+const fn spread_five(value: u64) -> u64 {
+    (value & 0x7f)
+        | ((value & 0x3f80) << 1)
+        | ((value & 0x001f_c000) << 2)
+        | ((value & 0x0fe0_0000) << 3)
+        | ((value & 0x07_f000_0000) << 4)
+}
+
+const fn spread_eight(value: u64) -> u64 {
+    let x = (value & 0x0000_0000_0fff_ffff) | ((value & 0x00ff_ffff_f000_0000) << 4);
+    let x = (x & 0x0000_3fff_0000_3fff) | ((x & 0x0fff_c000_0fff_c000) << 2);
+    (x & 0x007f_007f_007f_007f) | ((x & 0x3f80_3f80_3f80_3f80) << 1)
+}
+
+const fn mark(groups: u64, len: usize) -> [u8; 8] {
+    (groups | (CONTINUATION & ((1 << (8 * (len - 1))) - 1))).to_le_bytes()
+}
+
+#[inline]
+fn put_short(value: u64, out: &mut impl Sink) -> bool {
+    if value < 0x80 {
+        out.put(&[value as u8]);
+    } else if value < 0x4000 {
+        out.put(&[value as u8 | 0x80, (value >> 7) as u8]);
+    } else {
+        return false;
     }
-    VarBytes { bytes, len }
+    true
+}
+
+#[inline(never)]
+fn put_three_to_five(value: u64, out: &mut impl Sink) {
+    let len = group_count(value);
+    out.put_prefix(&mark(spread_five(value), len), len);
 }
 
 #[inline]
@@ -78,18 +100,28 @@ impl VarInt {
     }
 
     pub const fn to_bytes(self) -> VarBytes<{ Self::MAX_SIZE }> {
-        encode_groups(self.0.cast_unsigned() as u64)
+        let value = self.0.cast_unsigned() as u64;
+        let len = group_count(value);
+        let [a, b, c, d, e, ..] = mark(spread_five(value), len);
+        VarBytes {
+            bytes: [a, b, c, d, e],
+            len,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn put(self, out: &mut impl Sink) {
+        let value = u64::from(self.0.cast_unsigned());
+        if !put_short(value, out) {
+            put_three_to_five(value, out);
+        }
     }
 }
 
 impl Encode for VarInt {
     #[inline]
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        match self.0.cast_unsigned() {
-            value @ 0..0x80 => out.put(&[value as u8]),
-            value @ 0x80..0x4000 => out.put(&[value as u8 | 0x80, (value >> 7) as u8]),
-            _ => out.put(self.to_bytes().as_slice()),
-        }
+        self.put(out);
         Ok(())
     }
 }
@@ -107,16 +139,32 @@ impl Decode<'_> for VarInt {
 pub struct VarLong(pub i64);
 
 impl VarLong {
-    const MAX_SIZE: usize = 10;
-
-    const fn to_bytes(self) -> VarBytes<{ Self::MAX_SIZE }> {
-        encode_groups(self.0.cast_unsigned())
+    #[inline]
+    pub(crate) fn put(self, out: &mut impl Sink) {
+        let value = self.0.cast_unsigned();
+        if put_short(value, out) {
+            return;
+        }
+        if value < 1 << 56 {
+            let len = group_count(value);
+            out.put_prefix(&mark(spread_eight(value), len), len);
+        } else {
+            let high = (value >> 56) as u8;
+            let more = high >> 7;
+            let [a, b, c, d, e, f, g, h] = (spread_eight(value) | CONTINUATION).to_le_bytes();
+            let ninth = (high & 0x7f) | (more << 7);
+            out.put_prefix(
+                &[a, b, c, d, e, f, g, h, ninth, more],
+                9 + usize::from(more),
+            );
+        }
     }
 }
 
 impl Encode for VarLong {
+    #[inline]
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        out.put(self.to_bytes().as_slice());
+        self.put(out);
         Ok(())
     }
 }
