@@ -29,5 +29,3 @@ All features are off by default.
 
 Licensed under either of Apache License, Version 2.0 (`LICENSE-APACHE`) or the MIT
 license (`LICENSE-MIT`) at your option.
-Code adapted from [valence](https://github.com/valence-rs/valence) keeps its own
-MIT notice in `LICENSE-VALENCE-MIT`.
