@@ -48,9 +48,18 @@ fn put_three_to_five(value: u64, out: &mut impl Sink) {
 fn put_three_to_ten(value: u64, out: &mut impl Sink) {
     let len = group_count(value);
     let marks = CONTINUATION >> (64 - 8 * (len - 1).min(8));
-    let [a, b, c, d, e, f, g, h] = (spread_eight(value) | marks).to_le_bytes();
-    let high = (value >> 56) as u8;
-    out.put_prefix(&[a, b, c, d, e, f, g, h, high, high >> 7], len);
+    let word = (spread_eight(value) | marks).to_le_bytes();
+    if len <= 8 {
+        out.put_prefix(&word, len);
+    } else {
+        out.put(&word);
+        let high = (value >> 56) as u8;
+        if len == 9 {
+            out.put(&[high]);
+        } else {
+            out.put(&[high, 1]);
+        }
+    }
 }
 
 #[inline]
@@ -156,7 +165,31 @@ impl VarLong {
     #[inline]
     pub(crate) fn put(self, out: &mut impl Sink) {
         let value = self.0.cast_unsigned();
-        if !put_short(value, out) {
+        if put_short(value, out) {
+            return;
+        }
+        if value < 1 << 21 {
+            out.put(&[
+                value as u8 | 0x80,
+                (value >> 7) as u8 | 0x80,
+                (value >> 14) as u8,
+            ]);
+        } else if value < 1 << 28 {
+            out.put(&[
+                value as u8 | 0x80,
+                (value >> 7) as u8 | 0x80,
+                (value >> 14) as u8 | 0x80,
+                (value >> 21) as u8,
+            ]);
+        } else if value < 1 << 35 {
+            out.put(&[
+                value as u8 | 0x80,
+                (value >> 7) as u8 | 0x80,
+                (value >> 14) as u8 | 0x80,
+                (value >> 21) as u8 | 0x80,
+                (value >> 28) as u8,
+            ]);
+        } else {
             put_three_to_ten(value, out);
         }
     }
