@@ -147,12 +147,6 @@ fn despawn_stacks(mut world: DeferredWorld, context: HookContext) {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Occupant {
-    pub index: u16,
-    pub stack: Entity,
-}
-
 #[cfg(test)]
 mod tests {
     use bevy_ecs::world::World;

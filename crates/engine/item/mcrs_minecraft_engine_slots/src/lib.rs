@@ -14,5 +14,4 @@ pub use selected::Selected;
 pub use slot_changed::SlotChanged;
 pub use slot_changed::write_slot_changed;
 pub use slot_ref::SlotRef;
-pub use slots::Occupant;
 pub use slots::Slots;

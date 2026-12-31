@@ -146,7 +146,6 @@ fn run_pass<S: CommandSet>(world: &mut World, buffers: &mut PassBuffers) {
         .filter_map(|open| continue_suggestion::<S>(world, open, now, &mut buffers.suggestion))
         .collect();
     for queued in buffers.queue.suggestions.drain(..) {
-        waits.retain(|open| open.player != queued.player);
         waits.extend(answer_suggestion::<S>(
             world,
             queued,
