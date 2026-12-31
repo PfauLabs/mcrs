@@ -168,7 +168,7 @@ impl FirstWrites {
 
     pub(crate) async fn write(self) -> Result<(), SaveError> {
         if let Some(dimension) = self.dimension {
-            dimension.write()?;
+            dimension.write().await?;
         }
         if let Some(start_list) = self.start_list {
             start_list.write().await?;
