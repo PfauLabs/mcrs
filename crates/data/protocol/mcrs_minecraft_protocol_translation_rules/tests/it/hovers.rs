@@ -22,10 +22,10 @@ fn keep(_: Direction, _: Option<&str>, _: &mut NbtCompound) -> u64 {
 }
 
 fn remove_components(_: Direction, _: Option<&str>, components: &mut NbtCompound) -> u64 {
-    if components.child_tags.is_empty() {
+    if components.is_empty() {
         return 0;
     }
-    components.child_tags.clear();
+    components.clear();
     2
 }
 

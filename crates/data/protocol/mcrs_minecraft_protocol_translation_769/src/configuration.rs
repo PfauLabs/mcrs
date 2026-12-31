@@ -87,18 +87,16 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
 
 fn biome(body: &mut NbtCompound) {
     if let Some(NbtTag::Compound(effects)) = body.get_mut("effects") {
-        effects
-            .child_tags
-            .retain(|(name, _)| name != "dry_foliage_color");
+        effects.retain(|name, _| name != "dry_foliage_color");
     }
 }
 
 fn wolf_variant(body: &mut NbtCompound) {
     let mut out = NbtCompound::new();
-    if let Some(assets) = body.node_compound("assets") {
+    if let Some(assets) = body.get_compound("assets") {
         for (asset, texture) in WOLF_TEXTURES {
-            if let Some(value) = assets.node(asset) {
-                out.insert(texture, value.clone());
+            if let Some(value) = assets.get(asset) {
+                out.insert(texture, value.to_tag());
             }
         }
     }

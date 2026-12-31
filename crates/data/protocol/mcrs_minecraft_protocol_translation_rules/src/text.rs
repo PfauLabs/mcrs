@@ -21,8 +21,8 @@ use mcrs_minecraft_item_shape_codec::{
 };
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::nbt::{CompoundRef, NbtCompound, NbtTag, TagRef, TagString};
 use mcrs_minecraft_protocol::nbt::{EncodedTag, NetworkTag, StrRef, StringPlace};
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag, TagRef, TagString};
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{
@@ -94,7 +94,7 @@ pub enum Position {
 }
 
 impl Position {
-    pub fn fields(self, compound: &NbtCompound) -> impl Fn(&str, &NbtTag) -> Self + use<> {
+    pub fn fields(self, compound: CompoundRef<'_>) -> impl Fn(&str, TagRef<'_>) -> Self + use<> {
         let id = match self {
             Self::FullKeys => false,
             Self::Entity | Self::Item | Self::State => true,
@@ -102,7 +102,7 @@ impl Position {
         };
         move |name, value| {
             let identifies = id && name == ID || self == Self::State && name == STATE_NAME;
-            if identifies && matches!(value, NbtTag::String(_)) {
+            if identifies && matches!(value, TagRef::String(_)) {
                 Self::Id
             } else {
                 self.of_field(name)
@@ -129,7 +129,7 @@ impl Position {
     }
 }
 
-fn is_stack(compound: &NbtCompound) -> bool {
+fn is_stack(compound: CompoundRef<'_>) -> bool {
     matches!(
         compound.get(COUNT),
         Some(TagRef::Byte(_) | TagRef::Short(_) | TagRef::Int(_) | TagRef::Long(_))
@@ -508,7 +508,7 @@ impl NbtRules {
                             removed |= self.hover(hover, place, lost).is_err();
                         }
                         (CLICK_EVENT, NbtTag::Compound(click)) => {
-                            if self.removes_click(click) {
+                            if self.removes_click(click.view()) {
                                 silenced = true;
                             } else {
                                 self.click(click, ACTION, lost);
@@ -534,7 +534,7 @@ impl NbtRules {
         }
     }
 
-    fn removes_click(&self, event: &NbtCompound) -> bool {
+    fn removes_click(&self, event: CompoundRef<'_>) -> bool {
         event.get_str(ACTION).is_some_and(|action| {
             self.removed_clicks
                 .iter()
@@ -586,7 +586,7 @@ impl NbtRules {
         if action == Action::Item {
             return self.item(hover, lost);
         }
-        if action == Action::Entity && place == TextPlace::Strict && !names_entity(hover) {
+        if action == Action::Entity && place == TextPlace::Strict && !names_entity(hover.view()) {
             return Err(Refused);
         }
         for (name, child) in hover.iter_mut() {
@@ -748,7 +748,7 @@ impl NbtRules {
         let converted = self.apply_fields(Direction::Down, compound);
         let literal = self.objects == ObjectContent::Literal && literal_object(compound);
         self.apply_blocks(compound, position);
-        let fields = position.fields(compound);
+        let fields = position.fields(compound.view());
         let item = compound
             .get(COMPONENTS)
             .and(compound.get_str(ID))
@@ -788,7 +788,7 @@ impl NbtRules {
             let at = if name == PREDICATES {
                 Position::FullKeys
             } else {
-                fields(name, child)
+                fields(name, child.view())
             };
             dropped = dropped.saturating_add(self.body_field(name, child, at, &mut |inner, at| {
                 self.compound_at(inner, at)
@@ -1095,7 +1095,7 @@ impl NbtRules {
                     *lost = lost.saturating_add(dropped);
                     return true;
                 }
-                Some(SHOW_ENTITY) if !names_entity(hover) => {
+                Some(SHOW_ENTITY) if !names_entity(hover.view()) => {
                     *lost = lost.saturating_add(1);
                     return false;
                 }
@@ -1470,7 +1470,7 @@ fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
     }
 }
 
-fn names_entity(hover: &NbtCompound) -> bool {
+fn names_entity(hover: CompoundRef<'_>) -> bool {
     hover
         .get_str(ID)
         .is_some_and(|id| ResourceLocation::parse(&id).is_some())
@@ -1584,7 +1584,8 @@ fn filter_debug_stick(
     };
     retain_entries(state, |block, property| {
         direction == Direction::Up
-            || !source_only_block(table, block) && !source_only_property(blocks, block, property)
+            || !source_only_block(table, block)
+                && !source_only_property(blocks, block, property.view())
     })
 }
 
@@ -1594,8 +1595,8 @@ fn source_only_block(table: &[KeySubstitute], block: &str) -> bool {
         .any(|row| row.registry == BLOCK && row.key != row.substitute)
 }
 
-fn source_only_property(blocks: &[BlockRule], block: &str, property: &NbtTag) -> bool {
-    let NbtTag::String(property) = property else {
+fn source_only_property(blocks: &[BlockRule], block: &str, property: TagRef<'_>) -> bool {
+    let TagRef::String(property) = property else {
         return false;
     };
     let block = full_key(block);
@@ -1603,7 +1604,7 @@ fn source_only_property(blocks: &[BlockRule], block: &str, property: &NbtTag) ->
         .binary_search_by_key(&block.as_str(), |rule| rule.block)
         .ok()
         .and_then(|at| blocks.get(at))
-        .is_some_and(|rule| rule.dropped.contains(&property.as_str()))
+        .is_some_and(|rule| rule.dropped.contains(&&*property.as_str()))
 }
 
 fn substitute_entry(

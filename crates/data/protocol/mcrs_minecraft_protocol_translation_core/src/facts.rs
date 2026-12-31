@@ -9,7 +9,7 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Baked, Look, RelativeFlags};
 use mcrs_minecraft_protocol::bytes::{Buf, BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::TagRef;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 
@@ -202,7 +202,11 @@ impl RegistryFacts {
                 .iter()
                 .map(|entry| {
                     let tag = entry.data.as_deref().ok_or(MALFORMED)?;
-                    Ok(NbtTag::extract_compound(tag).and_then(|body| body.get_int(key)))
+                    let body = tag.as_compound();
+                    Ok(match body.and_then(|body| body.get(key)) {
+                        Some(TagRef::Int(value)) => Some(value),
+                        _ => None,
+                    })
                 })
                 .collect::<Result<_, TranslateError>>()
         };

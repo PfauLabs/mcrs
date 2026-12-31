@@ -592,6 +592,7 @@ mod tests {
     use alloc::borrow::ToOwned;
     use alloc::string::String;
     use alloc::vec;
+    use mcrs_minecraft_protocol::nbt::CompoundRef;
 
     const BLOCK_NAME: &str = "Name";
     const BLOCK_PROPERTIES: &str = "Properties";
@@ -633,7 +634,7 @@ mod tests {
         compound
     }
 
-    fn properties(compound: &NbtCompound) -> Vec<(String, String)> {
+    fn properties(compound: CompoundRef<'_>) -> Vec<(String, String)> {
         let Some(values) = compound.get_compound(BLOCK_PROPERTIES) else {
             return Vec::new();
         };
@@ -662,7 +663,7 @@ mod tests {
         for (input, expected) in cases {
             let mut compound = state(input);
             apply_rule(&mut compound, &RULE);
-            assert_eq!(properties(&compound), expected, "{input:?}");
+            assert_eq!(properties(compound.view()), expected, "{input:?}");
         }
     }
 }
