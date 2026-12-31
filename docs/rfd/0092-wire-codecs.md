@@ -592,8 +592,12 @@ A build of the workspace joins the features of all members and hides a missing `
 builds the wire crate alone, one time for each feature and one time without a feature:
 
 ```sh
-cargo check -p mcrs_minecraft_wire --target wasm32v1-none --no-default-features --features <feature>
+cargo check -p mcrs_minecraft_wire --target wasm32v1-none --no-default-features --features <feature> \
+    --config 'resolver.feature-unification="selected"'
 ```
+
+The `--config` flag is necessary, because `.cargo/config.toml` otherwise joins the features of the whole
+workspace.
 
 The toolchain file lists this target already.
 
