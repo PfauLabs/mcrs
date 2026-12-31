@@ -110,16 +110,15 @@ impl<'de, const C: bool> Cur<'de, C> {
     }
 
     #[inline(always)]
-    fn text(&mut self) -> R<&'de [u8]> {
-        let &[a, b] = self.input.first_chunk().ok_or(Dropped)?;
-        let length = usize::from(u16::from_be_bytes([a, b]));
-        let (head, rest) = self.input.split_at_checked(2 + length).ok_or(Dropped)?;
-        self.bytes(2 * length);
+    fn text(&mut self) -> R<StrRef<'de>> {
+        let mut rest = self.input;
+        let text = StrRef::read(&mut rest).map_err(|_| Dropped)?;
+        self.bytes(2 * text.as_bytes().len());
         if self.over() {
             return Err(Dropped);
         }
         self.input = rest;
-        head.get(2..).ok_or(Dropped)
+        Ok(text)
     }
 
     #[inline(always)]
@@ -178,9 +177,9 @@ impl<'de, const C: bool> Cur<'de, C> {
             return self.fail();
         }
         let (id, name, rest) = key::<C>(self.input, &mut self.left).ok_or(Dropped)?;
-        if id == END_ID {
+        let Some(name) = name else {
             return self.fail();
-        }
+        };
         self.input = rest;
         let value = visitor.visit_enum(Tagged {
             cur: &mut *self,
@@ -290,27 +289,23 @@ fn same(field: &[u8], name: &[u8]) -> bool {
 fn key<'de, const C: bool>(
     input: &'de [u8],
     left: &mut Left,
-) -> Option<(u8, &'de [u8], &'de [u8])> {
+) -> Option<(u8, Option<StrRef<'de>>, &'de [u8])> {
     if C {
         left.bytes -= 1;
     }
-    let Some(&[id, high, low]) = input.first_chunk() else {
-        let (&id, rest) = input.split_first()?;
-        return (id == END_ID).then_some((id, &[], rest));
-    };
+    let (&id, mut rest) = input.split_first()?;
     if id == END_ID {
-        return Some((id, &[], input.get(1..)?));
+        return Some((id, None, rest));
     }
-    let length = usize::from(u16::from_be_bytes([high, low]));
+    let name = StrRef::read(&mut rest).ok()?;
     if C {
-        left.bytes -= 2 * length as i64;
+        left.bytes -= 2 * name.as_bytes().len() as i64;
         left.tags -= 1;
         if left.over() {
             return None;
         }
     }
-    let (head, rest) = input.split_at_checked(3 + length)?;
-    Some((id, head.get(3..)?, rest))
+    Some((id, Some(name), rest))
 }
 macro_rules! read_key {
     ($map:ident $($field:literal)*, |$key:ident| $read:expr) => {{
@@ -319,7 +314,7 @@ macro_rules! read_key {
         };
         $(
             if let Some(&field) = $map.fields.get($field)
-                && same(field.as_bytes(), name)
+                && same(field.as_bytes(), name.as_bytes())
             {
                 let $key = field_key(field);
                 return $read.map(Some);
@@ -356,7 +351,7 @@ impl<'de, const C: bool> de::MapAccess<'de> for Map<'_, 'de, C> {
 
 impl<'de, const C: bool> Map<'_, 'de, C> {
     #[inline(always)]
-    fn next(&mut self) -> R<Option<&'de [u8]>> {
+    fn next(&mut self) -> R<Option<StrRef<'de>>> {
         if *self.ended {
             return Ok(None);
         }
@@ -366,11 +361,11 @@ impl<'de, const C: bool> Map<'_, 'de, C> {
         let (id, name, rest) = key::<C>(self.cur.input, &mut self.cur.left).ok_or(Dropped)?;
         self.cur.input = rest;
         self.id = id;
-        if id == END_ID {
+        let Some(name) = name else {
             *self.ended = true;
             return Ok(None);
-        }
-        if name.is_empty() {
+        };
+        if name.as_bytes().is_empty() {
             return Err(Dropped);
         }
         Ok(Some(name))
@@ -452,8 +447,8 @@ impl<'de, const ID: u8, const N: usize> de::SeqAccess<'de> for Nums<'de, ID, N> 
 }
 
 #[inline(always)]
-fn visit_text<'de, V: Visitor<'de>>(text: &'de [u8], visitor: V) -> R<V::Value> {
-    match StrRef::new(text).to_str() {
+fn visit_text<'de, V: Visitor<'de>>(text: StrRef<'de>, visitor: V) -> R<V::Value> {
+    match text.to_str() {
         Ok(Cow::Borrowed(text)) => visitor.visit_borrowed_str(text),
         Ok(Cow::Owned(text)) => visit_decoded(text, visitor),
         Err(_) => Err(Dropped),
@@ -763,7 +758,7 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
 
 struct Tagged<'r, 'de, const C: bool> {
     cur: &'r mut Cur<'de, C>,
-    name: &'de [u8],
+    name: StrRef<'de>,
     id: u8,
     level: u32,
 }
@@ -849,26 +844,28 @@ impl<'de> de::VariantAccess<'de> for Array<'de> {
 
 struct Key<'de, const FIELD: bool> {
     field: &'static str,
-    text: &'de [u8],
+    text: Option<StrRef<'de>>,
 }
 
 #[inline(always)]
-fn text_key(text: &[u8]) -> Key<'_, false> {
-    Key { field: "", text }
+fn text_key(text: StrRef<'_>) -> Key<'_, false> {
+    Key {
+        field: "",
+        text: Some(text),
+    }
 }
 
 #[inline(always)]
 fn field_key(field: &'static str) -> Key<'static, true> {
-    Key { field, text: &[] }
+    Key { field, text: None }
 }
 
 impl<'de, const FIELD: bool> Key<'de, FIELD> {
     #[inline(always)]
     fn visit<V: Visitor<'de>>(self, visitor: V) -> R<V::Value> {
-        if FIELD {
-            visitor.visit_borrowed_str(self.field)
-        } else {
-            visit_text(self.text, visitor)
+        match self.text {
+            Some(text) if !FIELD => visit_text(text, visitor),
+            _ => visitor.visit_borrowed_str(self.field),
         }
     }
 }
