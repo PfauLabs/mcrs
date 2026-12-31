@@ -1,4 +1,5 @@
 use bytes::Buf;
+use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_random::Random;
@@ -176,7 +177,7 @@ mod exhaustive {
                 &cfg,
                 &mut world,
                 &mut rng,
-                BlockPos::from(case.origin),
+                BlockPos::from(IVec3::from_array(case.origin)),
                 &mut scratch,
             );
 
@@ -184,7 +185,7 @@ mod exhaustive {
             let expected: Vec<(BlockPos, VoxelId)> = case
                 .placements
                 .iter()
-                .map(|(pos, name)| (BlockPos::from(*pos), interner.id(name)))
+                .map(|(pos, name)| (BlockPos::from(IVec3::from_array(*pos)), interner.id(name)))
                 .collect();
             assert_eq!(world.writes, expected, "{}: writes in order", case.name);
             assert_eq!(

@@ -64,7 +64,7 @@ impl ChunkDecodeReport {
 
 impl Chunk {
     pub fn set_block(&mut self, pos: BlockPos, state: VoxelId) -> Result<VoxelId, ChunkError> {
-        let (x, y, z) = pos.into();
+        let [x, y, z] = pos.to_array();
         if ColumnPos::from(pos) != self.pos {
             return Err(ChunkError::BlockOutsideChunk {
                 x,

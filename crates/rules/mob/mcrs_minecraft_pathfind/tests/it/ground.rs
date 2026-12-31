@@ -325,7 +325,7 @@ fn nod_004_neighbours_on_flat_ground_keep_the_sides_then_the_corners_in_order() 
             (-1, 1, 1),
             (-1, 1, -1)
         ]
-        .map(BlockPos::from)
+        .map(|(x, y, z)| BlockPos::new(x, y, z))
     );
 }
 
