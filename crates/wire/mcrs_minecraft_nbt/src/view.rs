@@ -20,7 +20,7 @@ fn indexed<'i, 'a>(
     budget: &mut Budget,
     index: &'i mut Index,
 ) -> Result<TagView<'i, 'a>, ReadError> {
-    let (rest, _) = pass::<true>(input, kind, 0, budget, index.clear(), |_| {})?;
+    let rest = pass::<true>(input, kind, 0, budget, index.clear(), |_| {})?;
     let payload = input
         .split_off(..input.len() - rest.len())
         .ok_or(ReadError::UnexpectedEnd)?;

@@ -62,7 +62,7 @@ impl<'a> NetworkTag<'a> {
         let mut rest = start;
         let kind = root_kind(&mut rest)?;
         let payload = rest;
-        let (rest, _) = pass::<false>(
+        let rest = pass::<false>(
             payload,
             kind,
             0,
@@ -152,7 +152,7 @@ impl<'a> EncodedTag<'a> {
         level: u32,
         budget: &mut Budget,
     ) -> Result<Self, ReadError> {
-        let (rest, _) = pass::<false>(input, kind, level, budget, &mut Vec::new(), |_| {})?;
+        let rest = pass::<false>(input, kind, level, budget, &mut Vec::new(), |_| {})?;
         let payload = input
             .split_off(..input.len() - rest.len())
             .ok_or(ReadError::UnexpectedEnd)?;
@@ -199,21 +199,25 @@ impl<'a> EncodedTag<'a> {
         }
     }
 
-    fn walk(self, budget: &mut Budget, visit: impl FnMut(Found<'a>)) -> Result<u32, ReadError> {
-        let slots = &mut Vec::new();
-        let (_, levels) = pass::<false>(self.payload, self.kind, 0, budget, slots, visit)?;
-        Ok(levels)
+    fn walk(self, budget: &mut Budget, visit: impl FnMut(Found<'a>)) -> Result<(), ReadError> {
+        pass::<false>(self.payload, self.kind, 0, budget, &mut Vec::new(), visit).map(drop)
     }
 
     pub fn levels(self) -> u32 {
-        let Ok(levels) = self.walk(&mut Budget::unlimited(), |_| {}) else {
-            return MAX_DEPTH;
-        };
-        levels
+        let mut levels = 0;
+        let checked = self.walk(&mut Budget::unlimited(), |found| {
+            if let Found::Level(level) = found {
+                levels = levels.max(level);
+            }
+        });
+        match checked {
+            Ok(()) => levels,
+            Err(_) => MAX_DEPTH,
+        }
     }
 
     pub fn charge(self, budget: &mut Budget) -> Result<(), ReadError> {
-        self.walk(budget, |_| {}).map(drop)
+        self.walk(budget, |_| {})
     }
 
     pub fn visit_strings(self, visit: impl FnMut(StringPlace, StrRef<'a>)) {
@@ -266,7 +270,7 @@ fn strings<'a>(mut visit: impl FnMut(StringPlace, StrRef<'a>)) -> impl FnMut(Fou
     move |found| match found {
         Found::Key(bytes) => visit(StringPlace::Key, StrRef::new(bytes)),
         Found::Value(bytes) => visit(StringPlace::Value, StrRef::new(bytes)),
-        Found::Floats { .. } => {}
+        Found::Level(_) | Found::Floats { .. } => {}
     }
 }
 

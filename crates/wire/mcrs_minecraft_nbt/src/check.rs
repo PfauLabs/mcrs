@@ -63,6 +63,7 @@ impl Index {
 pub(crate) enum Found<'a> {
     Key(&'a [u8]),
     Value(&'a [u8]),
+    Level(u32),
     Floats {
         kind: Kind,
         left: usize,
@@ -86,7 +87,6 @@ struct Pass<'s, V, const INDEXED: bool> {
     bytes: u64,
     tags: u64,
     tag_limit: u64,
-    deepest: u32,
     slots: &'s mut Vec<Slot>,
     visit: V,
 }
@@ -99,12 +99,11 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
     budget: &mut Budget,
     slots: &mut Vec<Slot>,
     visit: impl FnMut(Found<'a>),
-) -> Result<(&'a [u8], u32), ReadError> {
+) -> Result<&'a [u8], ReadError> {
     let mut pass = Pass::<_, INDEXED> {
         bytes: 0,
         tags: 1,
         tag_limit: budget.tags,
-        deepest: level,
         slots,
         visit,
     };
@@ -118,7 +117,7 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
         return Err(ReadError::Budget);
     };
     *budget = Budget { bytes, tags };
-    Ok((rest, pass.deepest - level))
+    Ok(rest)
 }
 
 #[inline]
@@ -247,7 +246,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             return Err(ReadError::TooDeep);
         }
         let inside = level + 1;
-        self.deepest = self.deepest.max(inside);
+        (self.visit)(Found::Level(inside));
         Ok(inside)
     }
 
