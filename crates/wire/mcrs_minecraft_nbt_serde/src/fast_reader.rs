@@ -332,11 +332,11 @@ macro_rules! read_key {
             if let Some(&field) = $map.fields.get($field)
                 && same(field.as_bytes(), name)
             {
-                let $key = Key::Field(field);
+                let $key = field_key(field);
                 return $read.map(Some);
             }
         )*
-        let $key = Key::Text(name);
+        let $key = text_key(name);
         $read.map(Some)
     }};
 }
@@ -746,7 +746,7 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
         visitor: V,
     ) -> R<V::Value> {
         match self.id {
-            STRING_ID => visitor.visit_enum(Key::Text(self.cur.text()?)),
+            STRING_ID => visitor.visit_enum(text_key(self.cur.text()?)),
             COMPOUND_ID => self.cur.tagged(self.level, visitor),
             _ => self.other(),
         }
@@ -775,7 +775,7 @@ impl<'de, const C: bool> de::EnumAccess<'de> for Tagged<'_, 'de, C> {
     type Variant = Self;
 
     fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> R<(V::Value, Self)> {
-        Ok((seed.deserialize(Key::Text(self.name))?, self))
+        Ok((seed.deserialize(text_key(self.name))?, self))
     }
 }
 
@@ -820,7 +820,7 @@ impl<'de> de::EnumAccess<'de> for Array<'de> {
 
     #[inline(always)]
     fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> R<(V::Value, Self)> {
-        let name = seed.deserialize(Key::Field(self.variant))?;
+        let name = seed.deserialize(field_key(self.variant))?;
         Ok((name, self))
     }
 }
@@ -849,22 +849,33 @@ impl<'de> de::VariantAccess<'de> for Array<'de> {
     }
 }
 
-enum Key<'de> {
-    Field(&'static str),
-    Text(&'de [u8]),
+struct Key<'de, const FIELD: bool> {
+    field: &'static str,
+    text: &'de [u8],
 }
 
-impl<'de> Key<'de> {
+#[inline(always)]
+fn text_key(text: &[u8]) -> Key<'_, false> {
+    Key { field: "", text }
+}
+
+#[inline(always)]
+fn field_key(field: &'static str) -> Key<'static, true> {
+    Key { field, text: &[] }
+}
+
+impl<'de, const FIELD: bool> Key<'de, FIELD> {
     #[inline(always)]
     fn visit<V: Visitor<'de>>(self, visitor: V) -> R<V::Value> {
-        match self {
-            Self::Field(field) => visitor.visit_borrowed_str(field),
-            Self::Text(text) => visit_text(text, visitor),
+        if FIELD {
+            visitor.visit_borrowed_str(self.field)
+        } else {
+            visit_text(self.text, visitor)
         }
     }
 }
 
-impl<'de> de::Deserializer<'de> for Key<'de> {
+impl<'de, const FIELD: bool> de::Deserializer<'de> for Key<'de, FIELD> {
     type Error = Dropped;
 
     #[inline(always)]
@@ -910,7 +921,7 @@ impl<'de> de::Deserializer<'de> for Key<'de> {
     }
 }
 
-impl<'de> de::EnumAccess<'de> for Key<'de> {
+impl<'de, const FIELD: bool> de::EnumAccess<'de> for Key<'de, FIELD> {
     type Error = Dropped;
     type Variant = Unit;
 
