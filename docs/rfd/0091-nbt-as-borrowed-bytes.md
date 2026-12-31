@@ -276,8 +276,8 @@ pass would cost 1.9 µs on a large chunk, and the pair adds no function. `TagVie
 file form. `TagView::of` makes the view of a tag that was read before, for example by `Decode`. It is one more
 pass, so a caller that has the input uses `read`.
 
-**A child is a view.** `CompoundRef::entries` gives an `Entry` with the raw key and the value as a `TagView`.
-`CompoundRef::get` and the iterator of a list also give a `TagView`. `TagView::encoded` gives the encoded tag,
+**A child is a view.** `CompoundView::entries` gives an `Entry` with the raw key and the value as a `TagView`.
+`CompoundView::get` and the iterator of a list also give a `TagView`. `TagView::encoded` gives the encoded tag,
 so a caller can copy a child or keep it without the index. The end of each child is one step.
 
 **A walk does not allocate.** A skip of an array or of a list of numbers is one step. A recursion is at
@@ -321,7 +321,7 @@ bytes, with one multiplication. It sets the bit when no two keys have the same p
 function `as_chunks` of the standard library makes this slice in safe code. The type has `len`, `get`,
 `iter` and the raw slice. An element becomes a number when the caller reads it.
 
-**Lists.** `ListRef` has the length and an iterator. The iterator removes each wrapper. The entry of a
+**Lists.** `ListView` has the length and an iterator. The iterator removes each wrapper. The entry of a
 wrapper can come two times with the empty key. NBT-LIST-005 then takes the last value, and so does the
 iterator.
 
@@ -621,8 +621,8 @@ can name. Its variants have the names of the variants of `Tag`, so a `match` cha
 `Tag::view` gives it. An array gives a `BigEndian` view with `iter`, and the tree also keeps arrays in big endian. A
 native array was not faster in a read, and its write was 1 to 6 percent slower.
 
-A view of bytes that a caller lends gives the enum `Content<'i, 'a>`, which section "The borrowed view" names
-`TagRef<'i, 'a>`. Step 7 renames it. One enum for the two would add a form to each step of a view.
+A view of bytes that a caller lends gives the enum `Content<'i, 'a>` with a `CompoundView` and a `ListView`. The crate
+exports each type at its root, so the containers of the two families cannot have the same name. One enum for the two would add a form to each step of a view.
 
 `get_list` and `get_compound` read a container of a known kind. They make no `TagRef` between, so a
 path of three steps takes about 25 percent less time.
@@ -1095,25 +1095,25 @@ impl<'i, 'a> TagView<'i, 'a> { // each function is one pass
         input: &mut &'a [u8], budget: &mut Budget, index: &'i mut Index) -> Result<(StrRef<'a>, Self), ReadError>;
     pub fn of(tag: EncodedTag<'a>, budget: &mut Budget, index: &'i mut Index) -> Result<Self, ReadError>;
     pub fn encoded(self) -> EncodedTag<'a>;
-    pub fn content(self) -> TagRef<'i, 'a>;
-    pub fn as_compound(self) -> Option<CompoundRef<'i, 'a>>;
-    pub fn as_list(self) -> Option<ListRef<'i, 'a>>;
+    pub fn content(self) -> Content<'i, 'a>;
+    pub fn as_compound(self) -> Option<CompoundView<'i, 'a>>;
+    pub fn as_list(self) -> Option<ListView<'i, 'a>>;
     pub fn as_str(self) -> Option<StrRef<'a>>;
     pub fn as_number(self) -> Option<Number>;
 }
-pub enum TagRef<'i, 'a> {
+pub enum Content<'i, 'a> {
     Byte(i8), Short(i16), Int(i32), Long(i64), Float(f32), Double(f64),
-    String(StrRef<'a>), List(ListRef<'i, 'a>), Compound(CompoundRef<'i, 'a>),
+    String(StrRef<'a>), List(ListView<'i, 'a>), Compound(CompoundView<'i, 'a>),
     ByteArray(&'a [u8]), IntArray(BigEndian<'a, 4>), LongArray(BigEndian<'a, 8>),
 }
 pub struct Entry<'i, 'a> { /* private */ }
 impl<'i, 'a> Entry<'i, 'a> { pub fn key(self) -> StrRef<'a>; pub fn value(self) -> TagView<'i, 'a>; }
-impl<'i, 'a> CompoundRef<'i, 'a> {
+impl<'i, 'a> CompoundView<'i, 'a> {
     pub fn is_empty(self) -> bool;
     pub fn get(self, key: &str) -> Option<TagView<'i, 'a>>;
     pub fn entries(self) -> impl Iterator<Item = Entry<'i, 'a>>;
 }
-impl<'i, 'a> ListRef<'i, 'a> {
+impl<'i, 'a> ListView<'i, 'a> {
     pub fn len(self) -> usize;
     pub fn is_empty(self) -> bool;
     pub fn iter(self) -> impl ExactSizeIterator<Item = TagView<'i, 'a>>;
@@ -1140,7 +1140,7 @@ impl Number {
 }
 
 pub struct TagString { /* private */ } // From<&str>, From<String>, From<TagString> for String; Eq, Ord, Hash
-impl TagString { pub fn as_str(&self) -> &str; pub fn as_bytes(&self) -> &[u8]; }
+impl TagString { pub fn as_str(&self) -> &str; } // Deref<Target = str>, AsRef<str>, Display, Serialize
 
 pub enum Tag { Byte(i8), /* .. */ String(TagString), List(List), Compound(Compound), ByteArray(Box<[u8]>),
                IntArray(IntArray), LongArray(LongArray) } // the two arrays keep big endian; From<Vec<_>>, iter, len
@@ -1152,7 +1152,7 @@ impl Tag { // PartialEq without the order of keys, as Eq and Hash
     pub fn as_str(&self) -> Option<&str>;
     pub fn as_list(&self) -> Option<&List>;                 // and as_list_mut
     pub fn as_compound(&self) -> Option<&Compound>;         // and as_compound_mut
-    pub fn matches(&self, actual: &Tag) -> bool;
+    pub fn matches(&self, actual: TagRef<'_>) -> bool;
     pub fn levels(&self) -> u32;
     pub fn heap_bytes(&self) -> usize;
     pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError>; // the network form
@@ -1162,10 +1162,14 @@ impl From<T> for Tag; // each number kind, bool, TagString, String, &str, Vec<Ta
 #[derive(Clone, Copy)]
 pub enum TagRef<'t> { Byte(i8), /* .. */ String(TextRef<'t>), List(ListRef<'t>), Compound(CompoundRef<'t>),
                       ByteArray(&'t [u8]), IntArray(BigEndian<'t, 4>), LongArray(BigEndian<'t, 8>) }
-impl TagRef<'_> { pub fn kind(self) -> Kind; pub fn as_number(self) -> Option<Number>; pub fn to_tag(self) -> Tag; }
+impl TagRef<'_> { pub fn kind(self) -> Kind; pub fn as_number(self) -> Option<Number>; pub fn to_tag(self) -> Tag; } // PartialEq, Eq, From<&'t Tag>
+impl<'t> TagRef<'t> { pub fn as_str(self) -> Option<TextRef<'t>>; pub fn as_list(self) -> Option<ListRef<'t>>; pub fn as_compound(self) -> Option<CompoundRef<'t>>; }
 impl<'t> TextRef<'t> { pub fn as_str(self) -> Cow<'t, str>; } // PartialEq, PartialEq<str>, Eq, Hash, Display
 
+impl IntArray { pub fn view(&self) -> BigEndian<'_, 4>; pub fn as_chunks_mut(&mut self) -> &mut [[u8; 4]]; } // and LongArray
+
 impl List { // Default, Clone, PartialEq, Eq, Hash; From<Vec<Tag>>, FromIterator<Tag>
+    pub fn view(&self) -> ListRef<'_>;
     pub fn len(&self) -> usize;
     pub fn is_empty(&self) -> bool;
     pub fn get(&self, index: usize) -> Option<TagRef<'_>>;
@@ -1179,13 +1183,16 @@ impl<'t> ListRef<'t>; // len, is_empty, get, get_compound and iter, by value and
 
 impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn new() -> Self;
+    pub fn view(&self) -> CompoundRef<'_>; // and From<&Compound> for CompoundRef
     pub fn len(&self) -> usize;
     pub fn is_empty(&self) -> bool;
     pub fn contains_key(&self, key: &str) -> bool;
     pub fn get(&self, key: &str) -> Option<TagRef<'_>>;
     pub fn get_list(&self, key: &str) -> Option<ListRef<'_>>;
     pub fn get_compound(&self, key: &str) -> Option<CompoundRef<'_>>;
-    pub fn iter(&self) -> impl Iterator<Item = (TextRef<'_>, TagRef<'_>)>;
+    pub fn get_str(&self, key: &str) -> Option<Cow<'_, str>>;
+    pub fn matches(&self, actual: CompoundRef<'_>) -> bool;
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (TextRef<'_>, TagRef<'_>)>;
     pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;
     pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)>;
     pub fn insert(&mut self, key: impl AsRef<str> + Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;
@@ -1201,7 +1208,7 @@ impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError>;
     pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>;
 }
-impl<'t> CompoundRef<'t>; // is_empty, contains_key, get, get_list, get_compound, iter and to_compound, by value
+impl<'t> CompoundRef<'t>; // len, is_empty, contains_key, get, get_list, get_compound, get_str, iter and to_compound, by value
 impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator
 pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
 
@@ -1235,7 +1242,7 @@ From<TagView<'i, 'de>>, From<Tag>, From<&'de Tag>, From<&'de Compound>, From<Num
 Deserialize<'de>>(tag: TagView<'_, 'de>) -> Result<T, Error>; pub fn from_file<'de, T: Deserialize<'de>>(input:
 &'de [u8], budget: &mut Budget, index: &mut Index) -> Result<T, Error>; pub fn from_tag<T: DeserializeOwned>(tag:
 Tag) -> Result<T, Error>; // moves the strings pub fn from_tag_ref<'de, T: Deserialize<'de>>(tag: &'de Tag) ->
-Result<T, Error>; pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de Compound) -> Result<T, Error>; pub
+Result<T, Error>; pub fn from_compound<'de, T: Deserialize<'de>>(compound: impl Into<CompoundRef<'de>>) -> Result<T, Error>; pub
 fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; pub fn write_file<T:
 Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; // the empty name pub fn overwrite_network<'b, T: Serialize + ?Sized>(value: &T, buffer: &'b mut
 Vec<u8>) -> Result<&'b [u8], Error>; pub fn overwrite_file<'b, T: Serialize + ?Sized>(value: &T, buffer: &'b mut
@@ -1251,6 +1258,9 @@ write_gzip_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(
 `nbt_serde` also keeps `whole`, `nbt_flag` and the visitor of an array, and it adds the three array
 newtypes. `nbt` publishes the names of the array newtypes, because the serde impl of `Tag` and the format
 both use them.
+
+A reader of a nested compound has a `CompoundRef`, and a caller that owns a `Compound` lends it with `view`. A path
+operation changes one element of an array in place, so an array lends its chunks for a write.
 
 `Tag`, `Compound` and `NetworkTag` implement `Encode` and `Decode`.
 `Decode` of the two owned types has no budget, as a decode with no open scope has today. Its documentation
@@ -1284,7 +1294,7 @@ row above its own row.
 | `check` | the first pass, `Index`, `MAX_DEPTH` and the two charges |
 | `tag` | `Tag`, `TagRef`, `List`, `Compound`, the block of an encoded container, the equality, the hash, `unite_repeated_keys` and the walk that writes a tree |
 | `encoded_tag` | `EncodedTag` and `NetworkTag` with all their methods, and `StringPlace` |
-| `view` | `TagView`, `TagRef`, `CompoundRef`, `ListRef`, `Entry`, `Compare` and `same_value` |
+| `view` | `TagView`, `Content`, `CompoundView`, `ListView`, `Entry`, `Compare` and `same_value` |
 | `writer` | `ValueWriter`, `Written`, `ListWriter`, `CompoundWriter`, `Key` and the root functions |
 | `wire`, `serde` | the impls behind the two features |
 | `lib` | `mod` lines and re-exports |
@@ -1395,7 +1405,7 @@ that it replaces. The lint counts do not rise.
 | 5a | The input `mixed` in the benchmark, with the numbers of the writer of today | nothing | yes |
 | 6 | The writer, one serde writer, `levels_of` and the check of the output length. The present test of a warm write stays unchanged and counts 0 allocations | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |
 | 7 | On the tree of today: `TagRef`, `TextRef`, `ListRef`, `CompoundRef`, the type `List` and each method of section "The public API" in all crates that name a tree. The enum of the view gets the name `Content` | public `child_tags`, the `put` methods, the typed getters of a number and a text, `Vec<NbtTag>` in a variant, a `&NbtTag` from a lookup | yes |
-| 8 | The two forms of a container, the tree checks of the first pass, the tables, `TagString`, the bulk build, and the equality without order; no End in a tree. The new names in all crates | the old tree, `eq_unordered`, `fold_duplicate_keys`, `WriteAdaptor`, the id constants, three dependencies | yes |
+| 8 | The two forms of a container, the tree checks of the first pass, the tables, `TagString`, the bulk build, and the equality without order; no End in a tree. The new names in all crates | the old tree, `TagRef::End`, `eq_unordered`, `fold_duplicate_keys`, `WriteAdaptor`, the id constants, three dependencies | yes |
 | 9 | The features, `no_std`, the README files and the pages of `docs-site` | nothing | yes |
 | 10 | The component quota in the two readers and the writer of `item_shape` and `item_shape_codec` | nothing | yes |
 | 11 | `remove`, `parse_text` and the path with no node in `nbt_path`; the check of the path in `text` | nothing | yes |
@@ -1447,8 +1457,9 @@ of the callers. For this, step 7 must give these results on the tree of today:
 4. The variant `List` holds the type `List`, with a private `Vec`. An index `list[i]` becomes `list.get(i)`.
 5. An array is behind `IntArray` or `LongArray`. No caller takes a `&[i64]` from a tree. It uses `iter`.
 6. A text of a read is a `TextRef`. A caller that keeps it calls `as_str`.
-7. No caller reads `child_tags` or makes an `NbtCompound` with a field. `insert`, `FromIterator` and `Extend` replace it.
-8. A write of a tree and a read of a tree go through the methods of the tree.
+7. `TagString` is in use, over a `String`. The type of an owned text thus does not change in step 8.
+8. No caller reads `child_tags` or makes an `NbtCompound` with a field. `insert`, `FromIterator` and `Extend` replace it.
+9. A write of a tree and a read of a tree go through the methods of the tree.
 
 Then step 8 changes the inside of the types, and a tool renames `NbtTag` and `NbtCompound`. Its one change of
 behaviour is the equality. These examples show the work of step 7:
@@ -1533,7 +1544,7 @@ Each count uses `mcrs_test_alloc`. Each buffer of a caller is warm.
 | `NetworkTag::read` of each fixture, valid or not | 0 |
 | `TagView::read` of each valid fixture, with a warm index | 0 |
 | A walk over each entry and each array of a chunk, with plain strings | 0 |
-| `CompoundRef::get` with a present key and an absent key | 0 |
+| `CompoundView::get` with a present key and an absent key | 0 |
 | serde read of a struct with borrowed fields | 0 |
 | `write_network` for a list with one kind | 0 |
 | `write_network` for a value with mixed lists and wrappers, for each number and depth of them | 0 |
