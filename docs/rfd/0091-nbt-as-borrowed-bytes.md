@@ -247,7 +247,7 @@ the next tag. It is a `Vec` with one entry of 8 bytes for each container, in the
 
 The first pass writes the entries, so there is no second pass. A value that is not a container gets no entry,
 because its first bytes give its length. An empty List also gets none, for each value of its kind byte. One
-function of `payload`, `has_entry`, makes this decision from the kind and the first 5 bytes. The pass and the
+function of `payload`, `extent`, makes this decision from the kind and the first 5 bytes. The pass and the
 views both call it. Two copies of the rule that differ would shift the index for each container that follows.
 
 **The memory of the index.** A container has at least one byte in its parent, and its entry has 8 bytes. Thus an
@@ -1082,7 +1082,7 @@ row above its own row.
 |---|---|
 | `kind`, `error`, `number` | `Kind`; the three errors; `Number` with its two conversions |
 | `budget`, `string`, `big_endian` | `Budget`; `StrRef`, `TagString`, `ascii_str`, the decoder and the encoder of a string; the slice of an Int array and of a Long array |
-| `payload` | the extent of a payload, the skip of one, `has_entry`, and the rule for the kind of a list and for a wrapper |
+| `payload` | `extent`, which gives the end of a payload and says if it has an entry, the skip of a payload, and the rule for the kind of a list and for a wrapper |
 | `check` | the first pass, `Index`, `MAX_DEPTH` and the two charges |
 | `tag` | `Tag`, `Compound`, the equality, the hash, `unite_repeated_keys` and the walk that writes a tree |
 | `encoded_tag` | `EncodedTag` and `NetworkTag` with all their methods, and `StringPlace` |
@@ -1685,7 +1685,7 @@ A review of the amendment gave ten findings. The author checked each one and acc
 | 4 | Three places say three things about a missed target. | One rule, in section "The targets". |
 | 5 | A copy into the writer is not one copy. | One pass and one copy, with a row for a hop. |
 | 6 | `same_value` allocates in the tick. | A stage with no index comes first, and the caller owns `Compare`. |
-| 7 | Two places decide if a List has an entry. | `has_entry` in `payload`, with two test inputs. |
+| 7 | Two places decide if a List has an entry. | `extent` in `payload`, with two test inputs. |
 | 8 | The claim about the linear walk is too wide. | It is for one view, with three exceptions and a bound for `untagged`. |
 | 9 | A hop needs the bytes and the view. | `TagView::read` gives both in one pass. |
 | 10 | The order of malformed keys is not defined. | A total order, in "The compare". |
