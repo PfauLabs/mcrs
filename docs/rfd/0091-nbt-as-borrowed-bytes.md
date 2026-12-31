@@ -1254,6 +1254,7 @@ the same disassembly. An allocation count uses a warm buffer. The rows do not re
 | 3 | The first pass is one loop with one `match` on the kind byte for each tag. It has no recursion. |
 | 3 | The first pass keeps the open containers in an array of 512 words on the machine stack. It does not allocate for them. |
 | 3 | A List of Strings and a List of arrays have their own loops. |
+| 3 | The first pass makes the byte charge from the number of bytes that it read and a correction for Strings, arrays and Lists. |
 | 3 | A List adds its number of elements to the tags before its first element. A test reads a List of empty compounds above the budget and shows that the index does not grow past the budget. |
 | 3 | The pass counts the deepest level only for `levels`. |
 | 3 | A hop scans first. It builds a tree only when a rule marks the value. A field that no rule changes keeps its original bytes. |

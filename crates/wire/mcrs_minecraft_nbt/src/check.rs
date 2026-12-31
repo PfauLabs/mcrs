@@ -68,7 +68,7 @@ const ONE_ELEMENT: u64 = 2;
 struct Pass<'a, 's, V, const INDEXED: bool> {
     rest: &'a [u8],
     total: usize,
-    bytes: u64,
+    charge_beyond_input: i64,
     tags: u64,
     tag_limit: u64,
     slots: &'s mut Vec<Slot>,
@@ -88,7 +88,7 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
     let mut pass = Pass::<_, INDEXED> {
         rest: input,
         total: input.len(),
-        bytes: 0,
+        charge_beyond_input: 0,
         tags: 1,
         tag_limit: budget.tags,
         slots,
@@ -96,11 +96,13 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
         visit,
     };
     pass.root(kind.id(), level)?;
+    let consumed = input.len() - pass.rest.len();
     if matches!(kind, Kind::List | Kind::Compound) {
-        container_length(input.len() - pass.rest.len())?;
+        container_length(consumed)?;
     }
+    let charge = (consumed as u64).wrapping_add_signed(pass.charge_beyond_input);
     let (Some(bytes), Some(tags)) = (
-        budget.bytes.checked_sub(pass.bytes),
+        budget.bytes.checked_sub(charge),
         budget.tags.checked_sub(pass.tags),
     ) else {
         return Err(ReadError::Budget);
@@ -172,7 +174,6 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
                 }
                 if open == IN_COMPOUND {
                     id = self.byte()?;
-                    self.bytes += 1;
                     if id != END_ID {
                         self.key(id)?;
                         break;
@@ -205,7 +206,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
         let Some(key) = take_string(&mut self.rest) else {
             return Err(without_key(id));
         };
-        self.bytes += 2 * key.len() as u64;
+        self.string_charge(key);
         self.tags += 1;
         (self.visit)(Found::Key(key));
         Ok(())
@@ -242,7 +243,6 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
     #[inline(always)]
     fn scalar(&mut self, size: usize) -> Result<(), ReadError> {
         self.rest = self.rest.get(size..).ok_or(ReadError::UnexpectedEnd)?;
-        self.bytes += size as u64;
         Ok(())
     }
 
@@ -250,15 +250,21 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
     fn array(&mut self, size: usize) -> Result<(), ReadError> {
         let count = self.length()?;
         let total = count.checked_mul(size).ok_or(ReadError::UnexpectedEnd)?;
+        self.charge_beyond_input -= 4;
         self.scalar(total)
     }
 
     #[inline(always)]
     fn text(&mut self) -> Result<(), ReadError> {
         let text = take_string(&mut self.rest).ok_or(ReadError::UnexpectedEnd)?;
-        self.bytes += 2 * text.len() as u64;
+        self.string_charge(text);
         (self.visit)(Found::Value(text));
         Ok(())
+    }
+
+    #[inline(always)]
+    fn string_charge(&mut self, text: &[u8]) {
+        self.charge_beyond_input += text.len() as i64 - 2;
     }
 
     #[inline(always)]
@@ -298,7 +304,6 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
         let start = self.position();
         let id = self.byte()?;
         let count = self.length()?;
-        self.bytes += 5;
         if count == 0 {
             return Ok(None);
         }
@@ -313,14 +318,14 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
             }
             self.scalar(total)?;
             self.tags += count as u64;
-            self.bytes += 4 * count as u64;
+            self.charge_beyond_input += 4 * count as i64;
             return Ok(None);
         }
         if count > self.rest.len() {
             return Err(ReadError::UnexpectedEnd);
         }
         self.tags += count as u64;
-        self.bytes += 4 * count as u64;
+        self.charge_beyond_input += 4 * count as i64;
         let of_lists = match kind {
             Kind::List => true,
             Kind::Compound => false,
