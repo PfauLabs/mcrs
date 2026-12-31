@@ -1,21 +1,14 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageCursor, Messages};
-use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_damage::{
-    HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
-};
-use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_damage::{HURT_COOLDOWN, max_health};
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_entity_key::RequestRun;
-use mcrs_minecraft_entity_value::ShownHealth;
 
-use crate::health::{
-    DyingChange, Health, HealthParts, HealthSnapshot, HurtTimers, follow_health, stated_amount,
-};
+use crate::health::{DyingChange, HealthParts, HealthSnapshot, follow_health, stated_amount};
+use crate::health_writer::HealthWriter;
 use crate::shown_health::show_health;
 use crate::timer_work::{TimerList, TimerWork};
 
@@ -102,11 +95,7 @@ pub(crate) fn apply_health_requests(
                         continue;
                     };
                     reset = true;
-                    next = HealthSnapshot {
-                        health: HealthState::new(max_health),
-                        timers: HurtTimersState::default(),
-                        record: HitRecordState::default(),
-                    };
+                    next = HealthSnapshot::full(max_health);
                 }
                 HealthWrite::Set { health } => {
                     next.health.health = stated_amount(health).unwrap_or(next.health.health);
@@ -150,54 +139,25 @@ pub(crate) fn apply_health_requests(
 #[derive(Resource, Default)]
 pub(crate) struct ClampCursor(MessageCursor<AttributeChanged>);
 
-type ClampTargets<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static mut Health,
-        &'static HurtTimers,
-        &'static Attributes,
-        Option<&'static Player>,
-        Has<ShownHealth>,
-    ),
->;
-
 pub(crate) fn clamp_health(
     changed: Res<Messages<AttributeChanged>>,
     mut cursor: ResMut<ClampCursor>,
-    mut targets: ClampTargets,
-    mut work: ResMut<TimerWork>,
-    mut commands: Commands,
+    attributes: Query<&Attributes>,
+    mut healths: HealthWriter,
 ) {
     for change in cursor.0.read(&changed) {
         if change.attribute != Attribute::MaxHealth {
             continue;
         }
-        let Ok((mut health, timers, attributes, player, shows_health)) =
-            targets.get_mut(change.target)
+        let (Ok(attributes), Some(mut next)) =
+            (attributes.get(change.target), healths.get(change.target))
         else {
             continue;
         };
-        let state = *health.state();
         let max = max_health(attributes.instances());
-        if state.health > max {
-            let next = HealthState {
-                health: max,
-                ..state
-            };
-            health.set_if_neq(Health::new(next));
-            follow_health(
-                commands.reborrow(),
-                &mut work,
-                change.target,
-                TimerList::of(player),
-                &next,
-                timers.state(),
-                DyingChange::between(&state, &next),
-            );
-            if shows_health {
-                show_health(commands.reborrow(), change.target, &state, &next);
-            }
+        if next.health.health > max {
+            next.health.health = max;
+            healths.set(change.target, &next);
         }
     }
 }

@@ -11,13 +11,11 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
-use bevy_ecs::system::SystemParam;
 use bevy_utils::Parallel;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -32,7 +30,7 @@ use mcrs_minecraft_motion_state::{Steering, Transform};
 
 use crate::MobBlocks;
 use crate::mob_blocks::lets_update_path;
-use crate::path_targets::PathTargets;
+use crate::path_targets::TargetParts;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
 use crate::steer::steer;
@@ -41,16 +39,10 @@ use crate::walker::Walker;
 use crate::walker::WalkerFacts;
 use crate::walker::WalkerItem;
 
-#[derive(SystemParam)]
-pub(crate) struct TargetParts<'w, 's> {
-    pub(crate) index: Res<'w, EntityIndex>,
-    pub(crate) positions: Query<'w, 's, &'static Transform>,
-}
-
 struct WalkPass<'a> {
     tick: u64,
     blocks: MobBlocks<'a>,
-    targets: PathTargets<'a>,
+    targets: &'a TargetParts<'a, 'a>,
     changes: &'a ShapeChanges,
     requests: &'a Parallel<Vec<QueuedSearch>>,
 }
@@ -104,11 +96,7 @@ pub(crate) fn navigate_mobs(
     let pass = WalkPass {
         tick,
         blocks,
-        targets: PathTargets {
-            index: &targets.index,
-            positions: &targets.positions,
-            blocks,
-        },
+        targets: &targets,
         changes: &changes,
         requests: &requests,
     };
@@ -175,7 +163,11 @@ impl WalkPass<'_> {
         }
         path_walk.notice_position(navigation, state.position, walker.size.width, self.tick);
         let target = path_walk.target_to_compare(navigation, self.tick)?;
-        let request = path_walk.compare(navigation, self.targets.locate(target), self.tick)?;
+        let request = path_walk.compare(
+            navigation,
+            self.targets.locate(&self.blocks, target),
+            self.tick,
+        )?;
         let (_, order) = navigation.order()?;
         Some(QueuedSearch::new(mob, walker, request, order))
     }

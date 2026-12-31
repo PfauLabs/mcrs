@@ -21,7 +21,6 @@ impl TimerList {
 pub(crate) struct TimerWork {
     others: WorkList,
     players: WorkList,
-    merged: Vec<Entity>,
 }
 
 #[derive(Debug, Default)]
@@ -47,12 +46,12 @@ impl TimerWork {
     }
 
     pub(crate) fn others(&mut self) -> &mut WorkList {
-        self.others.deduplicate(&mut self.merged);
+        self.others.deduplicate();
         &mut self.others
     }
 
     pub(crate) fn players(&mut self) -> &mut WorkList {
-        self.players.deduplicate(&mut self.merged);
+        self.players.deduplicate();
         &mut self.players
     }
 }
@@ -62,31 +61,12 @@ impl WorkList {
         self.entities.iter().copied()
     }
 
-    fn deduplicate(&mut self, merged: &mut Vec<Entity>) {
-        let Some((carried, added)) = self.entities.split_at_mut_checked(self.sorted) else {
-            return;
-        };
-        if added.is_empty() {
+    fn deduplicate(&mut self) {
+        if self.entities.len() == self.sorted {
             return;
         }
-        added.sort_unstable();
-        merged.clear();
-        let mut carried = carried.iter().copied().peekable();
-        let mut added = added.iter().copied().peekable();
-        loop {
-            let next = match (carried.peek(), added.peek()) {
-                (Some(&left), Some(&right)) if right < left => added.next(),
-                (Some(_), _) => carried.next(),
-                (None, _) => added.next(),
-            };
-            let Some(next) = next else {
-                break;
-            };
-            if merged.last() != Some(&next) {
-                merged.push(next);
-            }
-        }
-        core::mem::swap(&mut self.entities, merged);
+        self.entities.sort_unstable();
+        self.entities.dedup();
         self.sorted = self.entities.len();
     }
 

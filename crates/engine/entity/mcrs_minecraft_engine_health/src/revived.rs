@@ -3,7 +3,7 @@ use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
-use mcrs_minecraft_damage::{Air, HealthState, HitRecordState, HurtTimersState, max_health};
+use mcrs_minecraft_damage::{Air, max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 
 use crate::{HealthRequest, HealthSnapshot, HealthWriter};
@@ -34,11 +34,7 @@ pub(crate) fn fill_health(
     if let Ok(attributes) = players.get(reset.player) {
         healths.set(
             reset.player,
-            &HealthSnapshot {
-                health: HealthState::new(max_health(attributes.instances())),
-                timers: HurtTimersState::default(),
-                record: HitRecordState::default(),
-            },
+            &HealthSnapshot::full(max_health(attributes.instances())),
         );
     }
 }
