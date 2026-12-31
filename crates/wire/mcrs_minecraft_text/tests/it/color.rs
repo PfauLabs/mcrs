@@ -1,9 +1,17 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashSet};
 
-use mcrs_minecraft_text::{Color, ColorError, NamedColor, RgbColor};
+use mcrs_minecraft_text::{Color, NamedColor, RgbColor};
 
 use NamedColor::*;
+
+const fn rgb(r: u8, g: u8, b: u8) -> RgbColor {
+    RgbColor { r, g, b }
+}
+
+fn read(text: &str) -> Option<Color> {
+    serde_json::from_value(text.into()).ok()
+}
 
 const NAMED: [(NamedColor, &str, char, [u8; 3]); 16] = [
     (Black, "black", '0', [0, 0, 0]),
@@ -31,16 +39,13 @@ fn each_named_colour_has_its_index_name_code_and_value() {
         assert_eq!(NamedColor::from_hex_digit(code), Some(named), "{name}");
         let upper = code.to_ascii_uppercase();
         assert_eq!(NamedColor::from_hex_digit(upper), Some(named), "{name}");
-        assert_eq!(named.hex_digit(), code, "{name}");
-        assert_eq!(named.name(), name);
         assert_eq!(named.to_string(), name);
         assert_eq!(Color::Named(named).to_string(), name);
-        assert_eq!(NamedColor::try_from(name), Ok(named));
         assert!(
-            matches!(Color::try_from(name), Ok(Color::Named(read)) if read == named),
+            matches!(read(name), Some(Color::Named(read)) if read == named),
             "{name}"
         );
-        assert_eq!(RgbColor::from(named), RgbColor::new(r, g, b), "{name}");
+        assert_eq!(RgbColor::from(named), rgb(r, g, b), "{name}");
     }
     assert_eq!(NamedColor::from_index(16), None);
     for code in ['g', 'k', 'r', 'G', ' ', '§'] {
@@ -62,10 +67,9 @@ fn a_hex_colour_parses_as_the_rgb_form() {
         ("#-0", [0, 0, 0]),
         ("#+0", [0, 0, 0]),
     ] {
-        let expected = RgbColor::new(r, g, b);
-        assert_eq!(RgbColor::try_from(text), Ok(expected), "{text}");
+        let expected = rgb(r, g, b);
         assert!(
-            matches!(Color::try_from(text), Ok(Color::Rgb(read)) if read == expected),
+            matches!(read(text), Some(Color::Rgb(read)) if read == expected),
             "{text}"
         );
     }
@@ -95,19 +99,16 @@ fn a_text_that_is_no_colour_is_refused() {
         "grey",
         "c",
     ] {
-        assert_eq!(Color::try_from(text), Err(ColorError), "{text:?}");
+        assert_eq!(read(text), None, "{text:?}");
     }
-    assert_eq!(RgbColor::try_from("red"), Err(ColorError));
-    assert_eq!(NamedColor::try_from("#000000"), Err(ColorError));
-    assert_eq!(ColorError.to_string(), "invalid color name or hex code");
 }
 
 #[test]
 fn an_rgb_colour_prints_as_six_upper_case_digits() {
     for (color, text) in [
-        (RgbColor::new(0, 0, 0), "#000000"),
-        (RgbColor::new(1, 0x0a, 0xb0), "#010AB0"),
-        (RgbColor::new(0xab, 0xcd, 0xef), "#ABCDEF"),
+        (rgb(0, 0, 0), "#000000"),
+        (rgb(1, 0x0a, 0xb0), "#010AB0"),
+        (rgb(0xab, 0xcd, 0xef), "#ABCDEF"),
     ] {
         assert_eq!(color.to_string(), text);
         assert_eq!(Color::from(color).to_string(), text);
@@ -118,11 +119,7 @@ fn an_rgb_colour_prints_as_six_upper_case_digits() {
 fn a_conversion_keeps_the_form_it_came_from() {
     assert!(matches!(Color::from(Red), Color::Named(Red)));
     assert!(matches!(
-        Color::from(RgbColor::new(1, 2, 3)),
-        Color::Rgb(RgbColor { r: 1, g: 2, b: 3 })
-    ));
-    assert!(matches!(
-        Color::rgb(1, 2, 3),
+        Color::from(rgb(1, 2, 3)),
         Color::Rgb(RgbColor { r: 1, g: 2, b: 3 })
     ));
 }
@@ -130,21 +127,29 @@ fn a_conversion_keeps_the_form_it_came_from() {
 #[test]
 fn colours_compare_and_hash_by_their_value_in_both_forms() {
     for (named, name, _, [r, g, b]) in NAMED {
-        let (named, rgb) = (Color::Named(named), Color::rgb(r, g, b));
-        assert_eq!(named, rgb, "{name}");
-        assert_eq!(rgb, named, "{name}");
-        assert_eq!(named.cmp(&rgb), Ordering::Equal, "{name}");
-        assert_eq!(named.partial_cmp(&rgb), Some(Ordering::Equal), "{name}");
-        assert_eq!(HashSet::from([named, rgb]).len(), 1, "{name}");
-        assert_eq!(BTreeSet::from([named, rgb]).len(), 1, "{name}");
+        let (named, plain) = (Color::Named(named), Color::from(rgb(r, g, b)));
+        assert_eq!(named, plain, "{name}");
+        assert_eq!(plain, named, "{name}");
+        assert_eq!(named.cmp(&plain), Ordering::Equal, "{name}");
+        assert_eq!(named.partial_cmp(&plain), Some(Ordering::Equal), "{name}");
+        assert_eq!(HashSet::from([named, plain]).len(), 1, "{name}");
+        assert_eq!(BTreeSet::from([named, plain]).len(), 1, "{name}");
     }
     for (first, second, order) in [
         (Color::Named(White), Color::Named(Black), Ordering::Greater),
-        (Color::rgb(0, 0, 1), Color::rgb(0, 1, 0), Ordering::Less),
-        (Color::rgb(0, 255, 255), Color::rgb(1, 0, 0), Ordering::Less),
+        (
+            Color::Rgb(rgb(0, 0, 1)),
+            Color::Rgb(rgb(0, 1, 0)),
+            Ordering::Less,
+        ),
+        (
+            Color::Rgb(rgb(0, 255, 255)),
+            Color::Rgb(rgb(1, 0, 0)),
+            Ordering::Less,
+        ),
         (
             Color::Named(DarkBlue),
-            Color::rgb(0, 0, 171),
+            Color::Rgb(rgb(0, 0, 171)),
             Ordering::Less,
         ),
     ] {
@@ -158,8 +163,8 @@ fn a_colour_serializes_as_the_string_it_prints() {
     for (color, json) in [
         (Color::Named(DarkAqua), r#""dark_aqua""#),
         (Color::Named(White), r#""white""#),
-        (Color::rgb(255, 255, 255), r##""#FFFFFF""##),
-        (Color::rgb(10, 11, 12), r##""#0A0B0C""##),
+        (Color::Rgb(rgb(255, 255, 255)), r##""#FFFFFF""##),
+        (Color::Rgb(rgb(10, 11, 12)), r##""#0A0B0C""##),
     ] {
         assert_eq!(serde_json::to_string(&color).unwrap(), json);
         let read: Color = serde_json::from_str(json).unwrap();

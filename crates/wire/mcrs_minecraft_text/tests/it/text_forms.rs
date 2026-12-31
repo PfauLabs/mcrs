@@ -1,6 +1,6 @@
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{encode_wire, to_nbt_tag};
-use mcrs_minecraft_text::{Color, IntoText, NamedColor, Text};
+use mcrs_minecraft_text::{Color, IntoText, NamedColor, RgbColor, Text};
 use mcrs_minecraft_wire::Decode;
 
 fn coloured(text: &'static str, color: Color) -> Text {
@@ -48,7 +48,7 @@ fn a_text_prints_as_compact_json_and_pretty_in_the_alternate_form() {
         (Text::default(), r#""""#, r#""""#),
         (Text::text("a"), r#""a""#, r#""a""#),
         (
-            coloured("a", Color::rgb(1, 2, 3)),
+            coloured("a", Color::Rgb(RgbColor { r: 1, g: 2, b: 3 })),
             r##"{"text":"a","color":"#010203"}"##,
             "{\n  \"text\": \"a\",\n  \"color\": \"#010203\"\n}",
         ),
@@ -64,7 +64,14 @@ fn a_text_prints_as_compact_json_and_pretty_in_the_alternate_form() {
 fn a_colour_is_a_string_in_the_nbt_form() {
     for (color, written) in [
         (Color::Named(NamedColor::Gold), "gold"),
-        (Color::rgb(0x12, 0xab, 0x34), "#12AB34"),
+        (
+            Color::Rgb(RgbColor {
+                r: 0x12,
+                g: 0xab,
+                b: 0x34,
+            }),
+            "#12AB34",
+        ),
     ] {
         let text = coloured("a", color);
         let tag = map(&[("text", "a"), ("color", written)]);

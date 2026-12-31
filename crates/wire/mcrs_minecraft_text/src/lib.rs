@@ -22,7 +22,7 @@ mod text;
 mod text_types;
 
 pub use click_event::{ClickEvent, is_allowed_chat_character, is_web_uri};
-pub use color::{Color, ColorError, NamedColor, RgbColor};
+pub use color::{Color, NamedColor, RgbColor};
 pub use data_source::{DataSource, ScoreboardValueContent};
 pub use format_code::FormatCode;
 pub use into_text::IntoText;
