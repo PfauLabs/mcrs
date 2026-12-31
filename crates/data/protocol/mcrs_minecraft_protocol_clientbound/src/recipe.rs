@@ -14,8 +14,10 @@ use mcrs_minecraft_wire::{Decode, Encode};
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::wire::nested;
+use mcrs_minecraft_protocol::wire::{ErrorKind, MAX_NESTING};
 use mcrs_minecraft_protocol_field::entity::OptionalUnsignedInt;
+
+const MAX_PREALLOCATED_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, FromWire)]
 pub enum SlotDisplay<M: Refs = Resolved> {
@@ -114,46 +116,65 @@ impl mcrs_minecraft_protocol::Encode for SlotDisplay<Wire> {
 
 impl mcrs_minecraft_protocol::Decode<'_> for SlotDisplay<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        nested(|| {
-            let boxed = |r: &mut &[u8]| SlotDisplay::decode(r).map(Box::new);
-            Ok(match SlotDisplayType::decode(r)? {
-                SlotDisplayType::Empty => Self::Empty,
-                SlotDisplayType::AnyFuel => Self::AnyFuel,
-                SlotDisplayType::WithAnyPotion => Self::WithAnyPotion {
-                    contents: boxed(r)?,
-                },
-                SlotDisplayType::OnlyWithComponent => Self::OnlyWithComponent {
-                    contents: boxed(r)?,
-                    component: DataComponentType::decode(r)?,
-                },
-                SlotDisplayType::Item => Self::Item {
-                    item: mcrs_minecraft_protocol::Decode::decode(r)?,
-                },
-                SlotDisplayType::ItemStack => Self::ItemStack {
-                    item: ItemValue::decode(r)?,
-                },
-                SlotDisplayType::Tag => Self::Tag {
-                    tag: mcrs_minecraft_protocol::Decode::decode(r)?,
-                },
-                SlotDisplayType::Dyed => Self::Dyed {
-                    dye: boxed(r)?,
-                    target: boxed(r)?,
-                },
-                SlotDisplayType::SmithingTrim => Self::SmithingTrim {
-                    base: boxed(r)?,
-                    material: boxed(r)?,
-                    pattern: mcrs_minecraft_protocol::Decode::decode(r)?,
-                },
-                SlotDisplayType::WithRemainder => Self::WithRemainder {
-                    input: boxed(r)?,
-                    remainder: boxed(r)?,
-                },
-                SlotDisplayType::Composite => Self::Composite {
-                    contents: Vec::decode(r)?,
-                },
-            })
-        })
+        decode_slot_display(r, MAX_NESTING)
     }
+}
+
+fn decode_slot_display(r: &mut &[u8], depth: u32) -> Result<SlotDisplay<Wire>> {
+    let Some(depth) = depth.checked_sub(1) else {
+        return Err(ErrorKind::TooDeep { max: MAX_NESTING }.into());
+    };
+    let boxed = |r: &mut &[u8]| decode_slot_display(r, depth).map(Box::new);
+    Ok(match SlotDisplayType::decode(r)? {
+        SlotDisplayType::Empty => SlotDisplay::Empty,
+        SlotDisplayType::AnyFuel => SlotDisplay::AnyFuel,
+        SlotDisplayType::WithAnyPotion => SlotDisplay::WithAnyPotion {
+            contents: boxed(r)?,
+        },
+        SlotDisplayType::OnlyWithComponent => SlotDisplay::OnlyWithComponent {
+            contents: boxed(r)?,
+            component: DataComponentType::decode(r)?,
+        },
+        SlotDisplayType::Item => SlotDisplay::Item {
+            item: mcrs_minecraft_protocol::Decode::decode(r)?,
+        },
+        SlotDisplayType::ItemStack => SlotDisplay::ItemStack {
+            item: ItemValue::decode(r)?,
+        },
+        SlotDisplayType::Tag => SlotDisplay::Tag {
+            tag: mcrs_minecraft_protocol::Decode::decode(r)?,
+        },
+        SlotDisplayType::Dyed => SlotDisplay::Dyed {
+            dye: boxed(r)?,
+            target: boxed(r)?,
+        },
+        SlotDisplayType::SmithingTrim => SlotDisplay::SmithingTrim {
+            base: boxed(r)?,
+            material: boxed(r)?,
+            pattern: mcrs_minecraft_protocol::Decode::decode(r)?,
+        },
+        SlotDisplayType::WithRemainder => SlotDisplay::WithRemainder {
+            input: boxed(r)?,
+            remainder: boxed(r)?,
+        },
+        SlotDisplayType::Composite => SlotDisplay::Composite {
+            contents: decode_slot_displays(r, depth)?,
+        },
+    })
+}
+
+fn decode_slot_displays(r: &mut &[u8], depth: u32) -> Result<Vec<SlotDisplay<Wire>>> {
+    let VarInt(count) = VarInt::decode(r)?;
+    let count = usize::try_from(count).map_err(|_| ErrorKind::NegativeLength(count))?;
+    if count > r.len() {
+        return Err(ErrorKind::UnexpectedEnd.into());
+    }
+    let mut displays =
+        Vec::with_capacity(count.min(MAX_PREALLOCATED_BYTES / size_of::<SlotDisplay<Wire>>()));
+    for _ in 0..count {
+        displays.push(decode_slot_display(r, depth)?);
+    }
+    Ok(displays)
 }
 
 #[derive(Clone, Debug, PartialEq, FromWire)]

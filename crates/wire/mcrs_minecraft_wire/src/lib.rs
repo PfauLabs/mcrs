@@ -25,7 +25,6 @@ mod error;
 #[cfg(feature = "resource")]
 mod from_wire;
 mod hex;
-mod nested;
 mod raw;
 mod take;
 mod utf16;
@@ -43,8 +42,8 @@ pub use error::{Context, Error, ErrorKind, Result};
 pub use from_wire::{BlockStates, FromWire, WireNames};
 pub use hex::Hex;
 pub use mcrs_minecraft_wire_macros::{Decode, Encode};
-pub use nested::{MAX_NESTING, nested};
 pub use raw::RawBytes;
+pub use take::MAX_NESTING;
 pub use utf16::{utf16_byte_offset, utf16_len, utf16_position};
 pub use var_int::{VarBytes, VarInt, VarLong, decode_registry_id, encode_registry_id};
 #[cfg(feature = "resource")]

@@ -395,3 +395,47 @@ fn nested_displays_stop_at_the_depth_bound_instead_of_overflowing() {
     let error = SlotDisplay::<Wire>::decode(&mut &wrapped(MAX_NESTING - 1)[..]);
     assert!(error.is_ok(), "the bound is reset after a failed decode");
 }
+
+#[test]
+fn every_branch_of_a_display_has_its_own_depth() {
+    let decode = |wire: &[u8]| {
+        SlotDisplay::<Wire>::decode(&mut &wire[..])
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+    let chain = |levels: u32, leaf: SlotDisplayType| {
+        let mut wire = [SlotDisplayType::WithAnyPotion as u8].repeat(levels as usize);
+        wire.push(leaf as u8);
+        wire
+    };
+    let composite = |children: &[Vec<u8>]| {
+        let mut wire = vec![SlotDisplayType::Composite as u8, children.len() as u8];
+        wire.extend(children.concat());
+        wire
+    };
+    let deepest = chain(MAX_NESTING - 2, SlotDisplayType::Empty);
+    let too_deep = chain(MAX_NESTING - 1, SlotDisplayType::Empty);
+    let refused = Err("value nested deeper than 64 levels".to_owned());
+    let cases = [
+        (composite(&[deepest.clone(), deepest.clone()]), Ok(())),
+        (
+            composite(&[deepest.clone(), too_deep.clone()]),
+            refused.clone(),
+        ),
+        (
+            composite(&[composite(std::slice::from_ref(&deepest))]),
+            refused.clone(),
+        ),
+        (
+            [vec![SlotDisplayType::Dyed as u8], deepest.clone(), deepest].concat(),
+            Ok(()),
+        ),
+        (
+            [vec![SlotDisplayType::WithRemainder as u8, 0], too_deep].concat(),
+            refused,
+        ),
+    ];
+    for (wire, expected) in cases {
+        assert_eq!(decode(&wire), expected, "{} bytes", wire.len());
+    }
+}
