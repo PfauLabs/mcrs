@@ -486,6 +486,11 @@ impl<'de> de::Deserializer<'de> for Key<'de> {
     }
 
     #[inline]
+    fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, WalkError> {
+        visitor.visit_borrowed_bytes(self.0)
+    }
+
+    #[inline]
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, WalkError> {
         visitor.visit_some(self)
     }
@@ -514,7 +519,7 @@ impl<'de> de::Deserializer<'de> for Key<'de> {
 
     forward_to_deserialize_any! {
         bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 str string bytes byte_buf unit
-        unit_struct seq tuple tuple_struct map struct identifier ignored_any
+        unit_struct seq tuple tuple_struct map struct ignored_any
     }
 }
 

@@ -13,6 +13,7 @@ mod walk;
 mod walk_access;
 mod walk_error;
 mod walk_reader;
+mod walk_skip;
 mod walk_value;
 mod wire;
 mod wire_bytes;

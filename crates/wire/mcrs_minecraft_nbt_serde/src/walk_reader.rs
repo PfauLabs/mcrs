@@ -1,12 +1,13 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_nbt::{
-    BYTE_ID, Budget, DOUBLE_ID, END_ID, EncodedTag, FLOAT_ID, INT_ID, Kind, LONG_ID, MAX_DEPTH,
-    ReadError, SHORT_ID, StrRef,
+    BYTE_ARRAY_ID, BYTE_ID, Budget, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
+    LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, ReadError, SHORT_ID, STRING_ID, StrRef,
 };
 use serde::de;
 
 use crate::walk_error::{Refusal, WalkError};
+use crate::walk_skip::{self, Skipped};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Reader<'de> {
@@ -238,21 +239,32 @@ impl<'de> Reader<'de> {
         }
     }
 
-    #[inline(never)]
+    #[inline]
     pub(crate) fn skip(&mut self, id: u8) -> Result<(), WalkError> {
-        let Some(kind) = Kind::from_id(id) else {
-            return Err(self.fail(ReadError::UnknownKind(id)));
-        };
-        let left = Budget {
-            bytes: self.limit.bytes.saturating_sub(self.bytes),
-            tags: self.limit.tags.saturating_sub(self.tags).saturating_add(1),
-        };
-        let mut rest = left;
-        match EncodedTag::read_payload(&mut self.input, kind, self.level, &mut rest) {
-            Ok(_) => {
-                self.bytes += left.bytes - rest.bytes;
-                self.tags += (left.tags - rest.tags).saturating_sub(1);
+        match id {
+            BYTE_ID..=DOUBLE_ID => {
+                let size = width(id);
+                self.slice(size)?;
+                self.bytes += size as u64;
                 Ok(())
+            }
+            BYTE_ARRAY_ID => self.array(1).map(drop),
+            INT_ARRAY_ID => self.array(4).map(drop),
+            LONG_ARRAY_ID => self.array(8).map(drop),
+            STRING_ID => self.text().map(drop),
+            _ => self.skip_nested(id),
+        }
+    }
+
+    #[inline(never)]
+    fn skip_nested(&mut self, id: u8) -> Result<(), WalkError> {
+        let mut seen = Skipped::default();
+        match walk_skip::value(self.input, id, self.level, &mut seen) {
+            Ok(rest) => {
+                self.input = rest;
+                self.bytes += seen.bytes;
+                self.tags += seen.tags;
+                self.within_budget()
             }
             Err(error) => Err(self.fail(error)),
         }
