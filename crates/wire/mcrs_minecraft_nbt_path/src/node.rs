@@ -89,12 +89,18 @@ impl Node {
                 }
             }
             (Node::Name(name), Tag::Compound(compound)) => {
-                out.push(compound.get_or_insert_with(name, new_tag));
+                if !compound.contains_key(name) {
+                    compound.insert(name, new_tag());
+                }
+                out.extend(compound.get_mut(name));
             }
             (Node::NamePattern { name, pattern }, Tag::Compound(compound)) => {
-                let create = || Tag::Compound(pattern.clone());
-                let value = compound.get_or_insert_with(name, create);
-                if is_matching_compound(pattern, value.view()) {
+                if !compound.contains_key(name) {
+                    compound.insert(name, Tag::Compound(pattern.clone()));
+                }
+                if let Some(value) = compound.get_mut(name)
+                    && is_matching_compound(pattern, value.view())
+                {
                     out.push(value);
                 }
             }

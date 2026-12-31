@@ -12,6 +12,10 @@ pub(crate) type Slot = [u8; 8];
 const TABLE: u64 = 1 << 63;
 const PLAIN: u64 = 1 << 32;
 const LEAST_ELEMENTS: u32 = 8;
+const MOVED: usize = 1 << 16;
+pub(crate) const OPENED: usize = 512;
+const SLACK: usize = 64;
+const LEAST_ROOM: usize = 32;
 pub(crate) const GROUP: usize = 9;
 pub(crate) const VACANT: u8 = 0x80;
 const VACANT_LANES: u64 = u64::from_le_bytes([VACANT; 8]);
@@ -422,6 +426,16 @@ impl Head {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Place {
+    pub id: u8,
+    pub start: usize,
+    pub value: usize,
+    pub end: usize,
+    pub slot: usize,
+    pub slots: usize,
+}
+
 const AFTER_SLOTS: Slot = [0; 8];
 
 #[inline(always)]
@@ -519,14 +533,59 @@ impl Encoded {
         (payload, slots.as_chunks().0, h.levels)
     }
 
-    pub(crate) fn splice(&mut self, from: usize, to: usize, own: Range<usize>, entry: &[u8]) {
+    #[inline(always)]
+    pub(crate) fn is_small_part(&self) -> bool {
+        let h = self.head();
+        h.is_taken() && h.length as usize <= OPENED
+    }
+
+    #[inline(always)]
+    pub(crate) fn is_small_and_full(&self) -> bool {
+        let h = self.head();
+        let end = (h.start + h.length) as usize;
+        h.length as usize <= OPENED && end + LEAST_ROOM > self.0.len()
+    }
+
+    #[inline(always)]
+    pub(crate) fn set_number(&mut self, place: Place, kind: Kind, number: u64, size: usize) {
+        let start = self.head().start as usize;
+        if let Some(id) = self.0.get_mut(start + place.start) {
+            *id = kind.id();
+        }
+        let number = number.to_be_bytes();
+        let number = number.get(8 - size..).unwrap_or_default();
+        copy_small(&mut self.0, start + place.value, number);
+    }
+
+    pub(crate) fn push(&mut self, entry: &[u8]) -> bool {
+        let end = self.head().length as usize - 1;
+        self.splice(end..end, 0..0, entry)
+    }
+
+    pub(crate) fn replace(&mut self, place: Place, entry: &[u8]) -> bool {
+        let slots = place.slot..place.slot + place.slots;
+        self.splice(place.start..place.end, slots, entry)
+    }
+
+    pub(crate) fn remove(&mut self, place: Place) -> bool {
+        self.replace(place, &[])
+    }
+
+    fn splice(&mut self, old: Range<usize>, own: Range<usize>, entry: &[u8]) -> bool {
         let mut h = self.head();
         let (payload, all, levels) = self.parts();
+        if payload.len() - old.end > MOVED && old.len() != entry.len() {
+            return false;
+        }
         let bare = bare(all, Kind::Compound);
         let count = bare.len() - own.len();
-        let grown = payload.len() + entry.len() - (to - from);
+        let grown = payload.len() + entry.len() - old.len();
         if h.start as usize + grown > self.0.len() {
-            *self = Self::new(payload, bare, levels, grown + 64 - payload.len());
+            if payload.len() > MOVED {
+                return false;
+            }
+            let slack = grown - payload.len() + SLACK + grown / 8;
+            *self = Self::new(payload, bare, levels, slack);
             h = self.head();
         } else {
             h.slots += ((all.len() - bare.len()) * 8) as u32;
@@ -543,7 +602,8 @@ impl Encoded {
             );
             put_slot(v, Head::SIZE + count * 8, AFTER_SLOTS);
         }
-        let (from, to, end) = (start + from, start + to, start + h.length as usize);
+        let (from, to) = (start + old.start, start + old.end);
+        let end = start + h.length as usize;
         if to == end - 1 {
             if let Some(last) = v.get_mut(from + entry.len()) {
                 *last = END_ID;
@@ -561,12 +621,14 @@ impl Encoded {
             length: grown as u32,
             count: count as u32,
         });
+        true
     }
 
     #[inline]
     pub(crate) fn append(&mut self, kind: Kind, key: &[u8], number: (u64, usize)) -> bool {
         let h = self.head();
-        if h.is_taken() || key.len() > 22 {
+        let (_, slots, _) = self.parts();
+        if h.is_taken() || key.len() > 22 || has_table(slots) {
             return false;
         }
         let added = 3 + key.len() + number.1;
@@ -588,15 +650,47 @@ impl Encoded {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Short<'t> {
+    Number(u64, usize),
+    Text(&'t [u8; 23], usize),
+}
+
 #[inline(always)]
-pub(crate) fn put_word(to: &mut [u8], at: usize, (number, size): (u64, usize)) {
+pub(crate) fn short_entry<'e>(
+    entry: &'e mut [u8; 64],
+    kind: Kind,
+    key: &[u8],
+    value: Short<'_>,
+) -> &'e [u8] {
+    [entry[0], entry[2]] = [kind.id(), key.len() as u8];
+    copy_small(entry, 3, key);
+    let at = 3 + key.len();
+    let size = match value {
+        Short::Number(number, size) => {
+            put_word(entry, at, (number, size));
+            size
+        }
+        Short::Text(text, length) => {
+            put_word(entry, at, (length as u64, 2));
+            if let Some(to) = entry.get_mut(at + 2..).and_then(<[u8]>::first_chunk_mut) {
+                *to = *text;
+            }
+            2 + length
+        }
+    };
+    entry.get(..at + size).unwrap_or_default()
+}
+
+#[inline(always)]
+fn put_word(to: &mut [u8], at: usize, (number, size): (u64, usize)) {
     if let Some(to) = to.get_mut(at..).and_then(|to| to.first_chunk_mut::<8>()) {
         *to = (number << (64 - 8 * size)).to_be_bytes();
     }
 }
 
 #[inline(always)]
-pub(crate) fn copy_small(to: &mut [u8], at: usize, b: &[u8]) {
+fn copy_small(to: &mut [u8], at: usize, b: &[u8]) {
     let n = b.len();
     let Some(to) = to.get_mut(at..at + n) else {
         return;

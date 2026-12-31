@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::{Compound, Kind, Tag, TagRef, unite_repeated_keys};
+use mcrs_minecraft_nbt::{Compound, Kind, Number, Tag, TagRef, unite_repeated_keys};
 use mcrs_minecraft_wire::Decode;
 
 fn numbers(entries: &[(&str, i32)]) -> Compound {
@@ -48,16 +48,6 @@ fn each_edit_of_a_compound_gives_the_entries_and_their_order() {
             "remove of an absent key",
             |tag| tag.remove("d"),
             (None, &[("a", 1), ("", 2), ("c", 3)]),
-        ),
-        (
-            "get_or_insert_with of a present key",
-            |tag| Some(tag.get_or_insert_with("a", || 7.into()).clone()),
-            (Some(1), &[("a", 1), ("", 2), ("c", 3)]),
-        ),
-        (
-            "get_or_insert_with of an absent key",
-            |tag| Some(tag.get_or_insert_with("d", || 7.into()).clone()),
-            (Some(7), &[("a", 1), ("", 2), ("c", 3), ("d", 7)]),
         ),
         (
             "retain edits the values that it keeps",
@@ -189,5 +179,25 @@ fn a_list_keeps_each_edit_in_any_order_of_the_edits() {
         let mut written = Vec::new();
         tag.write(&mut written).unwrap();
         assert_eq!((&tag, &read(&written)), (&expected, &expected), "{edits}");
+    }
+}
+
+#[test]
+fn each_form_of_a_negative_zero_is_zero() {
+    let cases = [
+        (Tag::Float(-0.0), TagRef::Float(-0.0), Tag::Float(0.0)),
+        (Tag::Double(-0.0), TagRef::Double(-0.0), Tag::Double(0.0)),
+    ];
+    for (tag, borrowed, zero) in cases {
+        let mut bytes = Vec::new();
+        borrowed.write(&mut bytes).unwrap();
+        let read = read(&bytes);
+        assert_eq!(
+            (&read, tag.view(), borrowed),
+            (&zero, zero.view(), zero.view())
+        );
+        let sign = |value: Number| value.to_f64().is_sign_positive();
+        let numbers = [tag.as_number(), borrowed.as_number(), read.as_number()];
+        assert_eq!(numbers.map(|number| number.map(sign)), [Some(true); 3]);
     }
 }

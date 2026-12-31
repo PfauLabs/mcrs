@@ -1,3 +1,5 @@
+use crate::payload::Short;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Number {
     Byte(i8),
@@ -67,6 +69,18 @@ macro_rules! to_float {
 }
 
 impl Number {
+    #[inline(always)]
+    pub(crate) fn word(self) -> Short<'static> {
+        match self {
+            Self::Byte(v) => Short::Number(v as u64, 1),
+            Self::Short(v) => Short::Number(v as u64, 2),
+            Self::Int(v) => Short::Number(v as u64, 4),
+            Self::Long(v) => Short::Number(v as u64, 8),
+            Self::Float(v) => Short::Number(v.to_bits().into(), 4),
+            Self::Double(v) => Short::Number(v.to_bits(), 8),
+        }
+    }
+
     to_integer!(to_i32: i32, to_i64: i64);
 
     to_float!(to_f32: f32, to_f64: f64);

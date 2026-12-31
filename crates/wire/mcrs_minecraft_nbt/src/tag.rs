@@ -11,7 +11,7 @@ use mcrs_minecraft_wire::{Decode, Encode, Sink};
 
 use crate::big_endian::{BigEndian, IntArray, LongArray};
 use crate::budget::Budget;
-use crate::check::{Index, unite_repeated_keys};
+use crate::check::Index;
 use crate::encoded_tag::{EncodedTag, encoded};
 use crate::error::{MAX_DEPTH, MalformedString, ReadError, WriteError};
 use crate::kind::{
@@ -21,23 +21,21 @@ use crate::number::{
     Number, double_identity, float_identity, positive_zero_f32, positive_zero_f64,
 };
 use crate::payload::{
-    Encoded, Head, RARE, bare, copy_small, digest_bytes, has_table, mix, put_word, root_kind,
+    Encoded, Head, OPENED, Place, RARE, Short, bare, digest_bytes, mix, root_kind, short_entry,
 };
 use crate::string::{
     NO_TEXT, SHORT_TEXT, TagString, Text, TextRef, is_rare, put_string, put_text, set_text,
     short_place,
 };
 use crate::view::{
-    Child, CompoundView, Container, Content, Elements, ListView, Members, Place, TagView,
-    canonical_lists, is_wrapper, place_of, unwrapped, view_of, wire_key,
+    Child, CompoundView, Container, Content, Elements, ListView, Members, TagView, canonical_lists,
+    is_wrapper, place_of, unwrapped, view_of, wire_key,
 };
 #[cfg(feature = "wire")]
 use crate::wire::SinkOutput;
 use crate::wire::{Output, array, check_length, check_level, count};
 
 const LISTED: usize = 32;
-const MOVED: usize = 1 << 16;
-const OPENED: usize = 512;
 const LARGEST_BLOCK: usize = i32::MAX as usize;
 
 type Node = (TagString, Tag);
@@ -69,8 +67,10 @@ fn roomy(v: TagView<'_, '_>, levels: u32) -> Tag {
     }
 }
 
-struct Stored {
-    old: Option<Tag>,
+enum Stored {
+    Added,
+    Replaced(Tag),
+    Refused,
 }
 
 fn tag_at(block: &Encoded, place: Place) -> Option<Tag> {
@@ -83,84 +83,56 @@ fn tag_at(block: &Encoded, place: Place) -> Option<Tag> {
     Some(build(value, lower(levels)))
 }
 
-#[inline]
-fn set(encoded: &mut Encoded, key: &str, value: &Tag) -> Option<Stored> {
-    let (payload, slots, _) = encoded.parts();
+fn set(encoded: &mut Encoded, key: &str, value: &Tag) -> Stored {
+    if encoded.is_small_part() {
+        return Stored::Refused;
+    }
     let place = place_of(encoded, key.as_bytes());
-    let number = match value {
-        Tag::Byte(v) => (*v as u64, 1),
-        Tag::Short(v) => (*v as u64, 2),
-        Tag::Int(v) => (*v as u64, 4),
-        Tag::Long(v) => (*v as u64, 8),
-        Tag::Float(v) => (positive_zero_f32(*v).to_bits().into(), 4),
-        Tag::Double(v) => (positive_zero_f64(*v).to_bits(), 8),
-        _ => (0, 0),
+    let value_kind = value.kind();
+    let value = match value {
+        Tag::String(TagString(Text::Short(size, text))) if size.plain() => {
+            Some(Short::Text(text, size.len()))
+        }
+        _ => value.as_number().map(Number::word),
     };
-    if let Some(p) = place
-        && p.end - p.value == number.1
-        && p.slots == 0
+    if let Some(place) = place
+        && let Some(Short::Number(number, size)) = value
+        && place.end - place.value == size
+        && place.slots == 0
     {
-        let start = encoded.head().start as usize + p.start;
-        let value_start = start + p.value - p.start;
-        let old_kind = Kind::from_id(p.id)?;
-        let old = build(view_of(old_kind, payload.get(p.value..p.end)?, &[]), 0);
-        *encoded.0.get_mut(start)? = value.kind().id();
-        let bytes = number.0.to_be_bytes();
-        copy_small(&mut encoded.0, value_start, bytes.get(8 - number.1..)?);
-        return Some(Stored { old: Some(old) });
+        let Some(old) = tag_at(encoded, place) else {
+            return Stored::Refused;
+        };
+        encoded.set_number(place, value_kind, number, size);
+        return Stored::Replaced(old);
     }
+    let plain = !is_rare(key.as_bytes());
     if place.is_none()
-        && number.1 != 0
-        && !is_rare(key.as_bytes())
-        && !has_table(slots)
-        && encoded.append(value.kind(), key.as_bytes(), number)
+        && let Some(Short::Number(number, size)) = value
+        && plain
+        && encoded.append(value_kind, key.as_bytes(), (number, size))
     {
-        return Some(Stored { old: None });
+        return Stored::Added;
     }
-    let (payload, _, _) = encoded.parts();
-    let h = encoded.head();
-    let end = (h.start + h.length) as usize;
-    if encoded.0.len() > LARGEST_BLOCK
-        || (payload.len() <= OPENED && (end + 32 > encoded.0.len() || h.is_taken()))
-    {
-        return None;
-    }
-    if key.len() > SHORT_TEXT || is_rare(key.as_bytes()) {
-        return None;
-    }
-    let mut entry = [0; 64];
-    copy_small(&mut entry, 3, key.as_bytes());
-    [entry[0], entry[2]] = [value.kind().id(), key.len() as u8];
-    let mut at = 3 + key.len();
-    match value {
-        _ if number.1 != 0 => {
-            put_word(&mut entry, at, number);
-            at += number.1;
-        }
-        Tag::String(TagString(Text::Short(n, a))) if n.plain() => {
-            put_word(&mut entry, at, (n.len() as u64, 2));
-            if let Some(to) = entry
-                .get_mut(at + 2..)
-                .and_then(|e| e.first_chunk_mut::<SHORT_TEXT>())
-            {
-                *to = *a;
-            }
-            at += 2 + n.len();
-        }
-        _ => return None,
-    }
-    let entry = entry.get(..at)?;
-    let Some(p) = place else {
-        let end = payload.len() - 1;
-        encoded.splice(end, end, 0..0, entry);
-        return Some(Stored { old: None });
+    let Some(value) = value.filter(|_| plain && key.len() <= SHORT_TEXT) else {
+        return Stored::Refused;
     };
-    if payload.len() - p.end > MOVED && p.end - p.start != entry.len() {
-        return None;
+    if encoded.is_small_and_full() {
+        return Stored::Refused;
     }
-    let old = tag_at(encoded, p)?;
-    encoded.splice(p.start, p.end, p.slot..p.slot + p.slots, entry);
-    Some(Stored { old: Some(old) })
+    let mut buffer = [0; 64];
+    let entry = short_entry(&mut buffer, value_kind, key.as_bytes(), value);
+    let Some(place) = place else {
+        return if encoded.push(entry) {
+            Stored::Added
+        } else {
+            Stored::Refused
+        };
+    };
+    match tag_at(encoded, place) {
+        Some(old) if encoded.replace(place, entry) => Stored::Replaced(old),
+        _ => Stored::Refused,
+    }
 }
 
 #[derive(Clone)]
@@ -617,15 +589,7 @@ impl Tag {
     #[inline]
     #[must_use]
     pub fn as_number(&self) -> Option<Number> {
-        Some(match *self {
-            Self::Byte(value) => Number::Byte(value),
-            Self::Short(value) => Number::Short(value),
-            Self::Int(value) => Number::Int(value),
-            Self::Long(value) => Number::Long(value),
-            Self::Float(value) => Number::Float(value),
-            Self::Double(value) => Number::Double(value),
-            _ => return None,
-        })
+        self.view().as_number()
     }
 
     #[inline]
@@ -775,8 +739,8 @@ impl<'t> TagRef<'t> {
             Self::Short(value) => Number::Short(value),
             Self::Int(value) => Number::Int(value),
             Self::Long(value) => Number::Long(value),
-            Self::Float(value) => Number::Float(value),
-            Self::Double(value) => Number::Double(value),
+            Self::Float(value) => Number::Float(positive_zero_f32(value)),
+            Self::Double(value) => Number::Double(positive_zero_f64(value)),
             _ => return None,
         })
     }
@@ -1119,6 +1083,49 @@ impl<L: ExactSizeIterator, R: ExactSizeIterator<Item = L::Item>> ExactSizeIterat
 {
 }
 
+const LINEAR_SCAN_MAX: usize = 16;
+
+fn has_duplicate_key<K: PartialEq, V>(entries: &[(K, V)]) -> bool {
+    entries.iter().enumerate().any(|(index, (key, _))| {
+        entries
+            .iter()
+            .skip(index + 1)
+            .any(|(other, _)| other == key)
+    })
+}
+
+#[must_use]
+pub fn unite_repeated_keys<K: Ord, V>(mut entries: Vec<(K, V)>) -> Vec<(K, V)> {
+    if entries.len() <= LINEAR_SCAN_MAX && !has_duplicate_key(&entries) {
+        return entries;
+    }
+    let keys = entries.iter().map(|(key, _)| key);
+    let mut by_key: Vec<(&K, usize)> = keys.zip(0..).collect();
+    by_key.sort_unstable();
+    let mut kept = alloc::vec![true; entries.len()];
+    let mut repeated = Vec::new();
+    for group in by_key.chunk_by(|first, second| first.0 == second.0) {
+        if let [(_, first), later @ ..] = group
+            && let Some((_, last)) = later.last()
+        {
+            repeated.push([*first, *last]);
+            for (_, at) in later {
+                if let Some(kept) = kept.get_mut(*at) {
+                    *kept = false;
+                }
+            }
+        }
+    }
+    for places in repeated {
+        if let Ok([first, last]) = entries.get_disjoint_mut(places) {
+            mem::swap(&mut first.1, &mut last.1);
+        }
+    }
+    let mut kept = kept.into_iter();
+    entries.retain(|_| kept.next() == Some(true));
+    entries
+}
+
 impl Default for Compound {
     fn default() -> Self {
         Self::new()
@@ -1270,10 +1277,10 @@ impl Compound {
     #[inline(never)]
     fn insert_encoded(&mut self, key: &str, value: Tag) -> Option<Tag> {
         if let Body::Encoded(e) = &mut self.0 {
-            let h = e.head();
-            let small_taken = h.is_taken() && h.length as usize <= OPENED;
-            if !small_taken && let Some(stored) = set(e, key, &value) {
-                return stored.old;
+            match set(e, key, &value) {
+                Stored::Added => return None,
+                Stored::Replaced(old) => return Some(old),
+                Stored::Refused => {}
             }
         }
         self.nodes(7);
@@ -1299,21 +1306,13 @@ impl Compound {
         None
     }
 
-    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag {
-        let v = self.entries_mut();
-        let at = seek(v, key).unwrap_or(v.len());
-        let mut before = 0..at;
-        let held = v.extract_if(.., |_| before.next().is_none()).next();
-        let entry = v.insert_mut(at, held.unwrap_or_else(|| (key.into(), make())));
-        &mut entry.1
-    }
-
     pub fn remove(&mut self, key: &str) -> Option<Tag> {
         if let Body::Encoded(e) = &mut self.0 {
             let p = place_of(e, &wire_key(key))?;
             let old = tag_at(e, p)?;
-            e.splice(p.start, p.end, p.slot..p.slot + p.slots, &[]);
-            return Some(old);
+            if e.remove(p) {
+                return Some(old);
+            }
         }
         let v = self.entries_mut();
         let at = seek(v, key)?;
@@ -1406,10 +1405,10 @@ fn open(e: Encoded, room: usize) -> Vec<Node> {
     let head = e.head();
     let levels = lower(head.levels);
     let plain = levels & RARE == 0;
-    let size = head.length as usize;
+    let block = e.0.len();
     let container = Container::of(&e);
     let mut members = container.members();
-    let mut out = Vec::with_capacity(if size <= OPENED {
+    let mut out = Vec::with_capacity(if head.length as usize <= OPENED {
         room
     } else {
         members.clone().count() + 2
@@ -1435,7 +1434,10 @@ fn open(e: Encoded, room: usize) -> Vec<Node> {
                     set_text(text, &e.0, child.value + 2, length - 2, plain);
                 }
             }
-            LIST_ID | COMPOUND_ID if length > size / 2 || (size <= OPENED && large.is_none()) => {
+            LIST_ID | COMPOUND_ID
+                if length + (next.slot - child.slot) > block / 2
+                    || (block <= 2 * OPENED && large.is_none()) =>
+            {
                 let kind = if child.id == LIST_ID {
                     Kind::List
                 } else {
@@ -1623,8 +1625,8 @@ fn digest_leaf(t: TagRef<'_>) -> u64 {
         TagRef::Short(x) => mix(kind, x as u64),
         TagRef::Int(x) => mix(kind, x as u64),
         TagRef::Long(x) => mix(kind, x as u64),
-        TagRef::Float(x) => mix(kind, float_identity(x).into()),
-        TagRef::Double(x) => mix(kind, double_identity(x)),
+        TagRef::Float(x) => mix(kind, float_identity(positive_zero_f32(x)).into()),
+        TagRef::Double(x) => mix(kind, double_identity(positive_zero_f64(x))),
         TagRef::ByteArray(x) => digest_bytes(kind, x),
         TagRef::String(x) => digest_bytes(kind, &x.utf8()),
         TagRef::IntArray(x) => digest_bytes(kind, x.as_chunks().as_flattened()),
@@ -1663,8 +1665,12 @@ fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
         (TagRef::Short(a), TagRef::Short(b)) => a == b,
         (TagRef::Int(a), TagRef::Int(b)) => a == b,
         (TagRef::Long(a), TagRef::Long(b)) => a == b,
-        (TagRef::Float(a), TagRef::Float(b)) => float_identity(a) == float_identity(b),
-        (TagRef::Double(a), TagRef::Double(b)) => double_identity(a) == double_identity(b),
+        (TagRef::Float(a), TagRef::Float(b)) => {
+            float_identity(positive_zero_f32(a)) == float_identity(positive_zero_f32(b))
+        }
+        (TagRef::Double(a), TagRef::Double(b)) => {
+            double_identity(positive_zero_f64(a)) == double_identity(positive_zero_f64(b))
+        }
         (TagRef::String(a), TagRef::String(b)) => a == b,
         (TagRef::ByteArray(a), TagRef::ByteArray(b)) => a == b,
         (TagRef::IntArray(a), TagRef::IntArray(b)) => a == b,

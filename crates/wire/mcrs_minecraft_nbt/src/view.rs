@@ -13,7 +13,7 @@ use crate::kind::{
 };
 use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::payload::{
-    Encoded, Extent, GROUP, Head, Slot, VACANT, bare, extent, fixed, indexed_element,
+    Encoded, Extent, GROUP, Head, Place, Slot, VACANT, bare, extent, fixed, indexed_element,
     is_plain_table, is_table_head, key_tag, list_head, root_kind, slot_inner, slot_length,
     table_size, take_array, text_length,
 };
@@ -371,16 +371,6 @@ impl<'i, 'a> ListView<'i, 'a> {
         (0..length).map_while(move |_| children.value(kind))
     }
 }
-#[derive(Clone, Copy)]
-pub(crate) struct Place {
-    pub id: u8,
-    pub start: usize,
-    pub value: usize,
-    pub end: usize,
-    pub slot: usize,
-    pub slots: usize,
-}
-
 #[inline(always)]
 fn same_bytes(a: &[u8], b: &[u8]) -> bool {
     let n = b.len();

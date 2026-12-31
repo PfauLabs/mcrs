@@ -1,4 +1,3 @@
-use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::budget::Budget;
@@ -715,61 +714,4 @@ fn repeats(payload: &[u8], slots: &[Slot]) -> bool {
         }
     }
     false
-}
-
-const LINEAR_SCAN_MAX: usize = 16;
-
-fn has_duplicate_key<K: PartialEq, V>(entries: &[(K, V)]) -> bool {
-    entries.iter().enumerate().any(|(index, (key, _))| {
-        entries
-            .iter()
-            .skip(index + 1)
-            .any(|(other, _)| other == key)
-    })
-}
-
-#[must_use]
-pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)> {
-    if entries.len() < 2 {
-        return entries;
-    }
-    if entries.len() <= LINEAR_SCAN_MAX && !has_duplicate_key(&entries) {
-        return entries;
-    }
-    let mut by_key: Vec<(&K, usize)> = entries
-        .iter()
-        .enumerate()
-        .map(|(index, (key, _))| (key, index))
-        .collect();
-    by_key.sort_unstable();
-    if by_key
-        .windows(2)
-        .all(|pair| matches!(pair, [first, second] if first.0 != second.0))
-    {
-        return entries;
-    }
-    let mut value_source: Vec<Option<usize>> = vec![None; entries.len()];
-    for group in by_key.chunk_by(|first, second| first.0 == second.0) {
-        if let (Some(first), Some(last)) = (group.first(), group.last())
-            && let Some(source) = value_source.get_mut(first.1)
-        {
-            *source = Some(last.1);
-        }
-    }
-    let mut slots: Vec<Option<(K, V)>> = entries.into_iter().map(Some).collect();
-    let mut folded = Vec::with_capacity(slots.len());
-    for (position, source) in value_source.into_iter().enumerate() {
-        let Some(source) = source else {
-            continue;
-        };
-        let Some((key, first_value)) = slots.get_mut(position).and_then(Option::take) else {
-            continue;
-        };
-        let value = slots
-            .get_mut(source)
-            .and_then(Option::take)
-            .map_or(first_value, |(_, last_value)| last_value);
-        folded.push((key, value));
-    }
-    folded
 }

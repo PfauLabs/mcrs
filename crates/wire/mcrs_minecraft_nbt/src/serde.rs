@@ -4,6 +4,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::tag::{Compound, CompoundRef, ListRef, Tag, TagRef};
 
 pub const NBT_ARRAY_TAG: &str = "__nbt_array";
@@ -25,8 +26,8 @@ impl Serialize for TagRef<'_> {
             Self::Short(v) => serializer.serialize_i16(*v),
             Self::Int(v) => serializer.serialize_i32(*v),
             Self::Long(v) => serializer.serialize_i64(*v),
-            Self::Float(v) => serializer.serialize_f32(*v),
-            Self::Double(v) => serializer.serialize_f64(*v),
+            Self::Float(v) => serializer.serialize_f32(positive_zero_f32(*v)),
+            Self::Double(v) => serializer.serialize_f64(positive_zero_f64(*v)),
             Self::ByteArray(v) if plain_lists => serializer.collect_seq(v.iter().map(|b| *b as i8)),
             Self::ByteArray(v) => {
                 serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_BYTE_ARRAY_TAG, v)

@@ -21,7 +21,7 @@ mod writer;
 
 pub use big_endian::{BigEndian, IntArray, LongArray};
 pub use budget::Budget;
-pub use check::{Index, unite_repeated_keys};
+pub use check::Index;
 pub use encoded_tag::{EncodedTag, NetworkTag, StringPlace};
 pub use error::{Error, MAX_DEPTH, MalformedString, ReadError, WriteError};
 pub use kind::{
@@ -32,6 +32,6 @@ pub use number::{Number, double_identity, float_identity};
 #[cfg(feature = "serde")]
 pub use serde::{NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 pub use string::{StrRef, TagString, TextRef};
-pub use tag::{Compound, CompoundRef, List, ListRef, Tag, TagRef};
+pub use tag::{Compound, CompoundRef, List, ListRef, Tag, TagRef, unite_repeated_keys};
 pub use view::{CompoundView, Content, Entry, ListView, TagView};
 pub use writer::{Done, Held, LARGEST_NUMBER, ListHead, Writer, is_plain_pair};
