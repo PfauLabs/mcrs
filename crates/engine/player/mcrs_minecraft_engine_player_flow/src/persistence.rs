@@ -26,14 +26,14 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
-    PlayerDat, player_dat_path, read_player_dat, uuid_to_int_array, write_player_dat,
+    PlayerDat, SaveError, player_dat_path, uuid_to_int_array, write_player_dat,
 };
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tracing::error;
 
 use crate::op_level::AnnouncedOpLevel;
@@ -749,32 +749,24 @@ fn get_logged<T: serde::de::DeserializeOwned>(
     })
 }
 
-pub fn load_player(world: &mut World, player: Entity) {
-    let Some(save) = world.get_resource::<WorldSave>() else {
-        return;
-    };
-    let Some(uuid) = world.get::<GameProfile>(player).map(|profile| profile.id) else {
-        return;
-    };
-    let path = player_dat_path(&save.0, uuid);
-    let dat = match read_player_dat(&save.0, uuid) {
-        Ok(Some(dat)) => dat,
-        Ok(None) => return,
-        Err(err) => {
-            error!(%uuid, "player data unreadable, joining empty and never saved: {err}");
-            world.entity_mut(player).insert(UnreadablePlayerDat);
-            return;
+pub fn snapshot_of_player_file(
+    file: Result<Option<PlayerDat>, SaveError>,
+    world: &Path,
+    player: Uuid,
+    registry: &PersistedRegistry,
+) -> PersistedSnapshot {
+    match file {
+        Ok(None) => PersistedSnapshot::default(),
+        Ok(Some(dat)) => {
+            let path = player_dat_path(world, player);
+            PersistedSnapshot::from_dat(dat, registry, &path).unwrap_or_else(|err| {
+                error!("player data not loaded, never saving it: {err}");
+                PersistedSnapshot::unreadable()
+            })
         }
-    };
-    let Some(registry) = world.get_resource::<PersistedRegistry>() else {
-        error!("player data loaded without a persisted-component registry");
-        return;
-    };
-    match PersistedSnapshot::from_dat(dat, registry, &path) {
-        Ok(snapshot) => apply_snapshot(world, player, &snapshot),
         Err(err) => {
-            error!(%uuid, "player data not loaded, never saving it: {err}");
-            world.entity_mut(player).insert(UnreadablePlayerDat);
+            error!(uuid = %player, "player data unreadable, joining empty and never saved: {err}");
+            PersistedSnapshot::unreadable()
         }
     }
 }
@@ -978,7 +970,7 @@ pub(crate) fn flush_player_saves(world: &mut World) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
     use mcrs_minecraft_core::MainArm;
@@ -990,9 +982,18 @@ mod tests {
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
     use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts};
+    use mcrs_minecraft_save::read_player_dat;
 
     #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
     struct Marker(u32);
+
+    pub(crate) fn load_player_file(world: &mut World, player: Entity, dir: &Path) {
+        let uuid = test_profile().id;
+        let file = read_player_dat(dir, uuid);
+        let registry = world.resource::<PersistedRegistry>();
+        let snapshot = snapshot_of_player_file(file, dir, uuid, registry);
+        apply_join_snapshot(world, player, &snapshot);
+    }
 
     fn persistence_test_app(dir: &std::path::Path) -> App {
         let mut app = App::new();
@@ -1034,7 +1035,7 @@ mod tests {
 
         let mut loading = persistence_test_app(&dir);
         let player = loading.world_mut().spawn(test_profile()).id();
-        load_player(loading.world_mut(), player);
+        load_player_file(loading.world_mut(), player, &dir);
 
         let world = loading.world();
         assert_eq!(world.get::<Marker>(player), Some(&Marker(9)));
@@ -1136,7 +1137,7 @@ mod tests {
                 PlayerFlying(false),
             ))
             .id();
-        load_player(app.world_mut(), player);
+        load_player_file(app.world_mut(), player, &dir);
         let written = |app: &mut App| {
             let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
             let abilities = dat.get("abilities").and_then(NbtTag::extract_compound);
@@ -1191,7 +1192,7 @@ mod tests {
             .world_mut()
             .spawn((test_profile(), client_info(9), live))
             .id();
-        load_player(loading.world_mut(), player);
+        load_player_file(loading.world_mut(), player, &dir);
 
         let world = loading.world();
         assert_eq!(
@@ -1220,7 +1221,7 @@ mod tests {
                 .world_mut()
                 .spawn((test_profile(), Transform::default()))
                 .id();
-            load_player(app.world_mut(), player);
+            load_player_file(app.world_mut(), player, &dir);
             assert!(app.world().get::<UnreadablePlayerDat>(player).is_some());
 
             write_player(app.world_mut(), player, CaptureCause::Autosave);
@@ -1262,7 +1263,7 @@ mod tests {
             .world_mut()
             .spawn((test_profile(), arrival, PlayerFileState::default()))
             .id();
-        load_player(app.world_mut(), player);
+        load_player_file(app.world_mut(), player, &dir);
 
         let world = app.world();
         assert!(world.get::<UnreadablePlayerDat>(player).is_none());

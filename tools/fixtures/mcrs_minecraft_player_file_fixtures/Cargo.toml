@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_player_file_fixtures"
-description = "The temporary world directory and the game profile that the player file tests share"
+description = "The temporary world directory, the game profile and the player file load that the player file tests share"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -13,7 +13,10 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_save.workspace = true
+bevy_ecs.workspace = true
 uuid = { workspace = true, features = ["v4"] }

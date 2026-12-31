@@ -129,7 +129,8 @@ impl CarriedPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::persistence::{PlayerPersistencePlugin, load_player, write_player};
+    use crate::persistence::tests::load_player_file;
+    use crate::persistence::{PlayerPersistencePlugin, write_player};
     use crate::player_dimension_change::place;
     use bevy_app::App;
     use bevy_ecs::component::Component;
@@ -270,7 +271,7 @@ mod tests {
         let mut app = app_saving_to(&dir);
         let world = app.world_mut();
         let old = world.spawn((player_bundle(), test_profile())).id();
-        load_player(world, old);
+        load_player_file(world, old, &dir);
         assert!(world.get::<UnreadablePlayerDat>(old).is_some());
 
         let carried =

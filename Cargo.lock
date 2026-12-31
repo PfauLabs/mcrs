@@ -11223,9 +11223,12 @@ dependencies = [
 name = "mcrs_minecraft_player_file_fixtures"
 version = "0.6.0"
 dependencies = [
+ "bevy_ecs",
+ "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_save",
  "uuid",
 ]
 
