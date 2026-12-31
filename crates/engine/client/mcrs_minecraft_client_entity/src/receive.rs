@@ -51,8 +51,7 @@ use crate::remembered_vehicle::RememberedVehicle;
 use crate::velocity_approach::VelocityApproach;
 use mcrs_minecraft_engine_entity_motion::{BodyStart, NoGravity, OrbTarget, insert_motion};
 
-pub const WORLD_LIMIT: f64 = 3.0e7;
-pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
+const WORLD_LIMIT: f64 = 3.0e7;
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct EntityDamaged {
@@ -318,9 +317,7 @@ fn on_update_attributes(
         return;
     };
     let network_id = packet.entity_id.0;
-    let own = connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == network_id);
+    let own = JoinedGame::is_own_player(&connections, event.entity, network_id);
     if own {
         return;
     }
@@ -330,16 +327,7 @@ fn on_update_attributes(
     if !living.contains(entity) {
         return;
     }
-    for edit in AttributeEdit::replacements(entity, &packet.attributes) {
-        match edit {
-            Ok(edit) => {
-                commands.trigger(edit);
-            }
-            Err(error) => {
-                tracing::warn!(%error, "the server sent an attribute entry that the client skips");
-            }
-        }
-    }
+    AttributeEdit::trigger_replacements(entity, &packet.attributes, &mut commands);
 }
 
 pub(crate) fn sync_scale(
@@ -377,9 +365,7 @@ fn on_damage_event(
         return;
     };
     let network_id = packet.entity_id.0;
-    let own = connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == network_id);
+    let own = JoinedGame::is_own_player(&connections, event.entity, network_id);
     let (entity, drawn) = if own {
         (own_player.single().ok(), avatar.single().ok())
     } else {
@@ -432,9 +418,7 @@ fn on_hurt_animation(
         return;
     };
     let network_id = packet.entity_id.0;
-    let own = connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == network_id);
+    let own = JoinedGame::is_own_player(&connections, event.entity, network_id);
     let drawn = if own {
         avatar.single().ok()
     } else {
@@ -454,7 +438,7 @@ fn on_entity_event(
     mut commands: Commands,
 ) {
     if let Some(packet) = event.packet()
-        && packet.entity_status == DEATH_EVENT
+        && packet.entity_status == ClientboundEntityEvent::DIED
         && let Some(entity) = entities.get(packet.entity_id)
         && living.contains(entity)
     {

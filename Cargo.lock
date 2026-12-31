@@ -5560,7 +5560,6 @@ dependencies = [
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
- "mcrs_minecraft_game_mode",
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_motion_state",

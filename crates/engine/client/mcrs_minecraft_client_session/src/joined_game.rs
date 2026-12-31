@@ -17,6 +17,14 @@ pub struct JoinedGame {
     pub dimensions: Vec<ResourceKeyBuf<Dimension>>,
 }
 
+impl JoinedGame {
+    pub fn is_own_player(connections: &Query<&Self>, connection: Entity, network_id: i32) -> bool {
+        connections
+            .get(connection)
+            .is_ok_and(|joined| joined.player_id == network_id)
+    }
+}
+
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct CurrentDimension {
     pub key: ResourceKeyBuf<Dimension>,

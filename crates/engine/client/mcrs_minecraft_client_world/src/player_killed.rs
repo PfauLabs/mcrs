@@ -24,10 +24,7 @@ pub(crate) fn on_player_combat_kill(
     let Some(packet) = event.packet() else {
         return;
     };
-    if !connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == packet.player_id.0)
-    {
+    if !JoinedGame::is_own_player(&connections, event.entity, packet.player_id.0) {
         return;
     }
     let respawn_screen = match screen.single() {

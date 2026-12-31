@@ -19,5 +19,5 @@ pub use in_water::InWaterPlugin;
 pub use item_entity_stack::ItemEntityStack;
 pub use network_entities::*;
 pub use plugin::*;
-pub use receive::{DEATH_EVENT, EntityDamaged, WORLD_LIMIT};
+pub use receive::EntityDamaged;
 pub use velocity_approach::VelocityApproach;

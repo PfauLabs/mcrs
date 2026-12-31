@@ -1,8 +1,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
-use mcrs_minecraft_attribute_key::UnknownAttribute;
+use bevy_ecs::system::Commands;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{AttributeSnapshot, InstanceEdit, ReceivedInstance};
+use tracing::warn;
 
 #[derive(EntityEvent, Clone, Debug, PartialEq)]
 pub struct AttributeEdit {
@@ -40,15 +41,21 @@ impl AttributeEdit {
         }
     }
 
-    pub fn replacements(
+    pub fn trigger_replacements(
         target: Entity,
         snapshots: &[AttributeSnapshot<'_>],
-    ) -> impl Iterator<Item = Result<Self, UnknownAttribute>> {
-        snapshots.iter().map(move |snapshot| {
-            Ok(Self {
-                target,
-                kind: AttributeEditKind::Replace(ReceivedInstance::of(snapshot)?),
-            })
-        })
+        commands: &mut Commands,
+    ) {
+        for snapshot in snapshots {
+            match ReceivedInstance::of(snapshot) {
+                Ok(received) => commands.trigger(Self {
+                    target,
+                    kind: AttributeEditKind::Replace(received),
+                }),
+                Err(error) => {
+                    warn!(%error, "the server sent an attribute entry that the client skips");
+                }
+            }
+        }
     }
 }

@@ -211,12 +211,7 @@ fn claim_click(
     let mut changed = Vec::new();
     for before in before.iter() {
         let after = before.slot.stack(&holders);
-        let unchanged = match (before.stack.as_ref(), after) {
-            (None, None) => true,
-            (Some(value), Some(stack)) => stacks.equals_value(stack, value),
-            (None, Some(_)) | (Some(_), None) => false,
-        };
-        if unchanged {
+        if unchanged(&mut stacks, before.stack.as_ref(), after) {
             continue;
         }
         let value = after.and_then(|stack| stacks.to_value(stack));
@@ -231,6 +226,18 @@ fn claim_click(
         changed,
         carried: claim(cursor.as_ref(), &names, hash),
     })
+}
+
+pub(crate) fn unchanged(
+    stacks: &mut Stacks,
+    before: Option<&ItemStack>,
+    after: Option<Entity>,
+) -> bool {
+    match (before, after) {
+        (None, None) => true,
+        (Some(value), Some(stack)) => stacks.equals_value(stack, value),
+        (None, Some(_)) | (Some(_), None) => false,
+    }
 }
 
 fn claim(

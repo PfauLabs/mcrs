@@ -27,11 +27,7 @@ pub(crate) struct Holders<'w, 's> {
 
 impl Holders<'_, '_> {
     fn living(&self, connection: Entity, network_id: i32) -> Option<(Entity, EntityType)> {
-        if self
-            .connections
-            .get(connection)
-            .is_ok_and(|joined| joined.player_id == network_id)
-        {
+        if JoinedGame::is_own_player(&self.connections, connection, network_id) {
             return self
                 .player
                 .single()

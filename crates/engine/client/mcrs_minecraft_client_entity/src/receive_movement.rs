@@ -139,9 +139,7 @@ fn on_position_sync(
     let Some(entity) = entities.get(packet.entity_id.0) else {
         return;
     };
-    let controlled = connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == packet.entity_id.0);
+    let controlled = JoinedGame::is_own_player(&connections, event.entity, packet.entity_id.0);
     if !controlled && let Ok(mut living) = living.get_mut(entity) {
         living.head_turn.start(packet.head_yaw);
     }
@@ -293,9 +291,7 @@ fn apply_motion(
     let Some(entity) = entities.get(network_id) else {
         return;
     };
-    let own = connections
-        .get(connection)
-        .is_ok_and(|joined| joined.player_id == network_id);
+    let own = JoinedGame::is_own_player(connections, connection, network_id);
     if own {
         return;
     }

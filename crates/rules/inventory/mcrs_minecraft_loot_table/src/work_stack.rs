@@ -1,11 +1,9 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_item_predicate::{BakedItemPredicate, ItemSubject};
-use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
@@ -87,21 +85,15 @@ impl<'a> WorkStack<'a> {
         self.count = 0;
     }
 
-    fn max_stack_size(&self, items: &ItemTable) -> u8 {
-        let view = self
-            .item
-            .as_deref()
-            .map(|stack| StackWithTable::new(stack, items));
-        let max: Option<MaxStackSize> = view.as_ref().and_then(Holds::get);
-        MaxStackSize::capacity(max)
-    }
-
     pub(crate) fn divide(&self, items: &ItemTable, stacks: &mut Vec<Option<ItemStack>>) {
         let Some(source) = self.read() else {
             stacks.push(None);
             return;
         };
-        let max = i32::from(self.max_stack_size(items).max(1));
+        let max = self.item.as_deref().map_or(1, |stack| {
+            StackWithTable::new(stack, items).max_stack_size()
+        });
+        let max = i32::from(max.max(1));
         let mut rest = self.count;
         while rest > 0 {
             let part = rest.min(max);
@@ -125,7 +117,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_item_component_key::component_type::ComponentType;
     use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-    use mcrs_minecraft_item_stack::{ItemTemplate, PatchEntry, UndecodedWireValue};
+    use mcrs_minecraft_item_stack::{ItemTemplate, MaxStackSize, PatchEntry, UndecodedWireValue};
     use mcrs_minecraft_item_stack_fixtures::report_names;
     use mcrs_minecraft_item_table::{DefinitionFile, bake};
 
