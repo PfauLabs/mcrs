@@ -385,7 +385,7 @@ decided them.
 ### Saved NBT by field
 
 42. **Walk.** `walk_saved(table, node, tag, names, sink) -> Result<(), ShapeError>` in
-    `mcrs_minecraft_item_shape` walks a decoded `NbtTag` by the saved form of `node`. It gives each
+    `mcrs_minecraft_item_shape` walks a decoded `Tag` by the saved form of `node`. It gives each
     entry name to `SavedSink::entry`, each text to `SavedSink::text`, and each value of a key of a
     component map to `SavedSink::component` before the walk of that value. The sink can change the
     tag. `entry` gets the tag of the name, so that a sink can write the direct form of a sound
@@ -434,7 +434,7 @@ decided them.
       the error, and the rule gives `Untranslatable`.
     - The hover (TR772-TXT-002, item 2) walks the item with `walk_stack`. Its `rejected` removes
       each key: a value or an unknown key counts one in `degraded`, and a key with `!` counts
-      nothing. The callback of `Hovers` becomes `item: fn(&mut NbtCompound) -> HoverItem`, and it
+      nothing. The callback of `Hovers` becomes `item: fn(&mut Compound) -> HoverItem`, and it
       gets the whole item before the map of `id`. When `id` or `count` of the item has no 772
       form, the callback gives `HoverItem::Removed`. `Hovers` then removes `hover_event` from the
       style and counts one, and the counts of the values of that hover are lost.
@@ -474,7 +474,7 @@ decided them.
       component root of the input table. `SavedSink::component` does this for the persistent
       form. The change comes before the walk, because a substitute in `entry` can make two equal
       keys.
-    - **Entity of a hover.** `Hovers` holds `uuid: fn(Option<&NbtTag>) -> bool`. A `show_entity`
+    - **Entity of a hover.** `Hovers` holds `uuid: fn(Option<&Tag>) -> bool`. A `show_entity`
       hover whose `uuid` fails it gives `HoverItem::Removed` (TR772-TXT-002). Hop 772 checks the
       form of 772. The hops 773 to 777 give `any_uuid` of the core, which accepts each value.
     - **Hop 773, down.** The down hop of 773 walks the lock and the partial predicates of a network
@@ -540,7 +540,7 @@ proposes the split before the code. The agent proposes points 50 to 57. Each poi
 
 ### The callback of a hover item
 
-50. **Callback.** The callback of `Hovers` becomes `item: fn(&Hovers, &mut NbtCompound) ->
+50. **Callback.** The callback of `Hovers` becomes `item: fn(&Hovers, &mut Compound) ->
     HoverItem`. `Hovers` gives itself to the callback. The saved walks of 772 and 773 map a text
     inside a hover item with that `Hovers`, not with the static of the hop. The walk of a hover
     item, of a lock and of a saved text thus does not name its own entry point. The hops 774 to

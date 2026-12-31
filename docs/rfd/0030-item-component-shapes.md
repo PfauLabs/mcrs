@@ -69,7 +69,7 @@ Three facts follow from the files.
   types through `SavedSink`. The interface has leaves, a record of fields, a list, two maps,
   a text and an NBT compound. One walk serves the saved form and the hash.
 - **The saved reader is a function over a value tree.** `saved.rs` reads each type from
-  `&NbtTag`. `bake.rs` of `item_table` reads a `BTreeMap` of `NbtTag` first. The rule "Serde is
+  `&Tag`. `bake.rs` of `item_table` reads a `BTreeMap` of `Tag` first. The rule "Serde is
   the codec" of `.agents/rules/codec.md` asks for `DeserializeSeed` in this case.
 
 ### The irregular forms of the 44 value types
@@ -1260,7 +1260,7 @@ Each witness is true only after the step of the migration that makes its part.
   The set of name tables comes from the shape file, and the host reads each table from the
   registries of the data pack.
 - **A shape is a `Serialize` and `Deserialize` implementation.** The saved codec is `Serialize`
-  and `DeserializeSeed`. No function reads `serde_json::Value` or `NbtTag`.
+  and `DeserializeSeed`. No function reads `serde_json::Value` or `Tag`.
 - **Validate at load.** The check runs when a value enters a patch. A prototype enters at the
   bake.
 - **Raw retention.** The rule forbids bytes as a substitute for a symmetric codec, and it names
@@ -1637,7 +1637,7 @@ and `effects` of `remove_effects` is an entry set. The `SavedSeed` reads by this
 - Before the tag is known, the seed reads a key that has one shape in all the cases. This read
   streams, as for a word tag.
 - Before the tag is known, a key with two shapes stops the stream. The seed reads that key and
-  each remaining key into an `NbtTag` through `mcrs_minecraft_nbt_serde`. It finds the tag in
+  each remaining key into an `Tag` through `mcrs_minecraft_nbt_serde`. It finds the tag in
   these entries. Then it reads each buffered entry by the case of the tag, with
   `TagDeserializer`.
 
