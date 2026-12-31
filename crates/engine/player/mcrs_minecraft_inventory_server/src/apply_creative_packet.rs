@@ -8,8 +8,6 @@ use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 
@@ -50,8 +48,7 @@ pub(crate) fn apply_creative_packet(
     let stack = stack.as_ref();
     let creative = game_mode.is_some_and(|game_mode| game_mode.0 == GameMode::Creative);
     let fits = stack.is_none_or(|stack| {
-        let max: Option<MaxStackSize> = Holds::get(&StackWithTable::new(stack, &*table));
-        stack.count().get() <= MaxStackSize::capacity(max)
+        stack.count().get() <= StackWithTable::new(stack, &*table).max_stack_size()
     });
     let entry = u16::try_from(slot)
         .ok()

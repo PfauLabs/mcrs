@@ -90,10 +90,9 @@ impl<'a> WorkStack<'a> {
             stacks.push(None);
             return;
         };
-        let max = self.item.as_deref().map_or(1, |stack| {
+        let max = i32::from(self.item.as_deref().map_or(1, |stack| {
             StackWithTable::new(stack, items).max_stack_size()
-        });
-        let max = i32::from(max.max(1));
+        }));
         let mut rest = self.count;
         while rest > 0 {
             let part = rest.min(max);
