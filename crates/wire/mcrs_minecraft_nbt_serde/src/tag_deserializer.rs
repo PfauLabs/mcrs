@@ -4,8 +4,6 @@ use serde::de::value::{MapAccessDeserializer, MapDeserializer, SeqDeserializer};
 use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 
-use crate::whole::whole;
-
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{
     Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number,
@@ -46,52 +44,13 @@ macro_rules! number_read {
     )*};
 }
 
-fn integer(number: Number) -> Option<i64> {
-    match number {
-        Number::Byte(v) => Some(v.into()),
-        Number::Short(v) => Some(v.into()),
-        Number::Int(v) => Some(v.into()),
-        Number::Long(v) => Some(v),
-        Number::Float(v) => whole(f64::from(v).trunc()),
-        Number::Double(v) => whole(v.trunc()),
-    }
-}
-
 macro_rules! numeric_read {
-    ($name:ident, $visit:ident, $target:ty) => {
+    ($($name:ident $visit:ident |$number:ident| $value:expr;)*) => {$(
         fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-            match self.0 {
-                Number::Byte(v) => visitor.$visit(v as $target),
-                Number::Short(v) => visitor.$visit(v as $target),
-                Number::Int(v) => visitor.$visit(v as $target),
-                Number::Long(v) => visitor.$visit(v as $target),
-                Number::Float(v) => visitor.$visit(v as $target),
-                Number::Double(v) => visitor.$visit(v as $target),
-            }
+            let $number = self.0;
+            visitor.$visit($value)
         }
-    };
-}
-
-macro_rules! signed_read {
-    ($name:ident) => {
-        fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-            match integer(self.0) {
-                Some(value) => visitor.visit_i64(value),
-                None => self.deserialize_any(visitor),
-            }
-        }
-    };
-}
-
-macro_rules! unsigned_read {
-    ($name:ident, $tag:ident, $visit:ident, $target:ty) => {
-        fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-            match self.0 {
-                Number::$tag(v) => visitor.$visit(v as $target),
-                _ => self.deserialize_i64(visitor),
-            }
-        }
-    };
+    )*};
 }
 
 impl<'de> de::Deserializer<'de> for TagDeserializer<Number> {
@@ -103,32 +62,24 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<Number> {
             Number::Short(v) => visitor.visit_i16(v),
             Number::Int(v) => visitor.visit_i32(v),
             Number::Long(v) => visitor.visit_i64(v),
-            Number::Float(v) => visitor.visit_f32(v),
-            Number::Double(v) => visitor.visit_f64(v),
+            Number::Float(_) => visitor.visit_f32(self.0.to_f32()),
+            Number::Double(_) => visitor.visit_f64(self.0.to_f64()),
         }
     }
 
-    fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        visitor.visit_bool(match self.0 {
-            Number::Byte(v) => v != 0,
-            Number::Short(v) => v != 0,
-            Number::Int(v) => v != 0,
-            Number::Long(v) => v != 0,
-            Number::Float(v) => v != 0.0,
-            Number::Double(v) => v != 0.0,
-        })
+    numeric_read! {
+        deserialize_bool visit_bool |number| number.to_bool();
+        deserialize_i8 visit_i8 |number| number.to_i32() as i8;
+        deserialize_i16 visit_i16 |number| number.to_i32() as i16;
+        deserialize_i32 visit_i32 |number| number.to_i32();
+        deserialize_i64 visit_i64 |number| number.to_i64();
+        deserialize_u8 visit_u8 |number| number.to_i32() as u8;
+        deserialize_u16 visit_u16 |number| number.to_i32() as u16;
+        deserialize_u32 visit_u32 |number| number.to_i32() as u32;
+        deserialize_u64 visit_u64 |number| number.to_i64() as u64;
+        deserialize_f32 visit_f32 |number| number.to_f32();
+        deserialize_f64 visit_f64 |number| number.to_f64();
     }
-
-    signed_read!(deserialize_i8);
-    signed_read!(deserialize_i16);
-    signed_read!(deserialize_i32);
-    signed_read!(deserialize_i64);
-    numeric_read!(deserialize_f32, visit_f32, f32);
-    numeric_read!(deserialize_f64, visit_f64, f64);
-    unsigned_read!(deserialize_u8, Byte, visit_u8, u8);
-    unsigned_read!(deserialize_u16, Short, visit_u16, u16);
-    unsigned_read!(deserialize_u32, Int, visit_u32, u32);
-    unsigned_read!(deserialize_u64, Long, visit_u64, u64);
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
         visitor.visit_some(self)
@@ -143,8 +94,8 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<Number> {
     }
 
     forward_to_deserialize_any! {
-        i128 u128 char str string bytes byte_buf unit unit_struct seq tuple
-        tuple_struct map struct enum identifier ignored_any
+        char str string bytes byte_buf unit unit_struct seq tuple tuple_struct map struct enum
+        identifier ignored_any
     }
 
     fn is_human_readable(&self) -> bool {

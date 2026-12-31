@@ -14905,6 +14905,7 @@ version = "0.6.0"
 dependencies = [
  "fixedbitset",
  "glam",
+ "mcrs_minecraft_anvil",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
@@ -14918,6 +14919,7 @@ dependencies = [
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_key",
+ "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_numeric",
@@ -14925,6 +14927,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_snbt",
  "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
