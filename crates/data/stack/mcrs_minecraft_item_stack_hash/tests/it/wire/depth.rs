@@ -12,7 +12,6 @@ use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use serde::Deserialize;
 
 use crate::common::stack;
@@ -393,14 +392,14 @@ fn refuse_deep_stacks() {
         );
     }
 
-    let mut custom_data_bytes = WriteAdaptor::new(Vec::new());
+    let mut custom_data_bytes = Vec::new();
     NbtTag::Compound(nested_compound(511))
-        .serialize(&mut custom_data_bytes)
+        .write(&mut custom_data_bytes)
         .expect("a tag writes to a vector");
     let custom_data = with_wire_bytes(
         stack(STONE, 1),
         DataComponentType::CustomData.id().number(),
-        custom_data_bytes.into_inner(),
+        custom_data_bytes,
     );
     assert_eq!(
         write_saved(&custom_data, &IndexedNames),

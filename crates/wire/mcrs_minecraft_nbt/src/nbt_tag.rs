@@ -1,17 +1,19 @@
 use crate::nbt_read_helper::{NbtReadHelper, READ_STEP, cautious_capacity, get_nbt_string};
-use crate::wire::SinkWriter;
-use crate::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_wire::{Decode, Encode, Sink};
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
-use std::io::{Cursor, Read, Seek, Write};
+use std::io::{Cursor, Read, Seek};
 use std::mem;
 use std::vec::IntoIter;
 
 use crate::budget;
+use crate::put::{
+    Output, SinkOutput, check_length, check_level, positive_zero_f32, positive_zero_f64, put_array,
+    put_string,
+};
 use crate::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    LIST_ID, LONG_ARRAY_ID, LONG_ID, Number, SHORT_ID, STRING_ID,
+    LIST_ID, LONG_ARRAY_ID, LONG_ID, Number, SHORT_ID, STRING_ID, WriteError,
 };
 
 pub const NBT_ARRAY_TAG: &str = "__nbt_array";
@@ -174,60 +176,15 @@ impl NbtTag {
         }
     }
 
+    pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError> {
+        let start = out.len();
+        let result = tree_tag(out, self);
+        check_length(out, start, result)
+    }
+
     pub const fn get_type_id(&self) -> u8 {
         // SAFETY: `NbtTag` is `repr(u8)`, so its first byte is the discriminant.
         unsafe { *(self as *const Self as *const u8) }
-    }
-
-    pub fn serialize<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
-        w.write_u8(self.get_type_id())?;
-        self.serialize_data(w)?;
-        Ok(())
-    }
-
-    pub fn serialize_data<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
-        match self {
-            NbtTag::List(list) => Self::serialize_list(list, w),
-            NbtTag::Compound(compound) => compound.serialize_content(w),
-            _ => self.serialize_flat_data(w),
-        }
-    }
-
-    #[inline(never)]
-    fn serialize_flat_data<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
-        match self {
-            NbtTag::End => {}
-            NbtTag::Byte(byte) => w.write_i8(*byte)?,
-            NbtTag::Short(short) => w.write_i16(*short)?,
-            NbtTag::Int(int) => w.write_i32(*int)?,
-            NbtTag::Long(long) => w.write_i64(*long)?,
-            NbtTag::Float(float) => w.write_f32(*float)?,
-            NbtTag::Double(double) => w.write_f64(*double)?,
-            NbtTag::ByteArray(byte_array) => {
-                let len = byte_array.len();
-                w.write_collection_length(len)?;
-                w.write_slice(byte_array)?;
-            }
-            NbtTag::String(string) => {
-                w.write_string(string)?;
-            }
-            NbtTag::List(_) | NbtTag::Compound(_) => self.serialize_data(w)?,
-            NbtTag::IntArray(int_array) => {
-                let len = int_array.len();
-                w.write_collection_length(len)?;
-                for int in int_array {
-                    w.write_i32(*int)?;
-                }
-            }
-            NbtTag::LongArray(long_array) => {
-                let len = long_array.len();
-                w.write_collection_length(len)?;
-                for long in long_array {
-                    w.write_i64(*long)?;
-                }
-            }
-        };
-        Ok(())
     }
 
     pub fn deserialize<R: Read + Seek>(reader: &mut NbtReadHelper<R>) -> Result<NbtTag, Error> {
@@ -555,36 +512,6 @@ impl NbtTag {
         reader.pop_depth();
         Ok(compound)
     }
-
-    fn list_element_type(list: &[NbtTag]) -> Result<u8, Error> {
-        Self::list_element_id(list)
-            .ok_or_else(|| Error::SerdeError("a list cannot hold TAG_End".to_string()))
-    }
-
-    fn serialize_list<W: Write>(list: &[NbtTag], w: &mut WriteAdaptor<W>) -> Result<(), Error> {
-        let element_type = Self::list_element_type(list)?;
-        w.write_u8(element_type)?;
-        w.write_collection_length(list.len())?;
-        for nbt_tag in list {
-            if Self::is_wrapped_list_element(element_type, nbt_tag) {
-                Self::write_wrapper_header(nbt_tag, w)?;
-                nbt_tag.serialize_data(w)?;
-                w.write_u8(END_ID)?;
-            } else {
-                nbt_tag.serialize_data(w)?;
-            }
-        }
-        Ok(())
-    }
-
-    #[inline(never)]
-    fn write_wrapper_header<W: Write>(
-        nbt_tag: &NbtTag,
-        w: &mut WriteAdaptor<W>,
-    ) -> Result<(), Error> {
-        w.write_u8(nbt_tag.get_type_id())?;
-        w.write_string("")
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -828,6 +755,14 @@ pub struct NbtCompound {
 }
 
 impl NbtCompound {
+    pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError> {
+        write_compound(self, out, None)
+    }
+
+    pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError> {
+        write_compound(self, out, Some(name))
+    }
+
     pub const fn new() -> NbtCompound {
         NbtCompound {
             child_tags: Vec::new(),
@@ -853,8 +788,8 @@ impl NbtCompound {
                 .sum::<usize>()
     }
 
-    fn is_wrapper(&self) -> bool {
-        matches!(self.child_tags.as_slice(), [(key, _)] if key.is_empty())
+    pub(crate) fn is_wrapper(&self) -> bool {
+        !self.child_tags.is_empty() && self.child_tags.iter().all(|(key, _)| key.is_empty())
     }
 
     fn walk_content<R: Read + Seek, F>(
@@ -912,16 +847,6 @@ impl NbtCompound {
         Ok(NbtCompound {
             child_tags: fold_duplicate_keys(child_tags),
         })
-    }
-
-    pub fn serialize_content<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
-        for (name, tag) in &self.child_tags {
-            w.write_u8(tag.get_type_id())?;
-            w.write_string(name)?;
-            tag.serialize_data(w)?;
-        }
-        w.write_u8(END_ID)?;
-        Ok(())
     }
 
     #[must_use]
@@ -1140,12 +1065,9 @@ fn rest_after(r: &[u8], position: u64) -> mcrs_minecraft_wire::Result<&[u8]> {
 
 impl Encode for NbtCompound {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
-        let mut writer = WriteAdaptor::new(SinkWriter(out));
-        writer
-            .write_u8(crate::COMPOUND_ID)
-            .map_err(mcrs_minecraft_wire::Error::from)?;
-        self.serialize_content(&mut writer)
-            .map_err(mcrs_minecraft_wire::Error::from)
+        out.put(&[COMPOUND_ID]);
+        tree_compound(&mut SinkOutput(out), self, 1)?;
+        Ok(())
     }
 }
 
@@ -1161,8 +1083,7 @@ impl Decode<'_> for NbtCompound {
 
 impl Encode for NbtTag {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
-        self.serialize(&mut WriteAdaptor::new(SinkWriter(out)))
-            .map_err(mcrs_minecraft_wire::Error::from)
+        Ok(tree_tag(&mut SinkOutput(out), self)?)
     }
 }
 
@@ -1237,4 +1158,108 @@ pub fn fold_duplicate_keys<V>(entries: Vec<(String, V)>) -> Vec<(String, V)> {
         folded.push((key, value));
     }
     folded
+}
+
+fn write_compound(
+    compound: &NbtCompound,
+    out: &mut Vec<u8>,
+    name: Option<&str>,
+) -> Result<(), WriteError> {
+    let start = out.len();
+    out.push(COMPOUND_ID);
+    let result = name
+        .map_or(Ok(()), |name| put_string(out, name))
+        .and_then(|()| tree_compound(out, compound, 1).map(drop));
+    check_length(out, start, result)
+}
+
+fn tree_tag(out: &mut impl Output, tag: &NbtTag) -> Result<(), WriteError> {
+    let kind = tag.get_type_id();
+    out.put_bytes(&[kind]);
+    if kind != END_ID {
+        tree_payload(out, tag, 0)?;
+    }
+    Ok(())
+}
+
+#[inline(always)]
+pub(crate) fn tree_payload(
+    out: &mut impl Output,
+    tag: &NbtTag,
+    level: u32,
+) -> Result<u32, WriteError> {
+    match tag {
+        NbtTag::List(list) => tree_list(out, list, level + 1),
+        NbtTag::Compound(compound) => tree_compound(out, compound, level + 1),
+        leaf => {
+            tree_leaf(out, leaf)?;
+            Ok(0)
+        }
+    }
+}
+
+#[inline(never)]
+fn tree_leaf(out: &mut impl Output, tag: &NbtTag) -> Result<(), WriteError> {
+    match tag {
+        NbtTag::Byte(value) => out.put_bytes(&value.to_be_bytes()),
+        NbtTag::Short(value) => out.put_bytes(&value.to_be_bytes()),
+        NbtTag::Int(value) => out.put_bytes(&value.to_be_bytes()),
+        NbtTag::Long(value) => out.put_bytes(&value.to_be_bytes()),
+        NbtTag::Float(value) => out.put_bytes(&positive_zero_f32(*value).to_be_bytes()),
+        NbtTag::Double(value) => out.put_bytes(&positive_zero_f64(*value).to_be_bytes()),
+        NbtTag::ByteArray(values) => {
+            out.reserve_bytes(4 + values.len());
+            out.put_bytes(&(values.len() as u32).to_be_bytes());
+            out.put_bytes(values);
+        }
+        NbtTag::String(value) => put_string(out, value)?,
+        NbtTag::IntArray(values) => put_array(out, values, i32::to_be_bytes),
+        NbtTag::LongArray(values) => put_array(out, values, i64::to_be_bytes),
+        NbtTag::End | NbtTag::List(_) | NbtTag::Compound(_) => return Err(WriteError::EndTag),
+    }
+    Ok(())
+}
+
+fn tree_list(out: &mut impl Output, list: &[NbtTag], level: u32) -> Result<u32, WriteError> {
+    check_level(level)?;
+    let Some(kind) = NbtTag::list_element_id(list) else {
+        return Err(WriteError::EndTag);
+    };
+    let [a, b, c, d] = (list.len() as u32).to_be_bytes();
+    out.put_bytes(&[kind, a, b, c, d]);
+    let mut levels = 0;
+    for element in list {
+        let child = if NbtTag::is_wrapped_list_element(kind, element) {
+            check_level(level + 1)?;
+            out.put_bytes(&[element.get_type_id(), 0, 0]);
+            let child = tree_payload(out, element, level + 1)?;
+            out.put_bytes(&[END_ID]);
+            child + 1
+        } else {
+            tree_payload(out, element, level)?
+        };
+        levels = levels.max(child);
+    }
+    Ok(levels + 1)
+}
+
+fn tree_compound(
+    out: &mut impl Output,
+    compound: &NbtCompound,
+    level: u32,
+) -> Result<u32, WriteError> {
+    check_level(level)?;
+    let mut levels = 0;
+    for (key, value) in &compound.child_tags {
+        let kind = value.get_type_id();
+        if kind == END_ID {
+            return Err(WriteError::EndTag);
+        }
+        out.reserve_bytes(key.len() + 11);
+        out.put_bytes(&[kind]);
+        put_string(out, key)?;
+        levels = levels.max(tree_payload(out, value, level)?);
+    }
+    out.put_bytes(&[END_ID]);
+    Ok(levels + 1)
 }

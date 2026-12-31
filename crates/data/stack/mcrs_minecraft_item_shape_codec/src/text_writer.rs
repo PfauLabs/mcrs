@@ -7,7 +7,7 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::without_nbt_budget;
-use mcrs_minecraft_nbt_serde::{encode_wire_bytes, from_tag, to_nbt_tag};
+use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag, write_network};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
@@ -34,7 +34,7 @@ pub fn write_text<'s, I: TextSerde, L: NameIds + IdNames>(
     scratch: &'s mut Vec<u8>,
 ) -> Result<RawText<'s>> {
     scratch.clear();
-    encode_wire_bytes(text, scratch).map_err(Error::from)?;
+    write_network(text, scratch).map_err(Error::from)?;
     if let Some(listed) = listed_nbt(scratch, names) {
         scratch.clear();
         listed.encode(&mut *scratch)?;

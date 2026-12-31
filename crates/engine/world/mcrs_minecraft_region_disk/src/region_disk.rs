@@ -850,7 +850,7 @@ mod tests {
         }
         root.put_component("Heightmaps", heightmaps);
         let mut bytes = Vec::new();
-        mcrs_minecraft_nbt_serde::to_bytes(&root, &mut bytes).unwrap();
+        mcrs_minecraft_nbt_serde::write_file(&root, &mut bytes).unwrap();
         let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
         mcrs_minecraft_anvil::parse_chunk(&bytes, &mut blocks, &mut biomes, |_| true).unwrap()
     }
@@ -1209,9 +1209,9 @@ mod tests {
         root.put_int("zPos", 0);
         root.put_int("yPos", 0);
         root.put_string("status", "minecraft:full".to_owned());
-        let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
-        root.serialize_content(&mut file).unwrap();
-        let bytes = file.into_inner();
+        let mut file = Vec::new();
+        root.write_file(&mut file, "").unwrap();
+        let bytes = file;
         let region_dir = dir.join("region");
         std::fs::create_dir_all(&region_dir).unwrap();
         let path = region_dir.join("r.0.0.mca");
@@ -1280,9 +1280,9 @@ mod tests {
         let path = dir.join("region/r.0.0.mca");
         let mut root = NbtCompound::new();
         root.put_int("DataVersion", 1);
-        let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
-        root.serialize_content(&mut file).unwrap();
-        let damaged = file.into_inner();
+        let mut file = Vec::new();
+        root.write_file(&mut file, "").unwrap();
+        let damaged = file;
         RegionFile::open(&path)
             .unwrap()
             .write_record(

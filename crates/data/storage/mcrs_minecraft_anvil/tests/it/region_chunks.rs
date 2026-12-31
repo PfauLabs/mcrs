@@ -63,9 +63,10 @@ fn chunk(x: i32, z: i32, rng: &mut Rng) -> Result<Vec<u8>, NbtError> {
     root.put_long("InhabitedTime", 0);
     root.put_long("LastUpdate", 0);
 
-    let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
-    root.serialize_content(&mut file)?;
-    Ok(file.into_inner())
+    let mut file = Vec::new();
+    root.write_file(&mut file, "")
+        .map_err(|error| NbtError::SerdeError(error.to_string()))?;
+    Ok(file)
 }
 
 fn section(y: i8, rng: &mut Rng) -> Option<NbtCompound> {

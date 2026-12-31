@@ -5,12 +5,12 @@ use std::marker::PhantomData;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
-use mcrs_minecraft_nbt::{Budget, Error, NbtBudget, split_wire, with_nbt_budget};
+use mcrs_minecraft_nbt::{Budget, Error, NbtBudget, WriteError, split_wire, with_nbt_budget};
+use mcrs_minecraft_nbt_serde as nbt_serde;
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, WireBytesError, encode_wire_bytes,
-    from_network_seed, from_tag, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array,
-    to_bytes, to_gzip_bytes_vec, to_nbt_tag, write_gzip_compound_tag_to_bytes,
+    ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, from_network_seed, from_tag, nbt_array,
+    nbt_byte_array, nbt_int_array, nbt_long_array, to_gzip_bytes_vec, to_nbt_tag, write_file,
+    write_gzip_compound_tag_to_bytes, write_network,
 };
 use mcrs_minecraft_wire::Decode;
 use serde::de::DeserializeOwned;
@@ -121,18 +121,15 @@ pub(crate) fn tag_of_value(value: &impl Serialize) -> AnyTag {
 
 fn tree_bytes(value: &impl Serialize) -> Option<Vec<u8>> {
     let tag = to_nbt_tag(value).ok()?;
-    if tag == NbtTag::End {
-        return None;
-    }
     let mut bytes = Vec::new();
-    tag.serialize(&mut WriteAdaptor::new(&mut bytes)).ok()?;
+    tag.write(&mut bytes).ok()?;
     Some(bytes)
 }
 
 #[track_caller]
 pub(crate) fn written(value: &impl Serialize) -> Option<Vec<u8>> {
     let mut bytes = vec![0xAA];
-    let direct = match encode_wire_bytes(value, &mut bytes) {
+    let direct = match write_network(value, &mut bytes) {
         Ok(()) => Some(bytes.split_off(1)),
         Err(_) => None,
     };
@@ -143,25 +140,30 @@ pub(crate) fn written(value: &impl Serialize) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn refusal(value: &impl Serialize) -> Option<Fault> {
-    encode_wire_bytes(value, &mut Vec::new())
-        .err()
-        .map(|error| match error {
-            WireBytesError::EndRoot => Fault::AbsentRoot,
-            WireBytesError::EndInList => Fault::EndList,
-            WireBytesError::KeyNotString => Fault::KeyNotString,
-            WireBytesError::Unsupported | WireBytesError::ArrayElement => Fault::Unsupported,
-            WireBytesError::TooLong => Fault::TooLong,
-            _ => Fault::Rejected,
-        })
+    write_network(value, &mut Vec::new()).err().map(write_fault)
+}
+
+fn write_fault(error: nbt_serde::SerializeError) -> Fault {
+    use nbt_serde::SerializeError as Refused;
+    match error {
+        Refused::AbsentRoot => Fault::AbsentRoot,
+        Refused::RootKind => Fault::RootKind,
+        Refused::EndInList => Fault::EndList,
+        Refused::KeyNotString => Fault::KeyNotString,
+        Refused::Unsupported | Refused::ArrayElement => Fault::Unsupported,
+        Refused::Write(WriteError::TooLong { .. }) => Fault::TooLong,
+        Refused::Write(WriteError::TooDeep) => Fault::TooDeep,
+        _ => Fault::Rejected,
+    }
 }
 
 pub(crate) fn encode_into(value: &impl Serialize, output: &mut Vec<u8>) -> bool {
-    encode_wire_bytes(value, output).is_ok()
+    write_network(value, output).is_ok()
 }
 
 pub(crate) fn file_bytes(value: &impl Serialize) -> Result<Vec<u8>, Fault> {
     let mut bytes = Vec::new();
-    to_bytes(value, &mut bytes).map_err(|error| failure(error).fault)?;
+    write_file(value, &mut bytes).map_err(write_fault)?;
     Ok(bytes)
 }
 

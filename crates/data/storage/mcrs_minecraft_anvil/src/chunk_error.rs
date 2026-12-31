@@ -2,6 +2,8 @@
 pub enum ChunkError {
     #[error("{0}")]
     Nbt(#[from] mcrs_minecraft_nbt::Error),
+    #[error("{0}")]
+    NbtWrite(#[from] mcrs_minecraft_nbt_serde::SerializeError),
     #[error("DataVersion {found}, expected {expected}")]
     DataVersion { found: i32, expected: i32 },
     #[error("no DataVersion, expected {expected}")]

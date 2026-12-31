@@ -478,8 +478,8 @@ impl<'t, L: NameIds + IdNames> WireWriter<'t, L> {
         let value = TextTape::split(input).ok_or(self.bad())?;
         let used = held.len().saturating_sub(input.len());
         match listed_tape(held.get(..used).ok_or(self.bad())?, self.names) {
-            Some(text) => mcrs_minecraft_nbt_serde::encode_wire_bytes(&text, output),
-            None => mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output),
+            Some(text) => mcrs_minecraft_nbt_serde::write_network(&text, output),
+            None => mcrs_minecraft_nbt_serde::write_network(&value, output),
         }
         .map_err(|_| self.bad())
     }
@@ -492,7 +492,7 @@ impl<'t, L: NameIds + IdNames> WireWriter<'t, L> {
     ) -> Result<(), ShapeError> {
         let value = self.splitter().split(item, input)?;
         let saved = Saved::of_node(self.table, self.root, self.names, item, value);
-        mcrs_minecraft_nbt_serde::encode_wire_bytes(&saved, output).map_err(|_| self.bad())
+        mcrs_minecraft_nbt_serde::write_network(&saved, output).map_err(|_| self.bad())
     }
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {

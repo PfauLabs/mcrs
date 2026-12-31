@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt_serde::{
-    encode_wire_bytes, from_network, from_network_in_place, from_network_seed,
+    from_network, from_network_in_place, from_network_seed, write_network,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize, Serializer};
@@ -156,7 +156,7 @@ fn mutant(bytes: &[u8], random: &mut impl FnMut(usize) -> usize) -> Vec<u8> {
 #[test]
 fn a_changed_value_reads_as_the_exact_reader_reads_it_and_leaves_no_old_data_in_place() {
     let mut bytes = Vec::new();
-    encode_wire_bytes(&root(), &mut bytes).expect("the value has an NBT form");
+    write_network(&root(), &mut bytes).expect("the value has an NBT form");
     let name = bytes.windows(4).position(|name| name == b"name");
     let mut aliased = bytes.clone();
     aliased[name.expect("the name of the root")] = b'N';

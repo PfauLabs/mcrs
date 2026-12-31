@@ -4,15 +4,14 @@ use std::io::Cursor;
 
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 
 use mcrs_minecraft_item_stack::SavedError;
 
 pub(crate) fn encode(tag: &NbtTag) -> Result<Box<[u8]>, SavedError> {
-    let mut writer = WriteAdaptor::new(Vec::new());
-    tag.serialize(&mut writer)
+    let mut bytes = Vec::new();
+    tag.write(&mut bytes)
         .map_err(|_| SavedError::BadUndecodedBytes)?;
-    Ok(writer.into_inner().into_boxed_slice())
+    Ok(bytes.into_boxed_slice())
 }
 
 pub(crate) fn decode(bytes: &[u8]) -> Result<NbtTag, SavedError> {

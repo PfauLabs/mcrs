@@ -4,7 +4,7 @@ use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::{from_tag, to_bytes};
+use mcrs_minecraft_nbt_serde::{from_tag, write_file};
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, GeneratedKind};
@@ -51,7 +51,7 @@ fn column(key: &'static str, entry: NbtCompound) -> Chunk {
         (key, list(entry)),
     ]);
     let mut bytes = Vec::new();
-    to_bytes(&column, &mut bytes).unwrap();
+    write_file(&column, &mut bytes).unwrap();
     parse_chunk(&bytes, &mut NoBlocks, &mut NoBlocks, |_| true).unwrap()
 }
 

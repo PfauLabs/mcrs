@@ -644,9 +644,9 @@ fn a_saved_item_list_is_kept_as_written() {
     let only_items = |tag: Option<&NbtTag>| {
         let mut compound = NbtCompound::new();
         compound.put("Items", tag.unwrap().clone());
-        let mut network = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10]);
-        compound.serialize_content(&mut network).unwrap();
-        network.into_inner()
+        let mut network = Vec::new();
+        compound.write_network(&mut network).unwrap();
+        network
     };
     assert_eq!(
         only_items(written.get("Items")),

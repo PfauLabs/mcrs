@@ -45,7 +45,6 @@ use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::with_nbt_budget;
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
@@ -595,13 +594,13 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         );
     }
 
-    let mut entity_data = WriteAdaptor::new(Vec::new());
+    let mut entity_data = Vec::new();
     NbtTag::Compound(saved("{x:1}"))
-        .serialize(&mut entity_data)
+        .write(&mut entity_data)
         .expect("the compound has a network form");
     let saved_only = stack(STONE, 1).with_entry(PatchEntry::Unknown(UndecodedValue {
         name: ResourceLocationBuf::read("minecraft:entity_data").expect("an identifier"),
-        bytes: entity_data.into_inner().into_boxed_slice(),
+        bytes: entity_data.into_boxed_slice(),
     }));
     let writes: [(ItemTemplate, WireError); 2] = [
         (stack(999, 1), WireError::UnnamedId(NameTable::Item)),

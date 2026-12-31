@@ -22,7 +22,6 @@ use mcrs_minecraft_item_stack_saved::write_saved_with_slot;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_profile::ProfileIdentity;
 use mcrs_minecraft_profile::Property;
@@ -85,10 +84,9 @@ fn tag_of(bytes: &[u8]) -> NbtTag {
 }
 
 fn bytes_of(tag: &NbtTag) -> Vec<u8> {
-    let mut writer = WriteAdaptor::new(Vec::new());
-    tag.serialize(&mut writer)
-        .expect("a tag writes to a vector");
-    writer.into_inner()
+    let mut bytes = Vec::new();
+    tag.write(&mut bytes).expect("a tag writes to a vector");
+    bytes
 }
 
 #[test]

@@ -6,7 +6,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
-use mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::PlayerDat;
 use serde::Serialize;
 use serde::de::DeserializeOwned;

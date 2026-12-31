@@ -96,9 +96,9 @@ fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk
             .map(NbtTag::Compound)
             .collect::<Vec<_>>(),
     );
-    let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
-    root.serialize_content(&mut file).unwrap();
-    let bytes = file.into_inner();
+    let mut file = Vec::new();
+    root.write_file(&mut file, "").unwrap();
+    let bytes = file;
     parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true).expect("the saved column parses")
 }
 

@@ -9,6 +9,7 @@ mod mapping_write;
 mod network_read;
 mod numbers;
 mod parity;
+mod random_trees;
 mod result_types;
 mod support;
 mod write_alloc;

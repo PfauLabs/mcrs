@@ -100,9 +100,9 @@ pub(crate) fn compress(version: u8, nbt: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn nbt_bytes(compound: &NbtCompound) -> Vec<u8> {
-    let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
-    compound.serialize_content(&mut file).unwrap();
-    file.into_inner()
+    let mut file = Vec::new();
+    compound.write_file(&mut file, "").unwrap();
+    file
 }
 
 pub(crate) fn block(name: &str) -> NbtCompound {

@@ -107,3 +107,48 @@ impl core::fmt::Display for MalformedString {
 }
 
 impl core::error::Error for MalformedString {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WriteError {
+    TooLong { len: u32, max: u32 },
+    TooDeep,
+    TooLarge,
+    KeyAndValue,
+    EndTag,
+    Length,
+}
+
+impl core::fmt::Display for WriteError {
+    #[cold]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::TooLong { len, max } => write!(f, "an NBT string of {len} bytes exceeds {max}"),
+            Self::TooDeep => f.write_str("the NBT is nested too deeply"),
+            Self::TooLarge => f.write_str("the NBT is too large"),
+            Self::KeyAndValue => f.write_str("an NBT key and its value are out of order"),
+            Self::EndTag => f.write_str("TAG_End is no value inside an NBT tag"),
+            Self::Length => f.write_str("an NBT array is longer than it declares"),
+        }
+    }
+}
+
+impl core::error::Error for WriteError {}
+
+impl From<WriteError> for mcrs_minecraft_wire::Error {
+    #[cold]
+    fn from(error: WriteError) -> Self {
+        use mcrs_minecraft_wire::ErrorKind;
+        match error {
+            WriteError::TooDeep => ErrorKind::TooDeep { max: MAX_DEPTH }.into(),
+            WriteError::TooLong { len, max } => ErrorKind::TooLong {
+                len: len as usize,
+                max: max as usize,
+            }
+            .into(),
+            WriteError::TooLarge => Self::invalid("the NBT is too large"),
+            WriteError::KeyAndValue => Self::invalid("an NBT key and its value are out of order"),
+            WriteError::EndTag => Self::invalid("TAG_End is no value inside an NBT tag"),
+            WriteError::Length => Self::invalid("an NBT array is longer than it declares"),
+        }
+    }
+}

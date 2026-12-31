@@ -8,7 +8,7 @@ use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::{from_file_seed, to_bytes, to_nbt_compound};
+use mcrs_minecraft_nbt_serde::{from_file_seed, to_nbt_compound, write_file};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
@@ -117,7 +117,7 @@ fn piece(element: u32, projection: Projection) -> Piece {
 
 fn round_trip(context: &PieceContext<'_>, piece: &Piece) -> Piece {
     let mut bytes = Vec::new();
-    to_bytes(&context.nbt(piece), &mut bytes).unwrap();
+    write_file(&context.nbt(piece), &mut bytes).unwrap();
     from_file_seed(PieceSeed(*context), &bytes, &mut Budget::unlimited()).unwrap()
 }
 
@@ -636,7 +636,7 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
     tag.child_tags
         .retain(|(name, _)| name != "mcrs:rooms" && name != "mcrs:children");
     let mut bytes = Vec::new();
-    to_bytes(
+    write_file(
         &mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(tag),
         &mut bytes,
     )
@@ -686,7 +686,7 @@ fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
         structure: StructureId(0),
     };
     let mut bytes = Vec::new();
-    to_bytes(&mesa.nbt(&room), &mut bytes).unwrap();
+    write_file(&mesa.nbt(&room), &mut bytes).unwrap();
     assert!(
         from_file_seed(PieceSeed(normal), &bytes, &mut Budget::unlimited()).is_err(),
         "a mesa piece does not load into a normal mineshaft"

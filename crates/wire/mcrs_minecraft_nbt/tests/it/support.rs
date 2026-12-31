@@ -4,10 +4,9 @@ use std::io::Cursor;
 
 use mcrs_minecraft_nbt::nbt_read_helper::{NbtReadHelper, get_nbt_string};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_nbt::{
-    Budget, COMPOUND_ID, EncodedTag, Error, ReadError, positive_zero_in_place, split_wire,
-    split_wire_below, split_wire_payload,
+    Budget, COMPOUND_ID, EncodedTag, Error, ReadError, WriteError, positive_zero_in_place,
+    split_wire, split_wire_below, split_wire_payload,
 };
 use mcrs_minecraft_wire::Decode;
 
@@ -53,6 +52,15 @@ fn fault(error: Error) -> Fault {
         Error::TooDeep => Fault::TooDeep,
         Error::LargeLength(_) => Fault::TooLong,
         _ => Fault::Other,
+    }
+}
+
+fn write_fault(error: WriteError) -> Fault {
+    match error {
+        WriteError::TooDeep => Fault::TooDeep,
+        WriteError::TooLong { .. } | WriteError::TooLarge => Fault::TooLong,
+        WriteError::EndTag => Fault::EndList,
+        WriteError::KeyAndValue | WriteError::Length => Fault::Other,
     }
 }
 
@@ -156,19 +164,16 @@ pub(crate) fn read_file(input: &[u8]) -> Result<(Tag, usize), Fault> {
 
 pub(crate) fn write_network(tag: &Tag) -> Result<Vec<u8>, Fault> {
     let mut bytes = Vec::new();
-    to_crate(tag)
-        .serialize(&mut WriteAdaptor::new(&mut bytes))
-        .map_err(fault)?;
+    to_crate(tag).write(&mut bytes).map_err(write_fault)?;
     Ok(bytes)
 }
 
 pub(crate) fn write_file(name: &str, root: &Tag) -> Result<Vec<u8>, Fault> {
-    let mut file = WriteAdaptor::new(vec![COMPOUND_ID]);
-    file.write_string(name).map_err(fault)?;
+    let mut bytes = Vec::new();
     to_compound(root)
-        .serialize_content(&mut file)
-        .map_err(fault)?;
-    Ok(file.into_inner())
+        .write_file(&mut bytes, name)
+        .map_err(write_fault)?;
+    Ok(bytes)
 }
 
 pub(crate) fn forward(input: &[u8]) -> Option<(&[u8], usize)> {

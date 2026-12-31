@@ -7,8 +7,8 @@ use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterio
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, encode_wire_bytes, from_file, from_file_in_place, from_network,
-    from_network_in_place, nbt_array, nbt_byte_array, nbt_long_array, to_nbt_tag,
+    ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
+    nbt_array, nbt_byte_array, nbt_long_array, to_nbt_tag, write_network,
 };
 use mcrs_minecraft_wire::{Decode, Encode};
 use serde::de::{DeserializeOwned, IgnoredAny};
@@ -441,7 +441,7 @@ fn nest() -> Nest {
 
 fn written(value: &impl Serialize) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
-    encode_wire_bytes(value, &mut bytes).ok()?;
+    write_network(value, &mut bytes).ok()?;
     Some(bytes)
 }
 
@@ -617,7 +617,7 @@ where
     group.bench_function("serde_write", |b| {
         b.iter(|| {
             output.clear();
-            let written = encode_wire_bytes(black_box(value), &mut output).is_ok();
+            let written = write_network(black_box(value), &mut output).is_ok();
             (written, output.len())
         });
     });

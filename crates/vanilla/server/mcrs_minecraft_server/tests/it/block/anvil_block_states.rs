@@ -103,9 +103,9 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, 
     root.put_long("InhabitedTime", 0);
     root.put_long("LastUpdate", 0);
     root.put_list("sections", sections);
-    let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
-    root.serialize_content(&mut file).unwrap();
-    let bytes = file.into_inner();
+    let mut file = Vec::new();
+    root.write_file(&mut file, "").unwrap();
+    let bytes = file;
     parse_chunk(
         &bytes,
         &mut CorpusBlockStates(block_definitions()),

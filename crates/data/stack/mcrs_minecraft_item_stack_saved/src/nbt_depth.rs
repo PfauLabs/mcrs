@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::deepest;
-use mcrs_minecraft_nbt_serde::depth_of;
+use mcrs_minecraft_nbt::{MAX_DEPTH, WriteError};
+use mcrs_minecraft_nbt_serde::{SerializeError, levels_of};
 
 use crate::nbt_bytes::decode;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
@@ -31,6 +31,7 @@ pub(crate) fn check_saved_depth<L: NameIds + IdNames>(
     names: &L,
 ) -> Result<(), SavedError> {
     let held = nbt_depth(patch)?;
+    let mut scratch = Vec::new();
     let deepest = patch
         .iter()
         .filter_map(|entry| match entry {
@@ -39,7 +40,11 @@ pub(crate) fn check_saved_depth<L: NameIds + IdNames>(
             }
             _ => None,
         })
-        .map(|saved| depth_of(&saved, MAX_DEPTH).unwrap_or(0).saturating_add(2))
+        .map(|saved| match levels_of(&saved, &mut scratch) {
+            Ok(levels) => levels.saturating_add(2),
+            Err(SerializeError::Write(WriteError::TooDeep)) => u32::MAX,
+            Err(_) => 2,
+        })
         .fold(held, u32::max);
     if deepest > MAX_DEPTH {
         return Err(SavedError::TooDeep);

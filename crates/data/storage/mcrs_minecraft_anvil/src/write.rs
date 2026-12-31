@@ -200,7 +200,7 @@ pub fn write_chunk(
         },
     };
     let mut out = Vec::new();
-    mcrs_minecraft_nbt_serde::to_bytes(&raw, &mut out)?;
+    mcrs_minecraft_nbt_serde::write_file(&raw, &mut out)?;
     Ok(out)
 }
 

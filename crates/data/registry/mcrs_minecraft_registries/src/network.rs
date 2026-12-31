@@ -1,4 +1,3 @@
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::Registries;
@@ -97,9 +96,8 @@ fn registry_data(
     let mut entries = Vec::with_capacity(table.names.len());
     for (number, name) in table.names.numbered() {
         let mut data = Vec::new();
-        let encoded = (codec.encode(values, usize::from(number), registries)).and_then(|tag| {
-            (tag.serialize(&mut WriteAdaptor::new(&mut data))).map_err(|e| e.to_string())
-        });
+        let encoded = (codec.encode(values, usize::from(number), registries))
+            .and_then(|tag| tag.write(&mut data).map_err(|e| e.to_string()));
         if let Err(message) = encoded {
             let message = format!("cannot be sent to a client: {message}");
             errors.push(Diagnostic::entry(&table.key, name, message));

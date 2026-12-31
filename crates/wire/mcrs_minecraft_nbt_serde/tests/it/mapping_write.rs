@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::WriteError;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -85,14 +86,13 @@ fn a_value_without_a_tag_is_an_error() {
     assert_eq!(refusal(&Kind::Newtype(1)), Some(Fault::Unsupported));
     assert_eq!(refusal(&Kind::Tuple(1, 2)), Some(Fault::Unsupported));
     assert_eq!(refusal(&Kind::Struct { x: 1 }), Some(Fault::Unsupported));
-    assert_eq!(refusal(&None::<i32>), Some(Fault::AbsentRoot));
-    assert_eq!(refusal(&()), Some(Fault::AbsentRoot));
-    assert_eq!(refusal(&Unit), Some(Fault::AbsentRoot));
+    assert_writes(None::<i32>, "00");
+    assert_writes((), "00");
+    assert_writes(Unit, "00");
     assert!(refusal(&vec![Some(1), None]).is_some());
     assert!(refusal(&[()]).is_some());
     assert_eq!(written(&1i128), None);
     assert_eq!(written(&Kind::Newtype(1)), None);
-    assert_eq!(written(&None::<i32>), None);
     assert_eq!(written(&vec![Some(1), None]), None);
 }
 
@@ -256,5 +256,152 @@ fn a_string_over_65535_bytes_is_an_error() {
             assert_eq!(refusal(&key), Some(Fault::TooLong), "{name} as a key");
             assert_eq!(written(&key), None, "{name} as a key");
         }
+    }
+}
+
+struct Hinted<T, const HINT: usize>(Vec<T>);
+
+struct Hint<I>(I, usize);
+
+impl<I: Iterator> Iterator for Hint<I> {
+    type Item = I::Item;
+
+    fn next(&mut self) -> Option<I::Item> {
+        self.0.next()
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.1, Some(self.1))
+    }
+}
+
+impl<T: Serialize, const HINT: usize> Serialize for Hinted<T, HINT> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(Hint(self.0.iter(), HINT))
+    }
+}
+
+struct Longs<const HINT: usize>(Vec<i64>);
+
+impl<const HINT: usize> Serialize for Longs<HINT> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        mcrs_minecraft_nbt_serde::nbt_long_array(Hinted::<_, HINT>(self.0.clone()), serializer)
+    }
+}
+
+struct Alternating(std::cell::Cell<u8>);
+
+impl Serialize for Alternating {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.set(self.0.get() + 1);
+        if self.0.get() % 2 == 1 {
+            serializer.serialize_i32(1)
+        } else {
+            serializer.serialize_str("a")
+        }
+    }
+}
+
+#[test]
+fn a_length_that_an_iterator_reports_wrong_gives_the_right_bytes_or_an_error() {
+    assert_writes(Hinted::<_, 1>(vec![1i8, 2, 3]), "09 01 00000003 010203");
+    assert_writes(Hinted::<_, 9>(vec![1i8, 2]), "09 01 00000002 0102");
+    let array = "0c 00000002 0000000000000001 0000000000000002";
+    assert_writes(Longs::<2>(vec![1, 2]), array);
+    assert_writes(Longs::<9>(vec![1, 2]), array);
+    let mut bytes = vec![7];
+    assert_eq!(
+        mcrs_minecraft_nbt_serde::write_network(&Longs::<1>(vec![1, 2]), &mut bytes),
+        Err(WriteError::Length.into())
+    );
+    assert_eq!(bytes, [7]);
+}
+
+#[test]
+fn a_value_is_asked_for_its_content_one_time() {
+    let value = Alternating(std::cell::Cell::default());
+    let entry = Field { a: &value };
+    let mut bytes = Vec::new();
+    for (expected, calls) in [
+        ("0a 03 0001 61 00000001 00", 1),
+        ("0a 08 0001 61 0001 61 00", 2),
+    ] {
+        bytes.clear();
+        mcrs_minecraft_nbt_serde::write_network(&entry, &mut bytes).unwrap();
+        assert_eq!((&bytes, value.0.get()), (&hex(expected), calls));
+    }
+    bytes.clear();
+    mcrs_minecraft_nbt_serde::write_network(&[&value, &value], &mut bytes).unwrap();
+    assert_eq!(
+        bytes,
+        hex("09 0a 00000002 03 0000 00000001 00 08 0000 0001 61 00")
+    );
+}
+
+#[test]
+fn a_changed_list_keeps_each_element_at_each_size() {
+    for before in [1, 2, 16, 17, 200] {
+        for text in ["", "a", "a text of more than one block of the writer"] {
+            let first = vec![text; before];
+            let nested = ((&first[..], 1, Field { a: "b" }), &first[..], 2.5f64);
+            let bytes = written(&Mixed(&first, &nested)).unwrap();
+            assert_eq!(
+                bytes[..6],
+                hex("09 0a")[..]
+                    .iter()
+                    .copied()
+                    .chain((before as u32 + 1).to_be_bytes())
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+struct Mixed<'a, T>(&'a [&'a str], &'a T);
+
+impl<T: Serialize> Serialize for Mixed<'_, T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut list = serializer.serialize_seq(None)?;
+        for text in self.0 {
+            list.serialize_element(text)?;
+        }
+        list.serialize_element(self.1)?;
+        list.end()
+    }
+}
+
+#[test]
+fn a_text_of_each_length_keeps_its_characters() {
+    for length in 0..70 {
+        for odd in ["", "\0", "\u{e9}", "\u{ffff}", "\u{1f600}", "\u{10ffff}"] {
+            for at in [0, length / 2, length] {
+                let text = format!("{}{odd}{}", "a".repeat(at), "b".repeat(length - at));
+                let read: String = mcrs_minecraft_nbt_serde::from_network(
+                    &mut &*written(&text).unwrap(),
+                    &mut mcrs_minecraft_nbt::Budget::unlimited(),
+                )
+                .unwrap();
+                assert_eq!(read, text);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_write_continues_in_a_buffer_of_each_capacity() {
+    let value = Field {
+        a: (
+            vec!["text"; 90],
+            LongArray(vec![7; 300]),
+            ByteArray(vec![7; 9000]),
+            "c".repeat(5000),
+        ),
+    };
+    let expected = written(&value).unwrap();
+    for capacity in [0, 1, 64, 700, 5000, expected.len(), 2 * expected.len()] {
+        let mut bytes = Vec::with_capacity(capacity);
+        mcrs_minecraft_nbt_serde::write_network(&value, &mut bytes).unwrap();
+        assert_eq!(bytes, expected, "{capacity}");
     }
 }

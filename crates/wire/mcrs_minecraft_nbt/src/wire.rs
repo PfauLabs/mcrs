@@ -1,24 +1,9 @@
-use std::io::{self, Cursor, Seek, SeekFrom, Write};
+use std::io::{Cursor, Seek, SeekFrom, Write};
 
-use mcrs_minecraft_wire::{Error, ErrorKind, Result, Sink};
+use mcrs_minecraft_wire::{Error, ErrorKind, Result};
 
 use crate::nbt_read_helper::NbtReadHelper;
 use crate::nbt_tag::{NbtTag, Step, skip_run};
-
-pub(crate) struct SinkWriter<'a, S>(pub(crate) &'a mut S);
-
-impl<S: Sink> Write for SinkWriter<'_, S> {
-    #[inline]
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.put(bytes);
-        Ok(bytes.len())
-    }
-
-    #[inline]
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
 
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
     split_wire_below(r, 0)
