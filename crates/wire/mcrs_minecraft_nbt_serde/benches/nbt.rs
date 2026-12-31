@@ -5,7 +5,7 @@ use std::time::Duration;
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_nbt::{Budget, Content, Index, NetworkTag, TagRef, TagView};
+use mcrs_minecraft_nbt::{Budget, COMPONENT_QUOTA, Content, Index, NetworkTag, TagRef, TagView};
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
     nbt_array, nbt_byte_array, nbt_long_array, overwrite_file, overwrite_network, to_nbt_tag,
@@ -710,6 +710,39 @@ fn bench_field<K: DeserializeOwned>(
     });
 }
 
+const KEYS_AT_QUOTA: usize = 24_671;
+
+fn bytes_by_key(keys: impl Iterator<Item = usize>) -> Vec<u8> {
+    let mut bytes = vec![10];
+    for key in keys {
+        bytes.extend([1, 0, 6]);
+        bytes.extend(format!("k{key:05}").as_bytes());
+        bytes.push(1);
+    }
+    bytes.push(0);
+    bytes
+}
+
+fn charge_fits(mut bytes: &[u8], quota: u64) -> Option<bool> {
+    let tag = NetworkTag::read(&mut bytes, &mut Budget::unlimited()).ok()?;
+    tag.tag().component_charge_fits(quota).ok()
+}
+
+fn bench_component(c: &mut Criterion) {
+    let bytes = bytes_by_key((0..KEYS_AT_QUOTA).chain([0]));
+    assert!(charge_fits(&bytes, COMPONENT_QUOTA) == Some(true));
+    assert!(charge_fits(&bytes, COMPONENT_QUOTA - 21) == Some(false));
+    let mut group = c.benchmark_group("component");
+    group.bench_function("check", |b| b.iter(|| check(black_box(&bytes))));
+    group.bench_function("charge_below_quota", |b| {
+        b.iter(|| charge_fits(black_box(&bytes), 2 * COMPONENT_QUOTA));
+    });
+    group.bench_function("charge_with_repeated_key", |b| {
+        b.iter(|| charge_fits(black_box(&bytes), COMPONENT_QUOTA));
+    });
+    group.finish();
+}
+
 fn inputs(c: &mut Criterion) {
     let terrain = chunk(12, 256, 24, 24);
     let mut group = c.benchmark_group("terrain");
@@ -779,6 +812,6 @@ criterion_group! {
         .sample_size(20)
         .warm_up_time(Duration::from_secs(1))
         .measurement_time(Duration::from_secs(3));
-    targets = inputs
+    targets = inputs, bench_component
 }
 criterion_main!(benches);

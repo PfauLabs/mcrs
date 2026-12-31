@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
 use crate::budget::Budget;
-use crate::check::{Found, pass};
-use crate::error::{MAX_DEPTH, ReadError, WriteError};
+use crate::check::{Found, component_charge_fits, pass};
+use crate::error::{MAX_DEPTH, MalformedString, ReadError, WriteError};
 use crate::kind::{END_ID, Kind};
 use crate::payload::{Encoded, RARE, root_kind, take_string};
 use crate::string::{StrRef, is_rare};
@@ -221,6 +221,10 @@ impl<'a> EncodedTag<'a> {
 
     pub fn charge(self, budget: &mut Budget) -> Result<(), ReadError> {
         self.walk(budget, |_| {})
+    }
+
+    pub fn component_charge_fits(self, quota: u64) -> Result<bool, MalformedString> {
+        component_charge_fits(self.payload, self.kind, quota)
     }
 
     pub fn visit_strings(self, visit: impl FnMut(StringPlace, StrRef<'a>)) {

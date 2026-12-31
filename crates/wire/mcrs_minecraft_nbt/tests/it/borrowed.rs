@@ -3,8 +3,8 @@ use std::borrow::Cow;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::unite_repeated_keys;
 use mcrs_minecraft_nbt::{
-    Budget, Content, EncodedTag, Index, Kind, MalformedString, NetworkTag, ReadError, StringPlace,
-    TagView,
+    Budget, COMPONENT_QUOTA, Content, EncodedTag, Index, Kind, MalformedString, NetworkTag,
+    ReadError, StringPlace, TagView,
 };
 use mcrs_test_alloc::allocations;
 
@@ -74,11 +74,7 @@ fn each_network_case_of_the_fixture_reads_the_same_through_a_tag_and_a_view() {
         if LATER.contains(&name) {
             continue;
         }
-        let mut input = unhex(&case.input);
-        if let Some(zeros) = case.zeros {
-            input.resize(input.len() + zeros, 0);
-            input.extend(unhex(case.suffix.as_deref().unwrap_or_default()));
-        }
+        let input = case.bytes();
         let tree = read(&input).ok().and_then(|(tag, rest)| {
             let tree = match tag {
                 Some(tag) => Some(from_crate(
@@ -468,5 +464,54 @@ fn a_byte_above_ascii_at_any_position_of_a_string_is_not_borrowed_as_text() {
             let text = tag.unwrap().tag().as_str().unwrap().to_str();
             assert!(text.is_err(), "{length} {at}");
         }
+    }
+}
+
+#[test]
+fn each_network_case_of_the_fixture_has_the_charge_of_the_game() {
+    let fixture: Binary = fixture("nbt-binary.json");
+    for case in &fixture.network {
+        let name = case.name.as_str();
+        let input = case.bytes();
+        let Ok((Some(tag), _)) = read(&input) else {
+            continue;
+        };
+        let fits = |quota: usize| tag.tag().component_charge_fits(quota as u64);
+        let before = allocations();
+        let within = fits(COMPONENT_QUOTA as usize);
+        assert_eq!(allocations(), before, "{name}");
+        match case.charge {
+            Some(charge) => {
+                assert_eq!(within, Ok(true), "{name}");
+                assert_eq!(fits(charge), Ok(true), "{name}");
+                assert_eq!(fits(charge - 1), Ok(false), "{name}");
+            }
+            None if case.zeros.is_some() => assert_eq!(within, Ok(false), "{name}"),
+            None => assert_eq!(within, Err(MalformedString), "{name}"),
+        }
+    }
+}
+
+#[test]
+fn a_repeated_key_near_the_quota_counts_one_time_whatever_its_form() {
+    let entry = |key: &[u8]| [&[1, 0, key.len() as u8][..], key, &[1]].concat();
+    let cases: [(&str, [&[u8]; 3], usize, bool); 5] = [
+        ("three keys", [b"b", b"c", b"d"], 2_096_789, true),
+        ("three keys above", [b"b", b"c", b"d"], 2_096_790, false),
+        ("one repeated key", [b"b", b"c", b"b"], 2_096_825, true),
+        ("one repeated above", [b"b", b"c", b"b"], 2_096_826, false),
+        ("two forms", [b"a", b"c", &[0xC1, 0xA1]], 2_096_825, true),
+    ];
+    for (name, keys, zeros, expected) in cases {
+        let mut input = vec![10, 7, 0, 1, b'z'];
+        input.extend((zeros as i32).to_be_bytes());
+        input.resize(input.len() + zeros, 0);
+        for key in keys {
+            input.extend(entry(key));
+        }
+        input.push(0);
+        let (tag, _) = read(&input).unwrap();
+        let fits = tag.unwrap().tag().component_charge_fits(COMPONENT_QUOTA);
+        assert_eq!(fits, Ok(expected), "{name}");
     }
 }

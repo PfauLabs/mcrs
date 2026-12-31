@@ -21,7 +21,7 @@ mod writer;
 
 pub use big_endian::{BigEndian, IntArray, LongArray};
 pub use budget::Budget;
-pub use check::Index;
+pub use check::{COMPONENT_QUOTA, Index};
 pub use encoded_tag::{EncodedTag, NetworkTag, StringPlace};
 pub use error::{Error, MAX_DEPTH, MalformedString, ReadError, WriteError};
 pub use kind::{

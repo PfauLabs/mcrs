@@ -1,16 +1,16 @@
 use alloc::vec::Vec;
 
 use crate::budget::Budget;
-use crate::error::{MAX_DEPTH, ReadError};
+use crate::error::{MAX_DEPTH, MalformedString, ReadError};
 use crate::kind::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID, Kind,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
 use crate::payload::{
-    Encoded, RARE, SPARED, Slot, bare, fixed_size, index_compound, index_list, index_small, slot,
-    slot_inner, slot_length, step, take_array, take_string,
+    Encoded, RARE, SPARED, Slot, bare, fixed, fixed_size, index_compound, index_list, index_small,
+    list_head, slot, slot_inner, slot_length, step, take_array, take_string,
 };
-use crate::string::{StrRef, glance, is_rare};
+use crate::string::{StrRef, code_units, glance, is_rare, text_order};
 
 const INDEX_KEPT_BYTES: usize = 64 * 1024;
 
@@ -721,4 +721,151 @@ fn repeats(payload: &[u8], slots: &[Slot]) -> bool {
         }
     }
     false
+}
+
+pub const COMPONENT_QUOTA: u64 = 2_097_152;
+
+const NUMBER_CHARGE: u64 = 8;
+const ARRAY_CHARGE: u64 = 24;
+const STRING_CHARGE: u64 = 36;
+const LIST_CHARGE: u64 = 36;
+const ELEMENT_CHARGE: u64 = 4;
+const COMPOUND_CHARGE: u64 = 48;
+const KEY_CHARGE: u64 = 28;
+const NEW_KEY_CHARGE: u64 = 36;
+const UNIT_CHARGE: u64 = 2;
+
+pub(crate) fn component_charge_fits(
+    payload: &[u8],
+    kind: Kind,
+    quota: u64,
+) -> Result<bool, MalformedString> {
+    let (sum, smallest) = component_charge::<false>(payload, kind)?;
+    if sum <= quota {
+        return Ok(true);
+    }
+    if smallest > quota {
+        return Ok(false);
+    }
+    let (_, charge) = component_charge::<true>(payload, kind)?;
+    Ok(charge <= quota)
+}
+
+fn component_charge<const EXACT: bool>(
+    payload: &[u8],
+    kind: Kind,
+) -> Result<(u64, u64), MalformedString> {
+    let mut charge = ComponentCharge::<EXACT> {
+        rest: payload,
+        sum: 0,
+        repeats: 0,
+        keys: Vec::new(),
+    };
+    charge.value(kind.id())?;
+    let repeated = charge.repeats.saturating_mul(NEW_KEY_CHARGE);
+    Ok((charge.sum, charge.sum.saturating_sub(repeated)))
+}
+
+struct ComponentCharge<'a, const EXACT: bool> {
+    rest: &'a [u8],
+    sum: u64,
+    repeats: u64,
+    keys: Vec<&'a [u8]>,
+}
+
+impl<'a, const EXACT: bool> ComponentCharge<'a, EXACT> {
+    #[inline]
+    fn add(&mut self, charge: u64) {
+        self.sum = self.sum.saturating_add(charge);
+    }
+
+    #[inline]
+    fn elements(&mut self, base: u64, count: i32, size: u64) -> Result<(), MalformedString> {
+        let count = u64::try_from(count).map_err(|_| MalformedString)?;
+        self.add(base.saturating_add(count.saturating_mul(size)));
+        Ok(())
+    }
+
+    #[inline]
+    fn text(&mut self, base: u64) -> Result<&'a [u8], MalformedString> {
+        let text = take_string(&mut self.rest).ok_or(MalformedString)?;
+        self.add(base.saturating_add(UNIT_CHARGE * code_units(text)?));
+        Ok(text)
+    }
+
+    fn array(&mut self, size: usize) -> Result<(), MalformedString> {
+        let count = i32::from_be_bytes(take_array(&mut self.rest).ok_or(MalformedString)?);
+        self.elements(ARRAY_CHARGE, count, size as u64)?;
+        skip(&mut self.rest, count, size)
+    }
+
+    fn value(&mut self, id: u8) -> Result<(), MalformedString> {
+        match id {
+            STRING_ID => return self.text(STRING_CHARGE).map(drop),
+            BYTE_ARRAY_ID => return self.array(1),
+            INT_ARRAY_ID => return self.array(4),
+            LONG_ARRAY_ID => return self.array(8),
+            LIST_ID => return self.list(),
+            COMPOUND_ID => return self.compound(),
+            _ => {}
+        }
+        let size = fixed(id);
+        self.add(NUMBER_CHARGE + size as u64);
+        skip(&mut self.rest, 1, size)
+    }
+
+    fn compound(&mut self) -> Result<(), MalformedString> {
+        self.add(COMPOUND_CHARGE);
+        let start = self.keys.len();
+        let mut entries: u64 = 0;
+        loop {
+            let [id] = take_array(&mut self.rest).ok_or(MalformedString)?;
+            if id == END_ID {
+                break;
+            }
+            let key = self.text(KEY_CHARGE + NEW_KEY_CHARGE)?;
+            if EXACT {
+                self.keys.push(key);
+            }
+            self.value(id)?;
+            entries = entries.saturating_add(1);
+        }
+        let repeats = if EXACT {
+            let keys = self.keys.get_mut(start..).unwrap_or_default();
+            keys.sort_unstable_by(|left, right| text_order(left, right));
+            let repeated =
+                |pair: &&[&[u8]]| matches!(pair, [left, right] if text_order(left, right).is_eq());
+            let repeats = keys.windows(2).filter(repeated).count() as u64;
+            self.keys.truncate(start);
+            repeats
+        } else {
+            entries.saturating_sub(1)
+        };
+        self.repeats = self.repeats.saturating_add(repeats);
+        Ok(())
+    }
+
+    fn list(&mut self) -> Result<(), MalformedString> {
+        let (element, count) = list_head(&mut self.rest).ok_or(MalformedString)?;
+        self.elements(LIST_CHARGE, count, ELEMENT_CHARGE)?;
+        let size = fixed(element);
+        if size != 0 {
+            self.elements(0, count, NUMBER_CHARGE + size as u64)?;
+            return skip(&mut self.rest, count, size);
+        }
+        for _ in 0..count {
+            self.value(element)?;
+        }
+        Ok(())
+    }
+}
+
+#[inline]
+fn skip(rest: &mut &[u8], count: i32, size: usize) -> Result<(), MalformedString> {
+    usize::try_from(count)
+        .ok()
+        .and_then(|count| count.checked_mul(size))
+        .and_then(|length| rest.split_off(..length))
+        .map(drop)
+        .ok_or(MalformedString)
 }

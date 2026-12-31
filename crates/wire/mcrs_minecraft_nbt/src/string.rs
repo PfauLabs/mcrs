@@ -198,6 +198,36 @@ fn decodes_to(mut bytes: &[u8], other: &str) -> bool {
 }
 
 #[inline]
+pub(crate) fn code_units(mut bytes: &[u8]) -> Result<u64, MalformedString> {
+    if ascii(bytes) {
+        return Ok(bytes.len() as u64);
+    }
+    let mut units = 0;
+    while !bytes.is_empty() {
+        code_unit(&mut bytes)?;
+        units += 1;
+    }
+    Ok(units)
+}
+
+pub(crate) fn text_order(mut left: &[u8], mut right: &[u8]) -> Ordering {
+    let differing = left.iter().zip(right).find(|(left, right)| left != right);
+    match differing {
+        None => return left.len().cmp(&right.len()),
+        Some((left, right)) if left.is_ascii() && right.is_ascii() => return left.cmp(right),
+        Some(_) => {}
+    }
+    while !left.is_empty() && !right.is_empty() {
+        match (character(&mut left), character(&mut right)) {
+            (Ok(left), Ok(right)) if left == right => {}
+            (Ok(left), Ok(right)) => return left.cmp(&right),
+            _ => break,
+        }
+    }
+    left.len().cmp(&right.len())
+}
+
+#[inline]
 fn character(rest: &mut &[u8]) -> Result<char, MalformedString> {
     let point = match *rest {
         &[

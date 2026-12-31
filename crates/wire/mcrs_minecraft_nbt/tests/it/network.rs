@@ -29,6 +29,7 @@ pub(crate) struct Binary {
 pub(crate) struct Network {
     pub(crate) name: String,
     pub(crate) input: String,
+    pub(crate) charge: Option<usize>,
     pub(crate) zeros: Option<usize>,
     pub(crate) suffix: Option<String>,
     pub(crate) result: String,
@@ -59,6 +60,7 @@ impl From<BTreeMap<String, Column>> for Network {
         Network {
             name: name.unwrap_or_default(),
             input: input.unwrap_or_default(),
+            charge: number("charge"),
             zeros: number("zeros"),
             suffix,
             result: result.unwrap_or_default(),
@@ -66,6 +68,17 @@ impl From<BTreeMap<String, Column>> for Network {
             units,
             written,
         }
+    }
+}
+
+impl Network {
+    pub(crate) fn bytes(&self) -> Vec<u8> {
+        let mut input = unhex(&self.input);
+        if let Some(zeros) = self.zeros {
+            input.resize(input.len() + zeros, 0);
+            input.extend(unhex(self.suffix.as_deref().unwrap_or_default()));
+        }
+        input
     }
 }
 
@@ -108,11 +121,7 @@ fn each_network_case_of_the_fixture_reads_and_writes_as_the_game_does() {
         if PENDING.contains(&name) {
             continue;
         }
-        let mut input = unhex(&case.input);
-        if let Some(zeros) = case.zeros {
-            input.resize(input.len() + zeros, 0);
-            input.extend(unhex(case.suffix.as_deref().unwrap_or_default()));
-        }
+        let input = case.bytes();
         let read = read_network(&input);
         let result = case.result.as_str();
         if result == "refused" {
