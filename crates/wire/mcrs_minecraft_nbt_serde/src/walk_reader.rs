@@ -1,13 +1,12 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_nbt::{
-    BYTE_ARRAY_ID, BYTE_ID, Budget, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, ReadError, SHORT_ID, STRING_ID, StrRef,
+    BYTE_ARRAY_ID, BYTE_ID, Budget, DOUBLE_ID, END_ID, EncodedTag, FLOAT_ID, INT_ARRAY_ID, INT_ID,
+    Kind, LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, ReadError, SHORT_ID, STRING_ID, StrRef,
 };
 use serde::de;
 
 use crate::walk_error::{Refusal, WalkError};
-use crate::walk_skip::{self, Skipped};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Reader<'de> {
@@ -258,13 +257,19 @@ impl<'de> Reader<'de> {
 
     #[inline(never)]
     fn skip_nested(&mut self, id: u8) -> Result<(), WalkError> {
-        let mut seen = Skipped::default();
-        match walk_skip::value(self.input, id, self.level, &mut seen) {
-            Ok(rest) => {
-                self.input = rest;
-                self.bytes += seen.bytes;
-                self.tags += seen.tags;
-                self.within_budget()
+        let Some(kind) = Kind::from_id(id) else {
+            return Err(self.fail(ReadError::UnknownKind(id)));
+        };
+        let allowed = Budget {
+            bytes: self.limit.bytes.saturating_sub(self.bytes),
+            tags: self.limit.tags.saturating_sub(self.tags).saturating_add(1),
+        };
+        let mut left = allowed;
+        match EncodedTag::read_payload(&mut self.input, kind, self.level, &mut left) {
+            Ok(_) => {
+                self.bytes += allowed.bytes.saturating_sub(left.bytes);
+                self.tags += allowed.tags.saturating_sub(left.tags).saturating_sub(1);
+                Ok(())
             }
             Err(error) => Err(self.fail(error)),
         }

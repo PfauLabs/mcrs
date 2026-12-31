@@ -256,7 +256,7 @@ pub(crate) enum Variant<'r, 'de> {
     Unit(&'de [u8]),
     Array {
         variant: &'static str,
-        payload: &'de [u8],
+        payload: Payload<'de>,
     },
     Entry {
         reader: &'r mut Reader<'de>,
@@ -353,7 +353,7 @@ impl<'de> de::VariantAccess<'de> for Variant<'_, 'de> {
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, WalkError> {
         match self {
-            Self::Array { payload, .. } => seed.deserialize(Payload(payload)),
+            Self::Array { payload, .. } => seed.deserialize(payload),
             Self::Entry { reader, id, .. } => seed.deserialize(Value { reader, id }),
             Self::Unit(_) => Err(WalkError::Refused(Refusal::Mismatch)),
         }

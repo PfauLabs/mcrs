@@ -17,6 +17,8 @@ pub enum WalkError {
     Refused(Refusal),
 }
 
+const _: () = assert!(size_of::<WalkError>() <= 16);
+
 impl fmt::Display for WalkError {
     #[cold]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

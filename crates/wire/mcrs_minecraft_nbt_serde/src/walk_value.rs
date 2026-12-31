@@ -318,13 +318,14 @@ impl<'de> de::Deserializer<'de> for Value<'_, 'de> {
             return visitor.visit_newtype_struct(self);
         }
         let (variant, element) = match self.id {
-            BYTE_ARRAY_ID => (NBT_BYTE_ARRAY_TAG, 1),
-            INT_ARRAY_ID => (NBT_INT_ARRAY_TAG, 4),
-            LONG_ARRAY_ID => (NBT_LONG_ARRAY_TAG, 8),
+            BYTE_ARRAY_ID => (NBT_BYTE_ARRAY_TAG, BYTE_ID),
+            INT_ARRAY_ID => (NBT_INT_ARRAY_TAG, INT_ID),
+            LONG_ARRAY_ID => (NBT_LONG_ARRAY_TAG, LONG_ID),
             _ => return visitor.visit_newtype_struct(self),
         };
         let (reader, _) = self.claim();
-        let payload = reader.array(element)?;
+        let bytes = reader.array(width(element))?;
+        let payload = Payload { bytes, element };
         visitor.visit_enum(Variant::Array { variant, payload })
     }
 
@@ -353,7 +354,13 @@ impl<'de> de::Deserializer<'de> for Value<'_, 'de> {
         }
     }
 
-    forward_to_deserialize_any! { i128 u128 }
+    fn deserialize_i128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, WalkError> {
+        Err(WalkError::Refused(Refusal::Mismatch))
+    }
+
+    fn deserialize_u128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, WalkError> {
+        Err(WalkError::Refused(Refusal::Mismatch))
+    }
 }
 
 impl Scalar {
@@ -469,9 +476,17 @@ impl<'de> de::Deserializer<'de> for Scalar {
         visitor.visit_unit()
     }
 
+    fn deserialize_i128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, WalkError> {
+        Err(WalkError::Refused(Refusal::Mismatch))
+    }
+
+    fn deserialize_u128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, WalkError> {
+        Err(WalkError::Refused(Refusal::Mismatch))
+    }
+
     forward_to_deserialize_any! {
-        i128 u128 char str string bytes byte_buf unit unit_struct seq tuple tuple_struct map
-        struct enum identifier
+        char str string bytes byte_buf unit unit_struct seq tuple tuple_struct map struct enum
+        identifier
     }
 }
 
@@ -487,7 +502,11 @@ impl<'de> de::Deserializer<'de> for Key<'de> {
 
     #[inline]
     fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, WalkError> {
-        visitor.visit_borrowed_bytes(self.0)
+        if self.0.is_ascii() {
+            visitor.visit_borrowed_bytes(self.0)
+        } else {
+            visit_text(self.0, visitor)
+        }
     }
 
     #[inline]
@@ -523,19 +542,30 @@ impl<'de> de::Deserializer<'de> for Key<'de> {
     }
 }
 
-pub(crate) struct Payload<'de>(pub(crate) &'de [u8]);
+pub(crate) struct Payload<'de> {
+    pub(crate) bytes: &'de [u8],
+    pub(crate) element: u8,
+}
 
 impl<'de> de::Deserializer<'de> for Payload<'de> {
     type Error = WalkError;
 
     #[inline]
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, WalkError> {
-        visitor.visit_borrowed_bytes(self.0)
+        visitor.visit_borrowed_bytes(self.bytes)
+    }
+
+    fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, WalkError> {
+        match self.element {
+            BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID>::new(self.bytes)),
+            INT_ID => visitor.visit_seq(Scalars::<INT_ID>::new(self.bytes)),
+            _ => visitor.visit_seq(Scalars::<LONG_ID>::new(self.bytes)),
+        }
     }
 
     forward_to_deserialize_any! {
         bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
-        option unit unit_struct newtype_struct seq tuple tuple_struct map struct enum identifier
+        option unit unit_struct newtype_struct tuple tuple_struct map struct enum identifier
         ignored_any
     }
 }

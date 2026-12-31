@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
+use std::fmt::Debug;
 
 use mcrs_minecraft_nbt::{Budget, ReadError};
 use mcrs_minecraft_nbt_serde::{Refusal, WalkError, walk_from, walk_from_seed};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer};
 
-use crate::support::hex;
+use crate::support::{AnyCompound, AnyTag, IntArray, from_stream, from_walk, hex};
 
 #[derive(Debug, PartialEq, Deserialize)]
 struct Pair {
@@ -131,4 +132,97 @@ fn the_budget_is_the_budget_of_the_check() {
     };
     let read: Result<Pair, _> = walk_from(&mut &bytes[..], &mut small);
     assert_eq!(read, Err(refused(ReadError::Budget)));
+}
+
+#[track_caller]
+fn assert_as_the_present_reader<T: DeserializeOwned + PartialEq + Debug>(text: &str) {
+    let bytes = hex(text);
+    let present = from_stream::<T>(&bytes).map_err(|failure| failure.fault);
+    let walked = from_walk::<T>(&bytes).map_err(|failure| failure.fault);
+    assert_eq!(walked, present, "{text}");
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Named {
+    #[serde(rename = "\0", default)]
+    nul: i32,
+    #[serde(rename = "\u{1f600}", default)]
+    astral: i32,
+    #[serde(default)]
+    a: i32,
+}
+
+#[test]
+fn a_key_that_is_not_ascii_matches_its_field() {
+    let bytes = hex("0a 03 0002 c080 00000001 03 0006 eda0bdedb880 00000002 00");
+    let expected = Named {
+        nul: 1,
+        astral: 2,
+        a: 0,
+    };
+    assert_eq!(from_walk::<Named>(&bytes), Ok(expected));
+}
+
+#[test]
+fn a_malformed_key_gives_the_result_of_the_present_reader() {
+    for bytes in [
+        "0a 01 0001 ff 01 03 0001 61 00000005 00",
+        "0a 0a 0001 7a 01 0001 ff 01 00 00",
+        "0a 08 0001 7a 0001 ff 00",
+        "0a 09 0001 7a 0a 00000001 01 0001 ff 01 00 00",
+    ] {
+        assert_as_the_present_reader::<Named>(bytes);
+        assert_as_the_present_reader::<BTreeMap<String, IgnoredAny>>(bytes);
+        assert_as_the_present_reader::<IgnoredAny>(bytes);
+    }
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(untagged)]
+enum Loose {
+    Text(String),
+    Bytes(Vec<i8>),
+    Ints(Vec<i32>),
+    Longs(Vec<i64>),
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Holder {
+    a: Loose,
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Flat {
+    #[serde(flatten)]
+    rest: BTreeMap<String, Loose>,
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(tag = "t")]
+enum Kinded {
+    One { a: Loose },
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Typed {
+    #[serde(default)]
+    a: Option<IntArray>,
+}
+
+#[test]
+fn an_array_reads_as_the_present_reader_reads_it() {
+    for array in [
+        "07 0001 61 00000002 01ff",
+        "0b 0001 61 00000002 00000001 ffffffff",
+        "0c 0001 61 00000001 ffffffffffffffff",
+        "09 0001 61 03 00000001 00000007",
+    ] {
+        let bytes = format!("0a {array} 00");
+        assert_as_the_present_reader::<AnyTag>(&bytes);
+        assert_as_the_present_reader::<AnyCompound>(&bytes);
+        assert_as_the_present_reader::<Holder>(&bytes);
+        assert_as_the_present_reader::<Flat>(&bytes);
+        assert_as_the_present_reader::<Typed>(&bytes);
+        assert_as_the_present_reader::<Kinded>(&format!("0a 08 0001 74 0003 4f6e65 {array} 00"));
+    }
 }
