@@ -14,7 +14,7 @@ use mcrs_minecraft_wire::{Decode, Encode};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct State {
     #[serde(rename = "Name")]
     name: String,
@@ -22,27 +22,27 @@ struct State {
     properties: Properties,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Properties {
     axis: String,
     waterlogged: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct BlockStates {
     palette: Vec<State>,
     #[serde(serialize_with = "nbt_long_array")]
     data: Vec<i64>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Biomes {
     palette: Vec<String>,
     #[serde(serialize_with = "nbt_long_array")]
     data: Vec<i64>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Section {
     #[serde(rename = "Y")]
     y: i8,
@@ -62,7 +62,7 @@ struct Section {
     sky_light: Vec<i8>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Heightmaps {
     #[serde(rename = "MOTION_BLOCKING", serialize_with = "nbt_long_array")]
     motion_blocking: Vec<i64>,
@@ -70,7 +70,7 @@ struct Heightmaps {
     world_surface: Vec<i64>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Chunk {
     #[serde(rename = "DataVersion")]
     data_version: i32,
@@ -129,7 +129,7 @@ struct Hover {
 #[derive(Serialize, Deserialize)]
 struct Nest(Vec<Nest>);
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Entry {
     name: String,
     id: i32,
@@ -460,6 +460,15 @@ where
     });
 }
 
+fn bench_clone<T: Clone + DeserializeOwned>(
+    group: &mut BenchmarkGroup<'_, WallTime>,
+    value: &impl Serialize,
+) {
+    let read = serde_read::<T>(&written(value).unwrap_or_default());
+    assert!(read.is_some());
+    group.bench_function("clone_drop", |b| b.iter(|| black_box(&read).clone()));
+}
+
 fn bench_field<K: DeserializeOwned>(
     group: &mut BenchmarkGroup<'_, WallTime>,
     value: &impl Serialize,
@@ -475,6 +484,7 @@ fn inputs(c: &mut Criterion) {
     let terrain = chunk(12, 256, 24, 24);
     let mut group = c.benchmark_group("terrain");
     bench_input(&mut group, &terrain);
+    bench_clone::<Chunk>(&mut group, &terrain);
     bench_field::<ChunkField>(&mut group, &terrain);
     bench_path(&mut group, &terrain, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
@@ -482,12 +492,14 @@ fn inputs(c: &mut Criterion) {
     let small = chunk(1, 3, 0, 3);
     let mut group = c.benchmark_group("chunk");
     bench_input(&mut group, &small);
+    bench_clone::<Chunk>(&mut group, &small);
     bench_field::<ChunkField>(&mut group, &small);
     bench_path(&mut group, &small, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
 
     let mut group = c.benchmark_group("compounds");
     bench_input(&mut group, &compounds());
+    bench_clone::<Vec<Entry>>(&mut group, &compounds());
     group.finish();
 
     let mut group = c.benchmark_group("deep");
