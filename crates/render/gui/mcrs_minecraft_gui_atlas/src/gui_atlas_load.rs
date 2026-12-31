@@ -117,10 +117,10 @@ pub fn build_gui_atlas(
 ) -> GuiAtlasParts {
     let mut loading = Loading::new(pack, limit);
     for id in GuiTextureId::ALL {
-        loading.texture(id.name(), &format!("minecraft/{}", id.name()));
+        loading.texture(id.name(), &format!("{}/{}", id.namespace(), id.name()));
     }
     let sprite_scalings = GuiSpriteId::ALL.map(|id| (id, loading.sprite(id.name())));
-    let glint = loading.read(GLINT, &format!("minecraft/textures/{GLINT}.png"));
+    let glint = loading.read(&format!("minecraft/textures/{GLINT}.png"));
     for request in requests.iter() {
         loading.request(request);
     }
@@ -279,10 +279,10 @@ impl<'a> Loading<'a> {
         }
     }
 
-    fn read(&self, name: &str, path: &str) -> Option<RgbaImage> {
+    fn read(&self, path: &str) -> Option<RgbaImage> {
         let image = self.pack.files().image_within(path, self.limit);
         image
-            .inspect_err(|error| error!("GUI image minecraft:{name}: {error}"))
+            .inspect_err(|error| error!("GUI image {path}: {error}"))
             .ok()
     }
 
@@ -294,7 +294,7 @@ impl<'a> Loading<'a> {
     }
 
     fn texture(&mut self, name: &'static str, path: &str) {
-        let image = self.read(name, path);
+        let image = self.read(path);
         self.keep(name, image);
     }
 

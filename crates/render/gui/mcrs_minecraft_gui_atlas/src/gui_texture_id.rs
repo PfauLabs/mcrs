@@ -10,13 +10,12 @@ pub enum GuiTextureId {
     InworldFooterSeparator,
     TabHeaderBackground,
     TitleLogo,
-    TitleMinceraft,
     TitleEdition,
     UnknownServer,
 }
 
 impl GuiTextureId {
-    pub(crate) const ALL: [Self; 13] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::MenuBackground,
         Self::InworldMenuBackground,
         Self::MenuListBackground,
@@ -27,10 +26,16 @@ impl GuiTextureId {
         Self::InworldFooterSeparator,
         Self::TabHeaderBackground,
         Self::TitleLogo,
-        Self::TitleMinceraft,
         Self::TitleEdition,
         Self::UnknownServer,
     ];
+
+    pub(crate) const fn namespace(self) -> &'static str {
+        match self {
+            Self::TitleLogo | Self::TitleEdition => "mcrs",
+            _ => "minecraft",
+        }
+    }
 
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -44,8 +49,7 @@ impl GuiTextureId {
             Self::FooterSeparator => "textures/gui/footer_separator.png",
             Self::InworldFooterSeparator => "textures/gui/inworld_footer_separator.png",
             Self::TabHeaderBackground => "textures/gui/tab_header_background.png",
-            Self::TitleLogo => "textures/gui/title/minecraft.png",
-            Self::TitleMinceraft => "textures/gui/title/minceraft.png",
+            Self::TitleLogo => "textures/gui/title/logo.png",
             Self::TitleEdition => "textures/gui/title/edition.png",
             Self::UnknownServer => "textures/misc/unknown_server.png",
         }
