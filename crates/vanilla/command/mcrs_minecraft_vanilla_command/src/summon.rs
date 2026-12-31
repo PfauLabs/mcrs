@@ -33,6 +33,7 @@ use mcrs_minecraft_item_tooltip::default_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_nbt::BigEndian;
+use mcrs_minecraft_nbt::ListRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::Number;
@@ -219,12 +220,12 @@ impl<'a> Summoned<'a> {
 
     fn read_key(&mut self, key: &str, tag: NbtTag) -> Option<()> {
         match (key, tag) {
-            ("Rotation", tag) => self.transform.rotation = rotation(&tag),
+            ("Rotation", tag) => self.transform.rotation = rotation(tag.view()),
             ("Motion", tag) => {
-                self.entity.insert(Velocity(velocity(&tag)));
+                self.entity.insert(Velocity(velocity(tag.view())));
             }
             ("OnGround", tag) => {
-                self.entity.insert(OnGround(boolean(&tag)));
+                self.entity.insert(OnGround(boolean(tag.view())));
             }
             ("CustomName", tag) => {
                 if let Ok(name) = from_tag::<mcrs_minecraft_item::Text<Named>>(tag) {
@@ -259,7 +260,7 @@ impl<'a> Summoned<'a> {
         for (key, tag) in compound {
             match (key.as_str(), tag) {
                 ("NoAI", tag) => {
-                    self.entity.insert(NoAi(boolean(&tag)));
+                    self.entity.insert(NoAi(boolean(tag.view())));
                 }
                 ("DeathLootTable", NbtTag::String(table)) => {
                     if let Some(table) = ResourceLocation::parse(&table) {
@@ -276,7 +277,7 @@ impl<'a> Summoned<'a> {
                 }
                 ("PersistenceRequired" | "DeathLootTable", _) => {}
                 (key, tag) => looks
-                    .read(key, &tag, entity_type, registries)
+                    .read(key, tag.view(), entity_type, registries)
                     .or_else(|| self.read_key(key, tag))?,
             }
         }
@@ -308,9 +309,9 @@ impl<'a> Summoned<'a> {
                         table,
                     ));
                 }
-                ("Age", tag) => set_short(&mut values.age, &tag),
-                ("PickupDelay", tag) => set_short(&mut values.pickup_delay, &tag),
-                ("Health", tag) => set_short(&mut values.health, &tag),
+                ("Age", tag) => set_short(&mut values.age, tag.view()),
+                ("PickupDelay", tag) => set_short(&mut values.pickup_delay, tag.view()),
+                ("Health", tag) => set_short(&mut values.health, tag.view()),
                 ("Owner", NbtTag::IntArray(words)) => {
                     if let Some(owner) = uuid_of(words.view()) {
                         self.entity.insert(Owner(owner));
@@ -361,7 +362,7 @@ impl<'a> Summoned<'a> {
                     }
                 }
                 ("CancelDrop", tag) => {
-                    if boolean(&tag) {
+                    if boolean(tag.view()) {
                         fall.at_landing = AtLanding::Break;
                     }
                 }
@@ -382,7 +383,7 @@ impl<'a> Summoned<'a> {
     }
 }
 
-fn set_short(value: &mut i16, tag: &NbtTag) {
+fn set_short(value: &mut i16, tag: TagRef<'_>) {
     if let Some(number) = tag.as_number() {
         *value = number.floor_to_i16();
     }
@@ -390,7 +391,7 @@ fn set_short(value: &mut i16, tag: &NbtTag) {
 
 const MAX_SAVED_SPEED: f64 = 10.0;
 
-fn velocity(tag: &NbtTag) -> DVec3 {
+fn velocity(tag: TagRef<'_>) -> DVec3 {
     let mut axes = numbers(tag).map(Number::to_f64);
     let (Some(x), Some(y), Some(z)) = (axes.next(), axes.next(), axes.next()) else {
         return DVec3::ZERO;
@@ -403,15 +404,14 @@ fn velocity(tag: &NbtTag) -> DVec3 {
     DVec3::select(kept, velocity, DVec3::ZERO)
 }
 
-fn numbers(tag: &NbtTag) -> impl Iterator<Item = Number> {
-    let entries = match tag {
-        NbtTag::List(entries) => entries.as_slice(),
-        _ => &[],
-    };
-    entries.iter().filter_map(NbtTag::as_number)
+fn numbers(tag: TagRef<'_>) -> impl Iterator<Item = Number> {
+    tag.as_list()
+        .into_iter()
+        .flat_map(ListRef::iter)
+        .filter_map(TagRef::as_number)
 }
 
-fn rotation(tag: &NbtTag) -> Rotation {
+fn rotation(tag: TagRef<'_>) -> Rotation {
     let mut angles = numbers(tag).map(Number::to_f32);
     match (angles.next(), angles.next()) {
         (Some(yaw), Some(pitch)) => Rotation::default().store(Look { yaw, pitch }.remainder_yaw()),

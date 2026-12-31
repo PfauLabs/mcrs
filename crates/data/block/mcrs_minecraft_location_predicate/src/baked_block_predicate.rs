@@ -135,7 +135,7 @@ impl BakedBlockPredicate {
         }
         let block_entity = match self.nbt {
             Some(_) => {
-                data.child_tags.clear();
+                data.clear();
                 world.block_entity_data(pos, data).then_some(&*data)
             }
             None => None,

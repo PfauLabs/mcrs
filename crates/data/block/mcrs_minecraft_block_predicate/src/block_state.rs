@@ -2,7 +2,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BlockStateId;
 use serde::{Deserialize, Serialize};
@@ -121,28 +121,29 @@ pub struct ClientBlockState {
 
 pub fn client_block_state(saved: Option<&NbtTag>, blocks: &BlockDefinitions) -> ClientBlockState {
     let mut unread = false;
-    let (name, properties) = match saved {
-        Some(NbtTag::String(name)) => (Some(name.as_str()), None),
-        Some(NbtTag::Compound(state)) => {
-            let properties = state.node("properties");
-            unread = properties.is_some_and(|held| !matches!(held, NbtTag::Compound(_)));
-            (state.get_string("id"), state.node_compound("properties"))
+    let (name, properties) = match saved.map(NbtTag::view) {
+        Some(TagRef::String(name)) => (Some(name.as_str()), None),
+        Some(TagRef::Compound(state)) => {
+            let properties = state.get("properties");
+            unread = properties.is_some_and(|held| !matches!(held, TagRef::Compound(_)));
+            (state.get_str("id"), state.get_compound("properties"))
         }
         _ => (None, None),
     };
-    let Some(block) = name.and_then(|name| blocks.block(name)) else {
+    let Some(block) = name.and_then(|name| blocks.block(&name)) else {
         return ClientBlockState {
             tag: NbtTag::from(Block::Air.as_static_str()),
             unread: saved.is_some(),
         };
     };
     let mut state = block.default_state_id;
-    for (property, value) in properties.iter().flat_map(|held| &held.child_tags) {
-        if block.value_of(state, property).is_none() {
+    for (property, value) in properties.into_iter().flat_map(CompoundRef::iter) {
+        let property = property.as_str();
+        if block.value_of(state, &property).is_none() {
             continue;
         }
         let stated = match value {
-            NbtTag::String(value) => block.with_text(state, property, value),
+            TagRef::String(value) => block.with_text(state, &property, &value.as_str()),
             _ => None,
         };
         unread |= stated.is_none();

@@ -355,7 +355,7 @@ fn a_record_without_y_pos_places_a_section_without_y_at_zero() {
     let NbtTag::Compound(mut section) = section(5, vec![default_entry(stone)]) else {
         unreachable!()
     };
-    section.child_tags.retain(|(name, _)| name != "Y");
+    section.retain(|name, _| name != "Y");
     let chunk = chunk_with_y_pos(None, vec![NbtTag::Compound(section)])
         .expect("a record without yPos loads");
     assert_eq!(overworld_sections_with_blocks(chunk), [0]);

@@ -126,7 +126,7 @@ impl<L: Lookup> Argument<Source<'_, L>> for LootArgument {
         let (tag, end) = read_tag(reader.input(), start)
             .map_err(|error| SyntaxError::argument(LootError::Snbt(error), error.position))?;
         reader.set_cursor(end);
-        self.check(source, LootDefinition::Inline(&tag), end)?;
+        self.check(source, LootDefinition::Inline(tag.view()), end)?;
         Ok(LootValue::Inline(LootText {
             input: reader.input(),
             start,

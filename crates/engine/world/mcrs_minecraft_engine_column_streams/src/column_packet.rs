@@ -408,7 +408,7 @@ mod tests {
 
         assert_eq!(
             sent.iter()
-                .map(|entry| (entry.packed_xz, entry.data.child_tags.is_empty()))
+                .map(|entry| (entry.packed_xz, entry.data.is_empty()))
                 .collect::<Vec<_>>(),
             [(0x00, false), (0x20, false), (0x10, true)]
         );

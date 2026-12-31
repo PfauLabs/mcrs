@@ -2,8 +2,8 @@ use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::VariantIndices;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::Number;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, MobLooks};
 use mcrs_minecraft_protocol_field::entity_data_index::{
     AGE_LOCKED, SHEEP_WOOL, SHEEP_WOOL_SHEARED,
@@ -28,7 +28,7 @@ impl LookKeys {
     pub(crate) fn read(
         &mut self,
         key: &str,
-        tag: &NbtTag,
+        tag: TagRef<'_>,
         entity_type: EntityType,
         registries: Option<&Registries>,
     ) -> Option<()> {
@@ -75,18 +75,18 @@ impl From<LookKeys> for MobLooks {
     }
 }
 
-pub(crate) fn boolean(tag: &NbtTag) -> bool {
+pub(crate) fn boolean(tag: TagRef<'_>) -> bool {
     tag.as_number().is_some_and(Number::floor_to_bool)
 }
 
-fn color(tag: &NbtTag) -> Option<DyeColor> {
+fn color(tag: TagRef<'_>) -> Option<DyeColor> {
     let id = usize::try_from(tag.as_number()?.floor_to_i8()).ok()?;
     DyeColor::ALL.get(id).copied()
 }
 
 fn variant(
     entity_type: EntityType,
-    tag: &NbtTag,
+    tag: TagRef<'_>,
     registries: Option<&Registries>,
 ) -> Option<MetaDataValue<'static>> {
     Some(match entity_type {
@@ -101,7 +101,7 @@ fn variant(
 
 fn sound_variant(
     entity_type: EntityType,
-    tag: &NbtTag,
+    tag: TagRef<'_>,
     registries: Option<&Registries>,
 ) -> Option<MetaDataValue<'static>> {
     let default = DEFAULT_SOUND_VARIANT;
@@ -114,13 +114,11 @@ fn sound_variant(
 }
 
 fn named<R: Registered>(
-    tag: &NbtTag,
+    tag: TagRef<'_>,
     registries: Option<&Registries>,
     default: ResourceLocation<'_>,
 ) -> Option<Id<R>> {
-    let NbtTag::String(name) = tag else {
-        return None;
-    };
-    let name = ResourceLocation::parse(name).filter(|name| *name != default)?;
+    let name = tag.as_str()?.as_str();
+    let name = ResourceLocation::parse(&name).filter(|name| *name != default)?;
     registries?.entries::<R>()?.by_name(name)
 }

@@ -24,6 +24,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -137,8 +138,8 @@ fn a_broken_known_kind_is_an_error() {
 
     for entry in every_kind().iter().map(|(entry, _)| entry) {
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
-        let id = compound.get_string("id").expect("tagged by its id");
-        assert_eq!(BlockEntityType::read(id), Some(entry.kind()), "{id}");
+        let id = compound.get_str("id").expect("tagged by its id");
+        assert_eq!(BlockEntityType::read(&id), Some(entry.kind()), "{id}");
     }
 }
 
@@ -253,12 +254,12 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
             .expect("an entry the client did not receive");
         for saved_only in ["id", "x", "y", "z", "SpawnPotentials"] {
             assert!(
-                data.node(saved_only).is_none(),
+                data.get(saved_only).is_none(),
                 "{saved_only} stays on the server"
             );
         }
         assert_eq!(
-            data.node("Delay").is_some(),
+            data.get("Delay").is_some(),
             matches!(expected, TypedBlockEntity::MobSpawner { .. }),
             "a spawner sends its timers and nothing else sends them"
         );
@@ -277,7 +278,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
     let kept = |id: Option<&str>| {
         let mut saved = positioned("minecraft:chest");
-        saved.child_tags.retain(|(key, _)| key != "id");
+        saved.retain(|key, _| key != "id");
         if let Some(id) = id {
             saved.insert("id", id.to_owned());
         }
@@ -362,22 +363,21 @@ fn despawning_a_section_leaves_no_orphan_block_entity() {
 fn a_saved_occupant_names_the_entity_it_holds() {
     let compound =
         mcrs_minecraft_nbt_serde::to_nbt_compound(&generated_nest()).expect("the hive writes");
-    let NbtTag::List(bees) = compound.node("bees").expect("the hive carries its bees") else {
+    let TagRef::List(bees) = compound.get("bees").expect("the hive carries its bees") else {
         panic!("bees is a list");
     };
     assert_eq!(bees.len(), 2);
-    for bee in bees {
-        let NbtTag::Compound(bee) = bee else {
+    for bee in bees.iter() {
+        let TagRef::Compound(bee) = bee else {
             panic!("an occupant is a compound")
         };
-        let NbtTag::Compound(entity_data) =
-            bee.node("entity_data").expect("entity_data is written")
+        let TagRef::Compound(entity_data) = bee.get("entity_data").expect("entity_data is written")
         else {
             panic!("entity_data is a compound")
         };
         assert_eq!(
-            entity_data.node("id"),
-            Some(&NbtTag::from("minecraft:bee".to_owned()))
+            entity_data.get("id"),
+            Some(NbtTag::from("minecraft:bee".to_owned()).view())
         );
     }
 }

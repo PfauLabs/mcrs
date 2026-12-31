@@ -69,7 +69,7 @@ fn main() -> anyhow::Result<()> {
         }
     }
     println!("selected slot: {}", inventory.items.selected);
-    for (key, _) in &inventory.kept_equipment.child_tags {
+    for (key, _) in inventory.kept_equipment.iter() {
         println!("kept equipment key: {key}");
     }
     Ok(())

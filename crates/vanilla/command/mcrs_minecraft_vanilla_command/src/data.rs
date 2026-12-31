@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_shared::PersistedError;
 use mcrs_minecraft_engine_shared::PersistedRegistry;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
@@ -180,13 +181,13 @@ fn report(
 ) -> CommandResult {
     let data = NbtTag::Compound(data);
     let Some(path) = path else {
-        output.success(invocation, holder.query(&data), Feedback::Source);
+        output.success(invocation, holder.query(data.view()), Feedback::Source);
         return Ok(1);
     };
-    let value = single_value(&data, &path)?;
+    let value = single_value(data.view(), &path)?;
     let Some(scale) = scale else {
-        output.success(invocation, holder.query(&value), Feedback::Source);
-        return Ok(result_of(&value));
+        output.success(invocation, holder.query(value.view()), Feedback::Source);
+        return Ok(result_of(value.view()));
     };
     let number = value.as_number().ok_or_else(|| {
         CommandFailure::translate("commands.data.get.invalid", vec![path.text.clone().into()])
@@ -201,7 +202,7 @@ fn report(
 }
 
 impl Holder {
-    fn query(self, data: &NbtTag) -> Text {
+    fn query(self, data: TagRef<'_>) -> Text {
         let data = text_form(data).into_text();
         match self {
             Self::Entity(name) => Text::translate("commands.data.entity.query", vec![name, data]),
@@ -255,17 +256,16 @@ fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFail
 }
 
 fn selected_item(data: &NbtCompound) -> Option<NbtCompound> {
-    let slot = data.get_int("SelectedItemSlot")?;
+    let Some(TagRef::Int(slot)) = data.get("SelectedItemSlot") else {
+        return None;
+    };
     let mut item = data
-        .node_list("Inventory")?
+        .get_list("Inventory")?
         .iter()
-        .find_map(|entry| match entry {
-            NbtTag::Compound(entry) if entry.get_byte("Slot").map(i32::from) == Some(slot) => {
-                Some(entry.clone())
-            }
-            _ => None,
-        })?;
-    item.child_tags.retain(|(key, _)| key != "Slot");
+        .filter_map(TagRef::as_compound)
+        .find(|entry| matches!(entry.get("Slot"), Some(TagRef::Byte(held)) if i32::from(held) == slot))?
+        .to_compound();
+    item.retain(|key, _| key != "Slot");
     Some(item)
 }
 
@@ -291,7 +291,7 @@ fn snapshot_data(view: EntitySnapshot<'_>) -> NbtCompound {
     data
 }
 
-fn single_value(data: &NbtTag, path: &NbtPathValue) -> Result<NbtTag, CommandFailure> {
+fn single_value(data: TagRef<'_>, path: &NbtPathValue) -> Result<NbtTag, CommandFailure> {
     let mut selected = Vec::new();
     path.path
         .try_select(data, &mut selected)
@@ -312,17 +312,17 @@ fn single_value(data: &NbtTag, path: &NbtPathValue) -> Result<NbtTag, CommandFai
     }
 }
 
-fn result_of(value: &NbtTag) -> i32 {
+fn result_of(value: TagRef<'_>) -> i32 {
     if let Some(number) = value.as_number() {
         return floor_to_int(number.to_f64());
     }
     let count = match value {
-        NbtTag::ByteArray(elements) => elements.len(),
-        NbtTag::IntArray(elements) => elements.len(),
-        NbtTag::LongArray(elements) => elements.len(),
-        NbtTag::List(elements) => elements.len(),
-        NbtTag::Compound(compound) => compound.child_tags.len(),
-        NbtTag::String(text) => text.encode_utf16().count(),
+        TagRef::ByteArray(elements) => elements.len(),
+        TagRef::IntArray(elements) => elements.len(),
+        TagRef::LongArray(elements) => elements.len(),
+        TagRef::List(elements) => elements.len(),
+        TagRef::Compound(compound) => compound.len(),
+        TagRef::String(text) => text.as_str().encode_utf16().count(),
         _ => 0,
     };
     i32::try_from(count).unwrap_or(i32::MAX)

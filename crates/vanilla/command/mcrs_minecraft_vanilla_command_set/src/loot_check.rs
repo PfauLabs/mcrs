@@ -8,8 +8,8 @@ use mcrs_minecraft_loot_condition_bake::LootRegistriesMissing;
 use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_loot_table_bake::{LootProbe, LootRejection, LootTableFile, ModifierFile};
-use mcrs_minecraft_nbt::NbtTag;
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt::TagRef;
+use mcrs_minecraft_nbt_serde::from_tag_ref;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::Registries;
@@ -69,7 +69,7 @@ impl LootChecker<'_> {
             }
             LootValue::Inline(text) => {
                 let tag = text.read().map_err(|_| NOT_DECODED)?;
-                let file: ConditionFile = decode(&tag)?;
+                let file: ConditionFile = decode(tag.view())?;
                 let names = LootProbe::item_names(&self.loot.named, self.registries);
                 baked = LootProbe::new(
                     &self.loot.tables,
@@ -128,7 +128,7 @@ impl LootChecker<'_> {
         &self,
         probe: &LootProbe<'_>,
         check: LootCheck,
-        tag: &NbtTag,
+        tag: TagRef<'_>,
     ) -> Result<(), LootFault> {
         let rejected = match check.kind {
             LootKind::Predicate => {
@@ -148,8 +148,8 @@ impl LootChecker<'_> {
     }
 }
 
-fn decode<T: DeserializeOwned>(tag: &NbtTag) -> Result<T, LootFault> {
-    from_tag(tag.clone()).map_err(|_| NOT_DECODED)
+fn decode<T: DeserializeOwned>(tag: TagRef<'_>) -> Result<T, LootFault> {
+    from_tag_ref(tag).map_err(|_| NOT_DECODED)
 }
 
 fn fault(rejection: LootRejection) -> LootFault {

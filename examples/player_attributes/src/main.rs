@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
@@ -14,7 +15,7 @@ use mcrs_minecraft_entity_attribute::InstanceChange;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::SavedAttributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::from_tag_ref;
 use mcrs_minecraft_nbt_serde::to_gzip_bytes_vec;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -75,11 +76,7 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let written = to_nbt_tag(&edited)?;
-    if let Some(note) = rewrite_note(
-        dat.get(ATTRIBUTES).map(TagRef::to_tag).as_ref(),
-        &written,
-        &edits,
-    ) {
+    if let Some(note) = rewrite_note(dat.get(ATTRIBUTES), written.view(), &edits) {
         eprintln!("{note}");
     }
     dat.root.insert(ATTRIBUTES, written);
@@ -91,36 +88,36 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn rewrite_note(file: Option<&NbtTag>, written: &NbtTag, edits: &[BaseEdit]) -> Option<String> {
-    let not_edited = |entry: &&NbtTag| {
-        compound_attribute(entry)
+fn rewrite_note(file: Option<TagRef>, written: TagRef, edits: &[BaseEdit]) -> Option<String> {
+    let not_edited = |entry: &TagRef| {
+        compound_attribute(*entry)
             .is_none_or(|attribute| edits.iter().all(|edit| edit.attribute != attribute))
     };
-    let file_entries: Vec<&NbtTag> = match file {
-        Some(NbtTag::List(entries)) => entries.iter().filter(not_edited).collect(),
+    let file_entries: Vec<TagRef> = match file {
+        Some(TagRef::List(entries)) => entries.iter().filter(not_edited).collect(),
         Some(other) => vec![other],
         None => Vec::new(),
     };
-    let written_entries: Vec<&NbtTag> = match written {
-        NbtTag::List(entries) => entries.iter().filter(not_edited).collect(),
+    let written_entries: Vec<TagRef> = match written {
+        TagRef::List(entries) => entries.iter().filter(not_edited).collect(),
         _ => Vec::new(),
     };
-    let lost: Vec<&NbtTag> = file_entries
+    let lost: Vec<TagRef> = file_entries
         .iter()
         .copied()
-        .filter(|entry| !written_entries.iter().any(|kept| same_tag(entry, kept)))
+        .filter(|entry| !written_entries.iter().any(|&kept| same_tag(*entry, kept)))
         .collect();
     if lost.is_empty() {
         let in_order = file_entries.len() == written_entries.len()
             && file_entries
                 .iter()
                 .zip(&written_entries)
-                .all(|(entry, kept)| same_tag(entry, kept));
+                .all(|(&entry, &kept)| same_tag(entry, kept));
         return (!in_order)
             .then(|| format!("note: the rewrite sorts the list {ATTRIBUTES} by attribute id"));
     }
     let names = if lost.len() <= 4 {
-        let labels: Vec<&str> = lost.iter().map(|entry| entry_label(entry)).collect();
+        let labels: Vec<Cow<str>> = lost.iter().map(|&entry| entry_label(entry)).collect();
         format!(" ({})", labels.join(", "))
     } else {
         String::new()
@@ -133,36 +130,34 @@ fn rewrite_note(file: Option<&NbtTag>, written: &NbtTag, edits: &[BaseEdit]) -> 
     ))
 }
 
-fn compound_attribute(entry: &NbtTag) -> Option<Attribute> {
-    let NbtTag::Compound(compound) = entry else {
-        return None;
-    };
-    Attribute::read(compound.get_string("id")?)
+fn compound_attribute(entry: TagRef) -> Option<Attribute> {
+    Attribute::read(&entry.as_compound()?.get_str("id")?)
 }
 
-fn entry_label(entry: &NbtTag) -> &str {
+fn entry_label(entry: TagRef<'_>) -> Cow<'_, str> {
     match entry {
-        NbtTag::Compound(compound) => compound
-            .get_string("id")
-            .unwrap_or("a compound without an id"),
-        _ => "a value that is not a compound",
+        TagRef::Compound(compound) => compound
+            .get_str("id")
+            .unwrap_or(Cow::Borrowed("a compound without an id")),
+        _ => Cow::Borrowed("a value that is not a compound"),
     }
 }
 
-fn same_tag(left: &NbtTag, right: &NbtTag) -> bool {
+fn same_tag(left: TagRef, right: TagRef) -> bool {
     match (left, right) {
-        (NbtTag::Compound(left), NbtTag::Compound(right)) => {
-            left.child_tags.len() == right.child_tags.len()
-                && left
-                    .child_tags
-                    .iter()
-                    .all(|(key, value)| right.node(key).is_some_and(|other| same_tag(value, other)))
+        (TagRef::Compound(left), TagRef::Compound(right)) => {
+            left.len() == right.len()
+                && left.iter().all(|(key, value)| {
+                    right
+                        .get(&key.as_str())
+                        .is_some_and(|other| same_tag(value, other))
+                })
         }
-        (NbtTag::List(left), NbtTag::List(right)) => {
+        (TagRef::List(left), TagRef::List(right)) => {
             left.len() == right.len()
                 && left
                     .iter()
-                    .zip(right)
+                    .zip(right.iter())
                     .all(|(value, other)| same_tag(value, other))
         }
         _ => left == right,

@@ -97,7 +97,7 @@ pub struct EntitySave(NbtCompound);
 impl<'de> Deserialize<'de> for EntitySave {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let compound = NbtCompound::deserialize(deserializer)?;
-        if compound.get_string("id").is_none() {
+        if compound.get_str("id").is_none() {
             return Err(D::Error::custom(
                 "an entity save compound has no string `id`",
             ));
