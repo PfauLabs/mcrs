@@ -72,13 +72,17 @@ fn a_dense_section_builds_the_palette_its_paletted_twin_keeps() {
     let mut paletted = SparseVolume::unbounded();
     let at = SectionPos::new(0, 0, 0);
     paletted.insert(at, BlockStateId::AIR);
-    for (i, pos) in [(1, 2, 3), (4, 5, 6), (7, 8, 9), (1, 1, 1)]
-        .into_iter()
-        .enumerate()
+    for (i, pos) in [
+        BlockPos::new(1, 2, 3),
+        BlockPos::new(4, 5, 6),
+        BlockPos::new(7, 8, 9),
+        BlockPos::new(1, 1, 1),
+    ]
+    .into_iter()
+    .enumerate()
     {
         let state =
             BlockStateId::checked(if i % 2 == 0 { 3 } else { 4 }, 5).expect("a listed state");
-        let pos = BlockPos::from(pos);
         dense.set_block(pos, state).expect("inside");
         paletted.set_block(pos, state).expect("present");
     }

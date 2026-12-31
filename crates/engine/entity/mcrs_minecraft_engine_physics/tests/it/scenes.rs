@@ -142,7 +142,7 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
     ] {
         flag.hash(hasher);
     }
-    state.support.map(<[i32; 3]>::from).hash(hasher);
+    state.support.map(|pos| pos.to_array()).hash(hasher);
     state.support_missed.hash(hasher);
     hasher.write_u64(state.fall_distance.to_bits());
     gait.is_some().hash(hasher);

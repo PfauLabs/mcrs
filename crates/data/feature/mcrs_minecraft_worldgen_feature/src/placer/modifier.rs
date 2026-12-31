@@ -243,8 +243,8 @@ fn push_repeated(out: &mut Vec<BlockPos>, origin: BlockPos, count: i32) {
 fn push_fixed_in_chunk(origin: BlockPos, positions: &[[i32; 3]], out: &mut Vec<BlockPos>) {
     let chunk_x = origin.x >> 4;
     let chunk_z = origin.z >> 4;
-    for &position in positions {
-        let position = BlockPos::from(position);
+    for &[x, y, z] in positions {
+        let position = BlockPos::new(x, y, z);
         if position.x >> 4 == chunk_x && position.z >> 4 == chunk_z {
             out.push(position);
         }

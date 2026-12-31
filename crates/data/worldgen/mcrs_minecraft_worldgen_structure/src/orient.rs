@@ -221,8 +221,8 @@ mod tests {
 
     fn bounds(min: [i32; 3], max: [i32; 3]) -> PieceBox {
         PieceBox {
-            min: min.into(),
-            max: max.into(),
+            min: IVec3::from_array(min).into(),
+            max: IVec3::from_array(max).into(),
         }
     }
 
