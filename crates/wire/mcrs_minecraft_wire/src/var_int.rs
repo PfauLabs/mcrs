@@ -94,6 +94,23 @@ fn decode_many_groups(input: &mut &[u8], width: u32) -> Result<u64> {
     Err(ErrorKind::VarIntTooLong.into())
 }
 
+#[inline]
+fn decode_long_groups(input: &mut &[u8]) -> Result<u64> {
+    let low = |byte: &u8| u64::from(byte & 0x7f);
+    let (value, rest) = match *input {
+        [a, rest @ ..] if *a < 0x80 => (low(a), rest),
+        [a, b, rest @ ..] if *b < 0x80 => (low(a) | (low(b) << 7), rest),
+        [a, b, c, rest @ ..] if *c < 0x80 => (low(a) | (low(b) << 7) | (low(c) << 14), rest),
+        [a, b, c, d, rest @ ..] if *d < 0x80 => (
+            low(a) | (low(b) << 7) | (low(c) << 14) | (low(d) << 21),
+            rest,
+        ),
+        _ => return decode_many_groups(input, u64::BITS),
+    };
+    *input = rest;
+    Ok(value)
+}
+
 pub struct VarBytes<const N: usize> {
     bytes: [u8; N],
     len: usize,
@@ -206,7 +223,7 @@ impl Encode for VarLong {
 impl Decode<'_> for VarLong {
     #[inline]
     fn decode(input: &mut &[u8]) -> Result<Self> {
-        decode_groups(input, u64::BITS).map(|value| Self(value.cast_signed()))
+        decode_long_groups(input).map(|value| Self(value.cast_signed()))
     }
 }
 
