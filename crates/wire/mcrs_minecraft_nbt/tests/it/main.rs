@@ -1,5 +1,6 @@
 #![cfg(test)]
 mod borrowed;
+mod cost;
 mod depth;
 mod edits;
 mod encoded_tree;

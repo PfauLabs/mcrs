@@ -358,12 +358,18 @@ pub(crate) fn index_compound(
     }
 }
 
-pub(crate) fn index_list(payload: &[u8], slots: &mut Vec<Slot>, first: usize, plain: bool) {
+pub(crate) fn index_list(
+    payload: &[u8],
+    least: usize,
+    slots: &mut Vec<Slot>,
+    first: usize,
+    plain: bool,
+) {
     let Some(&[COMPOUND_ID, a, b, c, d]) = payload.first_chunk() else {
         return;
     };
     let count = u32::from_be_bytes([a, b, c, d]);
-    if count < LEAST_ELEMENTS {
+    if count < LEAST_ELEMENTS || (count as usize) < least {
         return;
     }
     let size = 1 + count as usize;

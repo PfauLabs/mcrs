@@ -19,6 +19,7 @@ const WIDE: u32 = 8;
 const NESTED: u32 = 3;
 const LARGE: usize = 256;
 const FEW_SLOTS: usize = 16;
+const SLOTS_PER_ENTRY: usize = 256;
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Facts {
@@ -567,13 +568,15 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
     fn table(&mut self, compound: bool) {
         let start = self.slots.get(self.slot).map_or(0, |s| slot_length(*s));
         let first = self.slot + 1;
+        let inner = self.slots.len() - first;
         if !compound {
             let payload = self.input.get(start..self.position()).unwrap_or_default();
-            index_list(payload, self.slots, first, !self.wrappers);
+            let least = inner / SLOTS_PER_ENTRY;
+            index_list(payload, least, self.slots, first, !self.wrappers);
             return;
         }
         let keys = self.mask.count_ones();
-        if keys < WIDE && self.mask & SUSPECT == 0 && self.slots.len() - first <= FEW_SLOTS {
+        if keys < WIDE && self.mask & SUSPECT == 0 && inner <= FEW_SLOTS {
             index_small(self.input, start, keys as usize, self.slots, first);
             return;
         }
@@ -589,7 +592,9 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
             inside += inner;
         }
         let entry = entries.get(kept..).unwrap_or_default();
-        index_compound(self.input, start, entry, self.slots, first);
+        if inner <= entry.len() * SLOTS_PER_ENTRY {
+            index_compound(self.input, start, entry, self.slots, first);
+        }
         entries.truncate(kept);
     }
 
