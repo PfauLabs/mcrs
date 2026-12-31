@@ -6,7 +6,7 @@ use std::time::Duration;
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::split_wire;
+use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
 use mcrs_minecraft_nbt_serde::{
     encode_wire_bytes, from_bytes_unnamed, nbt_byte_array, nbt_long_array, to_nbt_tag,
 };
@@ -314,6 +314,118 @@ fn write_tree(tag: &NbtTag, output: &mut Vec<u8>) -> Option<usize> {
     Some(output.len())
 }
 
+fn check(mut bytes: &[u8]) -> Option<usize> {
+    let tag = NetworkTag::read(&mut bytes, &mut Budget::unlimited()).ok()?;
+    Some(tag.as_bytes().len())
+}
+
+fn view<'i, 'a>(mut bytes: &'a [u8], index: &'i mut Index) -> Option<TagView<'i, 'a>> {
+    let (_, view) = TagView::read(&mut bytes, &mut Budget::unlimited(), index).ok()?;
+    Some(view)
+}
+
+fn view_text_bytes(view: TagView<'_, '_>) -> usize {
+    let text_len =
+        |text: mcrs_minecraft_nbt::StrRef<'_>| text.to_str().map_or(0, |text| text.len());
+    match view.content() {
+        TagRef::String(text) => text_len(text),
+        TagRef::List(list) => list.iter().map(view_text_bytes).sum(),
+        TagRef::Compound(compound) => compound
+            .entries()
+            .map(|entry| text_len(entry.key()) + view_text_bytes(entry.value()))
+            .sum(),
+        _ => 0,
+    }
+}
+
+fn view_field(bytes: &[u8], index: &mut Index, path: [&str; 2]) -> Option<usize> {
+    let [outer, inner] = path;
+    let outer = view(bytes, index)?.as_compound()?.get(outer)?;
+    let value = outer.as_compound()?.get(inner)?;
+    Some(value.encoded().kind().id().into())
+}
+
+fn write_borrowed(bytes: &[u8], output: &mut Vec<u8>) -> Option<usize> {
+    let mut rest = bytes;
+    let tag = NetworkTag::read(&mut rest, &mut Budget::unlimited()).ok()?;
+    output.clear();
+    tag.tag().write(output);
+    Some(output.len())
+}
+
+fn hop(bytes: &[u8], path: [&str; 2], output: &mut Vec<u8>) -> Option<usize> {
+    let [outer, inner] = path;
+    let mut rest = bytes;
+    let tag = NetworkTag::read(&mut rest, &mut Budget::unlimited()).ok()?;
+    let mut marked = false;
+    tag.tag()
+        .visit_strings(|_, string| marked = marked || string.as_bytes() == inner.as_bytes());
+    if !marked {
+        return None;
+    }
+    let NbtTag::Compound(mut root) = tag.tag().to_tag().ok()? else {
+        return None;
+    };
+    let NbtTag::Compound(changed) = &mut root
+        .child_tags
+        .iter_mut()
+        .find(|(name, _)| name == outer)?
+        .1
+    else {
+        return None;
+    };
+    changed.put_int(inner, 0);
+    write_tree(&NbtTag::Compound(root), output)
+}
+
+fn bench_borrowed(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &[u8]) {
+    let mut index = Index::default();
+    let mut output = Vec::with_capacity(bytes.len());
+    assert!(check(bytes) == Some(bytes.len()));
+    assert!(view(bytes, &mut index).is_some());
+    assert!(write_borrowed(bytes, &mut output).is_some() && output == bytes);
+    group.bench_function("check", |b| b.iter(|| check(black_box(bytes))));
+    group.bench_function("index", |b| {
+        b.iter(|| view(black_box(bytes), &mut index).is_some());
+    });
+    group.bench_function("view_walk", |b| {
+        b.iter(|| view(black_box(bytes), &mut index).map(view_text_bytes));
+    });
+    group.bench_function("write_borrowed", |b| {
+        b.iter(|| write_borrowed(black_box(bytes), &mut output));
+    });
+}
+
+fn bench_path(group: &mut BenchmarkGroup<'_, WallTime>, value: &impl Serialize, path: [&str; 2]) {
+    let bytes = written(value).unwrap_or_default();
+    let mut index = Index::default();
+    let mut output = Vec::with_capacity(bytes.len());
+    assert!(view_field(&bytes, &mut index, path).is_some());
+    assert!(hop(&bytes, path, &mut output).is_some() && output != bytes);
+    group.bench_function("view_field", |b| {
+        b.iter(|| view_field(black_box(&bytes), &mut index, path));
+    });
+    group.bench_function("hop_one_entry", |b| {
+        b.iter(|| hop(black_box(&bytes), path, &mut output));
+    });
+}
+
+const DEEP_WALK_TAGS: i32 = 262_000;
+const DEEP_WALK_LEVELS: usize = 510;
+
+fn deep_walk(element: u8, payload: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![9];
+    for _ in 1..DEEP_WALK_LEVELS {
+        bytes.extend([9, 0, 0, 0, 1]);
+    }
+    bytes.push(element);
+    bytes.extend(DEEP_WALK_TAGS.to_be_bytes());
+    for _ in 0..DEEP_WALK_TAGS {
+        bytes.extend_from_slice(payload);
+    }
+    bytes
+}
+
 fn bench_input<T>(group: &mut BenchmarkGroup<'_, WallTime>, value: &T)
 where
     T: Serialize + DeserializeOwned,
@@ -326,6 +438,7 @@ where
     assert!(serde_read::<T>(&bytes).is_some());
     assert!(write_tree(&tag, &mut output).is_some() && output == bytes);
     group.throughput(Throughput::Bytes(bytes.len() as u64));
+    bench_borrowed(group, &bytes);
     group.bench_function("split", |b| b.iter(|| split(black_box(&bytes))));
     group.bench_function("walk", |b| b.iter(|| walk(black_box(&bytes))));
     group.bench_function("tree", |b| b.iter(|| tree(black_box(&bytes))));
@@ -363,12 +476,14 @@ fn inputs(c: &mut Criterion) {
     let mut group = c.benchmark_group("terrain");
     bench_input(&mut group, &terrain);
     bench_field::<ChunkField>(&mut group, &terrain);
+    bench_path(&mut group, &terrain, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
 
     let small = chunk(1, 3, 0, 3);
     let mut group = c.benchmark_group("chunk");
     bench_input(&mut group, &small);
     bench_field::<ChunkField>(&mut group, &small);
+    bench_path(&mut group, &small, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
 
     let mut group = c.benchmark_group("compounds");
@@ -391,7 +506,17 @@ fn inputs(c: &mut Criterion) {
     let mut group = c.benchmark_group("hover_stack");
     bench_input(&mut group, &hover);
     bench_field::<HoverKey>(&mut group, &hover);
+    bench_path(&mut group, &hover, ["hover_event", "id"]);
     group.finish();
+
+    for (name, element, payload) in [
+        ("deep_walk_strings", 8, &[0, 0][..]),
+        ("deep_walk_compounds", 10, &[1, 0, 1, b'a', 0, 0][..]),
+    ] {
+        let mut group = c.benchmark_group(name);
+        bench_borrowed(&mut group, &deep_walk(element, payload));
+        group.finish();
+    }
 }
 
 criterion_group! {
