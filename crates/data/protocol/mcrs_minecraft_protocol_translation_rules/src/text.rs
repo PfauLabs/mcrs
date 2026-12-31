@@ -24,7 +24,7 @@ use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{
-    Budget, EncodedTag, NetworkTag, StrRef, StringPlace, without_nbt_budget,
+    EncodedTag, NetworkTag, StrRef, StringPlace, without_nbt_budget,
 };
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
@@ -321,19 +321,32 @@ impl NbtRules {
         e: &mut Editor<'a, '_>,
         text: &Part<'a, NetworkTag<'a>>,
     ) -> Result<u64, TranslateError> {
-        self.rewrite_text(e, text, text.value().tag())
+        let mut marked = false;
+        text.value().tag().visit_strings(|place, string| {
+            marked = marked || self.marks_rewrite(place, string);
+        });
+        self.rewrite_marked(e, text, marked)
     }
 
-    pub(crate) fn rewrite_text<'a, T>(
+    pub(crate) fn span_text<'a, T>(
         &self,
         e: &mut Editor<'a, '_>,
         text: &Part<'a, T>,
-        tag: EncodedTag<'a>,
     ) -> Result<u64, TranslateError> {
         let mut marked = false;
-        tag.visit_strings(|place, string| {
+        NetworkTag::read_strings(&mut text.bytes(), |place, string| {
             marked = marked || self.marks_rewrite(place, string);
-        });
+        })
+        .map_err(|_| MALFORMED)?;
+        self.rewrite_marked(e, text, marked)
+    }
+
+    fn rewrite_marked<'a, T>(
+        &self,
+        e: &mut Editor<'a, '_>,
+        text: &Part<'a, T>,
+        marked: bool,
+    ) -> Result<u64, TranslateError> {
         if !marked {
             return Ok(0);
         }
@@ -979,9 +992,14 @@ impl NbtRules {
     }
 
     pub(crate) fn up_text(&self, span: &[u8]) -> bool {
-        !(self.conversions.is_empty() && self.key_renames.is_empty())
-            && NetworkTag::read(&mut &*span, &mut Budget::unlimited())
-                .map_or(true, |tag| self.reacts(Direction::Up, tag.tag()))
+        if self.conversions.is_empty() && self.key_renames.is_empty() {
+            return false;
+        }
+        let mut reacts = false;
+        let read = NetworkTag::read_strings(&mut &*span, |place, string| {
+            reacts = reacts || self.reacts_to(Direction::Up, place, string);
+        });
+        reacts || read.is_err()
     }
 
     #[must_use]

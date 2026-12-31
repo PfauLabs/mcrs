@@ -54,6 +54,34 @@ impl<'a> NetworkTag<'a> {
         Ok(Self { bytes, tag })
     }
 
+    pub fn read_strings(
+        input: &mut &'a [u8],
+        visit: impl FnMut(StringPlace, StrRef<'a>),
+    ) -> Result<Self, ReadError> {
+        let start = *input;
+        let mut rest = start;
+        let kind = root_kind(&mut rest)?;
+        let payload = rest;
+        pass::<false>(
+            &mut rest,
+            kind,
+            0,
+            &mut Budget::unlimited(),
+            &mut Vec::new(),
+            strings(visit),
+        )?;
+        let bytes = input
+            .split_off(..start.len() - rest.len())
+            .ok_or(ReadError::UnexpectedEnd)?;
+        let payload = payload
+            .get(..payload.len() - rest.len())
+            .ok_or(ReadError::UnexpectedEnd)?;
+        Ok(Self {
+            bytes,
+            tag: EncodedTag::from_parts(kind, payload),
+        })
+    }
+
     #[inline]
     pub fn as_bytes(self) -> &'a [u8] {
         self.bytes
@@ -188,12 +216,8 @@ impl<'a> EncodedTag<'a> {
         self.walk(budget, |_| {}).map(drop)
     }
 
-    pub fn visit_strings(self, mut visit: impl FnMut(StringPlace, StrRef<'a>)) {
-        let checked = self.walk(&mut Budget::unlimited(), |found| match found {
-            Found::Key(bytes) => visit(StringPlace::Key, StrRef::new(bytes)),
-            Found::Value(bytes) => visit(StringPlace::Value, StrRef::new(bytes)),
-            Found::Floats { .. } => {}
-        });
+    pub fn visit_strings(self, visit: impl FnMut(StringPlace, StrRef<'a>)) {
+        let checked = self.walk(&mut Budget::unlimited(), strings(visit));
         debug_assert!(checked.is_ok());
     }
 
@@ -234,6 +258,15 @@ fn clear_negative_zeros<const N: usize>(bytes: &mut [u8], count: usize) {
         {
             *value = [0; N];
         }
+    }
+}
+
+#[inline]
+fn strings<'a>(mut visit: impl FnMut(StringPlace, StrRef<'a>)) -> impl FnMut(Found<'a>) {
+    move |found| match found {
+        Found::Key(bytes) => visit(StringPlace::Key, StrRef::new(bytes)),
+        Found::Value(bytes) => visit(StringPlace::Value, StrRef::new(bytes)),
+        Found::Floats { .. } => {}
     }
 }
 

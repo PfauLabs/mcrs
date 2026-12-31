@@ -985,13 +985,10 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             return self.text_up(token);
         }
         let field = self.field(token.at, token.rest)?;
-        let tag = NetworkTag::read(&mut field.bytes(), &mut Budget::unlimited())
-            .map_err(|_| self.fail(MALFORMED))?
-            .tag();
         let dropped = self
             .rules
             .nbt
-            .rewrite_text(self.editor, &field, tag)
+            .span_text(self.editor, &field)
             .map_err(|error| self.fail(error))?;
         self.count(dropped);
         Ok(())
