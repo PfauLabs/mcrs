@@ -241,8 +241,7 @@ the next tag. It is a `Vec` with one entry of 8 bytes for each container, in the
 
 | Part of the entry | Size | Use |
 |---|---|---|
-| the length of the payload | 31 bits | the end of the container in the bytes |
-| a key can repeat | 1 bit | section "Repeated keys" below |
+| the length of the payload, at most `i32::MAX` | 32 bits | the end of the container in the bytes |
 | the number of entries for the containers inside | 32 bits | the next container in the index |
 
 The first pass writes the entries, so there is no second pass. A value that is not a container gets no entry,
@@ -303,14 +302,8 @@ The design without an index has the bound "512 levels times the tags". The budge
 **Repeated keys.** `entries` gives each entry in the order of the bytes, repeats included. `get` gives the
 last value for the key, as the tree does. Section "serde" gives the rule for a struct.
 
-The indexed pass gives each key one of 128 places. The place comes from the length of the key and its last 4
-bytes, with one multiplication. A key of fewer than 4 bytes uses all its bytes. Thus the cost does not grow with
-the key.
-
-The pass sets the bit "a key can repeat" of a compound in two cases. Two keys have the same place, or a key has a
-byte of `80` or more. The second case is necessary, because `61` and
-`C1 A1` are different bytes for one text. When the bit is clear, no key repeats. `get` then stops at the first
-hit, and the serde reader does no pass over the keys. When the bit is set, the reader does the exact test.
+The index records nothing about the keys. Thus `get` reads each entry of the compound, also after a hit. The
+index gives the end of each value, so one entry costs one step. The indexed pass does no work for a key.
 
 **Arrays.** An array adds no level. A Byte array is `&[u8]`. An Int array and a Long array are
 `BigEndian<'a, 4>` and `BigEndian<'a, 8>`. The type wraps `&'a [[u8; N]]`, which has an alignment of 1. The
@@ -779,12 +772,10 @@ shared position behind `&mut` for this reason, and the index removes it.
 **Repeated keys in a struct.** serde refuses a field that comes two times. The format thus hides the
 repeat. `deserialize_struct` gets the static list of the known fields, and it works in this way:
 
-1. When the index says that no key repeats, the reader gives the entries in the order of the bytes. The
-   steps below do not run.
-2. One pass over the keys sets one bit for each known field. The bits are one `u128`. A struct with more
+1. One pass over the keys sets one bit for each known field. The bits are one `u128`. A struct with more
    known fields gets one pass for each 128 of them.
-3. When no bit is set two times, the reader gives the entries in the order of the bytes.
-4. When a known field repeats, the reader gives each known field one time, with the value of `get`. It then
+2. When no bit is set two times, the reader gives the entries in the order of the bytes.
+3. When a known field repeats, the reader gives each known field one time, with the value of `get`. It then
    gives each unknown key, so that `deny_unknown_fields` still refuses it.
 
 The passes allocate nothing. A tree has no repeated key, so its reader has no such pass. The reader does not
@@ -1246,7 +1237,7 @@ the same disassembly. An allocation count uses a warm buffer. The rows do not re
 | 3 to 8 | A recursive function that builds or writes a tree handles each leaf kind in a separate function. Its frame has at most 400 bytes for each level in a read of a tree and 128 in a write of a tree. For each other recursive function, the pull request states the bytes. |
 | 3 to 8 | `Tag::kind` is one load, with no jump table and no `unsafe`. |
 | 3 | `TagView::read` checks the bytes and fills the index in one walk. |
-| 3 | The place of a key costs one load and one multiplication, not one for each byte. The test for ASCII is `is_ascii`. |
+| 3 | The index records nothing about the keys. `get` reads each entry and gives the last value for the key. |
 | 3 | The first pass has one `match` on the kind byte for each tag. The leaf kinds are in the loops of the compound and of the list. Only a container is a call. A List of Strings has its own loop. |
 | 3 | The first pass takes the input and returns the rest by value. The counters of a compound and of a list are local. They go into the state before each container inside, so the budget compare sees each tag. |
 | 3 | A List adds its number of elements to the tags before its first element. A test reads a List of empty compounds above the budget and shows that the index does not grow past the budget. |
@@ -1588,8 +1579,10 @@ Its walks and its written sizes agreed with those of the public libraries. It is
 - **A second method that gives the bytes and no view.** A hop then does two passes, or the API has two reads.
   `TagView::read` gives both.
 - **An index inside the encoded tag.** Each `Decode` then allocates, and a packet that nobody reads pays for it.
-- **An index with no bit for a repeated key.** The indexed pass is then up to 20 percent faster. The serde read
-  of `compounds` takes 266 µs in place of 185 µs, because each struct needs the pass over its keys.
+- **An index with a bit for a repeated key.** The pass then does work for each key: a place from the bytes of the
+  key, a test for ASCII and a set of places. The instruction counts of the indexed pass are 1.65 to 1.85 times the
+  counts of the check on `terrain` and `compounds`, and 1.2 times without the bit. The serde read then needs no pass
+  over the keys. The prototype read `compounds` in 185 µs with the bit and in 266 µs without it.
 - **A tree with `String`.** The read of `compounds` takes 507 µs and 20483 allocations.
 - **`compact_str` for the tree.** It read `compounds` in 398 µs, our type in 266 µs. It also adds a dependency.
 - **`smol_str` for the tree.** Its long strings have shared ownership, which the rules forbid.

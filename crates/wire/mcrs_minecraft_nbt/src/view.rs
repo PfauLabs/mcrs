@@ -203,20 +203,10 @@ impl<'i, 'a> CompoundRef<'i, 'a> {
     }
 
     pub fn get(self, key: &str) -> Option<TagView<'i, 'a>> {
-        let mut values = self
-            .entries()
+        self.entries()
             .filter(|entry| entry.key == *key)
-            .map(Entry::value);
-        if self
-            .0
-            .slots
-            .first()
-            .is_some_and(|slot| slot.key_can_repeat())
-        {
-            values.last()
-        } else {
-            values.next()
-        }
+            .map(Entry::value)
+            .last()
     }
 
     #[inline]

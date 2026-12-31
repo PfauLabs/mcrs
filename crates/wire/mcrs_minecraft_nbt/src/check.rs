@@ -12,24 +12,19 @@ const INDEX_KEPT_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Slot {
-    length_and_repeats: u32,
+    length: u32,
     inner: u32,
 }
 
 impl Slot {
     const EMPTY: Self = Self {
-        length_and_repeats: 0,
+        length: 0,
         inner: 0,
     };
 
     #[inline]
     pub(crate) fn length(self) -> usize {
-        (self.length_and_repeats >> 1) as usize
-    }
-
-    #[inline]
-    pub(crate) fn key_can_repeat(self) -> bool {
-        self.length_and_repeats & 1 != 0
+        self.length as usize
     }
 
     #[inline]
@@ -69,12 +64,6 @@ pub(crate) enum Found<'a> {
         left: usize,
         count: usize,
     },
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Keys {
-    Distinct,
-    CanRepeat,
 }
 
 #[derive(Default)]
@@ -263,14 +252,14 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
     }
 
     #[inline]
-    fn close(&mut self, slot: usize, length: u32, keys: Keys) {
+    fn close(&mut self, slot: usize, length: u32) {
         if !INDEXED {
             return;
         }
         let inner = self.slots.len() - slot - 1;
         if let Some(entry) = self.slots.get_mut(slot) {
             *entry = Slot {
-                length_and_repeats: (length << 1) | u32::from(keys == Keys::CanRepeat),
+                length,
                 inner: inner as u32,
             };
         }
@@ -312,11 +301,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
                     input = self.value(input, id, level, &mut charge)?;
                 }
             }
-            self.close(
-                slot,
-                container_length(before - input.len())?,
-                Keys::Distinct,
-            );
+            self.close(slot, container_length(before - input.len())?);
         }
         charge.bytes += 4 * count as u64;
         self.add(&mut charge);
@@ -328,8 +313,6 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
         let level = self.enter(level)?;
         let before = input.len();
         let slot = self.open()?;
-        let mut places = 0u128;
-        let mut keys = Keys::Distinct;
         let mut charge = Charge::default();
         loop {
             let (id, rest) = byte(input)?;
@@ -343,17 +326,10 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             };
             charge.bytes += 2 * key.len() as u64;
             charge.tags += 1;
-            if INDEXED && keys == Keys::Distinct {
-                let place = place_of(key);
-                if !key.is_ascii() || places & place != 0 {
-                    keys = Keys::CanRepeat;
-                }
-                places |= place;
-            }
             (self.visit)(Found::Key(key));
             input = self.value(rest, id, level, &mut charge)?;
         }
-        self.close(slot, container_length(before - input.len())?, keys);
+        self.close(slot, container_length(before - input.len())?);
         self.add(&mut charge);
         Ok(input)
     }
@@ -365,16 +341,4 @@ fn without_key(id: u8) -> ReadError {
         Some(_) => ReadError::UnexpectedEnd,
         None => ReadError::UnknownKind(id),
     }
-}
-
-#[inline]
-fn place_of(key: &[u8]) -> u128 {
-    let word = match key.last_chunk::<4>() {
-        Some(&tail) => u32::from_le_bytes(tail),
-        None => key
-            .iter()
-            .fold(0, |word, &byte| (word << 8) | u32::from(byte)),
-    };
-    let mixed = word ^ (key.len() as u32) << 3;
-    1 << (mixed.wrapping_mul(0x9E37_79B1) >> 25)
 }
