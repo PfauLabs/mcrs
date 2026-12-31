@@ -414,7 +414,7 @@ impl<'t> WireCheck<'t> {
             }
             Tag::Word { .. } => usize::try_from(self.count(input)?).map_err(|_| self.bad())?,
         };
-        let case = cases.get(index).ok_or(self.bad())?;
+        let case = cases.get(index).ok_or_else(|| self.bad())?;
         self.nested(*case, input, level, sink)
     }
 
@@ -455,7 +455,7 @@ impl<'t> WireCheck<'t> {
             let at = *input;
             let raw = i32::try_from(self.count(input)?).map_err(|_| self.bad())?;
             match sink.component(raw, token(at, input))? {
-                Patch::Keep(_) => kept = kept.checked_add(1).ok_or(self.bad())?,
+                Patch::Keep(_) => kept = kept.checked_add(1).ok_or_else(|| self.bad())?,
                 Patch::Drop(_) => sink.cut(at, input, Cut::Entry)?,
             }
         }
@@ -503,7 +503,7 @@ impl<'t> WireCheck<'t> {
     ) -> Result<(), ShapeError> {
         let mut node = start;
         loop {
-            match self.node(node).ok_or(self.bad())? {
+            match self.node(node).ok_or_else(|| self.bad())? {
                 Shape::Optional(item) => {
                     if !self.boolean(input)? {
                         return Ok(());
@@ -577,7 +577,7 @@ impl<'t> WireCheck<'t> {
                 Roots::Predicate | Roots::PredicateOnly => self.predicate(roots, input, sink)?,
             };
             if let Patch::Keep(_) = patch {
-                kept = kept.checked_add(1).ok_or(self.bad())?;
+                kept = kept.checked_add(1).ok_or_else(|| self.bad())?;
             }
         }
         sink.recount(mark, kept)
@@ -847,7 +847,7 @@ impl<'t> WireCheck<'t> {
             .ok_or(ShapeError::UnexpectedEnd)?;
         let text = core::str::from_utf8(text).map_err(|_| self.bad())?;
         let max = usize::try_from(max).map_err(|_| self.bad())?;
-        if text.encode_utf16().nth(max).is_some() {
+        if text.len() > max && text.encode_utf16().nth(max).is_some() {
             return Err(self.bad());
         }
         *input = rest;
