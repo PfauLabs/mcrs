@@ -854,6 +854,7 @@ impl<'t> WireCheck<'t> {
         Ok(())
     }
 
+    #[inline(never)]
     fn nbt<'a, S: WireSink<'a>>(
         &self,
         input: &mut &'a [u8],
