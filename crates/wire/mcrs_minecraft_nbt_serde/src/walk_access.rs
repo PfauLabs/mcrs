@@ -223,29 +223,25 @@ fn unwrap<'de, T: DeserializeSeed<'de>>(
     value
 }
 
-pub(crate) struct Scalars<'de, const ID: u8, E> {
+pub(crate) struct Scalars<'de, const ID: u8> {
     rest: &'de [u8],
-    error: PhantomData<E>,
 }
 
-impl<'de, const ID: u8, E> Scalars<'de, ID, E> {
+impl<'de, const ID: u8> Scalars<'de, ID> {
     #[inline]
     pub(crate) fn new(rest: &'de [u8]) -> Self {
-        Self {
-            rest,
-            error: PhantomData,
-        }
+        Self { rest }
     }
 }
 
-impl<'de, const ID: u8, E: de::Error> de::SeqAccess<'de> for Scalars<'de, ID, E> {
-    type Error = E;
+impl<'de, const ID: u8> de::SeqAccess<'de> for Scalars<'de, ID> {
+    type Error = Error;
 
     #[inline(always)]
     fn next_element_seed<T: DeserializeSeed<'de>>(
         &mut self,
         seed: T,
-    ) -> Result<Option<T::Value>, E> {
+    ) -> Result<Option<T::Value>, Error> {
         match split_number(&mut self.rest, ID) {
             Some(number) => seed.deserialize(Scalar(number, PhantomData)).map(Some),
             None => Ok(None),

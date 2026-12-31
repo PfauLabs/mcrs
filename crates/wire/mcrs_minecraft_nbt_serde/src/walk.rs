@@ -7,16 +7,10 @@ use serde::de::{Deserialize, DeserializeOwned, DeserializeSeed, Deserializer};
 
 use crate::error::Error;
 use crate::fast_reader;
-use crate::walk_reader::Reader;
+use crate::walk_reader::{Reader, Root};
 use crate::walk_value::Value;
 
 pub const DEFAULT_INFLATE_LIMIT: usize = 104_857_600;
-
-#[derive(Clone, Copy)]
-pub(crate) enum Root {
-    Network,
-    File,
-}
 
 pub fn from_network<'de, T: Deserialize<'de>>(
     input: &mut &'de [u8],

@@ -9,6 +9,12 @@ use serde::de;
 use crate::error::Error;
 
 #[derive(Clone, Copy)]
+pub(crate) enum Root {
+    Network,
+    File,
+}
+
+#[derive(Clone, Copy)]
 pub(crate) struct Reader<'de> {
     pub(crate) input: &'de [u8],
     pub(crate) bytes: u64,

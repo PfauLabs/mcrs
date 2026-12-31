@@ -11,8 +11,7 @@ use serde::forward_to_deserialize_any;
 
 use crate::error::Dropped;
 use crate::fast_skip::{self, Left, size};
-use crate::walk::Root;
-use crate::walk_reader::{Num, split_number};
+use crate::walk_reader::{Num, Root, split_number};
 use crate::walk_value::Scalar;
 
 type R<T> = Result<T, Dropped>;

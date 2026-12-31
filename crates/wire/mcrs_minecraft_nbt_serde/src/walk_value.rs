@@ -48,15 +48,15 @@ impl<'r, 'de> Value<'r, 'de> {
         match id {
             BYTE_ARRAY_ID => {
                 let payload = reader.array(1)?;
-                visitor.visit_seq(Scalars::<BYTE_ID, Error>::new(payload))
+                visitor.visit_seq(Scalars::<BYTE_ID>::new(payload))
             }
             INT_ARRAY_ID => {
                 let payload = reader.array(4)?;
-                visitor.visit_seq(Scalars::<INT_ID, Error>::new(payload))
+                visitor.visit_seq(Scalars::<INT_ID>::new(payload))
             }
             LONG_ARRAY_ID => {
                 let payload = reader.array(8)?;
-                visitor.visit_seq(Scalars::<LONG_ID, Error>::new(payload))
+                visitor.visit_seq(Scalars::<LONG_ID>::new(payload))
             }
             _ => Self::list(reader, visitor),
         }
@@ -95,12 +95,12 @@ impl<'r, 'de> Value<'r, 'de> {
             reader.within_budget()?;
             reader.leave();
             return match element {
-                BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID, Error>::new(payload)),
-                SHORT_ID => visitor.visit_seq(Scalars::<SHORT_ID, Error>::new(payload)),
-                INT_ID => visitor.visit_seq(Scalars::<INT_ID, Error>::new(payload)),
-                LONG_ID => visitor.visit_seq(Scalars::<LONG_ID, Error>::new(payload)),
-                FLOAT_ID => visitor.visit_seq(Scalars::<FLOAT_ID, Error>::new(payload)),
-                _ => visitor.visit_seq(Scalars::<DOUBLE_ID, Error>::new(payload)),
+                BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID>::new(payload)),
+                SHORT_ID => visitor.visit_seq(Scalars::<SHORT_ID>::new(payload)),
+                INT_ID => visitor.visit_seq(Scalars::<INT_ID>::new(payload)),
+                LONG_ID => visitor.visit_seq(Scalars::<LONG_ID>::new(payload)),
+                FLOAT_ID => visitor.visit_seq(Scalars::<FLOAT_ID>::new(payload)),
+                _ => visitor.visit_seq(Scalars::<DOUBLE_ID>::new(payload)),
             };
         }
         if count > reader.input.len() {
@@ -553,9 +553,9 @@ impl<'de> de::Deserializer<'de> for Payload<'de> {
 
     fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         match self.element {
-            BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID, Error>::new(self.bytes)),
-            INT_ID => visitor.visit_seq(Scalars::<INT_ID, Error>::new(self.bytes)),
-            _ => visitor.visit_seq(Scalars::<LONG_ID, Error>::new(self.bytes)),
+            BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID>::new(self.bytes)),
+            INT_ID => visitor.visit_seq(Scalars::<INT_ID>::new(self.bytes)),
+            _ => visitor.visit_seq(Scalars::<LONG_ID>::new(self.bytes)),
         }
     }
 
