@@ -170,3 +170,24 @@ fn the_order_of_the_keys_does_not_change_a_comparison_of_values() {
         assert_eq!(nested(&forward) == nested(&other), same);
     }
 }
+
+#[test]
+fn a_list_keeps_each_edit_in_any_order_of_the_edits() {
+    let compound = |value: i32| Tag::from(numbers(&[("a", value)]));
+    let mut bytes = Vec::new();
+    let read_list = (0..100).map(compound).collect::<Vec<_>>();
+    Tag::from(read_list).write(&mut bytes).unwrap();
+    for edits in [1, 32, 33, 100] {
+        let mut tag = read(&bytes);
+        let list = tag.as_list_mut().unwrap();
+        for index in (100 - edits..100).rev() {
+            *list.get_mut(index).unwrap() = compound(-1);
+        }
+        assert_eq!(list.get_mut(100), None);
+        let expected = (0..100).map(|at| compound(if at < 100 - edits { at as i32 } else { -1 }));
+        let expected = Tag::from(expected.collect::<Vec<_>>());
+        let mut written = Vec::new();
+        tag.write(&mut written).unwrap();
+        assert_eq!((&tag, &read(&written)), (&expected, &expected), "{edits}");
+    }
+}

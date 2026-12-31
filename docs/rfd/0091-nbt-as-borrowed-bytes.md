@@ -568,7 +568,9 @@ A container of a tree has one of two forms, and both forms are private:
 - **Owned.** A `Vec` holds one node for each entry or element.
 
 A read makes one encoded container. A write copies its bytes. An edit makes a container owned only when the change
-needs nodes, and a container inside it stays encoded. `Compound::new` and the collect of entries give the owned form.
+needs nodes, and a container inside it stays encoded. `List::get_mut` of an encoded list copies one element into a list of
+edits, which stays in the order of the elements. The list of edits holds at most 32 elements. The next `get_mut` of another
+element makes the list owned, so the time of many edits does not depend on their order. `Compound::new` and the collect of entries give the owned form.
 
 **The block.** A block is one `Box<[u8]>` with these parts:
 

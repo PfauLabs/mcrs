@@ -35,6 +35,7 @@ use crate::view::{
 use crate::wire::SinkOutput;
 use crate::wire::{Output, array, check_length, check_level, count};
 
+const LISTED: usize = 32;
 const MOVED: usize = 1 << 16;
 const OPENED: usize = 512;
 const LARGEST_BLOCK: usize = i32::MAX as usize;
@@ -887,12 +888,15 @@ impl List {
     }
 
     pub fn get_mut(&mut self, index: usize) -> Option<&mut Tag> {
-        if let Items::Encoded(e) = &mut self.0 {
-            let base = mem::take(e);
-            self.0 = Items::Patched(Box::new(Patched {
-                base,
-                edits: Vec::new(),
-            }));
+        match &mut self.0 {
+            Items::Encoded(e) => {
+                let (base, edits) = (mem::take(e), Vec::new());
+                self.0 = Items::Patched(Box::new(Patched { base, edits }));
+            }
+            Items::Patched(p) if p.edits.len() == LISTED && p.edit(index).is_err() => {
+                self.items_mut();
+            }
+            _ => {}
         }
         let patched = match &mut self.0 {
             Items::Owned(v) => return v.get_mut(index),
@@ -905,13 +909,13 @@ impl List {
                 let (place, element) = Container::of(&patched.base)
                     .view(Kind::List)
                     .element(index)?;
-                let edit = Edit {
+                patched.edits.push(Edit {
                     index: index as u32,
                     start: place.start as u32,
                     end: place.end as u32,
                     tag: roomy(unwrapped(element), lower(patched.base.head().levels)),
-                };
-                patched.edits.insert(at, edit);
+                });
+                patched.edits.sort_unstable_by_key(|e| e.index);
                 at
             }
         };
@@ -1776,12 +1780,6 @@ macro_rules! container_traits {
 container_traits!(List, ListRef, debug_list);
 container_traits!(Compound, CompoundRef, debug_map);
 
-impl From<&str> for Tag {
-    fn from(value: &str) -> Self {
-        Self::String(value.into())
-    }
-}
-
 macro_rules! tag_from {
     ($($source:ty => $variant:ident),* $(,)?) => {$(
         impl From<$source> for Tag {
@@ -1793,10 +1791,12 @@ macro_rules! tag_from {
 }
 
 tag_from! {
+    bool => Byte,
     i8 => Byte,
     i16 => Short,
     i32 => Int,
     i64 => Long,
+    &str => String,
     String => String,
     &String => String,
     TagString => String,
@@ -1833,12 +1833,6 @@ impl From<f32> for Tag {
 impl From<f64> for Tag {
     fn from(value: f64) -> Self {
         Self::double(value)
-    }
-}
-
-impl From<bool> for Tag {
-    fn from(value: bool) -> Self {
-        Self::Byte(i8::from(value))
     }
 }
 
