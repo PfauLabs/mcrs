@@ -48,9 +48,7 @@ pub struct StackNames<'w> {
 
 #[must_use]
 pub fn shows_inventory_menu(menus: &Menus) -> bool {
-    menus
-        .open()
-        .is_some_and(|open| menus.iter().next() == Some(open))
+    menus.open().is_some_and(|open| menus.first() == Some(open))
 }
 
 impl StackNames<'_> {

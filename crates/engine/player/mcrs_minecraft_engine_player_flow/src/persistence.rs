@@ -1,4 +1,5 @@
 use bevy_app::{App, Plugin};
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Component, Res, ResMut, Resource, With};
@@ -765,16 +766,30 @@ pub fn load_player(world: &mut World, player: Entity) {
             return;
         }
     };
-    let Some(registry) = world.remove_resource::<PersistedRegistry>() else {
+    let Some(registry) = world.get_resource::<PersistedRegistry>() else {
         error!("player data loaded without a persisted-component registry");
         return;
     };
-    let result = PersistedSnapshot::from_dat(dat, &registry, &path)
-        .and_then(|snapshot| registry.apply(world, player, &snapshot));
-    world.insert_resource(registry);
-    if let Err(err) = result {
-        error!(%uuid, "player data not loaded, never saving it: {err}");
-        world.entity_mut(player).insert(UnreadablePlayerDat);
+    match PersistedSnapshot::from_dat(dat, registry, &path) {
+        Ok(snapshot) => apply_snapshot(world, player, &snapshot),
+        Err(err) => {
+            error!(%uuid, "player data not loaded, never saving it: {err}");
+            world.entity_mut(player).insert(UnreadablePlayerDat);
+        }
+    }
+}
+
+pub(crate) fn apply_snapshot(world: &mut World, player: Entity, snapshot: &PersistedSnapshot) {
+    let applied = world.try_resource_scope(|world, registry: Mut<PersistedRegistry>| {
+        registry.apply(world, player, snapshot)
+    });
+    match applied {
+        Some(Ok(())) => {}
+        Some(Err(err)) => {
+            error!(?player, "player data not loaded, never saving it: {err}");
+            world.entity_mut(player).insert(UnreadablePlayerDat);
+        }
+        None => error!("player data loaded without a persisted-component registry"),
     }
 }
 
@@ -783,17 +798,8 @@ pub fn apply_join_snapshot(world: &mut World, player: Entity, snapshot: &Persist
         world.entity_mut(player).insert(UnreadablePlayerDat);
         return;
     }
-    let Some(registry) = world.remove_resource::<PersistedRegistry>() else {
-        error!("player data loaded without a persisted-component registry");
-        return;
-    };
-    let result = registry.apply(world, player, snapshot);
-    world.insert_resource(registry);
+    apply_snapshot(world, player, snapshot);
     set_movement_speed_base(world, player);
-    if let Err(err) = result {
-        error!(?player, "player data not loaded, never saving it: {err}");
-        world.entity_mut(player).insert(UnreadablePlayerDat);
-    }
 }
 
 fn set_movement_speed_base(world: &mut World, player: Entity) {

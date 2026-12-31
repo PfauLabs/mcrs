@@ -10,22 +10,17 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Registered;
 
-#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlayerEntityType {
     id: Option<u16>,
     tags: Vec<u16>,
 }
 
 impl PlayerEntityType {
-    pub(crate) const UNKNOWN: Self = Self {
-        id: None,
-        tags: Vec::new(),
-    };
-
     fn of(registries: &Registries) -> Self {
         let registry = EntityType::REGISTRY.location();
         let Some(player) = registries.id_of(registry, EntityType::Player.location()) else {
-            return Self::UNKNOWN;
+            return Self::default();
         };
         let mut tags = Vec::new();
         if let Some(entity_type_tags) = registries.tags::<EntityType>() {
@@ -52,12 +47,6 @@ impl PlayerEntityType {
                 u16::try_from(tag).is_ok_and(|tag| self.tags.contains(&tag))
             }
         }
-    }
-}
-
-impl Default for PlayerEntityType {
-    fn default() -> Self {
-        Self::UNKNOWN
     }
 }
 

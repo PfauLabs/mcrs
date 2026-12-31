@@ -184,7 +184,7 @@ fn mark_unshown(
     menus: &Query<MenuItem<'static>>,
     dirty: &mut Vec<Dirty>,
 ) {
-    let Some(first) = viewer_menus.iter().next() else {
+    let Some(first) = viewer_menus.first() else {
         return;
     };
     let slots = |menu| {

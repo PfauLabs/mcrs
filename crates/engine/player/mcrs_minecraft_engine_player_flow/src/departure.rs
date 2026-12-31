@@ -68,7 +68,6 @@ impl CarriedPlayer {
         player: &mut EntityWorldMut<'_>,
         cause: CaptureCause,
     ) -> Result<Self, DimensionChangeError> {
-        Self::check(player.as_readonly())?;
         let id = player.id();
         let profile = player.get::<GameProfile>().cloned();
         let swing = player.get::<PlayerSwing>().copied();
@@ -119,15 +118,7 @@ impl CarriedPlayer {
         if let Some(swing) = self.swing {
             world.entity_mut(player).insert(swing);
         }
-        if let Some(registry) = world.remove_resource::<PersistedRegistry>() {
-            if let Err(err) = registry.apply(world, player, &snapshot) {
-                error!(?player, "player transfer state not applied: {err}");
-                world.entity_mut(player).insert(UnreadablePlayerDat);
-            }
-            world.insert_resource(registry);
-        } else {
-            error!("player transfer has no persisted-component registry");
-        }
+        persistence::apply_snapshot(world, player, &snapshot);
         world.flush();
         let mut player = world.entity_mut(player);
         self.hidden_by.restore(&mut player);

@@ -15,19 +15,15 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
 
-#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct EnchantmentEffects {
     by_enchantment: Vec<Vec<EnchantmentEffectComponentType>>,
 }
 
 impl EnchantmentEffects {
-    const NONE: Self = Self {
-        by_enchantment: Vec::new(),
-    };
-
     fn of(registries: &Registries) -> Self {
         let Some(registry) = registries.registry::<EnchantmentFile>() else {
-            return Self::NONE;
+            return Self::default();
         };
         Self {
             by_enchantment: registry.values().iter().map(effects_of).collect(),
@@ -54,12 +50,6 @@ fn effects_of(file: &EnchantmentFile) -> Vec<EnchantmentEffectComponentType> {
         .copied()
         .filter(|&component| file.effects.contains(component))
         .collect()
-}
-
-impl Default for EnchantmentEffects {
-    fn default() -> Self {
-        Self::NONE
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

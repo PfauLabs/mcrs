@@ -32,7 +32,7 @@ pub(crate) fn close_menu_sync(
     let Ok((viewer_menus, owner)) = viewers.get(viewer) else {
         return;
     };
-    let Some(first) = viewer_menus.iter().next() else {
+    let Some(first) = viewer_menus.first() else {
         return;
     };
     if first == menu {

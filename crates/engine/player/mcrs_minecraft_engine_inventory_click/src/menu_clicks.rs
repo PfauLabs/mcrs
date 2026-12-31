@@ -83,13 +83,13 @@ impl MenuClicks<'_, '_> {
             parts,
             buttons: *buttons,
             shown,
-            slots: &slots,
+            slots,
         };
         let planned = mcrs_minecraft_inventory_click::request(
             click,
             clicker.player,
             &click_menu,
-            &slots,
+            &click_menu.slots,
             &mut drag,
             &mut self.ops,
         );

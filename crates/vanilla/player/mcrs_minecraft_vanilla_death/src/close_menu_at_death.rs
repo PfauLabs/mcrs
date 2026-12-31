@@ -34,7 +34,7 @@ pub(crate) fn close_menu_at_death(
         let Ok((menus, holders, transform, shape, uuid)) = players.get(death.target) else {
             continue;
         };
-        if menus.open() == menus.iter().next() {
+        if menus.open() == menus.first() {
             continue;
         }
         let launch = hand_launch(

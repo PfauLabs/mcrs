@@ -8,13 +8,12 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 
 use crate::click_slots::ClickSlots;
 
-#[derive(Clone)]
 pub(crate) struct ClickMenu<'menu> {
     pub(crate) layout: &'menu MenuLayout,
     pub(crate) parts: &'menu MenuParts,
     pub(crate) buttons: MenuButtons,
     pub(crate) shown: Option<Range<u16>>,
-    pub(crate) slots: &'menu ClickSlots<'menu>,
+    pub(crate) slots: ClickSlots<'menu>,
 }
 
 impl ClickMenu<'_> {

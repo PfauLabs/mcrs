@@ -1,4 +1,3 @@
-use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::InRef;
@@ -41,7 +40,7 @@ pub(crate) fn apply_creative_packet(
     let Ok((player_menus, game_mode, drops)) = players.get_mut(player) else {
         return;
     };
-    let Some(first) = player_menus.iter().next() else {
+    let Some(first) = player_menus.first() else {
         return;
     };
     let Ok((layout, parts)) = menus.get(first) else {
@@ -68,11 +67,11 @@ pub(crate) fn apply_creative_packet(
             dropped
         };
         if dropped && let Some(stack) = stack {
-            request_action(
-                commands.reborrow(),
+            PlayerInventoryAction {
                 player,
-                InventoryActionKind::CreativeDrop(stack.clone()),
-            );
+                kind: InventoryActionKind::CreativeDrop(stack.clone()),
+            }
+            .request(commands.reborrow());
         }
         return;
     }
@@ -80,19 +79,13 @@ pub(crate) fn apply_creative_packet(
         && fits
         && let Some(target) = entry
     {
-        request_action(
-            commands.reborrow(),
+        PlayerInventoryAction {
             player,
-            InventoryActionKind::CreativeSet {
+            kind: InventoryActionKind::CreativeSet {
                 slot: target,
                 stack: stack.cloned(),
             },
-        );
+        }
+        .request(commands.reborrow());
     }
-}
-
-fn request_action(mut commands: Commands, player: Entity, kind: InventoryActionKind) {
-    let action = PlayerInventoryAction { player, kind };
-    commands.write_message(action.clone());
-    commands.trigger(action);
 }

@@ -99,10 +99,9 @@ pub(crate) fn pick_block(
             return;
         }
     };
-    let action = PlayerInventoryAction {
+    PlayerInventoryAction {
         player: request.player,
         kind: InventoryActionKind::PickItem(stack),
-    };
-    commands.write_message(action.clone());
-    commands.trigger(action);
+    }
+    .request(commands.reborrow());
 }

@@ -15,13 +15,12 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
-use mcrs_minecraft_wire::VarInt;
 
 use crate::menu_content::SyncedMenu;
 use crate::menu_content::menu_content;
 use crate::menu_sync::MenuSync;
 use crate::sent_selected::SentSelected;
+use crate::sync_held_slot::held_slot_packet;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
@@ -57,7 +56,7 @@ pub(crate) fn send_full_state(
         else {
             continue;
         };
-        let Some(first) = player_menus.iter().next() else {
+        let Some(first) = player_menus.first() else {
             continue;
         };
         let Ok((layout, parts, &container_id, mut sync)) = menus.get_mut(first) else {
@@ -75,12 +74,7 @@ pub(crate) fn send_full_state(
             &names,
             &mut bytes,
         );
-        packets.write(to(
-            session,
-            PacketPayload::SetHeldSlot(ClientboundSetHeldSlot {
-                slot: VarInt(i32::from(selected.0)),
-            }),
-        ));
+        packets.write(held_slot_packet(session, selected));
         packets.write(to(session, PacketPayload::ContainerSetContent(content)));
         sent.set_if_neq(SentSelected(selected.0));
     }

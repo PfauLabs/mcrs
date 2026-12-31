@@ -23,7 +23,7 @@ pub(crate) fn close_menu_moves(
     let Ok(menus) = menus.get(viewer) else {
         return;
     };
-    let scope = if menus.iter().next() == Some(menu) {
+    let scope = if menus.first() == Some(menu) {
         CloseScope::InventoryMenu
     } else {
         CloseScope::OtherMenu
