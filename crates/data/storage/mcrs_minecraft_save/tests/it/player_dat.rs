@@ -4,9 +4,10 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 use uuid::Uuid;
 
@@ -106,8 +107,11 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     )
     .unwrap();
 
-    let original: NbtCompound = from_gzip_bytes(VANILLA.as_slice()).unwrap();
-    let ours: NbtCompound = from_gzip_bytes(rewritten.as_slice()).unwrap();
+    let read = |bytes: &[u8]| -> NbtCompound {
+        from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited()).unwrap()
+    };
+    let original = read(&VANILLA);
+    let ours = read(&rewritten);
     assert_eq!(
         sorted(NbtTag::Compound(original.clone())),
         sorted(NbtTag::Compound(ours.clone()))

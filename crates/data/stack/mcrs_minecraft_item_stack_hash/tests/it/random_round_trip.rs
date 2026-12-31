@@ -1,5 +1,4 @@
 use std::fs;
-use std::io::Cursor;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_data_value::free_nbt;
@@ -278,7 +277,8 @@ fn template_round_trips(template: &ItemTemplate) {
     let mut nbt = Vec::new();
     mcrs_minecraft_nbt_serde::encode_wire(&NbtTag::Compound(saved.clone()), &mut nbt)
         .expect("the saved form is NBT");
-    let tag: NbtTag = mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(&nbt))
+    let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
+    let tag: NbtTag = mcrs_minecraft_nbt_serde::from_network(&mut &nbt[..], budget)
         .unwrap_or_else(|error| panic!("NBT {nbt:02x?} of {template:?}: {error}"));
     let back = read_saved_template(&tag, names())
         .unwrap_or_else(|error| panic!("read {tag:?}: {error:?}"));

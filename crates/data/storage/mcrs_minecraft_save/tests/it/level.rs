@@ -5,11 +5,11 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_environment::ClockTime;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::nbt_compress::{
-    read_gzip_compound_tag, write_gzip_compound_tag_to_bytes,
-};
+use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_registries::{Registries, Resolve};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
@@ -38,9 +38,11 @@ impl World {
     }
 
     fn compound(&self, relative: &str) -> NbtCompound {
-        read_gzip_compound_tag(std::io::Cursor::new(
-            std::fs::read(self.0.join(relative)).unwrap(),
-        ))
+        from_gzip(
+            &*std::fs::read(self.0.join(relative)).unwrap(),
+            DEFAULT_INFLATE_LIMIT,
+            &mut Budget::unlimited(),
+        )
         .unwrap()
     }
 }

@@ -1,7 +1,7 @@
 use mcrs_minecraft_worldgen_builtin as builtin;
-use std::io::Cursor;
 
-use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_worldgen_feature::template::Template;
 
 #[test]
@@ -29,7 +29,8 @@ fn templates_read_back_from_the_bytes_they_are_served_as(count: usize) {
         let path = format!("minecraft/structure/{}.nbt", id.path());
         assert!(listed.contains(&path), "{path} is not listed");
         let bytes = builtin::asset(&path).unwrap_or_else(|| panic!("{path} is not served"));
-        let read: Template = from_gzip_bytes(Cursor::new(bytes)).unwrap();
+        let read: Template =
+            from_gzip(&*bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited()).unwrap();
         assert_eq!(read, template, "{path}");
     }
     assert!(builtin::asset("minecraft/structure/igloo/top.nbt").is_none());

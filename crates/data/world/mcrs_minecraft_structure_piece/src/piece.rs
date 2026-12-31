@@ -859,7 +859,8 @@ mod tests {
     fn written(piece: &SavedPiece) -> NbtCompound {
         let mut bytes = Vec::new();
         mcrs_minecraft_nbt_serde::to_bytes(piece, &mut bytes).unwrap();
-        mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap()
+        let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
+        mcrs_minecraft_nbt_serde::from_file(&bytes, budget).unwrap()
     }
 
     #[test]

@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
-use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 
@@ -28,9 +29,13 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 
+fn read_template(bytes: &[u8]) -> Result<Template, mcrs_minecraft_nbt_serde::Error> {
+    from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited())
+}
+
 pub(crate) fn template_file(id: &ResourceLocationBuf) -> Option<Template> {
     let bytes = mcrs_minecraft_worldgen_fixtures::template(id)?;
-    Some(from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}")))
+    Some(read_template(&bytes).unwrap_or_else(|e| panic!("{id}: {e}")))
 }
 
 pub fn template_files(names: &BTreeSet<ResourceLocationBuf>) -> Templates {
@@ -171,8 +176,7 @@ pub fn freeze(
     let id = ResourceLocationBuf::read(id).unwrap();
     let bytes = mcrs_minecraft_worldgen_fixtures::template(&id)
         .unwrap_or_else(|| panic!("{id}: no such template"));
-    let template: Template =
-        from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}"));
+    let template: Template = read_template(&bytes).unwrap_or_else(|e| panic!("{id}: {e}"));
     let (frozen, manifest) = template
         .freeze(&id, corpus())
         .unwrap_or_else(|e| panic!("{e}"));

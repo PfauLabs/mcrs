@@ -1,15 +1,14 @@
 use mcrs_minecraft_registry_fixtures::sorted;
-use std::io::Cursor;
 use std::sync::Arc;
 
 use glam::IVec3;
 use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Rotation;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::deserializer::{Deserializer as NbtDeserializer, RootName};
-use mcrs_minecraft_nbt_serde::{to_bytes, to_nbt_compound};
+use mcrs_minecraft_nbt_serde::{from_file_seed, to_bytes, to_nbt_compound};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
@@ -119,12 +118,7 @@ fn piece(element: u32, projection: Projection) -> Piece {
 fn round_trip(context: &PieceContext<'_>, piece: &Piece) -> Piece {
     let mut bytes = Vec::new();
     to_bytes(&context.nbt(piece), &mut bytes).unwrap();
-    PieceSeed(*context)
-        .deserialize(&mut NbtDeserializer::new(
-            Cursor::new(bytes),
-            RootName::Named,
-        ))
-        .unwrap()
+    from_file_seed(PieceSeed(*context), &bytes, &mut Budget::unlimited()).unwrap()
 }
 
 #[test]
@@ -647,12 +641,7 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
         &mut bytes,
     )
     .unwrap();
-    let loaded = PieceSeed(context)
-        .deserialize(&mut NbtDeserializer::new(
-            Cursor::new(bytes),
-            RootName::Named,
-        ))
-        .unwrap();
+    let loaded = from_file_seed(PieceSeed(context), &bytes, &mut Budget::unlimited()).unwrap();
     let Piece::OceanMonument(loaded) = loaded else {
         panic!("not a monument");
     };
@@ -699,12 +688,7 @@ fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
     let mut bytes = Vec::new();
     to_bytes(&mesa.nbt(&room), &mut bytes).unwrap();
     assert!(
-        PieceSeed(normal)
-            .deserialize(&mut NbtDeserializer::new(
-                Cursor::new(bytes),
-                RootName::Named
-            ))
-            .is_err(),
+        from_file_seed(PieceSeed(normal), &bytes, &mut Budget::unlimited()).is_err(),
         "a mesa piece does not load into a normal mineshaft"
     );
 }

@@ -795,8 +795,8 @@ mod tests {
 
         let region = mcrs_minecraft_region_file::RegionFile::open(dir.join("r.0.0.mca")).unwrap();
         let bytes = region.read_nbt(at).unwrap().unwrap();
-        let root: NbtCompound =
-            mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap();
+        let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
+        let root: NbtCompound = mcrs_minecraft_nbt_serde::from_file(&bytes, budget).unwrap();
         let sections = root.get_list("sections").unwrap();
         let section = sections[0].extract_compound().unwrap();
         let palette = section

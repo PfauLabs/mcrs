@@ -1,13 +1,13 @@
 use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::{
-    from_bytes, from_tag, nbt_int_array, nbt_long_array, to_bytes, to_nbt_compound,
+    from_file, from_tag, nbt_int_array, nbt_long_array, to_bytes, to_nbt_compound,
 };
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource::{RegistryKey, rl};
 use serde::{Deserialize, Serialize};
-use std::io::Cursor;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Shape {
@@ -196,7 +196,7 @@ fn a_registry_value_keeps_its_nbt_tag_types() {
 
     let mut bytes = Vec::new();
     to_bytes(&value, &mut bytes).unwrap();
-    let from_file: Wide = from_bytes(Cursor::new(&bytes[..])).unwrap();
+    let from_file: Wide = from_file(&bytes, &mut Budget::unlimited()).unwrap();
     assert_eq!(from_file, value);
     assert_eq!(to_nbt_compound(&from_file).unwrap(), written);
 }

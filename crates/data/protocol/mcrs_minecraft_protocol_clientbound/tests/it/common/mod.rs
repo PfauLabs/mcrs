@@ -14,6 +14,7 @@ pub fn hex(text: &str) -> Vec<u8> {
         .collect()
 }
 
-pub fn nbt_tree(bytes: &[u8]) -> NbtTag {
-    sorted(mcrs_minecraft_nbt_serde::from_bytes_unnamed(&mut std::io::Cursor::new(bytes)).unwrap())
+pub fn nbt_tree(mut bytes: &[u8]) -> NbtTag {
+    let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
+    sorted(mcrs_minecraft_nbt_serde::from_network(&mut bytes, budget).unwrap())
 }

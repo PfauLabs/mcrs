@@ -1,7 +1,7 @@
 use mcrs_minecraft_fixtures::fixture;
-use std::io::Cursor;
 
-use mcrs_minecraft_nbt_serde::{encode_wire, from_bytes_unnamed};
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::{encode_wire, from_network};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 
 use std::str::FromStr;
@@ -64,7 +64,7 @@ fn every_vanilla_fixture_round_trips_through_json_nbt_and_the_wire() {
         if vanilla_nbt[0] == mcrs_minecraft_nbt::STRING_ID {
             assert_eq!(ours, vanilla_nbt, "{name}: bare string bytes");
         }
-        let from_nbt: Text<Named> = from_bytes_unnamed(&mut Cursor::new(&vanilla_nbt[..]))
+        let from_nbt: Text<Named> = from_network(&mut &vanilla_nbt[..], &mut Budget::unlimited())
             .unwrap_or_else(|e| panic!("{name}: vanilla nbt {e}"));
         assert_eq!(
             serde_json::to_value(&from_nbt).unwrap(),
@@ -241,7 +241,7 @@ fn an_int_array_below_a_list_stays_an_int_array() {
             .any(|window| window == int_array_uuid)
     );
     assert_eq!(
-        from_bytes_unnamed::<Vec<Text<Named>>>(&mut Cursor::new(&bytes)).unwrap(),
+        from_network::<Vec<Text<Named>>>(&mut &bytes[..], &mut Budget::unlimited()).unwrap(),
         lines
     );
 }

@@ -1,10 +1,10 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
-use std::io::Cursor;
 
 use mcrs_minecraft_biome_file::BiomeFile;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_worldgen_builtin as builtin;
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
@@ -49,7 +49,8 @@ fn template_cells(template: &Template) -> Option<TemplateCells> {
 }
 
 fn same_template(built: &Template, shipped: &[u8]) -> bool {
-    let Ok(shipped) = from_gzip_bytes::<Template, _>(Cursor::new(shipped)) else {
+    let budget = &mut Budget::unlimited();
+    let Ok(shipped) = from_gzip::<Template>(shipped, DEFAULT_INFLATE_LIMIT, budget) else {
         return false;
     };
     if built.palettes.is_some() || shipped.palettes.is_some() {

@@ -1,7 +1,6 @@
-use std::io::Cursor;
-
 use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::golden::GOLDEN;
@@ -13,8 +12,8 @@ fn hex(tag: &NbtTag) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn decode(bytes: &[u8]) -> NbtTag {
-    mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes)).unwrap()
+fn decode(mut bytes: &[u8]) -> NbtTag {
+    mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut Budget::unlimited()).unwrap()
 }
 
 fn no_compound_has_two_keys(tag: &NbtTag) -> bool {
