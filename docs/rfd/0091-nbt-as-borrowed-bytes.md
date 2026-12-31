@@ -756,15 +756,39 @@ empty name (NBT-ROOT-003). The other names serve old protocols.
 
 ### serde
 
-The reader takes a `TagView<'_, 'de>`, a `Tag`, a `&'de Tag`, a `&'de Compound` or a `Number`. It is one type with an
-enum for the source. From bytes, it gives a string with `visit_borrowed_str` and an array with
+The tree reader takes a `Tag`, a `&'de Tag`, a `&'de Compound` or a `Number`. From bytes, it gives a string with `visit_borrowed_str` and an array with
 `visit_borrowed_bytes`. A field of the type `&'de str` fails for a string that needs a decode, for example a
 string with an emoji. The documentation tells a user to write `Cow<'de, str>` with `#[serde(borrow)]`.
 
-The structure check runs first over the whole input. The serde reader then trusts the bytes. Thus the
-check has one home, and an ignored field is one step in the index. A key that is a known field gives the static
-name of the field, so it needs no conversion to text. The functions that read bytes take the `Index` of the
-caller. A caller that reads many values keeps one index for all of them.
+**Two readers over bytes.** A read from bytes has no index and no separate structure check. The first reader goes
+over the input one time. When it refuses the input, the exact reader starts again from the first byte.
+
+- The first reader is for the good case. Its error has no size and no text. A failure, a value that a visitor does
+  not read and a visitor that stops early set one flag. The flag sends the input to the exact reader.
+- The exact reader gives the typed error, and it hides the repeat of a known field. It also reads the forms that the
+  first reader does not know: an empty key and a list element inside a compound with an empty key.
+- A read with a seed uses only the exact reader, because a failed read consumes the seed.
+
+The first reader depends on these shapes. Each other shape was slower in a measurement:
+
+- The result of a visitor passes through without an examination. An examination moves the value through the stack.
+- `next_key`, `next_value` and `next_element` are always inline.
+- A cold function takes the input by value and returns the rest. It never takes a reference to the position.
+- A key that is a known field gives the static name of the field. A plain text for each key costs up to 80 percent
+  more in a compound with short values. The key is a text and never an index, because an alias or a skipped field moves
+  the index.
+
+**The budget of a read.** An unlimited budget has no count, and it stays unlimited. Each other budget has the exact
+charge. The reader compares it before a visitor gets a key, a string, an array or a list.
+
+**False counts.** The lists of one input take their elements from one allowance. The allowance starts with the length
+of the input. A valid input cannot exceed it, because each element has at least one byte. The first reader refuses a
+list that exceeds it. The exact reader gives only the rest of the allowance as the size hint. This rule also applies to
+an unlimited budget.
+
+**A read in place.** `from_network_in_place` reads into a value of the caller and keeps its buffers. The derived type
+must have the feature `deserialize_in_place` of `serde_derive`. Without the feature, serde makes a new value. After an
+error the value is `T::default()`, so no old data stays.
 
 **An owned tree.** `from_tag` takes a `Tag` by value, and `from_tag_ref` takes a reference. The reader by value
 moves the content out of the tree. A text of more than 22 bytes becomes a `String` with no allocation, and a Byte
@@ -777,23 +801,16 @@ array moves also. A shorter text is in place in the `TagString`. It costs one al
 the levels of the bytes. It allocates nothing when the buffer is warm. The writer refuses a level above 512, so a
 value that is too deep gives an error and no number.
 
-**The position.** A `Deserializer` over bytes holds one `TagView` and is passed by value. The access to a
-sequence or to a map holds the iterator of the view. The index gives the end of each value, so a nested reader
-does not report its end to the outer reader. A visitor that stops early needs no skip. The first design had a
-shared position behind `&mut` for this reason, and the index removes it.
-
 **Repeated keys in a struct.** serde refuses a field that comes two times. The format thus hides the
 repeat. `deserialize_struct` gets the static list of the known fields, and it works in this way:
 
-1. When the index says that no key repeats, the reader gives the entries in the order of the bytes. The
-   steps below do not run.
-2. One pass over the keys sets one bit for each known field. The bits are one `u128`. A struct with more
-   known fields gets one pass for each 128 of them.
-3. When no bit is set two times, the reader gives the entries in the order of the bytes.
-4. When a known field repeats, the reader gives each known field one time, with the value of `get`. It then
-   gives each unknown key, so that `deny_unknown_fields` still refuses it.
+1. The first reader gives the entries in the order of the bytes. A repeat gives the duplicate error of serde, and
+   the exact reader starts.
+2. The exact reader finds the last position of each known field in one pass over the keys.
+3. It skips each earlier entry of a known field. It gives each unknown key, so that `deny_unknown_fields` still
+   refuses it.
 
-The passes allocate nothing. A tree has no repeated key, so its reader has no such pass. The reader does not
+The first reader allocates nothing for this. A tree has no repeated key, so its reader has no such pass. The reader does not
 examine a string in a value that a later value replaces.
 
 In the bound, `T` is the number of tags of the input. `F` is the largest number of known fields of a struct.
