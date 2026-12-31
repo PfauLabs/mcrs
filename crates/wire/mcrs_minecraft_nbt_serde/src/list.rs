@@ -1,7 +1,8 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use serde::de::{self, Deserialize, Visitor};
+use serde::de::value::BorrowedBytesDeserializer;
+use serde::de::{self, Deserialize, DeserializeSeed, Error, SeqAccess, Visitor};
 
 use crate::error::MISMATCH;
 use crate::walk::item;
@@ -77,7 +78,7 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for ListVisitor<T> {
     }
 
     #[inline(always)]
-    fn visit_borrowed_bytes<E: de::Error>(self, list: &'de [u8]) -> Result<List<'de, T>, E> {
+    fn visit_borrowed_bytes<E: Error>(self, list: &'de [u8]) -> Result<List<'de, T>, E> {
         let Some((&[id, a, b, c, d], rest)) = list.split_first_chunk() else {
             return Err(E::custom(MISMATCH));
         };
@@ -95,6 +96,61 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for ListVisitor<T> {
             rest,
             item: PhantomData,
         })
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<List<'de, T>, A::Error> {
+        while items.next_element::<T>()?.is_some() {}
+        match items.next_element::<&'de [u8]>()? {
+            Some(list) => self.visit_borrowed_bytes(list),
+            None => Err(A::Error::custom(MISMATCH)),
+        }
+    }
+}
+
+pub(crate) struct Lending<'de, V> {
+    pub(crate) visitor: V,
+    pub(crate) list: Option<&'de [u8]>,
+}
+
+impl<'de, V: Visitor<'de>> Visitor<'de> for Lending<'de, V> {
+    type Value = V::Value;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.visitor.expecting(f)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, items: A) -> Result<V::Value, A::Error> {
+        self.visitor.visit_seq(Lent {
+            items,
+            ended: false,
+            list: self.list,
+        })
+    }
+}
+
+struct Lent<'de, A> {
+    items: A,
+    ended: bool,
+    list: Option<&'de [u8]>,
+}
+
+impl<'de, A: SeqAccess<'de>> SeqAccess<'de> for Lent<'de, A> {
+    type Error = A::Error;
+
+    fn next_element_seed<T: DeserializeSeed<'de>>(
+        &mut self,
+        seed: T,
+    ) -> Result<Option<T::Value>, A::Error> {
+        if self.ended {
+            return self
+                .list
+                .take()
+                .map(|list| seed.deserialize(BorrowedBytesDeserializer::new(list)))
+                .transpose();
+        }
+        let item = self.items.next_element_seed(seed)?;
+        self.ended = item.is_none();
+        Ok(item)
     }
 }
 
