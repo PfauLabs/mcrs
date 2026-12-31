@@ -572,28 +572,56 @@ needs nodes, and a container inside it stays encoded. `Compound::new` and the co
 
 **The block.** A block is one `Box<[u8]>` with these parts:
 
-1. The payload of the container, in the form that the writer gives.
+1. A head of 20 bytes: the place of the payload and of the slots, the levels, the length of the payload and the number
+   of the slots. One bit of the levels says that a text of the block is not equal to its UTF-8 bytes.
 2. The slots of the containers inside it. A slot has the length of a payload and the number of slots below it. Both
-   numbers are relative, so a part of the slots is valid in another block without a change. The table of the
-   container is in front of these slots.
-3. Free bytes, for later edits.
-4. A head of 20 bytes: the start and the end of the payload, the place and the number of the slots, and the levels.
-   One bit of the levels says that a text of the block is not equal to its UTF-8 bytes.
+   numbers are relative, so a part of the slots is valid in another block without a change. The table of a
+   container is in front of the slots below it. 8 zero bytes follow the last slot.
+3. The payload of the container, in the form that the writer gives.
+4. Free bytes, for later edits.
+
+The slots always start at byte 20, except in a block that a child took from its parent. Thus a lookup finds the first
+slot with no load. The 8 zero bytes let a lookup read the first slot of each container, also of one with no slot.
+
+A `CompoundRef` or a `ListRef` of an encoded container is the block and two offsets: the payload and the slots. It
+does not hold the length of the container. The slot in front of its slots gives the length, and only a copy, a write or
+a compare of the bytes reads it. The place of the lengths at the end of the head gives the same rule to the container
+of the block.
 
 The head lets a child take the block of its parent. The slots have no alignment, so all accesses are safe code. The type
 is `Send + Sync`. It has no `Arc` and no interior mutability.
 
-**The tables.** A wide container has a table in front of its slots, and the table starts with a head slot. The first
-pass makes the table when it closes the container. It copies no key.
+**The largest block.** The places in a block are 32-bit numbers. A read gives a fully owned tree when the head,
+the slots and the payload have more than 2147483647 bytes together. An edit of a larger block makes its container
+owned. The slots alone can pass this limit: a compound with no entry has one byte in the payload and at most 16 bytes in
+the slots and the table. A read with more than 2147483647 slots gives `ReadError::TooLarge`. The two tests are done
+one time for each read, and the owned tree is made in one pass.
+
+**The tables.** A container can have a table in front of its slots. The first pass makes the table when it closes the
+container. A table copies no key.
 
 | Container | Table |
 |---|---|
-| a compound with about 8 entries or more | for each entry: its place, its first slot, and 16 bits from the length and the last byte of the key |
-| a List of 8 compounds or more, with containers inside them | the place and the slot of each element |
-| a List of 8 compounds or more, with no container inside them | the place of each 16th element; a sum of at most 15 lengths gives the others |
+| a compound with about 8 entries or more | the tag table |
+| a compound with 3 to 7 entries, 256 bytes or more and a container inside it | the tag table, with one group |
+| a List of 8 compounds or more | the list table |
 
-The head slot holds the size of the table and one bit that no other slot has. Thus one load of the first slot tells
-if a container has a table, and the table and the key search start at the same place. A compound with more than 65535 slots has no table. An edit that moves entries removes the table of that
+The tag table has groups of 9 words. The first word of a group holds 8 tags of one byte, and the other 8 words hold one
+entry each. An entry is the place of the key in the payload and the place of its first slot. The tag of a key comes from
+its first byte, its last byte and its length, and it always has the values 129 to 255. A free place has the tag 128. The
+last group has a free place at its end, so this place is also the end of the table.
+
+A lookup compares the 8 tags of a group in one step. It then compares the length and the bytes of the key in the
+payload. The time grows with the number of groups. A client can send keys with equal tags. Then a lookup compares each
+key, which is the time of a compound with no table.
+
+The list table has one word with the number of elements, and one entry for each element. `ListRef::get` reads one entry,
+so its time does not grow with the index. One bit of the first word says that no List of the read has a wrapper. Then
+the element needs no test for a wrapper.
+
+The highest bit of the first word says that a container has a table. No slot has this bit, because a slot counts at most
+2147483647 slots. Thus one load tells if there is a table. The walk of a container does not use the table. It goes from
+one entry to the next, because it reads each entry in any case. An edit that moves entries removes the table of that
 compound only.
 
 **What the read checks.** The first pass of the tree does the checks of the view and these checks:
@@ -654,7 +682,7 @@ remove or sort elements.
 end. The place of the first key and the value of the last key stay. `merge` uses a list of its own and no recursion.
 
 **A bulk build.** A tree from serde, `FromIterator` and `Extend` get many entries at one time. A search for each key is
-quadratic, and a client can send such a compound. The function `unite_repeated_keys` of the module `tag` takes a
+quadratic, and a client can send such a compound. The function `unite_repeated_keys` of the module `check` takes a
 `Vec<(K, V)>`. It keeps the first place and the last value of each key in `n log n` compares. It is generic and public,
 because the JSON object of `mcrs_minecraft_data_value` has the same rule. It compares each pair for at most 16 entries
 and allocates nothing. Above that, it sorts one buffer of positions. When no key repeats, it returns the same `Vec`.
@@ -692,7 +720,7 @@ The private hasher has no secret key, so a client can prepare keys that collide.
 has a tag as its key today. The documentation tells a user not to use an untrusted tag as such a key.
 
 **A value that rests.** A `Compound` that no code edits is one block. It has the bytes of its input, 8 bytes for each
-container, the tables and the head. Thus no type `TagBuf` is necessary.
+container, the tables, the head and 8 zero bytes. Thus no type `TagBuf` is necessary.
 
 **The test of the two forms.** A test makes random trees and applies the same edits to an encoded and an owned tree.
 It compares the bytes, `==`, the hash and the lookups. Each function that counts levels or checks a list uses no
@@ -703,7 +731,7 @@ These details carry the speed of the tree, and each one is easy to lose:
 - A store and the later load of a head or an entry have the same width. A wider load waits for the store.
 - A compound becomes owned in one pass over its entries.
 - `append` writes an entry in its final place, with no copy of a buffer.
-- A lookup does no work on the key before the first entry. It compares the length first, then three words.
+- A lookup in order loads the kind, the length and the first byte of a key in one load, and compares the last two.
 - The checks of the tree are a const parameter of the first pass, so the view does not pay them.
 
 ### The writer
@@ -1289,14 +1317,14 @@ row above its own row.
 |---|---|
 | `kind`, `error`, `number` | `Kind`; the three errors; `Number` with its two conversions, and the identity of a float |
 | `budget`, `string`, `big_endian` | `Budget`; `StrRef`, `TextRef`, `TagString`, `ascii_str`, the decoder and the encoder of a string; the slice of an Int array and of a Long array |
-| `payload` | `extent`, which gives the end of a payload and says if it has an entry, the skip of a payload, the slots with their table, the block of an encoded container, and the rule for the kind of a list and for a wrapper |
-| `check` | the first pass, `Index`, `MAX_DEPTH` and the two charges |
-| `tag` | `Tag`, `TagRef`, `List`, `Compound`, the edits, the equality, the hash, `unite_repeated_keys` and the walk that writes a tree |
+| `payload` | `extent`, which gives the end of a payload and says if it has an entry, the skip of a payload, the slots with the form of their tables, the block of an encoded container, and the rule for the kind of a list and for a wrapper |
+| `check` | the first pass, `Index`, the two charges and `unite_repeated_keys` |
+| `tag` | `Tag`, `TagRef`, `List`, `Compound`, the edits, the equality, the hash and the walk that writes a tree |
 | `encoded_tag` | `EncodedTag` and `NetworkTag` with all their methods, and `StringPlace` |
-| `view` | `TagView`, `Content`, `CompoundView`, `ListView`, `Entry`, the search of a key, `Compare` and `same_value` |
+| `view` | `TagView`, `Content`, `CompoundView`, `ListView`, `Entry`, a container in a block with the search of a key and of an element, `Compare` and `same_value` |
 | `writer` | `ValueWriter`, `Written`, `ListWriter`, `CompoundWriter`, `Key` and the root functions |
 | `wire` | the output of the writers, the checks of a length and of a level, and the conversions to the wire error |
-| `serde` | the impls of `Tag`, `TagRef`, `ListRef`, `Compound` and `CompoundRef` |
+| `serde` | the impls of `Tag`, `TagRef`, `ListRef`, `Compound` and `CompoundRef`, and the four names of the array forms |
 | `lib` | `mod` lines and re-exports |
 
 Three directions prevent a cycle. `writer` imports `tag`, `encoded_tag` and `view`, and none of them imports
@@ -1933,7 +1961,7 @@ against the code and accepted all of them, with the corrections in the table.
 | 4 | A macro generates each impl of `Packet`, so a type cannot override `charge_nbt`. | A marker in the row of the packet table. |
 | 5 | The budget of `Decode` for a stack is not stated, and a default is hidden. | The table of section "The budget". No default is hidden. |
 | 6 | NBQ-CHG-002 and NBQ-REF-001 ask for the charge before the data. | The decode of the two packets borrows, so no memory comes before the charge. The section has the text for the specification. |
-| 7 | A build of a compound from many entries is quadratic. | `unite_repeated_keys` in `tag`, also for `data_value`. |
+| 7 | A build of a compound from many entries is quadratic. | `unite_repeated_keys` in `check`, also for `data_value`. |
 | 8 | A serde reader without a forward position pays the depth times the tags. | One reader behind `&mut`. The pass over the keys and the test for a wrapper stay. |
 | 9 | A list of compounds can also need wrappers, and a late wrapper adds a level. | Both are in section "The writer". |
 | 10 | The cost of nested mixed lists has no bound. | The design changed: one pass at the root in place of one for each level. |
