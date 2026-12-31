@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::input::{take, take_array};
-use crate::{Decode, Encode, ErrorKind, Result, Sink};
+use crate::{Decode, Encode, Result, Sink};
 
 macro_rules! numbers {
     ($($ty:ty $({ $($encode:item)* } { $($decode:item)* })?),+ $(,)?) => {$(
@@ -65,9 +65,11 @@ macro_rules! wide_numbers {
             fn decode_array<const N: usize>(input: &mut &[u8]) -> Result<[$ty; N]> {
                 let bytes = take(input, N.saturating_mul(size_of::<$ty>()))?;
                 let (chunks, _) = bytes.as_chunks();
-                <&[_; N]>::try_from(chunks)
-                    .map(|chunks| chunks.map(<$ty>::from_be_bytes))
-                    .map_err(|_| ErrorKind::UnexpectedEnd.into())
+                let mut values = [<$ty>::default(); N];
+                for (value, chunk) in values.iter_mut().zip(chunks) {
+                    *value = <$ty>::from_be_bytes(*chunk);
+                }
+                Ok(values)
             }
         });
     )+};
