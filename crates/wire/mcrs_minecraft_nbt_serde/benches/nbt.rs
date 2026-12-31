@@ -8,7 +8,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
-    nbt_array, nbt_byte_array, nbt_long_array, to_nbt_tag, write_network,
+    nbt_array, nbt_byte_array, nbt_long_array, overwrite_file, overwrite_network, to_nbt_tag,
+    write_file, write_network,
 };
 use mcrs_minecraft_wire::{Decode, Encode};
 use serde::de::{DeserializeOwned, IgnoredAny};
@@ -621,6 +622,13 @@ where
             (written, output.len())
         });
     });
+    let mut lent = Vec::new();
+    for _ in 0..2 {
+        assert!(overwrite_network(value, &mut lent).is_ok_and(|written| written == bytes));
+    }
+    group.bench_function("serde_write_lent", |b| {
+        b.iter(|| overwrite_network(black_box(value), &mut lent).map_or(0, <[u8]>::len));
+    });
 }
 
 fn bench_clone<T: Clone + DeserializeOwned>(
@@ -676,6 +684,22 @@ fn bench_file(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &[u8]) {
             let mut budget = Budget::unlimited();
             from_file_in_place(black_box(&file), &mut budget, black_box(&mut place)).is_ok()
         });
+    });
+    let mut output = Vec::new();
+    let mut lent = Vec::new();
+    for _ in 0..2 {
+        output.clear();
+        assert!(write_file(&place, &mut output).is_ok() && output == file);
+        assert!(overwrite_file(&place, &mut lent).is_ok_and(|written| written == file));
+    }
+    group.bench_function("serde_write_file", |b| {
+        b.iter(|| {
+            output.clear();
+            write_file(black_box(&place), &mut output).is_ok()
+        });
+    });
+    group.bench_function("serde_write_file_lent", |b| {
+        b.iter(|| overwrite_file(black_box(&place), &mut lent).map_or(0, <[u8]>::len));
     });
 }
 
