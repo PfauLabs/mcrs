@@ -306,10 +306,12 @@ fn check_body(len: usize) -> Result<(), FrameError> {
     Ok(())
 }
 
-type Prefix = ([u8; MAX_LENGTH_BYTES + MAX_DATA_LENGTH_BYTES], usize);
+const PREFIX_BYTES: usize = MAX_LENGTH_BYTES + VarInt::MAX_SIZE;
+
+type Prefix = ([u8; PREFIX_BYTES], usize);
 
 fn body_prefix(body: usize, data_length: Option<usize>) -> Prefix {
-    let mut prefix = [0u8; MAX_LENGTH_BYTES + MAX_DATA_LENGTH_BYTES];
+    let mut prefix = [0u8; PREFIX_BYTES];
     let mut width = put_var_int(&mut prefix, 0, VarInt(body as i32));
     if let Some(data_length) = data_length {
         width = put_var_int(&mut prefix, width, VarInt(data_length as i32));
@@ -319,12 +321,13 @@ fn body_prefix(body: usize, data_length: Option<usize>) -> Prefix {
 
 fn put_var_int(dst: &mut [u8], at: usize, value: VarInt) -> usize {
     let bytes = value.to_bytes();
-    let bytes = bytes.as_slice();
-    let end = at + bytes.len();
-    if let Some(slot) = dst.get_mut(at..end) {
-        slot.copy_from_slice(bytes);
+    if let Some(slot) = dst
+        .get_mut(at..)
+        .and_then(<[u8]>::first_chunk_mut::<{ VarInt::MAX_SIZE }>)
+    {
+        *slot = *bytes.array();
     }
-    end
+    at + bytes.as_slice().len()
 }
 
 fn insert_before_packet(buf: &mut Vec<u8>, start: usize, (prefix, width): Prefix) {

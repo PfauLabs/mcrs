@@ -83,6 +83,11 @@ pub struct VarBytes<const N: usize> {
 
 impl<const N: usize> VarBytes<N> {
     #[inline]
+    pub fn array(&self) -> &[u8; N] {
+        &self.bytes
+    }
+
+    #[inline]
     pub fn as_slice(&self) -> &[u8] {
         self.bytes.get(..self.len).unwrap_or(&self.bytes)
     }
