@@ -448,6 +448,7 @@ impl Tag {
         check_length(out, start, result)
     }
 
+    #[inline]
     #[must_use]
     pub fn as_number(&self) -> Option<Number> {
         Some(match *self {
@@ -461,6 +462,7 @@ impl Tag {
         })
     }
 
+    #[inline]
     #[must_use]
     pub fn as_str(&self) -> Option<&str> {
         match self {
@@ -469,6 +471,7 @@ impl Tag {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn as_list(&self) -> Option<&List> {
         match self {
@@ -477,6 +480,7 @@ impl Tag {
         }
     }
 
+    #[inline]
     pub fn as_list_mut(&mut self) -> Option<&mut List> {
         match self {
             Self::List(value) => Some(value),
@@ -484,6 +488,7 @@ impl Tag {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn as_compound(&self) -> Option<&Compound> {
         match self {
@@ -492,6 +497,7 @@ impl Tag {
         }
     }
 
+    #[inline]
     pub fn as_compound_mut(&mut self) -> Option<&mut Compound> {
         match self {
             Self::Compound(value) => Some(value),
@@ -569,6 +575,7 @@ fn matches(expected: TagRef<'_>, actual: TagRef<'_>) -> bool {
 }
 
 impl<'t> TagRef<'t> {
+    #[inline]
     #[must_use]
     pub fn kind(self) -> Kind {
         match self {
@@ -587,10 +594,12 @@ impl<'t> TagRef<'t> {
         }
     }
 
+    #[inline]
     fn is_container(self) -> bool {
         matches!(self, Self::List(_) | Self::Compound(_))
     }
 
+    #[inline]
     #[must_use]
     pub fn as_number(self) -> Option<Number> {
         Some(match self {
@@ -604,6 +613,7 @@ impl<'t> TagRef<'t> {
         })
     }
 
+    #[inline]
     #[must_use]
     pub fn as_str(self) -> Option<TextRef<'t>> {
         match self {
@@ -612,6 +622,7 @@ impl<'t> TagRef<'t> {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn as_list(self) -> Option<ListRef<'t>> {
         match self {
@@ -620,6 +631,7 @@ impl<'t> TagRef<'t> {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn as_compound(self) -> Option<CompoundRef<'t>> {
         match self {
@@ -655,6 +667,7 @@ impl<'t> TagRef<'t> {
 }
 
 impl<'t> From<&'t Tag> for TagRef<'t> {
+    #[inline]
     fn from(tag: &'t Tag) -> Self {
         tag.view()
     }
@@ -677,11 +690,13 @@ impl List {
         })
     }
 
+    #[inline]
     #[must_use]
     pub fn len(&self) -> usize {
         self.view().len()
     }
 
+    #[inline]
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.view().is_empty()
@@ -699,6 +714,7 @@ impl List {
         self.view().get_compound(index)
     }
 
+    #[inline]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = TagRef<'_>> {
         self.view().iter()
     }
@@ -789,6 +805,7 @@ impl Patched {
 }
 
 impl From<Vec<Tag>> for List {
+    #[inline]
     fn from(items: Vec<Tag>) -> Self {
         Self(Items::Owned(items))
     }
@@ -810,6 +827,7 @@ impl IntoIterator for List {
 }
 
 impl<'t> ListRef<'t> {
+    #[inline]
     #[must_use]
     pub fn len(self) -> usize {
         match self.0 {
@@ -821,6 +839,7 @@ impl<'t> ListRef<'t> {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn is_empty(self) -> bool {
         self.len() == 0
@@ -914,11 +933,19 @@ enum Either<L, R> {
 impl<L: Iterator, R: Iterator<Item = L::Item>> Iterator for Either<L, R> {
     type Item = L::Item;
 
-    #[inline]
+    #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
         match self {
             Self::Left(left) => left.next(),
             Self::Right(right) => right.next(),
+        }
+    }
+
+    #[inline(always)]
+    fn fold<A, F: FnMut(A, Self::Item) -> A>(self, start: A, add: F) -> A {
+        match self {
+            Self::Left(left) => left.fold(start, add),
+            Self::Right(right) => right.fold(start, add),
         }
     }
 
@@ -957,16 +984,19 @@ impl Compound {
         })
     }
 
+    #[inline]
     #[must_use]
     pub fn len(&self) -> usize {
         self.view().len()
     }
 
+    #[inline]
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.view().is_empty()
     }
 
+    #[inline]
     #[must_use]
     pub fn contains_key(&self, key: &str) -> bool {
         self.view().contains_key(key)
@@ -990,11 +1020,13 @@ impl Compound {
         self.view().get_compound(key)
     }
 
+    #[inline]
     #[must_use]
     pub fn get_str(&self, key: &str) -> Option<Cow<'_, str>> {
         self.view().get_str(key)
     }
 
+    #[inline]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (TextRef<'_>, TagRef<'_>)> {
         self.view().iter()
     }
@@ -1051,6 +1083,7 @@ impl Compound {
         }
     }
 
+    #[inline]
     pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)> {
         self.entries_mut().iter_mut().map(|(k, v)| (k.as_str(), v))
     }
@@ -1318,11 +1351,13 @@ fn open(e: Encoded, room: usize) -> Vec<Node> {
 }
 
 impl<'t> CompoundRef<'t> {
+    #[inline]
     #[must_use]
     pub fn len(self) -> usize {
         self.iter().len()
     }
 
+    #[inline]
     #[must_use]
     pub fn is_empty(self) -> bool {
         match self.0 {
@@ -1331,6 +1366,7 @@ impl<'t> CompoundRef<'t> {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn contains_key(self, key: &str) -> bool {
         self.get(key).is_some()
@@ -1373,6 +1409,7 @@ impl<'t> CompoundRef<'t> {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn get_str(self, key: &str) -> Option<Cow<'t, str>> {
         self.get(key)?.as_str().map(TextRef::as_str)
@@ -1411,6 +1448,7 @@ impl<'t> CompoundRef<'t> {
 }
 
 impl<'t> From<&'t Compound> for CompoundRef<'t> {
+    #[inline]
     fn from(compound: &'t Compound) -> Self {
         compound.view()
     }
