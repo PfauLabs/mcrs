@@ -36,36 +36,17 @@ pub(crate) enum VanillaAssets {
     Ready,
 }
 
-#[derive(Resource, Clone, Debug)]
-pub struct AssetObjects(pub String);
-
-impl Default for AssetObjects {
-    fn default() -> Self {
-        Self(client_jar::OBJECTS.to_owned())
-    }
-}
-
 #[derive(Resource)]
 struct Fetch(Fetcher, Arc<AtomicBool>);
 
 #[derive(Resource, Default)]
-pub struct Loading {
+struct Loading {
     done: u64,
     total: u64,
     status: String,
     fonts: Option<Files>,
     unpacked_at: Option<Duration>,
     settled: Vec<PinnedGroup>,
-}
-
-impl Loading {
-    pub fn done(&self) -> u64 {
-        self.done
-    }
-
-    pub fn total(&self) -> u64 {
-        self.total
-    }
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -106,12 +87,10 @@ impl Fetcher {
 }
 
 pub fn register(app: &mut App, packs: Vec<ResourcePack>) {
-    let objects = app.world().get_resource::<AssetObjects>().cloned();
-    let objects = objects.unwrap_or_default().0;
     let root = Dir::default();
     load_on_enter(app, VanillaAssets::Ready, root.clone(), packs);
     let abandoned = Arc::new(AtomicBool::new(false));
-    let stage = AssetStage::new(root, objects, Arc::clone(&abandoned));
+    let stage = AssetStage::new(root, Arc::clone(&abandoned));
     app.insert_resource(Fetch(Fetcher::new(stage), abandoned))
         .init_resource::<Loading>()
         .add_systems(
@@ -173,7 +152,6 @@ struct Counts {
 struct AssetStage {
     root: Dir,
     downloading: Downloading,
-    objects: String,
     pinned: [Pinned; PinnedGroup::ALL.len()],
     abandoned: Arc<AtomicBool>,
     received: Arc<AtomicU64>,
@@ -185,12 +163,11 @@ struct AssetStage {
 }
 
 impl AssetStage {
-    fn new(root: Dir, objects: String, abandoned: Arc<AtomicBool>) -> Self {
+    fn new(root: Dir, abandoned: Arc<AtomicBool>) -> Self {
         Self {
             root,
             abandoned,
             downloading: Downloading::Ready(Box::new(client_jar::Download::new(is_resource))),
-            objects,
             pinned: PinnedGroup::ALL.map(|group| Pinned {
                 group,
                 layer: Layer::Unstarted,
@@ -300,12 +277,7 @@ impl AssetStage {
             }
             let end = step.begin_task();
             *layer = Layer::Open(end.id());
-            fetch_pinned(
-                end,
-                *group,
-                self.objects.clone(),
-                Arc::clone(&self.received),
-            );
+            fetch_pinned(end, *group, Arc::clone(&self.received));
         }
     }
 
@@ -422,25 +394,25 @@ fn objects_total() -> u64 {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn fetch_pinned(
-    end: TaskEnd<Task>,
-    group: PinnedGroup,
-    objects: String,
-    _received: Arc<AtomicU64>,
-) {
+fn fetch_pinned(end: TaskEnd<Task>, group: PinnedGroup, _received: Arc<AtomicU64>) {
     let spawned = std::thread::Builder::new()
         .name("pinned files".to_owned())
-        .spawn(move || end.finish(Task::Layer(client_jar::pinned_assets(group, &objects))));
+        .spawn(move || {
+            end.finish(Task::Layer(client_jar::pinned_assets(
+                group,
+                client_jar::OBJECTS,
+            )));
+        });
     if let Err(error) = spawned {
         warn!("the pinned file thread did not start: {error}");
     }
 }
 
 #[cfg(target_family = "wasm")]
-fn fetch_pinned(end: TaskEnd<Task>, group: PinnedGroup, objects: String, received: Arc<AtomicU64>) {
+fn fetch_pinned(end: TaskEnd<Task>, group: PinnedGroup, received: Arc<AtomicU64>) {
     wasm_bindgen_futures::spawn_local(async move {
         end.finish(Task::Layer(
-            client_jar::pinned_assets(group, &objects, &received).await,
+            client_jar::pinned_assets(group, client_jar::OBJECTS, &received).await,
         ));
     });
 }

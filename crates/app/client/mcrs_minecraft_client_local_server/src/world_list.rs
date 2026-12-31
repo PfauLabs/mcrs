@@ -163,19 +163,12 @@ fn listed<'a>(list: &'a WorldList, folder_id: &str) -> Option<&'a WorldSummary> 
         .find(|world| single && world.folder_id == folder_id)
 }
 
-fn start_job(
-    mut store: ResMut<WorldStore>,
-    mut list: ResMut<WorldList>,
-    registries: Res<DataPackRegistries>,
-) {
+fn start_job(mut store: ResMut<WorldStore>, registries: Res<DataPackRegistries>) {
     let Some(job) = store.pending.pop_front() else {
         return;
     };
     let saves = store.saves.clone();
     let server = store.server.clone();
-    if matches!(job, Job::Read | Job::Delete(_)) {
-        list.set_if_neq(WorldList::Reading);
-    }
     let registries = match (&job, &*registries) {
         (Job::Create(_), DataPackRegistries::Ready(registries)) => Ok(registries.clone()),
         (_, DataPackRegistries::Failed(error)) => Err(*error),

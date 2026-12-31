@@ -138,7 +138,6 @@ pub fn script_flight(app: &mut App, flight: Option<Flight>) {
     app.insert_resource(dev_flight::ScriptedFlight {
         flying_speed: flight.speed,
         turn_at: flight.turn_after,
-        turned: false,
         cruise_height: None,
     })
     .add_systems(
@@ -181,14 +180,12 @@ fn traces_pending(loader: Res<Loader>) -> bool {
 
 fn record_traces(
     mut loader: ResMut<Loader>,
-    traces: Option<ResMut<ColumnTraceBook>>,
+    mut traces: ResMut<ColumnTraceBook>,
     current: Option<Single<&CurrentDimension, With<ClientConnection>>>,
 ) {
-    match (traces, &current) {
-        (Some(mut traces), Some(current)) => {
-            traces.record(current.key.as_str(), loader.drain_traces());
-        }
-        _ => loader.clear_traces(),
+    match current {
+        Some(current) => traces.record(current.key.as_str(), loader.drain_traces()),
+        None => loader.clear_traces(),
     }
 }
 

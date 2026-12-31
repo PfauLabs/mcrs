@@ -11,7 +11,6 @@ use bevy::render::RenderPlugin;
 use bevy::render::render_resource::WgpuFeatures;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuSettings;
-use bevy::transform::TransformSystems;
 use bevy::window::ExitCondition;
 use bevy::window::{
     Monitor, MonitorSelection, PrimaryMonitor, WindowLevel, WindowPosition, WindowResolution,
@@ -27,7 +26,6 @@ use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_gui_in_world::PauseScreen;
-use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_render::block_outline::OutlineRenderPlugin;
 use mcrs_minecraft_render::texture_side;
@@ -243,13 +241,7 @@ pub fn run() -> AppExit {
         Update,
         log_registry_counts.run_if(resource_exists_and_changed::<CurrentRegistries>),
     )
-    .add_systems(
-        PostStartup,
-        (
-            log_spawned_transforms.after(TransformSystems::Propagate),
-            log_monitors,
-        ),
-    );
+    .add_systems(PostStartup, log_monitors);
 
     #[cfg(feature = "scene")]
     if let Some(dir) = scene {
@@ -395,7 +387,7 @@ pub fn run() -> AppExit {
     if !add_control(&mut app, control) {
         return AppExit::error();
     }
-    #[cfg(all(feature = "control", not(target_family = "wasm")))]
+    #[cfg(feature = "control")]
     if control.is_some() {
         app.add_plugins(mcrs_minecraft_client::control::ControlStatePlugin);
     }
@@ -437,7 +429,7 @@ fn add_control(app: &mut App, address: Option<&str>) -> bool {
     let Some(address) = address else {
         return true;
     };
-    #[cfg(all(feature = "control", not(target_family = "wasm")))]
+    #[cfg(feature = "control")]
     match mcrs_minecraft_client_control::Control::bind(address) {
         Ok(control) => {
             app.insert_resource(control)
@@ -449,7 +441,7 @@ fn add_control(app: &mut App, address: Option<&str>) -> bool {
             false
         }
     }
-    #[cfg(not(all(feature = "control", not(target_family = "wasm"))))]
+    #[cfg(not(feature = "control"))]
     {
         let _ = app;
         eprintln!("--control {address}: this client is built without the feature control");
@@ -590,20 +582,6 @@ fn log_registry_counts(registries: Res<CurrentRegistries>) {
         timelines = count::<mcrs_minecraft_environment::Timeline>(&registries),
         world_clocks = count::<WorldClock>(&registries),
         "registry assets loaded"
-    );
-}
-
-fn log_spawned_transforms(
-    player: Single<(&Transform, &PhysicsTransform), With<LocalPlayer>>,
-    camera: Single<&GlobalTransform, With<mcrs_minecraft_client_camera::PlayerCamera>>,
-) {
-    let (transform, physics) = player.into_inner();
-    info!(
-        player_translation = ?transform.translation,
-        camera_world_translation = ?camera.translation(),
-        yaw = physics.rotation.yaw(),
-        pitch = physics.rotation.pitch(),
-        "spawned player"
     );
 }
 
