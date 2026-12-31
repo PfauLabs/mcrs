@@ -610,16 +610,17 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
         if let Some(head) = self.slots.get_mut(count) {
             *head = slot(TABLE | size as u32, 0);
         }
-        self.marks.masks.clear();
+        let kept = self.marks.masks.len();
         let table = self.slots.get(count..).unwrap_or_default();
         let words = table.iter().map(|slot| u64::from_le_bytes(*slot));
         self.marks.masks.extend(words);
         let own = self.slots.get_mut(first..).unwrap_or_default();
         shift(own.as_flattened_mut(), 0..(count - first) * 8, size * 8);
-        for (to, word) in own.iter_mut().zip(&self.marks.masks) {
+        let moved = self.marks.masks.get(kept..).unwrap_or_default();
+        for (to, word) in own.iter_mut().zip(moved) {
             *to = word.to_le_bytes();
         }
-        self.marks.masks.clear();
+        self.marks.masks.truncate(kept);
     }
 
     #[inline(always)]

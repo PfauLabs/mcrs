@@ -41,6 +41,11 @@ fn a_read_tree_writes_the_values_that_it_holds() {
             Ok(b"\x01\0\x01a\x03\x01\0\x01b\x02\0"),
         ),
         (
+            "a repeated key after a compound with many keys",
+            b"\x01\0\x01a\x01\x0a\0\x01b\x01\0\x01a\0\x01\0\x01b\0\x01\0\x01c\0\x01\0\x01d\0\x01\0\x01e\0\x01\0\x01f\0\x01\0\x01g\0\x01\0\x01h\0\x01\0\x01i\0\0\x01\0\x01a\x03\0",
+            Ok(b"\x01\0\x01a\x03\x0a\0\x01b\x01\0\x01a\0\x01\0\x01b\0\x01\0\x01c\0\x01\0\x01d\0\x01\0\x01e\0\x01\0\x01f\0\x01\0\x01g\0\x01\0\x01h\0\x01\0\x01i\0\0\0"),
+        ),
+        (
             "a negative zero",
             b"\x05\0\x01a\x80\0\0\0\0",
             Ok(b"\x05\0\x01a\0\0\0\0\0"),
