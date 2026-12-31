@@ -4,7 +4,7 @@ use crate::check::{Index, Slot, pass};
 use crate::encoded_tag::{EncodedTag, NetworkTag, file_name, root_kind};
 use crate::error::ReadError;
 use crate::kind::Kind;
-use crate::payload::{Extent, extent, list_head, take_array, take_string};
+use crate::payload::{Extent, extent, list_head, take_array, text_length};
 use crate::string::StrRef;
 
 #[derive(Clone, Copy, Debug)]
@@ -27,7 +27,7 @@ fn indexed<'i, 'a>(
     Ok(TagView {
         kind,
         payload,
-        slots: index.slots(),
+        slots: index.slots().get(1..).unwrap_or_default(),
     })
 }
 
@@ -72,9 +72,9 @@ impl<'i, 'a> TagView<'i, 'a> {
         EncodedTag::from_parts(self.kind, self.payload)
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn content(self) -> TagRef<'i, 'a> {
-        let mut payload = self.payload;
+        let payload = self.payload;
         match self.kind {
             Kind::Byte => TagRef::Byte(i8::from_be_bytes(number(payload))),
             Kind::Short => TagRef::Short(i16::from_be_bytes(number(payload))),
@@ -88,9 +88,7 @@ impl<'i, 'a> TagView<'i, 'a> {
                 let value = f64::from_be_bytes(number(payload));
                 TagRef::Double(if value == 0.0 { 0.0 } else { value })
             }
-            Kind::String => {
-                TagRef::String(StrRef::new(take_string(&mut payload).unwrap_or_default()))
-            }
+            Kind::String => TagRef::String(StrRef::new(payload.get(2..).unwrap_or_default())),
             Kind::List => TagRef::List(ListRef(self)),
             Kind::Compound => TagRef::Compound(CompoundRef(self)),
             Kind::ByteArray => TagRef::ByteArray(elements(payload)),
@@ -152,7 +150,7 @@ impl<'i, 'a> Children<'i, 'a> {
     fn of(container: TagView<'i, 'a>, rest: &'a [u8]) -> Self {
         Self {
             rest,
-            slots: container.slots.get(1..).unwrap_or_default(),
+            slots: container.slots,
         }
     }
 
@@ -160,8 +158,8 @@ impl<'i, 'a> Children<'i, 'a> {
     fn value(&mut self, kind: Kind) -> Option<TagView<'i, 'a>> {
         let (length, slots) = match extent(kind, self.rest)? {
             Extent::Indexed => {
-                let first = *self.slots.first()?;
-                let (own, after) = self.slots.split_at_checked(1 + first.inner())?;
+                let (&first, inside) = self.slots.split_first()?;
+                let (own, after) = inside.split_at_checked(first.inner())?;
                 self.slots = after;
                 (first.length(), own)
             }
@@ -203,10 +201,13 @@ impl<'i, 'a> CompoundRef<'i, 'a> {
     }
 
     pub fn get(self, key: &str) -> Option<TagView<'i, 'a>> {
-        self.entries()
-            .filter(|entry| entry.key == *key)
-            .map(Entry::value)
-            .last()
+        let mut found = None;
+        for entry in self.entries() {
+            if entry.key == *key {
+                found = Some(entry.value);
+            }
+        }
+        found
     }
 
     #[inline]
@@ -222,13 +223,12 @@ impl<'i, 'a> Iterator for Entries<'i, 'a> {
 
     #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
-        let [id] = take_array(&mut self.0.rest)?;
-        let Some(kind) = Kind::from_id(id) else {
-            self.0.rest = &[];
+        let &[id, high, low, ref rest @ ..] = self.0.rest else {
             return None;
         };
-        let key = StrRef::new(take_string(&mut self.0.rest)?);
-        let value = self.0.value(kind)?;
+        self.0.rest = rest;
+        let key = StrRef::new(self.0.rest.split_off(..text_length(high, low))?);
+        let value = self.0.value(Kind::from_id(id)?)?;
         Some(Entry { key, value })
     }
 }
@@ -252,10 +252,14 @@ impl<'i, 'a> ListRef<'i, 'a> {
     #[inline]
     pub fn iter(self) -> impl ExactSizeIterator<Item = TagView<'i, 'a>> {
         let mut rest = self.0.payload;
-        let kind = list_head(&mut rest).and_then(|(element, _)| Kind::from_id(element));
+        let (element, length) = list_head(&mut rest).unwrap_or_default();
+        let (kind, left) = match Kind::from_id(element) {
+            Some(kind) => (kind, usize::try_from(length).unwrap_or_default()),
+            None => (Kind::Byte, 0),
+        };
         Elements {
-            left: if kind.is_some() { self.len() } else { 0 },
-            kind: kind.unwrap_or(Kind::Byte),
+            left,
+            kind,
             children: Children::of(self.0, rest),
         }
     }
@@ -273,11 +277,16 @@ impl<'i, 'a> Iterator for Elements<'i, 'a> {
     #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
         self.left = self.left.checked_sub(1)?;
-        let element = self.children.value(self.kind)?;
-        Some(match element.as_compound() {
-            Some(compound) => wrapped_value(compound).unwrap_or(element),
-            None => element,
-        })
+        self.children.value(self.kind).map(unwrapped)
+    }
+
+    #[inline]
+    fn last(mut self) -> Option<Self::Item> {
+        let mut last = None;
+        for _ in 0..self.left {
+            last = Some(self.children.value(self.kind)?);
+        }
+        last.map(unwrapped)
     }
 
     #[inline]
@@ -288,11 +297,17 @@ impl<'i, 'a> Iterator for Elements<'i, 'a> {
 
 impl ExactSizeIterator for Elements<'_, '_> {}
 
-#[inline]
-fn wrapped_value<'i, 'a>(compound: CompoundRef<'i, 'a>) -> Option<TagView<'i, 'a>> {
-    if !matches!(compound.0.payload, [_, 0, 0, ..]) {
-        return None;
+#[inline(always)]
+fn unwrapped<'i, 'a>(element: TagView<'i, 'a>) -> TagView<'i, 'a> {
+    match element.kind {
+        Kind::Compound if matches!(element.payload, [_, 0, 0, ..]) => {
+            wrapped_value(CompoundRef(element)).unwrap_or(element)
+        }
+        _ => element,
     }
+}
+
+fn wrapped_value<'i, 'a>(compound: CompoundRef<'i, 'a>) -> Option<TagView<'i, 'a>> {
     let mut value = None;
     for entry in compound.entries() {
         if !entry.key.as_bytes().is_empty() {
