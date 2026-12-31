@@ -91,7 +91,7 @@ impl<'a> ValueRef<'a> {
     }
 
     fn node_shape(&self, node: NodeId) -> Result<&'a Shape, ShapeError> {
-        self.table.node(node).ok_or(self.bad())
+        self.table.node(node).ok_or_else(|| self.bad())
     }
 
     fn bad(&self) -> ShapeError {
@@ -151,7 +151,7 @@ impl<'a> ValueRef<'a> {
     }
 
     fn predicate_child(&self, id: u16, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
-        let root = self.table.predicate_root(id).ok_or(self.bad())?;
+        let root = self.table.predicate_root(id).ok_or_else(|| self.bad())?;
         self.child(Place::Node(root), input)
     }
 
@@ -1155,14 +1155,14 @@ impl<'t> ValueSplit<'t> {
     }
 
     fn shape(self, node: NodeId) -> Result<&'t Shape, ShapeError> {
-        self.table.node(node).ok_or(self.bad())
+        self.table.node(node).ok_or_else(|| self.bad())
     }
 
     pub fn predicate_root(self, id: i32) -> Result<NodeId, ShapeError> {
         u16::try_from(id)
             .ok()
             .and_then(|id| self.table.predicate_root(id))
-            .ok_or(self.bad())
+            .ok_or_else(|| self.bad())
     }
 
     pub fn split<'a>(self, node: NodeId, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
@@ -1186,7 +1186,7 @@ impl<'t> ValueSplit<'t> {
             Place::Nbt => self.nbt(input)?,
         }
         let used = start.len().saturating_sub(input.len());
-        start.get(..used).ok_or(self.bad())
+        start.get(..used).ok_or_else(|| self.bad())
     }
 
     pub fn defaulted_item(self, field: &Field) -> Option<NodeId> {
@@ -1209,10 +1209,10 @@ impl<'t> ValueSplit<'t> {
         record: &[u8],
     ) -> Result<Range<usize>, ShapeError> {
         let mut rest = record;
-        for field in fields.get(..index).ok_or(self.bad())? {
+        for field in fields.get(..index).ok_or_else(|| self.bad())? {
             self.split(self.value_node(field), &mut rest)?;
         }
-        let field = fields.get(index).ok_or(self.bad())?;
+        let field = fields.get(index).ok_or_else(|| self.bad())?;
         let start = record.len().saturating_sub(rest.len());
         let value = self.split(self.value_node(field), &mut rest)?;
         Ok(start..start.saturating_add(value.len()))
@@ -1231,7 +1231,7 @@ impl<'t> ValueSplit<'t> {
                 let length = usize::try_from(self.var_int(input)?).map_err(|_| self.bad())?;
                 self.bytes(input, length)
             }
-            Shape::Text => TextTape::split(input).map(drop).ok_or(self.bad()),
+            Shape::Text => TextTape::split(input).map(drop).ok_or_else(|| self.bad()),
             Shape::Nbt(_) => self.nbt(input),
             Shape::TypedNbt(_) => {
                 self.var_int(input)?;
@@ -1266,7 +1266,7 @@ impl<'t> ValueSplit<'t> {
                         usize::try_from(self.var_int(input)?).map_err(|_| self.bad())?
                     }
                 };
-                self.value(*cases.get(index).ok_or(self.bad())?, input)
+                self.value(*cases.get(index).ok_or_else(|| self.bad())?, input)
             }
             Shape::Stack => self.stack(input),
             Shape::WireStack(_) => Err(self.bad()),

@@ -330,7 +330,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     }
 
     fn shape(self, node: NodeId) -> Result<&'t Shape, ShapeError> {
-        self.table.node(node).ok_or(self.bad())
+        self.table.node(node).ok_or_else(|| self.bad())
     }
 
     fn splitter(self) -> ValueSplit<'t> {
@@ -369,7 +369,8 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let end = out.len();
         self.count(count, out)?;
         let size = out.len().saturating_sub(end);
-        out.get_mut(start..).ok_or(self.bad())?.rotate_right(size);
+        let value = out.get_mut(start..).ok_or_else(|| self.bad())?;
+        value.rotate_right(size);
         Ok(())
     }
 
@@ -485,12 +486,12 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         out.push(1);
         match number {
             Number::Int => {
-                let int = scalar.int().ok_or(self.bad())?;
+                let int = scalar.int().ok_or_else(|| self.bad())?;
                 self.var_int(int, out)?;
                 Ok(Some(f64::from(int)))
             }
             Number::Double => {
-                let double = scalar.double().ok_or(self.bad())?;
+                let double = scalar.double().ok_or_else(|| self.bad())?;
                 out.extend(double.to_be_bytes());
                 Ok(Some(double))
             }
@@ -638,7 +639,8 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         bare: Bare,
         out: &mut Vec<u8>,
     ) -> Result<(usize, NodeId), ShapeError> {
-        let node = self.table.bare_node(fields, bare).ok_or(self.bad())?;
+        let node = self.table.bare_node(fields, bare);
+        let node = node.ok_or_else(|| self.bad())?;
         let scratch = out.len();
         out.push(0);
         out.push(bare.field());
@@ -963,8 +965,8 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         earlier: Range<usize>,
         out: &[u8],
     ) -> Result<bool, ShapeError> {
-        let new = out.get(earlier.end..).ok_or(self.bad())?;
-        let mut rest = out.get(earlier).ok_or(self.bad())?;
+        let new = out.get(earlier.end..).ok_or_else(|| self.bad())?;
+        let mut rest = out.get(earlier).ok_or_else(|| self.bad())?;
         let splitter = self.splitter();
         while !rest.is_empty() {
             if splitter.split(key, &mut rest)? == new {
@@ -1102,7 +1104,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
             Some(mcrs_minecraft_item_shape::Tag::Word { words, .. }) => words
                 .iter()
                 .position(|word| *word == name)
-                .ok_or(self.bad()),
+                .ok_or_else(|| self.bad()),
             Some(mcrs_minecraft_item_shape::Tag::Entry { registry, .. }) => {
                 usize::try_from(self.entry_id(registry, name)?).map_err(|_| self.bad())
             }
@@ -1248,7 +1250,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let start = header.saturating_add(ENTRY_LENGTH);
         let length = out.len().saturating_sub(start);
         let length = u32::try_from(length).map_err(|_| self.bad())?;
-        let slot = out.get_mut(header..start).ok_or(self.bad())?;
+        let slot = out.get_mut(header..start).ok_or_else(|| self.bad())?;
         for (target, byte) in slot.iter_mut().zip(length.to_le_bytes()) {
             *target = byte;
         }
@@ -1359,7 +1361,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let cases = Cases::Record(fields);
-        let case = self.case(cases, 0).ok_or(self.bad())?;
+        let case = self.case(cases, 0).ok_or_else(|| self.bad())?;
         let scratch = scratch..out.len();
         self.assemble(case, cases, scratch.clone(), out)?;
         self.written().cut(scratch, out)
@@ -1425,11 +1427,11 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         scratch: Range<usize>,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let index = tag.ok_or(self.bad())?;
+        let index = tag.ok_or_else(|| self.bad())?;
         let case = (0..slots(cases))
             .filter_map(|slot| self.case(cases, slot))
             .find(|case| case.index == index)
-            .ok_or(self.bad())?;
+            .ok_or_else(|| self.bad())?;
         self.count(index, out)?;
         self.assemble(case, cases, scratch, out)
     }
@@ -1437,7 +1439,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     fn component_key(self, name: &str) -> Result<(ComponentType, NodeId), ShapeError> {
         let kind = DataComponentType::get(self.location(name)?)
             .filter(|kind| kind.is_persistent())
-            .ok_or(self.bad())?;
+            .ok_or_else(|| self.bad())?;
         let component = ComponentType(kind.id().number());
         let root = self
             .table
@@ -1457,13 +1459,13 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                 if let Some(predicate) = DataComponentPredicateType::get(location) {
                     return Ok(Keyed::Predicate(true, predicate.id().number()));
                 }
-                let kind = DataComponentType::get(location).ok_or(self.bad())?;
+                let kind = DataComponentType::get(location).ok_or_else(|| self.bad())?;
                 Ok(Keyed::Predicate(false, kind.id().number()))
             }
             Roots::PredicateOnly => {
-                let location = self.location(name)?;
-                let predicate = DataComponentPredicateType::get(location).ok_or(self.bad())?;
-                Ok(Keyed::PredicateOnly(predicate.id().number()))
+                let kind = DataComponentPredicateType::get(self.location(name)?);
+                let kind = kind.ok_or_else(|| self.bad())?;
+                Ok(Keyed::PredicateOnly(kind.id().number()))
             }
         }
     }
@@ -1547,7 +1549,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let Tag::Compound(mut compound) = tag else {
             return Err(self.bad());
         };
-        let id = compound.remove(ID).ok_or(self.bad())?;
+        let id = compound.remove(ID).ok_or_else(|| self.bad())?;
         let Tag::String(id) = id else {
             return Err(self.bad());
         };
