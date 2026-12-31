@@ -867,9 +867,38 @@ type that needs the last value there reads a `Tag` first and then uses `from_tag
 NBT-CMP-003 names only the type with a flattened part. The specification author must add the other three
 types to it and to NBT-DEV-001 in step 1.
 
-There is one writer for serde. Its `Serializer` holds a `ValueWriter`, and its result is `Option<Written>`.
-`None` is an absent value. The states for a sequence and for a map hold a `ListWriter` and a
-`CompoundWriter`.
+**Two writers for serde.** The write has the same shape as the read: a fast pass and an exact writer.
+
+- `fast_writer` writes into a `&mut [u8]` that it takes by value. It asks each value for its kind before the
+  value, so the kind and the key are constants in the code of a derived type. It keeps them in registers with
+  the fixed-size values and stores them as wide words. It does not grow the buffer, it has no text for an
+  error, and it does not write a mixed list. For all these cases it returns one error of size zero.
+- `exact_writer` serializes the value one time. It grows the buffer, wraps the elements of a mixed list and
+  gives each error with its text. Its bytes and its errors are the definition of a correct write.
+
+After an error of the fast pass, the exact writer writes the value again from the start. The two writers do
+not import each other. Only `write` imports both.
+
+**A value must be deterministic.** The writer can call `Serialize::serialize` of a value more than one time
+for one write. Each call must give the same content. When a call gives another kind, the fast pass stops and
+the exact writer writes the value. The fast pass also stops when an iterator gives more or fewer items than its
+`size_hint`. Thus the output of such a value is always one complete NBT value or an error. When the first call
+consumes the items of a value, the write contains only the items that remain.
+
+**Two entries.** Each entry has the network form and the file form with the empty root name.
+
+- `overwrite_network` and `overwrite_file` write over the bytes of a buffer that the caller lends. They return
+  the written part. The buffer keeps its length between the calls, so a warm buffer needs no zero bytes. The
+  exact writer grows a buffer that is too small.
+- `write_network` and `write_file` append to a `Vec<u8>`. `size_walk` first adds the lengths of the value, then
+  the entry adds that number of zero bytes, and then the fast pass writes. The bytes in front stay. An error
+  leaves no part of the value.
+
+The size of a text of at most 32 bytes is an upper bound: the walk adds half of its length and does not look
+for characters above U+FFFF. With a search in each short text, an append of
+`compounds` took 22.3 µs in place of 18.0 µs.
+
+A write into a warm buffer allocates nothing in the two entries.
 
 `to_tag` writes to bytes and reads a tree from them, so the tree gets the same rules for
 lists (NBT-NUM-002). `to_tag` then fails for a string that is longer than a String tag allows. The second
@@ -1095,7 +1124,9 @@ Deserialize<'de>>(tag: TagView<'_, 'de>) -> Result<T, Error>; pub fn from_file<'
 Tag) -> Result<T, Error>; // moves the strings pub fn from_tag_ref<'de, T: Deserialize<'de>>(tag: &'de Tag) ->
 Result<T, Error>; pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de Compound) -> Result<T, Error>; pub
 fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; pub fn write_file<T:
-Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; // the empty name pub fn to_tag<T:
+Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; // the empty name pub fn overwrite_network<'b, T: Serialize + ?Sized>(value: &T, buffer: &'b mut
+Vec<u8>) -> Result<&'b [u8], Error>; pub fn overwrite_file<'b, T: Serialize + ?Sized>(value: &T, buffer: &'b mut
+Vec<u8>) -> Result<&'b [u8], Error>; pub fn to_tag<T:
 Serialize + ?Sized>(value: &T) -> Result<Tag, Error>; pub fn levels_of<T: Serialize + ?Sized>(value: &T, scratch:
 &mut Vec<u8>) -> Result<u32, Error>; pub fn to_compound<T: Serialize + ?Sized>(value: &T) -> Result<Compound,
 Error>; pub fn inflate(input: &[u8], limit: usize, out: &mut Vec<u8>) -> Result<(), Error>; pub fn
@@ -1152,7 +1183,7 @@ makes a view is `TagView::of`, and `same_value` is a function of `view`.
 
 `TagBuf` goes into `encoded_tag`.
 
-`nbt_serde/src` has 15 files. Step 6 replaces the five files that only the present writers use.
+`nbt_serde/src` has 14 files.
 
 | Files of `nbt_serde/src` | Content |
 |---|---|
@@ -1164,7 +1195,11 @@ makes a view is `TagView::of`, and `same_value` is a function of `view`.
 | `read` | the functions `from_*` for a packet, a file, a stream and a gzip file, and the choice between the two readers |
 | `result_types` | `Slot`, `LongVec`, `Longs` and `List` |
 | `tag_deserializer` | the reader of a tree |
-| `serializer`, `tag_serializer`, `wire_bytes`, `array_writer`, `key_writer`, `depth_serializer` | the present writers, with the write of a gzip file and of a packet |
+| `fast_writer` | the fast pass of the write |
+| `exact_writer` | the exact writer |
+| `size_walk` | the serializer that only adds lengths |
+| `probe` | the serializer that gives the kind of a value, and the error of size zero |
+| `write` | the functions `write_*` and `overwrite_*`, the write of a gzip file and of a packet, `levels_of` and the write of a tree |
 | `lib` | `mod` lines and re-exports |
 
 `single_pass` and `exact` do not import each other, and only `read` imports both.
