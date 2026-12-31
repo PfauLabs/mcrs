@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::io::Cursor;
 use std::time::Duration;
@@ -9,8 +10,8 @@ use mcrs_minecraft_nbt::split_wire;
 use mcrs_minecraft_nbt_serde::{
     encode_wire_bytes, from_bytes_unnamed, nbt_byte_array, nbt_long_array, to_nbt_tag,
 };
-use mcrs_minecraft_wire::Decode;
-use serde::de::DeserializeOwned;
+use mcrs_minecraft_wire::{Decode, Encode};
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -47,9 +48,17 @@ struct Section {
     y: i8,
     block_states: BlockStates,
     biomes: Biomes,
-    #[serde(serialize_with = "nbt_byte_array")]
+    #[serde(
+        default,
+        serialize_with = "nbt_byte_array",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     block_light: Vec<i8>,
-    #[serde(serialize_with = "nbt_byte_array")]
+    #[serde(
+        default,
+        serialize_with = "nbt_byte_array",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     sky_light: Vec<i8>,
 }
 
@@ -120,10 +129,29 @@ struct Hover {
 #[derive(Serialize, Deserialize)]
 struct Nest(Vec<Nest>);
 
+#[derive(Serialize, Deserialize)]
+struct Entry {
+    name: String,
+    id: i32,
+    weight: f32,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Longs {
+    #[serde(serialize_with = "nbt_long_array")]
+    data: Vec<i64>,
+}
+
 #[derive(Deserialize)]
-struct ChunkKey {
-    #[serde(rename = "Status")]
-    _status: String,
+struct ChunkField {
+    #[serde(rename = "Heightmaps")]
+    _heightmaps: SurfaceField,
+}
+
+#[derive(Deserialize)]
+struct SurfaceField {
+    #[serde(rename = "WORLD_SURFACE")]
+    _surface: IgnoredAny,
 }
 
 #[derive(Deserialize)]
@@ -154,24 +182,24 @@ fn state(index: usize) -> State {
     }
 }
 
-fn chunk() -> Chunk {
+fn chunk(palette: usize, data: usize, block_lit: i8, sky_lit: i8) -> Chunk {
     Chunk {
         data_version: 4000,
         x: 12,
         z: -7,
         sections: (-4..20)
-            .map(|y| Section {
+            .map(|y: i8| Section {
                 y,
                 block_states: BlockStates {
-                    palette: (0..24).map(state).collect(),
-                    data: words(342),
+                    palette: (0..palette).map(state).collect(),
+                    data: words(data),
                 },
                 biomes: Biomes {
                     palette: vec!["minecraft:plains".to_owned(), "minecraft:river".to_owned()],
                     data: words(1),
                 },
-                block_light: vec![0; 2048],
-                sky_light: vec![-1; 2048],
+                block_light: light(y < block_lit - 4, 0),
+                sky_light: light(y >= 20 - sky_lit, -1),
             })
             .collect(),
         heightmaps: Heightmaps {
@@ -180,6 +208,36 @@ fn chunk() -> Chunk {
         },
         status: "minecraft:full".to_owned(),
     }
+}
+
+fn light(lit: bool, level: i8) -> Vec<i8> {
+    vec![level; if lit { 2048 } else { 0 }]
+}
+
+fn compounds() -> Vec<Entry> {
+    (0..4096)
+        .map(|index| Entry {
+            name: format!("minecraft:b{index:04}"),
+            id: index,
+            weight: 0.5,
+        })
+        .collect()
+}
+
+fn longs() -> Longs {
+    Longs { data: words(65536) }
+}
+
+fn unicode() -> BTreeMap<String, String> {
+    const SYMBOL: char = '\u{1F5E1}';
+    (0..427)
+        .map(|index| {
+            (
+                format!("ключ_{index:03}"),
+                format!("значение 値 {SYMBOL} {index:03}"),
+            )
+        })
+        .collect()
 }
 
 fn line(text: &str) -> Line {
@@ -233,45 +291,106 @@ fn serde_read<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
     from_bytes_unnamed(Cursor::new(bytes)).ok()
 }
 
-fn bench_input<T, K>(group: &mut BenchmarkGroup<'_, WallTime>, value: T)
+fn text_bytes(tag: &NbtTag) -> usize {
+    match tag {
+        NbtTag::String(text) => text.len(),
+        NbtTag::List(items) => items.iter().map(text_bytes).sum(),
+        NbtTag::Compound(compound) => compound
+            .child_tags
+            .iter()
+            .map(|(name, value)| name.len() + text_bytes(value))
+            .sum(),
+        _ => 0,
+    }
+}
+
+fn walk(bytes: &[u8]) -> Option<usize> {
+    Some(text_bytes(&tree(bytes)?))
+}
+
+fn write_tree(tag: &NbtTag, output: &mut Vec<u8>) -> Option<usize> {
+    output.clear();
+    tag.encode(output).ok()?;
+    Some(output.len())
+}
+
+fn bench_input<T>(group: &mut BenchmarkGroup<'_, WallTime>, value: &T)
 where
     T: Serialize + DeserializeOwned,
-    K: DeserializeOwned,
 {
-    let bytes = written(&value).unwrap_or_default();
-    assert!(to_nbt_tag(&value).is_ok_and(|tag| Some(tag) == tree(&bytes)));
+    let bytes = written(value).unwrap_or_default();
+    let tag = tree(&bytes).unwrap_or(NbtTag::End);
+    let mut output = Vec::with_capacity(bytes.len());
+    assert!(to_nbt_tag(value).is_ok_and(|held| held == tag));
     assert!(split(&bytes) == Some(bytes.len()));
-    assert!(serde_read::<T>(&bytes).is_some() && serde_read::<K>(&bytes).is_some());
+    assert!(serde_read::<T>(&bytes).is_some());
+    assert!(write_tree(&tag, &mut output).is_some() && output == bytes);
     group.throughput(Throughput::Bytes(bytes.len() as u64));
     group.bench_function("split", |b| b.iter(|| split(black_box(&bytes))));
-    group.bench_function("read_one_key", |b| {
-        b.iter(|| serde_read::<K>(black_box(&bytes)));
-    });
+    group.bench_function("walk", |b| b.iter(|| walk(black_box(&bytes))));
     group.bench_function("tree", |b| b.iter(|| tree(black_box(&bytes))));
+    group.bench_function("write_tree", |b| {
+        b.iter(|| write_tree(black_box(&tag), &mut output));
+    });
+    group.bench_function("read_write", |b| {
+        b.iter(|| write_tree(&tree(black_box(&bytes))?, &mut output));
+    });
     group.bench_function("serde_read", |b| {
         b.iter(|| serde_read::<T>(black_box(&bytes)));
     });
-    let mut output = Vec::with_capacity(bytes.len());
     group.bench_function("serde_write", |b| {
         b.iter(|| {
             output.clear();
-            let written = encode_wire_bytes(black_box(&value), &mut output).is_ok();
+            let written = encode_wire_bytes(black_box(value), &mut output).is_ok();
             (written, output.len())
         });
     });
 }
 
+fn bench_field<K: DeserializeOwned>(
+    group: &mut BenchmarkGroup<'_, WallTime>,
+    value: &impl Serialize,
+) {
+    let bytes = written(value).unwrap_or_default();
+    assert!(serde_read::<K>(&bytes).is_some());
+    group.bench_function("read_field", |b| {
+        b.iter(|| serde_read::<K>(black_box(&bytes)));
+    });
+}
+
 fn inputs(c: &mut Criterion) {
+    let terrain = chunk(12, 256, 24, 24);
+    let mut group = c.benchmark_group("terrain");
+    bench_input(&mut group, &terrain);
+    bench_field::<ChunkField>(&mut group, &terrain);
+    group.finish();
+
+    let small = chunk(1, 3, 0, 3);
     let mut group = c.benchmark_group("chunk");
-    bench_input::<_, ChunkKey>(&mut group, chunk());
+    bench_input(&mut group, &small);
+    bench_field::<ChunkField>(&mut group, &small);
     group.finish();
 
+    let mut group = c.benchmark_group("compounds");
+    bench_input(&mut group, &compounds());
+    group.finish();
+
+    let mut group = c.benchmark_group("deep");
+    bench_input(&mut group, &nest());
+    group.finish();
+
+    let mut group = c.benchmark_group("longs");
+    bench_input(&mut group, &longs());
+    group.finish();
+
+    let mut group = c.benchmark_group("unicode");
+    bench_input(&mut group, &unicode());
+    group.finish();
+
+    let hover = hover();
     let mut group = c.benchmark_group("hover_stack");
-    bench_input::<_, HoverKey>(&mut group, hover());
-    group.finish();
-
-    let mut group = c.benchmark_group("list_512_levels");
-    bench_input::<_, Vec<serde::de::IgnoredAny>>(&mut group, nest());
+    bench_input(&mut group, &hover);
+    bench_field::<HoverKey>(&mut group, &hover);
     group.finish();
 }
 
