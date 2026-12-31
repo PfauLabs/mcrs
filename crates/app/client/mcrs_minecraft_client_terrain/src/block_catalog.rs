@@ -81,7 +81,7 @@ impl BlockCatalog {
     }
 
     pub(crate) fn caught_up(&self) -> bool {
-        self.to_bake.is_empty() && self.baking.is_none() && !self.blocks.is_empty()
+        self.idle() && !self.blocks.is_empty()
     }
 
     pub(crate) fn cover(&mut self, definitions: &BlockDefinitions) {
@@ -114,7 +114,6 @@ impl BlockCatalog {
         pack: &ActiveResourceSet,
         definitions: &Blocks,
         limits: SpriteLimits,
-        pool: &'static AsyncComputeTaskPool,
     ) {
         let Some(mut catalog) = self.catalog.take() else {
             return;
@@ -125,7 +124,7 @@ impl BlockCatalog {
         let pack = pack.clone();
         let bake_items_too = !self.items_baked;
         self.items_baked = true;
-        self.baking = Some(pool.spawn(async move {
+        self.baking = Some(AsyncComputeTaskPool::get().spawn(async move {
             if bake_items_too {
                 catalog.sprites.load_atlases(&pack, limits);
             }
@@ -263,7 +262,7 @@ pub(crate) fn bake_catalog(
                 layers: limits.max_texture_array_layers as usize,
             }
         });
-        catalog.start_baking(&pack, &definitions, limits, AsyncComputeTaskPool::get());
+        catalog.start_baking(&pack, &definitions, limits);
     }
 }
 

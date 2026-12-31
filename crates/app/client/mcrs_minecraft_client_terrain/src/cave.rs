@@ -148,7 +148,6 @@ pub struct CaveCull {
     edits: Vec<Edit>,
     laid_meanwhile: Vec<u32>,
     walked_from: Option<[i32; 3]>,
-    changed: bool,
     idle: Option<Walker>,
     walking: Option<Task<Walker>>,
     took: Box<[u32; CaveCull::TIMED]>,
@@ -181,7 +180,6 @@ impl CaveCull {
             edits: Vec::new(),
             laid_meanwhile: Vec::new(),
             walked_from: None,
-            changed: false,
             idle: Some(Walker::new(slots)),
             walking: None,
             took: Box::new([0; Self::TIMED]),
@@ -215,7 +213,7 @@ impl CaveCull {
             return false;
         }
         self.corner = corner;
-        self.edit(Edit::Slide(corner));
+        self.edits.push(Edit::Slide(corner));
         let laid = std::mem::take(&mut self.laid);
         for (&section, held) in &laid {
             self.set_section(section, held.slot, held.connectivity);
@@ -245,7 +243,7 @@ impl CaveCull {
         if local_in(self.corner, section).is_none() {
             return;
         }
-        self.edit(Edit::Lay(section, slot, mask));
+        self.edits.push(Edit::Lay(section, slot, mask));
         if slot != NO_SLOT {
             self.laid_meanwhile.push(slot);
             self.show(slot);
@@ -256,12 +254,7 @@ impl CaveCull {
         if local_in(self.corner, section).is_none() {
             return;
         }
-        self.edit(Edit::Forget(section));
-    }
-
-    fn edit(&mut self, edit: Edit) {
-        self.edits.push(edit);
-        self.changed = true;
+        self.edits.push(Edit::Forget(section));
     }
 
     fn show(&mut self, slot: u32) {
@@ -291,14 +284,14 @@ impl CaveCull {
     }
 
     fn walk_due(&self, camera: Vec3) -> bool {
-        self.idle.is_some() && (self.changed || self.walked_from != Some(section_of(camera)))
+        self.idle.is_some()
+            && (!self.edits.is_empty() || self.walked_from != Some(section_of(camera)))
     }
 
     fn take_walker(&mut self, camera: Vec3) -> Option<Walker> {
         let mut walker = self.idle.take()?;
         walker.apply(self.edits.drain(..));
         self.laid_meanwhile.clear();
-        self.changed = false;
         self.walked_from = Some(section_of(camera));
         Some(walker)
     }
@@ -320,10 +313,6 @@ impl CaveCull {
     #[cfg(test)]
     pub(crate) fn walked_slot(&mut self, section: [i32; 3]) -> Option<u32> {
         self.tables().slot_at(section)
-    }
-
-    fn toggle(&mut self) {
-        self.enabled = !self.enabled;
     }
 
     fn cull(&mut self, camera: Vec3) {
@@ -570,10 +559,8 @@ pub fn cave_cull(mut cave: ResMut<CaveCull>, camera: Single<&GlobalTransform, Wi
     cave.bypass_change_detection().cull(camera.translation());
 }
 
-pub fn toggle(keys: Res<ButtonInput<KeyCode>>, mut cave: ResMut<CaveCull>) {
-    if keys.just_pressed(KeyCode::KeyC) {
-        cave.toggle();
-    }
+pub fn toggle(mut cave: ResMut<CaveCull>) {
+    cave.enabled = !cave.enabled;
 }
 
 pub fn extract_cave_visibility(

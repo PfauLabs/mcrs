@@ -48,7 +48,6 @@ mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_profile.workspace = true
-mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render.workspace = true
@@ -71,6 +70,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ureq.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_client_local_player.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_damage.workspace = true

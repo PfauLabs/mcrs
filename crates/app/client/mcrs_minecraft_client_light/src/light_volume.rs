@@ -114,7 +114,7 @@ impl Scope {
     }
 
     fn max_y(&self) -> i32 {
-        self.extent.min_section_y() + self.extent.sections().get() as i32 - 1
+        self.extent.max_section_y()
     }
 
     fn brick_rows(&self) -> RangeInclusive<i32> {
@@ -128,13 +128,6 @@ impl Scope {
 
     fn world_rows(&self) -> RangeInclusive<i32> {
         self.extent.min_section_y()..=self.max_y()
-    }
-
-    fn around(&self, reach: i32) -> impl Iterator<Item = ColumnPos> + use<> {
-        let camera = column_of(self.camera);
-        (-reach..=reach).flat_map(move |dz| {
-            (-reach..=reach).map(move |dx| ColumnPos::new(camera.x + dx, camera.z + dz))
-        })
     }
 }
 
@@ -160,30 +153,6 @@ fn emitter_rows(column: &Column, registry: &LightRegistry) -> Vec<i32> {
         .collect()
 }
 
-fn row_wanted(
-    scope: &Scope,
-    column: ColumnPos,
-    y: i32,
-    store: &ColumnStore,
-    emitters: &HashMap<ColumnPos, Vec<i32>>,
-) -> bool {
-    if !store.holds(column) || scope.columns_from_camera(column) > scope.radius + 1 {
-        return false;
-    }
-    for dz in -2..=2 {
-        for dx in -2..=2 {
-            let around = ColumnPos::new(column.x + dx, column.z + dz);
-            if emitters
-                .get(&around)
-                .is_some_and(|rows| rows.iter().any(|emitter| (emitter - y).abs() <= 2))
-            {
-                return true;
-            }
-        }
-    }
-    false
-}
-
 fn wanted_rows<'a>(
     scope: &Scope,
     column: ColumnPos,
@@ -194,11 +163,8 @@ fn wanted_rows<'a>(
         return Vec::new();
     }
     let mut near = Vec::new();
-    for dz in -2..=2 {
-        for dx in -2..=2 {
-            let around = ColumnPos::new(column.x + dx, column.z + dz);
-            near.extend(emitters(around).into_iter().flatten().copied());
-        }
+    for around in column.square(2) {
+        near.extend(emitters(around).into_iter().flatten().copied());
     }
     scope
         .brick_rows()
@@ -212,21 +178,6 @@ fn rebuilt_by(at: ColumnPos) -> [ColumnPos; 3] {
         ColumnPos::new(at.x - 1, at.z),
         ColumnPos::new(at.x, at.z - 1),
     ]
-}
-
-fn dirtied_by(at: ColumnPos, extent: ColumnLayout) -> impl Iterator<Item = IVec3> {
-    let rows = extent.min_section_y() - 1..=extent.min_section_y() + extent.sections().get() as i32;
-    rows.flat_map(move |y| {
-        (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| IVec3::new(at.x + dx, y, at.z + dz)))
-    })
-}
-
-fn dirtied_section(at: SectionPos, scope: &Scope) -> impl Iterator<Item = IVec3> {
-    let low_y = at.y.saturating_sub(1).max(scope.extent.min_section_y());
-    let high_y = at.y.saturating_add(1).min(scope.max_y());
-    (low_y..=high_y).flat_map(move |y| {
-        (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| IVec3::new(at.x + dx, y, at.z + dz)))
-    })
 }
 
 fn reset(extent: ColumnLayout) -> VolumeCommand {
@@ -291,27 +242,37 @@ impl LightVolumeFeed {
             self.emitters.remove(&at);
         }
         let stale = rebuilt_by(at);
-        for dz in -2..=2 {
-            for dx in -2..=2 {
-                let column = ColumnPos::new(at.x + dx, at.z + dz);
-                let rebuilt = stale.contains(&column);
-                if !rebuilt && !lit {
-                    continue;
-                }
-                let rows = wanted_rows(scope, column, &loaded, |around| {
-                    self.emitters.get(&around).map(Vec::as_slice)
-                });
-                for y in rows {
-                    let section = IVec3::new(column.x, y, column.z);
-                    if rebuilt || !self.built.contains_key(&section) {
-                        self.to_build.insert(section);
-                    }
+        for column in at.square(2) {
+            let rebuilt = stale.contains(&column);
+            if !rebuilt && !lit {
+                continue;
+            }
+            let rows = wanted_rows(scope, column, &loaded, |around| {
+                self.emitters.get(&around).map(Vec::as_slice)
+            });
+            for y in rows {
+                let section = IVec3::new(column.x, y, column.z);
+                if rebuilt || !self.built.contains_key(&section) {
+                    self.to_build.insert(section);
                 }
             }
         }
-        for section in dirtied_by(at, scope.extent) {
-            if scope.colours(section) && loaded(column_of(section)) {
-                self.dirty.insert(section);
+        self.dirty_around(at, scope.world_rows(), scope, loaded);
+    }
+
+    fn dirty_around(
+        &mut self,
+        at: ColumnPos,
+        rows: RangeInclusive<i32>,
+        scope: &Scope,
+        loaded: impl Fn(ColumnPos) -> bool,
+    ) {
+        for y in rows {
+            for column in at.square(1) {
+                let section = IVec3::new(column.x, y, column.z);
+                if scope.colours(section) && loaded(column) {
+                    self.dirty.insert(section);
+                }
             }
         }
     }
@@ -352,7 +313,7 @@ impl LightVolumeFeed {
         self.to_build.retain(|&section| !beyond(section));
         self.building.retain(|&section, _| !beyond(section));
         self.dirty.retain(|&section| scope.colours(section));
-        for column in scope.around(reach) {
+        for column in column_of(scope.camera).square(reach) {
             if before.columns_from_camera(column) <= reach {
                 continue;
             }
@@ -366,7 +327,7 @@ impl LightVolumeFeed {
                 }
             }
         }
-        for column in scope.around(scope.radius) {
+        for column in column_of(scope.camera).square(scope.radius) {
             if before.columns_from_camera(column) > scope.radius && loaded(column) {
                 self.dirty.extend(
                     scope
@@ -381,7 +342,10 @@ impl LightVolumeFeed {
         self.to_build.extend(self.built.keys().copied());
         self.to_build
             .extend(self.building.drain().map(|(section, _)| section));
-        for column in scope.around(scope.radius).filter(|&column| loaded(column)) {
+        for column in column_of(scope.camera)
+            .square(scope.radius)
+            .filter(|&column| loaded(column))
+        {
             self.dirty.extend(
                 scope
                     .world_rows()
@@ -420,9 +384,15 @@ impl LightVolumeFeed {
         scope: &Scope,
         store: &ColumnStore,
     ) {
+        let wanted = wanted_rows(
+            scope,
+            target,
+            |column| store.holds(column),
+            |around| self.emitters.get(&around).map(Vec::as_slice),
+        );
         for y in scope.brick_rows() {
             let section = IVec3::new(target.x, y, target.z);
-            if row_wanted(scope, target, y, store, &self.emitters) {
+            if wanted.contains(&y) {
                 if (rebuilt && affected_rows.contains(&y)) || !self.built.contains_key(&section) {
                     self.to_build.insert(section);
                 }
@@ -470,27 +440,25 @@ impl LightVolumeFeed {
             ..=at.y.saturating_add(1).min(*brick_rows.end());
         let stale = rebuilt_by(col);
         if emitters_changed {
-            for dz in -2..=2 {
-                for dx in -2..=2 {
-                    let target = ColumnPos::new(col.x + dx, col.z + dz);
-                    let rebuilt = stale.contains(&target);
-                    self.reconcile_column_bricks(target, rebuilt, &affected_rows, scope, store);
-                }
+            for target in col.square(2) {
+                let rebuilt = stale.contains(&target);
+                self.reconcile_column_bricks(target, rebuilt, &affected_rows, scope, store);
             }
         } else {
             for target in stale {
-                for y in affected_rows.clone() {
-                    if row_wanted(scope, target, y, store, &self.emitters) {
-                        self.to_build.insert(IVec3::new(target.x, y, target.z));
-                    }
+                let wanted = wanted_rows(
+                    scope,
+                    target,
+                    |column| store.holds(column),
+                    |around| self.emitters.get(&around).map(Vec::as_slice),
+                );
+                for y in wanted.into_iter().filter(|y| affected_rows.contains(y)) {
+                    self.to_build.insert(IVec3::new(target.x, y, target.z));
                 }
             }
         }
-        for section in dirtied_section(at, scope) {
-            if scope.colours(section) && store.holds(column_of(section)) {
-                self.dirty.insert(section);
-            }
-        }
+        let rows = at.y.saturating_sub(1)..=at.y.saturating_add(1);
+        self.dirty_around(col, rows, scope, |column| store.holds(column));
     }
 
     fn land(&mut self, queue: &VolumeQueue) {
