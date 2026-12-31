@@ -18,21 +18,10 @@ pub enum Kind {
 impl Kind {
     #[inline]
     pub const fn from_id(id: u8) -> Option<Self> {
-        Some(match id {
-            BYTE_ID => Self::Byte,
-            SHORT_ID => Self::Short,
-            INT_ID => Self::Int,
-            LONG_ID => Self::Long,
-            FLOAT_ID => Self::Float,
-            DOUBLE_ID => Self::Double,
-            BYTE_ARRAY_ID => Self::ByteArray,
-            STRING_ID => Self::String,
-            LIST_ID => Self::List,
-            COMPOUND_ID => Self::Compound,
-            INT_ARRAY_ID => Self::IntArray,
-            LONG_ARRAY_ID => Self::LongArray,
-            _ => return None,
-        })
+        match KINDS.split_at_checked(id as usize) {
+            Some((_, [kind, ..])) => *kind,
+            _ => None,
+        }
     }
 
     #[inline]
@@ -40,6 +29,22 @@ impl Kind {
         self as u8
     }
 }
+
+const KINDS: [Option<Kind>; 13] = [
+    None,
+    Some(Kind::Byte),
+    Some(Kind::Short),
+    Some(Kind::Int),
+    Some(Kind::Long),
+    Some(Kind::Float),
+    Some(Kind::Double),
+    Some(Kind::ByteArray),
+    Some(Kind::String),
+    Some(Kind::List),
+    Some(Kind::Compound),
+    Some(Kind::IntArray),
+    Some(Kind::LongArray),
+];
 
 pub const END_ID: u8 = 0;
 pub const BYTE_ID: u8 = Kind::Byte.id();

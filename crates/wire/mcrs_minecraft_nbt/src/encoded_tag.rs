@@ -1,6 +1,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::big_endian::BigEndian;
 use crate::budget::Budget;
 use crate::check::{Found, pass};
 use crate::error::{MAX_DEPTH, MalformedString, ReadError};
@@ -252,6 +253,15 @@ fn text(input: &mut &[u8]) -> Result<String, MalformedString> {
 }
 
 fn tree(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
+    match kind {
+        Kind::List => list(input).map(NbtTag::List),
+        Kind::Compound => compound(input).map(NbtTag::Compound),
+        leaf_kind => leaf(input, leaf_kind),
+    }
+}
+
+#[inline(never)]
+fn leaf(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
     Ok(match kind {
         Kind::Byte => NbtTag::Byte(i8::from_be_bytes(number(input))),
         Kind::Short => NbtTag::Short(i16::from_be_bytes(number(input))),
@@ -259,30 +269,22 @@ fn tree(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
         Kind::Long => NbtTag::Long(i64::from_be_bytes(number(input))),
         Kind::Float => NbtTag::float(f32::from_be_bytes(number(input))),
         Kind::Double => NbtTag::double(f64::from_be_bytes(number(input))),
-        Kind::ByteArray => {
-            let length = count(input);
-            NbtTag::ByteArray(input.split_off(..length).unwrap_or_default().into())
-        }
+        Kind::ByteArray => NbtTag::ByteArray(elements(input, 1).into()),
         Kind::String => NbtTag::String(text(input)?),
-        Kind::List => NbtTag::List(list(input)?),
-        Kind::Compound => NbtTag::Compound(compound(input)?),
         Kind::IntArray => {
-            let length = count(input).min(input.len() / 4);
-            NbtTag::IntArray(
-                (0..length)
-                    .map(|_| i32::from_be_bytes(number(input)))
-                    .collect(),
-            )
+            NbtTag::IntArray(BigEndian::<4>::new(elements(input, 4)).iter().collect())
         }
         Kind::LongArray => {
-            let length = count(input).min(input.len() / 8);
-            NbtTag::LongArray(
-                (0..length)
-                    .map(|_| i64::from_be_bytes(number(input)))
-                    .collect(),
-            )
+            NbtTag::LongArray(BigEndian::<8>::new(elements(input, 8)).iter().collect())
         }
+        Kind::List | Kind::Compound => return tree(input, kind),
     })
+}
+
+#[inline]
+fn elements<'a>(input: &mut &'a [u8], size: usize) -> &'a [u8] {
+    let length = count(input).saturating_mul(size).min(input.len());
+    input.split_off(..length).unwrap_or_default()
 }
 
 fn list(input: &mut &[u8]) -> Result<Vec<NbtTag>, MalformedString> {
