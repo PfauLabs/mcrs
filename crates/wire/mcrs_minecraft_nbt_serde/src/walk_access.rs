@@ -2,25 +2,25 @@ use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, StrRef};
 use serde::de::{self, DeserializeSeed, Visitor};
 use std::marker::PhantomData;
 
-use crate::error::Refuse;
+use crate::error::Error;
 use crate::walk_reader::{Reader, split_number, visit_text, width};
 use crate::walk_value::{Key, Payload, Scalar, Value, element};
 
-pub(crate) struct Entries<'r, 'de, E> {
-    reader: &'r mut Reader<'de, E>,
+pub(crate) struct Entries<'r, 'de> {
+    reader: &'r mut Reader<'de>,
     value: u8,
     ended: bool,
     fields: &'static [&'static str],
     last: Vec<usize>,
 }
 
-impl<'r, 'de, E: Refuse> Entries<'r, 'de, E> {
+impl<'r, 'de> Entries<'r, 'de> {
     #[inline]
-    pub(crate) fn new(reader: &'r mut Reader<'de, E>, fields: &'static [&'static str]) -> Self {
-        let last = if reader.exact && !fields.is_empty() {
-            last_places(*reader, fields)
-        } else {
+    pub(crate) fn new(reader: &'r mut Reader<'de>, fields: &'static [&'static str]) -> Self {
+        let last = if fields.is_empty() {
             Vec::new()
+        } else {
+            last_places(*reader, fields)
         };
         Self {
             reader,
@@ -32,7 +32,7 @@ impl<'r, 'de, E: Refuse> Entries<'r, 'de, E> {
     }
 
     #[inline(always)]
-    fn key(&mut self) -> Result<Option<StrRef<'de>>, E> {
+    fn key(&mut self) -> Result<Option<StrRef<'de>>, Error> {
         loop {
             if self.ended {
                 return Ok(None);
@@ -63,7 +63,7 @@ impl<'r, 'de, E: Refuse> Entries<'r, 'de, E> {
     }
 
     #[inline]
-    pub(crate) fn drain(&mut self) -> Result<(), E> {
+    pub(crate) fn drain(&mut self) -> Result<(), Error> {
         loop {
             if self.value != END_ID {
                 let id = std::mem::replace(&mut self.value, END_ID);
@@ -82,7 +82,7 @@ fn place_of(fields: &[&str], key: StrRef<'_>) -> Option<usize> {
 
 #[cold]
 #[inline(never)]
-fn last_places<E: Refuse>(mut probe: Reader<'_, E>, fields: &[&str]) -> Vec<usize> {
+fn last_places(mut probe: Reader<'_>, fields: &[&str]) -> Vec<usize> {
     let mut last = vec![0; fields.len()];
     loop {
         let at = probe.input.len();
@@ -101,40 +101,44 @@ fn last_places<E: Refuse>(mut probe: Reader<'_, E>, fields: &[&str]) -> Vec<usiz
     last
 }
 
-impl<'de, E: Refuse> de::MapAccess<'de> for Entries<'_, 'de, E> {
-    type Error = E;
+impl<'de> de::MapAccess<'de> for Entries<'_, 'de> {
+    type Error = Error;
 
     #[inline]
-    fn next_key_seed<K: DeserializeSeed<'de>>(&mut self, seed: K) -> Result<Option<K::Value>, E> {
+    fn next_key_seed<K: DeserializeSeed<'de>>(
+        &mut self,
+        seed: K,
+    ) -> Result<Option<K::Value>, Error> {
         if self.value != END_ID {
             let id = std::mem::replace(&mut self.value, END_ID);
             self.reader.skip(id)?;
         }
         match self.key()? {
-            Some(key) => seed.deserialize(Key(key, PhantomData)).map(Some),
+            Some(key) => seed.deserialize(Key(key)).map(Some),
             None => Ok(None),
         }
     }
 
     #[inline]
-    fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, E> {
+    fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Error> {
         let id = std::mem::replace(&mut self.value, END_ID);
         if id == END_ID {
-            return Err(E::mismatch());
+            return Err(Error::mismatch());
         }
         element(self.reader, id, seed)
     }
 }
 
-pub(crate) struct Items<'r, 'de, E> {
-    pub(crate) reader: &'r mut Reader<'de, E>,
+pub(crate) struct Items<'r, 'de> {
+    pub(crate) reader: &'r mut Reader<'de>,
     pub(crate) id: u8,
     pub(crate) left: usize,
+    pub(crate) hint: usize,
 }
 
-impl<E: Refuse> Items<'_, '_, E> {
+impl Items<'_, '_> {
     #[inline]
-    pub(crate) fn drain(&mut self) -> Result<(), E> {
+    pub(crate) fn drain(&mut self) -> Result<(), Error> {
         while self.left != 0 {
             self.left -= 1;
             self.reader.skip(self.id)?;
@@ -143,14 +147,14 @@ impl<E: Refuse> Items<'_, '_, E> {
     }
 }
 
-impl<'de, E: Refuse> de::SeqAccess<'de> for Items<'_, 'de, E> {
-    type Error = E;
+impl<'de> de::SeqAccess<'de> for Items<'_, 'de> {
+    type Error = Error;
 
     #[inline]
     fn next_element_seed<T: DeserializeSeed<'de>>(
         &mut self,
         seed: T,
-    ) -> Result<Option<T::Value>, E> {
+    ) -> Result<Option<T::Value>, Error> {
         let Some(left) = self.left.checked_sub(1) else {
             return Ok(None);
         };
@@ -166,13 +170,13 @@ impl<'de, E: Refuse> de::SeqAccess<'de> for Items<'_, 'de, E> {
 
     #[inline]
     fn size_hint(&self) -> Option<usize> {
-        Some(self.left.min(self.reader.input.len()))
+        Some(self.hint.min(self.left))
     }
 }
 
 #[cold]
 #[inline(never)]
-fn wrapped_entries<E: Refuse>(mut probe: Reader<'_, E>) -> Option<usize> {
+fn wrapped_entries(mut probe: Reader<'_>) -> Option<usize> {
     let mut entries = 0;
     loop {
         let [id] = probe.take().ok()?;
@@ -188,11 +192,11 @@ fn wrapped_entries<E: Refuse>(mut probe: Reader<'_, E>) -> Option<usize> {
 }
 
 #[inline(never)]
-fn unwrap<'de, T: DeserializeSeed<'de>, E: Refuse>(
-    reader: &mut Reader<'de, E>,
+fn unwrap<'de, T: DeserializeSeed<'de>>(
+    reader: &mut Reader<'de>,
     entries: usize,
     seed: T,
-) -> Result<T::Value, E> {
+) -> Result<T::Value, Error> {
     let mark = reader.mark();
     let value = (|| {
         reader.enter()?;
@@ -234,7 +238,7 @@ impl<'de, const ID: u8, E> Scalars<'de, ID, E> {
     }
 }
 
-impl<'de, const ID: u8, E: Refuse> de::SeqAccess<'de> for Scalars<'de, ID, E> {
+impl<'de, const ID: u8, E: de::Error> de::SeqAccess<'de> for Scalars<'de, ID, E> {
     type Error = E;
 
     #[inline(always)]
@@ -254,30 +258,26 @@ impl<'de, const ID: u8, E: Refuse> de::SeqAccess<'de> for Scalars<'de, ID, E> {
     }
 }
 
-pub(crate) enum Variant<'r, 'de, E> {
-    Unit(StrRef<'de>, PhantomData<E>),
+pub(crate) enum Variant<'r, 'de> {
+    Unit(StrRef<'de>),
     Array {
         variant: &'static str,
-        payload: Payload<'de, E>,
+        payload: Payload<'de>,
     },
     Entry {
-        reader: &'r mut Reader<'de, E>,
+        reader: &'r mut Reader<'de>,
         key: StrRef<'de>,
         id: u8,
     },
 }
 
-impl<'r, 'de, E: Refuse> Variant<'r, 'de, E> {
+impl<'r, 'de> Variant<'r, 'de> {
     pub(crate) fn read<V: Visitor<'de>>(
-        reader: &'r mut Reader<'de, E>,
+        reader: &'r mut Reader<'de>,
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         reader.enter()?;
-        let entries = if reader.exact {
-            same_key_entries(*reader)
-        } else {
-            1
-        };
+        let entries = same_key_entries(*reader);
         for _ in 1..entries {
             let [id] = reader.take()?;
             reader.text()?;
@@ -288,7 +288,7 @@ impl<'r, 'de, E: Refuse> Variant<'r, 'de, E> {
         let [id] = reader.take()?;
         reader.bytes += 1;
         if id == END_ID {
-            return Err(E::mismatch());
+            return Err(Error::mismatch());
         }
         let key = reader.text()?;
         reader.tags += 1;
@@ -302,7 +302,7 @@ impl<'r, 'de, E: Refuse> Variant<'r, 'de, E> {
         let [end] = reader.take()?;
         reader.bytes += 1;
         if end != END_ID {
-            return Err(E::mismatch());
+            return Err(Error::mismatch());
         }
         reader.leave();
         Ok(value)
@@ -311,7 +311,7 @@ impl<'r, 'de, E: Refuse> Variant<'r, 'de, E> {
 
 #[cold]
 #[inline(never)]
-fn same_key_entries<E: Refuse>(mut probe: Reader<'_, E>) -> usize {
+fn same_key_entries(mut probe: Reader<'_>) -> usize {
     let mut first = None;
     let mut entries = 0;
     loop {
@@ -327,46 +327,46 @@ fn same_key_entries<E: Refuse>(mut probe: Reader<'_, E>) -> usize {
     }
 }
 
-impl<'de, E: Refuse> de::EnumAccess<'de> for Variant<'_, 'de, E> {
-    type Error = E;
+impl<'de> de::EnumAccess<'de> for Variant<'_, 'de> {
+    type Error = Error;
     type Variant = Self;
 
-    fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> Result<(V::Value, Self), E> {
+    fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> Result<(V::Value, Self), Error> {
         let name = match &self {
-            Self::Unit(text, _) => seed.deserialize(Key(*text, PhantomData))?,
+            Self::Unit(text) => seed.deserialize(Key(*text))?,
             Self::Array { variant, .. } => {
                 seed.deserialize(de::value::BorrowedStrDeserializer::new(variant))?
             }
-            Self::Entry { key, .. } => seed.deserialize(Key(*key, PhantomData))?,
+            Self::Entry { key, .. } => seed.deserialize(Key(*key))?,
         };
         Ok((name, self))
     }
 }
 
-impl<'de, E: Refuse> de::VariantAccess<'de> for Variant<'_, 'de, E> {
-    type Error = E;
+impl<'de> de::VariantAccess<'de> for Variant<'_, 'de> {
+    type Error = Error;
 
-    fn unit_variant(self) -> Result<(), E> {
+    fn unit_variant(self) -> Result<(), Error> {
         match self {
-            Self::Unit(text, _) => visit_text(text, de::IgnoredAny).map(drop),
-            _ => Err(E::mismatch()),
+            Self::Unit(text) => visit_text(text, de::IgnoredAny).map(drop),
+            _ => Err(Error::mismatch()),
         }
     }
 
-    fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, E> {
+    fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, Error> {
         match self {
             Self::Array { payload, .. } => seed.deserialize(payload),
             Self::Entry { reader, id, .. } => seed.deserialize(Value { reader, id }),
-            Self::Unit(..) => Err(E::mismatch()),
+            Self::Unit(..) => Err(Error::mismatch()),
         }
     }
 
-    fn tuple_variant<V: Visitor<'de>>(self, _: usize, visitor: V) -> Result<V::Value, E> {
+    fn tuple_variant<V: Visitor<'de>>(self, _: usize, visitor: V) -> Result<V::Value, Error> {
         match self {
             Self::Entry { reader, id, .. } => {
                 de::Deserializer::deserialize_seq(Value { reader, id }, visitor)
             }
-            _ => Err(E::mismatch()),
+            _ => Err(Error::mismatch()),
         }
     }
 
@@ -374,12 +374,12 @@ impl<'de, E: Refuse> de::VariantAccess<'de> for Variant<'_, 'de, E> {
         self,
         fields: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         match self {
             Self::Entry { reader, id, .. } => {
                 de::Deserializer::deserialize_struct(Value { reader, id }, "", fields, visitor)
             }
-            _ => Err(E::mismatch()),
+            _ => Err(Error::mismatch()),
         }
     }
 }

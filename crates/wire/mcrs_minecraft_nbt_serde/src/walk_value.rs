@@ -7,27 +7,27 @@ use serde::de::{self, DeserializeSeed, Visitor};
 use serde::forward_to_deserialize_any;
 use std::marker::PhantomData;
 
-use crate::error::Refuse;
+use crate::error::{Error, MISMATCH};
 use crate::walk_access::{Entries, Items, Scalars, Variant};
 use crate::walk_reader::{Num, Reader, visit_text, width};
 
-pub(crate) struct Value<'r, 'de, E> {
-    pub(crate) reader: &'r mut Reader<'de, E>,
+pub(crate) struct Value<'r, 'de> {
+    pub(crate) reader: &'r mut Reader<'de>,
     pub(crate) id: u8,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Scalar<E>(pub(crate) Num, pub(crate) PhantomData<E>);
 
-impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
+impl<'r, 'de> Value<'r, 'de> {
     #[inline(always)]
-    fn claim(self) -> (&'r mut Reader<'de, E>, u8) {
+    fn claim(self) -> (&'r mut Reader<'de>, u8) {
         self.reader.pending = END_ID;
         (self.reader, self.id)
     }
 
     #[inline(always)]
-    fn scalar(self) -> Result<Scalar<E>, Self> {
+    fn scalar(self) -> Result<Scalar<Error>, Self> {
         if !matches!(self.id, BYTE_ID..=DOUBLE_ID) {
             return Err(self);
         }
@@ -41,28 +41,28 @@ impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
 
     #[inline]
     fn seq<V: Visitor<'de>>(
-        reader: &'r mut Reader<'de, E>,
+        reader: &'r mut Reader<'de>,
         id: u8,
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         match id {
             BYTE_ARRAY_ID => {
                 let payload = reader.array(1)?;
-                visitor.visit_seq(Scalars::<BYTE_ID, E>::new(payload))
+                visitor.visit_seq(Scalars::<BYTE_ID, Error>::new(payload))
             }
             INT_ARRAY_ID => {
                 let payload = reader.array(4)?;
-                visitor.visit_seq(Scalars::<INT_ID, E>::new(payload))
+                visitor.visit_seq(Scalars::<INT_ID, Error>::new(payload))
             }
             LONG_ARRAY_ID => {
                 let payload = reader.array(8)?;
-                visitor.visit_seq(Scalars::<LONG_ID, E>::new(payload))
+                visitor.visit_seq(Scalars::<LONG_ID, Error>::new(payload))
             }
             _ => Self::list(reader, visitor),
         }
     }
 
-    fn list<V: Visitor<'de>>(reader: &mut Reader<'de, E>, visitor: V) -> Result<V::Value, E> {
+    fn list<V: Visitor<'de>>(reader: &mut Reader<'de>, visitor: V) -> Result<V::Value, Error> {
         let mark = reader.mark();
         let value = Self::elements(&mut *reader, visitor);
         if value.is_err() {
@@ -72,7 +72,7 @@ impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
     }
 
     #[inline]
-    fn elements<V: Visitor<'de>>(reader: &mut Reader<'de, E>, visitor: V) -> Result<V::Value, E> {
+    fn elements<V: Visitor<'de>>(reader: &mut Reader<'de>, visitor: V) -> Result<V::Value, Error> {
         reader.enter()?;
         let [element] = reader.take()?;
         let count = reader.count()?;
@@ -95,21 +95,23 @@ impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
             reader.within_budget()?;
             reader.leave();
             return match element {
-                BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID, E>::new(payload)),
-                SHORT_ID => visitor.visit_seq(Scalars::<SHORT_ID, E>::new(payload)),
-                INT_ID => visitor.visit_seq(Scalars::<INT_ID, E>::new(payload)),
-                LONG_ID => visitor.visit_seq(Scalars::<LONG_ID, E>::new(payload)),
-                FLOAT_ID => visitor.visit_seq(Scalars::<FLOAT_ID, E>::new(payload)),
-                _ => visitor.visit_seq(Scalars::<DOUBLE_ID, E>::new(payload)),
+                BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID, Error>::new(payload)),
+                SHORT_ID => visitor.visit_seq(Scalars::<SHORT_ID, Error>::new(payload)),
+                INT_ID => visitor.visit_seq(Scalars::<INT_ID, Error>::new(payload)),
+                LONG_ID => visitor.visit_seq(Scalars::<LONG_ID, Error>::new(payload)),
+                FLOAT_ID => visitor.visit_seq(Scalars::<FLOAT_ID, Error>::new(payload)),
+                _ => visitor.visit_seq(Scalars::<DOUBLE_ID, Error>::new(payload)),
             };
         }
         if count > reader.input.len() {
             return Err(reader.fail(ReadError::UnexpectedEnd));
         }
+        let hint = reader.allow(count);
         let mut items = Items {
             reader: &mut *reader,
             id: element,
             left: count,
+            hint,
         };
         let value = visitor.visit_seq(&mut items)?;
         items.drain()?;
@@ -118,10 +120,10 @@ impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
     }
 
     fn compound<V: Visitor<'de>>(
-        reader: &mut Reader<'de, E>,
+        reader: &mut Reader<'de>,
         fields: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         let mark = reader.mark();
         let value = Self::entries(&mut *reader, fields, visitor);
         if value.is_err() {
@@ -132,10 +134,10 @@ impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
 
     #[inline]
     fn entries<V: Visitor<'de>>(
-        reader: &mut Reader<'de, E>,
+        reader: &mut Reader<'de>,
         fields: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         reader.enter()?;
         let mut entries = Entries::new(reader, fields);
         let value = visitor.visit_map(&mut entries)?;
@@ -149,7 +151,7 @@ impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
 macro_rules! scalar_or_any {
     ($($method:ident)*) => {$(
         #[inline]
-        fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+        fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
             match self.scalar() {
                 Ok(scalar) => scalar.$method(visitor),
                 Err(value) => value.deserialize_any(visitor),
@@ -158,8 +160,8 @@ macro_rules! scalar_or_any {
     )*};
 }
 
-impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
-    type Error = E;
+impl<'de> de::Deserializer<'de> for Value<'_, 'de> {
+    type Error = Error;
 
     scalar_or_any!(
         deserialize_bool
@@ -168,7 +170,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         deserialize_f32 deserialize_f64
     );
 
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         if matches!(self.id, BYTE_ID..=DOUBLE_ID) {
             return match self.scalar() {
                 Ok(scalar) => scalar.deserialize_any(visitor),
@@ -190,7 +192,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
     }
 
     #[inline]
-    fn deserialize_str<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_str<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         if self.id != STRING_ID {
             return self.deserialize_any(visitor);
         }
@@ -200,22 +202,22 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
     }
 
     #[inline]
-    fn deserialize_string<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_string<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         self.deserialize_str(visitor)
     }
 
     #[inline]
-    fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         self.deserialize_str(visitor)
     }
 
     #[inline]
-    fn deserialize_char<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_char<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         self.deserialize_str(visitor)
     }
 
     #[inline]
-    fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         let element = match self.id {
             BYTE_ARRAY_ID => 1,
             INT_ARRAY_ID => 4,
@@ -228,12 +230,12 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
     }
 
     #[inline]
-    fn deserialize_byte_buf<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_byte_buf<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         self.deserialize_bytes(visitor)
     }
 
     #[inline]
-    fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         match self.id {
             BYTE_ARRAY_ID | LIST_ID | INT_ARRAY_ID | LONG_ARRAY_ID => {
                 let (reader, id) = self.claim();
@@ -244,7 +246,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
     }
 
     #[inline]
-    fn deserialize_tuple<V: Visitor<'de>>(self, _: usize, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_tuple<V: Visitor<'de>>(self, _: usize, visitor: V) -> Result<V::Value, Error> {
         self.deserialize_seq(visitor)
     }
 
@@ -254,12 +256,12 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         _: &'static str,
         _: usize,
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         self.deserialize_seq(visitor)
     }
 
     #[inline]
-    fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         if self.id != COMPOUND_ID {
             return self.deserialize_any(visitor);
         }
@@ -273,7 +275,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         _: &'static str,
         fields: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         if self.id != COMPOUND_ID {
             return self.deserialize_any(visitor);
         }
@@ -282,11 +284,11 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
     }
 
     #[inline]
-    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         visitor.visit_some(self)
     }
 
-    fn deserialize_unit<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_unit<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         self.deserialize_ignored_any(visitor)
     }
 
@@ -294,11 +296,11 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         self,
         _: &'static str,
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         self.deserialize_ignored_any(visitor)
     }
 
-    fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         let (reader, id) = self.claim();
         reader.skip(id)?;
         visitor.visit_unit()
@@ -308,7 +310,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         self,
         name: &'static str,
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         if name != NBT_ARRAY_TAG {
             return visitor.visit_newtype_struct(self);
         }
@@ -320,11 +322,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         };
         let (reader, _) = self.claim();
         let bytes = reader.array(width(element))?;
-        let payload = Payload {
-            bytes,
-            element,
-            error: PhantomData,
-        };
+        let payload = Payload { bytes, element };
         visitor.visit_enum(Variant::Array { variant, payload })
     }
 
@@ -333,12 +331,12 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         _: &'static str,
         _: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         match self.id {
             STRING_ID => {
                 let (reader, _) = self.claim();
                 let text = reader.text()?;
-                visitor.visit_enum(Variant::Unit(text, PhantomData))
+                visitor.visit_enum(Variant::Unit(text))
             }
             COMPOUND_ID => {
                 let (reader, _) = self.claim();
@@ -353,12 +351,12 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
         }
     }
 
-    fn deserialize_i128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, E> {
-        Err(E::mismatch())
+    fn deserialize_i128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Error> {
+        Err(Error::mismatch())
     }
 
-    fn deserialize_u128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, E> {
-        Err(E::mismatch())
+    fn deserialize_u128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Error> {
+        Err(Error::mismatch())
     }
 
     fn is_human_readable(&self) -> bool {
@@ -431,7 +429,7 @@ macro_rules! convert {
     )*};
 }
 
-impl<'de, E: Refuse> de::Deserializer<'de> for Scalar<E> {
+impl<'de, E: de::Error> de::Deserializer<'de> for Scalar<E> {
     type Error = E;
 
     convert! {
@@ -480,11 +478,11 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Scalar<E> {
     }
 
     fn deserialize_i128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, E> {
-        Err(E::mismatch())
+        Err(E::custom(MISMATCH))
     }
 
     fn deserialize_u128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, E> {
-        Err(E::mismatch())
+        Err(E::custom(MISMATCH))
     }
 
     forward_to_deserialize_any! {
@@ -497,18 +495,18 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Scalar<E> {
     }
 }
 
-pub(crate) struct Key<'de, E>(pub(crate) StrRef<'de>, pub(crate) PhantomData<E>);
+pub(crate) struct Key<'de>(pub(crate) StrRef<'de>);
 
-impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
-    type Error = E;
+impl<'de> de::Deserializer<'de> for Key<'de> {
+    type Error = Error;
 
     #[inline]
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         visit_text(self.0, visitor)
     }
 
     #[inline]
-    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         visitor.visit_some(self)
     }
 
@@ -517,7 +515,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
         self,
         _: &'static str,
         visitor: V,
-    ) -> Result<V::Value, E> {
+    ) -> Result<V::Value, Error> {
         visitor.visit_newtype_struct(self)
     }
 
@@ -526,12 +524,12 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
         _: &'static str,
         _: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, E> {
-        visitor.visit_enum(Variant::Unit(self.0, PhantomData))
+    ) -> Result<V::Value, Error> {
+        visitor.visit_enum(Variant::Unit(self.0))
     }
 
-    fn deserialize_char<V: Visitor<'de>>(self, _: V) -> Result<V::Value, E> {
-        Err(E::mismatch())
+    fn deserialize_char<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Error> {
+        Err(Error::mismatch())
     }
 
     forward_to_deserialize_any! {
@@ -540,25 +538,24 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
     }
 }
 
-pub(crate) struct Payload<'de, E> {
+pub(crate) struct Payload<'de> {
     pub(crate) bytes: &'de [u8],
     pub(crate) element: u8,
-    pub(crate) error: PhantomData<E>,
 }
 
-impl<'de, E: Refuse> de::Deserializer<'de> for Payload<'de, E> {
-    type Error = E;
+impl<'de> de::Deserializer<'de> for Payload<'de> {
+    type Error = Error;
 
     #[inline]
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         visitor.visit_borrowed_bytes(self.bytes)
     }
 
-    fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
+    fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         match self.element {
-            BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID, E>::new(self.bytes)),
-            INT_ID => visitor.visit_seq(Scalars::<INT_ID, E>::new(self.bytes)),
-            _ => visitor.visit_seq(Scalars::<LONG_ID, E>::new(self.bytes)),
+            BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID, Error>::new(self.bytes)),
+            INT_ID => visitor.visit_seq(Scalars::<INT_ID, Error>::new(self.bytes)),
+            _ => visitor.visit_seq(Scalars::<LONG_ID, Error>::new(self.bytes)),
         }
     }
 
@@ -573,11 +570,11 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Payload<'de, E> {
     }
 }
 
-pub(crate) fn element<'de, S: DeserializeSeed<'de>, E: Refuse>(
-    reader: &mut Reader<'de, E>,
+pub(crate) fn element<'de, S: DeserializeSeed<'de>>(
+    reader: &mut Reader<'de>,
     id: u8,
     seed: S,
-) -> Result<S::Value, E> {
+) -> Result<S::Value, Error> {
     reader.pending = id;
     let value = seed.deserialize(Value {
         reader: &mut *reader,

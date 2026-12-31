@@ -41,16 +41,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-pub(crate) trait Refuse: de::Error {
-    fn read(error: ReadError) -> Self;
-    fn malformed_string() -> Self;
-    fn root_kind(id: u8) -> Self;
-
-    #[cold]
-    fn mismatch() -> Self {
-        Self::custom("the value does not fit its NBT form")
-    }
-}
+pub(crate) const MISMATCH: &str = "the value does not fit its NBT form";
 
 impl de::Error for Error {
     #[cold]
@@ -59,9 +50,9 @@ impl de::Error for Error {
     }
 }
 
-impl Refuse for Error {
+impl Error {
     #[cold]
-    fn read(error: ReadError) -> Self {
+    pub(crate) fn read(error: ReadError) -> Self {
         Self(Box::new(match error {
             ReadError::UnexpectedEnd => Cause::Incomplete(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
@@ -79,13 +70,18 @@ impl Refuse for Error {
     }
 
     #[cold]
-    fn malformed_string() -> Self {
+    pub(crate) fn malformed_string() -> Self {
         Self(Box::new(Cause::Cesu8DecodingError))
     }
 
     #[cold]
-    fn root_kind(id: u8) -> Self {
+    pub(crate) fn root_kind(id: u8) -> Self {
         Self(Box::new(Cause::NoRootCompound(id)))
+    }
+
+    #[cold]
+    pub(crate) fn mismatch() -> Self {
+        de::Error::custom(MISMATCH)
     }
 }
 
@@ -102,30 +98,43 @@ impl fmt::Display for Dropped {
 impl std::error::Error for Dropped {}
 
 impl de::Error for Dropped {
-    #[inline]
+    #[cold]
     fn custom<T: fmt::Display>(_: T) -> Self {
         Self
     }
-}
 
-impl Refuse for Dropped {
-    #[inline]
-    fn read(_: ReadError) -> Self {
+    #[cold]
+    fn invalid_type(_: de::Unexpected<'_>, _: &dyn de::Expected) -> Self {
         Self
     }
 
-    #[inline]
-    fn malformed_string() -> Self {
+    #[cold]
+    fn invalid_value(_: de::Unexpected<'_>, _: &dyn de::Expected) -> Self {
         Self
     }
 
-    #[inline]
-    fn root_kind(_: u8) -> Self {
+    #[cold]
+    fn invalid_length(_: usize, _: &dyn de::Expected) -> Self {
         Self
     }
 
-    #[inline]
-    fn mismatch() -> Self {
+    #[cold]
+    fn unknown_variant(_: &str, _: &'static [&'static str]) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn unknown_field(_: &str, _: &'static [&'static str]) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn missing_field(_: &'static str) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn duplicate_field(_: &'static str) -> Self {
         Self
     }
 }

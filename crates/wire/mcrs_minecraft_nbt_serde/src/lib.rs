@@ -2,6 +2,8 @@ mod array_writer;
 mod depth_serializer;
 pub mod deserializer;
 mod error;
+mod fast_reader;
+mod fast_skip;
 mod flag;
 mod key_writer;
 mod nbt_array;
@@ -28,8 +30,8 @@ pub use serializer::to_bytes;
 pub use tag_deserializer::{ArrayAccess, from_compound, from_tag};
 pub use tag_serializer::{to_nbt_compound, to_nbt_tag};
 pub use walk::{
-    DEFAULT_INFLATE_LIMIT, from_file, from_file_seed, from_gzip, from_network, from_network_seed,
-    from_stream,
+    DEFAULT_INFLATE_LIMIT, from_file, from_file_seed, from_gzip, from_network,
+    from_network_in_place, from_network_seed, from_stream,
 };
 pub use whole::whole;
 pub use wire::{WireDeserializer, encode_wire, read_wire};

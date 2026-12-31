@@ -19,7 +19,7 @@ pub struct StrRef<'a>(&'a [u8]);
 
 impl<'a> StrRef<'a> {
     #[inline]
-    pub(crate) fn new(bytes: &'a [u8]) -> Self {
+    pub fn new(bytes: &'a [u8]) -> Self {
         Self(bytes)
     }
 
