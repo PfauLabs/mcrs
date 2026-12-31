@@ -18,6 +18,7 @@ mcrs_minecraft_edit_box.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_gui_geometry.workspace = true
+mcrs_minecraft_gui_layout.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [

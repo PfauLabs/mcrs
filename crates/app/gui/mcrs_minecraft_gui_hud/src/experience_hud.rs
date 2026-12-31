@@ -1,13 +1,11 @@
-use core::fmt::Write as _;
-
 use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_experience::{Experience, points_for_level};
-use mcrs_minecraft_font::{ClientLanguage, Font, GlyphStyle, Span};
+use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_atlas::StitchRequests;
-use mcrs_minecraft_gui_primitives::{Shadow, draw_str, draw_text};
+use mcrs_minecraft_gui_primitives::{Shadow, draw_text};
 use mcrs_minecraft_gui_scene::{
     GuiBand, GuiLayer, GuiPhase, GuiQuad, GuiSize, QuadSink, layer_stale, sprite,
 };
@@ -51,8 +49,7 @@ impl Plugin for ExperienceHudPlugin {
                     layer_stale::<ExperienceLayer>()
                         .or_else(resource_exists_and_changed::<HudVisibility>)
                         .or_else(resource_exists_and_changed::<ClientLanguage>)
-                        .or_else(redraws_on::<(LocalPlayer, Experience, PlayerGameMode, HidesHud)>)
-                        .or_else(any_component_removed::<LocalPlayer>),
+                        .or_else(redraws_on::<(LocalPlayer, Experience, PlayerGameMode, HidesHud)>),
                 )
                 .in_set(GuiPhase::Draw),
         );
@@ -79,7 +76,6 @@ fn draw_experience_hud(
     player: Query<(&PlayerGameMode, &Experience), With<LocalPlayer>>,
     (hud, hides_hud): (Option<Res<HudVisibility>>, Query<(), With<HidesHud>>),
     (font, language, size): (Option<Res<Font>>, Option<Res<ClientLanguage>>, Res<GuiSize>),
-    mut digits: Local<String>,
     mut colors: Local<Vec<u32>>,
     mut layer: Single<&mut GuiLayer, With<ExperienceLayer>>,
 ) {
@@ -104,7 +100,6 @@ fn draw_experience_hud(
             *size,
             font,
             language.as_deref(),
-            &mut digits,
             &mut colors,
             &mut out,
         );
@@ -132,59 +127,20 @@ fn push_level_number(
     size: GuiSize,
     font: &Font,
     language: Option<&ClientLanguage>,
-    digits: &mut String,
     colors: &mut Vec<u32>,
     out: &mut impl QuadSink,
 ) {
-    digits.clear();
-    let _ = write!(digits, "{level}");
-    let custom = language
-        .filter(|lang| lang.contains(LEVEL_TRANSLATION_KEY))
-        .filter(|lang| lang.get(LEVEL_TRANSLATION_KEY) != "%s");
-    let Some(lang) = custom else {
-        let width = font.str_width(digits);
-        let at = IVec2::new(
-            (size.width - width) >> 1,
-            size.height - LEVEL_TOP_ABOVE_BOTTOM,
-        );
-        draw_outlined_str(font, at, digits, out);
-        return;
+    let number = Span::new(level.to_string(), LEVEL_TEXT_COLOR);
+    let mut spans = match language.filter(|lang| lang.contains(LEVEL_TRANSLATION_KEY)) {
+        Some(lang) => lang.translate(LEVEL_TRANSLATION_KEY, LEVEL_TEXT_COLOR, &[vec![number]]),
+        None => vec![number],
     };
-    let mut spans = lang.translate(
-        LEVEL_TRANSLATION_KEY,
-        LEVEL_TEXT_COLOR,
-        &[vec![Span::new(digits.clone(), LEVEL_TEXT_COLOR)]],
-    );
     let width = font.width(&spans);
     let at = IVec2::new(
         (size.width - width) >> 1,
         size.height - LEVEL_TOP_ABOVE_BOTTOM,
     );
     draw_outlined_spans(font, at, &mut spans, colors, out);
-}
-
-fn draw_outlined_str(font: &Font, at: IVec2, text: &str, out: &mut impl QuadSink) {
-    let base = at.as_vec2();
-    for offset in OUTLINE_OFFSETS {
-        draw_str(
-            font,
-            base + offset.as_vec2(),
-            text,
-            LEVEL_OUTLINE_COLOR,
-            GlyphStyle::default(),
-            Shadow::Omitted,
-            out,
-        );
-    }
-    draw_str(
-        font,
-        base,
-        text,
-        LEVEL_TEXT_COLOR,
-        GlyphStyle::default(),
-        Shadow::Omitted,
-        out,
-    );
 }
 
 fn draw_outlined_spans(
@@ -211,6 +167,7 @@ fn draw_outlined_spans(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_font::GlyphStyle;
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;

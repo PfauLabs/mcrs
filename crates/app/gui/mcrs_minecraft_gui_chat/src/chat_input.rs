@@ -16,7 +16,7 @@ use mcrs_minecraft_chat_message::{Closed, HistoryChange};
 use mcrs_minecraft_client_widget::DOUBLE_CLICK_MS;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_edit_box::{Anchor, Edit};
-use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 use mcrs_minecraft_gui_menu::{modifiers, text_width};
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::CHAT_KEY;
@@ -283,7 +283,8 @@ fn chat_keys(
             moved,
             modifiers.shift,
             font,
-            gui_clock(&time),
+            now_ms,
+            rect,
         );
         let changed = mouse(
             &keys,
@@ -417,10 +418,9 @@ fn input_mouse(
     shift: bool,
     font: &Font,
     now_ms: u64,
+    rect: GuiRect,
 ) {
     let cursor = keys.pointer.point().ivec2();
-    let size = *keys.size;
-    let rect = chat_view::input_bounds(size);
     let width = |text: &str| font.str_width(text);
     if !keys.buttons.pressed(MouseButton::Left) {
         *keys.input_dragging = false;

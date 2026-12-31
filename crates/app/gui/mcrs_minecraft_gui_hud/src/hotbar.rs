@@ -74,15 +74,12 @@ pub fn hotbar(
 #[require(GuiLayer = GuiLayer::new(GuiBand::Hud, 2))]
 pub struct HotbarLayer;
 
-#[derive(Default)]
-pub(crate) struct HotbarStacks(MenuStacks);
-
 pub(crate) fn hotbar_draw(
     player: Query<(&PlayerHolders, &Menus, &Selected, Option<&PlayerGameMode>)>,
     menus: Query<(&MenuLayout, &MenuParts)>,
     holders: Query<&Slots>,
     icons: Query<&SlotIcon>,
-    mut stacks: Local<HotbarStacks>,
+    mut stacks: Local<MenuStacks>,
     (size, hud, hides_hud): (
         Res<GuiSize>,
         Option<Res<HudVisibility>>,
@@ -109,8 +106,8 @@ pub(crate) fn hotbar_draw(
     else {
         return;
     };
-    stacks.0.collect(layout, parts, player.cursor, occupant);
-    hotbar(&mut layer, *size, selected.0, &stacks.0, icon_of);
+    stacks.collect(layout, parts, player.cursor, occupant);
+    hotbar(&mut layer, *size, selected.0, &stacks, icon_of);
 }
 
 pub struct HotbarPlugin;

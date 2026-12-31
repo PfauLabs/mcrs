@@ -103,10 +103,8 @@ impl Plugin for ChunkMapPlugin {
     }
 }
 
-fn toggle(keys: Res<ButtonInput<KeyCode>>, mut map: ResMut<ChunkMap>) {
-    if keys.just_pressed(KeyCode::F6) {
-        map.visible = !map.visible;
-    }
+fn toggle(mut map: ResMut<ChunkMap>) {
+    map.visible = !map.visible;
 }
 
 fn spawn(mut commands: Commands) {
