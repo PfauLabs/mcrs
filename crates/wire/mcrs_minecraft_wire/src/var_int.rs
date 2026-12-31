@@ -44,6 +44,15 @@ fn put_three_to_five(value: u64, out: &mut impl Sink) {
     out.put_prefix(&mark(spread_five(value), len), len);
 }
 
+#[inline(never)]
+fn put_three_to_ten(value: u64, out: &mut impl Sink) {
+    let len = group_count(value);
+    let marks = CONTINUATION >> (64 - 8 * (len - 1).min(8));
+    let [a, b, c, d, e, f, g, h] = (spread_eight(value) | marks).to_le_bytes();
+    let high = (value >> 56) as u8;
+    out.put_prefix(&[a, b, c, d, e, f, g, h, high, high >> 7], len);
+}
+
 #[inline]
 fn decode_groups(input: &mut &[u8], width: u32) -> Result<u64> {
     if let Some((&byte, rest)) = input.split_first()
@@ -147,21 +156,8 @@ impl VarLong {
     #[inline]
     pub(crate) fn put(self, out: &mut impl Sink) {
         let value = self.0.cast_unsigned();
-        if put_short(value, out) {
-            return;
-        }
-        if value < 1 << 56 {
-            let len = group_count(value);
-            out.put_prefix(&mark(spread_eight(value), len), len);
-        } else {
-            let high = (value >> 56) as u8;
-            let more = high >> 7;
-            let [a, b, c, d, e, f, g, h] = (spread_eight(value) | CONTINUATION).to_le_bytes();
-            let ninth = (high & 0x7f) | (more << 7);
-            out.put_prefix(
-                &[a, b, c, d, e, f, g, h, ninth, more],
-                9 + usize::from(more),
-            );
+        if !put_short(value, out) {
+            put_three_to_ten(value, out);
         }
     }
 }
