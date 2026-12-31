@@ -1,17 +1,20 @@
 use std::borrow::Cow;
 use std::hint::black_box;
 
-use anyhow::Context;
+use anyhow::{Context, ensure};
 use criterion::{BatchSize, Criterion};
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::bytes::BytesMut;
-use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{
+    CompressionThreshold, Decode, Encode, PacketDecoder, PacketEncoder, VarInt,
+};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, LightChunk, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundLevelChunkWithLight, ClientboundMoveEntityPosRot, VecDelta,
+    ClientboundLevelChunkWithLight, ClientboundMoveEntityPosRot, ClientboundRemoveEntities,
+    ClientboundSetHealth, VecDelta,
 };
 use mcrs_minecraft_protocol_clientbound::{ChunkData, LightData};
 use mcrs_minecraft_protocol_field::ByteAngle;
@@ -140,34 +143,101 @@ macro_rules! frame_cells {
     }};
 }
 
+macro_rules! body_cells {
+    ($group:expr, $name:literal, $ty:ty, $packet:expr) => {{
+        let packet: $ty = $packet;
+        let mut body = Vec::new();
+        packet.encode(&mut body)?;
+        let mut rest = body.as_slice();
+        <$ty>::decode(&mut rest)?;
+        ensure!(
+            rest.is_empty(),
+            concat!($name, " leaves bytes of its body unread")
+        );
+
+        $group.bench_function(concat!($name, "_encode"), |b| {
+            let mut out = Vec::with_capacity(body.len());
+            b.iter(|| {
+                out.clear();
+                let result = black_box(&packet).encode(&mut out);
+                black_box(&out);
+                result
+            });
+        });
+
+        $group.bench_function(concat!($name, "_decode"), |b| {
+            b.iter(|| <$ty>::decode(&mut black_box(body.as_slice())));
+        });
+    }};
+}
+
+fn chunk_packet(blob: &[u8]) -> ClientboundLevelChunkWithLight<'_> {
+    ClientboundLevelChunkWithLight {
+        pos: ColumnPos { x: 11, z: -7 },
+        chunk_data: ChunkData {
+            heightmaps: heightmaps(),
+            data: blob,
+            block_entities: Cow::Borrowed(&[]),
+        },
+        light_data: light_data(),
+    }
+}
+
+fn movement_packet() -> ClientboundMoveEntityPosRot {
+    ClientboundMoveEntityPosRot {
+        entity_id: VarInt(913),
+        delta: VecDelta::Linear([312, -87, 1204]),
+        y_rot: ByteAngle(97),
+        x_rot: ByteAngle(12),
+        on_ground: true,
+    }
+}
+
+fn bench_body(c: &mut Criterion) -> anyhow::Result<()> {
+    let blob = column_blob()?;
+    let mut group = c.benchmark_group("body");
+
+    body_cells!(
+        group,
+        "movement",
+        ClientboundMoveEntityPosRot,
+        movement_packet()
+    );
+    body_cells!(
+        group,
+        "health",
+        ClientboundSetHealth,
+        ClientboundSetHealth {
+            health: 17.5,
+            food: VarInt(18),
+            saturation: 2.4,
+        }
+    );
+    body_cells!(
+        group,
+        "remove_entities",
+        ClientboundRemoveEntities,
+        ClientboundRemoveEntities {
+            entity_ids: (0..64).map(|index| VarInt(index * 521)).collect(),
+        }
+    );
+    body_cells!(
+        group,
+        "chunk",
+        ClientboundLevelChunkWithLight,
+        chunk_packet(&blob)
+    );
+
+    group.finish();
+    Ok(())
+}
+
 fn bench_frame(c: &mut Criterion) -> anyhow::Result<()> {
     let blob = column_blob()?;
     let mut group = c.benchmark_group("frame");
 
-    frame_cells!(
-        group,
-        "chunk",
-        ClientboundLevelChunkWithLight {
-            pos: ColumnPos { x: 11, z: -7 },
-            chunk_data: ChunkData {
-                heightmaps: heightmaps(),
-                data: &blob,
-                block_entities: Cow::Borrowed(&[]),
-            },
-            light_data: light_data(),
-        }
-    );
-    frame_cells!(
-        group,
-        "movement",
-        ClientboundMoveEntityPosRot {
-            entity_id: VarInt(913),
-            delta: VecDelta::Linear([312, -87, 1204]),
-            y_rot: ByteAngle(97),
-            x_rot: ByteAngle(12),
-            on_ground: true,
-        }
-    );
+    frame_cells!(group, "chunk", chunk_packet(&blob));
+    frame_cells!(group, "movement", movement_packet());
 
     group.finish();
     Ok(())
@@ -176,6 +246,7 @@ fn bench_frame(c: &mut Criterion) -> anyhow::Result<()> {
 fn main() -> anyhow::Result<()> {
     let mut criterion = Criterion::default().configure_from_args();
     bench_frame(&mut criterion)?;
+    bench_body(&mut criterion)?;
     criterion.final_summary();
     Ok(())
 }
