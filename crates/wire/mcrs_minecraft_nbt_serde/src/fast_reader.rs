@@ -261,7 +261,7 @@ fn same(field: &[u8], name: &[u8]) -> bool {
         ($($n:literal)*) => {
             match field.len() {
                 $($n => match (field.first_chunk::<$n>(), <&[u8; $n]>::try_from(name)) {
-                    (Some(field), Ok(name)) => same_words(field, name),
+                    (Some(field), Ok(name)) => field == name,
                     _ => false,
                 },)*
                 _ => false,
@@ -269,32 +269,6 @@ fn same(field: &[u8], name: &[u8]) -> bool {
         };
     }
     arms!(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24)
-}
-
-#[inline(always)]
-fn same_words<const N: usize>(a: &[u8; N], b: &[u8; N]) -> bool {
-    #[inline(always)]
-    fn long(text: &[u8], at: usize) -> u64 {
-        match text.get(at..).and_then(|text| text.first_chunk()) {
-            Some(&word) => u64::from_ne_bytes(word),
-            None => 0,
-        }
-    }
-    #[inline(always)]
-    fn int(text: &[u8], at: usize) -> u32 {
-        match text.get(at..).and_then(|text| text.first_chunk()) {
-            Some(&word) => u32::from_ne_bytes(word),
-            None => 0,
-        }
-    }
-    if N >= 8 {
-        let ends = long(a, 0) == long(b, 0) && long(a, N - 8) == long(b, N - 8);
-        return ends && (N <= 16 || long(a, 8) == long(b, 8));
-    }
-    if N >= 4 {
-        return int(a, 0) == int(b, 0) && int(a, N - 4) == int(b, N - 4);
-    }
-    a[0] == b[0] && a[N / 2] == b[N / 2] && a[N - 1] == b[N - 1]
 }
 
 #[inline(always)]
@@ -310,7 +284,7 @@ fn key<'de, const C: bool>(
         return (id == END_ID).then_some((id, &[], rest));
     };
     if id == END_ID {
-        return Some((id, &[], &input[1..]));
+        return Some((id, &[], input.get(1..)?));
     }
     let length = usize::from(u16::from_be_bytes([high, low]));
     if C {
@@ -321,7 +295,7 @@ fn key<'de, const C: bool>(
         }
     }
     let (head, rest) = input.split_at_checked(3 + length)?;
-    Some((id, &head[3..], rest))
+    Some((id, head.get(3..)?, rest))
 }
 macro_rules! read_key {
     ($map:ident $($field:literal)*, |$key:ident| $read:expr) => {{
