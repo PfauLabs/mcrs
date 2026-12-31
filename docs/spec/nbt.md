@@ -355,6 +355,26 @@ the length of the string or the charge.
 of more than 65535 bytes, in a network NBT and in a file NBT. It does not shorten the string.
 Entry NBT-DEV-003 records the reference.
 
+**NBT-STR-007** (`design`, deviation, confidence high). A keeping read and a typed read give a decode
+error for a string that has no valid write. This is a string of more than 65535 bytes in the encoding of
+NBT-STR-001. The rule applies to a value and to a key, in a network NBT and in a file NBT.
+
+The count of the string in the input is at most 65535. A write is longer than the input only for the
+raw byte `00`, because the writer writes `c0 80` for it (NBT-STR-002). The other forms keep their length
+or become shorter.
+
+| String in the input | Bytes of a write | Read |
+|---------------------|------------------|------|
+| 32767 bytes `00` | 65534 | accepted |
+| 32768 bytes `00` | 65536 | decode error |
+| 40000 bytes `00` | 80000 | decode error |
+| 65535 bytes `61` | 65535 | accepted |
+| 65534 bytes `61`, then `00` | 65536 | decode error |
+
+A skip and a forward do not examine the string (NBT-SKIP-003 and NBT-SKIP-004), so they accept it. Reason:
+a value that a reader accepts must have a write. Without this rule, one such string makes the next save
+or the next packet fail, far from its source. Entry NBT-DEV-007 records the reference.
+
 ## 6. Limits
 
 **NBT-DEP-001** (`source_suggested_black_box_confirmed`, wire, confidence high). A List or a Compound
@@ -825,6 +845,21 @@ E41 of `item-stack.md` is the experiment of NBT-DEP-001.
 - **Visible to the client**: no. A file with such a payload does not load.
 - **Bug reference**: none.
 - **Test**: no test compares it, because the input has more than 2 GiB.
+
+**NBT-DEV-007.**
+
+- **Rule**: NBT-STR-007.
+- **Reference**: the reader accepts the string. A write then has the result of NBT-DEV-003: an error in
+  a network NBT, and the empty string in a file NBT. A chest with a `CustomName` of 40000 bytes `00`
+  loads, and `data get block` shows the 40000 characters. The next save has the empty string. A name of 20000
+  bytes `00` stays, and the save has 40000 bytes for it.
+- **Reason**: the reference loses the string at the next save with only a line in the log.
+- **Visible to the client**: no. No vanilla writer writes the raw byte `00` in a string. The sender of a
+  crafted NBT gets a decode error.
+- **Bug reference**: none.
+- **Test**: the test expects a decode error for the rows of NBT-STR-007 with that result.
+- **Experiment**: write the two names into two chests of a region file. Start the server, read each name with
+  `data get block`, change a block of the column, stop the server and read the file.
 
 ## 13. Unresolved
 

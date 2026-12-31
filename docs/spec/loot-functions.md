@@ -843,8 +843,39 @@ value is this:
 The value is too deep when the number of nodes of the path plus the highest level in the value is
 512 or more. For example, a path of one node accepts a value with the highest level 510, and it
 rejects 511. The value `{a:[1]}` has the highest level 2. This count is not the depth of
-SNBT-LIM-001: the level starts at 0, and a tag of each type has a level. Only "set" has this test.
-`append` and `merge` of LOOT-MOD-045 do not test the level.
+SNBT-LIM-001: the level starts at 0, and a tag of each type has a level. In the reference, `append` and
+`merge` of LOOT-MOD-045 do not have this test. LOOT-MOD-062 states the limit of each operation in mcrs.
+
+**LOOT-MOD-062** (`design`, deviation, confidence high). An operation of a path never makes a tag deeper
+than the 512 levels of NBT-DEP-001 (`nbt.md`). This applies to "get or create", "set", `append` and
+`merge`, in an item modifier and in a command. The **levels** of a tag are the number of the lists and the
+compounds from the tag down to its deepest list or compound. A numeric tag, a string and an array have 0
+levels. The operation fails when one of these sums is more than 512:
+
+| Operation | Sum |
+|-----------|-----|
+| "get or create" | the number of nodes of the path, plus the levels of the new tag |
+| `append` | the number of nodes of the path, plus 1 for the list, plus the levels of the deepest tag to append |
+| `merge` | the number of nodes of the path, plus the levels of the deepest compound to merge |
+| each operation that creates tags, for each node `name{p}` and `[{p}]` that can create | the number of nodes up to that node, plus the levels of `p` |
+
+"Set" also keeps the test of LOOT-MOD-051. These tests occur before the first change, so an operation that
+fails here changes nothing. LOOT-MOD-046 does not apply to it. Each node counts, also `{p}` as the first
+node. In a command, the failure is an error of the command, and the target does not change.
+
+| Operation | Path of `a` nodes | Value | Result |
+|-----------|-------------------|-------|--------|
+| `append` | 511 | `1` | the list has the level 512 |
+| `append` | 511 | `{}` | fails: the sum is 513 |
+| `append` | 512 | `1` | fails: the sum is 513 |
+| `merge` | 511 | `{b:1}` | the compound has the level 512 |
+| `merge` | 512 | `{b:1}` | fails: the sum is 513 |
+| `merge` | 16000 | `{b:1}` | fails |
+
+Reason: no reader accepts a deeper tag (NBT-DEP-001), so the save of such a tag is lost. A path of a
+command can have 16000 nodes. A tag with so many levels can also overflow the stack of the process. An
+NBT that holds the result, for example a column, adds its own levels. NBT-DEP-002 applies to that write.
+Entry LOOT-MDV-008 records the reference.
 
 **LOOT-MOD-061** (`source_suggested_black_box_confirmed`, semantic, confidence high). The operation
 "remove" of a path does the selection of LOOT-MOD-048 for each node except the last node. It creates
@@ -1133,6 +1164,27 @@ each type (LOOT-MOD-009). A type that this table does not list takes no draw.
   villager. The offer is in the trade list from that tick.
 - **Visible to the client**: yes. An offer with a map, for example of a cartographer, is in the
   trade list some ticks after the level change.
+
+**LOOT-MDV-008.**
+
+- **Rule**: LOOT-MOD-062.
+- **Reference**: "set", and `append` of the command `data modify`, have the test of LOOT-MOD-051.
+  `merge` of that command and the operations `append` and `merge` of `copy_custom_data` do not test the path.
+  They make each tag that the path names. The results are:
+  - `data modify storage … merge value {b:1}` succeeds with paths of 512, 600 and 16000 nodes. With 511
+    nodes, `set value 1` and `append value 1` succeed. With 512 nodes, they fail with a message that the NBT
+    is too deep.
+  - With the 16000 nodes in a storage, the next `save-all flush` stops the server with a stack overflow.
+  - With the 600 nodes in a storage, the save succeeds. The next start cannot read the file, and each value
+    of that storage namespace is lost.
+  - `append` and `merge` of `copy_custom_data` with 600 nodes succeed, and the stack goes into a chest. The
+    save succeeds. The next start cannot read the column, so its blocks and its chests are lost.
+- **Visible to the client**: no. The author of the command or of the data pack sees an error, or custom
+  data without the change of that operation.
+- **Test**: a differential test uses no path with a sum above 512.
+- **Experiment**: start a flat world. Run the commands above from the console, with paths `a.a.a…`. Run
+  `loot insert` with an inline table whose modifier is `copy_custom_data`. Run `save-all flush`, stop the server,
+  start it again and read the log.
 
 ### 11.2 Unresolved
 
