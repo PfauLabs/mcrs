@@ -28,7 +28,7 @@ pub use int_array::{CutIntArray, IntArray};
 pub use int_value::{color_value, cut_int_value, int_value};
 pub use non_empty::NonEmpty;
 pub use object_only::ObjectOnly;
-pub use strict::{Strict, StrictInts, strict};
+pub use strict::{StrictInts, strict};
 pub use text_entries::text_entries;
 pub use unique_entries::unique_entries;
 pub use validate::Validate;

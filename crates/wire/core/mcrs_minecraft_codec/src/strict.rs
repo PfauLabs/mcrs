@@ -14,7 +14,7 @@ pub trait StrictInts<'de>: Sized {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct Strict<T>(pub T);
+pub(crate) struct Strict<T>(pub T);
 
 impl<'de, T: StrictInts<'de>> Deserialize<'de> for Strict<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
