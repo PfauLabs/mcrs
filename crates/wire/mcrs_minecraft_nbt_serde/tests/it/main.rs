@@ -2,6 +2,7 @@
 mod budget;
 mod declared_lengths;
 mod depth;
+mod exact;
 mod gzip;
 mod mapping_read;
 mod mapping_write;

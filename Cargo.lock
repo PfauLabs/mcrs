@@ -10993,6 +10993,7 @@ dependencies = [
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "serde",
+ "serde_derive",
  "serde_json",
 ]
 

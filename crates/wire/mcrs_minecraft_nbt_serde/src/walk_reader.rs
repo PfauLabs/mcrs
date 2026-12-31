@@ -97,7 +97,9 @@ impl<'de> Reader<'de> {
         ) else {
             return false;
         };
-        *budget = Budget { bytes, tags };
+        if self.limit != Budget::unlimited() {
+            *budget = Budget { bytes, tags };
+        }
         *input = self.input;
         true
     }
