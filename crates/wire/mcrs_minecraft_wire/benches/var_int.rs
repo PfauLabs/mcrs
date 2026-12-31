@@ -47,10 +47,10 @@ where
         b.iter(|| {
             let mut input = black_box(encoded.as_slice());
             while !input.is_empty() {
-                let value = T::decode(&mut input);
-                if black_box(value).is_err() {
+                let Ok(value) = T::decode(&mut input) else {
                     break;
-                }
+                };
+                black_box(value);
             }
         });
     });
