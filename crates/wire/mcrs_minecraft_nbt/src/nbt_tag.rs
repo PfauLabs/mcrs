@@ -866,8 +866,8 @@ impl NbtCompound {
         Ok(())
     }
 
-    pub(crate) fn deserialize_root<R: Read + Seek>(
-        reader: &mut NbtReadHelper<R>,
+    pub(crate) fn deserialize_root(
+        reader: &mut NbtReadHelper<&mut Cursor<&[u8]>>,
     ) -> Result<NbtCompound, Error> {
         let tag_type_id = reader.read_root_kind()?;
 

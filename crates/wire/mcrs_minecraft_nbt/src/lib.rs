@@ -30,7 +30,4 @@ pub use nbt_tag::{
 };
 pub use string::StrRef;
 pub use view::{CompoundRef, Entry, ListRef, TagRef, TagView};
-pub use wire::{
-    WireNbt, WireString, positive_zero_in_place, split_wire, split_wire_below, split_wire_payload,
-    split_wire_strings,
-};
+pub use wire::{positive_zero_in_place, split_wire, split_wire_below, split_wire_payload};
