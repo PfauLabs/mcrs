@@ -70,7 +70,7 @@ impl<'a, K: Fn(&str) -> Result<Vec<u8>, ReadError>> RegistryInput<'a> for Receiv
         for (name, data) in entries {
             let name = name.clone();
             out.push(match (data, &self.known) {
-                (Some(data), _) => Entry::sourced(name, None, Source::Sent(data)),
+                (Some(data), _) => Entry::sourced(name, None, Source::Sent(data.view())),
                 (None, Some(read)) => match read(&entry_path(key.path(), &name)) {
                     Ok(bytes) => Entry::sourced(name, None, Source::Known(bytes)),
                     Err(error) => Entry::absent(name, None, error.to_string()),

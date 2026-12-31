@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 use core::mem;
 
 use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 
 use crate::node::Node;
 use crate::selected_tag::SelectedTag;
@@ -23,15 +23,15 @@ impl NbtPath {
 
     pub fn try_select<'t>(
         &self,
-        root: &'t NbtTag,
+        root: impl Into<TagRef<'t>>,
         out: &mut Vec<SelectedTag<'t>>,
     ) -> Result<(), NothingFound> {
         let Some((last, middle)) = self.nodes.split_last() else {
             return Ok(());
         };
-        let mut current: Vec<&NbtTag> = Vec::new();
-        current.push(root);
-        let mut next: Vec<&NbtTag> = Vec::new();
+        let mut current: Vec<TagRef<'t>> = Vec::new();
+        current.push(root.into());
+        let mut next: Vec<TagRef<'t>> = Vec::new();
         for (node, &end) in middle.iter().zip(&self.ends) {
             for tag in current.drain(..) {
                 node.select(tag, |selected| {
@@ -69,7 +69,7 @@ impl NbtPath {
         let Some((last, middle)) = self.nodes.split_last() else {
             return Ok(());
         };
-        if level_at_least(value, DEPTH_LIMIT.saturating_sub(self.nodes.len())) {
+        if level_at_least(value.view(), DEPTH_LIMIT.saturating_sub(self.nodes.len())) {
             return Err(NbtPathOperationError::TooDeep);
         }
         let mut parents: Vec<&mut NbtTag> = Vec::new();
@@ -139,14 +139,13 @@ fn new_tag_before(node: &Node) -> NbtTag {
     }
 }
 
-fn level_at_least(tag: &NbtTag, level: usize) -> bool {
+fn level_at_least(tag: TagRef<'_>, level: usize) -> bool {
     let Some(inner) = level.checked_sub(1) else {
         return true;
     };
     match tag {
-        NbtTag::List(list) => list.iter().any(|element| level_at_least(element, inner)),
-        NbtTag::Compound(compound) => compound
-            .child_tags
+        TagRef::List(list) => list.iter().any(|element| level_at_least(element, inner)),
+        TagRef::Compound(compound) => compound
             .iter()
             .any(|(_, value)| level_at_least(value, inner)),
         _ => false,

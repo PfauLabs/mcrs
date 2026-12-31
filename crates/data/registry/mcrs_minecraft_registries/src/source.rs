@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_datapack::Typed;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 
 pub enum Source<'s> {
     File { path: &'s str, bytes: Cow<'s, [u8]> },
     Typed(Typed),
-    Sent(&'s NbtTag),
+    Sent(TagRef<'s>),
     Known(Vec<u8>),
 }
 

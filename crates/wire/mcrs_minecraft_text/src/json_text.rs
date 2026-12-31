@@ -1,16 +1,16 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Formatter};
 
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 const WRAPPER: &str = "";
 
-struct Json<'a>(&'a NbtTag);
+struct Json<'a>(TagRef<'a>);
 
-pub fn text_to_json(text: &NbtTag) -> Result<String, serde_json::Error> {
-    serde_json::to_string(&Json(text))
+pub fn text_to_json<'t>(text: impl Into<TagRef<'t>>) -> Result<String, serde_json::Error> {
+    serde_json::to_string(&Json(text.into()))
 }
 
 #[must_use]
@@ -81,14 +81,28 @@ impl<'de> Visitor<'de> for TagVisitor {
 impl Serialize for Json<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.0 {
-            NbtTag::Byte(flag) => serializer.serialize_bool(*flag != 0),
-            NbtTag::List(list) => serializer.collect_seq(list.iter().map(Json)),
-            NbtTag::Compound(compound) => match compound.child_tags.as_slice() {
-                [(name, tag)] if name == WRAPPER => Json(tag).serialize(serializer),
-                fields => serializer
-                    .collect_map(fields.iter().map(|(name, tag)| (name.as_str(), Json(tag)))),
+            TagRef::Byte(flag) => serializer.serialize_bool(flag != 0),
+            TagRef::List(list) => serializer.collect_seq(list.iter().map(Json)),
+            TagRef::Compound(compound) => match compound.get(WRAPPER) {
+                Some(tag) if compound.len() == 1 => Json(tag).serialize(serializer),
+                _ => serializer.collect_map(
+                    compound
+                        .iter()
+                        .map(|(name, tag)| (name.as_str(), Json(tag))),
+                ),
             },
-            tag => Serialize::serialize(tag, serializer),
+            TagRef::End => serializer.serialize_unit(),
+            TagRef::Short(value) => serializer.serialize_i16(value),
+            TagRef::Int(value) => serializer.serialize_i32(value),
+            TagRef::Long(value) => serializer.serialize_i64(value),
+            TagRef::Float(value) => serializer.serialize_f32(value),
+            TagRef::Double(value) => serializer.serialize_f64(value),
+            TagRef::String(text) => serializer.serialize_str(&text.as_str()),
+            TagRef::ByteArray(bytes) => {
+                serializer.collect_seq(bytes.iter().map(|byte| byte.cast_signed()))
+            }
+            TagRef::IntArray(values) => serializer.collect_seq(values.iter()),
+            TagRef::LongArray(values) => serializer.collect_seq(values.iter()),
         }
     }
 }

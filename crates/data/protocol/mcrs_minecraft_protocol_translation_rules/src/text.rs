@@ -629,7 +629,7 @@ impl NbtRules {
     fn json_at(&self, text: &mut NbtTag, place: TextPlace) -> Option<u64> {
         remove_hovers(text, HOVER_EVENT);
         let lost = self.down(text, place);
-        *text = NbtTag::from(text_to_json(text).ok()?);
+        *text = NbtTag::from(text_to_json(&*text).ok()?);
         Some(lost)
     }
 

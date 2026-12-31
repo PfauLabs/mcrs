@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use mcrs_minecraft_lang::{Piece, template_pieces};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_text::FormatCode;
 use mcrs_minecraft_text::{Color, Text, TextContent, TextTypes, TranslateArg};
 
@@ -136,7 +136,7 @@ impl<H: TextHost, F> Walk<'_, H, F> {
             TranslateArg::Number(number) => {
                 let mut digits = std::mem::take(&mut self.scratch);
                 digits.clear();
-                write_primitive_text(number, &mut digits);
+                write_primitive_text(number.view(), &mut digits);
                 self.piece(&digits, style);
                 self.scratch = digits;
             }
@@ -218,14 +218,14 @@ fn format_code<'a, I: TextTypes>(
     style
 }
 
-fn write_primitive_text(tag: &NbtTag, out: &mut String) {
+fn write_primitive_text(tag: TagRef<'_>, out: &mut String) {
     match tag {
-        NbtTag::Byte(value) => _ = write!(out, "{value}"),
-        NbtTag::Short(value) => _ = write!(out, "{value}"),
-        NbtTag::Int(value) => _ = write!(out, "{value}"),
-        NbtTag::Long(value) => _ = write!(out, "{value}"),
-        NbtTag::Float(value) => out.push_str(&mcrs_minecraft_snbt::java_float(*value)),
-        NbtTag::Double(value) => out.push_str(&mcrs_minecraft_snbt::java_double(*value)),
+        TagRef::Byte(value) => _ = write!(out, "{value}"),
+        TagRef::Short(value) => _ = write!(out, "{value}"),
+        TagRef::Int(value) => _ = write!(out, "{value}"),
+        TagRef::Long(value) => _ = write!(out, "{value}"),
+        TagRef::Float(value) => out.push_str(&mcrs_minecraft_snbt::java_float(value)),
+        TagRef::Double(value) => out.push_str(&mcrs_minecraft_snbt::java_double(value)),
         _ => {}
     }
 }

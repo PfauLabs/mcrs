@@ -3,8 +3,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
-use mcrs_minecraft_nbt::{IntArray, LongArray};
+use mcrs_minecraft_nbt::{IntArray, LongArray, NbtTag, TagRef};
 
 use crate::selected_tag::SelectedTag;
 
@@ -23,27 +22,27 @@ impl Node {
         matches!(self, Node::All | Node::Index(_) | Node::ElementPattern(_))
     }
 
-    pub(crate) fn select<'t>(&self, tag: &'t NbtTag, mut on_selected: impl FnMut(SelectedTag<'t>)) {
+    pub(crate) fn select<'t>(&self, tag: TagRef<'t>, mut on_selected: impl FnMut(SelectedTag<'t>)) {
         match (self, tag) {
             (Node::Root(pattern), _) => {
                 if is_matching_compound(pattern, tag) {
                     on_selected(SelectedTag::Tag(tag));
                 }
             }
-            (Node::Name(name), NbtTag::Compound(compound)) => {
-                if let Some(value) = compound.node(name) {
+            (Node::Name(name), TagRef::Compound(compound)) => {
+                if let Some(value) = compound.get(name) {
                     on_selected(SelectedTag::Tag(value));
                 }
             }
-            (Node::NamePattern { name, pattern }, NbtTag::Compound(compound)) => {
-                if let Some(value) = compound.node(name)
+            (Node::NamePattern { name, pattern }, TagRef::Compound(compound)) => {
+                if let Some(value) = compound.get(name)
                     && is_matching_compound(pattern, value)
                 {
                     on_selected(SelectedTag::Tag(value));
                 }
             }
-            (Node::All, NbtTag::List(list)) => {
-                for element in list {
+            (Node::All, TagRef::List(list)) => {
+                for element in list.iter() {
                     on_selected(SelectedTag::Tag(element));
                 }
             }
@@ -54,7 +53,7 @@ impl Node {
                     }
                 }
             }
-            (Node::Index(index), NbtTag::List(list)) => {
+            (Node::Index(index), TagRef::List(list)) => {
                 if let Some(element) = resolve(*index, list.len()).and_then(|at| list.get(at)) {
                     on_selected(SelectedTag::Tag(element));
                 }
@@ -66,8 +65,8 @@ impl Node {
                     on_selected(SelectedTag::Element(element));
                 }
             }
-            (Node::ElementPattern(pattern), NbtTag::List(list)) => {
-                for element in list {
+            (Node::ElementPattern(pattern), TagRef::List(list)) => {
+                for element in list.iter() {
                     if is_matching_compound(pattern, element) {
                         on_selected(SelectedTag::Tag(element));
                     }
@@ -85,28 +84,25 @@ impl Node {
     ) -> bool {
         match (self, tag) {
             (Node::Root(pattern), tag) => {
-                if is_matching_compound(pattern, tag) {
+                if is_matching_compound(pattern, tag.view()) {
                     out.push(tag);
                 }
             }
             (Node::Name(name), NbtTag::Compound(compound)) => {
-                if let Some(value) = entry(compound, name, new_tag) {
-                    out.push(value);
-                }
+                out.push(compound.get_or_insert_with(name, new_tag));
             }
             (Node::NamePattern { name, pattern }, NbtTag::Compound(compound)) => {
                 let create = || NbtTag::Compound(pattern.clone());
-                if let Some(value) = entry(compound, name, create)
-                    && is_matching_compound(pattern, value)
-                {
+                let value = compound.get_or_insert_with(name, create);
+                if is_matching_compound(pattern, value.view()) {
                     out.push(value);
                 }
             }
             (Node::All, NbtTag::List(list)) => {
                 if list.is_empty() {
-                    list.push(new_tag());
+                    list.items_mut().push(new_tag());
                 }
-                out.extend(list.iter_mut());
+                out.extend(list.items_mut());
             }
             (Node::Index(index), NbtTag::List(list)) => {
                 let length = list.len();
@@ -116,19 +112,20 @@ impl Node {
             }
             (Node::ElementPattern(pattern), NbtTag::List(list)) => {
                 let found = list
+                    .view()
                     .iter()
                     .any(|element| is_matching_compound(pattern, element));
                 if !found {
-                    list.push(NbtTag::Compound(pattern.clone()));
+                    list.items_mut().push(NbtTag::Compound(pattern.clone()));
                 }
-                for element in list.iter_mut() {
-                    if is_matching_compound(pattern, element) {
+                for element in list.items_mut() {
+                    if is_matching_compound(pattern, element.view()) {
                         out.push(element);
                     }
                 }
             }
-            (Node::All, tag) => return array_len(tag) > 0,
-            (Node::Index(index), tag) => return resolve(*index, array_len(tag)).is_some(),
+            (Node::All, tag) => return array_len(tag.view()) > 0,
+            (Node::Index(index), tag) => return resolve(*index, array_len(tag.view())).is_some(),
             _ => {}
         }
         false
@@ -142,16 +139,16 @@ impl Node {
             (Node::NamePattern { name, pattern }, NbtTag::Compound(compound)) => {
                 let target = compound.get_mut(name);
                 if let Some(existing) = target
-                    && is_matching_compound(pattern, existing)
+                    && is_matching_compound(pattern, existing.view())
                 {
                     *existing = value.clone();
                 }
             }
             (Node::All | Node::ElementPattern(_), NbtTag::List(list)) if list.is_empty() => {
-                list.push(value.clone());
+                list.items_mut().push(value.clone());
             }
             (Node::All, NbtTag::List(list)) => {
-                for element in list.iter_mut() {
+                for element in list.items_mut() {
                     *element = value.clone();
                 }
             }
@@ -162,8 +159,8 @@ impl Node {
                 }
             }
             (Node::ElementPattern(pattern), NbtTag::List(list)) => {
-                for element in list.iter_mut() {
-                    if is_matching_compound(pattern, element) {
+                for element in list.items_mut() {
+                    if is_matching_compound(pattern, element.view()) {
                         *element = value.clone();
                     }
                 }
@@ -217,24 +214,10 @@ impl Node {
     }
 }
 
-fn is_matching_compound(pattern: &NbtCompound, tag: &NbtTag) -> bool {
+fn is_matching_compound(pattern: &NbtCompound, tag: TagRef<'_>) -> bool {
     match tag {
-        NbtTag::Compound(compound) => pattern.matches(compound.view()),
+        TagRef::Compound(compound) => pattern.matches(compound),
         _ => false,
-    }
-}
-
-fn entry<'t>(
-    compound: &'t mut NbtCompound,
-    name: &str,
-    create: impl FnOnce() -> NbtTag,
-) -> Option<&'t mut NbtTag> {
-    let tags = &mut compound.child_tags;
-    if let Some(at) = tags.iter().position(|(key, _)| key == name) {
-        tags.get_mut(at).map(|(_, value)| value)
-    } else {
-        tags.push((name.into(), create()));
-        tags.last_mut().map(|(_, value)| value)
     }
 }
 
@@ -247,22 +230,22 @@ fn resolve(index: i32, length: usize) -> Option<usize> {
     }
 }
 
-fn array_len(tag: &NbtTag) -> usize {
+fn array_len(tag: TagRef<'_>) -> usize {
     match tag {
-        NbtTag::ByteArray(array) => array.len(),
-        NbtTag::IntArray(array) => array.len(),
-        NbtTag::LongArray(array) => array.len(),
+        TagRef::ByteArray(array) => array.len(),
+        TagRef::IntArray(array) => array.len(),
+        TagRef::LongArray(array) => array.len(),
         _ => 0,
     }
 }
 
-fn array_element(tag: &NbtTag, index: usize) -> Option<NbtTag> {
+fn array_element(tag: TagRef<'_>, index: usize) -> Option<NbtTag> {
     match tag {
-        NbtTag::ByteArray(array) => array
+        TagRef::ByteArray(array) => array
             .get(index)
             .map(|byte| NbtTag::Byte(i8::from_ne_bytes([*byte]))),
-        NbtTag::IntArray(array) => array.get(index).map(NbtTag::Int),
-        NbtTag::LongArray(array) => array.get(index).map(NbtTag::Long),
+        TagRef::IntArray(array) => array.get(index).map(NbtTag::Int),
+        TagRef::LongArray(array) => array.get(index).map(NbtTag::Long),
         _ => None,
     }
 }

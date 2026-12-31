@@ -1,8 +1,9 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
 use mcrs_minecraft_snbt::parse_tag;
@@ -58,64 +59,60 @@ struct Difference {
     game: &'static str,
 }
 
-fn kind(tag: Option<&NbtTag>) -> &'static str {
+fn kind(tag: Option<TagRef<'_>>) -> &'static str {
     match tag {
         None => "absent",
-        Some(NbtTag::End) => "end",
-        Some(NbtTag::Byte(_)) => "byte",
-        Some(NbtTag::Short(_)) => "short",
-        Some(NbtTag::Int(_)) => "int",
-        Some(NbtTag::Long(_)) => "long",
-        Some(NbtTag::Float(_)) => "float",
-        Some(NbtTag::Double(_)) => "double",
-        Some(NbtTag::ByteArray(_)) => "byte_array",
-        Some(NbtTag::String(_)) => "string",
-        Some(NbtTag::List(_)) => "list",
-        Some(NbtTag::Compound(_)) => "compound",
-        Some(NbtTag::IntArray(_)) => "int_array",
-        Some(NbtTag::LongArray(_)) => "long_array",
+        Some(TagRef::End) => "end",
+        Some(TagRef::Byte(_)) => "byte",
+        Some(TagRef::Short(_)) => "short",
+        Some(TagRef::Int(_)) => "int",
+        Some(TagRef::Long(_)) => "long",
+        Some(TagRef::Float(_)) => "float",
+        Some(TagRef::Double(_)) => "double",
+        Some(TagRef::ByteArray(_)) => "byte_array",
+        Some(TagRef::String(_)) => "string",
+        Some(TagRef::List(_)) => "list",
+        Some(TagRef::Compound(_)) => "compound",
+        Some(TagRef::IntArray(_)) => "int_array",
+        Some(TagRef::LongArray(_)) => "long_array",
     }
 }
 
-fn same_leaf(ours: &NbtTag, game: &NbtTag) -> bool {
+fn same_leaf(ours: TagRef<'_>, game: TagRef<'_>) -> bool {
     match (ours, game) {
-        (NbtTag::End, NbtTag::End) => true,
-        (NbtTag::Byte(a), NbtTag::Byte(b)) => a == b,
-        (NbtTag::Short(a), NbtTag::Short(b)) => a == b,
-        (NbtTag::Int(a), NbtTag::Int(b)) => a == b,
-        (NbtTag::Long(a), NbtTag::Long(b)) => a == b,
-        (NbtTag::Float(a), NbtTag::Float(b)) => a.to_bits() == b.to_bits(),
-        (NbtTag::Double(a), NbtTag::Double(b)) => a.to_bits() == b.to_bits(),
-        (NbtTag::ByteArray(a), NbtTag::ByteArray(b)) => a == b,
-        (NbtTag::String(a), NbtTag::String(b)) => a == b,
-        (NbtTag::IntArray(a), NbtTag::IntArray(b)) => a == b,
-        (NbtTag::LongArray(a), NbtTag::LongArray(b)) => a == b,
+        (TagRef::End, TagRef::End) => true,
+        (TagRef::Byte(a), TagRef::Byte(b)) => a == b,
+        (TagRef::Short(a), TagRef::Short(b)) => a == b,
+        (TagRef::Int(a), TagRef::Int(b)) => a == b,
+        (TagRef::Long(a), TagRef::Long(b)) => a == b,
+        (TagRef::Float(a), TagRef::Float(b)) => a.to_bits() == b.to_bits(),
+        (TagRef::Double(a), TagRef::Double(b)) => a.to_bits() == b.to_bits(),
+        (TagRef::ByteArray(a), TagRef::ByteArray(b)) => a == b,
+        (TagRef::String(a), TagRef::String(b)) => a == b,
+        (TagRef::IntArray(a), TagRef::IntArray(b)) => a == b,
+        (TagRef::LongArray(a), TagRef::LongArray(b)) => a == b,
         _ => false,
     }
 }
 
-fn child<'a>(compound: &'a mcrs_minecraft_nbt::NbtCompound, key: &str) -> Option<&'a NbtTag> {
-    compound
-        .child_tags
-        .iter()
-        .find(|(name, _)| name == key)
-        .map(|(_, value)| value)
-}
-
-fn visit(path: String, ours: Option<&NbtTag>, game: Option<&NbtTag>, out: &mut Vec<Difference>) {
+fn visit(
+    path: String,
+    ours: Option<TagRef<'_>>,
+    game: Option<TagRef<'_>>,
+    out: &mut Vec<Difference>,
+) {
     match (ours, game) {
-        (Some(NbtTag::Compound(a)), Some(NbtTag::Compound(b))) => {
-            let keys: BTreeSet<&str> = a
-                .child_tags
+        (Some(TagRef::Compound(a)), Some(TagRef::Compound(b))) => {
+            let keys: BTreeSet<Cow<'_, str>> = a
                 .iter()
-                .chain(&b.child_tags)
+                .chain(b.iter())
                 .map(|(key, _)| key.as_str())
                 .collect();
             for key in keys {
-                visit(format!("{path}.{key}"), child(a, key), child(b, key), out);
+                visit(format!("{path}.{key}"), a.get(&key), b.get(&key), out);
             }
         }
-        (Some(NbtTag::List(a)), Some(NbtTag::List(b))) => {
+        (Some(TagRef::List(a)), Some(TagRef::List(b))) => {
             for index in 0..a.len().max(b.len()) {
                 visit(format!("{path}[{index}]"), a.get(index), b.get(index), out);
             }
@@ -136,7 +133,7 @@ fn visit(path: String, ours: Option<&NbtTag>, game: Option<&NbtTag>, out: &mut V
     }
 }
 
-fn walk(ours: &NbtTag, game: &NbtTag) -> Vec<Difference> {
+fn walk(ours: TagRef<'_>, game: TagRef<'_>) -> Vec<Difference> {
     let mut out = Vec::new();
     visit("$".to_string(), Some(ours), Some(game), &mut out);
     out.sort();
@@ -183,15 +180,15 @@ fn compare_registry(
     for entry in entries {
         match (ours.get(entry), game.get(entry)) {
             (Some(ours), Some(game)) => {
-                for difference in walk(ours, game) {
+                for difference in walk(ours.view(), game.view()) {
                     lines.insert(render(registry, entry, &difference));
                 }
             }
             (ours, game) => {
                 lines.insert(format!(
                     "{registry} entry {entry} ours={} game={}",
-                    kind(ours),
-                    kind(game)
+                    kind(ours.map(NbtTag::view)),
+                    kind(game.map(NbtTag::view))
                 ));
             }
         }

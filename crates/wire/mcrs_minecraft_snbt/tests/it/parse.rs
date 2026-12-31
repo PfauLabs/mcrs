@@ -1,7 +1,7 @@
 use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 
 use crate::golden::GOLDEN;
 use mcrs_minecraft_snbt::*;
@@ -16,16 +16,15 @@ fn decode(mut bytes: &[u8]) -> NbtTag {
     mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut Budget::unlimited()).unwrap()
 }
 
-fn no_compound_has_two_keys(tag: &NbtTag) -> bool {
+fn no_compound_has_two_keys(tag: TagRef<'_>) -> bool {
     match tag {
-        NbtTag::Compound(compound) => {
-            compound.child_tags.len() <= 1
+        TagRef::Compound(compound) => {
+            compound.len() <= 1
                 && compound
-                    .child_tags
                     .iter()
                     .all(|(_, value)| no_compound_has_two_keys(value))
         }
-        NbtTag::List(list) => list.iter().all(no_compound_has_two_keys),
+        TagRef::List(list) => list.iter().all(no_compound_has_two_keys),
         _ => true,
     }
 }
@@ -38,7 +37,7 @@ fn parses_like_vanilla() {
         assert_validation_agrees(input);
         let tag = parse_tag(input).unwrap_or_else(|e| panic!("{input:?}: {e}"));
         assert_eq!(write(&tag), case.snbt, "snbt of {input:?}");
-        if no_compound_has_two_keys(&tag) {
+        if no_compound_has_two_keys(tag.view()) {
             assert_eq!(hex(&tag), case.hex, "bytes written for {input:?}");
         }
         assert_eq!(
