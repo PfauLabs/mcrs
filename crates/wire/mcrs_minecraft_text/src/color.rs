@@ -3,7 +3,7 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 
 use mcrs_minecraft_wire::Hex;
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser};
 
 #[derive(Debug, Eq, Clone, Copy)]
 pub enum Color {
@@ -108,6 +108,25 @@ impl NamedColor {
 }
 
 impl RgbColor {
+    fn hex_text(self) -> [u8; 7] {
+        const fn digit(nibble: u8) -> u8 {
+            match nibble {
+                0..=9 => b'0' + nibble,
+                _ => b'A' - 10 + nibble,
+            }
+        }
+        let Self { r, g, b } = self;
+        [
+            b'#',
+            digit(r >> 4),
+            digit(r & 15),
+            digit(g >> 4),
+            digit(g & 15),
+            digit(b >> 4),
+            digit(b & 15),
+        ]
+    }
+
     fn from_hex_number(number: &str) -> Option<Self> {
         let value = match number.strip_prefix('-') {
             Some(digits) => Hex::parse_u32(digits).filter(|&value| value == 0),
@@ -198,8 +217,7 @@ impl fmt::Display for Color {
 
 impl fmt::Display for RgbColor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { r, g, b } = self;
-        write!(f, "#{r:02X}{g:02X}{b:02X}")
+        f.write_str(str::from_utf8(&self.hex_text()).map_err(|_| fmt::Error)?)
     }
 }
 
@@ -213,7 +231,10 @@ impl Serialize for Color {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Named(named) => serializer.serialize_str(named.row().name),
-            Self::Rgb(rgb) => serializer.collect_str(rgb),
+            Self::Rgb(rgb) => {
+                let text = rgb.hex_text();
+                serializer.serialize_str(str::from_utf8(&text).map_err(ser::Error::custom)?)
+            }
         }
     }
 }
