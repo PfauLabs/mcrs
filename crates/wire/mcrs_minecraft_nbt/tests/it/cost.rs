@@ -112,3 +112,25 @@ fn a_child_does_not_keep_the_large_block_of_its_parents() {
         assert!(held < 2 << 10, "{size}: {held}");
     }
 }
+
+#[test]
+fn an_index_keeps_no_large_block_after_a_small_read() {
+    let held = |sizes: &[usize]| {
+        let mut index = Index::default();
+        for size in sizes {
+            let tag = fields([("a", fields([])), ("held", bytes(*size))]);
+            let mut input = Vec::new();
+            tag.write(&mut input).unwrap();
+            Tag::read(&mut &*input, &mut Budget::unlimited(), &mut index).unwrap();
+        }
+        let mut input = Vec::new();
+        fields([("a", fields([])), ("held", bytes(1 << 19))])
+            .write(&mut input)
+            .unwrap();
+        let before = allocations();
+        Tag::read(&mut &*input, &mut Budget::unlimited(), &mut index).unwrap();
+        allocations() - before
+    };
+    let large = 1 << 19;
+    assert_eq!(held(&[large, large]) + 1, held(&[large, large, 8]));
+}

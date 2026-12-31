@@ -469,18 +469,17 @@ impl Tag {
         let (rest, facts) = index.tree_pass(input, kind, budget)?;
         let payload = input.get(..input.len() - rest.len()).unwrap_or_default();
         *input = rest;
+        let size = Encoded::size(payload.len(), index.slots().len().saturating_sub(1));
+        index.release_spare(size);
         let slots = index.slots().get(1..).unwrap_or_default();
         if slots.len() > LARGEST_BLOCK {
             return Err(ReadError::TooLarge);
         }
         let v = view_of(kind, payload, slots);
-        if facts.odd
-            || Encoded::size(payload.len(), slots.len()) > LARGEST_BLOCK
-            || (facts.wrappers && !canonical_lists(v))
-        {
+        if facts.odd || size > LARGEST_BLOCK || (facts.wrappers && !canonical_lists(v)) {
             return Ok(full(v));
         }
-        let mut tag = if index.is_spared(payload) && kind == Kind::Compound {
+        let mut tag = if index.is_spared(size) && kind == Kind::Compound {
             Self::Compound(Compound(Body::Encoded(index.spared(payload, facts.levels))))
         } else {
             build(v, facts.levels)

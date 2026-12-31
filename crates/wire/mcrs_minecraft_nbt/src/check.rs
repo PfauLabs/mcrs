@@ -85,8 +85,15 @@ impl Index {
     }
 
     #[inline(always)]
-    pub(crate) fn is_spared(&self, payload: &[u8]) -> bool {
-        SPARED.contains(&payload.len()) && self.used
+    pub(crate) fn release_spare(&mut self, size: usize) {
+        if self.spare.capacity() > INDEX_KEPT_BYTES && !SPARED.contains(&size) {
+            self.spare = Vec::new();
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn is_spared(&self, size: usize) -> bool {
+        SPARED.contains(&size) && self.used
     }
 
     #[inline(never)]
