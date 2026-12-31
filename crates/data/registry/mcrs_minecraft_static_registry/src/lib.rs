@@ -8,10 +8,7 @@ mod static_entry;
 #[cfg(feature = "std")]
 mod static_registry;
 mod static_registry_core;
-#[cfg(feature = "std")]
 pub use key_order::KeyOrder;
-#[cfg(feature = "std")]
-#[doc(hidden)]
 #[doc(hidden)]
 pub use mcrs_minecraft_resource::ResourceLocation as __ResourceLocation;
 #[doc(hidden)]
