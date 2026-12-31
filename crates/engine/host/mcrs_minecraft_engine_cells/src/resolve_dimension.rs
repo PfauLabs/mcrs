@@ -3,7 +3,6 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use bevy_tasks::IoTaskPool;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimensions::{
     DimensionError, DimensionOutcome, DimensionStorage, GeneratorTypes, ListedRecipe, OpenAtStart,
@@ -29,10 +28,8 @@ pub(crate) struct NewDimensionFile {
 }
 
 impl NewDimensionFile {
-    pub(crate) async fn write(self) -> Result<(), SaveError> {
-        IoTaskPool::get()
-            .spawn(async move { write_dimension_file(&self.folder, &self.file, &self.registries) })
-            .await
+    pub(crate) fn write(self) -> Result<(), SaveError> {
+        write_dimension_file(&self.folder, &self.file, &self.registries)
     }
 }
 

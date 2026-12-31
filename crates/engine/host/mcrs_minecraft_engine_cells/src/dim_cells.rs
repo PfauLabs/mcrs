@@ -39,7 +39,7 @@ use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
 use mcrs_minecraft_engine_channel::{ChooseSpawn, OnlinePlayers, RosterRow, RoutedInput};
 use mcrs_minecraft_engine_columns::{
-    ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
+    ColumnStoreInput, ColumnStoreOutput, ColumnWant, GenerationAnswer, GenerationOutcome,
     SaveRequest, WantKind,
 };
 use mcrs_minecraft_engine_dimension::GameRules;
@@ -66,8 +66,8 @@ pub struct DimCells {
     outputs: Vec<DimTicked>,
     saving: BTreeMap<Entity, DimSave>,
     ended_closes: Vec<EndedClose>,
-    wants: FxHashMap<(Entity, ColumnPos), GenerationAsk>,
-    routed: Vec<GenerationAsk>,
+    wants: FxHashMap<(Entity, ColumnPos), ColumnWant>,
+    routed: Vec<(Entity, ColumnWant)>,
     save: SavePhase,
     save_failed: bool,
 }
@@ -459,27 +459,16 @@ impl DimCells {
         self.save_failed
     }
 
-    pub fn take_generation_asks(
-        &mut self,
-        label: Entity,
-    ) -> impl Iterator<Item = GenerationAsk> + '_ {
-        let routed = self.routed.extract_if(.., move |ask| ask.label == label);
+    pub fn take_generation_asks(&mut self, label: Entity) -> impl Iterator<Item = ColumnWant> + '_ {
+        let routed = self
+            .routed
+            .extract_if(.., move |&mut (held, _)| held == label)
+            .map(|(_, want)| want);
         let raised = self
             .outputs
             .iter_mut()
             .filter(move |ticked| ticked.label == label)
-            .flat_map(move |ticked| {
-                ticked
-                    .output
-                    .generation_asks
-                    .drain(..)
-                    .map(move |want| GenerationAsk {
-                        label,
-                        column: want.column,
-                        pin: want.pin,
-                        kind: want.kind,
-                    })
-            });
+            .flat_map(|ticked| ticked.output.generation_asks.drain(..));
         routed.chain(raised)
     }
 
@@ -580,7 +569,7 @@ impl DimCells {
                 let key = *answer.key();
                 let held = self.wants.remove(&(label, key));
                 if let (StoreOutput::Missing { .. }, Some(want)) = (&answer, held) {
-                    self.routed.push(want);
+                    self.routed.push((label, want));
                 }
                 dim.store_answers.push(answer);
                 self.awake.insert(label);
@@ -757,7 +746,7 @@ impl DimCells {
 }
 
 fn hold_wants(
-    wants: &mut FxHashMap<(Entity, ColumnPos), GenerationAsk>,
+    wants: &mut FxHashMap<(Entity, ColumnPos), ColumnWant>,
     label: Entity,
     output: &mut DimOutput,
 ) {
@@ -769,12 +758,7 @@ fn hold_wants(
                 false
             }
             (WantKind::IfMissing, Entry::Vacant(vacant)) => {
-                vacant.insert(GenerationAsk {
-                    label,
-                    column: want.column,
-                    pin: want.pin,
-                    kind: want.kind,
-                });
+                vacant.insert(*want);
                 false
             }
             (WantKind::PinRaise, Entry::Vacant(_)) => true,

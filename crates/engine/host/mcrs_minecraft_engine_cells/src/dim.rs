@@ -25,7 +25,7 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         .get_resource_mut::<DimCells>()
         .map(|mut cells| cells.take_outputs())
         .unwrap_or_default();
-    let mut merged: Vec<DimMerged> = Vec::new();
+    let mut merged: Vec<DimTicked> = Vec::new();
     for DimTicked { label, mut output } in taken {
         if !output.traces.is_empty()
             && let Some(sink) = world.get_resource::<ColumnTraceSender>()
@@ -47,12 +47,12 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         }
         match merged.iter_mut().find(|dim| dim.label == label) {
             Some(dim) => dim.output.merge(output),
-            None => merged.push(DimMerged { label, output }),
+            None => merged.push(DimTicked { label, output }),
         }
     }
     let mut rest = DimOutput::default();
     let mut called = Vec::new();
-    for DimMerged { label, mut output } in merged {
+    for DimTicked { label, mut output } in merged {
         output.client.tiles.coalesce();
         let orders = mem::take(&mut output.dimension_orders);
         if !orders.is_empty() {
@@ -117,11 +117,6 @@ pub fn apply_dim_edits(world: &mut World, output: DimOutput) {
     for edit in output.server_edits {
         world.trigger(edit);
     }
-}
-
-struct DimMerged {
-    label: Entity,
-    output: DimOutput,
 }
 
 #[derive(bevy_ecs::component::Component)]

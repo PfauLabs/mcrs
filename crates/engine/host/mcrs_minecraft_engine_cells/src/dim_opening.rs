@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_dimension::{
 use mcrs_minecraft_engine_dimensions::{
     DimensionError, DimensionOutcome, FirstStart, StartList, StoppedFiles, WorldFiles,
 };
+use mcrs_minecraft_engine_registries::copy_resource_or_default;
 use mcrs_minecraft_engine_shared::{SavedSpawn, Weather};
 use mcrs_minecraft_engine_world::{StageHosts, WorldPlacement};
 use mcrs_minecraft_region_disk::RegionDisk;
@@ -345,10 +346,6 @@ fn publish_dimension(host: &mut World, facts: &DimensionFacts, label: Entity) {
 }
 
 fn copy_landing_state(host: &World, sub_app: &mut SubApp) {
-    sub_app.insert_resource(host.get_resource::<Weather>().copied().unwrap_or_default());
-    sub_app.insert_resource(
-        host.get_resource::<RunningDimensions>()
-            .cloned()
-            .unwrap_or_default(),
-    );
+    copy_resource_or_default::<Weather>(host, sub_app.world_mut());
+    copy_resource_or_default::<RunningDimensions>(host, sub_app.world_mut());
 }

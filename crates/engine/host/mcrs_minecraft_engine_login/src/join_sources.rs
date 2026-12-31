@@ -8,7 +8,7 @@ use bevy_math::DVec3;
 use bevy_tasks::{AsyncComputeTaskPool, TaskPool};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, SessionConnection};
-use mcrs_minecraft_engine_cells::{ClosedDoor, DimSubAppHandle, WorldSpawnDimension};
+use mcrs_minecraft_engine_cells::{ClosedDoor, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login, LoginRefusal};
 use mcrs_minecraft_engine_connection::{ServerSideConnection, TickWake, WakingTask};
@@ -268,7 +268,6 @@ pub(crate) fn place_joins(
         (With<DimSubAppHandle>, Without<ClosedDoor>),
     >,
     closed_doors: Query<(), With<ClosedDoor>>,
-    world_spawn: WorldSpawnDimension,
     running: Res<RunningDimensions>,
     mut dim_inputs: ResMut<DimInputs>,
 ) {
@@ -278,6 +277,7 @@ pub(crate) fn place_joins(
             .find(|(_, live)| *live == key)
             .map(|(label, _)| label)
     };
+    let world_spawn = running.world_spawn().map(|dimension| dimension.label);
     for (&Session(session), profile, mut request, mut placement) in &mut sessions {
         let left = match placement.place() {
             Place::Unplaced => None,
@@ -286,13 +286,13 @@ pub(crate) fn place_joins(
         };
         let asked = match &request.destination {
             Destination::Saved(key) => live(key),
-            Destination::WorldSpawn => world_spawn.label(),
+            Destination::WorldSpawn => world_spawn,
             Destination::FirstDimension => running.iter().next().and_then(|first| live(&first.key)),
         };
         let (dim, pose, closed) = if let Some(dim) = asked {
             (dim, request.pose, None)
         } else {
-            let Some(dim) = world_spawn.label() else {
+            let Some(dim) = world_spawn else {
                 continue;
             };
             let closed = match &request.destination {

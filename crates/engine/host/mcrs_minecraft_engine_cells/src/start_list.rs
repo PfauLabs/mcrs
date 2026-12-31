@@ -85,9 +85,7 @@ async fn write_changes(waiting: Receiver<AskedChange>) {
             change,
             answer,
         } = asked;
-        let result = IoTaskPool::get()
-            .spawn(async move { change_start_dimensions(&world, key, change) })
-            .await;
+        let result = change_start_dimensions(&world, key, change);
         if answer.send_async(result).await.is_err() {
             tracing::debug!("nobody waits for a change of the start list");
         }

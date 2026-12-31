@@ -27,18 +27,6 @@ pub(crate) struct WorldSpawn {
     pub(crate) transform: Transform,
 }
 
-#[derive(SystemParam)]
-pub struct WorldSpawnDimension<'w> {
-    running: Res<'w, RunningDimensions>,
-}
-
-impl WorldSpawnDimension<'_> {
-    #[must_use]
-    pub fn label(&self) -> Option<Entity> {
-        self.running.world_spawn().map(|dimension| dimension.label)
-    }
-}
-
 pub(crate) fn world_spawn(host: &World) -> Option<WorldSpawn> {
     let saved = host.get_resource::<SavedSpawn>();
     let dimension = host.get_resource::<RunningDimensions>()?.world_spawn()?;
@@ -81,7 +69,7 @@ pub(crate) fn route(host: &World, source: Entity, mut departure: Departure) -> R
 
 #[derive(SystemParam)]
 pub(crate) struct DimensionDoors<'w, 's> {
-    spawn: WorldSpawnDimension<'w>,
+    running: Res<'w, RunningDimensions>,
     placements: Query<'w, 's, &'static SessionPlacement>,
     doors: Query<'w, 's, &'static ClosedDoor>,
 }
@@ -103,7 +91,7 @@ impl DimensionDoors<'_, '_> {
     }
 
     pub(crate) fn check_evict(&self, label: Entity) -> Result<(), DimensionError> {
-        match self.spawn.label() {
+        match self.running.world_spawn().map(|dimension| dimension.label) {
             None => Err(DimensionError::NoWorldSpawn),
             Some(spawn) if spawn == label => Err(DimensionError::HoldsWorldSpawn),
             Some(_) => Ok(()),
@@ -111,7 +99,7 @@ impl DimensionDoors<'_, '_> {
     }
 
     pub(crate) fn check_close(&self, label: Entity) -> Result<(), DimensionError> {
-        if self.spawn.label() == Some(label) {
+        if self.running.world_spawn().map(|dimension| dimension.label) == Some(label) {
             return Err(DimensionError::HoldsWorldSpawn);
         }
         if self.is_occupied(label) {
