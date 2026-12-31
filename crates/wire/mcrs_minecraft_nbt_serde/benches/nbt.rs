@@ -8,11 +8,12 @@ use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterio
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
 use mcrs_minecraft_nbt_serde::{
-    encode_wire_bytes, from_bytes_unnamed, nbt_byte_array, nbt_long_array, to_nbt_tag,
+    ArrayKind, ArrayVisitor, encode_wire_bytes, from_bytes_unnamed, nbt_array, nbt_byte_array,
+    nbt_long_array, to_nbt_tag, walk_from,
 };
 use mcrs_minecraft_wire::{Decode, Encode};
 use serde::de::{DeserializeOwned, IgnoredAny};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Serialize, Deserialize)]
 struct State {
@@ -164,6 +165,120 @@ struct HoverKey {
 struct HoverId {
     #[serde(rename = "id")]
     _id: String,
+}
+
+fn words_field<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<i64>, D::Error> {
+    struct Words;
+
+    impl<'de> ArrayVisitor<'de> for Words {
+        type Value = Vec<i64>;
+
+        fn visit_array<E>(self, _: ArrayKind, payload: &[u8]) -> Result<Vec<i64>, E> {
+            Ok(payload
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|&word| i64::from_be_bytes(word))
+                .collect())
+        }
+
+        fn visit_other<D: Deserializer<'de>>(self, value: D) -> Result<Vec<i64>, D::Error> {
+            Vec::deserialize(value)
+        }
+    }
+
+    nbt_array(deserializer, Words)
+}
+
+#[derive(Serialize, Deserialize)]
+struct StateRef<'a> {
+    #[serde(rename = "Name")]
+    name: &'a str,
+    #[serde(borrow, rename = "Properties")]
+    properties: PropertiesRef<'a>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct PropertiesRef<'a> {
+    axis: &'a str,
+    waterlogged: &'a str,
+}
+
+#[derive(Serialize, Deserialize)]
+struct BlockStatesRef<'a> {
+    #[serde(borrow)]
+    palette: Vec<StateRef<'a>>,
+    #[serde(serialize_with = "nbt_long_array", deserialize_with = "words_field")]
+    data: Vec<i64>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct BiomesRef<'a> {
+    #[serde(borrow)]
+    palette: Vec<&'a str>,
+    #[serde(serialize_with = "nbt_long_array", deserialize_with = "words_field")]
+    data: Vec<i64>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SectionRef<'a> {
+    #[serde(rename = "Y")]
+    y: i8,
+    #[serde(borrow)]
+    block_states: BlockStatesRef<'a>,
+    #[serde(borrow)]
+    biomes: BiomesRef<'a>,
+    #[serde(
+        default,
+        serialize_with = "nbt_byte_array",
+        skip_serializing_if = "<[u8]>::is_empty"
+    )]
+    block_light: &'a [u8],
+    #[serde(
+        default,
+        serialize_with = "nbt_byte_array",
+        skip_serializing_if = "<[u8]>::is_empty"
+    )]
+    sky_light: &'a [u8],
+}
+
+#[derive(Serialize, Deserialize)]
+struct HeightmapsRef {
+    #[serde(
+        rename = "MOTION_BLOCKING",
+        serialize_with = "nbt_long_array",
+        deserialize_with = "words_field"
+    )]
+    motion_blocking: Vec<i64>,
+    #[serde(
+        rename = "WORLD_SURFACE",
+        serialize_with = "nbt_long_array",
+        deserialize_with = "words_field"
+    )]
+    world_surface: Vec<i64>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct ChunkRef<'a> {
+    #[serde(rename = "DataVersion")]
+    data_version: i32,
+    #[serde(rename = "xPos")]
+    x: i32,
+    #[serde(rename = "zPos")]
+    z: i32,
+    #[serde(borrow)]
+    sections: Vec<SectionRef<'a>>,
+    #[serde(rename = "Heightmaps")]
+    heightmaps: HeightmapsRef,
+    #[serde(rename = "Status")]
+    status: &'a str,
+}
+
+#[derive(Serialize, Deserialize)]
+struct EntryRef<'a> {
+    name: &'a str,
+    id: i32,
+    weight: f32,
 }
 
 fn words(count: usize) -> Vec<i64> {
@@ -469,6 +584,27 @@ fn bench_clone<T: Clone + DeserializeOwned>(
     group.bench_function("clone_drop", |b| b.iter(|| black_box(&read).clone()));
 }
 
+fn walk_read<'a, T: Deserialize<'a>>(mut bytes: &'a [u8]) -> Option<T> {
+    walk_from(&mut bytes, &mut Budget::default()).ok()
+}
+
+fn bench_walk<'a, T, B>(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &'a [u8])
+where
+    T: Serialize + DeserializeOwned,
+    B: Serialize + Deserialize<'a>,
+{
+    let old = serde_read::<T>(bytes).and_then(|value| written(&value));
+    assert!(old.as_deref() == Some(bytes));
+    assert!(walk_read::<T>(bytes).and_then(|value| written(&value)) == old);
+    assert!(walk_read::<B>(bytes).and_then(|value| written(&value)) == old);
+    group.bench_function("serde_read_walk", |b| {
+        b.iter(|| walk_read::<T>(black_box(bytes)));
+    });
+    group.bench_function("serde_read_borrowed", |b| {
+        b.iter(|| walk_read::<B>(black_box(bytes)));
+    });
+}
+
 fn bench_field<K: DeserializeOwned>(
     group: &mut BenchmarkGroup<'_, WallTime>,
     value: &impl Serialize,
@@ -485,6 +621,8 @@ fn inputs(c: &mut Criterion) {
     let mut group = c.benchmark_group("terrain");
     bench_input(&mut group, &terrain);
     bench_clone::<Chunk>(&mut group, &terrain);
+    let terrain_bytes = written(&terrain).unwrap_or_default();
+    bench_walk::<Chunk, ChunkRef<'_>>(&mut group, &terrain_bytes);
     bench_field::<ChunkField>(&mut group, &terrain);
     bench_path(&mut group, &terrain, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
@@ -493,6 +631,8 @@ fn inputs(c: &mut Criterion) {
     let mut group = c.benchmark_group("chunk");
     bench_input(&mut group, &small);
     bench_clone::<Chunk>(&mut group, &small);
+    let small_bytes = written(&small).unwrap_or_default();
+    bench_walk::<Chunk, ChunkRef<'_>>(&mut group, &small_bytes);
     bench_field::<ChunkField>(&mut group, &small);
     bench_path(&mut group, &small, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
@@ -500,6 +640,8 @@ fn inputs(c: &mut Criterion) {
     let mut group = c.benchmark_group("compounds");
     bench_input(&mut group, &compounds());
     bench_clone::<Vec<Entry>>(&mut group, &compounds());
+    let compound_bytes = written(&compounds()).unwrap_or_default();
+    bench_walk::<Vec<Entry>, Vec<EntryRef<'_>>>(&mut group, &compound_bytes);
     group.finish();
 
     let mut group = c.benchmark_group("deep");

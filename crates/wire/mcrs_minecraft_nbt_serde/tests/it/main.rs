@@ -7,6 +7,7 @@ mod mapping_read;
 mod mapping_write;
 mod numbers;
 mod support;
+mod walk;
 mod write_alloc;
 
 #[global_allocator]
