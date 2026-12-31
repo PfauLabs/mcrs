@@ -8,14 +8,13 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::read_saved_template;
+use mcrs_minecraft_item_stack_saved::read_slot;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
-use serde::Deserialize;
 use std::collections::BTreeMap;
 
 const BLOCK_STATE: &str = "minecraft:block_state";
@@ -337,7 +336,7 @@ fn slot_entry(tag: &NbtTag) -> Option<(u8, NbtTag)> {
     let stack = tag.extract_compound()?;
     let slot = match stack.get("Slot").and_then(NbtTag::as_number) {
         None => 0,
-        Some(number) => u8::deserialize(TagDeserializer(number)).ok()?,
+        Some(number) => read_slot(number)?,
     };
     let mut item = NbtCompound::new();
     for (key, value) in stack.clone() {

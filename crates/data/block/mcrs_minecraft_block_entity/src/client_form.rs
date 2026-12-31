@@ -11,9 +11,9 @@ use mcrs_minecraft_item_shape::{NameTable, ShapeError};
 use mcrs_minecraft_item_shape_codec::{
     Dialog, InternedNames, MAX_NESTED_EVENTS, SavedSink, TextPlace, walk_components,
 };
+use mcrs_minecraft_item_stack_saved::read_slot;
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
@@ -615,7 +615,7 @@ fn slotted(tag: &NbtTag, slots: usize, lost: &mut bool) -> Option<(u8, NbtTag)> 
     };
     let slot = match held.get("Slot").and_then(NbtTag::as_number) {
         None => 0,
-        Some(number) => u8::deserialize(TagDeserializer(number)).ok()?,
+        Some(number) => read_slot(number)?,
     };
     if usize::from(slot) >= slots {
         return None;

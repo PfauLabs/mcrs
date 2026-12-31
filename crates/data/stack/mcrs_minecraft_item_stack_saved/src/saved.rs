@@ -2,6 +2,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use mcrs_minecraft_codec::strict;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::Count;
@@ -16,7 +17,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
-use serde::Deserialize;
 
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
@@ -30,6 +30,7 @@ use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_nbt::MAX_DEPTH;
+use mcrs_minecraft_nbt::Number;
 
 const ID: &str = "id";
 const COUNT: &str = "count";
@@ -167,6 +168,10 @@ pub fn write_saved_optional<L: NameIds + IdNames>(
     }
 }
 
+pub fn read_slot(number: Number) -> Option<u8> {
+    strict(TagDeserializer(number)).ok()
+}
+
 pub fn read_saved_with_slot<L: NameIds>(
     saved: &NbtCompound,
     names: &L,
@@ -175,7 +180,7 @@ pub fn read_saved_with_slot<L: NameIds>(
         None => 0,
         Some(tag) => tag
             .as_number()
-            .and_then(|number| u8::deserialize(TagDeserializer(number)).ok())
+            .and_then(read_slot)
             .ok_or(SavedError::BadSlot)?,
     };
     let stack = read_saved(saved, names)?;
