@@ -320,6 +320,12 @@ fn body_prefix(body: usize, data_length: Option<usize>) -> Prefix {
 }
 
 fn put_var_int(dst: &mut [u8], at: usize, value: VarInt) -> usize {
+    if let Ok(byte @ 0..0x80) = u8::try_from(value.0)
+        && let Some(slot) = dst.get_mut(at)
+    {
+        *slot = byte;
+        return at + 1;
+    }
     let bytes = value.to_bytes();
     if let Some(slot) = dst
         .get_mut(at..)
