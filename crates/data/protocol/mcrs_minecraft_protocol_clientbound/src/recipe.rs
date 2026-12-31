@@ -4,13 +4,11 @@ use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
-use crate::reservation::reservation;
-
 use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire};
 use mcrs_minecraft_trim::TrimPatternRef;
-use mcrs_minecraft_wire::{Decode, Encode, Sink};
+use mcrs_minecraft_wire::{Decode, Encode, Sink, reserved_vec};
 
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -163,7 +161,7 @@ fn decode_slot_display(r: &mut &[u8], depth: u32) -> Result<SlotDisplay<Wire>> {
 
 fn decode_slot_displays(r: &mut &[u8], depth: u32) -> Result<Vec<SlotDisplay<Wire>>> {
     let count = decode_count(r, usize::MAX)?;
-    let mut displays = Vec::with_capacity(reservation::<SlotDisplay<Wire>>(count, r.len()));
+    let mut displays = reserved_vec(count.min(r.len()));
     for _ in 0..count {
         displays.push(decode_slot_display(r, depth)?);
     }

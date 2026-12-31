@@ -9,6 +9,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::{NodeId, ShapeError, Token};
 use mcrs_minecraft_protocol::nbt::split_wire_below;
+use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Malformed, RepeatedIds, TranslateError, sound_holder,
@@ -21,6 +22,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::body::NBT_RULES;
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOUND_IDS};
 
+const MAX_ENTITY_ID_BYTES: usize = 2;
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const SHEARING_SOUND: &str = "minecraft:item.shears.snip";
 const HIDDEN_DEFAULT: i32 = 0;
@@ -216,7 +218,10 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             self.write(out, &VarInt(0))?;
             return self.write(out, &tag);
         };
-        let mut ids = Vec::new();
+        let listed = usize::try_from(count)
+            .unwrap_or(usize::MAX)
+            .min(input.len());
+        let mut ids = reserved_vec(listed.saturating_mul(MAX_ENTITY_ID_BYTES));
         let mut kept = 1u32;
         for _ in 0..count {
             let id = self.id(input)?;

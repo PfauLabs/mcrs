@@ -2,9 +2,7 @@ use alloc::vec::Vec;
 
 use arrayvec::ArrayVec;
 
-use crate::{ErrorKind, Result, Sink, Site};
-
-const MAX_RESERVE: usize = 1 << 20;
+use crate::{ErrorKind, Result, Sink, Site, reserved_vec};
 
 pub trait Encode {
     fn encode(&self, out: &mut impl Sink) -> Result<()>;
@@ -36,7 +34,7 @@ pub trait Decode<'a>: Sized {
 }
 
 fn decode_each<'a, T: Decode<'a>>(len: usize, input: &mut &'a [u8]) -> Result<Vec<T>> {
-    let mut items = Vec::with_capacity(len.min(MAX_RESERVE / size_of::<T>().max(1)));
+    let mut items = reserved_vec(len);
     for _ in 0..len {
         items.push(T::decode(input)?);
     }

@@ -7,7 +7,6 @@ use crate::map_item::{MapDecoration, MapRegion};
 use crate::mob_effect_flags::MobEffectFlags;
 use crate::player_list::{PlayerListActions, PlayerListEntry};
 use crate::recipe::{RecipeBookEntry, RecipeBookSettings, RecipePropertySet, SelectableRecipe};
-use crate::reservation::reservation;
 use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
@@ -24,7 +23,7 @@ use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
-use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong};
+use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong, wire::reserved_vec};
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::player::*;
 use mcrs_minecraft_protocol_field::{ByteAngle, CommandSuggestion, Hand, LpVec3};
@@ -597,10 +596,7 @@ impl<'a> Decode<'a> for ClientboundPlayerInfoUpdate<'a> {
     fn decode(input: &mut &'a [u8]) -> Result<Self> {
         let actions = PlayerListActions::decode(input)?;
         let count = decode_count(input, usize::MAX)?;
-        let mut entries = Vec::with_capacity(reservation::<PlayerListEntry>(
-            count,
-            input.len() / size_of::<Uuid>(),
-        ));
+        let mut entries = reserved_vec(count.min(input.len() / size_of::<Uuid>()));
         for _ in 0..count {
             entries.push(PlayerListEntry::decode_row(actions, input)?);
         }

@@ -11,9 +11,8 @@ use mcrs_minecraft_protocol::{
     Decode as DecodeTrait, Encode as EncodeTrait, Error, ErrorKind, Result, VarInt, VarLong,
 };
 use mcrs_minecraft_wire::Sink;
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{Decode, Encode, reserved_vec};
 
-use crate::reservation::reservation;
 use std::borrow::Cow;
 use std::hash::Hash;
 
@@ -359,9 +358,7 @@ impl ColumnBiomesData<'_> {
     ) -> std::result::Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>, SectionsError> {
         let direct_bits = direct_bits(biome_registry_len);
         let mut r = self.data;
-        let mut sections = Vec::with_capacity(
-            reservation::<PalettedContainer<u8, { Biomes::SIZE }>>(section_count, r.len()),
-        );
+        let mut sections = reserved_vec(section_count.min(r.len()));
         for index in 0..section_count {
             let section =
                 decode_container(&mut r, direct_bits).map_err(|error| SectionsError::Biomes {
@@ -387,7 +384,7 @@ impl ChunkData<'_> {
         let direct_bits =
             SectionDirectBits::of_block_states_and_biomes(block_state_count, biome_registry_len);
         let mut r = self.data;
-        let mut sections = Vec::with_capacity(reservation::<ChunkSection>(section_count, r.len()));
+        let mut sections = reserved_vec(section_count.min(r.len()));
         for index in 0..section_count {
             let section = ChunkSection::read(&mut r, direct_bits)
                 .map_err(|error| SectionsError::Blocks { index, error })?;

@@ -29,6 +29,7 @@ mod input;
 mod number;
 #[cfg(feature = "voxel")]
 mod position;
+mod reservation;
 #[cfg(feature = "resource")]
 mod resource_name;
 mod sequence;
@@ -48,6 +49,7 @@ pub use input::{MAX_NESTING, decode_count, encode_count};
 pub use mcrs_minecraft_wire_macros::{Decode, Encode};
 #[cfg(feature = "voxel")]
 pub use position::BlockStateNumber;
+pub use reservation::reserved_vec;
 #[cfg(feature = "resource")]
 pub use resource_name::WireId;
 pub use sequence::RawBytes;

@@ -9,6 +9,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
+use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
@@ -31,6 +32,7 @@ const ABSENT_SKIN: [u8; 4] = [0; 4];
 const FULL: bool = true;
 const PARTIAL: bool = false;
 const OCCUPANT_NBT_DEPTH: u32 = 2;
+const MIN_OCCUPANT_BYTES: usize = 3;
 
 pub(crate) static RULES: StackRules = StackRules {
     nbt: &NBT_RULES,
@@ -197,8 +199,9 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let keys = self.entity_names()?;
         let at = *input;
         let nbt_level = level.saturating_sub(OCCUPANT_NBT_DEPTH);
-        let mut occupants = Vec::new();
-        for _ in 0..self.occupants(input)? {
+        let count = self.occupants(input)?;
+        let mut occupants = reserved_vec(count.min(input.len() / MIN_OCCUPANT_BYTES));
+        for _ in 0..count {
             let compound = self.keyed_compound(keys, input, nbt_level)?;
             let ticks_in_hive = VarInt(self.var_int(input)?);
             let min_ticks_in_hive = VarInt(self.var_int(input)?);
@@ -211,9 +214,10 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let keys = self.entity_names()?;
         let at = *input;
         let nbt_level = level.saturating_sub(OCCUPANT_NBT_DEPTH);
-        let mut occupants = Vec::new();
+        let count = self.occupants(input)?;
+        let mut occupants = reserved_vec(count.min(input.len() / MIN_OCCUPANT_BYTES));
         let mut pruned = 0u64;
-        for _ in 0..self.occupants(input)? {
+        for _ in 0..count {
             let span =
                 split_wire_below(input, nbt_level).map_err(|_| self.core.fail(malformed()))?;
             let ticks_in_hive = VarInt(self.var_int(input)?);
