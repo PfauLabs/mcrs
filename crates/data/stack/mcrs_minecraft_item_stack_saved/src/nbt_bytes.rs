@@ -2,11 +2,12 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt::{Budget, NetworkTag};
 
 use mcrs_minecraft_item_stack::SavedError;
 
-pub(crate) fn encode(tag: &NbtTag) -> Result<Box<[u8]>, SavedError> {
+pub(crate) fn encode(tag: TagRef<'_>) -> Result<Box<[u8]>, SavedError> {
     let mut bytes = Vec::new();
     tag.write(&mut bytes)
         .map_err(|_| SavedError::BadUndecodedBytes)?;

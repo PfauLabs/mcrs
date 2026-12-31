@@ -41,11 +41,8 @@ fn slot_stacks(
             let TagRef::Compound(compound) = entry else {
                 return Err(decode_error(ENDER_ITEMS, "expected a slot stack compound"));
             };
-            let slotted = mcrs_minecraft_item_stack_saved::read_saved_with_slot(
-                &compound.to_compound(),
-                names,
-            )
-            .map_err(|error| decode_error(ENDER_ITEMS, error))?;
+            let slotted = mcrs_minecraft_item_stack_saved::read_saved_with_slot(compound, names)
+                .map_err(|error| decode_error(ENDER_ITEMS, error))?;
             Ok(SlotStack {
                 slot: slotted.slot,
                 stack: ItemStack::normalize(slotted.stack, names),

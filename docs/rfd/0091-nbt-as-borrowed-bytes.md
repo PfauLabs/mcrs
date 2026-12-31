@@ -1162,7 +1162,7 @@ impl From<T> for Tag; // each number kind, bool, TagString, String, &str, Vec<Ta
 #[derive(Clone, Copy)]
 pub enum TagRef<'t> { Byte(i8), /* .. */ String(TextRef<'t>), List(ListRef<'t>), Compound(CompoundRef<'t>),
                       ByteArray(&'t [u8]), IntArray(BigEndian<'t, 4>), LongArray(BigEndian<'t, 8>) }
-impl TagRef<'_> { pub fn kind(self) -> Kind; pub fn as_number(self) -> Option<Number>; pub fn to_tag(self) -> Tag; } // PartialEq, Eq, From<&'t Tag>
+impl TagRef<'_> { pub fn kind(self) -> Kind; pub fn as_number(self) -> Option<Number>; pub fn to_tag(self) -> Tag; pub fn write(self, out: &mut Vec<u8>) -> Result<(), WriteError>; } // PartialEq, Eq, From<&'t Tag>
 impl<'t> TagRef<'t> { pub fn as_str(self) -> Option<TextRef<'t>>; pub fn as_list(self) -> Option<ListRef<'t>>; pub fn as_compound(self) -> Option<CompoundRef<'t>>; }
 impl<'t> TextRef<'t> { pub fn as_str(self) -> Cow<'t, str>; } // PartialEq, PartialEq<str>, Eq, Hash, Display
 
@@ -1208,7 +1208,7 @@ impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError>;
     pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>;
 }
-impl<'t> CompoundRef<'t>; // len, is_empty, contains_key, get, get_list, get_compound, get_str, iter and to_compound, by value
+impl<'t> CompoundRef<'t>; // len, is_empty, contains_key, get, get_list, get_compound, get_str, iter, levels and to_compound, by value
 impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator
 pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
 

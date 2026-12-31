@@ -165,9 +165,7 @@ impl NbtTag {
     }
 
     pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError> {
-        let start = out.len();
-        let result = tree_tag(out, self);
-        check_length(out, start, result)
+        self.view().write(out)
     }
 
     pub const fn get_type_id(&self) -> u8 {
@@ -437,6 +435,14 @@ impl<'t> TagRef<'t> {
             Self::IntArray(value) => NbtTag::IntArray(value.into()),
             Self::LongArray(value) => NbtTag::LongArray(value.into()),
         }
+    }
+}
+
+impl TagRef<'_> {
+    pub fn write(self, out: &mut Vec<u8>) -> Result<(), WriteError> {
+        let start = out.len();
+        let result = ref_tag(out, self);
+        check_length(out, start, result)
     }
 }
 
@@ -1093,6 +1099,11 @@ impl<'t> CompoundRef<'t> {
         self.get(key)?.as_str().map(TextRef::as_str)
     }
 
+    #[must_use]
+    pub fn levels(self) -> u32 {
+        self.0.levels()
+    }
+
     pub fn iter(self) -> impl ExactSizeIterator<Item = (TextRef<'t>, TagRef<'t>)> {
         self.0
             .child_tags
@@ -1281,6 +1292,17 @@ fn tree_tag(out: &mut impl Output, tag: &NbtTag) -> Result<(), WriteError> {
     Ok(())
 }
 
+fn ref_tag(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
+    out.put_bytes(&[tag.kind().map_or(END_ID, Kind::id)]);
+    match tag {
+        TagRef::End => {}
+        TagRef::List(list) => drop(tree_list(out, &list.0.items, 1)?),
+        TagRef::Compound(compound) => drop(tree_compound(out, compound.0, 1)?),
+        leaf => tree_leaf(out, leaf)?,
+    }
+    Ok(())
+}
+
 #[inline(always)]
 pub(crate) fn tree_payload(
     out: &mut impl Output,
@@ -1291,30 +1313,30 @@ pub(crate) fn tree_payload(
         NbtTag::List(list) => tree_list(out, list, level + 1),
         NbtTag::Compound(compound) => tree_compound(out, compound, level + 1),
         leaf => {
-            tree_leaf(out, leaf)?;
+            tree_leaf(out, leaf.view())?;
             Ok(0)
         }
     }
 }
 
 #[inline(never)]
-fn tree_leaf(out: &mut impl Output, tag: &NbtTag) -> Result<(), WriteError> {
+fn tree_leaf(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
     match tag {
-        NbtTag::Byte(value) => out.put_bytes(&value.to_be_bytes()),
-        NbtTag::Short(value) => out.put_bytes(&value.to_be_bytes()),
-        NbtTag::Int(value) => out.put_bytes(&value.to_be_bytes()),
-        NbtTag::Long(value) => out.put_bytes(&value.to_be_bytes()),
-        NbtTag::Float(value) => out.put_bytes(&positive_zero_f32(*value).to_be_bytes()),
-        NbtTag::Double(value) => out.put_bytes(&positive_zero_f64(*value).to_be_bytes()),
-        NbtTag::ByteArray(values) => {
+        TagRef::Byte(value) => out.put_bytes(&value.to_be_bytes()),
+        TagRef::Short(value) => out.put_bytes(&value.to_be_bytes()),
+        TagRef::Int(value) => out.put_bytes(&value.to_be_bytes()),
+        TagRef::Long(value) => out.put_bytes(&value.to_be_bytes()),
+        TagRef::Float(value) => out.put_bytes(&positive_zero_f32(value).to_be_bytes()),
+        TagRef::Double(value) => out.put_bytes(&positive_zero_f64(value).to_be_bytes()),
+        TagRef::ByteArray(values) => {
             out.reserve_bytes(4 + values.len());
             out.put_bytes(&(values.len() as u32).to_be_bytes());
             out.put_bytes(values);
         }
-        NbtTag::String(value) => put_string(out, value)?,
-        NbtTag::IntArray(values) => put_elements(out, values.view()),
-        NbtTag::LongArray(values) => put_elements(out, values.view()),
-        NbtTag::End | NbtTag::List(_) | NbtTag::Compound(_) => return Err(WriteError::EndTag),
+        TagRef::String(value) => put_string(out, &value.as_str())?,
+        TagRef::IntArray(values) => put_elements(out, values),
+        TagRef::LongArray(values) => put_elements(out, values),
+        TagRef::End | TagRef::List(_) | TagRef::Compound(_) => return Err(WriteError::EndTag),
     }
     Ok(())
 }

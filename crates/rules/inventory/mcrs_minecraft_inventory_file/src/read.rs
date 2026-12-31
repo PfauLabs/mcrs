@@ -29,7 +29,7 @@ pub fn read<L: NameIds + Prototypes>(
         }
     }
     for EquipmentKey { key, index } in EQUIPMENT {
-        if let Some(saved) = file.equipment.node_compound(key)
+        if let Some(saved) = file.equipment.get_compound(key)
             && let Some(slot) = items.slots.get_mut(usize::from(index))
         {
             let template = read_saved(saved, names).map_err(|cause| FileError::Stack {
