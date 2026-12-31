@@ -459,6 +459,7 @@ stacks checks the structure and the depth, with no budget. This table gives each
 | A second read of an accepted serverbound packet | the tree or the stack | nobody: `Budget::unlimited()` |
 | A clientbound packet in the client | one copy of the bytes that passed the check | the client, with a new `Budget::default()` for each top-level stack |
 | A stack in a hop | none | the hop, with a new `Budget::default()` for each top-level stack |
+| An item cost or a profile in a hop | none | nobody: `Budget::unlimited()`, because the hop translates packets of our own server |
 | Bytes that the server made | as the caller needs | nobody: `Budget::unlimited()` |
 
 The client rule is entry 2 of section 7 of `nbt-quota.md`. `WireStack::read` and `scan_wire` of
