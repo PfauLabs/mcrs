@@ -237,8 +237,8 @@ enum CompoundForm<'t> {
 }
 
 #[inline(always)]
-fn encoded_ref<'t>(v: TagView<'t, 't>) -> TagRef<'t> {
-    match v.content() {
+fn content_ref<'t>(content: Content<'t, 't>) -> TagRef<'t> {
+    match content {
         Content::Byte(x) => TagRef::Byte(x),
         Content::Short(x) => TagRef::Short(x),
         Content::Int(x) => TagRef::Int(x),
@@ -249,9 +249,14 @@ fn encoded_ref<'t>(v: TagView<'t, 't>) -> TagRef<'t> {
         Content::ByteArray(x) => TagRef::ByteArray(x),
         Content::IntArray(x) => TagRef::IntArray(x),
         Content::LongArray(x) => TagRef::LongArray(x),
-        Content::List(_) => TagRef::List(ListRef(ListForm::Encoded(v))),
-        Content::Compound(_) => TagRef::Compound(CompoundRef(CompoundForm::Encoded(v))),
+        Content::List(x) => TagRef::List(ListRef(ListForm::Encoded(x.view()))),
+        Content::Compound(x) => TagRef::Compound(CompoundRef(CompoundForm::Encoded(x.view()))),
     }
+}
+
+#[inline(always)]
+fn encoded_ref<'t>(v: TagView<'t, 't>) -> TagRef<'t> {
+    content_ref(v.content())
 }
 
 #[inline(always)]
@@ -885,7 +890,7 @@ impl<'t> ListRef<'t> {
     #[inline]
     pub fn iter(self) -> impl ExactSizeIterator<Item = TagRef<'t>> {
         match self.0 {
-            ListForm::Encoded(v) => Either::Left(v.elements().map(encoded_ref)),
+            ListForm::Encoded(v) => Either::Left(v.elements().map(content_ref)),
             ListForm::Owned(v) => Either::Right(Either::Left(v.iter().map(Tag::view))),
             ListForm::Patched(p) => {
                 let mut edits = p.edits.iter().peekable();
@@ -893,7 +898,7 @@ impl<'t> ListRef<'t> {
                 Either::Right(Either::Right(base.map(move |(index, element)| {
                     match edits.next_if(|e| e.index as usize == index) {
                         Some(edit) => edit.tag.view(),
-                        None => encoded_ref(element),
+                        None => content_ref(element),
                     }
                 })))
             }
@@ -1421,7 +1426,7 @@ impl<'t> CompoundRef<'t> {
         match self.0 {
             CompoundForm::Encoded(v) => Either::Left(
                 v.members()
-                    .map(|e| (TextRef::wire(e.key().as_bytes()), encoded_ref(e.value()))),
+                    .map(|(key, value)| (TextRef::wire(key.as_bytes()), content_ref(value))),
             ),
             CompoundForm::Owned(v) => Either::Right(v.iter().map(|(k, t)| (k.into(), t.view()))),
         }

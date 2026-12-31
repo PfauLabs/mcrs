@@ -8,9 +8,10 @@ use crate::encoded_tag::{EncodedTag, NetworkTag, file_name};
 use crate::error::ReadError;
 use crate::kind::Kind;
 use crate::kind::{BYTE_ARRAY_ID, COMPOUND_ID, INT_ARRAY_ID, INT_ID, LIST_ID, STRING_ID};
+use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::payload::{
     Encoded, Extent, FLAT, Slot, bare, extent, fixed, list_head, root_kind, slot_inner,
-    slot_length, split, step, table, take_array, text_length,
+    slot_length, split, step, table, take_array, take_string, text_length,
 };
 use crate::string::{StrRef, is_rare, put_units};
 
@@ -87,14 +88,8 @@ impl<'i, 'a> TagView<'i, 'a> {
             Kind::Short => Content::Short(i16::from_be_bytes(number(payload))),
             Kind::Int => Content::Int(i32::from_be_bytes(number(payload))),
             Kind::Long => Content::Long(i64::from_be_bytes(number(payload))),
-            Kind::Float => {
-                let value = f32::from_be_bytes(number(payload));
-                Content::Float(if value == 0.0 { 0.0 } else { value })
-            }
-            Kind::Double => {
-                let value = f64::from_be_bytes(number(payload));
-                Content::Double(if value == 0.0 { 0.0 } else { value })
-            }
+            Kind::Float => Content::Float(positive_zero_f32(f32::from_be_bytes(number(payload)))),
+            Kind::Double => Content::Double(positive_zero_f64(f64::from_be_bytes(number(payload)))),
             Kind::String => Content::String(StrRef::new(payload.get(2..).unwrap_or_default())),
             Kind::List => Content::List(ListView(self)),
             Kind::Compound => Content::Compound(CompoundView(self)),
@@ -178,6 +173,25 @@ impl<'i, 'a> Children<'i, 'a> {
             slots,
         })
     }
+
+    #[inline(always)]
+    fn content(&mut self, kind: Kind) -> Option<Content<'i, 'a>> {
+        let rest = &mut self.rest;
+        Some(match kind {
+            Kind::Byte => Content::Byte(i8::from_be_bytes(take_array(rest)?)),
+            Kind::Short => Content::Short(i16::from_be_bytes(take_array(rest)?)),
+            Kind::Int => Content::Int(i32::from_be_bytes(take_array(rest)?)),
+            Kind::Long => Content::Long(i64::from_be_bytes(take_array(rest)?)),
+            Kind::Float => Content::Float(positive_zero_f32(f32::from_be_bytes(take_array(rest)?))),
+            Kind::Double => {
+                Content::Double(positive_zero_f64(f64::from_be_bytes(take_array(rest)?)))
+            }
+            Kind::String => Content::String(StrRef::new(take_string(rest)?)),
+            Kind::ByteArray | Kind::IntArray | Kind::LongArray => self.value(kind)?.content(),
+            Kind::List => Content::List(ListView(self.value(kind)?)),
+            Kind::Compound => Content::Compound(CompoundView(self.value(kind)?)),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -202,6 +216,11 @@ impl<'i, 'a> Entry<'i, 'a> {
 pub struct CompoundView<'i, 'a>(TagView<'i, 'a>);
 
 impl<'i, 'a> CompoundView<'i, 'a> {
+    #[inline(always)]
+    pub(crate) fn view(self) -> TagView<'i, 'a> {
+        self.0
+    }
+
     #[inline]
     pub fn is_empty(self) -> bool {
         self.0.payload.len() <= 1
@@ -231,16 +250,24 @@ impl<'i, 'a> CompoundView<'i, 'a> {
 #[derive(Clone)]
 pub(crate) struct Entries<'i, 'a>(Children<'i, 'a>);
 
+impl<'a> Entries<'_, 'a> {
+    #[inline(always)]
+    fn head(&mut self) -> Option<(u8, StrRef<'a>)> {
+        let &[id, high, low, ref rest @ ..] = self.0.rest else {
+            return None;
+        };
+        self.0.rest = rest;
+        let key = self.0.rest.split_off(..text_length(high, low))?;
+        Some((id, StrRef::new(key)))
+    }
+}
+
 impl<'i, 'a> Iterator for Entries<'i, 'a> {
     type Item = Entry<'i, 'a>;
 
     #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
-        let &[id, high, low, ref rest @ ..] = self.0.rest else {
-            return None;
-        };
-        self.0.rest = rest;
-        let key = StrRef::new(self.0.rest.split_off(..text_length(high, low))?);
+        let (id, key) = self.head()?;
         let value = self.0.value(Kind::from_id(id)?)?;
         Some(Entry { key, value })
     }
@@ -254,10 +281,34 @@ impl<'i, 'a> Iterator for Entries<'i, 'a> {
 
 impl ExactSizeIterator for Entries<'_, '_> {}
 
+pub(crate) struct MemberContents<'i, 'a>(Entries<'i, 'a>);
+
+impl<'i, 'a> Iterator for MemberContents<'i, 'a> {
+    type Item = (StrRef<'a>, Content<'i, 'a>);
+
+    #[inline(always)]
+    fn next(&mut self) -> Option<Self::Item> {
+        let (id, key) = self.0.head()?;
+        Some((key, self.0.0.content(Kind::from_id(id)?)?))
+    }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.0.size_hint()
+    }
+}
+
+impl ExactSizeIterator for MemberContents<'_, '_> {}
+
 #[derive(Clone, Copy, Debug)]
 pub struct ListView<'i, 'a>(TagView<'i, 'a>);
 
 impl<'i, 'a> ListView<'i, 'a> {
+    #[inline(always)]
+    pub(crate) fn view(self) -> TagView<'i, 'a> {
+        self.0
+    }
+
     #[inline]
     pub fn len(self) -> usize {
         list_head(&mut { self.0.payload })
@@ -323,6 +374,29 @@ impl<'i, 'a> Iterator for Elements<'i, 'a> {
 
 impl ExactSizeIterator for Elements<'_, '_> {}
 
+pub(crate) struct ElementContents<'i, 'a>(Elements<'i, 'a>);
+
+impl<'i, 'a> Iterator for ElementContents<'i, 'a> {
+    type Item = Content<'i, 'a>;
+
+    #[inline(always)]
+    fn next(&mut self) -> Option<Self::Item> {
+        let elements = &mut self.0;
+        if elements.kind == Kind::Compound {
+            return elements.next().map(TagView::content);
+        }
+        elements.left = elements.left.checked_sub(1)?;
+        elements.children.content(elements.kind)
+    }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.0.size_hint()
+    }
+}
+
+impl ExactSizeIterator for ElementContents<'_, '_> {}
+
 #[inline(always)]
 pub(crate) fn unwrapped<'i, 'a>(element: TagView<'i, 'a>) -> TagView<'i, 'a> {
     match element.kind {
@@ -361,13 +435,13 @@ pub(crate) fn block_view(block: &Encoded, kind: Kind) -> TagView<'_, '_> {
 
 impl<'i, 'a> TagView<'i, 'a> {
     #[inline]
-    pub(crate) fn elements(self) -> Elements<'i, 'a> {
-        ListView(self).walk()
+    pub(crate) fn elements(self) -> ElementContents<'i, 'a> {
+        ElementContents(ListView(self).walk())
     }
 
     #[inline]
-    pub(crate) fn members(self) -> Entries<'i, 'a> {
-        CompoundView(self).walk()
+    pub(crate) fn members(self) -> MemberContents<'i, 'a> {
+        MemberContents(CompoundView(self).walk())
     }
 
     #[inline(always)]

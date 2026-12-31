@@ -667,37 +667,52 @@ impl fmt::Display for TagString {
 }
 
 #[derive(Clone, Copy)]
-pub struct TextRef<'t> {
-    bytes: &'t [u8],
-    wire: bool,
+pub struct TextRef<'t>(TextForm<'t>);
+
+#[derive(Clone, Copy)]
+enum TextForm<'t> {
+    Wire(&'t [u8]),
+    Utf8(&'t [u8]),
 }
 
 impl<'t> TextRef<'t> {
-    #[inline]
+    #[inline(always)]
     pub(crate) fn wire(bytes: &'t [u8]) -> Self {
-        Self { bytes, wire: true }
+        Self(TextForm::Wire(bytes))
+    }
+
+    #[inline(always)]
+    fn bytes(self) -> &'t [u8] {
+        match self.0 {
+            TextForm::Wire(bytes) | TextForm::Utf8(bytes) => bytes,
+        }
+    }
+
+    #[inline]
+    fn is_wire(self) -> bool {
+        matches!(self.0, TextForm::Wire(_))
     }
 
     #[inline]
     pub fn as_str(self) -> Cow<'t, str> {
-        match ascii_str(self.bytes) {
+        match ascii_str(self.bytes()) {
             Some(text) => text.into(),
-            None if self.wire => StrRef::new(self.bytes).to_checked_str(),
-            None => String::from_utf8_lossy(self.bytes),
+            None if self.is_wire() => StrRef::new(self.bytes()).to_checked_str(),
+            None => String::from_utf8_lossy(self.bytes()),
         }
     }
 
     #[inline]
     pub fn is_empty(self) -> bool {
-        self.bytes.is_empty()
+        self.bytes().is_empty()
     }
 
     #[inline]
     pub(crate) fn utf8(self) -> Cow<'t, [u8]> {
-        if !self.wire || !is_rare(self.bytes) {
-            return self.bytes.into();
+        if !self.is_wire() || !is_rare(self.bytes()) {
+            return self.bytes().into();
         }
-        match StrRef::new(self.bytes).to_checked_str() {
+        match StrRef::new(self.bytes()).to_checked_str() {
             Cow::Borrowed(text) => text.as_bytes().into(),
             Cow::Owned(text) => text.into_bytes().into(),
         }
@@ -707,10 +722,7 @@ impl<'t> TextRef<'t> {
 impl<'t> From<&'t TagString> for TextRef<'t> {
     #[inline]
     fn from(text: &'t TagString) -> Self {
-        Self {
-            bytes: text.bytes(),
-            wire: false,
-        }
+        Self(TextForm::Utf8(text.bytes()))
     }
 }
 
@@ -723,7 +735,8 @@ impl From<TextRef<'_>> for TagString {
 impl PartialEq for TextRef<'_> {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
-        self.bytes == other.bytes || (self.wire != other.wire && self.utf8() == other.utf8())
+        self.bytes() == other.bytes()
+            || (self.is_wire() != other.is_wire() && self.utf8() == other.utf8())
     }
 }
 
@@ -738,7 +751,7 @@ impl Hash for TextRef<'_> {
 impl PartialEq<str> for TextRef<'_> {
     #[inline]
     fn eq(&self, other: &str) -> bool {
-        self.bytes == other.as_bytes() || (self.wire && *self.utf8() == *other.as_bytes())
+        self.bytes() == other.as_bytes() || (self.is_wire() && *self.utf8() == *other.as_bytes())
     }
 }
 
