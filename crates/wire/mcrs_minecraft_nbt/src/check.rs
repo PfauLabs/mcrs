@@ -191,12 +191,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             BYTE_ARRAY_ID => array(input, 1, charge),
             INT_ARRAY_ID => array(input, 4, charge),
             LONG_ARRAY_ID => array(input, 8, charge),
-            STRING_ID => {
-                let (text, rest) = string(input)?;
-                charge.bytes += 2 * text.len() as u64;
-                (self.visit)(Found::Value(text));
-                Ok(rest)
-            }
+            STRING_ID => self.text(input, charge),
             LIST_ID => {
                 self.add(charge);
                 self.list(input, level)
@@ -216,6 +211,27 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             left: input.len(),
             count,
         });
+    }
+
+    #[inline]
+    fn text(&mut self, input: &'a [u8], charge: &mut Charge) -> Result<&'a [u8], ReadError> {
+        let (text, rest) = string(input)?;
+        charge.bytes += 2 * text.len() as u64;
+        (self.visit)(Found::Value(text));
+        Ok(rest)
+    }
+
+    #[inline]
+    fn strings(
+        &mut self,
+        mut input: &'a [u8],
+        count: usize,
+        charge: &mut Charge,
+    ) -> Result<&'a [u8], ReadError> {
+        for _ in 0..count {
+            input = self.text(input, charge)?;
+        }
+        Ok(input)
     }
 
     #[inline]
@@ -290,8 +306,12 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             }
             self.tags += count as u64;
             let slot = self.open()?;
-            for _ in 0..count {
-                input = self.value(input, id, level, &mut charge)?;
+            if kind == Kind::String {
+                input = self.strings(input, count, &mut charge)?;
+            } else {
+                for _ in 0..count {
+                    input = self.value(input, id, level, &mut charge)?;
+                }
             }
             self.close(
                 slot,
