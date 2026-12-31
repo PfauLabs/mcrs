@@ -47,6 +47,9 @@ The design does not reach the fastest library in each row. Section "The targets"
 reasons. A review of this amendment gave ten findings, and section "Objections" has the answers. The owner did
 not review the amendment yet.
 
+The owner then permitted one `unsafe` place in the two crates: the conversion of ASCII bytes to `str`. Section
+"Strings" gives the rule.
+
 Nothing of this RFD is in the repository. A prototype outside it compiled the parts whose signatures were
 in doubt. Section "Evidence" says what it showed.
 
@@ -186,8 +189,8 @@ applies it.
 
 ## Design
 
-The model has three parts: an encoded tag with its views, a tree, and one writer. The crates have no
-`unsafe`, no `dyn`, no shared ownership and no ambient state.
+The model has three parts: an encoded tag with its views, a tree, and one writer. The crates have no `dyn`, no
+shared ownership and no ambient state. They have one `unsafe` block, in the function `ascii_str`.
 
 ### The borrowed view
 
@@ -370,8 +373,31 @@ necessary because Rust accepts a sequence of 4 bytes. A string that needs a deco
 A compare with a `&str` allocates nothing. Equal valid bytes are equal, and two different ASCII strings are not
 equal. Only the other cases decode in place. A malformed string is equal to no text.
 
-A conversion to text costs 2 to 7 ns for a short string in safe code. Thus no view converts a string that the
-caller does not ask for.
+A check of UTF-8 costs 2 to 7 ns for a short string, and a test for ASCII costs 1 to 2 ns. Thus no view converts
+a string that the caller does not ask for, and the conversion tests for ASCII first.
+
+**The one `unsafe` place.** The standard library has no stable safe way from tested ASCII bytes to a `&str`. The
+second check costs about 4 ns for each string, and most strings are short ASCII. The estimate for the walk of
+`compounds` is 1.8 to 1.9 times `na_nbt` in place of 2.8 to 2.9. For this reason the owner permits one `unsafe`
+block. It is in this function of the module `string`:
+
+```rust
+pub(crate) fn ascii_str(bytes: &[u8]) -> Option<&str>;
+```
+
+These rules apply to it:
+
+- The function tests the same slice with `is_ascii` and gives `None` for other bytes. It is a safe function, and
+  no caller has a condition to keep.
+- The block contains only the call of `from_utf8_unchecked`. Its comment is
+  `// SAFETY: is_ascii returned true for this slice, and each ASCII byte is valid UTF-8.`
+- Each conversion of bytes to text in the two crates calls `ascii_str` first. `StrRef::to_str`, the tree and
+  `TagString::as_str` do this. The serde reader gets its text from `to_str`.
+- For `None`, the caller uses `from_utf8` or the decoder of this section. No stored flag and no earlier test
+  replaces the test in the function.
+- A second `unsafe` block needs a new decision of the owner. The review of each step searches for `unsafe`.
+
+The function does not change a result. ASCII bytes have no byte of `F0` or more, so they always borrow.
 
 The encoder writes the shortest form, NUL as `C0 80` and a character above U+FFFF as a surrogate pair. A
 forward copies the raw bytes, so it keeps each long form and each lone surrogate (NBT-SKIP-004). A tree
@@ -381,7 +407,7 @@ must keep the value copies the entry with `CompoundWriter::copy`.
 Two keys with different lone surrogates become the same text. The last value then wins, in `get` and in
 the tree. The reasons for a check that is not in the first pass are:
 
-- Safe code must scan the bytes to get a `&str`. A check in the first pass makes a second scan.
+- The conversion must scan the bytes to get a `&str`. A check in the first pass makes a second scan.
 - A hop keeps a string that it does not read. A strict first pass changes which packets pass.
 - The conversion is one place, and its type shows the change from unknown bytes to text.
 
@@ -507,12 +533,13 @@ and each writer use that order.
 
 **The strings of the tree.** `TagString` holds a key and the value of a String tag. It has 24 bytes, as a
 `String` has, and `Tag` stays at 32 bytes. A text of at most 22 bytes is in place. A longer text is a
-`Box<str>`. The type is safe code, so `as_str` checks the bytes of a short text again. This costs 2 to 7 ns.
+`Box<str>`. The type does not store that its bytes are ASCII, so `as_str` tests a short text with `ascii_str`. This
+costs 1 to 2 ns, or 2 to 7 ns more for a text outside ASCII.
 `==`, the order and each writer use the bytes and do not pay it. These three and `Hash` see only the text. They
 never see if the text is in place or in a `Box`. The two forms of one text are thus equal and have one hash.
 
-`Compound::iter` gives each key as a `&str`, so it pays this check for each key of at most 22 bytes. A loop over
-4096 keys costs 10 to 30 µs for it. `get`, `==` and a writer do not use `iter`.
+`Compound::iter` gives each key as a `&str`, so it pays this test for each key of at most 22 bytes. A loop over
+4096 ASCII keys costs 4 to 8 µs for it. `get`, `==` and a writer do not use `iter`.
 
 Most keys and ids are short, so a compound costs one allocation and not one for each string. A list of 4096
 compounds with three fields then costs 4098 allocations. `azalea-nbt` has 4109, a tree with `String` has 20483,
@@ -811,7 +838,7 @@ The signatures leave out `Debug`, `Clone` and similar derives. Each item has one
 crate.
 
 ```rust
-// mcrs_minecraft_nbt: no_std with alloc, forbid(unsafe_code)
+// mcrs_minecraft_nbt: no_std with alloc, one unsafe block
 pub const MAX_DEPTH: u32;
 pub const COMPONENT_QUOTA: u64;
 #[repr(u8)] pub enum Kind { Byte = 1, Short, /* .. */ LongArray }
@@ -1020,7 +1047,7 @@ row above its own row.
 | Files of `nbt/src` | Content |
 |---|---|
 | `kind`, `error`, `number` | `Kind`; the three errors; `Number` with its two conversions |
-| `budget`, `string`, `big_endian` | `Budget`; `StrRef`, `TagString`, the decoder and the encoder of a string; the slice of an Int array and of a Long array |
+| `budget`, `string`, `big_endian` | `Budget`; `StrRef`, `TagString`, `ascii_str`, the decoder and the encoder of a string; the slice of an Int array and of a Long array |
 | `payload` | the extent of a payload, the skip of one, `has_entry`, and the rule for the kind of a list and for a wrapper |
 | `check` | the first pass, `Index`, `MAX_DEPTH` and the two charges |
 | `tag` | `Tag`, `Compound`, the equality, the hash, `unite_repeated_keys` and the walk that writes a tree |
@@ -1111,7 +1138,7 @@ that it replaces. The lint counts do not rise.
 | 1 | The merge of `nbt.md` with the changes of this RFD, the list of narrow typed fields with a decision for each, the tests over bytes from `nbt-binary.json` and from the serde table, and the benchmark with its first numbers | the tests that name internal items | yes |
 | 2 | Exact widths in the serde read of a tag; `Held` for the three types that buffer | the read flag | yes |
 | 2a | The generated inputs and the operations of section "The targets" in the benchmark of the repository, with the numbers of today on the pinned toolchain | nothing | yes |
-| 3 | `EncodedTag`, `NetworkTag`, `Index` and `TagView`, with the attack of the deep walk as a benchmark input and a hop that changes one entry. The hops, `protocol_layout` and `text` use them. The callers of `Nbt` change | `WireNbt`, `WireString`, `split_wire_strings`, `Nbt` | yes |
+| 3 | `EncodedTag`, `NetworkTag`, `Index` and `TagView`, `ascii_str`, with the attack of the deep walk as a benchmark input and a hop that changes one entry. The hops, `protocol_layout` and `text` use them. The callers of `Nbt` change | `WireNbt`, `WireString`, `split_wire_strings`, `Nbt` | yes |
 | 4 | `Number`, and the serde reader over a `TagView` with the rule for repeated fields. Each hot caller keeps one `Index`. `anvil`, `save`, the templates and `item_shape_codec` use it | the reader over `Read + Seek`, `read_wire`, `NumberTag`, the second `Number`, the read half of the gzip functions | yes |
 | 5 | The budget as an argument, the two borrowed packets with their queue, the marker `charge_nbt`, and each tree read through `EncodedTag::to_tag` | the low-level reader, the ambient budget, the default of `item_stack_wire`, the other `split_wire` functions, `positive_zero_in_place` | yes |
 | 6 | The writer and one serde writer, with a test that counts 0 allocations for each compound | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |
@@ -1262,6 +1289,10 @@ because `simdnbt` does not build with the pinned one. That `chunk` came from a g
 one of the same size. Thus each row is provisional until step 2a measures today again. The step also corrects a
 target when its new `chunk` differs.
 
+The nine rows with `ascii_str` in the column "Prototype" have two numbers. The first is measured and has no
+`unsafe`. The second is an estimate: it takes away 4 ns for each string that the row converts. The targets of
+these rows come from the estimate. They are provisional until the benchmark of step 3 or step 4 measures them.
+
 | Operation | Input | Best library | Today | Prototype | Target | Step |
 |---|---|---|---|---|---|---|
 | First pass, no index | terrain | `na_nbt` 1.67 µs | 3.88 µs | 1.86 µs | 2.1 µs | 3 |
@@ -1272,9 +1303,9 @@ target when its new `chunk` differs.
 | | chunk | `na_nbt` 0.50 µs | none | 0.84 µs | 0.93 µs | 3 |
 | | compounds | `na_nbt` 28.8 µs | none | 45.9 µs | 51 µs | 3 |
 | | deep | `na_nbt` 2.62 µs | none | 4.81 µs | 5.3 µs | 3 |
-| Read and walk, each string as text | terrain | `na_nbt` 10.0 µs | 57.5 µs | 15.6 µs | 17 µs | 3 |
-| | chunk | `na_nbt` 1.48 µs | 13.8 µs | 3.37 µs | 3.7 µs | 3 |
-| | compounds | `na_nbt` 64.5 µs | 884 µs | 190 µs | 210 µs | 3 |
+| Read and walk, each string as text | terrain | `na_nbt` 10.0 µs | 57.5 µs | 15.6 µs; `ascii_str` 12.6 µs | 14 µs, provisional | 3 |
+| | chunk | `na_nbt` 1.48 µs | 13.8 µs | 3.37 µs; `ascii_str` 2.6 µs | 2.9 µs, provisional | 3 |
+| | compounds | `na_nbt` 64.5 µs | 884 µs | 190 µs; `ascii_str` 125 µs | 140 µs, provisional | 3 |
 | | deep | `na_nbt` 6.60 µs | 44.3 µs | 9.98 µs | 11 µs | 3 |
 | Read one deep field | terrain | `na_nbt` 1.67 µs | 17.0 µs | 2.15 µs | 2.4 µs | 3 |
 | | chunk | `na_nbt` 0.52 µs | 4.06 µs | 1.00 µs | 1.1 µs | 3 |
@@ -1287,12 +1318,12 @@ target when its new `chunk` differs.
 | | compounds | `na_nbt` 34.4 µs | 1070 µs | 36.6 µs | 41 µs | 3 |
 | A hop that changes one entry | terrain | not measured | 69.7 µs | 5.79 µs | 6.4 µs | 6 |
 | | chunk | not measured | 17.3 µs | 1.74 µs | 1.9 µs | 6 |
-| serde read, borrowed strings | terrain | `na_nbt` 7.98 µs | none | 11.6 µs | 13 µs | 4 |
-| | chunk | `na_nbt` 1.55 µs | none | 3.67 µs | 4.0 µs | 4 |
-| | compounds | `na_nbt` 78.2 µs | none | 205 to 216 µs | 235 µs | 4 |
-| serde read, owned strings | terrain | `na_nbt` 12.9 µs | 32.6 µs | 18.3 µs | 20 µs | 4 |
-| | chunk | `na_nbt` 1.90 µs | 5.07 µs | 4.18 µs | 4.6 µs | 4 |
-| | compounds | `na_nbt` 117 µs | 374 µs | 284 µs | 315 µs | 4 |
+| serde read, borrowed strings | terrain | `na_nbt` 7.98 µs | none | 11.6 µs; `ascii_str` 10.1 µs | 11 µs, provisional | 4 |
+| | chunk | `na_nbt` 1.55 µs | none | 3.67 µs; `ascii_str` 3.4 µs | 3.7 µs, provisional | 4 |
+| | compounds | `na_nbt` 78.2 µs | none | 205 to 216 µs; `ascii_str` 189 µs | 210 µs, provisional | 4 |
+| serde read, owned strings | terrain | `na_nbt` 12.9 µs | 32.6 µs | 18.3 µs; `ascii_str` 16.8 µs | 18.5 µs, provisional | 4 |
+| | chunk | `na_nbt` 1.90 µs | 5.07 µs | 4.18 µs; `ascii_str` 3.9 µs | 4.3 µs, provisional | 4 |
+| | compounds | `na_nbt` 117 µs | 374 µs | 284 µs; `ascii_str` 268 µs | 295 µs, provisional | 4 |
 | serde write | terrain | `nbtx` 4.60 µs | 53.0 µs | 7.20 µs | 7.9 µs | 6 |
 | | chunk | `na_nbt` 0.43 µs | 7.75 µs | 0.94 µs | 1.05 µs | 6 |
 | | compounds | `na_nbt` 32.9 µs | 800 µs | 86.1 µs | 95 µs | 6 |
@@ -1319,22 +1350,23 @@ exception: `soulshale-nbt` skips `deep` in 2.83 µs. Each row is better than the
 
 **Where the design is behind `na_nbt`.** `na_nbt` has no limit for the depth and no budget, and it accepts invalid
 UTF-8. Input with 100000 levels overflows its stack in a walk and in a read to a tree. The design keeps its
-checks and has no `unsafe`, so these factors stay:
+checks, and its one `unsafe` block removes only a check of ASCII bytes. Thus these factors stay. Those of the walk
+and of the serde read use the estimates:
 
 | Operation | Factor to `na_nbt` | Reason |
 |---|---|---|
 | First pass, no index | 1.1 to 1.4 | the depth, the charge and checked slices |
 | First pass with the index | 1.2 to 1.8 | the same, the entries and the bit for a repeated key |
 | Read one deep field | 1.3 to 1.9 | the first pass |
-| Read and walk | 1.5 to 2.9 | a check of UTF-8 for each string; without text, `compounds` takes 86 µs |
+| Read and walk | 1.3 to 1.9, estimate | a test for ASCII for each string; without text, `compounds` takes 86 µs |
 | Read a tree | 1.2 to 1.7; `unicode` 4.1 | `na_nbt` keeps the raw bytes, and we decode them |
 | Write a tree | 1.5 to 2.5; `unicode` about 6 | the same, and a check of the capacity for each write |
-| serde read | 1.4 to 2.8 | the check of UTF-8 for each string |
+| serde read | 1.3 to 2.4, estimate | the first pass, and a test for ASCII for each string |
 | serde write | 1.5 to 2.6 | a check of the capacity for each write, and the rules for lists |
 
 **Where the design is behind another library also.** These rows are not a win, and the design does not hide them:
 
-- the walk of `compounds`: `simdnbt` 119 µs, which gives raw bytes and no text;
+- the walk of `compounds`: `simdnbt` 119 µs, which gives raw bytes and no text, near the estimate of 125 µs;
 - the walk of `unicode`: `valence_nbt` 18.1 µs, the prototype 26 µs;
 - the tree of `deep`: `azalea-nbt` 21.5 µs; the tree of `longs`: `soulshale-nbt` 6.7 µs;
 - the tree of `unicode`: `simdnbt` 11.1 µs, which keeps raw bytes, and `azalea-nbt` 33 µs;
@@ -1402,10 +1434,13 @@ Its walks and its written sizes agreed with those of the public libraries. It is
 - **An output buffer with zeros at its end.** The write of a tree then takes 60 to 69 µs on `compounds`.
   It is slower on arrays and on `unicode`.
 - **A check of the strings in the first pass.** Section "Strings" gives the reasons.
-- **`from_utf8_unchecked` after a test for ASCII.** It is the only `unsafe` code that a measurement asks for. It
-  saves about 4 ns for each short string. The walk of `compounds` is then near 1.8 times `na_nbt` in place of 2.9.
-  This is an estimate. The design keeps `forbid(unsafe_code)`, and the owner can change this later with no
-  change of the API.
+- **No `unsafe` at all.** Each short string then costs about 4 ns more, and the walk of `compounds` stays at 2.9
+  times `na_nbt`. The first version had this rule, and the owner reversed it.
+- **`from_utf8_unchecked` with no test in the same function.** It needs a promise that another place keeps, for
+  example the first pass or a flag of `TagString`. A mistake there is then undefined behaviour.
+- **The ASCII type of the standard library.** It makes the same conversion with no `unsafe` of ours. It needs an
+  unstable feature, so a user of a stable compiler could not build the crate. When it is stable, it replaces the
+  block in `ascii_str`.
 - **A view with no first pass that returns an error at each step.** Each caller then handles an error at
   each access, and a caller can act on the first half of a bad value.
 - **One pass for the check and the serde read.** It saves one walk, but it puts the depth, the lengths and
@@ -1500,7 +1535,7 @@ These objections stand:
 - **The index adds a second lifetime and an argument to the API.** The price is visible at each caller that reads
   a field. It buys a linear walk inside a view.
 - **The design is behind `na_nbt` in most reads.** Section "The targets" gives the factors. The checks and the
-  safe code are the cause, and the requirements keep both.
+  checked slices are the cause, and the requirements keep both.
 - **A number out of range converts with no error.** NBT-NUM-003 is the behaviour of the game. A user that
   wants an error must read a wider number, and the compiler does not remind the user of it.
 
@@ -1508,7 +1543,8 @@ These objections stand:
 
 - `decode_region` or `codecs` is slower after step 4 or step 6, and the first pass is the cause.
 - A step misses a target. The rule of section "The targets" then applies.
-- The owner permits one `unsafe` conversion of ASCII bytes. Then `StrRef::to_str` and `TagString` change inside.
+- The benchmark shows no gain of `ascii_str`. Then its `unsafe` block goes away.
+- The standard library makes its ASCII type stable. Then `ascii_str` uses it, and the crates have no `unsafe`.
 - A capture shows a packet that passes today and that the first pass refuses.
 - The benchmark with nested wrapper-shaped compounds shows a value that a client can cause. Then the pass at
   the root also adds these wrappers.
