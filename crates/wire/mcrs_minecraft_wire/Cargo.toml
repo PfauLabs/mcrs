@@ -23,5 +23,6 @@ resource = ["dep:mcrs_minecraft_resource", "dep:mcrs_minecraft_resource_id", "de
 voxel = ["dep:mcrs_voxel"]
 
 [dev-dependencies]
-mcrs_minecraft_wire = { path = ".", features = ["resource", "voxel"] }
-rand.workspace = true
+mcrs_minecraft_wire = { path = ".", features = ["glam", "resource", "serde", "uuid", "voxel"] }
+mcrs_test_alloc.workspace = true
+serde_json.workspace = true
