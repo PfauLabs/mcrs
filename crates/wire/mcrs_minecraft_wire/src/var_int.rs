@@ -84,8 +84,13 @@ impl VarInt {
 }
 
 impl Encode for VarInt {
+    #[inline]
     fn encode(&self, mut w: impl Write) -> Result<()> {
-        Ok(w.write_all(self.to_bytes().as_slice())?)
+        match self.0.cast_unsigned() {
+            value @ 0..0x80 => Ok(w.write_all(&[value as u8])?),
+            value @ 0x80..0x4000 => Ok(w.write_all(&[value as u8 | 0x80, (value >> 7) as u8])?),
+            _ => Ok(w.write_all(self.to_bytes().as_slice())?),
+        }
     }
 }
 
