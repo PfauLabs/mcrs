@@ -1,14 +1,130 @@
 use std::io::Write;
 use std::ops::{Deref, DerefMut};
 
-use crate::take::take;
-use crate::{Decode, Encode, ErrorKind, Result};
+use crate::{Context, Decode, Encode, ErrorKind, Result};
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+const fn group_count(value: u64) -> usize {
+    ((u64::BITS + 6 - (value | 1).leading_zeros()) / 7) as usize
+}
+
+const fn encode_groups<const N: usize>(value: u64) -> VarBytes<N> {
+    let len = group_count(value);
+    let mut bytes = [0; N];
+    let mut rest: &mut [u8] = &mut bytes;
+    let mut index = 0;
+    while let Some((byte, tail)) = rest.split_first_mut() {
+        *byte = (value >> (7 * index)) as u8 & 0x7f;
+        index += 1;
+        if index < len {
+            *byte |= 0x80;
+        }
+        rest = tail;
+    }
+    VarBytes { bytes, len }
+}
+
+#[inline]
+fn decode_groups(input: &mut &[u8], width: u32) -> Result<u64> {
+    if let Some((&byte, rest)) = input.split_first()
+        && byte < 0x80
+    {
+        *input = rest;
+        return Ok(u64::from(byte));
+    }
+    decode_many_groups(input, width)
+}
+
+fn decode_many_groups(input: &mut &[u8], width: u32) -> Result<u64> {
+    let max = width.div_ceil(7);
+    let mut value = 0;
+    let mut rest = *input;
+    for shift in (0..max).map(|index| 7 * index) {
+        let Some((&byte, tail)) = rest.split_first() else {
+            return Err(ErrorKind::UnexpectedEnd.into());
+        };
+        rest = tail;
+        value |= u64::from(byte & 0x7f) << shift;
+        if byte < 0x80 {
+            if u64::from(byte) >> (width - shift).min(7) != 0 {
+                break;
+            }
+            *input = rest;
+            return Ok(value);
+        }
+    }
+    Err(ErrorKind::VarIntTooLong.into())
+}
+
+pub struct VarBytes<const N: usize> {
+    bytes: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> VarBytes<N> {
+    #[inline]
+    pub fn as_slice(&self) -> &[u8] {
+        self.bytes.get(..self.len).unwrap_or(&self.bytes)
+    }
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Default, Debug, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
-#[repr(transparent)]
 pub struct VarInt(pub i32);
+
+impl VarInt {
+    pub const MAX_SIZE: usize = 5;
+
+    pub const fn written_size(self) -> usize {
+        group_count(self.0.cast_unsigned() as u64)
+    }
+
+    pub const fn to_bytes(self) -> VarBytes<{ Self::MAX_SIZE }> {
+        encode_groups(self.0.cast_unsigned() as u64)
+    }
+}
+
+impl Encode for VarInt {
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        Ok(w.write_all(self.to_bytes().as_slice())?)
+    }
+}
+
+impl Decode<'_> for VarInt {
+    #[inline]
+    fn decode(input: &mut &[u8]) -> Result<Self> {
+        let value = decode_groups(input, u32::BITS)?;
+        Ok(Self((value as u32).cast_signed()))
+    }
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Default, Debug, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct VarLong(pub i64);
+
+impl VarLong {
+    const MAX_SIZE: usize = 10;
+
+    pub const fn written_size(self) -> usize {
+        group_count(self.0.cast_unsigned())
+    }
+
+    pub const fn to_bytes(self) -> VarBytes<{ Self::MAX_SIZE }> {
+        encode_groups(self.0.cast_unsigned())
+    }
+}
+
+impl Encode for VarLong {
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        Ok(w.write_all(self.to_bytes().as_slice())?)
+    }
+}
+
+impl Decode<'_> for VarLong {
+    #[inline]
+    fn decode(input: &mut &[u8]) -> Result<Self> {
+        decode_groups(input, u64::BITS).map(|value| Self(value.cast_signed()))
+    }
+}
 
 impl Deref for VarInt {
     type Target = i32;
@@ -26,7 +142,13 @@ impl DerefMut for VarInt {
 
 impl From<i32> for VarInt {
     fn from(value: i32) -> Self {
-        VarInt(value)
+        Self(value)
+    }
+}
+
+impl From<u8> for VarInt {
+    fn from(value: u8) -> Self {
+        Self(i32::from(value))
     }
 }
 
@@ -36,76 +158,25 @@ impl From<VarInt> for i32 {
     }
 }
 
-impl From<u8> for VarInt {
-    fn from(value: u8) -> Self {
-        VarInt(i32::from(value))
+impl From<i64> for VarLong {
+    fn from(value: i64) -> Self {
+        Self(value)
     }
 }
 
-impl VarInt {
-    pub const MAX_SIZE: usize = 5;
-
-    pub const fn written_size(self) -> usize {
-        match self.0 {
-            0 => 1,
-            n => (31 - n.leading_zeros() as usize) / 7 + 1,
-        }
+impl From<VarLong> for i64 {
+    fn from(value: VarLong) -> Self {
+        value.0
     }
 }
 
-impl Encode for VarInt {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        let x = self.0 as u64;
-        let stage1 = (x & 0x000000000000007f)
-            | ((x & 0x0000000000003f80) << 1)
-            | ((x & 0x00000000001fc000) << 2)
-            | ((x & 0x000000000fe00000) << 3)
-            | ((x & 0x00000000f0000000) << 4);
-
-        let leading = stage1.leading_zeros();
-
-        let unused_bytes = (leading - 1) >> 3;
-        let bytes_needed = 8 - unused_bytes;
-
-        let msbs = 0x8080808080808080;
-        let msbmask = 0xffffffffffffffff >> (((8 - bytes_needed + 1) << 3) - 1);
-
-        let merged = stage1 | (msbs & msbmask);
-        let bytes = merged.to_le_bytes();
-
-        // SAFETY: `stage1` uses at most 36 bits, so `bytes_needed` is between 1 and 5 of 8 bytes.
-        w.write_all(unsafe { bytes.get_unchecked(..bytes_needed as usize) })?;
-
-        Ok(())
-    }
+pub fn encode_registry_id(id: u16, w: impl Write) -> Result<()> {
+    VarInt(i32::from(id)).encode(w)
 }
 
-impl Decode<'_> for VarInt {
-    #[inline]
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        match r.split_first() {
-            Some((&byte, rest)) if byte & 0b1000_0000 == 0 => {
-                *r = rest;
-                Ok(VarInt(i32::from(byte)))
-            }
-            _ => Self::decode_long(r),
-        }
-    }
-}
-
-impl VarInt {
-    fn decode_long(r: &mut &[u8]) -> Result<Self> {
-        let mut val = 0;
-        for i in 0..Self::MAX_SIZE {
-            let [byte] = take(r)?;
-            if i == Self::MAX_SIZE - 1 && (byte & 0b0111_0000 != 0) {
-                return Err(ErrorKind::VarIntTooLong.into());
-            }
-            val |= (i32::from(byte) & 0b01111111) << (i * 7);
-            if byte & 0b10000000 == 0 {
-                return Ok(VarInt(val));
-            }
-        }
-        Err(ErrorKind::VarIntTooLong.into())
-    }
+pub fn decode_registry_id(input: &mut &[u8]) -> Result<u16> {
+    let VarInt(raw) = VarInt::decode(input)?;
+    u16::try_from(raw)
+        .ok()
+        .with_context(|| format!("registry id {raw} is outside 0..=65535"))
 }

@@ -188,8 +188,8 @@ impl PacketHead {
     #[must_use]
     pub fn new(id: i32, field: VarInt) -> Self {
         let mut bytes = [0; Self::MAX_BYTES];
-        let width = put_var_int(&mut bytes, 0, id as u32 as usize);
-        let width = put_var_int(&mut bytes, width, field.0 as u32 as usize);
+        let width = put_var_int(&mut bytes, 0, VarInt(id));
+        let width = put_var_int(&mut bytes, width, field);
         Self {
             id,
             bytes,
@@ -310,26 +310,21 @@ type Prefix = ([u8; MAX_LENGTH_BYTES + MAX_DATA_LENGTH_BYTES], usize);
 
 fn body_prefix(body: usize, data_length: Option<usize>) -> Prefix {
     let mut prefix = [0u8; MAX_LENGTH_BYTES + MAX_DATA_LENGTH_BYTES];
-    let mut width = put_var_int(&mut prefix, 0, body);
+    let mut width = put_var_int(&mut prefix, 0, VarInt(body as i32));
     if let Some(data_length) = data_length {
-        width = put_var_int(&mut prefix, width, data_length);
+        width = put_var_int(&mut prefix, width, VarInt(data_length as i32));
     }
     (prefix, width)
 }
 
-fn put_var_int(dst: &mut [u8], mut at: usize, mut value: usize) -> usize {
-    loop {
-        let low = (value & 0x7f) as u8;
-        value >>= 7;
-        let last = value == 0;
-        if let Some(byte) = dst.get_mut(at) {
-            *byte = if last { low } else { low | 0x80 };
-        }
-        at += 1;
-        if last {
-            return at;
-        }
+fn put_var_int(dst: &mut [u8], at: usize, value: VarInt) -> usize {
+    let bytes = value.to_bytes();
+    let bytes = bytes.as_slice();
+    let end = at + bytes.len();
+    if let Some(slot) = dst.get_mut(at..end) {
+        slot.copy_from_slice(bytes);
     }
+    end
 }
 
 fn insert_before_packet(buf: &mut Vec<u8>, start: usize, (prefix, width): Prefix) {

@@ -1,8 +1,8 @@
 use std::vec;
 
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, FrameTransform, Subjects};
-use mcrs_minecraft_protocol::{Encode, PacketEncoder, PacketUnpacker, VarInt, write_raw_record};
+use mcrs_minecraft_protocol::{PacketEncoder, PacketUnpacker, VarInt, write_raw_record};
 
 use crate::Instant;
 use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
@@ -93,7 +93,7 @@ impl<T: FrameTransform> FrameJob<T> {
             }
         };
         let ids = match shape {
-            SharedShape::Run(Subjects::Introduced) => ids_of_each(packets),
+            SharedShape::Run(Subjects::Introduced) => Some(ids_of_each(packets)),
             _ => common_id(packets.iter()).map(FrameIds::Same),
         };
         let ids = ids.ok_or(NoFrame::Refused)?;
@@ -121,12 +121,12 @@ impl<T: FrameTransform> FrameJob<T> {
     }
 }
 
-fn ids_of_each(packets: Packets<'_>) -> Option<FrameIds> {
+fn ids_of_each(packets: Packets<'_>) -> FrameIds {
     let mut ids = BytesMut::new();
     for id in packets.iter().filter_map(packet_id).filter(|id| *id >= 0) {
-        VarInt(id).encode((&mut ids).writer()).ok()?;
+        ids.extend_from_slice(VarInt(id).to_bytes().as_slice());
     }
-    Some(FrameIds::Each(ids.freeze()))
+    FrameIds::Each(ids.freeze())
 }
 
 pub struct TransformRequest<'a, T: FrameTransform>(Request<'a, T>);

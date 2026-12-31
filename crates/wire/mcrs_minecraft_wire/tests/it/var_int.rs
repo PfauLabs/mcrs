@@ -1,4 +1,4 @@
-use mcrs_minecraft_wire::{VarInt, VarLong};
+use mcrs_minecraft_wire::{Decode, VarInt, VarLong};
 
 use crate::support::{Kind, Outcome, decoded, encoded, every_prefix_is_short, round_trip};
 
@@ -106,6 +106,35 @@ fn a_var_long_reads_only_up_to_its_last_byte() {
     ];
     for (bytes, expected) in &cases {
         assert_eq!(&decoded::<VarLong>(bytes), expected, "{bytes:02x?}");
+    }
+}
+
+#[test]
+fn a_failed_var_number_does_not_move_the_input() {
+    fn input_after_failure<'a, T: Decode<'a>>(bytes: &'a [u8]) -> Option<&'a [u8]> {
+        let mut input = bytes;
+        T::decode(&mut input).is_err().then_some(input)
+    }
+    let var_ints: &[&[u8]] = &[
+        &[0x80],
+        &[0xff, 0xff, 0xff, 0xff],
+        &[0x80, 0x80, 0x80, 0x80, 0x10, 0x01],
+        &[0x80, 0x80, 0x80, 0x80, 0x80, 0x01],
+    ];
+    for &bytes in var_ints {
+        assert_eq!(
+            input_after_failure::<VarInt>(bytes),
+            Some(bytes),
+            "{bytes:02x?}"
+        );
+    }
+    let var_longs: &[&[u8]] = &[&[0x80], &[0xff; 9], &[0xff; 11]];
+    for &bytes in var_longs {
+        assert_eq!(
+            input_after_failure::<VarLong>(bytes),
+            Some(bytes),
+            "{bytes:02x?}"
+        );
     }
 }
 
