@@ -232,9 +232,9 @@ are on `NetworkTag`, because a packet holds the network form.
 `to_text` reads the bytes again with a check, as today. A type that owns checked bytes would save that check.
 An encoded `Compound` of section "The tree" is such a type.
 
-**No `==` on bytes.** `EncodedTag` and `NetworkTag` do not implement `PartialEq`. Equal tags can have different
-bytes (NBT-EQ-001), so an `==` would hide a choice. A caller uses `same_value` for the value and compares
-`as_bytes` or `payload` for the bytes.
+**`==` on bytes.** `==` of `EncodedTag` and `NetworkTag` compares the bytes, because a packet compares whole
+values. Thus two equal values (NBT-EQ-001) with another order of keys or another text form are not equal.
+`same_value` compares the values. The borrowed views have no `==`.
 
 **The index.** Without an index, an iterator must pass a value to find its end. A walk then passes a deep
 value one time for each level above it. `Index` removes this cost. The caller owns it and uses it again for
@@ -533,7 +533,9 @@ so it counts each wrapper as a Compound tag. It decodes each unit of each string
 
 **Repeated keys.** STK-SHP-076 charges the number 36 one time for each distinct key. NBT-SKIP-002 permits a
 skip to charge it for each entry. The component codec does not use that permission. It keeps the bytes, so
-it follows the charge of a keeping read exactly. The method has three stages:
+it follows the charge of a keeping read exactly. No tag
+has a charge above 64 for each byte of its payload. Thus an ASCII payload of at most 1/64 of the quota is
+within the quota, and the method does not walk it. For each other payload, the method has three stages:
 
 1. One walk charges each entry as a new key and counts the entries. The sum `S` is the largest possible
    charge. `R` is the largest possible number of repeats: the entries of each compound, less one. When `S`

@@ -734,12 +734,17 @@ const COMPOUND_CHARGE: u64 = 48;
 const KEY_CHARGE: u64 = 28;
 const NEW_KEY_CHARGE: u64 = 36;
 const UNIT_CHARGE: u64 = 2;
+const MOST_CHARGE_PER_BYTE: u64 = 64;
 
 pub(crate) fn component_charge_fits(
     payload: &[u8],
     kind: Kind,
     quota: u64,
 ) -> Result<bool, MalformedString> {
+    let most = (payload.len() as u64).saturating_mul(MOST_CHARGE_PER_BYTE);
+    if most <= quota && payload.is_ascii() {
+        return Ok(true);
+    }
     let (sum, smallest) = component_charge::<false>(payload, kind)?;
     if sum <= quota {
         return Ok(true);
