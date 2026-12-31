@@ -24,6 +24,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
@@ -81,10 +82,10 @@ pub fn count_server_answers(app: &mut App) {
 }
 
 #[derive(Resource)]
-pub struct CreativeSlotTap(Sender<ServerboundSetCreativeModeSlot>);
+pub struct CreativeSlotTap(Sender<Option<ReceivedCreativeSlot>>);
 
 #[derive(Resource)]
-struct CreativeSlotReceiver(SyncCell<Receiver<ServerboundSetCreativeModeSlot>>);
+struct CreativeSlotReceiver(SyncCell<Receiver<Option<ReceivedCreativeSlot>>>);
 
 #[derive(Clone, Debug)]
 pub struct ReceivedCreativeSlot {
@@ -99,25 +100,11 @@ pub fn record_creative_slots(app: &mut App) {
 }
 
 pub fn received_creative_slots(world: &mut World) -> Option<Vec<ReceivedCreativeSlot>> {
-    let packets: Vec<ServerboundSetCreativeModeSlot> = world
+    world
         .resource_mut::<CreativeSlotReceiver>()
         .0
         .get()
         .try_iter()
-        .collect();
-    let names = RegistryNames::new(
-        world.resource::<CurrentRegistries>(),
-        world.resource::<ItemTable>(),
-    );
-    packets
-        .into_iter()
-        .map(|packet| {
-            Some(ReceivedCreativeSlot {
-                slot: packet.slot,
-                stack: (packet.item.read(&names).ok()?)
-                    .map(|stack| ItemStack::normalize(stack, &names)),
-            })
-        })
         .collect()
 }
 
@@ -141,9 +128,17 @@ pub(crate) fn tap_server(
         let mut app = build()?;
         if let Some(sender) = sender {
             app.add_observer(
-                move |received: On<Received<ServerboundSetCreativeModeSlot>>| {
+                move |received: On<Received<ServerboundSetCreativeModeSlot<'static>>>,
+                      registries: Res<CurrentRegistries>,
+                      table: Res<ItemTable>| {
                     if let Some(packet) = received.packet() {
-                        sender.send(packet).ok();
+                        let names = RegistryNames::new(&registries, &table);
+                        let stack = packet.item.read(&names, &mut Budget::unlimited()).ok();
+                        let read = stack.map(|stack| ReceivedCreativeSlot {
+                            slot: packet.slot,
+                            stack: stack.map(|stack| ItemStack::normalize(stack, &names)),
+                        });
+                        sender.send(read).ok();
                     }
                 },
             );
@@ -224,8 +219,13 @@ pub fn give(world: &mut World, viewer: Entity, entry: u16, value: Option<ItemSta
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    let item =
-        WireStackWithLength::write(value.as_ref().map(ItemStack::as_template), &names).ok()?;
+    let mut scratch = Vec::new();
+    let item = WireStackWithLength::write(
+        value.as_ref().map(ItemStack::as_template),
+        &names,
+        &mut scratch,
+    )
+    .ok()?;
     connection(world)?.write_packet(&ServerboundSetCreativeModeSlot {
         slot: i16::try_from(entry).ok()?,
         item,

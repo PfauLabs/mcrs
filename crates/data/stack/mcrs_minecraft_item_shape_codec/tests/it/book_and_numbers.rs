@@ -5,6 +5,7 @@ use mcrs_minecraft_item_shape_codec::{
     ComponentPatchFile, Saved, SavedSeed, read_wire, write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_nbt::Budget;
 use serde::de::DeserializeSeed;
 
 use crate::samples::{VALUE_LEVEL, component};
@@ -34,6 +35,7 @@ fn read_hex(kind: &str, wire: &str) -> Result<Vec<u8>, String> {
         VALUE_LEVEL,
         report_names().unwrap(),
         &mut value,
+        &mut Budget::default(),
     )
     .map_err(|error| error.to_string())?;
     Ok(value)

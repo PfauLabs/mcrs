@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::frame::Subjects;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
@@ -287,7 +288,12 @@ pub fn map_entity_value(
                 let profile = down.from.profile().ok_or(MALFORMED)?;
                 down.from
                     .stacks
-                    .check(ComponentType(profile), &mut rest, 0)
+                    .check(
+                        ComponentType(profile),
+                        &mut rest,
+                        0,
+                        &mut Budget::unlimited(),
+                    )
                     .map_err(|_| MALFORMED)?;
                 e.read_to(rest).map(drop)
             }

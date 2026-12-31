@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_data_value::free_nbt;
@@ -71,6 +72,7 @@ fn wire_read_bytes(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
         VALUE_LEVEL,
         report_names().unwrap(),
         &mut value,
+        &mut Budget::default(),
     )?;
     Ok(value)
 }

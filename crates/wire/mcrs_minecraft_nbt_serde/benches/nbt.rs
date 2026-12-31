@@ -5,7 +5,7 @@ use std::time::Duration;
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
+use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView};
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
     nbt_array, nbt_byte_array, nbt_long_array, overwrite_file, overwrite_network, to_nbt_tag,
@@ -448,7 +448,12 @@ fn written(value: &impl Serialize) -> Option<Vec<u8>> {
 
 fn split(bytes: &[u8]) -> Option<usize> {
     let mut rest = bytes;
-    Some(split_wire(&mut rest).ok()?.len())
+    Some(
+        NetworkTag::read(&mut rest, &mut Budget::unlimited())
+            .ok()?
+            .as_bytes()
+            .len(),
+    )
 }
 
 fn tree(mut bytes: &[u8]) -> Option<NbtTag> {

@@ -467,6 +467,13 @@ gives the budget in four places: the local inventory, the entity reader, the ent
 `protocol_field` and the local server. The hops give it at each call of `scan_wire` and of the length
 functions.
 
+The walk through the shapes of the components also gets its budget from the caller. `WireCheck` is a `Copy` value
+and holds no budget. The sink of the walk lends it: `WireSink::budget` returns an `Option<&mut Budget>`, and its
+default is `None`. `CheckOnly` holds the `&mut Budget` of the caller and lends it. A sink with no budget reads with
+`Budget::unlimited()`. The sinks of the hops use this default, because `scan_wire` already accepted the bytes. When
+a sink drops a component, the walk checks the value with a `CheckOnly` that borrows the budget of that sink. A tag
+above the budget gives `ShapeError::QuotaExceeded`.
+
 Today two serverbound packets hold owned NBT. Both change, so that their decode allocates nothing.
 `set_creative_mode_slot` borrows the bytes of its stack. The payload of `custom_click_action` becomes an
 `Option<NetworkTag<'a>>`, in the configuration state and in the play state.

@@ -23,9 +23,7 @@ use mcrs_minecraft_item_shape_codec::{
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::{
-    EncodedTag, NetworkTag, StrRef, StringPlace, without_nbt_budget,
-};
+use mcrs_minecraft_protocol::nbt::{EncodedTag, NetworkTag, StrRef, StringPlace};
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{
@@ -384,7 +382,7 @@ impl NbtRules {
         map: impl FnOnce(&Self, &mut NbtTag, &mut u64),
     ) -> Result<(NbtTag, u64), TranslateError> {
         let mut rest = span;
-        let mut tag = without_nbt_budget(|| NbtTag::decode(&mut rest)).map_err(|_| MALFORMED)?;
+        let mut tag = NbtTag::decode(&mut rest).map_err(|_| MALFORMED)?;
         let mut lost = 0;
         map(self, &mut tag, &mut lost);
         Ok((tag, lost))

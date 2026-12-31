@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::num::NonZeroU32;
 
 use bevy_ecs::prelude::*;
@@ -297,10 +298,12 @@ fn on_set_equipment(
     {
         let names = RegistryNames::new(&registries, &table);
         for (slot, stack) in packet.slots {
-            let held = stack.read(&names).unwrap_or_else(|error| {
-                tracing::warn!("an equipment stack does not read: {error}");
-                None
-            });
+            let held = stack
+                .read(&names, &mut Budget::default())
+                .unwrap_or_else(|error| {
+                    tracing::warn!("an equipment stack does not read: {error}");
+                    None
+                });
             equipment.set(slot, held);
         }
     }

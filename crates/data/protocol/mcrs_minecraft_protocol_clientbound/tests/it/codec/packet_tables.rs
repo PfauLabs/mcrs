@@ -123,7 +123,7 @@ macro_rules! decode_in {
 
 macro_rules! decode_each_id {
     ($($table:ident: $enum:ident $(<$tlt:lifetime>)?, $state:ident, $side:ident in ($($module:tt)*) {
-        $($name:literal $(=> $ty:ident $(<$lt:lifetime>)?)?,)*
+        $($name:literal $(=> $ty:ident $(<$lt:lifetime>)? $([$charge:ident])?)?,)*
     })*) => {
         fn decode_each_id(body: &[u8]) -> Vec<(&'static str, i32, Outcome)> {
             let mut outcomes = Vec::new();

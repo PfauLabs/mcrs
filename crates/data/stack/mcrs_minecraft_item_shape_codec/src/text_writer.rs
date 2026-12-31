@@ -6,7 +6,6 @@ use mcrs_minecraft_item_shape::{
     IdNames, NameIds, NameTable, ShapeError, TextTape, shapes::SHAPES,
 };
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt::without_nbt_budget;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag, write_network};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
@@ -47,7 +46,7 @@ fn listed_nbt<L: NameIds + IdNames>(mut bytes: &[u8], names: &L) -> Option<NbtTa
     if !may_list(bytes, names) {
         return None;
     }
-    let mut tag = without_nbt_budget(|| NbtTag::decode(&mut bytes)).ok()?;
+    let mut tag = NbtTag::decode(&mut bytes).ok()?;
     walk_tag(&mut tag, names).then_some(tag)
 }
 

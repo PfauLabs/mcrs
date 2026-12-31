@@ -12,6 +12,7 @@ use mcrs_minecraft_item_shape_codec::write_wire;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -220,6 +221,7 @@ pub(crate) fn wire_read(component: ComponentType, wire: &[u8]) -> Result<Vec<u8>
         VALUE_LEVEL,
         names(),
         &mut value,
+        &mut Budget::default(),
     )?;
     assert!(input.is_empty(), "the component ends where its bytes end");
     Ok(value)

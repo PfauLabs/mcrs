@@ -3,8 +3,8 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, Subjects, Translated};
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode, EndpointProfile, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Transform, TranslationBuffers};
@@ -93,7 +93,7 @@ fn sent_lock(client: i32, lock: &NbtTag) -> NbtTag {
     for _ in 0..5 {
         VarInt::decode(&mut rest).unwrap();
     }
-    without_nbt_budget(|| NbtTag::decode(&mut rest)).unwrap()
+    NbtTag::decode(&mut rest).unwrap()
 }
 
 fn sent_hover(client: i32, lock: &NbtTag) -> NbtTag {
@@ -114,7 +114,7 @@ fn sent_hover(client: i32, lock: &NbtTag) -> NbtTag {
     text.encode(&mut body).unwrap();
     false.encode(&mut body).unwrap();
     let got = sent(client, play_clientbound::SYSTEM_CHAT, body);
-    let text = without_nbt_budget(|| NbtTag::decode(&mut &got[..])).unwrap();
+    let text = NbtTag::decode(&mut &got[..]).unwrap();
     let NbtTag::Compound(text) = text else {
         panic!("the text is not a compound: {text:?}");
     };
@@ -354,7 +354,13 @@ impl Skips {
         }
         stack.extend(component_bytes(protocol, component, data));
         let mut body = SLOT.to_be_bytes().to_vec();
-        add_lengths(client_shapes(protocol), &stack, &mut body).ok()?;
+        add_lengths(
+            client_shapes(protocol),
+            &stack,
+            &mut body,
+            &mut Budget::default(),
+        )
+        .ok()?;
 
         let frame = PacketFrame {
             id: cursor_and_creative(protocol).1,
@@ -369,7 +375,7 @@ impl Skips {
             Translated::Written => out.pop()?.body.to_vec(),
         };
         let mut native = Vec::new();
-        strip_lengths(&SHAPES, &body[2..], &mut native).ok()?;
+        strip_lengths(&SHAPES, &body[2..], &mut native, &mut Budget::default()).ok()?;
         Some(native)
     }
 

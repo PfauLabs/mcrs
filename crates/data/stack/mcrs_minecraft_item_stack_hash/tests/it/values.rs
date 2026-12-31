@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::fs;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -76,6 +77,7 @@ fn sample_values() -> Vec<(String, ComponentType, Vec<Vec<u8>>)> {
                     VALUE_LEVEL,
                     names(),
                     &mut value,
+                    &mut Budget::default(),
                 )
                 .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
                 value

@@ -1,4 +1,5 @@
-use crate::kind::Kind;
+use crate::error::ReadError;
+use crate::kind::{END_ID, Kind};
 
 #[inline]
 pub(crate) const fn fixed_size(kind: Kind) -> Option<usize> {
@@ -89,4 +90,14 @@ pub(crate) fn extent(kind: Kind, payload: &[u8]) -> Option<Extent> {
         Kind::Compound => return Some(Extent::Indexed),
     };
     Some(Extent::Bytes(bytes))
+}
+
+#[inline]
+pub(crate) fn root_kind(input: &mut &[u8]) -> Result<Kind, ReadError> {
+    let [id] = take_array(input).ok_or(ReadError::UnexpectedEnd)?;
+    match Kind::from_id(id) {
+        Some(kind) => Ok(kind),
+        None if id == END_ID => Err(ReadError::EndRoot),
+        None => Err(ReadError::UnknownKind(id)),
+    }
 }

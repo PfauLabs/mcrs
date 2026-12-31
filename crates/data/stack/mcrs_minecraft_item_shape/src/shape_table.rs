@@ -7,6 +7,8 @@ use crate::shape::Root;
 use crate::shape::RootId;
 use crate::shape::Shape;
 use crate::shape_error::ShapeError;
+use mcrs_minecraft_nbt::Budget;
+
 use crate::wire_check::CheckOnly;
 use crate::wire_check::WireCheck;
 use crate::wire_check::WireSink;
@@ -104,6 +106,7 @@ impl<'t> ShapeTable<'t> {
         component: ComponentType,
         input: &mut &'a [u8],
         value_level: u32,
+        budget: &mut Budget,
     ) -> Result<&'a [u8], ShapeError> {
         let root = self
             .component_root(component)
@@ -113,7 +116,7 @@ impl<'t> ShapeTable<'t> {
             root,
             input,
             value_level,
-            &mut CheckOnly,
+            &mut CheckOnly(budget),
         )?;
         let used = start.len() - input.len();
         Ok(start.get(..used).unwrap_or_default())

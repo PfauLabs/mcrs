@@ -1,13 +1,8 @@
 use serde::de::DeserializeOwned;
 use std::hash::{BuildHasher, RandomState};
-use std::io::Cursor;
 
-use mcrs_minecraft_nbt::nbt_read_helper::{NbtReadHelper, get_nbt_string};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt::{
-    Budget, COMPOUND_ID, EncodedTag, Error, Kind, NetworkTag, ReadError, WriteError, split_wire,
-    split_wire_below,
-};
+use mcrs_minecraft_nbt::{Budget, EncodedTag, Kind, NetworkTag, ReadError, WriteError};
 use mcrs_minecraft_wire::Decode;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,21 +33,6 @@ pub(crate) enum Fault {
     TooDeep,
     TooLong,
     Other,
-}
-
-fn fault(error: Error) -> Fault {
-    match error {
-        Error::Incomplete(_) => Fault::Truncated,
-        Error::UnknownTagId(_) => Fault::UnknownKind,
-        Error::NoRootCompound(_) => Fault::RootKind,
-        Error::EndRoot => Fault::AbsentRoot,
-        Error::NegativeLength(_) => Fault::NegativeLength,
-        Error::SerdeError(reason) if reason.contains("TAG_End") => Fault::EndList,
-        Error::Cesu8DecodingError => Fault::MalformedString,
-        Error::TooDeep => Fault::TooDeep,
-        Error::LargeLength(_) => Fault::TooLong,
-        _ => Fault::Other,
-    }
 }
 
 fn write_fault(error: WriteError) -> Fault {
@@ -136,14 +116,13 @@ fn to_compound(tag: &Tag) -> NbtCompound {
 }
 
 pub(crate) fn read_network(input: &[u8]) -> Result<(Option<Tag>, usize), Fault> {
-    let mut cursor = Cursor::new(input);
-    let tag = NbtTag::deserialize(&mut NbtReadHelper::new(&mut cursor)).map_err(fault)?;
-    let rest = input.len() - cursor.position() as usize;
-    let tag = match tag {
-        NbtTag::End => None,
-        tag => Some(from_crate(&tag)),
-    };
-    Ok((tag, rest))
+    let mut rest = input;
+    let tag = NetworkTag::read_optional(&mut rest, &mut Budget::unlimited()).map_err(read_fault)?;
+    let tag = tag
+        .map(|tag| tag.tag().to_tag())
+        .transpose()
+        .map_err(|_| Fault::MalformedString)?;
+    Ok((tag.as_ref().map(from_crate), rest.len()))
 }
 
 pub(crate) fn reads_network_compound(mut input: &[u8]) -> bool {
@@ -178,13 +157,17 @@ pub(crate) fn write_file(name: &str, root: &Tag) -> Result<Vec<u8>, Fault> {
 
 pub(crate) fn forward(input: &[u8]) -> Option<(&[u8], usize)> {
     let mut rest = input;
-    let tag = split_wire(&mut rest).ok()?;
+    let tag = NetworkTag::read(&mut rest, &mut Budget::unlimited())
+        .ok()?
+        .as_bytes();
     Some((tag, rest.len()))
 }
 
 pub(crate) fn forward_below(input: &[u8], level: u32) -> Option<(&[u8], usize)> {
     let mut rest = input;
-    let tag = split_wire_below(&mut rest, level).ok()?;
+    let tag = NetworkTag::read_below(&mut rest, level, &mut Budget::unlimited())
+        .ok()?
+        .as_bytes();
     Some((tag, rest.len()))
 }
 
@@ -198,15 +181,9 @@ pub(crate) fn forward_payload(input: &[u8], kind: u8) -> Option<(&[u8], usize)> 
 }
 
 pub(crate) fn skip_file(input: &[u8]) -> Option<usize> {
-    let mut cursor = Cursor::new(input);
-    let mut reader = NbtReadHelper::new(&mut cursor);
-    if reader.read_root_kind().ok()? != COMPOUND_ID {
-        return None;
-    }
-    get_nbt_string(&mut reader).ok()?;
-    NbtTag::skip_data(&mut reader, COMPOUND_ID).ok()?;
-    let rest = input.len().checked_sub(cursor.position() as usize)?;
-    Some(rest)
+    let mut rest = input;
+    EncodedTag::read_file(&mut rest, &mut Budget::unlimited()).ok()?;
+    Some(rest.len())
 }
 
 pub(crate) fn equal(left: &Tag, right: &Tag) -> bool {

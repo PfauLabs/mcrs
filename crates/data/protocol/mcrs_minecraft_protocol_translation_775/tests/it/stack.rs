@@ -1,5 +1,6 @@
 use crate::components::{newer_id, older_id};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
@@ -13,7 +14,6 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker, When};
@@ -733,7 +733,7 @@ fn configured() -> (HopContext, SessionState, i32) {
             {
                 continue;
             }
-            let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut body)).unwrap();
+            let packet = ClientboundRegistryData::decode(&mut body).unwrap();
             if packet.registry == SONGS {
                 song = packet.entries.iter().position(|entry| entry.id == BOUNCE);
             }
@@ -988,7 +988,7 @@ fn a_creative_slot_carries_its_stack_up() {
 pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    match add_lengths(table, stack, &mut out) {
+    match add_lengths(table, stack, &mut out, &mut Budget::default()) {
         Ok(()) => out,
         Err(_) => body.to_vec(),
     }
@@ -997,7 +997,7 @@ pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
 pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    strip_lengths(&SHAPES_776, stack, &mut out).unwrap();
+    strip_lengths(&SHAPES_776, stack, &mut out, &mut Budget::default()).unwrap();
     out
 }
 

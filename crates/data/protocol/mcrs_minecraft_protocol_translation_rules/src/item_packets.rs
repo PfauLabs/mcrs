@@ -3,6 +3,7 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
@@ -123,7 +124,9 @@ pub(crate) fn creative_slot(
     rebuilt.extend_from_slice(slot);
     let remaps = stacks.remaps();
     match sent.form {
-        ClientStack::WithLengths => strip_lengths(&remaps.from.stacks, stack, rebuilt)?,
+        ClientStack::WithLengths => {
+            strip_lengths(&remaps.from.stacks, stack, rebuilt, &mut Budget::default())?;
+        }
         ClientStack::Bare => rebuilt.extend_from_slice(stack),
     }
     let start = out.buf.len();
@@ -139,7 +142,8 @@ pub(crate) fn creative_slot(
     out.rewrite(start, rebuilt, |bare, out| {
         let (slot, stack) = bare.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
         out.extend_from_slice(slot);
-        add_lengths(&remaps.to.stacks, stack, out).map_err(TranslateError::from)
+        add_lengths(&remaps.to.stacks, stack, out, &mut Budget::default())
+            .map_err(TranslateError::from)
     })
 }
 

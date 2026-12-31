@@ -176,7 +176,8 @@ fn inv_cre_004_the_creative_packet_sets_a_stack_with_its_patch() {
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    let stack = WireStackWithLength::write(Some(patched_stone().as_template()), &names)
+    let mut bytes = Vec::new();
+    let stack = WireStackWithLength::write(Some(patched_stone().as_template()), &names, &mut bytes)
         .expect("the stack encodes");
     body.extend_from_slice(stack.bytes());
     world.trigger(Received::<ServerboundSetCreativeModeSlot>::new(

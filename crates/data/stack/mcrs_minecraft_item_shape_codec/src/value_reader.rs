@@ -1,7 +1,6 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
@@ -31,6 +30,7 @@ use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Wire;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
+use mcrs_minecraft_nbt::Budget;
 
 const BYTE_MAX: i32 = 255;
 
@@ -41,16 +41,15 @@ pub fn read_wire<L: NameIds + IdNames>(
     value_level: u32,
     names: &L,
     value: &mut Vec<u8>,
+    budget: &mut Budget,
 ) -> Result<(), ShapeError> {
-    let mut checked = table.check(component, input, value_level)?;
+    let mut checked = table.check(component, input, value_level, budget)?;
     let root = table.root(component)?;
     value
         .try_reserve(checked.len())
         .map_err(|_| ShapeError::Malformed)?;
     let start = value.len();
-    let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
-        ValueReader::new(*table, component, names).value(root.node, &mut checked, value)
-    });
+    let read = ValueReader::new(*table, component, names).value(root.node, &mut checked, value);
     match read {
         Ok(()) if checked.is_empty() => Ok(()),
         Ok(()) => {
@@ -652,8 +651,7 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
         let mut tag = self.splitter().split_nbt(input)?.as_bytes();
-        let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
-            .map_err(|_| self.bad())?;
+        let text = Text::decode(&mut tag).map_err(|_| self.bad())?;
         check_events(self.table, self.root, self.names, &text)?;
         TextTape::record(&text, output).map_err(|_| self.bad())
     }

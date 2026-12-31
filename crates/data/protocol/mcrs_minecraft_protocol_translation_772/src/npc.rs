@@ -1,6 +1,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
 use glam::DVec3;
@@ -464,6 +465,7 @@ fn store_equipment(hop: &HopContext, npcs: &mut Npcs, body: &[u8]) -> Result<(),
             &mut input,
             &mut |_, _| {},
             &mut |_| {},
+            &mut Budget::default(),
         )
         .map_err(TranslateError::from)?;
         let len = stack

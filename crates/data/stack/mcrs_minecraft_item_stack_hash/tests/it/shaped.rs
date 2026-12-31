@@ -1,6 +1,7 @@
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_wire::Decode;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Cursor;
 use std::str::FromStr;
 
 use mcrs_minecraft_data_value::free_nbt;
@@ -25,7 +26,6 @@ use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -76,8 +76,7 @@ pub(crate) fn component(name: &str) -> ComponentType {
 }
 
 pub(crate) fn network_nbt(hex: &str) -> NbtTag {
-    NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(hex))))
-        .expect("the sample holds network NBT")
+    NbtTag::decode(&mut &*unhex(hex)).expect("the sample holds network NBT")
 }
 
 pub(crate) fn stone() -> ItemTemplate {
@@ -136,6 +135,7 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
                 VALUE_LEVEL,
                 names(),
                 &mut value,
+                &mut Budget::default(),
             )
             .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
             let Some(saved) = Saved::new(SHAPES, component, &value, names()) else {

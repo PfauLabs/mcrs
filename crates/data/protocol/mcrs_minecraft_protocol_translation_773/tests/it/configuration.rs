@@ -6,7 +6,6 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
@@ -81,7 +80,7 @@ struct Decoded {
 
 fn decoded(body: &[u8]) -> Decoded {
     let mut input = body;
-    let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input)).unwrap();
+    let packet = ClientboundRegistryData::decode(&mut input).unwrap();
     assert!(input.is_empty());
     Decoded {
         registry: packet.registry.to_string(),

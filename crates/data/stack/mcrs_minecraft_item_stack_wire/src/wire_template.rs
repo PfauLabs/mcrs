@@ -7,7 +7,7 @@ use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::{Encode, Sink};
 
@@ -48,23 +48,24 @@ impl WireTemplate {
         })
     }
 
-    pub fn read<L: NameIds + IdNames>(&self, names: &L) -> Result<ItemTemplate, WireError> {
-        let item = names
-            .name(NameTable::Item, self.kind.0)
-            .ok_or(WireError::UnknownItem(i32::from(self.kind.0)))?;
-        if is_air(item) {
-            return Err(WireError::EmptyStack);
-        }
-        mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || self.read_patch(names))
-            .unwrap_or(Err(WireError::QuotaExceeded))
-    }
-
-    fn read_patch<L: NameIds + IdNames>(&self, names: &L) -> Result<ItemTemplate, WireError> {
+    pub fn read<L: NameIds + IdNames>(
+        &self,
+        names: &L,
+        budget: &mut Budget,
+    ) -> Result<ItemTemplate, WireError> {
+        wire::check_kind(self.kind, names)?;
         let mut input = self.bytes.as_slice();
         read_var_int(&mut input, WireError::of_frame)?;
         read_var_int(&mut input, WireError::of_frame)?;
         let mut template = ItemTemplate::new(self.kind, self.count);
-        wire::read_patch(&mut input, names, Entries::Bare, STACK_LEVEL, &mut template)?;
+        wire::read_patch(
+            &mut input,
+            names,
+            Entries::Bare,
+            STACK_LEVEL,
+            &mut template,
+            budget,
+        )?;
         if !input.is_empty() {
             return Err(WireError::Malformed);
         }
@@ -86,11 +87,9 @@ impl WireTemplate {
         &self.bytes
     }
 
-    pub fn scan(input: &mut &[u8]) -> Result<Self, WireError> {
+    pub fn scan(input: &mut &[u8], budget: &mut Budget) -> Result<Self, WireError> {
         let start = *input;
-        let (kind, count) =
-            mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || scan_template(input))
-                .unwrap_or(Err(WireError::QuotaExceeded))?;
+        let (kind, count) = scan_template(input, budget)?;
         let used = start.len().saturating_sub(input.len());
         let bytes = start.get(..used).ok_or(WireError::Malformed)?;
         Ok(Self {
@@ -101,7 +100,7 @@ impl WireTemplate {
     }
 }
 
-fn scan_template(input: &mut &[u8]) -> Result<(Kind, Count), WireError> {
+fn scan_template(input: &mut &[u8], budget: &mut Budget) -> Result<(Kind, Count), WireError> {
     let id = read_var_int(input, WireError::of_frame)?;
     let kind = u16::try_from(id)
         .map(Kind)
@@ -110,7 +109,14 @@ fn scan_template(input: &mut &[u8]) -> Result<(Kind, Count), WireError> {
         .ok()
         .and_then(Count::new)
         .ok_or(WireError::CountOutOfRange)?;
-    wire_scan::scan_patch(&SHAPES, input, Entries::Bare, &mut |_, _| {}, &mut |_| {})?;
+    wire_scan::scan_patch(
+        &SHAPES,
+        input,
+        Entries::Bare,
+        &mut |_, _| {},
+        &mut |_| {},
+        budget,
+    )?;
     Ok((kind, count))
 }
 
@@ -123,6 +129,6 @@ impl Encode for WireTemplate {
 
 impl Decode<'_> for WireTemplate {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        Self::scan(r).map_err(mcrs_minecraft_wire::Error::from)
+        Self::scan(r, &mut Budget::unlimited()).map_err(mcrs_minecraft_wire::Error::from)
     }
 }

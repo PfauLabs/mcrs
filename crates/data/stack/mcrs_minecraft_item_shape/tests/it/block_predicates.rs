@@ -1,12 +1,16 @@
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_shape::{CheckOnly, SHAPES_772, SHAPES_774, ShapeTable};
+use mcrs_minecraft_nbt::Budget;
 
 const CAN_BREAK_772: &str = "0c";
 const CAN_BREAK_774: &str = "0f";
 
 fn reads_whole(table: &ShapeTable<'static>, patch: &[u8]) -> bool {
     let mut input = patch;
-    table.patch(&mut input, 0, &mut CheckOnly).is_ok() && input.is_empty()
+    table
+        .patch(&mut input, 0, &mut CheckOnly(&mut Budget::unlimited()))
+        .is_ok()
+        && input.is_empty()
 }
 
 #[test]

@@ -114,6 +114,15 @@ pub struct ServerboundSelectKnownPacks<'a> {
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundCustomClickAction<'a>(pub CustomClickAction<'a>);
 
+impl ServerboundCustomClickAction<'_> {
+    pub(crate) fn charge_held_nbt(&self, budget: &mut crate::nbt::Budget) -> crate::Result<()> {
+        if let Some(payload) = self.0.payload {
+            payload.tag().charge(budget)?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundAcceptCodeOfConduct;
 

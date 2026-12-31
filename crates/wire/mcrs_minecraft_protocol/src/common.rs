@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use derive_more::Into;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{Budget, END_ID, NetworkTag};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::Text;
 use uuid::Uuid;
@@ -211,22 +211,15 @@ pub const MAX_CLICK_PAYLOAD: usize = 65536;
 #[derive(Clone, PartialEq, Debug)]
 pub struct CustomClickAction<'a> {
     pub id: ResourceLocation<'a>,
-    pub payload: Option<NbtTag>,
+    pub payload: Option<NetworkTag<'a>>,
 }
 
 impl Encode for CustomClickAction<'_> {
     fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
         self.id.encode(out)?;
-        let mut body = Vec::new();
-        match &self.payload {
-            None => body.push(NbtTag::End.get_type_id()),
-            Some(NbtTag::End) => {
-                return Err(crate::Error::invalid(
-                    "a click action payload cannot be an end tag",
-                ));
-            }
-            Some(tag) => tag.encode(&mut body)?,
-        }
+        let body = self
+            .payload
+            .map_or(&[END_ID][..], |payload| payload.as_bytes());
         if body.len() > MAX_CLICK_PAYLOAD {
             return Err(crate::ErrorKind::TooLong {
                 len: body.len(),
@@ -234,7 +227,7 @@ impl Encode for CustomClickAction<'_> {
             }
             .into());
         }
-        body.as_slice().encode(out)
+        body.encode(out)
     }
 }
 
@@ -242,10 +235,7 @@ impl<'a> Decode<'a> for CustomClickAction<'a> {
     fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
         let id = ResourceLocation::decode(r)?;
         let Bounded(mut body) = Bounded::<&[u8], MAX_CLICK_PAYLOAD>::decode(r)?;
-        let payload = match NbtTag::decode(&mut body)? {
-            NbtTag::End => None,
-            tag => Some(tag),
-        };
+        let payload = NetworkTag::read_optional(&mut body, &mut Budget::unlimited())?;
         if !body.is_empty() {
             return Err(crate::ErrorKind::TrailingBytes(body.len()).into());
         }

@@ -3,7 +3,6 @@ use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{DirectWidth, WireContainer};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
@@ -449,7 +448,7 @@ fn parse(body: &[u8]) -> Parsed {
         if input[0] == END_TAG {
             input = &input[1..];
         } else {
-            without_nbt_budget(|| NbtCompound::decode(&mut input)).unwrap();
+            NbtCompound::decode(&mut input).unwrap();
         }
         entities.push((
             packed,

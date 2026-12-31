@@ -17,6 +17,7 @@ use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_snbt::parse_compound;
@@ -74,8 +75,10 @@ fn without_lock(stack: &ItemTemplate) -> (usize, Vec<&PatchEntry>) {
 }
 
 fn delimited(stack: &ItemTemplate, names: &RegistryNames<'_>) -> Vec<u8> {
-    let written = WireStackWithLength::write(Some(stack), names).unwrap();
-    written.bytes().to_vec()
+    WireStackWithLength::write(Some(stack), names, &mut Vec::new())
+        .unwrap()
+        .bytes()
+        .to_vec()
 }
 
 fn bare_entry(mut delimited: &[u8]) -> Vec<u8> {
@@ -115,7 +118,9 @@ fn a_patch_matches_the_vanilla_stream_codec() {
     let vanilla_delimited = sword_frame(PATCH_DELIMITED_WIRE);
     assert_eq!(bare(&vanilla_delimited), bytes);
     let mut input = bytes.as_slice();
-    let read = read_wire(&mut input, &names).unwrap().unwrap();
+    let read = read_wire(&mut input, &names, &mut Budget::default())
+        .unwrap()
+        .unwrap();
     assert!(input.is_empty(), "{} bytes are left", input.len());
 
     let expected = saved_sword(1, SWORD_COMPONENTS, &names);
@@ -142,12 +147,13 @@ fn the_length_prefixed_stack_reads_the_vanilla_stream_codec() {
     frame.encode(&mut encoded).unwrap();
     assert_eq!(encoded, bytes);
 
-    let read = frame.read(&names).unwrap().unwrap();
+    let read = frame.read(&names, &mut Budget::default()).unwrap().unwrap();
     assert_eq!(without_lock(&read).0, 1);
     assert_same_saved(&read, &saved_sword(1, SWORD_COMPONENTS, &names), &names);
 
-    let written = WireStackWithLength::write(Some(&read), &names).unwrap();
-    assert_eq!(written.read(&names), Ok(Some(read)));
+    let mut scratch = Vec::new();
+    let written = WireStackWithLength::write(Some(&read), &names, &mut scratch).unwrap();
+    assert_eq!(written.read(&names, &mut Budget::default()), Ok(Some(read)));
     assert_eq!(sorted_entries(written.bytes()), sorted_entries(&bytes));
 }
 
@@ -187,7 +193,9 @@ fn a_parsed_patch_matches_vanilla_in_the_saved_form_and_on_the_wire() {
     );
     assert_same_saved(&parsed, &canonical, &names);
     let vanilla = sword_frame(PARSED_PATCH_WIRE);
-    let read = read_wire(&mut vanilla.as_slice(), &names).unwrap().unwrap();
+    let read = read_wire(&mut vanilla.as_slice(), &names, &mut Budget::default())
+        .unwrap()
+        .unwrap();
     assert_same_saved(&read, &canonical, &names);
     let mut written = Vec::new();
     write_wire(Some(&parsed), &names, &mut written).unwrap();
@@ -308,7 +316,11 @@ fn a_template_matches_the_vanilla_stream_codec() {
     let ours = delimited(&template, &names);
     assert_eq!(sorted_entries(&ours), (vanilla, removals));
     let decoded = WireTemplate::decode(&mut expected.as_slice()).unwrap();
-    assert_same_saved(&decoded.read(&names).unwrap(), &template, &names);
+    assert_same_saved(
+        &decoded.read(&names, &mut Budget::default()).unwrap(),
+        &template,
+        &names,
+    );
 }
 
 #[test]

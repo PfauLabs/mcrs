@@ -1,6 +1,5 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_nbt::MAX_DEPTH;
-use mcrs_minecraft_wire::ErrorKind;
+use mcrs_minecraft_nbt::{Budget, MAX_DEPTH, NetworkTag, ReadError};
 
 use crate::name_table::NameTable;
 use crate::shape::ArrayForm;
@@ -32,6 +31,10 @@ use crate::wire_sink::Token;
 
 pub trait WireSink<'a> {
     type Mark: Copy;
+
+    fn budget(&mut self) -> Option<&mut Budget> {
+        None
+    }
 
     fn entry(
         &mut self,
@@ -100,10 +103,15 @@ pub trait WireSink<'a> {
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError>;
 }
 
-pub struct CheckOnly;
+pub struct CheckOnly<'b>(pub &'b mut Budget);
 
-impl<'a> WireSink<'a> for CheckOnly {
+impl<'a> WireSink<'a> for CheckOnly<'_> {
     type Mark = ();
+
+    #[inline]
+    fn budget(&mut self) -> Option<&mut Budget> {
+        Some(self.0)
+    }
 
     #[inline]
     fn entry(
@@ -207,7 +215,7 @@ impl<'t> WireCheck<'t> {
         match shape {
             Shape::SavedNbt(inner) => {
                 let at = *input;
-                self.nbt(input, level.saturating_sub(1))?;
+                self.nbt(input, level.saturating_sub(1), sink)?;
                 sink.saved(*inner, token(at, input))
             }
             _ => self.kept(shape, input, level, sink).map(|()| Fate::Kept),
@@ -328,14 +336,14 @@ impl<'t> WireCheck<'t> {
             }
             Shape::Text => {
                 let at = *input;
-                self.nbt(input, level.saturating_sub(1))?;
+                self.nbt(input, level.saturating_sub(1), sink)?;
                 sink.text(token(at, input))
             }
             Shape::Nbt(NbtForm::Compound) if input.first() != Some(&10) => Err(self.bad()),
-            Shape::Nbt(_) => self.nbt(input, level.saturating_sub(1)),
+            Shape::Nbt(_) => self.nbt(input, level.saturating_sub(1), sink),
             Shape::TypedNbt(table) => {
                 self.entry(*table, input, sink)?;
-                self.nbt(input, level.saturating_sub(1))
+                self.nbt(input, level.saturating_sub(1), sink)
             }
             Shape::EntrySet(table) => match self.var_int(input)? {
                 0 => self.string(input, NAME_MAX),
@@ -653,7 +661,9 @@ impl<'t> WireCheck<'t> {
             }
             Patch::Keep(_) => walk.value(root, input, level, sink)?,
             Patch::Drop(_) => {
-                walk.nested(root, input, level, &mut CheckOnly)?;
+                let mut unlimited = Budget::unlimited();
+                let budget = sink.budget().unwrap_or(&mut unlimited);
+                walk.nested(root, input, level, &mut CheckOnly(budget))?;
                 sink.cut(start, input, Cut::Value)?;
                 return Ok(patch);
             }
@@ -694,7 +704,7 @@ impl<'t> WireCheck<'t> {
             return Err(self.bad());
         }
         let nbt = *input;
-        self.nbt(input, 0)?;
+        self.nbt(input, 0, sink)?;
         match (patch, typed) {
             (Patch::Drop(_), _) => sink.cut(start, input, Cut::Entry)?,
             (Patch::Keep(_), true) => {
@@ -844,15 +854,31 @@ impl<'t> WireCheck<'t> {
         Ok(())
     }
 
-    fn nbt(&self, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
-        let start = *input;
-        mcrs_minecraft_nbt::split_wire_below(input, level)
+    fn nbt<'a, S: WireSink<'a>>(
+        &self,
+        input: &mut &'a [u8],
+        level: u32,
+        sink: &mut S,
+    ) -> Result<(), ShapeError> {
+        let mut unlimited = Budget::unlimited();
+        let budget = sink.budget().unwrap_or(&mut unlimited);
+        NetworkTag::read_below(input, level, budget)
             .map(drop)
-            .map_err(|error| match error.kind {
-                ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-                _ if mcrs_minecraft_nbt::split_wire(&mut &start[..]).is_ok() => ShapeError::TooDeep,
-                _ => self.bad(),
-            })
+            .map_err(|error| self.nbt_error(error, input))
+    }
+
+    #[cold]
+    fn nbt_error(&self, error: ReadError, mut input: &[u8]) -> ShapeError {
+        match error {
+            ReadError::UnexpectedEnd => ShapeError::UnexpectedEnd,
+            ReadError::Budget => ShapeError::QuotaExceeded,
+            ReadError::TooDeep
+                if NetworkTag::read(&mut input, &mut Budget::unlimited()).is_ok() =>
+            {
+                ShapeError::TooDeep
+            }
+            _ => self.bad(),
+        }
     }
 }
 

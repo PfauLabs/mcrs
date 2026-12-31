@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -236,7 +237,7 @@ fn stack_round_trips(slot: &ItemTemplate) {
         "the wire form keeps the bytes of {slot:?}"
     );
     let back = unchecked
-        .read_not_empty(names())
+        .read_not_empty(names(), &mut Budget::default())
         .unwrap_or_else(|error| panic!("check {:02x?} of {slot:?}: {error:?}", frame.bytes()));
     assert_eq!(&back, slot, "wire stack round trip");
 }
@@ -295,7 +296,7 @@ fn template_round_trips(template: &ItemTemplate) {
     let mut input = bytes.as_slice();
     let back = WireTemplate::decode(&mut input)
         .unwrap_or_else(|error| panic!("template from wire {bytes:02x?}: {error}"))
-        .read(names())
+        .read(names(), &mut Budget::default())
         .unwrap_or_else(|error| panic!("check template {bytes:02x?}: {error:?}"));
     assert!(input.is_empty());
     assert_eq!(&back, template, "template wire round trip");

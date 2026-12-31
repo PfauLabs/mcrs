@@ -8,7 +8,6 @@ use mcrs_minecraft_chunk::{
 };
 use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LONG_ARRAY_ID};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, Encode, PacketSide, RawBytes, VarInt, VarLong,
 };
@@ -466,7 +465,7 @@ fn saved_tag(input: &mut &[u8]) -> Result<Option<NbtTag>, TranslateError> {
         split(input, 1)?;
         return Ok(None);
     }
-    without_nbt_budget(|| NbtCompound::decode(input))
+    NbtCompound::decode(input)
         .map(|compound| Some(NbtTag::Compound(compound)))
         .map_err(|_| MALFORMED)
 }
@@ -574,8 +573,7 @@ pub(crate) fn block_entity_nbt(
     if rest.first() == Some(&END_ID) {
         return e.bytes(1).map(|_| 0);
     }
-    let mut compound =
-        without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
+    let mut compound = NbtCompound::decode(&mut rest).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
     let mut tag = NbtTag::Compound(core::mem::replace(&mut compound, NbtCompound::new()));
     let dropped = saved(&mut tag);

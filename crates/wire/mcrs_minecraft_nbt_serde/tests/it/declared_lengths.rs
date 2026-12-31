@@ -1,5 +1,6 @@
 use std::fmt;
 
+use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::largest_request;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny, SeqAccess, Visitor};
@@ -129,7 +130,11 @@ fn a_tree_read_of_a_declared_length_past_the_input_is_an_error_and_not_an_alloca
     inputs.push(vec![COMPOUND]);
     for bytes in inputs {
         let (read, largest) = largest_request(|| read_tag_unbounded(&bytes));
-        assert_eq!(fault(read), Some(Fault::Truncated), "{bytes:02x?}");
+        assert_eq!(
+            read.map_err(|error| error.kind),
+            Err(ErrorKind::UnexpectedEnd),
+            "{bytes:02x?}"
+        );
         assert!(largest < A_MEGABYTE, "{bytes:02x?} asked for {largest}");
     }
 }
@@ -195,7 +200,10 @@ fn a_list_of_end_tags_with_a_length_is_refused_on_every_path_that_meets_one() {
 
     let alone = [&[LIST][..], &end_list].concat();
     let (read, largest) = largest_request(|| read_tag_unbounded(&alone));
-    assert_eq!(fault(read), Some(Fault::EndList));
+    assert!(matches!(
+        read.map_err(|error| error.kind),
+        Err(ErrorKind::Invalid(_))
+    ));
     assert!(largest < A_MEGABYTE, "asked for {largest} bytes at once");
 }
 

@@ -1,5 +1,6 @@
 use crate::common::encoded;
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_nbt::NetworkTag;
 use std::collections::BTreeMap;
 use std::sync::{LazyLock, OnceLock};
 
@@ -183,6 +184,7 @@ fn every_play_packet_decodes_the_games_bytes() {
 
 #[test]
 fn every_common_packet_decodes_the_games_bytes() {
+    let mut bytes = Vec::new();
     {
         let key = rl!("minecraft:session");
         check(
@@ -214,11 +216,14 @@ fn every_common_packet_decodes_the_games_bytes() {
         let mut payload = NbtCompound::new();
         payload.put_string("name", "ok".into());
         payload.put_int("count", 3);
+        NbtTag::Compound(payload)
+            .encode(&mut bytes)
+            .expect("the payload is network NBT");
         check(
             "custom_click_action",
             ServerboundCustomClickAction(CustomClickAction {
                 id,
-                payload: Some(NbtTag::Compound(payload)),
+                payload: Some(NetworkTag::decode(&mut &*bytes.leak()).expect("the payload reads")),
             }),
         );
         check(

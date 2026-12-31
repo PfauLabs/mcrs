@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
@@ -138,6 +139,7 @@ fn every_prototype_kind_is_round_tripped_by_the_protocol() {
                 VALUE_LEVEL,
                 &names,
                 &mut read,
+                &mut Budget::default(),
             )
             .unwrap_or_else(|error| panic!("item {item}: {}: {error:?}", kind.location()));
             assert_eq!(read, opaque.value, "item {item}: {}", kind.location());

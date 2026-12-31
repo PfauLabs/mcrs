@@ -1,11 +1,10 @@
 use std::collections::HashMap;
 
+use mcrs_minecraft_nbt::{Budget, NetworkTag, ReadError};
 use mcrs_test_alloc::largest_request;
 use serde::de::IgnoredAny;
 
-use crate::support::{
-    AnyTag, OverBudget, forwards, keeps, walks_within, within_budget, within_default_budget,
-};
+use crate::support::{AnyTag, OverBudget, splits_within, walks_within};
 
 const A_MEGABYTE: usize = 1 << 20;
 
@@ -31,31 +30,25 @@ fn the_reader_vectors_pass_up_to_the_budget_and_stop_one_past_it() {
         (sized(&[9, 1], 262_144, 262_144), false),
     ];
     for (index, (bytes, passes)) in cases.iter().enumerate() {
-        let expected = if *passes { Ok(true) } else { Err(OverBudget) };
-        assert_eq!(
-            within_budget(BYTES, TAGS, || keeps(bytes)),
-            expected,
-            "{index}"
-        );
-        assert_eq!(
-            within_budget(BYTES, TAGS, || forwards(bytes)),
-            expected,
-            "{index}"
-        );
-        let cut = index == 2;
+        let expected = match index {
+            _ if *passes => Ok(true),
+            2 => Ok(false),
+            _ => Err(OverBudget),
+        };
+        assert_eq!(splits_within(BYTES, TAGS, bytes), expected, "{index}");
         assert_eq!(
             walks_within::<AnyTag>(BYTES, TAGS, bytes),
-            if cut { Ok(false) } else { expected },
+            expected,
             "{index}"
         );
     }
 }
 
 #[test]
-fn a_truncated_array_past_the_budget_is_a_budget_error_and_not_an_allocation() {
+fn a_truncated_array_past_the_budget_is_an_error_and_not_an_allocation() {
     let bytes = sized(&[11], i32::MAX, 0);
-    let (read, largest) = largest_request(|| within_budget(BYTES, TAGS, || keeps(&bytes)));
-    assert_eq!(read, Err(OverBudget));
+    let (read, largest) = largest_request(|| splits_within(BYTES, TAGS, &bytes));
+    assert_eq!(read, Ok(false));
     assert!(largest < A_MEGABYTE, "{largest}");
     let (read, largest) = largest_request(|| walks_within::<AnyTag>(BYTES, TAGS, &bytes));
     assert_eq!(read, Ok(false));
@@ -85,18 +78,10 @@ fn a_compound_is_charged_its_kind_bytes_name_and_data_on_every_read_path() {
     let bytes = [10, 7, 0, 1, b'a', 0, 0, 0, 3, 1, 2, 3, 0];
     let serde =
         |bytes_limit, tags| walks_within::<HashMap<String, IgnoredAny>>(bytes_limit, tags, &bytes);
-    assert_eq!(within_budget(7, 2, || keeps(&bytes)), Ok(true));
-    assert_eq!(within_budget(7, 2, || forwards(&bytes)), Ok(true));
+    assert_eq!(splits_within(7, 2, &bytes), Ok(true));
     assert_eq!(serde(7, 2), Ok(true));
     for (bytes_limit, tags) in [(6, 2), (7, 1)] {
-        assert_eq!(
-            within_budget(bytes_limit, tags, || keeps(&bytes)),
-            Err(OverBudget)
-        );
-        assert_eq!(
-            within_budget(bytes_limit, tags, || forwards(&bytes)),
-            Err(OverBudget)
-        );
+        assert_eq!(splits_within(bytes_limit, tags, &bytes), Err(OverBudget));
         assert_eq!(serde(bytes_limit, tags), Err(OverBudget));
     }
 }
@@ -105,24 +90,18 @@ fn a_compound_is_charged_its_kind_bytes_name_and_data_on_every_read_path() {
 fn a_list_of_wrapped_values_is_charged_once_on_the_serde_path() {
     let bytes = [9, 10, 0, 0, 0, 2, 1, 0, 0, 1, 0, 1, 0, 0, 2, 0];
     let serde = |bytes_limit, tags| walks_within::<Vec<i8>>(bytes_limit, tags, &bytes);
-    assert_eq!(within_budget(19, 5, || keeps(&bytes)), Ok(true));
+    assert_eq!(splits_within(19, 5, &bytes), Ok(true));
     assert_eq!(serde(19, 5), Ok(true));
     for (bytes_limit, tags) in [(18, 5), (19, 4)] {
-        assert_eq!(
-            within_budget(bytes_limit, tags, || keeps(&bytes)),
-            Err(OverBudget)
-        );
+        assert_eq!(splits_within(bytes_limit, tags, &bytes), Err(OverBudget));
         assert_eq!(serde(bytes_limit, tags), Err(OverBudget));
     }
 }
 
 #[test]
-fn a_nested_scope_shares_the_budget_of_the_outer_one() {
+fn two_reads_of_one_budget_share_its_limits() {
     let bytes = sized(&[7], 4, 4);
-    let read = within_budget(6, 2, || {
-        let first = within_default_budget(|| keeps(&bytes));
-        let second = keeps(&bytes);
-        (first, second)
-    });
-    assert_eq!(read, Err(OverBudget));
+    let mut budget = Budget { bytes: 6, tags: 2 };
+    let mut read = || NetworkTag::read(&mut &bytes[..], &mut budget).err();
+    assert_eq!([read(), read()], [None, Some(ReadError::Budget)]);
 }

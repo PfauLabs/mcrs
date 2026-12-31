@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_769;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
@@ -230,7 +231,12 @@ fn the_older_shapes_read_each_changed_form() {
         let component = u16::try_from(id(OLDER, "data_component_type", row.component)).unwrap();
         let mut rest = row.older.as_slice();
         SHAPES_769
-            .check(ComponentType(component), &mut rest, 0)
+            .check(
+                ComponentType(component),
+                &mut rest,
+                0,
+                &mut Budget::default(),
+            )
             .unwrap_or_else(|error| panic!("{}: {error:?}", row.component));
         assert_eq!(rest, &[0u8; 0][..], "{}", row.component);
     }

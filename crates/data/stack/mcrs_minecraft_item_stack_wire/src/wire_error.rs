@@ -53,6 +53,7 @@ impl WireError {
             }
             ShapeError::UnknownComponentType(id) => Self::UnknownComponentType(id),
             ShapeError::TooDeep | ShapeError::TooManyNestedEvents { .. } => Self::TooDeep,
+            ShapeError::QuotaExceeded => Self::QuotaExceeded,
             ShapeError::UnknownEntry { component, table } => {
                 Self::UnknownWireEntry { component, table }
             }

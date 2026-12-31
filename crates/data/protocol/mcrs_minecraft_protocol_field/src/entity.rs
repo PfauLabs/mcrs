@@ -12,6 +12,7 @@ use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_profile::Profile;
@@ -109,7 +110,7 @@ impl Metadata<'_> {
         }
         self.0.into_iter().try_for_each(|entry| match entry.value {
             MetaDataValue::Slot(stack) => stack
-                .read(names)
+                .read(names, &mut Budget::default())
                 .map(drop)
                 .map_err(|error| ResolveError::new(error.to_string())),
             MetaDataValue::CatVariant(id) => named(lookup, id),

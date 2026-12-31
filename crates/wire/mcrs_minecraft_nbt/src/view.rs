@@ -1,10 +1,10 @@
 use crate::big_endian::BigEndian;
 use crate::budget::Budget;
 use crate::check::{Index, Slot, pass};
-use crate::encoded_tag::{EncodedTag, NetworkTag, file_name, root_kind};
+use crate::encoded_tag::{EncodedTag, NetworkTag, file_name};
 use crate::error::ReadError;
 use crate::kind::Kind;
-use crate::payload::{Extent, extent, list_head, take_array, text_length};
+use crate::payload::{Extent, extent, list_head, root_kind, take_array, text_length};
 use crate::string::StrRef;
 
 #[derive(Clone, Copy, Debug)]

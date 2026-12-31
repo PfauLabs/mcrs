@@ -9,7 +9,7 @@ use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::{Encode, Sink};
 
@@ -58,25 +58,19 @@ impl WireItemCost {
         })
     }
 
-    pub fn read<L: NameIds + IdNames>(&self, names: &L) -> Result<ItemTemplate, WireError> {
-        let item = names
-            .name(NameTable::Item, self.kind.0)
-            .ok_or(WireError::UnknownItem(i32::from(self.kind.0)))?;
-        if is_air(item) {
-            return Err(WireError::EmptyStack);
-        }
-        mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || self.read_listed(names))
-            .unwrap_or(Err(WireError::QuotaExceeded))
-    }
-
-    fn read_listed<L: NameIds + IdNames>(&self, names: &L) -> Result<ItemTemplate, WireError> {
+    pub fn read<L: NameIds + IdNames>(
+        &self,
+        names: &L,
+        budget: &mut Budget,
+    ) -> Result<ItemTemplate, WireError> {
+        wire::check_kind(self.kind, names)?;
         let mut input = self.bytes.as_slice();
         read_var_int(&mut input, WireError::of_frame)?;
         read_var_int(&mut input, WireError::of_frame)?;
         let mut cost = ItemTemplate::new(self.kind, self.count);
         for _ in 0..length(&mut input)? {
             let component = wire::read_type(&mut input, names)?;
-            let value = wire::read_value(&mut input, names, component, STACK_LEVEL)?;
+            let value = wire::read_value(&mut input, names, component, STACK_LEVEL, budget)?;
             wire::put_new(&mut cost, PatchEntry::Value(value), component)?;
         }
         if !input.is_empty() {
@@ -100,11 +94,9 @@ impl WireItemCost {
         &self.bytes
     }
 
-    fn scan(input: &mut &[u8]) -> Result<Self, WireError> {
+    fn scan(input: &mut &[u8], budget: &mut Budget) -> Result<Self, WireError> {
         let start = *input;
-        let (kind, count) =
-            mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || scan_cost(input))
-                .unwrap_or(Err(WireError::QuotaExceeded))?;
+        let (kind, count) = scan_cost(input, budget)?;
         let used = start.len().saturating_sub(input.len());
         let bytes = start.get(..used).ok_or(WireError::Malformed)?;
         Ok(Self {
@@ -115,7 +107,7 @@ impl WireItemCost {
     }
 }
 
-fn scan_cost(input: &mut &[u8]) -> Result<(Kind, Count), WireError> {
+fn scan_cost(input: &mut &[u8], budget: &mut Budget) -> Result<(Kind, Count), WireError> {
     let id = read_var_int(input, WireError::of_frame)?;
     let kind = u16::try_from(id)
         .map(Kind)
@@ -132,7 +124,7 @@ fn scan_cost(input: &mut &[u8]) -> Result<(Kind, Count), WireError> {
         }
         listed.push(component);
         SHAPES
-            .check(component, input, STACK_LEVEL + 2)
+            .check(component, input, STACK_LEVEL + 2, budget)
             .map_err(WireError::of_shape)?;
     }
     Ok((kind, count))
@@ -147,6 +139,6 @@ impl Encode for WireItemCost {
 
 impl Decode<'_> for WireItemCost {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        Self::scan(r).map_err(mcrs_minecraft_wire::Error::from)
+        Self::scan(r, &mut Budget::unlimited()).map_err(mcrs_minecraft_wire::Error::from)
     }
 }

@@ -1,11 +1,9 @@
 use std::fmt;
-use std::io::Cursor;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt::{Budget, Error, NbtBudget, WriteError, split_wire, with_nbt_budget};
+use mcrs_minecraft_nbt::{Budget, Error, NetworkTag, ReadError, WriteError};
 use mcrs_minecraft_nbt_serde as nbt_serde;
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, from_network_seed, from_tag, nbt_array,
@@ -183,17 +181,12 @@ pub(crate) fn gzip_of_tree(compound: &AnyCompound) -> Vec<u8> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct OverBudget;
 
-pub(crate) fn within_budget<R>(
-    bytes: u64,
-    tags: u64,
-    read: impl FnOnce() -> R,
-) -> Result<R, OverBudget> {
-    with_nbt_budget(NbtBudget { bytes, tags }, read).map_err(|_| OverBudget)
-}
-
-pub(crate) fn within_default_budget<R>(read: impl FnOnce() -> R) -> Result<R, OverBudget> {
-    let budget = NbtBudget::default();
-    within_budget(budget.bytes, budget.tags, read)
+pub(crate) fn splits_within(bytes: u64, tags: u64, mut input: &[u8]) -> Result<bool, OverBudget> {
+    match NetworkTag::read(&mut input, &mut Budget { bytes, tags }) {
+        Ok(_) => Ok(true),
+        Err(ReadError::Budget) => Err(OverBudget),
+        Err(_) => Ok(false),
+    }
 }
 
 pub(crate) fn walks_within<T: DeserializeOwned>(
@@ -209,14 +202,6 @@ pub(crate) fn walks_within<T: DeserializeOwned>(
             _ => Ok(false),
         },
     }
-}
-
-pub(crate) fn keeps(mut bytes: &[u8]) -> bool {
-    AnyTag::decode(&mut bytes).is_ok()
-}
-
-pub(crate) fn forwards(mut bytes: &[u8]) -> bool {
-    split_wire(&mut bytes).is_ok()
 }
 
 #[derive(Debug, PartialEq)]
@@ -296,8 +281,8 @@ impl<'de> Deserialize<'de> for Seen {
     }
 }
 
-pub(crate) fn read_tag_unbounded(bytes: &[u8]) -> Result<AnyTag, Failure> {
-    AnyTag::deserialize(&mut NbtReadHelper::new(Cursor::new(bytes))).map_err(failure)
+pub(crate) fn read_tag_unbounded(mut bytes: &[u8]) -> Result<AnyTag, mcrs_minecraft_wire::Error> {
+    AnyTag::decode(&mut bytes)
 }
 
 pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {

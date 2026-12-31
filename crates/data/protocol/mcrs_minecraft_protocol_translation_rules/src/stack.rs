@@ -32,7 +32,6 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::Entry;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -348,6 +347,7 @@ pub(crate) fn check_source(
         &mut probe,
         &mut |_, _| {},
         &mut |_| {},
+        &mut Budget::default(),
     )
     .map(drop)
     .map_err(TranslateError::from)
@@ -382,6 +382,7 @@ fn splice_required(
                     component,
                     &mut rest,
                     STACK_COMPONENTS_LEVEL.saturating_add(1),
+                    &mut Budget::unlimited(),
                 )
                 .map_err(TranslateError::from)?;
             e.read_to(rest)?;
@@ -780,8 +781,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         if !needed(read.tag()) {
             return Ok(());
         }
-        let mut compound = without_nbt_budget(|| NbtCompound::decode(&mut &*span))
-            .map_err(|_| self.fail(malformed()))?;
+        let mut compound = NbtCompound::decode(&mut &*span).map_err(|_| self.fail(malformed()))?;
         let Some(dropped) = rewrite(&mut compound) else {
             return Ok(());
         };
@@ -823,7 +823,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                         self.rewrite_leaves(walk, field.shape, input, level, needed, rewrite)?;
                     } else {
                         let rest = core::slice::from_ref(field);
-                        walk.fields(rest, input, level, &mut CheckOnly)?;
+                        walk.fields(rest, input, level, &mut CheckOnly(&mut Budget::unlimited()))?;
                     }
                 }
                 Ok(())
@@ -928,7 +928,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             .checked_sub(nbt.rest.len())
             .and_then(|len| nbt.at.get(..len))
             .ok_or_else(|| self.fail(TranslateError::Internal))?;
-        without_nbt_budget(|| NbtTag::decode(&mut &*span)).map_err(|_| self.fail(malformed()))
+        NbtTag::decode(&mut &*span).map_err(|_| self.fail(malformed()))
     }
 
     pub fn saved_nbt_down(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError> {

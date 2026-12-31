@@ -3,11 +3,17 @@ use std::marker::PhantomData;
 
 use mcrs_minecraft_wire::{Encode, Result, Sink, VarInt};
 
+use mcrs_minecraft_nbt::Budget;
+
 pub trait Packet: fmt::Debug {
     const ID: i32;
     const NAME: &'static str;
     const SIDE: PacketSide;
     const STATE: ConnectionState;
+
+    fn charge_nbt(&self, _budget: &mut Budget) -> Result<()> {
+        Ok(())
+    }
 
     fn encode_with_id(&self, out: &mut impl Sink) -> Result<()>
     where

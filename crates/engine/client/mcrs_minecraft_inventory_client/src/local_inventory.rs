@@ -18,6 +18,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -130,7 +131,7 @@ impl LocalInventory<'_, '_> {
         names: &RegistryNames<'_>,
     ) -> Result<(), WireError> {
         let stack = wire
-            .read(names)?
+            .read(names, &mut Budget::default())?
             .map(|template| ItemStack::normalize(template, names));
         self.replace(slot, stack);
         Ok(())

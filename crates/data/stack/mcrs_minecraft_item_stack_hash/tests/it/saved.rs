@@ -1,4 +1,4 @@
-use std::io::Cursor;
+use mcrs_minecraft_wire::Decode;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -19,7 +19,6 @@ use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_saved::write_saved_optional;
 use mcrs_minecraft_item_stack_saved::write_saved_with_slot;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_profile::Profile;
@@ -79,8 +78,7 @@ fn assert_same(actual: &NbtCompound, expected: &NbtCompound, case: &str) {
 }
 
 fn tag_of(bytes: &[u8]) -> NbtTag {
-    NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(bytes)))
-        .expect("the golden holds one NBT value")
+    NbtTag::decode(&mut &*bytes).expect("the golden holds one NBT value")
 }
 
 fn bytes_of(tag: &NbtTag) -> Vec<u8> {

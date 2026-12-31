@@ -1,3 +1,4 @@
+use mcrs_minecraft_protocol::nbt::Budget;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 use std::sync::LazyLock;
@@ -14,7 +15,6 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
@@ -270,8 +270,13 @@ fn returned(client: &mut Client, protocol: i32, sent: &[u8]) -> Result<Option<Ve
     let mut body = SLOT.to_be_bytes().to_vec();
     match protocol {
         769 => body.extend_from_slice(stack),
-        _ => add_lengths(client_shapes(protocol), stack, &mut body)
-            .map_err(|error| format!("the client stack does not read: {error:?}"))?,
+        _ => add_lengths(
+            client_shapes(protocol),
+            stack,
+            &mut body,
+            &mut Budget::default(),
+        )
+        .map_err(|error| format!("the client stack does not read: {error:?}"))?,
     }
     let got = client
         .receive(creative, body)
@@ -280,7 +285,7 @@ fn returned(client: &mut Client, protocol: i32, sent: &[u8]) -> Result<Option<Ve
         return Err(format!("{} packets go up", got.len()));
     };
     let mut native = Vec::new();
-    strip_lengths(&SHAPES, &body[2..], &mut native)
+    strip_lengths(&SHAPES, &body[2..], &mut native, &mut Budget::default())
         .map_err(|error| format!("the server stack does not read: {error:?}"))?;
     Ok(Some(native))
 }
@@ -380,7 +385,7 @@ fn locked(mut stack: &[u8]) -> (Vec<i32>, Option<NbtTag>) {
     let header: Vec<i32> = (0..5)
         .map_while(|_| VarInt::decode(&mut stack).ok().map(|value| value.0))
         .collect();
-    let lock = without_nbt_budget(|| NbtTag::decode(&mut stack)).ok();
+    let lock = NbtTag::decode(&mut stack).ok();
     (header, lock.map(canonical))
 }
 
@@ -647,7 +652,13 @@ fn created(client: &mut Client, protocol: i32, stack: &[u8]) -> Vec<(i32, Vec<u8
     let mut body = SLOT.to_be_bytes().to_vec();
     match protocol {
         769 => body.extend_from_slice(stack),
-        _ => add_lengths(client_shapes(protocol), stack, &mut body).unwrap(),
+        _ => add_lengths(
+            client_shapes(protocol),
+            stack,
+            &mut body,
+            &mut Budget::default(),
+        )
+        .unwrap(),
     }
     client.receive(creative, body).unwrap()
 }

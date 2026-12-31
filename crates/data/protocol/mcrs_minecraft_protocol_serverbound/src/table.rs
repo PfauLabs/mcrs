@@ -48,10 +48,10 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "seen_advancements" => ServerboundSeenAdvancements,
         "select_trade" => ServerboundSelectTrade,
         "set_carried_item" => ServerboundSetCarriedItem,
-        "set_creative_mode_slot" => ServerboundSetCreativeModeSlot,
+        "set_creative_mode_slot" => ServerboundSetCreativeModeSlot<'a> [charge_nbt],
         "spectator_action" => ServerboundSpectatorAction,
         "use_item_on" => ServerboundUseItemOn,
         "use_item" => ServerboundUseItem,
-        "custom_click_action" => ServerboundCustomClickAction<'a>,
+        "custom_click_action" => ServerboundCustomClickAction<'a> [charge_nbt],
     }
 }

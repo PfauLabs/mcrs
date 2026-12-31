@@ -6,6 +6,7 @@ use mcrs_minecraft_item_shape::{
     CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, Shape, ShapeError, Token, WireCheck,
     WireSink,
 };
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
@@ -453,7 +454,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             for field in added {
                 let at = *input;
                 let entries = self.peek::<VarInt>(at)?.0;
-                walk.nested(field.shape, input, level, &mut CheckOnly)?;
+                walk.nested(
+                    field.shape,
+                    input,
+                    level,
+                    &mut CheckOnly(&mut Budget::unlimited()),
+                )?;
                 self.core.remove(at, input)?;
                 self.core.count(u64::try_from(entries).unwrap_or(0));
             }

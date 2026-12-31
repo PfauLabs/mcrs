@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 use core::cmp::Reverse;
 use core::ptr;
+use mcrs_minecraft_protocol::nbt::Budget;
 
 use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
@@ -516,7 +517,14 @@ impl<'a, 'e> Editor<'a, 'e> {
 
 fn scan_stack(shapes: &ShapeTable<'_>, written: &[u8]) -> Result<(), TranslateError> {
     let mut rest = written;
-    scan_wire(shapes, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
+    scan_wire(
+        shapes,
+        &mut rest,
+        &mut |_, _| {},
+        &mut |_| {},
+        &mut Budget::default(),
+    )
+    .map_err(TranslateError::from)?;
     if !rest.is_empty() {
         return Err(TranslateError::Malformed(Malformed::Stack));
     }

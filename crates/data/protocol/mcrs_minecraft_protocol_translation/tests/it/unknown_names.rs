@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -26,7 +27,6 @@ use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, Subjects, TransformFault, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
@@ -120,7 +120,7 @@ struct Position {
 
 pub(crate) fn nbt_of(hex: &str) -> NbtTag {
     let bytes = unhex(hex);
-    without_nbt_budget(|| NbtTag::decode(&mut &bytes[..])).expect("a sample is network NBT")
+    NbtTag::decode(&mut &bytes[..]).expect("a sample is network NBT")
 }
 
 pub(crate) struct Entries {
@@ -933,7 +933,7 @@ impl<'c> Output<'c> {
         let whole = wire;
         let persistent = DataComponentType::read(key).is_some_and(DataComponentType::is_persistent);
         if key == LOCK {
-            match without_nbt_budget(|| NbtTag::decode(&mut &*whole)) {
+            match NbtTag::decode(&mut &*whole) {
                 Ok(tag) => {
                     let root = table.root_node(ITEM_PREDICATE_ROOT).unwrap();
                     self.saved_value(table, root, key, tag, seen.counted);
@@ -944,13 +944,21 @@ impl<'c> Output<'c> {
             }
             return;
         }
-        if let Err(error) = read_wire(&table, kind, &mut wire, VALUE_LEVEL, &lookup, &mut value) {
+        if let Err(error) = read_wire(
+            &table,
+            kind,
+            &mut wire,
+            VALUE_LEVEL,
+            &lookup,
+            &mut value,
+            &mut Budget::default(),
+        ) {
             let nbt = whole.first() == Some(&10);
             let unsupported = matches!(error, ShapeError::BadShape(_)) && (seen.items || nbt);
             if persistent && !unsupported {
                 self.unreadable(format!("sends a {key} that does not read: {error:?}"));
             }
-            if nbt && let Ok(tag) = without_nbt_budget(|| NbtTag::decode(&mut &*whole)) {
+            if nbt && let Ok(tag) = NbtTag::decode(&mut &*whole) {
                 self.nbt(&tag);
             }
             return;
@@ -998,7 +1006,7 @@ impl<'c> Output<'c> {
     }
 
     fn packet(&mut self, name: &str, mut body: &[u8]) {
-        let read = |input: &mut &[u8]| without_nbt_budget(|| NbtTag::decode(input)).unwrap();
+        let read = |input: &mut &[u8]| NbtTag::decode(input).unwrap();
         match name {
             "set_cursor_item" => self.wire_stack(&mut body),
             "system_chat" => {
@@ -1120,7 +1128,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
 
 fn token_tag(token: Token<'_>) -> Result<NbtTag, ShapeError> {
     let mut bytes = &token.at[..token.at.len() - token.rest.len()];
-    without_nbt_budget(|| NbtTag::decode(&mut bytes)).map_err(|_| ShapeError::Malformed)
+    NbtTag::decode(&mut bytes).map_err(|_| ShapeError::Malformed)
 }
 
 struct Sink<'o, 'c>(&'o mut Output<'c>);
@@ -1488,7 +1496,7 @@ fn configured(protocol: i32, entries: &[(&str, NbtTag)]) -> Vec<(String, NbtTag)
         .find(|(id, _)| names[usize::try_from(*id).unwrap()] == "minecraft:registry_data")
         .unwrap()
         .1;
-    without_nbt_budget(|| ClientboundRegistryData::decode(&mut &body[..]))
+    ClientboundRegistryData::decode(&mut &body[..])
         .unwrap()
         .entries
         .into_iter()

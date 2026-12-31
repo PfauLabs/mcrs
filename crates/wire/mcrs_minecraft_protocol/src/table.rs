@@ -64,7 +64,7 @@ pub trait Row: 'static {
 pub trait Visit {
     type Output;
 
-    fn row<R: Row>(&mut self) -> Self::Output;
+    fn row<R: Row>(&mut self, packet: &R::Packet<'_>) -> Self::Output;
 }
 
 #[macro_export]
@@ -132,7 +132,7 @@ macro_rules! for_each_packet_table {
                 "pong" => ServerboundPong,
                 "resource_pack" => ServerboundResourcePack,
                 "select_known_packs" => ServerboundSelectKnownPacks<'a>,
-                "custom_click_action" => ServerboundCustomClickAction<'a>,
+                "custom_click_action" => ServerboundCustomClickAction<'a> [charge_nbt],
                 "accept_code_of_conduct" => ServerboundAcceptCodeOfConduct,
             }
             game_clientbound: ClientboundGamePacket<'a>, Game, Clientbound in ($crate::game) {
@@ -387,7 +387,7 @@ macro_rules! typed_name {
 
 macro_rules! tables {
     ($($table:ident: $enum:ident $(<$tlt:lifetime>)?, $state:ident, $side:ident in ($($module:tt)*) {
-        $($name:literal $(=> $ty:ident $(<$lt:lifetime>)?)?,)*
+        $($name:literal $(=> $ty:ident $(<$lt:lifetime>)? $([$charge:ident])?)?,)*
     })*) => {
         $(
             pub mod $table {
@@ -418,6 +418,15 @@ macro_rules! tables {
                         const NAME: &'static str = $name;
                         const SIDE: $crate::PacketSide = SIDE;
                         const STATE: $crate::ConnectionState = STATE;
+
+                        $(
+                            fn $charge(
+                                &self,
+                                budget: &mut $crate::nbt::Budget,
+                            ) -> $crate::Result<()> {
+                                self.charge_held_nbt(budget)
+                            }
+                        )?
                     }
 
                     impl_row!(rows, $ty $(, $lt)?);
@@ -457,7 +466,7 @@ macro_rules! tables {
                     use $crate::table::Decoded;
                     Ok(match decode(id, r)? {
                         Decoded::Packet(packet) => Decoded::Packet(match packet {
-                            $($($enum::$ty(_) => visitor.row::<row!(rows, $ty $(, $lt)?)>(),)?)*
+                            $($($enum::$ty(packet) => visitor.row::<row!(rows, $ty $(, $lt)?)>(&packet),)?)*
                         }),
                         Decoded::NotImplemented(name) => Decoded::NotImplemented(name),
                         Decoded::Unknown(id) => Decoded::Unknown(id),
@@ -501,7 +510,7 @@ macro_rules! __impl_table_row {
 #[macro_export]
 macro_rules! extend_packet_table {
     ($($table:ident: $enum:ident<'a> extends $($base:ident)::+ $(<$base_lt:lifetime>)? in ($($module:tt)*) {
-        $($name:literal => $ty:ident $(<$lt:lifetime>)?,)*
+        $($name:literal => $ty:ident $(<$lt:lifetime>)? $([$charge:ident])?,)*
     } $(; absent { $($gone:literal),* $(,)? })?)*) => {
         $(
             pub mod $table {
@@ -569,6 +578,15 @@ macro_rules! extend_packet_table {
                         const NAME: &'static str = $name;
                         const SIDE: $crate::PacketSide = SIDE;
                         const STATE: $crate::ConnectionState = STATE;
+
+                        $(
+                            fn $charge(
+                                &self,
+                                budget: &mut $crate::nbt::Budget,
+                            ) -> $crate::Result<()> {
+                                self.charge_held_nbt(budget)
+                            }
+                        )?
                     }
 
                     $crate::__impl_table_row!(rows, $ty $(, $lt)?);
@@ -611,8 +629,8 @@ macro_rules! extend_packet_table {
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
                             return <rows::$ty as $crate::Decode>::decode(r)
-                                .map(|_| $crate::table::Decoded::Packet(
-                                    visitor.row::<$crate::__table_row!(rows, $ty $(, $lt)?)>(),
+                                .map(|packet| $crate::table::Decoded::Packet(
+                                    visitor.row::<$crate::__table_row!(rows, $ty $(, $lt)?)>(&packet),
                                 ))
                                 .map_err($crate::BodyError::of::<rows::$ty>);
                         }

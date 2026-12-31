@@ -1,16 +1,14 @@
-use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::big_endian::BigEndian;
 use crate::budget::Budget;
 use crate::check::{Found, pass};
 use crate::error::{MAX_DEPTH, MalformedString, ReadError};
 use crate::kind::{END_ID, Kind};
-use crate::nbt_tag::{NbtCompound, NbtTag, fold_duplicate_keys};
-use crate::payload::{list_head, take_array, take_string};
+use crate::nbt_tag::{NbtTag, tree};
+use crate::payload::{root_kind, take_string};
 use crate::string::StrRef;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NetworkTag<'a> {
     bytes: &'a [u8],
     tag: EncodedTag<'a>,
@@ -109,16 +107,6 @@ impl mcrs_minecraft_wire::Encode for NetworkTag<'_> {
 }
 
 #[inline]
-pub(crate) fn root_kind(input: &mut &[u8]) -> Result<Kind, ReadError> {
-    let [id] = take_array(input).ok_or(ReadError::UnexpectedEnd)?;
-    match Kind::from_id(id) {
-        Some(kind) => Ok(kind),
-        None if id == END_ID => Err(ReadError::EndRoot),
-        None => Err(ReadError::UnknownKind(id)),
-    }
-}
-
-#[inline]
 pub(crate) fn file_name<'a>(input: &mut &'a [u8]) -> Result<StrRef<'a>, ReadError> {
     match root_kind(input)? {
         Kind::Compound => StrRef::read(input),
@@ -132,7 +120,7 @@ pub enum StringPlace {
     Value,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EncodedTag<'a> {
     kind: Kind,
     payload: &'a [u8],
@@ -248,6 +236,7 @@ impl<'a> EncodedTag<'a> {
         debug_assert!(checked.is_ok());
     }
 
+    #[inline]
     pub fn to_tag(self) -> Result<NbtTag, MalformedString> {
         tree(&mut { self.payload }, self.kind)
     }
@@ -270,91 +259,4 @@ fn strings<'a>(mut visit: impl FnMut(StringPlace, StrRef<'a>)) -> impl FnMut(Fou
         Found::Value(bytes) => visit(StringPlace::Value, StrRef::new(bytes)),
         Found::Level(_) | Found::Floats { .. } => {}
     }
-}
-
-#[inline]
-fn number<const N: usize>(input: &mut &[u8]) -> [u8; N] {
-    take_array(input).unwrap_or([0; N])
-}
-
-#[inline]
-fn count(input: &mut &[u8]) -> usize {
-    usize::try_from(i32::from_be_bytes(number(input))).unwrap_or_default()
-}
-
-fn text(input: &mut &[u8]) -> Result<String, MalformedString> {
-    let bytes = take_string(input).unwrap_or_default();
-    Ok(StrRef::new(bytes).to_str()?.into_owned())
-}
-
-fn tree(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
-    match kind {
-        Kind::List => list(input).map(NbtTag::List),
-        Kind::Compound => compound(input).map(NbtTag::Compound),
-        leaf_kind => leaf(input, leaf_kind),
-    }
-}
-
-#[inline(never)]
-fn leaf(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
-    Ok(match kind {
-        Kind::Byte => NbtTag::Byte(i8::from_be_bytes(number(input))),
-        Kind::Short => NbtTag::Short(i16::from_be_bytes(number(input))),
-        Kind::Int => NbtTag::Int(i32::from_be_bytes(number(input))),
-        Kind::Long => NbtTag::Long(i64::from_be_bytes(number(input))),
-        Kind::Float => NbtTag::float(f32::from_be_bytes(number(input))),
-        Kind::Double => NbtTag::double(f64::from_be_bytes(number(input))),
-        Kind::ByteArray => NbtTag::ByteArray(elements(input, 1).into()),
-        Kind::String => NbtTag::String(text(input)?),
-        Kind::IntArray => {
-            NbtTag::IntArray(BigEndian::<4>::new(elements(input, 4)).iter().collect())
-        }
-        Kind::LongArray => {
-            NbtTag::LongArray(BigEndian::<8>::new(elements(input, 8)).iter().collect())
-        }
-        Kind::List | Kind::Compound => return tree(input, kind),
-    })
-}
-
-#[inline]
-fn elements<'a>(input: &mut &'a [u8], size: usize) -> &'a [u8] {
-    let length = count(input).saturating_mul(size).min(input.len());
-    input.split_off(..length).unwrap_or_default()
-}
-
-fn list(input: &mut &[u8]) -> Result<Vec<NbtTag>, MalformedString> {
-    let (element, length) = list_head(input).unwrap_or_default();
-    let Some(kind) = Kind::from_id(element) else {
-        return Ok(Vec::new());
-    };
-    let length = usize::try_from(length).unwrap_or_default().min(input.len());
-    let mut elements = Vec::with_capacity(length);
-    for _ in 0..length {
-        elements.push(match tree(input, kind)? {
-            NbtTag::Compound(compound) => unwrapped(compound),
-            value => value,
-        });
-    }
-    Ok(elements)
-}
-
-fn unwrapped(mut compound: NbtCompound) -> NbtTag {
-    if let [(key, _)] = compound.child_tags.as_slice()
-        && key.is_empty()
-        && let Some((_, value)) = compound.child_tags.pop()
-    {
-        return value;
-    }
-    NbtTag::Compound(compound)
-}
-
-fn compound(input: &mut &[u8]) -> Result<NbtCompound, MalformedString> {
-    let mut entries = Vec::new();
-    while let Some(kind) = take_array(input).and_then(|[id]| Kind::from_id(id)) {
-        let key = text(input)?;
-        entries.push((key, tree(input, kind)?));
-    }
-    let mut compound = NbtCompound::new();
-    compound.child_tags = fold_duplicate_keys(entries);
-    Ok(compound)
 }

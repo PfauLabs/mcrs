@@ -2,6 +2,7 @@ use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_rules::ComponentAt;
 use mcrs_minecraft_protocol_translation_rules::ComponentRule;
 use mcrs_minecraft_protocol_translation_rules::HopSink;
@@ -137,7 +138,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                     core::slice::from_ref(split_lines),
                     input,
                     level,
-                    &mut CheckOnly,
+                    &mut CheckOnly(&mut Budget::unlimited()),
                 )?;
                 if at.first() == Some(&0) {
                     self.core.count(1);

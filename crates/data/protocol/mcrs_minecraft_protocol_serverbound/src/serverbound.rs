@@ -156,6 +156,18 @@ pub struct ServerboundResourcePack(pub ResourcePack);
 #[derive(Clone, Debug, PartialEq, Encode, Decode, From)]
 pub struct ServerboundCustomClickAction<'a>(pub CustomClickAction<'a>);
 
+impl ServerboundCustomClickAction<'_> {
+    pub(crate) fn charge_held_nbt(
+        &self,
+        budget: &mut mcrs_minecraft_protocol::nbt::Budget,
+    ) -> mcrs_minecraft_protocol::Result<()> {
+        if let Some(payload) = self.0.payload {
+            payload.tag().charge(budget)?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ServerboundAcceptTeleportation {
     pub teleport_id: VarInt,
@@ -370,9 +382,18 @@ pub struct ServerboundSetCarriedItem {
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
-pub struct ServerboundSetCreativeModeSlot {
+pub struct ServerboundSetCreativeModeSlot<'a> {
     pub slot: i16,
-    pub item: WireStackWithLength,
+    pub item: WireStackWithLength<'a>,
+}
+
+impl ServerboundSetCreativeModeSlot<'_> {
+    pub(crate) fn charge_held_nbt(
+        &self,
+        budget: &mut mcrs_minecraft_protocol::nbt::Budget,
+    ) -> mcrs_minecraft_protocol::Result<()> {
+        Ok(self.item.charge(budget)?)
+    }
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

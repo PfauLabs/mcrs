@@ -9,6 +9,7 @@ use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
@@ -123,7 +124,12 @@ impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
                 walk.nested(*item, input, inner, &mut self.sink())?;
                 kept = kept.saturating_add(1);
             } else {
-                walk.nested(*item, input, inner, &mut CheckOnly)?;
+                walk.nested(
+                    *item,
+                    input,
+                    inner,
+                    &mut CheckOnly(&mut Budget::unlimited()),
+                )?;
                 self.core.remove(start, input)?;
                 self.core.count(1);
             }
@@ -157,7 +163,7 @@ impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
             };
             return self.core.convert_nbt(rows, walk, root, input, level);
         }
-        walk.nested(root, input, level, &mut CheckOnly)?;
+        walk.nested(root, input, level, &mut CheckOnly(&mut Budget::unlimited()))?;
         Ok(Fate::Removed)
     }
 }

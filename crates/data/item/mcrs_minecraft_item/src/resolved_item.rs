@@ -3,6 +3,7 @@ use mcrs_minecraft_item_shape::{IdNames, NameIds, NameTable};
 use mcrs_minecraft_item_stack::{ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, write_saved};
 use mcrs_minecraft_item_stack_wire::WireTemplate;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::{Namer, Resolve, ResolveError, Resolver, WireNames};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
@@ -47,7 +48,7 @@ impl FromWire for ResolvedItem {
     type Wire = WireTemplate;
 
     fn from_wire<C: WireNames>(wire: WireTemplate, ctx: &C) -> Result<Self, ResolveError> {
-        wire.read(&RegistryNames(ctx))
+        wire.read(&RegistryNames(ctx), &mut Budget::default())
             .map(Self)
             .map_err(|error| ResolveError::new(error.to_string()))
     }

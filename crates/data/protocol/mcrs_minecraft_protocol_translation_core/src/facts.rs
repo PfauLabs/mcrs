@@ -10,7 +10,6 @@ use mcrs_minecraft_core::{Baked, Look, RelativeFlags};
 use mcrs_minecraft_protocol::bytes::{Buf, BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 
@@ -153,7 +152,7 @@ impl Fingerprint {
 }
 
 pub fn decode_registry_data(body: &[u8]) -> Result<ClientboundRegistryData<'_>, TranslateError> {
-    Ok(without_nbt_budget(|| decode_whole(body))?)
+    Ok(decode_whole(body)?)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

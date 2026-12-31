@@ -1,19 +1,20 @@
-use crate::nbt_read_helper::{NbtReadHelper, READ_STEP, cautious_capacity, get_nbt_string};
-use mcrs_minecraft_wire::{Decode, Encode, Sink};
-use serde::{Deserialize, Serialize};
-use std::hash::{Hash, Hasher};
-use std::io::{Cursor, Read, Seek};
-use std::mem;
-use std::vec::IntoIter;
-
-use crate::budget;
+use crate::big_endian::BigEndian;
+use crate::check::pass;
+use crate::error::MalformedString;
+use crate::payload::{list_head, root_kind, take_array, take_string};
 use crate::put::{
     Output, SinkOutput, check_length, check_level, positive_zero_f32, positive_zero_f64, put_array,
     put_string,
 };
+use mcrs_minecraft_wire::{Decode, Encode, Sink};
+use serde::{Deserialize, Serialize};
+use std::hash::{Hash, Hasher};
+use std::mem;
+use std::vec::IntoIter;
+
 use crate::{
-    BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    LIST_ID, LONG_ARRAY_ID, LONG_ID, Number, SHORT_ID, STRING_ID, WriteError,
+    BYTE_ARRAY_ID, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
+    Kind, LIST_ID, LONG_ARRAY_ID, LONG_ID, Number, SHORT_ID, STRING_ID, StrRef, WriteError,
 };
 
 pub const NBT_ARRAY_TAG: &str = "__nbt_array";
@@ -187,156 +188,6 @@ impl NbtTag {
         unsafe { *(self as *const Self as *const u8) }
     }
 
-    pub fn deserialize<R: Read + Seek>(reader: &mut NbtReadHelper<R>) -> Result<NbtTag, Error> {
-        let tag_id = reader.read_root_kind()?;
-        Self::deserialize_data(reader, tag_id)
-    }
-
-    pub fn skip_data<R: Read + Seek>(
-        reader: &mut NbtReadHelper<R>,
-        tag_id: u8,
-    ) -> Result<(), Error> {
-        Self::walk_data(reader, tag_id, &mut skip_run)
-    }
-
-    pub(crate) fn walk_data<R: Read + Seek, F>(
-        reader: &mut NbtReadHelper<R>,
-        tag_id: u8,
-        run: &mut F,
-    ) -> Result<(), Error>
-    where
-        F: FnMut(&mut NbtReadHelper<R>, Step) -> Result<(), Error>,
-    {
-        if let Some(size) = fixed_size(tag_id) {
-            return run(reader, Step::Run(FixedRun { size, count: 1 }));
-        }
-        match tag_id {
-            END_ID => Ok(()),
-            BYTE_ARRAY_ID => {
-                let len = reader.read_array_length(BYTE_ID)?;
-                reader.skip_bytes(len as i64)
-            }
-            STRING_ID => {
-                let len = reader.read_string_length()?;
-                run(reader, Step::String(len))
-            }
-            LIST_ID => {
-                let ListHeader {
-                    element: tag_type_id,
-                    len,
-                } = read_list_header(reader)?;
-                reader.push_depth()?;
-                if let Some(size) = fixed_size(tag_type_id) {
-                    run(reader, Step::Run(FixedRun { size, count: len }))?;
-                } else {
-                    for _ in 0..len {
-                        Self::walk_data(reader, tag_type_id, run)?;
-                    }
-                }
-                reader.pop_depth();
-                Ok(())
-            }
-            COMPOUND_ID => {
-                reader.push_depth()?;
-                NbtCompound::walk_content(reader, run)?;
-                reader.pop_depth();
-                Ok(())
-            }
-            INT_ARRAY_ID => {
-                let len = reader.read_array_length(INT_ID)?;
-                run(
-                    reader,
-                    Step::Run(FixedRun {
-                        size: 4,
-                        count: len,
-                    }),
-                )
-            }
-            LONG_ARRAY_ID => {
-                let len = reader.read_array_length(LONG_ID)?;
-                run(
-                    reader,
-                    Step::Run(FixedRun {
-                        size: 8,
-                        count: len,
-                    }),
-                )
-            }
-            _ => Err(Error::UnknownTagId(tag_id)),
-        }
-    }
-
-    pub fn deserialize_data<R: Read + Seek>(
-        reader: &mut NbtReadHelper<R>,
-        tag_id: u8,
-    ) -> Result<NbtTag, Error> {
-        match tag_id {
-            LIST_ID => Self::deserialize_list(reader).map(NbtTag::List),
-            COMPOUND_ID => Self::deserialize_compound(reader).map(NbtTag::Compound),
-            _ => Self::deserialize_flat_data(reader, tag_id),
-        }
-    }
-
-    #[inline(never)]
-    fn deserialize_flat_data<R: Read + Seek>(
-        reader: &mut NbtReadHelper<R>,
-        tag_id: u8,
-    ) -> Result<NbtTag, Error> {
-        match tag_id {
-            END_ID => Ok(NbtTag::End),
-            BYTE_ID => {
-                let byte = reader.get_i8()?;
-                Ok(NbtTag::Byte(byte))
-            }
-            SHORT_ID => {
-                let short = reader.get_i16()?;
-                Ok(NbtTag::Short(short))
-            }
-            INT_ID => {
-                let int = reader.get_i32()?;
-                Ok(NbtTag::Int(int))
-            }
-            LONG_ID => {
-                let long = reader.get_i64()?;
-                Ok(NbtTag::Long(long))
-            }
-            FLOAT_ID => {
-                let float = reader.get_f32()?;
-                Ok(NbtTag::float(float))
-            }
-            DOUBLE_ID => {
-                let double = reader.get_f64()?;
-                Ok(NbtTag::double(double))
-            }
-            BYTE_ARRAY_ID => {
-                let len = reader.read_array_length(BYTE_ID)?;
-                let byte_array = reader.read_boxed_slice(len)?;
-                Ok(NbtTag::ByteArray(byte_array))
-            }
-            STRING_ID => Ok(NbtTag::String(get_nbt_string(reader)?)),
-            LIST_ID | COMPOUND_ID => Self::deserialize_data(reader, tag_id),
-            INT_ARRAY_ID => {
-                let len = reader.read_array_length(INT_ID)?;
-                let mut int_array = Vec::with_capacity(cautious_capacity::<i32>(len, READ_STEP));
-                for _ in 0..len {
-                    let int = reader.get_i32()?;
-                    int_array.push(int);
-                }
-                Ok(NbtTag::IntArray(int_array))
-            }
-            LONG_ARRAY_ID => {
-                let len = reader.read_array_length(LONG_ID)?;
-                let mut long_array = Vec::with_capacity(cautious_capacity::<i64>(len, READ_STEP));
-                for _ in 0..len {
-                    let long = reader.get_i64()?;
-                    long_array.push(long);
-                }
-                Ok(NbtTag::LongArray(long_array))
-            }
-            _ => Err(Error::UnknownTagId(tag_id)),
-        }
-    }
-
     #[must_use]
     pub fn as_number(&self) -> Option<Number> {
         Some(match *self {
@@ -456,121 +307,6 @@ impl NbtTag {
                 levels
             }
         }))
-    }
-
-    fn deserialize_list<R: Read + Seek>(
-        reader: &mut NbtReadHelper<R>,
-    ) -> Result<Vec<NbtTag>, Error> {
-        let ListHeader {
-            element: tag_type_id,
-            len,
-        } = read_list_header(reader)?;
-        reader.push_depth()?;
-        let mut list = Vec::with_capacity(cautious_capacity::<NbtTag>(len, READ_STEP));
-        for _ in 0..len {
-            NbtTag::deserialize_data(reader, tag_type_id)
-                .map(|tag| list.push(Self::unwrap_element(tag)))?;
-        }
-        reader.pop_depth();
-        Ok(list)
-    }
-
-    #[inline(never)]
-    fn unwrap_element(tag: NbtTag) -> NbtTag {
-        match tag {
-            NbtTag::Compound(mut compound) if compound.is_wrapper() => {
-                match compound.child_tags.pop() {
-                    Some((_, tag)) => tag,
-                    None => NbtTag::Compound(compound),
-                }
-            }
-            tag => tag,
-        }
-    }
-
-    fn deserialize_compound<R: Read + Seek>(
-        reader: &mut NbtReadHelper<R>,
-    ) -> Result<NbtCompound, Error> {
-        reader.push_depth()?;
-        let compound = NbtCompound::deserialize_content(reader)?;
-        reader.pop_depth();
-        Ok(compound)
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct FixedRun {
-    pub(crate) size: i64,
-    pub(crate) count: usize,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum Step {
-    Run(FixedRun),
-    Key(usize),
-    String(usize),
-}
-
-pub(crate) fn skip_run<R: Read + Seek>(
-    reader: &mut NbtReadHelper<R>,
-    step: Step,
-) -> Result<(), Error> {
-    match step {
-        Step::Run(run) => reader.skip_bytes(run.count as i64 * run.size),
-        Step::Key(len) | Step::String(len) => reader.skip_bytes(len as i64),
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ListHeader {
-    pub element: u8,
-    pub len: usize,
-}
-
-pub fn read_list_header<R: Read + Seek>(
-    reader: &mut NbtReadHelper<R>,
-) -> Result<ListHeader, Error> {
-    let element_type = reader.get_u8()?;
-    let len = reader.read_list_length()?;
-    let count = len as u64;
-    let element = 4 + budget::value_charge(element_type);
-    budget::charge(element.saturating_mul(count).saturating_add(5), count)?;
-    if element_type == END_ID && len > 0 {
-        return Err(Error::SerdeError("a list cannot hold TAG_End".to_string()));
-    }
-    Ok(ListHeader {
-        element: element_type,
-        len,
-    })
-}
-
-pub fn wrapper_payload<R: Read + Seek>(input: &mut NbtReadHelper<R>) -> Result<Option<u8>, Error> {
-    let start = input.position()?;
-    let spent_at_start = budget::spent();
-    let tag = input.read_entry_kind()?;
-    if tag != END_ID && input.read_string_length()? == 0 {
-        let payload = input.position()?;
-        let spent_at_payload = budget::spent();
-        NbtTag::skip_data(input, tag)?;
-        if input.read_entry_kind()? == END_ID {
-            input.seek_to(payload)?;
-            budget::rewind(spent_at_payload);
-            return Ok(Some(tag));
-        }
-    }
-    input.seek_to(start)?;
-    budget::rewind(spent_at_start);
-    Ok(None)
-}
-
-#[must_use]
-fn fixed_size(tag_id: u8) -> Option<i64> {
-    match tag_id {
-        BYTE_ID => Some(1),
-        SHORT_ID => Some(2),
-        INT_ID | FLOAT_ID => Some(4),
-        LONG_ID | DOUBLE_ID => Some(8),
-        _ => None,
     }
 }
 
@@ -773,63 +509,6 @@ impl NbtCompound {
 
     pub(crate) fn is_wrapper(&self) -> bool {
         !self.child_tags.is_empty() && self.child_tags.iter().all(|(key, _)| key.is_empty())
-    }
-
-    fn walk_content<R: Read + Seek, F>(
-        reader: &mut NbtReadHelper<R>,
-        run: &mut F,
-    ) -> Result<(), Error>
-    where
-        F: FnMut(&mut NbtReadHelper<R>, Step) -> Result<(), Error>,
-    {
-        loop {
-            let tag_id = reader.read_entry_kind()?;
-            if tag_id == END_ID {
-                break;
-            }
-
-            let len = reader.read_string_length()?;
-            run(reader, Step::Key(len))?;
-
-            NbtTag::walk_data(reader, tag_id, run)?;
-        }
-
-        Ok(())
-    }
-
-    pub(crate) fn deserialize_root(
-        reader: &mut NbtReadHelper<&mut Cursor<&[u8]>>,
-    ) -> Result<NbtCompound, Error> {
-        let tag_type_id = reader.read_root_kind()?;
-
-        if tag_type_id != COMPOUND_ID {
-            return Err(Error::NoRootCompound(tag_type_id));
-        }
-
-        reader.push_depth()?;
-        let compound = Self::deserialize_content(reader)?;
-        reader.pop_depth();
-        Ok(compound)
-    }
-
-    pub fn deserialize_content<R: Read + Seek>(
-        reader: &mut NbtReadHelper<R>,
-    ) -> Result<NbtCompound, Error> {
-        let mut child_tags = Vec::new();
-
-        loop {
-            let tag_id = reader.read_entry_kind()?;
-            if tag_id == END_ID {
-                break;
-            }
-
-            let name = get_nbt_string(reader)?;
-            NbtTag::deserialize_data(reader, tag_id).map(|tag| child_tags.push((name, tag)))?;
-        }
-
-        Ok(NbtCompound {
-            child_tags: fold_duplicate_keys(child_tags),
-        })
     }
 
     #[must_use]
@@ -1039,13 +718,6 @@ impl<'de> Deserialize<'de> for NbtCompound {
     }
 }
 
-fn rest_after(r: &[u8], position: u64) -> mcrs_minecraft_wire::Result<&[u8]> {
-    usize::try_from(position)
-        .ok()
-        .and_then(|position| r.get(position..))
-        .ok_or_else(|| mcrs_minecraft_wire::ErrorKind::UnexpectedEnd.into())
-}
-
 impl Encode for NbtCompound {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         out.put(&[COMPOUND_ID]);
@@ -1054,29 +726,9 @@ impl Encode for NbtCompound {
     }
 }
 
-impl Decode<'_> for NbtCompound {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        let mut cursor = Cursor::new(*r);
-        let compound = NbtCompound::deserialize_root(&mut NbtReadHelper::new(&mut cursor))
-            .map_err(mcrs_minecraft_wire::Error::from)?;
-        *r = rest_after(r, cursor.position())?;
-        Ok(compound)
-    }
-}
-
 impl Encode for NbtTag {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         Ok(tree_tag(&mut SinkOutput(out), self)?)
-    }
-}
-
-impl Decode<'_> for NbtTag {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        let mut cursor = Cursor::new(*r);
-        let tag = NbtTag::deserialize(&mut NbtReadHelper::new(&mut cursor))
-            .map_err(mcrs_minecraft_wire::Error::from)?;
-        *r = rest_after(r, cursor.position())?;
-        Ok(tag)
     }
 }
 
@@ -1245,4 +897,118 @@ fn tree_compound(
     }
     out.put_bytes(&[END_ID]);
     Ok(levels + 1)
+}
+
+impl Decode<'_> for NbtCompound {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        let mut rest = *r;
+        let NbtTag::Compound(compound) = NbtTag::decode(&mut rest)? else {
+            return Err(crate::Error::NoRootCompound(r.first().copied().unwrap_or(END_ID)).into());
+        };
+        *r = rest;
+        Ok(compound)
+    }
+}
+
+impl Decode<'_> for NbtTag {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        if let Some((&END_ID, rest)) = r.split_first() {
+            *r = rest;
+            return Ok(Self::End);
+        }
+        let mut payload = *r;
+        let kind = root_kind(&mut payload)?;
+        let budget = &mut Budget::unlimited();
+        let rest = pass::<false>(payload, kind, 0, budget, &mut Vec::new(), |_| {})?;
+        let tag = tree(&mut payload, kind)?;
+        *r = rest;
+        Ok(tag)
+    }
+}
+
+#[inline]
+fn number<const N: usize>(input: &mut &[u8]) -> [u8; N] {
+    take_array(input).unwrap_or([0; N])
+}
+
+#[inline]
+fn count(input: &mut &[u8]) -> usize {
+    usize::try_from(i32::from_be_bytes(number(input))).unwrap_or_default()
+}
+
+fn text(input: &mut &[u8]) -> Result<String, MalformedString> {
+    let bytes = take_string(input).unwrap_or_default();
+    Ok(StrRef::new(bytes).to_str()?.into_owned())
+}
+
+pub(crate) fn tree(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
+    match kind {
+        Kind::List => list(input).map(NbtTag::List),
+        Kind::Compound => compound(input).map(NbtTag::Compound),
+        leaf_kind => leaf(input, leaf_kind),
+    }
+}
+
+#[inline(never)]
+fn leaf(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
+    Ok(match kind {
+        Kind::Byte => NbtTag::Byte(i8::from_be_bytes(number(input))),
+        Kind::Short => NbtTag::Short(i16::from_be_bytes(number(input))),
+        Kind::Int => NbtTag::Int(i32::from_be_bytes(number(input))),
+        Kind::Long => NbtTag::Long(i64::from_be_bytes(number(input))),
+        Kind::Float => NbtTag::float(f32::from_be_bytes(number(input))),
+        Kind::Double => NbtTag::double(f64::from_be_bytes(number(input))),
+        Kind::ByteArray => NbtTag::ByteArray(elements(input, 1).into()),
+        Kind::String => NbtTag::String(text(input)?),
+        Kind::IntArray => {
+            NbtTag::IntArray(BigEndian::<4>::new(elements(input, 4)).iter().collect())
+        }
+        Kind::LongArray => {
+            NbtTag::LongArray(BigEndian::<8>::new(elements(input, 8)).iter().collect())
+        }
+        Kind::List | Kind::Compound => return tree(input, kind),
+    })
+}
+
+#[inline]
+fn elements<'a>(input: &mut &'a [u8], size: usize) -> &'a [u8] {
+    let length = count(input).saturating_mul(size).min(input.len());
+    input.split_off(..length).unwrap_or_default()
+}
+
+fn list(input: &mut &[u8]) -> Result<Vec<NbtTag>, MalformedString> {
+    let (element, length) = list_head(input).unwrap_or_default();
+    let Some(kind) = Kind::from_id(element) else {
+        return Ok(Vec::new());
+    };
+    let length = usize::try_from(length).unwrap_or_default().min(input.len());
+    let mut elements = Vec::with_capacity(length);
+    for _ in 0..length {
+        elements.push(match tree(input, kind)? {
+            NbtTag::Compound(compound) => unwrapped(compound),
+            value => value,
+        });
+    }
+    Ok(elements)
+}
+
+fn unwrapped(mut compound: NbtCompound) -> NbtTag {
+    if let [(key, _)] = compound.child_tags.as_slice()
+        && key.is_empty()
+        && let Some((_, value)) = compound.child_tags.pop()
+    {
+        return value;
+    }
+    NbtTag::Compound(compound)
+}
+
+fn compound(input: &mut &[u8]) -> Result<NbtCompound, MalformedString> {
+    let mut entries = Vec::new();
+    while let Some(kind) = take_array(input).and_then(|[id]| Kind::from_id(id)) {
+        let key = text(input)?;
+        entries.push((key, tree(input, kind)?));
+    }
+    let mut compound = NbtCompound::new();
+    compound.child_tags = fold_duplicate_keys(entries);
+    Ok(compound)
 }

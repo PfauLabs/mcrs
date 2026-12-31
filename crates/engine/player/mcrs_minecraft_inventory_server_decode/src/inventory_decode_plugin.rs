@@ -21,9 +21,8 @@ use mcrs_minecraft_inventory_server::ClaimedSlot;
 use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_player_holders::PickBlockRequest;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
@@ -124,7 +123,7 @@ fn set_carried_item(
 }
 
 fn set_creative_mode_slot(
-    received: On<Received<ServerboundSetCreativeModeSlot>>,
+    received: On<Received<ServerboundSetCreativeModeSlot<'static>>>,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
     health: Query<&Health>,
@@ -138,16 +137,8 @@ fn set_creative_mode_slot(
     let Some(packet) = received.packet() else {
         return;
     };
-    let unlimited = NbtBudget {
-        bytes: u64::MAX,
-        tags: u64::MAX,
-    };
-    let read = mcrs_minecraft_nbt::with_nbt_budget(unlimited, || {
-        let names = RegistryNames::new(&registries, &table);
-        let stack = packet.item.read(&names)?;
-        Ok::<_, WireError>(stack.map(|stack| ItemStack::normalize(stack, &names)))
-    });
-    let Ok(Ok(stack)) = read else {
+    let names = RegistryNames::new(&registries, &table);
+    let Ok(stack) = packet.item.read(&names, &mut Budget::unlimited()) else {
         if let Ok(&Owner(session)) = owners.get(received.entity) {
             packets.write(disconnect(
                 session,
@@ -160,7 +151,7 @@ fn set_creative_mode_slot(
     commands.queue(ApplyInventoryInput(InventoryInput::CreativeSet {
         player: received.entity,
         slot: packet.slot,
-        stack,
+        stack: stack.map(|stack| ItemStack::normalize(stack, &names)),
     }));
 }
 

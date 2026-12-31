@@ -5,7 +5,6 @@ use crate::driver::down;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
@@ -157,7 +156,7 @@ fn registry_down(registry: &'static str, source: &str) -> (NbtTag, u64) {
         clientbound_v775::configuration_clientbound::REGISTRY_DATA
     );
     let mut input = body.as_slice();
-    let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input)).unwrap();
+    let packet = ClientboundRegistryData::decode(&mut input).unwrap();
     let got = packet.entries[0].data.clone().unwrap().into_owned();
     (got, state.counters.degraded)
 }

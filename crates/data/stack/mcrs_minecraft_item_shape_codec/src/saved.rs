@@ -4,7 +4,6 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::without_nbt_budget;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
@@ -919,5 +918,5 @@ impl Serialize for EmptyMap {
 }
 
 fn nbt(mut bytes: &[u8]) -> Result<NbtTag, &'static str> {
-    without_nbt_budget(|| NbtTag::decode(&mut bytes)).map_err(|_| NO_SAVED_FORM)
+    NbtTag::decode(&mut bytes).map_err(|_| NO_SAVED_FORM)
 }

@@ -74,13 +74,14 @@ impl PredictedStack {
 
     pub fn with_length(
         stack: Option<Self>,
-    ) -> mcrs_minecraft_protocol::Result<WireStackWithLength> {
+        bytes: &mut Vec<u8>,
+    ) -> mcrs_minecraft_protocol::Result<WireStackWithLength<'_>> {
         let Some(stack) = stack.filter(|stack| stack.count > 0 && stack.item != Item::Air) else {
             return Ok(WireStackWithLength::EMPTY);
         };
-        let mut bytes = Vec::new();
-        VarInt(stack.count).encode(&mut bytes)?;
-        VarInt(i32::from(stack.item.id().number())).encode(&mut bytes)?;
+        bytes.clear();
+        VarInt(stack.count).encode(bytes)?;
+        VarInt(i32::from(stack.item.id().number())).encode(bytes)?;
         bytes.extend_from_slice(&[0, 0]);
         WireStackWithLength::decode(&mut bytes.as_slice())
     }

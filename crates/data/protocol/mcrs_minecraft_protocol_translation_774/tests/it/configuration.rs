@@ -4,7 +4,6 @@ use std::borrow::Cow;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_translation_core::Phase;
@@ -51,7 +50,7 @@ struct Decoded {
 
 fn decoded(body: &[u8]) -> Decoded {
     let mut input = body;
-    let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input)).unwrap();
+    let packet = ClientboundRegistryData::decode(&mut input).unwrap();
     assert!(input.is_empty());
     Decoded {
         registry: packet.registry.to_string(),

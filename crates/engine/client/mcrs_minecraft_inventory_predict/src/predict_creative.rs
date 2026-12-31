@@ -1,3 +1,4 @@
+use crate::outbox::with_length;
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -46,11 +47,9 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 
 use crate::click_request_id::ClickPurpose;
 use crate::click_request_id::ClickSource;
@@ -72,7 +71,6 @@ pub(crate) struct CreativeScratch {
     writes: Vec<SlotWrite>,
     drops: Vec<ItemStack>,
     moved: Vec<ItemStack>,
-    drop_items: Vec<WireStackWithLength>,
     dropped: Vec<Entity>,
 }
 
@@ -230,7 +228,6 @@ fn plan_creative(
     scratch.writes.clear();
     scratch.drops.clear();
     scratch.moved.clear();
-    scratch.drop_items.clear();
     let Ok((player_holders, selected, abilities, drops, player_menus)) = players.get(viewer) else {
         return CreativePlan::Refused;
     };
@@ -356,20 +353,19 @@ fn encodes(scratch: &mut CreativeScratch, cursor_slot: SlotRef, names: &Registry
         writes,
         drops,
         moved,
-        drop_items,
         ..
     } = scratch;
+    let mut bytes = Vec::new();
     for drop in drops.iter() {
-        let Some(item) = with_length(Some(drop), names) else {
+        if with_length(Some(drop), names, &mut bytes).is_none() {
             return false;
-        };
-        drop_items.push(item);
+        }
     }
-    if !(moved.iter()).all(|stack| with_length(Some(stack), names).is_some()) {
+    if !(moved.iter()).all(|stack| with_length(Some(stack), names, &mut bytes).is_some()) {
         return false;
     }
     let mut entry_writes = writes.iter().filter(|write| write.slot != cursor_slot);
-    entry_writes.all(|write| with_length(write.stack.as_ref(), names).is_some())
+    entry_writes.all(|write| with_length(write.stack.as_ref(), names, &mut bytes).is_some())
 }
 
 fn plan_grid(
@@ -496,24 +492,17 @@ fn send_creative(
     InMut(scratch): InMut<CreativeScratch>,
     holders: Query<&Slots>,
     mut stacks: Stacks,
-    names: StackNames,
     outbox: Option<ResMut<Outbox>>,
 ) {
-    let (Some(names), Some(mut outbox)) = (names.names(), outbox) else {
+    let Some(mut outbox) = outbox else {
         return;
     };
-    let CreativeScratch {
-        entries,
-        drop_items,
-        ..
-    } = scratch;
-    for item in drop_items.drain(..) {
-        outbox
-            .0
-            .push(Outgoing::CreativeSlot(ServerboundSetCreativeModeSlot {
-                slot: DROP_SLOT,
-                item,
-            }));
+    let CreativeScratch { entries, drops, .. } = scratch;
+    for stack in drops.drain(..) {
+        outbox.0.push(Outgoing::CreativeSlot {
+            slot: DROP_SLOT,
+            stack: Some(stack),
+        });
     }
     for (index, before) in (0_i16..).zip(entries.iter()) {
         let Some(slot) = before.slot else {
@@ -524,22 +513,9 @@ fn send_creative(
             continue;
         }
         let value = after.and_then(|stack| stacks.to_value(stack));
-        if let Some(item) = with_length(value.as_ref(), &names) {
-            outbox
-                .0
-                .push(Outgoing::CreativeSlot(ServerboundSetCreativeModeSlot {
-                    slot: index,
-                    item,
-                }));
-        }
+        outbox.0.push(Outgoing::CreativeSlot {
+            slot: index,
+            stack: value,
+        });
     }
-}
-
-fn with_length(
-    stack: Option<&ItemStack>,
-    names: &RegistryNames<'_>,
-) -> Option<WireStackWithLength> {
-    WireStackWithLength::write(stack.map(ItemStack::as_template), names)
-        .inspect_err(|error| tracing::warn!("a creative stack has no wire form: {error:?}"))
-        .ok()
 }

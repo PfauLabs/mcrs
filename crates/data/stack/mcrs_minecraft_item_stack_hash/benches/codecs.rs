@@ -1,8 +1,9 @@
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_wire::Decode;
 use std::error::Error;
 use std::fmt;
 use std::fmt::Debug;
 use std::hint::black_box;
-use std::io::Cursor;
 
 use criterion::Criterion;
 use mcrs_minecraft_fixtures::unhex;
@@ -23,7 +24,6 @@ use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_test_alloc::CountingAllocator;
@@ -68,8 +68,8 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
             .and_then(|id| u8::try_from(id).ok())
             .ok_or_else(|| failed("type id", golden.kind))?;
         let wire = [unhex("01 01 01 00"), vec![type_id], unhex(&golden.wire)].concat();
-        let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(&golden.nbt))))
-            .map_err(|error| failed("nbt", error))?;
+        let nbt =
+            NbtTag::decode(&mut &*unhex(&golden.nbt)).map_err(|error| failed("nbt", error))?;
         let mut patch = NbtCompound::new();
         patch.put(&format!("minecraft:{}", golden.kind), nbt.clone());
         let mut saved = NbtCompound::new();
@@ -111,6 +111,7 @@ fn shaped(stack: &ItemTemplate, component: ComponentType) -> Result<ItemTemplate
         VALUE_LEVEL,
         &Names,
         &mut value,
+        &mut Budget::default(),
     )
     .map_err(|error| failed("shape read", error))?;
     let mut shaped = ItemTemplate::new(stack.kind, stack.count);
@@ -124,7 +125,8 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
     let mut shaped_wire = Vec::new();
     for case in cases {
         let mut input = case.wire.as_slice();
-        read_wire(&mut input, &Names).map_err(|error| failed("wire read", error))?;
+        read_wire(&mut input, &Names, &mut Budget::default())
+            .map_err(|error| failed("wire read", error))?;
         output.clear();
         write_wire(Some(&case.stack), &Names, &mut output)
             .map_err(|error| failed("wire write", error))?;
@@ -202,6 +204,7 @@ fn report(cases: &[Recorded]) {
                     VALUE_LEVEL,
                     &Names,
                     &mut value,
+                    &mut Budget::default(),
                 ));
                 let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
                 stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
@@ -215,7 +218,7 @@ fn report(cases: &[Recorded]) {
             "wire read",
             per_stack(cases, |case| {
                 let mut input = case.wire.as_slice();
-                sink(read_wire(&mut input, &Names));
+                sink(read_wire(&mut input, &Names, &mut Budget::default()));
             }),
         ),
         (
@@ -291,7 +294,7 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         bench.iter(|| {
             for case in cases {
                 let mut input = case.wire.as_slice();
-                sink(read_wire(&mut input, &Names));
+                sink(read_wire(&mut input, &Names, &mut Budget::default()));
             }
         });
     });

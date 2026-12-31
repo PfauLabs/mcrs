@@ -3,6 +3,7 @@ use bevy_ecs::event::{EntityEvent, Event};
 use bevy_ecs::prelude::Commands;
 use bevy_ecs::world::World;
 use bytes::Bytes;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_protocol::table::{Row, Visit};
 use mcrs_minecraft_protocol::{Decode, Packet};
 use std::marker::PhantomData;
@@ -97,12 +98,15 @@ impl std::fmt::Debug for Trigger {
     }
 }
 
-pub struct Triggers;
+pub struct Triggers {
+    pub(crate) nbt_budget: Budget,
+}
 
 impl Visit for Triggers {
-    type Output = Trigger;
+    type Output = mcrs_minecraft_protocol::Result<Trigger>;
 
-    fn row<R: Row>(&mut self) -> Trigger {
-        Trigger::of::<R>()
+    fn row<R: Row>(&mut self, packet: &R::Packet<'_>) -> Self::Output {
+        packet.charge_nbt(&mut self.nbt_budget)?;
+        Ok(Trigger::of::<R>())
     }
 }

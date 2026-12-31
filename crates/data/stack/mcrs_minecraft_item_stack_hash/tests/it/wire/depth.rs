@@ -10,6 +10,7 @@ use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::Deserialize;
@@ -317,7 +318,7 @@ fn refuse_deep_stacks() {
         let (bare, prefixed) = chain.wire();
         let from_bare = read_all(&bare, read_wire);
         let from_prefixed = read_all(&prefixed, read_wire_with_length);
-        let from_frame = WireStack::scan(&mut bare.as_slice()).map(drop);
+        let from_frame = WireStack::scan(&mut bare.as_slice(), &mut Budget::default()).map(drop);
         let from_saved =
             (readers == Readers::All).then(|| read_saved(&chain.saved(), &IndexedNames));
         let from_json = (readers == Readers::All).then(|| read_json(&chain.json()));
@@ -452,7 +453,8 @@ fn stk_shp_034_a_hidden_effect_of_a_consumable_counts_toward_the_depth() {
         .into_iter()
         .map(|levels| {
             let bytes = consumable_with_hidden_effects(levels);
-            read_wire(&mut bytes.as_slice(), names).map(|read| read.is_some())
+            read_wire(&mut bytes.as_slice(), names, &mut Budget::default())
+                .map(|read| read.is_some())
         })
         .collect();
     assert_eq!(reads, vec![Ok(true), Err(WireError::TooDeep)]);

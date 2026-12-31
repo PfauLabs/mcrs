@@ -1,11 +1,13 @@
 use crate::received::{Trigger, Triggers};
-use mcrs_minecraft_protocol::table::{Decoded, Table};
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_protocol::table::{Decoded, Table, Visit};
 use mcrs_minecraft_protocol::{BodyError, ConnectionState, EndpointProfile, Packet, PacketSide};
 use mcrs_minecraft_text::Text;
 use std::fmt::Display;
 use tracing::trace;
 
-pub(crate) type Check = fn(i32, &mut &[u8], &mut Triggers) -> Result<Decoded<Trigger>, BodyError>;
+pub(crate) type Check =
+    fn(i32, &mut &[u8], &mut Triggers) -> Result<Decoded<<Triggers as Visit>::Output>, BodyError>;
 
 #[derive(Debug)]
 pub struct TableCounts {
@@ -54,10 +56,17 @@ impl TableCounts {
         self.unknown
     }
 
-    pub(crate) fn check(&self, id: i32, body: &[u8]) -> Result<Option<Trigger>, Fault> {
+    pub(crate) fn check(
+        &self,
+        id: i32,
+        body: &[u8],
+        nbt_budget: Budget,
+    ) -> Result<Option<Trigger>, Fault> {
         let mut r = body;
-        match (self.check)(id, &mut r, &mut Triggers) {
-            Ok(Decoded::Packet(trigger)) if r.is_empty() => Ok(Some(trigger)),
+        match (self.check)(id, &mut r, &mut Triggers { nbt_budget }) {
+            Ok(Decoded::Packet(checked)) if r.is_empty() => checked
+                .map(Some)
+                .map_err(|error| self.undecodable(id, error)),
             Ok(Decoded::NotImplemented(name)) => {
                 trace!(
                     "inbound packet: {:?} {name} has no structure",

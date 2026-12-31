@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
@@ -179,7 +180,7 @@ fn stack_with(component: ComponentType, wire: &str) -> ItemTemplate {
     frame.extend(value);
     WireStackWithLength::decode(&mut frame.as_slice())
         .expect("the game wrote a valid component")
-        .read(&Names)
+        .read(&Names, &mut Budget::default())
         .expect("the game wrote a valid component")
         .expect("the stack is not empty")
 }

@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::unhex;
@@ -38,6 +39,7 @@ fn read(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
         VALUE_LEVEL,
         names,
         &mut value,
+        &mut Budget::default(),
     )?;
     Ok(value)
 }
@@ -311,6 +313,7 @@ fn the_wire_read_gives_the_value_form_of_each_rule() {
             VALUE_LEVEL,
             &NoNames,
             &mut value,
+            &mut Budget::default(),
         );
         let mut written = Vec::new();
         let write = read
@@ -349,6 +352,7 @@ fn the_wire_read_into_a_buffer_with_capacity_allocates_nothing() {
             VALUE_LEVEL,
             names,
             &mut value,
+            &mut Budget::default(),
         )
         .unwrap();
     }

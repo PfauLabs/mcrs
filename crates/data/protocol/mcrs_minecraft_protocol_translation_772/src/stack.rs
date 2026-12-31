@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::{Budget, NetworkTag, without_nbt_budget};
+use mcrs_minecraft_protocol::nbt::{Budget, NetworkTag};
 use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
@@ -106,7 +106,7 @@ fn compound(span: &[u8]) -> Option<NbtCompound> {
     if span.first() != Some(&NBT_COMPOUND) {
         return None;
     }
-    without_nbt_budget(|| NbtCompound::decode(&mut &*span)).ok()
+    NbtCompound::decode(&mut &*span).ok()
 }
 
 fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
@@ -274,11 +274,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn profile_down(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ShapeError> {
         let at = *input;
         let profile = self.profile_id()?;
-        self.core
-            .remaps()
-            .from
-            .stacks
-            .check(ComponentType(profile), input, level)?;
+        self.core.remaps().from.stacks.check(
+            ComponentType(profile),
+            input,
+            level,
+            &mut Budget::unlimited(),
+        )?;
         let mut fields = at;
         let read = profile::read_773(&mut fields).map_err(|error| self.core.fail(error))?;
         let skin = fields
@@ -301,11 +302,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn profile_up(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ShapeError> {
         let at = *input;
         let profile = self.profile_id()?;
-        self.core
-            .remaps()
-            .from
-            .stacks
-            .check(ComponentType(profile), input, level)?;
+        self.core.remaps().from.stacks.check(
+            ComponentType(profile),
+            input,
+            level,
+            &mut Budget::unlimited(),
+        )?;
         let mut fields = at;
         let read = profile::read_772(&mut fields).map_err(|error| self.core.fail(error))?;
         let properties = RawBytes(read.properties);
