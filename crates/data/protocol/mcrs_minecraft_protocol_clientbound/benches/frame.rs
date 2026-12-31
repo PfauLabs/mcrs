@@ -8,6 +8,7 @@ use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_nbt_serde::encode_wire;
 use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::frame::PacketHead;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Decode, Encode, PacketDecoder, PacketEncoder, VarInt,
 };
@@ -297,6 +298,12 @@ fn bench_frame(c: &mut Criterion) -> anyhow::Result<()> {
 
     frame_cells!(group, "chunk", chunk_packet(&blob));
     frame_cells!(group, "movement", movement_packet());
+
+    for (name, field) in [("head_new_1", 18), ("head_new_3", 100_000)] {
+        group.bench_function(name, |b| {
+            b.iter(|| PacketHead::new(black_box(44), VarInt(black_box(field))));
+        });
+    }
 
     group.finish();
     Ok(())
