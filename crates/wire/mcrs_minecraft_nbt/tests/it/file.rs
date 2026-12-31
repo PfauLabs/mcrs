@@ -6,7 +6,7 @@ use crate::support::{Fault, Tag, fixture, read_file, skip_file, write_file, writ
 
 const PENDING: &[&str] = &["root name that is not modified UTF-8"];
 
-const SKIP_DEVIATIONS: &[(&str, Option<usize>)] = &[
+pub(crate) const SKIP_DEVIATIONS: &[(&str, Option<usize>)] = &[
     ("list with a negative length", None),
     ("list of end with a length", None),
     ("array with a negative length", None),

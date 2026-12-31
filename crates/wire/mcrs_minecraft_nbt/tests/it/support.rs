@@ -56,7 +56,7 @@ fn fault(error: Error) -> Fault {
     }
 }
 
-fn from_crate(tag: &NbtTag) -> Tag {
+pub(crate) fn from_crate(tag: &NbtTag) -> Tag {
     match tag {
         NbtTag::End => panic!("an End tag inside a value"),
         NbtTag::Byte(v) => Tag::Byte(*v),

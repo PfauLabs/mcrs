@@ -1,0 +1,306 @@
+use alloc::vec::Vec;
+
+use crate::budget::Budget;
+use crate::error::{MAX_DEPTH, ReadError};
+use crate::kind::{END_ID, Kind};
+use crate::payload::{fixed_size, take_array, take_string};
+
+const INDEX_KEPT_BYTES: usize = 64 * 1024;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Slot {
+    length_and_repeats: u32,
+    inner: u32,
+}
+
+impl Slot {
+    const EMPTY: Self = Self {
+        length_and_repeats: 0,
+        inner: 0,
+    };
+
+    #[inline]
+    pub(crate) fn length(self) -> usize {
+        (self.length_and_repeats >> 1) as usize
+    }
+
+    #[inline]
+    pub(crate) fn key_can_repeat(self) -> bool {
+        self.length_and_repeats & 1 != 0
+    }
+
+    #[inline]
+    pub(crate) fn inner(self) -> usize {
+        self.inner as usize
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Index {
+    slots: Vec<Slot>,
+}
+
+impl Index {
+    #[inline]
+    pub(crate) fn clear(&mut self) -> &mut Vec<Slot> {
+        if self.slots.capacity() > INDEX_KEPT_BYTES / size_of::<Slot>() {
+            self.slots = Vec::new();
+        }
+        self.slots.clear();
+        &mut self.slots
+    }
+
+    #[inline]
+    pub(crate) fn slots(&self) -> &[Slot] {
+        &self.slots
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Found<'a> {
+    Key(&'a [u8]),
+    Value(&'a [u8]),
+    Floats {
+        kind: Kind,
+        left: usize,
+        count: usize,
+    },
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Keys {
+    Distinct,
+    CanRepeat,
+}
+
+struct Pass<'s, V, const INDEXED: bool> {
+    bytes: u64,
+    tags: u64,
+    tag_limit: u64,
+    deepest: u32,
+    slots: &'s mut Vec<Slot>,
+    visit: V,
+}
+
+#[inline]
+pub(crate) fn pass<'a, const INDEXED: bool>(
+    input: &mut &'a [u8],
+    kind: Kind,
+    level: u32,
+    budget: &mut Budget,
+    slots: &mut Vec<Slot>,
+    visit: impl FnMut(Found<'a>),
+) -> Result<u32, ReadError> {
+    let mut pass = Pass::<_, INDEXED> {
+        bytes: 0,
+        tags: 1,
+        tag_limit: budget.tags,
+        deepest: level,
+        slots,
+        visit,
+    };
+    pass.payload(input, kind, level)?;
+    let (Some(bytes), Some(tags)) = (
+        budget.bytes.checked_sub(pass.bytes),
+        budget.tags.checked_sub(pass.tags),
+    ) else {
+        return Err(ReadError::Budget);
+    };
+    *budget = Budget { bytes, tags };
+    Ok(pass.deepest - level)
+}
+
+#[inline]
+fn byte(input: &mut &[u8]) -> Result<u8, ReadError> {
+    let [byte] = take_array(input).ok_or(ReadError::UnexpectedEnd)?;
+    Ok(byte)
+}
+
+#[inline]
+fn length(input: &mut &[u8]) -> Result<usize, ReadError> {
+    let length = i32::from_be_bytes(take_array(input).ok_or(ReadError::UnexpectedEnd)?);
+    usize::try_from(length).map_err(|_| ReadError::NegativeLength(length))
+}
+
+#[inline]
+fn string<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], ReadError> {
+    take_string(input).ok_or(ReadError::UnexpectedEnd)
+}
+
+#[inline]
+fn container_length(length: usize) -> Result<u32, ReadError> {
+    match i32::try_from(length) {
+        Ok(length) => Ok(length.cast_unsigned()),
+        Err(_) => Err(ReadError::TooLarge),
+    }
+}
+
+impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
+    fn payload(&mut self, input: &mut &'a [u8], kind: Kind, level: u32) -> Result<(), ReadError> {
+        match kind {
+            Kind::Byte => self.scalar(input, 1),
+            Kind::Short => self.scalar(input, 2),
+            Kind::Int => self.scalar(input, 4),
+            Kind::Long => self.scalar(input, 8),
+            Kind::Float => {
+                self.floats(input, kind, 1);
+                self.scalar(input, 4)
+            }
+            Kind::Double => {
+                self.floats(input, kind, 1);
+                self.scalar(input, 8)
+            }
+            Kind::ByteArray => self.array(input, 1),
+            Kind::IntArray => self.array(input, 4),
+            Kind::LongArray => self.array(input, 8),
+            Kind::String => {
+                let text = string(input)?;
+                self.bytes += 2 * text.len() as u64;
+                (self.visit)(Found::Value(text));
+                Ok(())
+            }
+            Kind::List => self.list(input, level),
+            Kind::Compound => self.compound(input, level),
+        }
+    }
+
+    #[inline]
+    fn floats(&mut self, input: &[u8], kind: Kind, count: usize) {
+        (self.visit)(Found::Floats {
+            kind,
+            left: input.len(),
+            count,
+        });
+    }
+
+    #[inline]
+    fn scalar(&mut self, input: &mut &'a [u8], size: usize) -> Result<(), ReadError> {
+        input.split_off(..size).ok_or(ReadError::UnexpectedEnd)?;
+        self.bytes += size as u64;
+        Ok(())
+    }
+
+    #[inline]
+    fn array(&mut self, input: &mut &'a [u8], size: usize) -> Result<(), ReadError> {
+        let total = length(input)?
+            .checked_mul(size)
+            .ok_or(ReadError::UnexpectedEnd)?;
+        self.scalar(input, total)
+    }
+
+    #[inline]
+    fn enter(&mut self, level: u32) -> Result<u32, ReadError> {
+        if level >= MAX_DEPTH {
+            return Err(ReadError::TooDeep);
+        }
+        let inside = level + 1;
+        self.deepest = self.deepest.max(inside);
+        Ok(inside)
+    }
+
+    #[inline]
+    fn open(&mut self) -> Result<usize, ReadError> {
+        let slot = self.slots.len();
+        if INDEXED {
+            if self.tags > self.tag_limit {
+                return Err(ReadError::Budget);
+            }
+            self.slots.push(Slot::EMPTY);
+        }
+        Ok(slot)
+    }
+
+    #[inline]
+    fn close(&mut self, slot: usize, length: u32, keys: Keys) {
+        if !INDEXED {
+            return;
+        }
+        let inner = self.slots.len() - slot - 1;
+        if let Some(entry) = self.slots.get_mut(slot) {
+            *entry = Slot {
+                length_and_repeats: (length << 1) | u32::from(keys == Keys::CanRepeat),
+                inner: inner as u32,
+            };
+        }
+    }
+
+    fn list(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ReadError> {
+        let level = self.enter(level)?;
+        let before = input.len();
+        let id = byte(input)?;
+        let count = length(input)?;
+        self.bytes += 5;
+        if count == 0 {
+            return Ok(());
+        }
+        if id == END_ID {
+            return Err(ReadError::EndList(i32::try_from(count).unwrap_or(i32::MAX)));
+        }
+        let kind = Kind::from_id(id).ok_or(ReadError::UnknownKind(id))?;
+        if let Some(size) = fixed_size(kind) {
+            let total = count.checked_mul(size).ok_or(ReadError::UnexpectedEnd)?;
+            if matches!(kind, Kind::Float | Kind::Double) {
+                self.floats(input, kind, count);
+            }
+            self.scalar(input, total)?;
+            container_length(before - input.len())?;
+        } else {
+            if count > input.len() {
+                return Err(ReadError::UnexpectedEnd);
+            }
+            let slot = self.open()?;
+            for _ in 0..count {
+                self.payload(input, kind, level)?;
+            }
+            self.close(
+                slot,
+                container_length(before - input.len())?,
+                Keys::Distinct,
+            );
+        }
+        self.bytes += 4 * count as u64;
+        self.tags += count as u64;
+        Ok(())
+    }
+
+    fn compound(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ReadError> {
+        let level = self.enter(level)?;
+        let before = input.len();
+        let slot = self.open()?;
+        let mut places = 0u128;
+        let mut keys = Keys::Distinct;
+        loop {
+            let id = byte(input)?;
+            self.bytes += 1;
+            if id == END_ID {
+                break;
+            }
+            let kind = Kind::from_id(id).ok_or(ReadError::UnknownKind(id))?;
+            let key = string(input)?;
+            self.bytes += 2 * key.len() as u64;
+            self.tags += 1;
+            if INDEXED && keys == Keys::Distinct {
+                let (place, is_ascii) = place_of(key);
+                if !is_ascii || places & place != 0 {
+                    keys = Keys::CanRepeat;
+                }
+                places |= place;
+            }
+            (self.visit)(Found::Key(key));
+            self.payload(input, kind, level)?;
+        }
+        self.close(slot, container_length(before - input.len())?, keys);
+        Ok(())
+    }
+}
+
+#[inline]
+fn place_of(key: &[u8]) -> (u128, bool) {
+    let (hash, high_bits) = key.iter().fold((0u32, 0u8), |(hash, high_bits), &byte| {
+        (
+            hash.wrapping_mul(31).wrapping_add(byte.into()),
+            high_bits | byte,
+        )
+    });
+    (1 << (hash % 128), high_bits < 0x80)
+}

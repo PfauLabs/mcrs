@@ -1,7 +1,8 @@
+use mcrs_minecraft_nbt::{Budget, EncodedTag, Index, NetworkTag, ReadError, TagView};
 use serde::Deserialize;
 
 use crate::support::{
-    fixture, forward, read_file, read_network, reads_network_compound, skip_file,
+    fixture, forward, forward_below, read_file, read_network, reads_network_compound, skip_file,
 };
 
 fn list(element: u8, len: i32, payload: &[u8]) -> Vec<u8> {
@@ -56,7 +57,23 @@ fn each_reader_refuses_a_level_above_512_as_the_fixture_does() {
         body.resize(body.len() + compounds, 0);
         let network = [&[10][..], &body].concat();
         let saved = [&[10, 0, 0][..], &body].concat();
+        let budget = &mut Budget::unlimited();
         let reads = [
+            (
+                "network tag",
+                NetworkTag::read(&mut network.as_slice(), budget).is_ok(),
+                &case.network,
+            ),
+            (
+                "network view",
+                TagView::read(&mut network.as_slice(), budget, &mut Index::default()).is_ok(),
+                &case.network,
+            ),
+            (
+                "saved tag",
+                EncodedTag::read_file(&mut saved.as_slice(), budget).is_ok(),
+                &case.saved_skipped,
+            ),
             (
                 "network keep",
                 read_network(&network).is_ok(),
@@ -86,4 +103,18 @@ fn each_reader_refuses_a_level_above_512_as_the_fixture_does() {
         }
     }
     assert!(mismatches.is_empty(), "{mismatches:#?}");
+}
+
+#[test]
+fn a_level_of_the_caller_counts_toward_512() {
+    let input = [10, 9, 0, 1, b'a', 0, 0, 0, 0, 0, 0];
+    for (level, expected) in [(510, Ok(())), (511, Err(ReadError::TooDeep))] {
+        let read = NetworkTag::read_below(&mut &input[..], level, &mut Budget::unlimited());
+        assert_eq!(read.map(drop), expected, "{level}");
+        assert_eq!(
+            forward_below(&input, level).is_some(),
+            expected.is_ok(),
+            "{level}"
+        );
+    }
 }

@@ -63,3 +63,47 @@ impl de::Error for Error {
         Error::SerdeError(msg.to_string())
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadError {
+    UnexpectedEnd,
+    UnknownKind(u8),
+    EndRoot,
+    RootKind(crate::kind::Kind),
+    NegativeLength(i32),
+    EndList(i32),
+    TooDeep,
+    TooLarge,
+    Budget,
+}
+
+impl core::fmt::Display for ReadError {
+    #[cold]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::UnexpectedEnd => f.write_str("the NBT ends too early"),
+            Self::UnknownKind(id) => write!(f, "NBT has no kind {id}"),
+            Self::EndRoot => f.write_str("a network NBT tag must not be TAG_End"),
+            Self::RootKind(kind) => write!(f, "the root of a file NBT is a {kind:?}"),
+            Self::NegativeLength(length) => write!(f, "NBT length {length} is negative"),
+            Self::EndList(length) => write!(f, "a list of TAG_End has the length {length}"),
+            Self::TooDeep => f.write_str("the NBT is nested too deeply"),
+            Self::TooLarge => f.write_str("an NBT list or compound is too large"),
+            Self::Budget => f.write_str("the NBT exceeds its budget"),
+        }
+    }
+}
+
+impl core::error::Error for ReadError {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MalformedString;
+
+impl core::fmt::Display for MalformedString {
+    #[cold]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("an NBT string is not modified UTF-8")
+    }
+}
+
+impl core::error::Error for MalformedString {}

@@ -10969,6 +10969,7 @@ dependencies = [
  "cesu8",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_wire",
+ "mcrs_test_alloc",
  "serde",
  "serde_json",
  "thiserror 2.0.18",

@@ -1,0 +1,311 @@
+use crate::big_endian::BigEndian;
+use crate::budget::Budget;
+use crate::check::{Index, Slot, pass};
+use crate::encoded_tag::{EncodedTag, NetworkTag, file_name, root_kind};
+use crate::error::ReadError;
+use crate::kind::Kind;
+use crate::payload::{has_entry, leaf_extent, list_head, take_array, take_string};
+use crate::string::StrRef;
+
+#[derive(Clone, Copy, Debug)]
+pub struct TagView<'i, 'a> {
+    kind: Kind,
+    payload: &'a [u8],
+    slots: &'i [Slot],
+}
+
+fn indexed<'i, 'a>(
+    input: &mut &'a [u8],
+    kind: Kind,
+    budget: &mut Budget,
+    index: &'i mut Index,
+) -> Result<TagView<'i, 'a>, ReadError> {
+    let mut rest = *input;
+    pass::<true>(&mut rest, kind, 0, budget, index.clear(), |_| {})?;
+    let payload = input
+        .split_off(..input.len() - rest.len())
+        .ok_or(ReadError::UnexpectedEnd)?;
+    Ok(TagView {
+        kind,
+        payload,
+        slots: index.slots(),
+    })
+}
+
+impl<'i, 'a> TagView<'i, 'a> {
+    pub fn read(
+        input: &mut &'a [u8],
+        budget: &mut Budget,
+        index: &'i mut Index,
+    ) -> Result<(NetworkTag<'a>, Self), ReadError> {
+        let start = *input;
+        let mut rest = start;
+        let kind = root_kind(&mut rest)?;
+        let view = indexed(&mut rest, kind, budget, index)?;
+        let bytes = input
+            .split_off(..start.len() - rest.len())
+            .ok_or(ReadError::UnexpectedEnd)?;
+        Ok((NetworkTag::from_parts(bytes, view.encoded()), view))
+    }
+
+    pub fn read_file(
+        input: &mut &'a [u8],
+        budget: &mut Budget,
+        index: &'i mut Index,
+    ) -> Result<(StrRef<'a>, Self), ReadError> {
+        let mut rest = *input;
+        let name = file_name(&mut rest)?;
+        let view = indexed(&mut rest, Kind::Compound, budget, index)?;
+        *input = rest;
+        Ok((name, view))
+    }
+
+    pub fn of(
+        tag: EncodedTag<'a>,
+        budget: &mut Budget,
+        index: &'i mut Index,
+    ) -> Result<Self, ReadError> {
+        indexed(&mut tag.payload(), tag.kind(), budget, index)
+    }
+
+    #[inline]
+    pub fn encoded(self) -> EncodedTag<'a> {
+        EncodedTag::from_parts(self.kind, self.payload)
+    }
+
+    #[inline]
+    pub fn content(self) -> TagRef<'i, 'a> {
+        let mut payload = self.payload;
+        match self.kind {
+            Kind::Byte => TagRef::Byte(i8::from_be_bytes(number(payload))),
+            Kind::Short => TagRef::Short(i16::from_be_bytes(number(payload))),
+            Kind::Int => TagRef::Int(i32::from_be_bytes(number(payload))),
+            Kind::Long => TagRef::Long(i64::from_be_bytes(number(payload))),
+            Kind::Float => {
+                let value = f32::from_be_bytes(number(payload));
+                TagRef::Float(if value == 0.0 { 0.0 } else { value })
+            }
+            Kind::Double => {
+                let value = f64::from_be_bytes(number(payload));
+                TagRef::Double(if value == 0.0 { 0.0 } else { value })
+            }
+            Kind::String => {
+                TagRef::String(StrRef::new(take_string(&mut payload).unwrap_or_default()))
+            }
+            Kind::List => TagRef::List(ListRef(self)),
+            Kind::Compound => TagRef::Compound(CompoundRef(self)),
+            Kind::ByteArray => TagRef::ByteArray(elements(payload)),
+            Kind::IntArray => TagRef::IntArray(BigEndian::new(elements(payload))),
+            Kind::LongArray => TagRef::LongArray(BigEndian::new(elements(payload))),
+        }
+    }
+
+    #[inline]
+    pub fn as_compound(self) -> Option<CompoundRef<'i, 'a>> {
+        matches!(self.kind, Kind::Compound).then_some(CompoundRef(self))
+    }
+
+    #[inline]
+    pub fn as_list(self) -> Option<ListRef<'i, 'a>> {
+        matches!(self.kind, Kind::List).then_some(ListRef(self))
+    }
+
+    #[inline]
+    pub fn as_str(self) -> Option<StrRef<'a>> {
+        self.encoded().as_str()
+    }
+}
+
+#[inline]
+fn number<const N: usize>(mut payload: &[u8]) -> [u8; N] {
+    take_array(&mut payload).unwrap_or([0; N])
+}
+
+#[inline]
+fn elements(payload: &[u8]) -> &[u8] {
+    payload.get(4..).unwrap_or_default()
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum TagRef<'i, 'a> {
+    Byte(i8),
+    Short(i16),
+    Int(i32),
+    Long(i64),
+    Float(f32),
+    Double(f64),
+    String(StrRef<'a>),
+    List(ListRef<'i, 'a>),
+    Compound(CompoundRef<'i, 'a>),
+    ByteArray(&'a [u8]),
+    IntArray(BigEndian<'a, 4>),
+    LongArray(BigEndian<'a, 8>),
+}
+
+#[derive(Clone, Copy)]
+struct Children<'i, 'a> {
+    rest: &'a [u8],
+    slots: &'i [Slot],
+}
+
+impl<'i, 'a> Children<'i, 'a> {
+    #[inline]
+    fn of(container: TagView<'i, 'a>, rest: &'a [u8]) -> Self {
+        Self {
+            rest,
+            slots: container.slots.get(1..).unwrap_or_default(),
+        }
+    }
+
+    #[inline]
+    fn value(&mut self, kind: Kind) -> Option<TagView<'i, 'a>> {
+        let (length, slots) = if has_entry(kind, self.rest) {
+            let first = *self.slots.first()?;
+            let (own, after) = self.slots.split_at_checked(1 + first.inner())?;
+            self.slots = after;
+            (first.length(), own)
+        } else {
+            (leaf_extent(kind, self.rest)?, <&[Slot]>::default())
+        };
+        Some(TagView {
+            kind,
+            payload: self.rest.split_off(..length)?,
+            slots,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Entry<'i, 'a> {
+    key: StrRef<'a>,
+    value: TagView<'i, 'a>,
+}
+
+impl<'i, 'a> Entry<'i, 'a> {
+    #[inline]
+    pub fn key(self) -> StrRef<'a> {
+        self.key
+    }
+
+    #[inline]
+    pub fn value(self) -> TagView<'i, 'a> {
+        self.value
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CompoundRef<'i, 'a>(TagView<'i, 'a>);
+
+impl<'i, 'a> CompoundRef<'i, 'a> {
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.0.payload.len() <= 1
+    }
+
+    pub fn get(self, key: &str) -> Option<TagView<'i, 'a>> {
+        let mut values = self
+            .entries()
+            .filter(|entry| entry.key == *key)
+            .map(Entry::value);
+        if self
+            .0
+            .slots
+            .first()
+            .is_some_and(|slot| slot.key_can_repeat())
+        {
+            values.last()
+        } else {
+            values.next()
+        }
+    }
+
+    #[inline]
+    pub fn entries(self) -> impl Iterator<Item = Entry<'i, 'a>> {
+        Entries(Children::of(self.0, self.0.payload))
+    }
+}
+
+struct Entries<'i, 'a>(Children<'i, 'a>);
+
+impl<'i, 'a> Iterator for Entries<'i, 'a> {
+    type Item = Entry<'i, 'a>;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        let [id] = take_array(&mut self.0.rest)?;
+        let Some(kind) = Kind::from_id(id) else {
+            self.0.rest = &[];
+            return None;
+        };
+        let key = StrRef::new(take_string(&mut self.0.rest)?);
+        let value = self.0.value(kind)?;
+        Some(Entry { key, value })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ListRef<'i, 'a>(TagView<'i, 'a>);
+
+impl<'i, 'a> ListRef<'i, 'a> {
+    #[inline]
+    pub fn len(self) -> usize {
+        list_head(&mut { self.0.payload })
+            .and_then(|(_, length)| usize::try_from(length).ok())
+            .unwrap_or_default()
+    }
+
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.len() == 0
+    }
+
+    #[inline]
+    pub fn iter(self) -> impl ExactSizeIterator<Item = TagView<'i, 'a>> {
+        let mut rest = self.0.payload;
+        let kind = list_head(&mut rest).and_then(|(element, _)| Kind::from_id(element));
+        Elements {
+            left: if kind.is_some() { self.len() } else { 0 },
+            kind: kind.unwrap_or(Kind::Byte),
+            children: Children::of(self.0, rest),
+        }
+    }
+}
+
+struct Elements<'i, 'a> {
+    kind: Kind,
+    left: usize,
+    children: Children<'i, 'a>,
+}
+
+impl<'i, 'a> Iterator for Elements<'i, 'a> {
+    type Item = TagView<'i, 'a>;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        self.left = self.left.checked_sub(1)?;
+        let element = self.children.value(self.kind)?;
+        Some(match element.as_compound() {
+            Some(compound) => wrapped_value(compound).unwrap_or(element),
+            None => element,
+        })
+    }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.left, Some(self.left))
+    }
+}
+
+impl ExactSizeIterator for Elements<'_, '_> {}
+
+#[inline]
+fn wrapped_value<'i, 'a>(compound: CompoundRef<'i, 'a>) -> Option<TagView<'i, 'a>> {
+    let mut value = None;
+    for entry in compound.entries() {
+        if !entry.key.as_bytes().is_empty() {
+            return None;
+        }
+        value = Some(entry.value);
+    }
+    value
+}

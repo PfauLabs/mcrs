@@ -20,21 +20,21 @@ const PENDING: &[&str] = &[
 ];
 
 #[derive(Deserialize)]
-struct Binary {
-    network: Vec<Network>,
+pub(crate) struct Binary {
+    pub(crate) network: Vec<Network>,
 }
 
 #[derive(Deserialize)]
 #[serde(from = "BTreeMap<String, Column>")]
-struct Network {
-    name: String,
-    input: String,
-    zeros: Option<usize>,
-    suffix: Option<String>,
-    result: String,
-    rest: usize,
-    units: Option<String>,
-    written: Option<String>,
+pub(crate) struct Network {
+    pub(crate) name: String,
+    pub(crate) input: String,
+    pub(crate) zeros: Option<usize>,
+    pub(crate) suffix: Option<String>,
+    pub(crate) result: String,
+    pub(crate) rest: usize,
+    pub(crate) units: Option<String>,
+    pub(crate) written: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -89,7 +89,7 @@ enum Length {
     Refused(String),
 }
 
-fn units(tag: &Tag) -> String {
+pub(crate) fn units(tag: &Tag) -> String {
     let Tag::String(value) = tag else {
         panic!("not a string: {tag:?}");
     };
