@@ -54,6 +54,7 @@ pub(crate) fn expand(shape: &Shape) -> TokenStream {
         impl #impl_generics ::mcrs_minecraft_wire::__private::Encode for #name #type_generics
         #where_clause
         {
+            #[inline]
             fn encode(
                 &self,
                 #parameter: &mut impl ::mcrs_minecraft_wire::__private::Sink,

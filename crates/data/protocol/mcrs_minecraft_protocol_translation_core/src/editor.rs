@@ -144,6 +144,7 @@ impl<'a, 'e> Editor<'a, 'e> {
         }
     }
 
+    #[inline]
     pub fn read<T: Decode<'a> + Copy>(&mut self) -> Result<Part<'a, T>, TranslateError> {
         let mut rest = self.rest();
         let value = T::decode(&mut rest).map_err(|_| MALFORMED)?;
