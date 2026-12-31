@@ -127,8 +127,8 @@ macro_rules! frame_cells {
             $group.bench_function(format!("{}_encode_{suffix}", $name), |b| {
                 b.iter(|| {
                     let mut encoder = PacketEncoder::new();
-                    black_box(encoder.append_packet(black_box(&packet), threshold))
-                        .map(|()| black_box(encoder.take()))
+                    let encoded = encoder.append_packet(black_box(&packet), threshold).is_ok();
+                    (encoded, black_box(encoder.take()))
                 });
             });
 
@@ -165,7 +165,7 @@ macro_rules! body_cells {
                 out.clear();
                 let result = black_box(&packet).encode(&mut out);
                 black_box(&out);
-                result
+                result.is_ok()
             });
         });
 
@@ -284,7 +284,7 @@ fn bench_codec(c: &mut Criterion) {
                 out.clear();
                 let result = encode_wire(black_box(&color), &mut out);
                 black_box(&out);
-                result
+                result.is_ok()
             });
         });
     }
