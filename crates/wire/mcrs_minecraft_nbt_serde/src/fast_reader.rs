@@ -59,6 +59,20 @@ pub(crate) fn read<'de, S: DeserializeSeed<'de>, const C: bool>(
 
 #[inline(always)]
 pub(crate) fn item<'de, T: Deserialize<'de>>(id: u8, input: &'de [u8]) -> Option<(T, &'de [u8])> {
+    if id == COMPOUND_ID
+        && let &[kind @ BYTE_ID..=LONG_ARRAY_ID, 0, 0, ref wrapped @ ..] = input
+    {
+        let (value, rest) = plain_item(kind, wrapped)?;
+        return match rest.split_first() {
+            Some((&END_ID, rest)) => Some((value, rest)),
+            _ => None,
+        };
+    }
+    plain_item(id, input)
+}
+
+#[inline(always)]
+fn plain_item<'de, T: Deserialize<'de>>(id: u8, input: &'de [u8]) -> Option<(T, &'de [u8])> {
     let mut cur = Cur::<false> {
         input,
         failed: false,

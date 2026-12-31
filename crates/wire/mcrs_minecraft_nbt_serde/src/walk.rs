@@ -3,10 +3,11 @@ use std::marker::PhantomData;
 
 use flate2::read::GzDecoder;
 use mcrs_minecraft_nbt::{Budget, COMPOUND_ID, END_ID, ReadError};
-use serde::de::{Deserialize, DeserializeOwned, DeserializeSeed, Deserializer};
+use serde::de::{Deserialize, DeserializeOwned, DeserializeSeed, Deserializer, SeqAccess};
 
 use crate::error::Error;
 use crate::fast_reader;
+use crate::walk_access::Items;
 use crate::walk_reader::{Reader, Root};
 use crate::walk_value::Value;
 
@@ -172,7 +173,13 @@ pub(crate) fn item<'de, T: Deserialize<'de>>(
 #[inline(never)]
 fn exact_item<'de, T: Deserialize<'de>>(id: u8, input: &'de [u8]) -> Result<(T, &'de [u8]), Error> {
     let mut reader = Reader::new(input, Budget::unlimited());
-    let value = read_value(id, PhantomData::<T>, &mut reader)?;
+    let mut items = Items {
+        reader: &mut reader,
+        id,
+        left: 1,
+        hint: 1,
+    };
+    let value = items.next_element()?.ok_or_else(Error::mismatch)?;
     match reader.broken() {
         Some(error) => Err(Error::read(error)),
         None => Ok((value, reader.input)),
@@ -195,15 +202,6 @@ fn read<'de, S: DeserializeSeed<'de>>(
         }
         reader.string()?;
     }
-    read_value(id, seed, reader)
-}
-
-#[inline]
-fn read_value<'de, S: DeserializeSeed<'de>>(
-    id: u8,
-    seed: S,
-    reader: &mut Reader<'de>,
-) -> Result<S::Value, Error> {
     reader.pending = id;
     let value = seed.deserialize(Value { reader, id })?;
     reader.skip_pending()?;
