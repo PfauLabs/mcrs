@@ -6,7 +6,7 @@ use crate::kind::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID, Kind,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
-use crate::payload::fixed_size;
+use crate::payload::{fixed_size, take_array, take_string};
 
 const INDEX_KEPT_BYTES: usize = 64 * 1024;
 
@@ -17,11 +17,6 @@ pub(crate) struct Slot {
 }
 
 impl Slot {
-    const EMPTY: Self = Self {
-        length: 0,
-        inner: 0,
-    };
-
     #[inline]
     pub(crate) fn length(self) -> usize {
         self.length as usize
@@ -66,21 +61,22 @@ pub(crate) enum Found<'a> {
     },
 }
 
-#[derive(Default)]
-struct Charge {
-    bytes: u64,
-    tags: u64,
-}
+const IN_COMPOUND: u64 = u64::MAX;
+const LIST_OF_LISTS: u64 = 1;
+const ONE_ELEMENT: u64 = 2;
 
-struct Pass<'s, V, const INDEXED: bool> {
+struct Pass<'a, 's, V, const INDEXED: bool> {
+    rest: &'a [u8],
+    total: usize,
     bytes: u64,
     tags: u64,
     tag_limit: u64,
     slots: &'s mut Vec<Slot>,
+    slot: usize,
     visit: V,
 }
 
-#[inline]
+#[inline(always)]
 pub(crate) fn pass<'a, const INDEXED: bool>(
     input: &'a [u8],
     kind: Kind,
@@ -90,15 +86,19 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
     visit: impl FnMut(Found<'a>),
 ) -> Result<&'a [u8], ReadError> {
     let mut pass = Pass::<_, INDEXED> {
+        rest: input,
+        total: input.len(),
         bytes: 0,
         tags: 1,
         tag_limit: budget.tags,
         slots,
+        slot: 0,
         visit,
     };
-    let mut charge = Charge::default();
-    let rest = pass.value(input, kind.id(), level, &mut charge)?;
-    pass.add(&mut charge);
+    pass.root(kind.id(), level)?;
+    if matches!(kind, Kind::List | Kind::Compound) {
+        container_length(input.len() - pass.rest.len())?;
+    }
     let (Some(bytes), Some(tags)) = (
         budget.bytes.checked_sub(pass.bytes),
         budget.tags.checked_sub(pass.tags),
@@ -106,175 +106,201 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
         return Err(ReadError::Budget);
     };
     *budget = Budget { bytes, tags };
-    Ok(rest)
+    Ok(pass.rest)
 }
 
-#[inline]
-fn byte(input: &[u8]) -> Result<(u8, &[u8]), ReadError> {
-    let (&byte, rest) = input.split_first().ok_or(ReadError::UnexpectedEnd)?;
-    Ok((byte, rest))
-}
-
-#[inline]
-fn length(input: &[u8]) -> Result<(usize, &[u8]), ReadError> {
-    let (&head, rest) = input.split_first_chunk().ok_or(ReadError::UnexpectedEnd)?;
-    let length = i32::from_be_bytes(head);
-    match usize::try_from(length) {
-        Ok(length) => Ok((length, rest)),
-        Err(_) => Err(ReadError::NegativeLength(length)),
-    }
-}
-
-#[inline]
-fn string(input: &[u8]) -> Result<(&[u8], &[u8]), ReadError> {
-    let (&head, rest) = input.split_first_chunk().ok_or(ReadError::UnexpectedEnd)?;
-    rest.split_at_checked(usize::from(u16::from_be_bytes(head)))
-        .ok_or(ReadError::UnexpectedEnd)
-}
-
-#[inline]
-fn scalar<'a>(input: &'a [u8], size: usize, charge: &mut Charge) -> Result<&'a [u8], ReadError> {
-    let rest = input.get(size..).ok_or(ReadError::UnexpectedEnd)?;
-    charge.bytes += size as u64;
-    Ok(rest)
-}
-
-#[inline]
-fn array<'a>(input: &'a [u8], size: usize, charge: &mut Charge) -> Result<&'a [u8], ReadError> {
-    let (count, input) = length(input)?;
-    let total = count.checked_mul(size).ok_or(ReadError::UnexpectedEnd)?;
-    scalar(input, total, charge)
-}
-
-#[inline]
-fn container_length(length: usize) -> Result<u32, ReadError> {
+#[inline(always)]
+fn container_length(length: usize) -> Result<(), ReadError> {
     match i32::try_from(length) {
-        Ok(length) => Ok(length.cast_unsigned()),
+        Ok(_) => Ok(()),
         Err(_) => Err(ReadError::TooLarge),
     }
 }
 
-impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
+impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
     #[inline(always)]
-    fn value(
-        &mut self,
-        input: &'a [u8],
-        id: u8,
-        level: u32,
-        charge: &mut Charge,
-    ) -> Result<&'a [u8], ReadError> {
-        match id {
-            BYTE_ID => scalar(input, 1, charge),
-            SHORT_ID => scalar(input, 2, charge),
-            INT_ID => scalar(input, 4, charge),
-            LONG_ID => scalar(input, 8, charge),
-            FLOAT_ID => {
-                self.floats(input, Kind::Float, 1);
-                scalar(input, 4, charge)
+    fn root(&mut self, mut id: u8, level: u32) -> Result<(), ReadError> {
+        let mut parents = [0_u32; MAX_DEPTH as usize];
+        let mut depth = 0_usize;
+        let mut open = IN_COMPOUND;
+        loop {
+            let entered = match id {
+                BYTE_ID => {
+                    self.scalar(1)?;
+                    None
+                }
+                SHORT_ID => {
+                    self.scalar(2)?;
+                    None
+                }
+                INT_ID => {
+                    self.scalar(4)?;
+                    None
+                }
+                LONG_ID => {
+                    self.scalar(8)?;
+                    None
+                }
+                STRING_ID => {
+                    self.text()?;
+                    None
+                }
+                COMPOUND_ID => {
+                    self.enter(level, depth)?;
+                    self.open_slot(self.position())?;
+                    Some(IN_COMPOUND)
+                }
+                LIST_ID => {
+                    self.enter(level, depth)?;
+                    self.list()?
+                }
+                _ => {
+                    self.leaf(id)?;
+                    None
+                }
+            };
+            if let Some(entered) = entered {
+                if let Some(parent) = depth.checked_sub(1) {
+                    *parents.get_mut(parent).ok_or(ReadError::TooDeep)? = open as u32;
+                }
+                depth += 1;
+                open = entered;
             }
-            DOUBLE_ID => {
-                self.floats(input, Kind::Double, 1);
-                scalar(input, 8, charge)
+            loop {
+                if depth == 0 {
+                    return Ok(());
+                }
+                if open == IN_COMPOUND {
+                    id = self.byte()?;
+                    self.bytes += 1;
+                    if id != END_ID {
+                        self.key(id)?;
+                        break;
+                    }
+                } else if open >= ONE_ELEMENT {
+                    open -= ONE_ELEMENT;
+                    id = if open & LIST_OF_LISTS == 0 {
+                        COMPOUND_ID
+                    } else {
+                        LIST_ID
+                    };
+                    break;
+                }
+                self.close_slot();
+                depth -= 1;
+                if let Some(parent) = depth.checked_sub(1) {
+                    let saved = *parents.get(parent).ok_or(ReadError::TooDeep)?;
+                    open = if saved == u32::MAX {
+                        IN_COMPOUND
+                    } else {
+                        saved.into()
+                    };
+                }
             }
-            BYTE_ARRAY_ID => array(input, 1, charge),
-            INT_ARRAY_ID => array(input, 4, charge),
-            LONG_ARRAY_ID => array(input, 8, charge),
-            STRING_ID => self.text(input, charge),
-            LIST_ID => {
-                self.add(charge);
-                self.list(input, level)
-            }
-            COMPOUND_ID => {
-                self.add(charge);
-                self.compound(input, level)
-            }
-            _ => Err(ReadError::UnknownKind(id)),
         }
     }
 
-    #[inline]
-    fn floats(&mut self, input: &[u8], kind: Kind, count: usize) {
+    #[inline(always)]
+    fn key(&mut self, id: u8) -> Result<(), ReadError> {
+        let Some(key) = take_string(&mut self.rest) else {
+            return Err(without_key(id));
+        };
+        self.bytes += 2 * key.len() as u64;
+        self.tags += 1;
+        (self.visit)(Found::Key(key));
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn position(&self) -> usize {
+        self.total - self.rest.len()
+    }
+
+    #[inline(always)]
+    fn enter(&mut self, level: u32, depth: usize) -> Result<(), ReadError> {
+        let around = level as usize + depth;
+        if around >= MAX_DEPTH as usize {
+            return Err(ReadError::TooDeep);
+        }
+        (self.visit)(Found::Level(around as u32 + 1));
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn byte(&mut self) -> Result<u8, ReadError> {
+        let [byte] = take_array(&mut self.rest).ok_or(ReadError::UnexpectedEnd)?;
+        Ok(byte)
+    }
+
+    #[inline(always)]
+    fn length(&mut self) -> Result<usize, ReadError> {
+        let length =
+            i32::from_be_bytes(take_array(&mut self.rest).ok_or(ReadError::UnexpectedEnd)?);
+        usize::try_from(length).map_err(|_| ReadError::NegativeLength(length))
+    }
+
+    #[inline(always)]
+    fn scalar(&mut self, size: usize) -> Result<(), ReadError> {
+        self.rest = self.rest.get(size..).ok_or(ReadError::UnexpectedEnd)?;
+        self.bytes += size as u64;
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn array(&mut self, size: usize) -> Result<(), ReadError> {
+        let count = self.length()?;
+        let total = count.checked_mul(size).ok_or(ReadError::UnexpectedEnd)?;
+        self.scalar(total)
+    }
+
+    #[inline(always)]
+    fn text(&mut self) -> Result<(), ReadError> {
+        let text = take_string(&mut self.rest).ok_or(ReadError::UnexpectedEnd)?;
+        self.bytes += 2 * text.len() as u64;
+        (self.visit)(Found::Value(text));
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn floats(&mut self, kind: Kind, count: usize) {
         (self.visit)(Found::Floats {
             kind,
-            left: input.len(),
+            left: self.rest.len(),
             count,
         });
     }
 
-    #[inline]
-    fn text(&mut self, input: &'a [u8], charge: &mut Charge) -> Result<&'a [u8], ReadError> {
-        let (text, rest) = string(input)?;
-        charge.bytes += 2 * text.len() as u64;
-        (self.visit)(Found::Value(text));
-        Ok(rest)
-    }
-
-    #[inline]
-    fn strings(
-        &mut self,
-        mut input: &'a [u8],
-        count: usize,
-        charge: &mut Charge,
-    ) -> Result<&'a [u8], ReadError> {
-        for _ in 0..count {
-            input = self.text(input, charge)?;
-        }
-        Ok(input)
-    }
-
-    #[inline]
-    fn add(&mut self, charge: &mut Charge) {
-        let Charge { bytes, tags } = core::mem::take(charge);
-        self.bytes += bytes;
-        self.tags += tags;
-    }
-
-    #[inline]
-    fn enter(&mut self, level: u32) -> Result<u32, ReadError> {
-        if level >= MAX_DEPTH {
-            return Err(ReadError::TooDeep);
-        }
-        let inside = level + 1;
-        (self.visit)(Found::Level(inside));
-        Ok(inside)
-    }
-
-    #[inline]
-    fn open(&mut self) -> Result<usize, ReadError> {
-        let slot = self.slots.len();
-        if INDEXED {
-            if self.tags > self.tag_limit {
-                return Err(ReadError::Budget);
+    #[inline(always)]
+    fn leaf(&mut self, id: u8) -> Result<(), ReadError> {
+        match id {
+            BYTE_ID => self.scalar(1),
+            SHORT_ID => self.scalar(2),
+            INT_ID => self.scalar(4),
+            LONG_ID => self.scalar(8),
+            FLOAT_ID => {
+                self.floats(Kind::Float, 1);
+                self.scalar(4)
             }
-            self.slots.push(Slot::EMPTY);
-        }
-        Ok(slot)
-    }
-
-    #[inline]
-    fn close(&mut self, slot: usize, length: u32) {
-        if !INDEXED {
-            return;
-        }
-        let inner = self.slots.len() - slot - 1;
-        if let Some(entry) = self.slots.get_mut(slot) {
-            *entry = Slot {
-                length,
-                inner: inner as u32,
-            };
+            DOUBLE_ID => {
+                self.floats(Kind::Double, 1);
+                self.scalar(8)
+            }
+            BYTE_ARRAY_ID => self.array(1),
+            INT_ARRAY_ID => self.array(4),
+            LONG_ARRAY_ID => self.array(8),
+            STRING_ID => self.text(),
+            _ => Err(ReadError::UnknownKind(id)),
         }
     }
 
-    #[inline(never)]
-    fn list(&mut self, input: &'a [u8], level: u32) -> Result<&'a [u8], ReadError> {
-        let level = self.enter(level)?;
-        let before = input.len();
-        let (id, input) = byte(input)?;
-        let (count, mut input) = length(input)?;
-        let mut charge = Charge { bytes: 5, tags: 0 };
+    #[inline(always)]
+    fn list(&mut self) -> Result<Option<u64>, ReadError> {
+        let start = self.position();
+        let id = self.byte()?;
+        let count = self.length()?;
+        self.bytes += 5;
         if count == 0 {
-            self.add(&mut charge);
-            return Ok(input);
+            return Ok(None);
         }
         if id == END_ID {
             return Err(ReadError::EndList(i32::try_from(count).unwrap_or(i32::MAX)));
@@ -283,55 +309,64 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
         if let Some(size) = fixed_size(kind) {
             let total = count.checked_mul(size).ok_or(ReadError::UnexpectedEnd)?;
             if matches!(kind, Kind::Float | Kind::Double) {
-                self.floats(input, kind, count);
+                self.floats(kind, count);
             }
-            input = scalar(input, total, &mut charge)?;
-            container_length(before - input.len())?;
+            self.scalar(total)?;
             self.tags += count as u64;
-        } else {
-            if count > input.len() {
-                return Err(ReadError::UnexpectedEnd);
-            }
-            self.tags += count as u64;
-            let slot = self.open()?;
-            if kind == Kind::String {
-                input = self.strings(input, count, &mut charge)?;
-            } else {
-                for _ in 0..count {
-                    input = self.value(input, id, level, &mut charge)?;
-                }
-            }
-            self.close(slot, container_length(before - input.len())?);
+            self.bytes += 4 * count as u64;
+            return Ok(None);
         }
-        charge.bytes += 4 * count as u64;
-        self.add(&mut charge);
-        Ok(input)
+        if count > self.rest.len() {
+            return Err(ReadError::UnexpectedEnd);
+        }
+        self.tags += count as u64;
+        self.bytes += 4 * count as u64;
+        let of_lists = match kind {
+            Kind::List => true,
+            Kind::Compound => false,
+            _ => {
+                self.open_slot(start)?;
+                for _ in 0..count {
+                    self.leaf(id)?;
+                }
+                self.close_slot();
+                return Ok(None);
+            }
+        };
+        self.open_slot(start)?;
+        Ok(Some(count as u64 * ONE_ELEMENT + u64::from(of_lists)))
     }
 
-    #[inline(never)]
-    fn compound(&mut self, mut input: &'a [u8], level: u32) -> Result<&'a [u8], ReadError> {
-        let level = self.enter(level)?;
-        let before = input.len();
-        let slot = self.open()?;
-        let mut charge = Charge::default();
-        loop {
-            let (id, rest) = byte(input)?;
-            input = rest;
-            charge.bytes += 1;
-            if id == END_ID {
-                break;
+    #[inline(always)]
+    fn open_slot(&mut self, start: usize) -> Result<(), ReadError> {
+        if INDEXED {
+            if self.tags > self.tag_limit {
+                return Err(ReadError::Budget);
             }
-            let Ok((key, rest)) = string(input) else {
-                return Err(without_key(id));
-            };
-            charge.bytes += 2 * key.len() as u64;
-            charge.tags += 1;
-            (self.visit)(Found::Key(key));
-            input = self.value(rest, id, level, &mut charge)?;
+            let parent = self.slot as u32;
+            self.slot = self.slots.len();
+            self.slots.push(Slot {
+                length: start as u32,
+                inner: parent,
+            });
         }
-        self.close(slot, container_length(before - input.len())?);
-        self.add(&mut charge);
-        Ok(input)
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn close_slot(&mut self) {
+        if !INDEXED {
+            return;
+        }
+        let inner = (self.slots.len() - self.slot - 1) as u32;
+        let end = self.position() as u32;
+        if let Some(entry) = self.slots.get_mut(self.slot) {
+            self.slot = entry.inner as usize;
+            *entry = Slot {
+                length: end.wrapping_sub(entry.length),
+                inner,
+            };
+        }
     }
 }
 

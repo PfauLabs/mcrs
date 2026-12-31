@@ -1251,8 +1251,9 @@ the same disassembly. An allocation count uses a warm buffer. The rows do not re
 | 3 | `TagView::read` checks the bytes and fills the index in one walk. |
 | 3 | An index of a view read records nothing about the keys. `get` gives the last value for the key. |
 | 4 | The const parameter of the pass selects the bit "no key repeats". Only the serde read sets it. |
-| 3 | The first pass has one `match` on the kind byte for each tag. The leaf kinds are in the loops of the compound and of the list. Only a container is a call. A List of Strings has its own loop. |
-| 3 | The first pass takes the input and returns the rest by value. The counters of a compound and of a list are local. They go into the state before each container inside, so the budget compare sees each tag. |
+| 3 | The first pass is one loop with one `match` on the kind byte for each tag. It has no recursion. |
+| 3 | The first pass keeps the open containers in an array of 512 words on the machine stack. It does not allocate for them. |
+| 3 | A List of Strings and a List of arrays have their own loops. |
 | 3 | A List adds its number of elements to the tags before its first element. A test reads a List of empty compounds above the budget and shows that the index does not grow past the budget. |
 | 3 | The pass counts the deepest level only for `levels`. |
 | 3 | A hop scans first. It builds a tree only when a rule marks the value. A field that no rule changes keeps its original bytes. |
