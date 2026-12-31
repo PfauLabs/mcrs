@@ -11,7 +11,7 @@ pub use gui_atlas_layout::GuiAtlasLayout;
 pub use gui_atlas_load::{BLANK, GuiAtlasParts, GuiImageHandles, build_gui_atlas, load_gui_atlas};
 pub use gui_images::GuiImages;
 pub use gui_sprite_id::GuiSpriteId;
-pub use gui_texture_id::GuiTextureId;
+pub use gui_texture_id::{GuiTextureId, TitleArt};
 pub use inflate_zip::inflate_zip;
 pub use sprite::{Border, GuiSprite, Scaling, ScalingError};
 pub use stitch_request::{StitchRequest, StitchRequests};

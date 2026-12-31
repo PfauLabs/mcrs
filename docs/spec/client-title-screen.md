@@ -281,13 +281,16 @@ medium.
      `client-menu.md`, MENU-OPT-003. The title screen is its parent screen.
   5. "Quit Game" is at (W / 2 + 2, y0 + 48, 98, 20). It acts as TITLE-QUIT-001 states.
   6. The screen draws the logo and the edition at the positions and the sizes of TITLE-SCR-002.
-     They are `mcrs:textures/gui/title/logo.png` and `mcrs:textures/gui/title/edition.png`, and
-     the screen takes each whole texture (TITLE-DEV-008). It draws the vanilla version text of
-     TITLE-SCR-003, with no suffix.
+     It draws the vanilla version text of TITLE-SCR-003, with no suffix. If no resource pack
+     supplies `minecraft:textures/gui/title/minecraft.png`, the screen takes each whole texture
+     of `mcrs:textures/gui/title/logo.png` and `mcrs:textures/gui/title/edition.png`
+     (TITLE-DEV-008). If a resource pack supplies it, TITLE-SCR-002, steps 1 to 4 apply.
   7. "Multiplayer", "Minecraft Realms", "Friends", "Language..." and the splash text do not
      show. The copyright text does not show. The mcrs notice of TITLE-SCR-007 shows in its
      place.
   8. The draw order, the keys and the re-arrange are those of TITLE-SCR-005.
+  9. The client picks the logo of TITLE-SCR-002, step 2, one time for each start of the
+     client, not for each title screen (TITLE-DEV-008).
 - **Postconditions:** at W = 427 and H = 240:
   - "Singleplayer" is at (113, 108).
   - "Accessibility Settings" is at (203, 132). Its icon is at (206, 135).
@@ -996,16 +999,18 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Bug reference:** `none`.
 - **Test:** a differential test sets the vanilla option to 1.
 
-### TITLE-DEV-008: The title screen shows the logo of mcrs
+### TITLE-DEV-008: mcrs has its own logo, and picks the rare logo once
 
-- **Rule:** TITLE-SCR-006, step 6.
-- **Reference:** the logo and the edition of the game (TITLE-SCR-002). With the chance 0.0001, a
-  title screen shows a second logo.
-- **Reason:** mcrs is not the game of Mojang.
-- **Visible to the client:** yes. The logo reads "MC.RS", the edition reads "RUST EDITION", and
-  there is no second logo.
+- **Rule:** TITLE-SCR-006, step 6 and step 9.
+- **Reference:** each title screen shows the logo and the edition of the game, and picks the
+  rare logo when the client makes it (TITLE-SCR-002).
+- **Reason:** mcrs is not the game of Mojang. A resource pack that replaces the logo of the game
+  must still show. With the chance 0.0001, a player sees no difference between the two picks.
+- **Visible to the client:** yes. Without such a pack, the logo reads "MC.RS", the edition reads
+  "RUST EDITION", and there is no rare logo.
 - **Bug reference:** `none`.
-- **Test:** a differential test does not compare the logo or the edition texture.
+- **Test:** a differential test compares the logo and the edition only with a resource pack that
+  supplies `minecraft.png`. It does not compare the pick of the rare logo.
 
 ### TITLE-DEV-009: A tooltip fades with the title screen
 

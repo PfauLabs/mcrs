@@ -1,3 +1,23 @@
+use mcrs_minecraft_resource_pack::StackFile;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleArt {
+    Mcrs,
+    Game,
+}
+
+impl TitleArt {
+    pub(crate) fn of(pack: &ResourceSet) -> Self {
+        let logo = format!("minecraft/{}", GuiTextureId::TitleLogo.name());
+        if pack.files().stack(&logo).iter().all(StackFile::is_base) {
+            Self::Mcrs
+        } else {
+            Self::Game
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GuiTextureId {
     MenuBackground,
@@ -10,12 +30,13 @@ pub enum GuiTextureId {
     InworldFooterSeparator,
     TabHeaderBackground,
     TitleLogo,
+    TitleMinceraft,
     TitleEdition,
     UnknownServer,
 }
 
 impl GuiTextureId {
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::MenuBackground,
         Self::InworldMenuBackground,
         Self::MenuListBackground,
@@ -26,14 +47,20 @@ impl GuiTextureId {
         Self::InworldFooterSeparator,
         Self::TabHeaderBackground,
         Self::TitleLogo,
+        Self::TitleMinceraft,
         Self::TitleEdition,
         Self::UnknownServer,
     ];
 
-    pub(crate) const fn namespace(self) -> &'static str {
-        match self {
-            Self::TitleLogo | Self::TitleEdition => "mcrs",
-            _ => "minecraft",
+    pub(crate) fn path(self, title: TitleArt) -> String {
+        match (self, title) {
+            (Self::TitleLogo | Self::TitleMinceraft, TitleArt::Mcrs) => {
+                "mcrs/textures/gui/title/logo.png".to_owned()
+            }
+            (Self::TitleEdition, TitleArt::Mcrs) => {
+                "mcrs/textures/gui/title/edition.png".to_owned()
+            }
+            _ => format!("minecraft/{}", self.name()),
         }
     }
 
@@ -49,7 +76,8 @@ impl GuiTextureId {
             Self::FooterSeparator => "textures/gui/footer_separator.png",
             Self::InworldFooterSeparator => "textures/gui/inworld_footer_separator.png",
             Self::TabHeaderBackground => "textures/gui/tab_header_background.png",
-            Self::TitleLogo => "textures/gui/title/logo.png",
+            Self::TitleLogo => "textures/gui/title/minecraft.png",
+            Self::TitleMinceraft => "textures/gui/title/minceraft.png",
             Self::TitleEdition => "textures/gui/title/edition.png",
             Self::UnknownServer => "textures/misc/unknown_server.png",
         }
