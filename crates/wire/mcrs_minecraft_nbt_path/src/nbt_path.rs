@@ -56,20 +56,25 @@ impl NbtPath {
         Ok(())
     }
 
-    pub fn get_or_create<'t>(
+    pub fn get_or_create<'t, 'n>(
         &self,
         root: &'t mut NbtTag,
-        new_tag: &NbtTag,
+        new_tag: impl Into<TagRef<'n>>,
         out: &mut Vec<&'t mut NbtTag>,
     ) -> Result<(), NbtPathOperationError> {
-        get_or_create(&self.nodes, SliceEnd::AtLastNode, root, new_tag, out)
+        get_or_create(&self.nodes, SliceEnd::AtLastNode, root, new_tag.into(), out)
     }
 
-    pub fn set(&self, root: &mut NbtTag, value: &NbtTag) -> Result<(), NbtPathOperationError> {
+    pub fn set<'v>(
+        &self,
+        root: &mut NbtTag,
+        value: impl Into<TagRef<'v>>,
+    ) -> Result<(), NbtPathOperationError> {
+        let value = value.into();
         let Some((last, middle)) = self.nodes.split_last() else {
             return Ok(());
         };
-        if level_at_least(value.view(), DEPTH_LIMIT.saturating_sub(self.nodes.len())) {
+        if level_at_least(value, DEPTH_LIMIT.saturating_sub(self.nodes.len())) {
             return Err(NbtPathOperationError::TooDeep);
         }
         let mut parents: Vec<&mut NbtTag> = Vec::new();
@@ -81,7 +86,7 @@ impl NbtPath {
                 middle,
                 SliceEnd::BeforeLastNode,
                 root,
-                &new_tag,
+                new_tag.view(),
                 &mut parents,
             )?;
         }
@@ -102,7 +107,7 @@ fn get_or_create<'t>(
     nodes: &[Node],
     end: SliceEnd,
     root: &'t mut NbtTag,
-    new_tag: &NbtTag,
+    new_tag: TagRef<'_>,
     out: &mut Vec<&'t mut NbtTag>,
 ) -> Result<(), NbtPathOperationError> {
     let mut current: Vec<&'t mut NbtTag> = Vec::new();
@@ -120,7 +125,7 @@ fn get_or_create<'t>(
         let before = target.len();
         let mut gave_element = false;
         for tag in current.drain(..) {
-            let create = || following.map_or_else(|| new_tag.clone(), new_tag_before);
+            let create = || following.map_or_else(|| new_tag.to_tag(), new_tag_before);
             gave_element |= node.get_or_create(tag, create, target);
         }
         if before_last_node && !gave_element && target.len() == before {

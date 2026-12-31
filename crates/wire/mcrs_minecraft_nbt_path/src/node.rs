@@ -131,37 +131,37 @@ impl Node {
         false
     }
 
-    pub(crate) fn write(&self, tag: &mut NbtTag, value: &NbtTag) {
+    pub(crate) fn write(&self, tag: &mut NbtTag, value: TagRef<'_>) {
         match (self, tag) {
             (Node::Name(name), NbtTag::Compound(compound)) => {
-                compound.insert(name, value.clone());
+                compound.insert(name, value.to_tag());
             }
             (Node::NamePattern { name, pattern }, NbtTag::Compound(compound)) => {
                 let target = compound.get_mut(name);
                 if let Some(existing) = target
                     && is_matching_compound(pattern, existing.view())
                 {
-                    *existing = value.clone();
+                    *existing = value.to_tag();
                 }
             }
             (Node::All | Node::ElementPattern(_), NbtTag::List(list)) if list.is_empty() => {
-                list.items_mut().push(value.clone());
+                list.items_mut().push(value.to_tag());
             }
             (Node::All, NbtTag::List(list)) => {
                 for element in list.items_mut() {
-                    *element = value.clone();
+                    *element = value.to_tag();
                 }
             }
             (Node::Index(index), NbtTag::List(list)) => {
                 let length = list.len();
                 if let Some(element) = resolve(*index, length).and_then(|at| list.get_mut(at)) {
-                    *element = value.clone();
+                    *element = value.to_tag();
                 }
             }
             (Node::ElementPattern(pattern), NbtTag::List(list)) => {
                 for element in list.items_mut() {
                     if is_matching_compound(pattern, element.view()) {
-                        *element = value.clone();
+                        *element = value.to_tag();
                     }
                 }
             }
@@ -170,7 +170,7 @@ impl Node {
         }
     }
 
-    fn write_array(&self, tag: &mut NbtTag, value: &NbtTag) {
+    fn write_array(&self, tag: &mut NbtTag, value: TagRef<'_>) {
         let Some(number) = value.as_number() else {
             return;
         };
