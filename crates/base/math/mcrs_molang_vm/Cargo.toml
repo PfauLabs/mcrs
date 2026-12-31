@@ -4,6 +4,7 @@ description = "Scalar evaluator of the programs that the Molang compiler makes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [lib]
 test = false

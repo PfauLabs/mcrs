@@ -4,6 +4,7 @@ description = "An NBT path read from text, and its selection, get-or-create and 
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [lib]
 test = false

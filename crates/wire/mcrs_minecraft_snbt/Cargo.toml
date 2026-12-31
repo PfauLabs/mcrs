@@ -1,9 +1,10 @@
 [package]
 name = "mcrs_minecraft_snbt"
-description = "The read and the write of stringified NBT as the game reads and writes it"
+description = "Read and write stringified NBT (SNBT) as Minecraft: Java Edition does"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [lib]
 doctest = false
