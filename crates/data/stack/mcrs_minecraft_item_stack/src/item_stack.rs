@@ -94,7 +94,10 @@ impl ItemStack {
 
 impl PartialEq for ItemStack {
     fn eq(&self, other: &Self) -> bool {
-        self.count() == other.count() && self.same_components(other, &mut Compare::default())
+        self.count() == other.count()
+            && self.same_item(other)
+            && (self.patch() == other.patch()
+                || self.same_components(other, &mut Compare::default()))
     }
 }
 
