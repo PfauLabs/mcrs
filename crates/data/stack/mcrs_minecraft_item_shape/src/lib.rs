@@ -57,6 +57,7 @@ pub use value_ref::ValueView;
 pub use wire_check::CheckOnly;
 pub use wire_check::WireCheck;
 pub use wire_check::WireSink;
+pub use wire_check::check_component_quota;
 pub use wire_sink::Cut;
 pub use wire_sink::Fate;
 pub use wire_sink::IdForm;

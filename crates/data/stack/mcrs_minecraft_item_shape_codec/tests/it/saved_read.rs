@@ -13,7 +13,7 @@ use mcrs_minecraft_item_shape::shapes::{
 };
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_item_shape_codec::read_wire;
+use mcrs_minecraft_item_shape_codec::{read_wire, write_wire};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
@@ -529,5 +529,81 @@ fn stk_shp_072_a_written_page_reads_a_bare_text_as_its_raw_value() {
         assert_eq!(named, page_read(report_names().unwrap(), &map), "{bare}");
         assert_eq!(page_read(&NoNames, &bare), named, "{bare}");
         assert_eq!(page_read(&NoNames, &map), named, "{map}");
+    }
+}
+
+const PADDING_STRINGS: usize = 1100;
+
+fn padding(length: usize) -> String {
+    let each = length.div_ceil(PADDING_STRINGS);
+    let strings: Vec<String> = (0..PADDING_STRINGS)
+        .map(|index| "x".repeat(each.min(length - (index * each).min(length))))
+        .collect();
+    serde_json::to_string(&strings).unwrap()
+}
+
+#[test]
+fn stk_shp_076_each_network_nbt_of_a_component_has_a_quota_of_2097152() {
+    let cases: [(&str, &str, &str, usize); 4] = [
+        ("minecraft:custom_data", r#"{"a":"#, "}", 1_026_501),
+        (
+            "minecraft:custom_name",
+            r#"{"text":"","extra":"#,
+            "}",
+            1_026_443,
+        ),
+        (
+            "minecraft:lock",
+            r#"{"components":{"minecraft:custom_data":{"a":"#,
+            "}}}",
+            1_026_358,
+        ),
+        (
+            "minecraft:can_break",
+            r#"{"predicates":{"minecraft:writable_book_content":{"pages":{"contains":"#,
+            "}}}}",
+            1_026_433,
+        ),
+    ];
+    for (kind, before, after, longest) in cases {
+        for (length, fits) in [(longest, true), (longest + 1, false)] {
+            let json = format!("{before}{}{after}", padding(length));
+            let tag: Tag = serde_json::from_str(&json).unwrap();
+            let read = from_json(kind, &json).expect("the component has a shape");
+            assert_eq!(
+                read.is_ok(),
+                fits,
+                "{kind} from JSON at {length}: {:?}",
+                read.err()
+            );
+            let read = saved_read(kind, TagDeserializer(tag.view())).unwrap();
+            assert_eq!(
+                read.is_ok(),
+                fits,
+                "{kind} from NBT at {length}: {:?}",
+                read.err()
+            );
+            if kind == "minecraft:can_break" {
+                continue;
+            }
+            let mut wire = Vec::new();
+            tag.encode(&mut wire).unwrap();
+            let refused = |result: Result<(), ShapeError>| match result {
+                Ok(()) => false,
+                Err(ShapeError::QuotaExceeded) => true,
+                Err(error) => panic!("{kind} at {length}: {error:?}"),
+            };
+            let read = wire_read_bytes(kind, &wire).map(drop);
+            assert_eq!(refused(read), !fits, "{kind} from the wire at {length}");
+
+            let mut value = Vec::new();
+            let names = report_names().unwrap();
+            SavedSeed::new(SHAPES, component(kind), names, &mut value)
+                .unwrap()
+                .write(&tag)
+                .unwrap();
+            let written = write_wire(&SHAPES, component(kind), &value, names, &mut Vec::new());
+            assert_eq!(refused(written), !fits, "{kind} to the wire at {length}");
+        }
     }
 }

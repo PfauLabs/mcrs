@@ -1306,10 +1306,10 @@ fn container_of_two(length: usize) -> Vec<u8> {
 }
 
 #[test]
-fn one_wire_stack_shares_one_nbt_budget_with_the_stacks_inside_it() {
+fn one_nbt_has_a_quota_and_a_wire_stack_shares_one_budget_with_the_stacks_inside_it() {
     let cases = [
-        (byte_array_under_a(2_097_148), true),
-        (byte_array_under_a(2_097_149), false),
+        (byte_array_under_a(2_097_014), true),
+        (byte_array_under_a(2_097_015), false),
         (container_of_two(1_048_572), true),
         (container_of_two(1_048_573), false),
     ];

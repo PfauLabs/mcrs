@@ -11,9 +11,7 @@ use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::Compound;
-use mcrs_minecraft_nbt::CompoundRef;
-use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -72,6 +70,7 @@ use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
 use crate::stack_key::TAG_MARKER;
+use crate::wire_writer::{check_saved_value, check_text, check_written};
 use crate::written::Earlier;
 use crate::written::REMOVAL;
 use crate::written::SLOT_SIZE;
@@ -107,11 +106,9 @@ impl<'a, L: NameIds> SavedSeed<'a, L> {
         output: &'a mut Vec<u8>,
     ) -> Option<Self> {
         let node = table.root_node(root)?;
-        let node = match table.node(node)? {
-            Shape::SavedNbt(item) => *item,
-            _ => node,
-        };
-        Some(Self::of_node(table, root, names, node, output))
+        let mut seed = Self::of_node(table, root, names, node, output);
+        seed.seed.reader.quota = Quota::Checked;
+        Some(seed)
     }
 
     pub(crate) fn of_node(
@@ -135,6 +132,7 @@ impl<'a, L: NameIds> SavedSeed<'a, L> {
 impl<L: NameIds> SavedSeed<'_, L> {
     pub fn write<T: Serialize + ?Sized>(mut self, value: &T) -> Result<(), ShapeError> {
         self.seed.reader.entries = EntryMode::Id;
+        self.seed.reader.quota = Quota::Skipped;
         let mut recorded = Vec::new();
         TextTape::record(value, &mut recorded)?;
         self.deserialize(TextTape::binary(&recorded))
@@ -194,11 +192,18 @@ enum EntryMode {
     Id,
 }
 
+#[derive(Clone, Copy)]
+enum Quota {
+    Checked,
+    Skipped,
+}
+
 struct SavedReader<'t, L> {
     table: ShapeTable<'t>,
     root: RootId,
     names: &'t L,
     entries: EntryMode,
+    quota: Quota,
     nested_events: u8,
 }
 
@@ -301,6 +306,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
             root,
             names,
             entries: EntryMode::Name,
+            quota: Quota::Skipped,
             nested_events: 0,
         }
     }
@@ -1490,7 +1496,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                     self.var_int(id, out).map_err(fail)?;
                     if predicate {
                         let root = self.splitter().predicate_root(id).map_err(fail)?;
-                        map.next_value_seed(self.seed(root, out))?;
+                        map.next_value_seed(NetworkSeed(self.seed(root, out)))?;
                     } else {
                         let FreeTag(tag) = map.next_value()?;
                         self.encode(&tag, out).map_err(fail)?;
@@ -1500,7 +1506,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                     let id = i32::from(id);
                     self.var_int(id, out).map_err(fail)?;
                     let root = self.splitter().predicate_root(id).map_err(fail)?;
-                    map.next_value_seed(self.seed(root, out))?;
+                    map.next_value_seed(NetworkSeed(self.seed(root, out)))?;
                 }
             }
             count = count.saturating_add(1);
@@ -1510,7 +1516,16 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     }
 
     fn encode(self, tag: &Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        tag.encode(&mut *out).map_err(|_| self.bad())
+        let start = out.len();
+        tag.encode(&mut *out).map_err(|_| self.bad())?;
+        if !self.has_quota() {
+            return Ok(());
+        }
+        check_written(out, start)
+    }
+
+    fn has_quota(self) -> bool {
+        matches!(self.quota, Quota::Checked) && matches!(self.root, RootId::Component(_))
     }
 
     fn nbt(self, form: NbtForm, tag: Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
@@ -1740,6 +1755,25 @@ fn channel(value: f32) -> u32 {
 #[serde(transparent)]
 struct FreeTag(#[serde(deserialize_with = "free_nbt")] Tag);
 
+struct NetworkSeed<'t, 'o, L>(NodeSeed<'t, 'o, L>);
+
+impl<'de, L: NameIds> DeserializeSeed<'de> for NetworkSeed<'_, '_, L> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        let Self(mut seed) = self;
+        let NodeSeed { reader, node, .. } = seed;
+        if !reader.has_quota() {
+            return seed.deserialize(deserializer);
+        }
+        seed.reader.quota = Quota::Skipped;
+        let value = DataValue::deserialize(deserializer)?;
+        seed.deserialize(value.as_ref().into_deserializer())
+            .map_err(|error: ReadError| de::Error::custom(error))?;
+        check_saved_value(reader.table, reader.root, node, value.as_ref()).map_err(fail)
+    }
+}
+
 struct NodeSeed<'t, 'o, L> {
     reader: SavedReader<'t, L>,
     node: NodeId,
@@ -1761,7 +1795,12 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 if let EntryMode::Name = reader.entries {
                     reader.events(&text).map_err(fail)?;
                 }
-                TextTape::record(&text, out).map_err(|_| fail(reader.bad()))
+                let start = out.len();
+                TextTape::record(&text, out).map_err(|_| fail(reader.bad()))?;
+                if !reader.has_quota() {
+                    return Ok(());
+                }
+                check_text(&text, start, out).map_err(fail)
             }
             Shape::Nbt(form) => {
                 let tag = free_nbt(deserializer)?;
@@ -1771,7 +1810,7 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 let tag = free_nbt(deserializer)?;
                 reader.typed_nbt(*table, tag, out).map_err(fail)
             }
-            Shape::SavedNbt(item) => reader.seed(*item, out).deserialize(deserializer),
+            Shape::SavedNbt(item) => NetworkSeed(reader.seed(*item, out)).deserialize(deserializer),
             Shape::Bool if deserializer.is_human_readable() => {
                 deserializer.deserialize_bool(NodeVisitor {
                     reader,

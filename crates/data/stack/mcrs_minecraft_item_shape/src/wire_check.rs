@@ -1,5 +1,5 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_nbt::{Budget, MAX_DEPTH, NetworkTag, ReadError};
+use mcrs_minecraft_nbt::{Budget, COMPONENT_QUOTA, MAX_DEPTH, NetworkTag, ReadError};
 
 use crate::name_table::NameTable;
 use crate::shape::ArrayForm;
@@ -862,9 +862,9 @@ impl<'t> WireCheck<'t> {
     ) -> Result<(), ShapeError> {
         let mut unlimited = Budget::unlimited();
         let budget = sink.budget().unwrap_or(&mut unlimited);
-        NetworkTag::read_below(input, level, budget)
-            .map(drop)
-            .map_err(|error| self.nbt_error(error, input))
+        let nbt = NetworkTag::read_below(input, level, budget)
+            .map_err(|error| self.nbt_error(error, input))?;
+        check_component_quota(nbt)
     }
 
     #[cold]
@@ -879,6 +879,14 @@ impl<'t> WireCheck<'t> {
             }
             _ => self.bad(),
         }
+    }
+}
+
+pub fn check_component_quota(nbt: NetworkTag<'_>) -> Result<(), ShapeError> {
+    match nbt.tag().component_charge_fits(COMPONENT_QUOTA) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(ShapeError::QuotaExceeded),
+        Err(_) => Err(ShapeError::Malformed),
     }
 }
 
