@@ -6,15 +6,14 @@ use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
-use mcrs_minecraft_nbt::{Error, NbtBudget, ReadError, split_wire, with_nbt_budget};
+use mcrs_minecraft_nbt::{Error, NbtBudget, split_wire, with_nbt_budget};
 use mcrs_minecraft_nbt_serde::nbt_compress::{
     from_gzip_bytes, read_gzip_compound_tag, to_gzip_bytes_vec, write_gzip_compound_tag_to_bytes,
 };
 use mcrs_minecraft_nbt_serde::serializer::to_bytes;
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, Refusal, WalkError, WireBytesError, encode_wire_bytes, from_bytes,
-    from_bytes_unnamed, from_tag, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array,
-    read_wire, to_nbt_tag,
+    ArrayKind, ArrayVisitor, WireBytesError, encode_wire_bytes, from_bytes, from_bytes_unnamed,
+    from_tag, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array, read_wire, to_nbt_tag,
 };
 use mcrs_minecraft_wire::Decode;
 use serde::de::DeserializeOwned;
@@ -70,30 +69,8 @@ fn failure(error: Error) -> Failure {
 
 pub(crate) fn from_walk<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
     let mut budget = mcrs_minecraft_nbt::Budget::unlimited();
-    mcrs_minecraft_nbt_serde::walk_from(&mut bytes, &mut budget).map_err(|error| Failure {
-        fault: walk_fault(error),
-        message: error.to_string(),
-    })
-}
-
-fn walk_fault(error: WalkError) -> Fault {
-    match error {
-        WalkError::Refused(Refusal::Read(read)) => match read {
-            ReadError::UnexpectedEnd => Fault::Truncated,
-            ReadError::UnknownKind(_) => Fault::UnknownKind,
-            ReadError::EndRoot => Fault::AbsentRoot,
-            ReadError::RootKind(_) => Fault::RootKind,
-            ReadError::NegativeLength(_) => Fault::NegativeLength,
-            ReadError::EndList(_) => Fault::EndList,
-            ReadError::TooDeep => Fault::TooDeep,
-            ReadError::TooLarge => Fault::TooLong,
-            ReadError::Budget => Fault::Rejected,
-        },
-        WalkError::Refused(Refusal::MalformedString) => Fault::MalformedString,
-        WalkError::Missing(_) | WalkError::Refused(Refusal::Mismatch | Refusal::Duplicate) => {
-            Fault::Rejected
-        }
-    }
+    mcrs_minecraft_nbt_serde::walk_from(&mut bytes, &mut budget)
+        .map_err(|error| failure(error.into_error()))
 }
 
 pub(crate) fn from_stream<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {

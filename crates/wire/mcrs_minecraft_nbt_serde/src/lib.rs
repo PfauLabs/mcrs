@@ -29,7 +29,7 @@ pub use serializer::to_bytes;
 pub use tag_deserializer::{ArrayAccess, from_compound, from_tag};
 pub use tag_serializer::{to_nbt_compound, to_nbt_tag};
 pub use walk::{walk_from, walk_from_seed};
-pub use walk_error::{Refusal, WalkError};
+pub use walk_error::WalkError;
 pub use wire::{WireDeserializer, encode_wire, read_wire};
 pub use wire_bytes::encode_wire_bytes;
 pub use wire_bytes_error::WireBytesError;

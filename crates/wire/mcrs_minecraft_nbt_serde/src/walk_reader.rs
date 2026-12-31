@@ -5,11 +5,11 @@ use mcrs_minecraft_nbt::{
     Kind, LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, ReadError, SHORT_ID, STRING_ID, StrRef,
 };
 use serde::de;
+use std::marker::PhantomData;
 
-use crate::walk_error::{Refusal, WalkError};
+use crate::walk_error::Refuse;
 
-#[derive(Clone, Copy)]
-pub(crate) struct Reader<'de> {
+pub(crate) struct Reader<'de, E> {
     pub(crate) input: &'de [u8],
     pub(crate) bytes: u64,
     pub(crate) tags: u64,
@@ -19,7 +19,17 @@ pub(crate) struct Reader<'de> {
     pub(crate) exact: bool,
     dirty: bool,
     broken: Option<ReadError>,
+    error: PhantomData<E>,
 }
+
+impl<E> Clone for Reader<'_, E> {
+    #[inline]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<E> Copy for Reader<'_, E> {}
 
 #[derive(Clone, Copy)]
 pub(crate) struct Mark<'de> {
@@ -69,7 +79,7 @@ pub(crate) fn split_number(input: &mut &[u8], id: u8) -> Option<Num> {
     })
 }
 
-impl<'de> Reader<'de> {
+impl<'de, E: Refuse> Reader<'de, E> {
     #[inline]
     pub(crate) fn new(input: &'de [u8], limit: Budget, exact: bool) -> Self {
         Self {
@@ -82,6 +92,7 @@ impl<'de> Reader<'de> {
             exact,
             dirty: false,
             broken: None,
+            error: PhantomData,
         }
     }
 
@@ -96,38 +107,30 @@ impl<'de> Reader<'de> {
     }
 
     #[inline]
-    pub(crate) fn finish<T>(
-        &mut self,
-        value: Result<T, WalkError>,
-        input: &mut &'de [u8],
-        budget: &mut Budget,
-    ) -> Result<T, WalkError> {
-        if let Some(error) = self.broken {
-            return Err(WalkError::Refused(Refusal::Read(error)));
-        }
-        let value = value?;
-        let (Some(bytes), Some(tags)) = (
+    pub(crate) fn commit(&self, input: &mut &'de [u8], budget: &mut Budget) -> bool {
+        let (None, Some(bytes), Some(tags)) = (
+            self.broken,
             budget.bytes.checked_sub(self.bytes),
             budget.tags.checked_sub(self.tags),
         ) else {
-            return Err(self.fail(ReadError::Budget));
+            return false;
         };
         *budget = Budget { bytes, tags };
         *input = self.input;
-        Ok(value)
+        true
     }
 
     #[cold]
     #[inline(never)]
-    pub(crate) fn fail(&mut self, error: ReadError) -> WalkError {
+    pub(crate) fn fail(&mut self, error: ReadError) -> E {
         let error = *self.broken.get_or_insert(error);
         self.input = &[];
         self.pending = END_ID;
-        WalkError::Refused(Refusal::Read(error))
+        E::read(error)
     }
 
     #[inline]
-    pub(crate) fn within_budget(&mut self) -> Result<(), WalkError> {
+    pub(crate) fn within_budget(&mut self) -> Result<(), E> {
         if self.bytes > self.limit.bytes || self.tags > self.limit.tags {
             return Err(self.fail(ReadError::Budget));
         }
@@ -135,7 +138,7 @@ impl<'de> Reader<'de> {
     }
 
     #[inline(always)]
-    pub(crate) fn take<const N: usize>(&mut self) -> Result<[u8; N], WalkError> {
+    pub(crate) fn take<const N: usize>(&mut self) -> Result<[u8; N], E> {
         match self.input.split_first_chunk() {
             Some((&head, rest)) => {
                 self.input = rest;
@@ -146,7 +149,7 @@ impl<'de> Reader<'de> {
     }
 
     #[inline(always)]
-    pub(crate) fn slice(&mut self, length: usize) -> Result<&'de [u8], WalkError> {
+    pub(crate) fn slice(&mut self, length: usize) -> Result<&'de [u8], E> {
         match self.input.split_at_checked(length) {
             Some((head, rest)) => {
                 self.input = rest;
@@ -157,13 +160,13 @@ impl<'de> Reader<'de> {
     }
 
     #[inline(always)]
-    pub(crate) fn string(&mut self) -> Result<&'de [u8], WalkError> {
+    pub(crate) fn string(&mut self) -> Result<&'de [u8], E> {
         let length = u16::from_be_bytes(self.take()?);
         self.slice(usize::from(length))
     }
 
     #[inline(always)]
-    pub(crate) fn count(&mut self) -> Result<usize, WalkError> {
+    pub(crate) fn count(&mut self) -> Result<usize, E> {
         let length = i32::from_be_bytes(self.take()?);
         match usize::try_from(length) {
             Ok(count) => Ok(count),
@@ -172,14 +175,14 @@ impl<'de> Reader<'de> {
     }
 
     #[inline(always)]
-    pub(crate) fn text(&mut self) -> Result<&'de [u8], WalkError> {
+    pub(crate) fn text(&mut self) -> Result<&'de [u8], E> {
         let text = self.string()?;
         self.bytes += 2 * text.len() as u64;
         Ok(text)
     }
 
     #[inline(always)]
-    pub(crate) fn array(&mut self, width: usize) -> Result<&'de [u8], WalkError> {
+    pub(crate) fn array(&mut self, width: usize) -> Result<&'de [u8], E> {
         let count = self.count()?;
         let Some(length) = count.checked_mul(width) else {
             return Err(self.fail(ReadError::UnexpectedEnd));
@@ -190,7 +193,7 @@ impl<'de> Reader<'de> {
     }
 
     #[inline(always)]
-    pub(crate) fn number(&mut self, id: u8) -> Result<Num, WalkError> {
+    pub(crate) fn number(&mut self, id: u8) -> Result<Num, E> {
         match split_number(&mut self.input, id) {
             Some(number) => Ok(number),
             None => Err(self.fail(ReadError::UnexpectedEnd)),
@@ -198,7 +201,7 @@ impl<'de> Reader<'de> {
     }
 
     #[inline]
-    pub(crate) fn enter(&mut self) -> Result<(), WalkError> {
+    pub(crate) fn enter(&mut self) -> Result<(), E> {
         if self.level >= MAX_DEPTH {
             return Err(self.fail(ReadError::TooDeep));
         }
@@ -239,7 +242,7 @@ impl<'de> Reader<'de> {
     }
 
     #[inline]
-    pub(crate) fn skip(&mut self, id: u8) -> Result<(), WalkError> {
+    pub(crate) fn skip(&mut self, id: u8) -> Result<(), E> {
         match id {
             BYTE_ID..=DOUBLE_ID => {
                 let size = width(id);
@@ -256,7 +259,7 @@ impl<'de> Reader<'de> {
     }
 
     #[inline(never)]
-    fn skip_nested(&mut self, id: u8) -> Result<(), WalkError> {
+    fn skip_nested(&mut self, id: u8) -> Result<(), E> {
         let Some(kind) = Kind::from_id(id) else {
             return Err(self.fail(ReadError::UnknownKind(id)));
         };
@@ -276,7 +279,7 @@ impl<'de> Reader<'de> {
     }
 
     #[inline]
-    pub(crate) fn skip_pending(&mut self) -> Result<(), WalkError> {
+    pub(crate) fn skip_pending(&mut self) -> Result<(), E> {
         match std::mem::replace(&mut self.pending, END_ID) {
             END_ID => Ok(()),
             id => self.skip(id),
@@ -285,13 +288,13 @@ impl<'de> Reader<'de> {
 }
 
 #[inline]
-pub(crate) fn visit_text<'de, V: de::Visitor<'de>>(
+pub(crate) fn visit_text<'de, V: de::Visitor<'de>, E: Refuse>(
     text: &'de [u8],
     visitor: V,
-) -> Result<V::Value, WalkError> {
+) -> Result<V::Value, E> {
     match StrRef::new(text).to_str() {
         Ok(Cow::Borrowed(text)) => visitor.visit_borrowed_str(text),
         Ok(Cow::Owned(text)) => visitor.visit_string(text),
-        Err(_) => Err(WalkError::Refused(Refusal::MalformedString)),
+        Err(_) => Err(E::malformed_string()),
     }
 }

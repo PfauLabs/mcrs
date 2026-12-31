@@ -440,10 +440,15 @@ where
     T: for<'de> Deserialize<'de> + fmt::Debug,
 {
     let bytes = hex(&stored(value));
-    let streamed = from_stream::<Stored<T>>(&bytes).expect_err(value).message;
+    let sources = each_source::<Stored<T>>(&bytes);
+    let messages = sources.map(|(source, read)| (source, read.expect_err(value).message));
+    let [(_, streamed), ..] = &messages;
     assert!(streamed.contains(expected), "{value}: {streamed}");
-    let held = from_tree::<Stored<T>>(&bytes).expect_err(value).message;
-    assert_eq!(streamed, held, "{value}");
+    for (source, message) in &messages {
+        if *source != "slice" {
+            assert_eq!(message, streamed, "{source}: {value}");
+        }
+    }
 }
 
 #[test]

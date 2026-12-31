@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 
 use mcrs_minecraft_nbt::{Budget, ReadError};
-use mcrs_minecraft_nbt_serde::{Refusal, WalkError, walk_from, walk_from_seed};
+use mcrs_minecraft_nbt_serde::{WalkError, walk_from, walk_from_seed};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer};
 
@@ -27,12 +27,21 @@ fn swallowed<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Pair>,
     Ok(Pair::deserialize(deserializer).ok())
 }
 
-fn read<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, WalkError> {
-    walk_from(&mut &*bytes, &mut Budget::unlimited())
+fn read<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    message(walk_from(&mut &*bytes, &mut Budget::unlimited()))
 }
 
-const fn refused(error: ReadError) -> WalkError {
-    WalkError::Refused(Refusal::Read(error))
+fn refused(error: ReadError) -> String {
+    match error {
+        ReadError::UnexpectedEnd => "NBT reading was cut short: failed to fill whole buffer".into(),
+        ReadError::TooDeep => mcrs_minecraft_nbt::Error::TooDeep.to_string(),
+        ReadError::Budget => mcrs_minecraft_nbt::Error::QuotaExceeded.to_string(),
+        _ => error.to_string(),
+    }
+}
+
+fn message<T>(read: Result<T, WalkError>) -> Result<T, String> {
+    read.map_err(|error| error.to_string())
 }
 
 #[test]
@@ -40,11 +49,11 @@ fn the_last_repeated_key_wins() {
     let twice = hex("0a 03 0001 61 00000001 03 0001 62 00000002 03 0001 61 00000003 00");
     let expected = Pair { a: 3, b: 2 };
     assert_eq!(read(&twice), Ok(expected));
-    let seeded = walk_from_seed(
+    let seeded = message(walk_from_seed(
         std::marker::PhantomData::<Pair>,
         &mut &twice[..],
         &mut Budget::unlimited(),
-    );
+    ));
     assert_eq!(seeded, Ok(Pair { a: 3, b: 2 }));
     assert_eq!(
         read(&twice),
@@ -122,7 +131,7 @@ fn the_budget_is_the_budget_of_the_check() {
     let mut rest = &bytes[..];
     mcrs_minecraft_nbt::NetworkTag::read(&mut rest, &mut checked).expect("a tag");
     let mut walked = Budget::default();
-    let read: Result<Pair, _> = walk_from(&mut &bytes[..], &mut walked);
+    let read: Result<Pair, _> = message(walk_from(&mut &bytes[..], &mut walked));
     assert_eq!(read, Ok(Pair { a: 1, b: 0 }));
     assert_eq!(walked, checked);
     let spent = Budget::default().tags - checked.tags;
@@ -130,7 +139,7 @@ fn the_budget_is_the_budget_of_the_check() {
         tags: spent - 1,
         ..Budget::default()
     };
-    let read: Result<Pair, _> = walk_from(&mut &bytes[..], &mut small);
+    let read: Result<Pair, _> = message(walk_from(&mut &bytes[..], &mut small));
     assert_eq!(read, Err(refused(ReadError::Budget)));
 }
 
