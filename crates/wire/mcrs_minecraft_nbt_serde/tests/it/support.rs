@@ -73,6 +73,11 @@ pub(crate) fn from_walk<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Fail
         .map_err(|error| failure(error.into_error()))
 }
 
+pub(crate) fn from_walked_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
+    mcrs_minecraft_nbt_serde::from_file(bytes, &mut Budget::unlimited())
+        .map_err(|error| failure(error.into_error()))
+}
+
 pub(crate) fn from_stream<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
     from_bytes_unnamed(Cursor::new(bytes)).map_err(failure)
 }

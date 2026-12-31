@@ -6,6 +6,7 @@ mod gzip;
 mod mapping_read;
 mod mapping_write;
 mod numbers;
+mod parity;
 mod support;
 mod walk;
 mod write_alloc;

@@ -235,3 +235,20 @@ fn an_array_reads_as_the_present_reader_reads_it() {
         assert_as_the_present_reader::<Kinded>(&format!("0a 08 0001 74 0003 4f6e65 {array} 00"));
     }
 }
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Turned {
+    r: (i32, i32),
+    a: i32,
+}
+
+#[test]
+fn a_tuple_skips_the_rest_of_a_longer_list() {
+    for list in [
+        "09 0001 72 03 00000003 00000001 00000002 00000003",
+        "09 0001 72 0a 00000003 03 0000 00000001 00 03 0000 00000002 00 00",
+    ] {
+        let bytes = hex(&format!("0a {list} 03 0001 61 00000007 00"));
+        assert_eq!(read(&bytes), Ok(Turned { r: (1, 2), a: 7 }));
+    }
+}
