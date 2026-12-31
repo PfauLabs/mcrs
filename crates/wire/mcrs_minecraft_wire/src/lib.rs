@@ -1,4 +1,5 @@
 #![doc = include_str!("../README.md")]
+#![no_std]
 #![warn(
     trivial_casts,
     trivial_numeric_casts,
@@ -8,6 +9,7 @@
     clippy::dbg_macro
 )]
 
+extern crate alloc;
 extern crate self as mcrs_minecraft_wire;
 
 #[doc(hidden)]

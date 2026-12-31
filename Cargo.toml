@@ -47,7 +47,7 @@ piper = "0.2.5"
 proc-macro2 = "1.0.103"
 syn = "2.0.110"
 quote = "1.0.42"
-bytes = "1"
+bytes = { version = "1", default-features = false }
 anyhow = "1.0.100"
 libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
@@ -67,7 +67,7 @@ unicode-properties = { version = "0.1", default-features = false, features = ["g
 unicode_names2 = { version = "3.1.0", default-features = false }
 tracing = "0.1.41"
 ureq = "3.4"
-uuid = "1.18.1"
+uuid = { version = "1.18.1", default-features = false }
 rand = "0.10.0-rc.5"
 indexmap = "2.12.0"
 rustc-hash = "2.1.1"

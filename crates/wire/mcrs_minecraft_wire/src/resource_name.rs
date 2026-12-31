@@ -1,5 +1,5 @@
-use std::fmt;
-use std::marker::PhantomData;
+use core::fmt;
+use core::marker::PhantomData;
 
 use derive_where::derive_where;
 use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};

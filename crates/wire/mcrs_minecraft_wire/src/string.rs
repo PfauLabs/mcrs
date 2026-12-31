@@ -1,5 +1,8 @@
 use crate::input::{MAX_TEXT_UNITS, decode_text, encode_text};
 use crate::{Decode, DecodeWithin, Encode, EncodeWithin, Result, Sink};
+use alloc::borrow::ToOwned;
+use alloc::boxed::Box;
+use alloc::string::String;
 
 impl EncodeWithin for str {
     #[inline]

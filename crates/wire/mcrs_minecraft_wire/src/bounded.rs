@@ -1,5 +1,6 @@
-use std::fmt;
-use std::ops::Deref;
+use alloc::boxed::Box;
+use core::fmt;
+use core::ops::Deref;
 
 #[cfg(feature = "resource")]
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};

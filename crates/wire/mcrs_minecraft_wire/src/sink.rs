@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 pub trait Sink {
     fn put(&mut self, bytes: &[u8]);
 }

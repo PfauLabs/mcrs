@@ -1,3 +1,7 @@
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 use mcrs_minecraft_resource::{Registered, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::{Id, Namer, ResolveError, Resolver};
 

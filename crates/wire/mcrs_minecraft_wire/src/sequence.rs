@@ -1,4 +1,6 @@
-use std::ops::Deref;
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::ops::Deref;
 
 use crate::input::{check_limit, take, take_array};
 use crate::{Decode, DecodeWithin, Encode, EncodeWithin, Result, Sink, decode_count, encode_count};
@@ -154,7 +156,7 @@ impl<'a> DecodeWithin<'a> for RawBytes<'a> {
     #[inline]
     fn decode_within(max: usize, input: &mut &'a [u8]) -> Result<Self> {
         check_limit(input.len(), max)?;
-        Ok(RawBytes(std::mem::take(input)))
+        Ok(RawBytes(core::mem::take(input)))
     }
 }
 
