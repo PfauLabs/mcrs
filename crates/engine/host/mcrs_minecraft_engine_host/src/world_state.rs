@@ -221,8 +221,26 @@ pub struct WorldStateWrite {
     birth_clock: Option<u64>,
 }
 
-impl WorldStateWrite {
-    fn absorb(&mut self, newer: Self) {
+fn saved(name: &str, result: Result<(), SaveError>) -> bool {
+    match result {
+        Ok(()) => true,
+        Err(err) => {
+            error!("{name} not saved: {err}");
+            false
+        }
+    }
+}
+
+#[derive(Resource, Default)]
+pub struct WorldStateWriter {
+    writer: BackgroundWriter<WorldStateWrite>,
+    failed: bool,
+}
+
+impl WriteJob for WorldStateWrite {
+    type Output = bool;
+
+    fn merge(&mut self, newer: Self) {
         self.dir = newer.dir;
         self.time = newer.time.or(self.time);
         self.difficulty = newer.difficulty.or(self.difficulty);
@@ -232,7 +250,7 @@ impl WorldStateWrite {
         self.birth_clock = newer.birth_clock.or(self.birth_clock);
     }
 
-    fn write(self) -> bool {
+    fn run(self) -> bool {
         let dir = self.dir.as_path();
         let mut ok = true;
         if let Some(time) = self.time {
@@ -270,34 +288,6 @@ impl WorldStateWrite {
                 && saved("birth clock", write_birth_clock(dir, value));
         }
         ok
-    }
-}
-
-fn saved(name: &str, result: Result<(), SaveError>) -> bool {
-    match result {
-        Ok(()) => true,
-        Err(err) => {
-            error!("{name} not saved: {err}");
-            false
-        }
-    }
-}
-
-#[derive(Resource, Default)]
-pub struct WorldStateWriter {
-    writer: BackgroundWriter<WorldStateWrite>,
-    failed: bool,
-}
-
-impl WriteJob for WorldStateWrite {
-    type Output = bool;
-
-    fn merge(&mut self, newer: Self) {
-        self.absorb(newer);
-    }
-
-    fn run(self) -> bool {
-        self.write()
     }
 }
 

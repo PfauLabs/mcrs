@@ -197,7 +197,7 @@ fn login_observer_no_ops_for_non_accepted_login_states() {
 
     app.world_mut()
         .entity_mut(entity)
-        .insert((fresh_profile(), LoginState::Hello));
+        .insert((fresh_profile(), LoginState::AwaitingDeparture));
     app.update();
 
     assert_eq!(

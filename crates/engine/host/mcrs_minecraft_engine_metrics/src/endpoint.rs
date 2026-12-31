@@ -16,14 +16,14 @@ const MAX_REQUESTS_AT_ONCE: usize = 16;
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 const ACCEPT_RETRY: Duration = Duration::from_secs(1);
 
-struct Snapshot {
-    text: String,
-    taken: Instant,
+pub(crate) struct Snapshot {
+    pub(crate) text: String,
+    pub(crate) taken: Instant,
 }
 
 pub(crate) fn start(
     address: SocketAddr,
-    published: watch::Receiver<String>,
+    published: watch::Receiver<Snapshot>,
 ) -> io::Result<SocketAddr> {
     let listener = std::net::TcpListener::bind(address)?;
     listener.set_nonblocking(true)?;
@@ -41,18 +41,14 @@ pub(crate) fn start(
     Ok(bound)
 }
 
-async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
-    let snapshots = watch::Sender::new(Snapshot {
-        text: String::new(),
-        taken: Instant::now(),
-    });
+async fn serve(listener: TcpListener, mut published: watch::Receiver<Snapshot>) {
     let mut answers = JoinSet::new();
     let mut accept_from = tokio::time::Instant::now();
     loop {
         tokio::select! {
             accepted = next_request(&listener, accept_from), if answers.len() < MAX_REQUESTS_AT_ONCE => match accepted {
                 Ok((stream, _)) => {
-                    answers.spawn(timeout(ANSWER_TIMEOUT, answer(stream, snapshots.subscribe())));
+                    answers.spawn(timeout(ANSWER_TIMEOUT, answer(stream, published.clone())));
                 }
                 Err(error) => {
                     tracing::warn!("a metrics request was not accepted: {error}");
@@ -69,10 +65,6 @@ async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {
                 if changed.is_err() {
                     return;
                 }
-                snapshots.send_modify(|snapshot| {
-                    snapshot.text.clone_from(&published.borrow_and_update());
-                    snapshot.taken = Instant::now();
-                });
             }
         }
     }
