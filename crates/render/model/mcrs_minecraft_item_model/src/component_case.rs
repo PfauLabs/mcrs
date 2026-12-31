@@ -7,6 +7,7 @@ use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::{InternedNames, SavedSeed};
 use mcrs_minecraft_item_stack::SavedError;
+use mcrs_minecraft_nbt::Compare;
 use serde::de::{DeserializeSeed, value};
 use serde::{Serialize, Serializer};
 
@@ -100,7 +101,7 @@ impl PartialEq for ComponentCase {
         };
         let left = ValueRef::new(&SHAPES, self.component, left);
         let right = ValueRef::new(&SHAPES, other.component, right);
-        matches!((left, right), (Some(left), Some(right)) if ValueView::same_saved(left, right))
+        matches!((left, right), (Some(left), Some(right)) if ValueView::same_saved(left, right, &mut Compare::default()))
     }
 }
 

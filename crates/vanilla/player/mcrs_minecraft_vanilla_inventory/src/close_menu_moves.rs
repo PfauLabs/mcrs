@@ -2,8 +2,8 @@ use crate::close_inventory_menu::{Carried, CloseMove, Destination, close_invento
 use crate::close_place::close_place;
 use crate::player_inventories::PlayerInventories;
 use bevy_ecs::{
-    entity::Entity, observer::On, system::Commands, system::In, system::Query, system::Res,
-    world::World,
+    entity::Entity, observer::On, system::Commands, system::In, system::Local, system::Query,
+    system::Res, world::World,
 };
 use mcrs_minecraft_engine_inventory_menu::{MenuClosed, Menus};
 use mcrs_minecraft_engine_item_commit::{InventoryRequests, RequestCommandsExt};
@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_item_request::{Request, RequestId, RequestPurpose};
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 pub(crate) fn close_menu_moves(
@@ -36,6 +37,7 @@ fn apply_close(
     players: Query<&PlayerHolders>,
     mut inventories: PlayerInventories,
     table: Res<ItemTable>,
+    mut compare: Local<Compare>,
     mut commands: Commands,
 ) {
     let Some(requests) = world.get_resource::<InventoryRequests>() else {
@@ -58,7 +60,8 @@ fn apply_close(
         serial: RequestPurpose::Close.serial(),
     });
     let place = |from, index| close_place(world, player, holders, from, index);
-    for CloseMove { from, to, count } in close_inventory_menu(&values, &table, place) {
+    for CloseMove { from, to, count } in close_inventory_menu(&values, &table, &mut compare, place)
+    {
         let from = match from {
             Carried::Cursor => SlotRef {
                 holder: holders.cursor,

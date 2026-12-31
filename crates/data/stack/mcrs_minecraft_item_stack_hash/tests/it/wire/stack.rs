@@ -1,4 +1,5 @@
 use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_nbt::TagRef;
 use std::num::NonZeroU8;
 
@@ -362,7 +363,7 @@ fn same_value(
     let left: Option<Raw<'_>> = Holds::get(left);
     let right: Option<Raw<'_>> = Holds::get(right);
     left.zip(right)
-        .is_some_and(|(left, right)| ValueView::same(left.0, right.0))
+        .is_some_and(|(left, right)| ValueView::same(left.0, right.0, &mut Compare::default()))
 }
 
 struct Raw<'a>(ValueRef<'a>);
@@ -1219,11 +1220,15 @@ fn a_named_colour_equals_its_rgb_value_and_keeps_its_spelling() {
             .expect("the custom name has a shape")
     }
     let (named_bytes, rgb_bytes) = (shaped_bytes(&named), shaped_bytes(&rgb));
-    assert!(ValueView::same(value(&named_bytes), value(&rgb_bytes)));
+    assert!(ValueView::same(
+        value(&named_bytes),
+        value(&rgb_bytes),
+        &mut Compare::default()
+    ));
     assert_ne!(hash(&named), hash(&rgb));
     let merged_named = ItemStack::normalize(named.clone(), NO_PROTOTYPES);
     let merged_rgb = ItemStack::normalize(rgb.clone(), NO_PROTOTYPES);
-    assert!(merged_named.same_components(&merged_rgb));
+    assert!(merged_named.same_components(&merged_rgb, &mut Compare::default()));
 
     for (stack, spelling) in [(&named, "red"), (&rgb, "#FF5555")] {
         let written = write_saved(stack, &IndexedNames).expect("the name has a saved form");
@@ -1278,8 +1283,16 @@ fn the_hidden_components_of_a_tooltip_display_are_a_set() {
         hiding(r#""minecraft:damage""#),
     );
     assert_ne!(forward, backward);
-    assert!(ValueView::same(value(&forward), value(&backward)));
-    assert!(!ValueView::same(value(&forward), value(&other)));
+    assert!(ValueView::same(
+        value(&forward),
+        value(&backward),
+        &mut Compare::default()
+    ));
+    assert!(!ValueView::same(
+        value(&forward),
+        value(&other),
+        &mut Compare::default()
+    ));
 }
 
 pub(super) fn stone_with(kind: &str, value: &[u8]) -> Vec<u8> {

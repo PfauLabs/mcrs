@@ -135,6 +135,7 @@ mcrs_minecraft_client_world_time.workspace = true
 mcrs_minecraft_client_local_player.workspace = true
 mcrs_minecraft_client_entity.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }

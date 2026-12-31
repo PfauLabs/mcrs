@@ -15,6 +15,7 @@ use mcrs_minecraft_item_stack_fixtures::GoldenCase;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::Names;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_wire::Encode;
@@ -35,7 +36,7 @@ pub(crate) fn same_component(left: &ItemTemplate, right: &ItemTemplate) -> bool 
         ValueRef::new(&SHAPES, left.component(), left.bytes()),
         ValueRef::new(&SHAPES, right.component(), right.bytes()),
     ) {
-        (Some(left), Some(right)) => ValueView::same(left, right),
+        (Some(left), Some(right)) => ValueView::same(left, right, &mut Compare::default()),
         _ => false,
     }
 }

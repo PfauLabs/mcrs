@@ -49,6 +49,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::click_request_id::ClickPurpose;
@@ -439,7 +440,7 @@ fn grid_cursor(
     let quick_move = click.kind == ClickKind::QuickMove;
     let left = click.button == LEFT_BUTTON;
     match (cursor, shown) {
-        (Some(cursor), Some(shown)) if cursor.same_components(shown) => {
+        (Some(cursor), Some(shown)) if cursor.same_components(shown, &mut Compare::default()) => {
             let count = cursor.count().get();
             let max = StackWithTable::new(cursor, table).max_stack_size();
             if left && quick_move {

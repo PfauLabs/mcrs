@@ -1,4 +1,5 @@
 use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compare;
 use std::fs;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -92,7 +93,7 @@ fn same(held: Option<ValueRef<'_>>, expected: Option<&[u8]>, component: Componen
     match (held, expected) {
         (None, None) => true,
         (Some(held), Some(expected)) => ValueRef::new(&SHAPES, component, expected)
-            .is_some_and(|expected| ValueView::same(held, expected)),
+            .is_some_and(|expected| ValueView::same(held, expected, &mut Compare::default())),
         _ => false,
     }
 }
@@ -109,7 +110,7 @@ fn a_byte_value_reads_from_the_patch_then_the_removal_then_the_prototype() {
                     ValueRef::new(&SHAPES, *component, other),
                     ValueRef::new(&SHAPES, *component, value),
                 ),
-                (Some(left), Some(right)) if !ValueView::same(left, right)
+                (Some(left), Some(right)) if !ValueView::same(left, right, &mut Compare::default())
             )
         });
         let held = shaped_stack(*component, value.clone());
@@ -152,7 +153,7 @@ fn normalize_drops_a_byte_entry_that_equals_the_prototype_and_keeps_the_others()
                     ValueRef::new(&SHAPES, *component, other),
                     ValueRef::new(&SHAPES, *component, value),
                 ),
-                (Some(left), Some(right)) if !ValueView::same(left, right)
+                (Some(left), Some(right)) if !ValueView::same(left, right, &mut Compare::default())
             )
         });
         if let Some(other) = other_value {
@@ -250,7 +251,10 @@ fn compared(left: ItemTemplate, right: ItemTemplate) -> [bool; 2] {
     let table = [Prototype::new(Box::new([]))];
     let left = ItemStack::normalize(left, &table[..]);
     let right = ItemStack::normalize(right, &table[..]);
-    [left.same_components(&right), left == right]
+    [
+        left.same_components(&right, &mut Compare::default()),
+        left == right,
+    ]
 }
 
 fn compound(entries: &[(&str, Tag)]) -> Tag {

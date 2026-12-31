@@ -13,6 +13,7 @@ use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -238,7 +239,7 @@ pub(crate) fn same_value(component: ComponentType, left: &[u8], right: &[u8]) ->
         ValueRef::new(&SHAPES, component, left),
         ValueRef::new(&SHAPES, component, right),
     ) {
-        (Some(left), Some(right)) => ValueView::same(left, right),
+        (Some(left), Some(right)) => ValueView::same(left, right, &mut Compare::default()),
         _ => false,
     }
 }

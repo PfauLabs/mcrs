@@ -4,6 +4,7 @@ use mcrs_minecraft_item_shape::{
     Equality, Field, FieldDefault, FloatRange, NbtForm, NodeId, Root, Shape, ShapeTable, Single,
     ValueRef, ValueView, Wire, WireRead,
 };
+use mcrs_minecraft_nbt::Compare;
 
 const INT: Shape = Shape::Int {
     min: i32::MIN,
@@ -57,7 +58,7 @@ const NBT: &[Shape] = &[Shape::Nbt(NbtForm::Network)];
 
 #[test]
 fn two_values_are_equal_by_the_equality_of_their_shape() {
-    let cases: [(&str, &[Shape], &str, &str, bool); 12] = [
+    let cases: [(&str, &[Shape], &str, &str, bool); 13] = [
         ("set order", SET, "020102", "020201", true),
         ("set elements", SET, "020102", "020103", false),
         ("list order", LIST, "020102", "020201", false),
@@ -106,14 +107,22 @@ fn two_values_are_equal_by_the_equality_of_their_shape() {
             "0a0100016202010001610100",
             true,
         ),
+        (
+            "nbt repeated key",
+            NBT,
+            "0a0100016101010001610200",
+            "0a010001610200",
+            true,
+        ),
     ];
+    let mut compare = Compare::default();
     let mut failures = Vec::new();
     for (rule, nodes, left, right, equal) in cases {
         let table = ShapeTable::new(nodes, &ROOT, &[], &[]);
         let left = unhex(left);
         let right = unhex(right);
         let value = |bytes| ValueRef::new(&table, ComponentType(0), bytes).unwrap();
-        if ValueView::same(value(&left), value(&right)) != equal {
+        if ValueView::same(value(&left), value(&right), &mut compare) != equal {
             failures.push(rule);
         }
     }

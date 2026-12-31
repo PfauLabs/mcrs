@@ -2,6 +2,7 @@ use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::Compare;
 
 use crate::insert_stack::Place;
 use crate::insert_stack::insert_stack;
@@ -28,6 +29,7 @@ pub struct CloseMove {
 pub fn close_inventory_menu(
     stacks: &PlayerItems,
     table: &ItemTable,
+    compare: &mut Compare,
     mut place: impl FnMut(Carried, u16) -> Place,
 ) -> Vec<CloseMove> {
     let mut after = stacks.clone();
@@ -46,6 +48,7 @@ pub fn close_inventory_menu(
             after.selected,
             &stack,
             table,
+            compare,
             |to| place(from, to),
             |to, count| {
                 moves.push(CloseMove {

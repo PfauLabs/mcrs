@@ -4,6 +4,7 @@ use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_nbt::Compare;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -20,6 +21,7 @@ pub(crate) fn insert_stack(
     selected: u8,
     stack: &ItemStack,
     table: &ItemTable,
+    compare: &mut Compare,
     mut place: impl FnMut(u16) -> Place,
     mut moved: impl FnMut(u16, u8),
 ) -> u8 {
@@ -44,7 +46,7 @@ pub(crate) fn insert_stack(
                 if received & bit(index) != 0 {
                     return Slot::Other;
                 }
-                slot(inventory, stack, place(index), max, index)
+                slot(inventory, stack, place(index), max, index, compare)
             },
             |index, count| {
                 merged |= bit(index);
@@ -75,13 +77,14 @@ fn slot(
     place: Place,
     max: u8,
     index: u16,
+    compare: &mut Compare,
 ) -> Slot {
     if place == Place::Refuses {
         return Slot::Other;
     }
     match inventory.get(usize::from(index)) {
         Some(None) => Slot::Empty,
-        Some(Some(held)) if held.same_components(stack) => Slot::Alike {
+        Some(Some(held)) if held.same_components(stack, compare) => Slot::Alike {
             room: capacity(place, max).saturating_sub(held.count().get()),
         },
         _ => Slot::Other,
