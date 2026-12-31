@@ -64,7 +64,7 @@ The section "Experiments" states how the game makes these files.
 | `NBT-CMP` | compounds and keys |
 | `NBT-STR` | strings |
 | `NBT-DEP` | the depth |
-| `NBT-LIM` | the quota |
+| `NBT-LIM` | the quota and the size of a List or a Compound |
 | `NBT-SKIP` | the skip and the forward |
 | `NBT-EQ` | equality and partial match |
 | `NBT-NUM` | numbers and typed reads |
@@ -397,6 +397,12 @@ bytes.
 | `0a 07 0001 61 001fff76`, 2097014 bytes `00`, `00` | 2097152, valid |
 | `0a 07 0001 61 001fff77`, 2097015 bytes `00`, `00` | 2097153, decode error |
 
+**NBT-LIM-002** (`design`, deviation, confidence high). The payload of a List or of a Compound has at
+most 2147483647 bytes. A longer payload is a decode error, also in a skip. The limit does not depend
+on a quota or on a budget. Reason: a reader stores the length of a List or of a Compound in 31 bits.
+An NBT in a packet cannot reach the limit. A file NBT within the default limit of NBT-FILE-002 cannot
+reach it. Entry NBT-DEV-006 records the reference.
+
 ## 7. Skip and forward
 
 **NBT-SKIP-001** (`design`, deviation, confidence high). A skip accepts each input that a keeping
@@ -410,6 +416,7 @@ these inputs, as a keeping read does:
 - a kind byte that is not valid (NBT-TAG-002, NBT-LIST-002);
 - a List of End with a length above 0, and a List or an array with a negative length;
 - a List or a Compound at the level 513;
+- a List or a Compound with a payload above the limit of NBT-LIM-002;
 - an input that ends inside the tag.
 
 When a quota or a budget applies, a skip adds the charge of the tag that it skips. For
@@ -749,6 +756,17 @@ E41 of `item-stack.md` is the experiment of NBT-DEP-001.
 - **Visible to the client**: no. A file above the limit does not load.
 - **Bug reference**: none.
 - **Test**: no test compares it.
+
+**NBT-DEV-006.**
+
+- **Rule**: NBT-LIM-002.
+- **Reference**: a List and a Compound have no limit for the bytes of the payload. The reader of a
+  file accepts each size that its memory can hold. Provenance: `source_suggested`.
+- **Reason**: a reader that stores the length in 31 bits uses less memory for each List and each
+  Compound. No file of the game comes near the limit.
+- **Visible to the client**: no. A file with such a payload does not load.
+- **Bug reference**: none.
+- **Test**: no test compares it, because the input has more than 2 GiB.
 
 ## 13. Unresolved
 

@@ -175,8 +175,8 @@ Wiki. Kind: semantic. Confidence: high.
   a page of `minecraft:writable_book_content` adds nothing.
 - **Behavior:** the budget of the next packet does not depend on the packet before it.
 - **Behavior:** the server applies the budget after it decodes the packet, before each check of the
-  values of the packet. The decode allocates no memory for the NBT (NBQ-REF-001). For example, the
-  budget of a `set_creative_mode_slot` packet applies before the checks of `inventory.md`,
+  values of the packet. The decode allocates no memory for the NBT and makes no index. For example,
+  the budget of a `set_creative_mode_slot` packet applies before the checks of `inventory.md`,
   INV-CRE-003. A player who is not in creative mode thus gets the same refusal.
 - **Behavior:** the limits that the start of this document lists apply together with the budget.
   The first limit that fails gives the decode error.
@@ -234,36 +234,44 @@ high.
 - **Behavior:** the reader adds the charge of a declared length before it allocates memory for the
   data that the length declares.
 - **Behavior:** a **structure pass** can read the data before the charge. A structure pass only
-  checks the structure of the NBT and allocates no memory.
-- **Behavior:** after each addition, the reader compares the two totals with the two limits. When
-  the charge total is larger than the byte limit, or the tag total is larger than the tag limit,
-  the reader gives a quota error.
+  checks the structure of the NBT. It allocates no memory, except for an index.
+- **Behavior:** an **index** is a list of the ends of the Compounds and the Lists of the NBT. Each
+  tag gives at most one entry, and an entry has 8 bytes. The pass compares the tag total with the
+  tag limit before it adds an entry. The entries thus use at most 8 bytes for each tag of the tag
+  limit.
+- **Behavior:** the reader compares the charge total with the byte limit and the tag total with the
+  tag limit. A total that is larger than its limit gives a quota error. The time of the comparison
+  is:
+  - a reader without a structure pass compares the two totals after each addition;
+  - a structure pass without an index can compare the two totals one time, at the end of the NBT;
+  - a structure pass that makes an index compares the tag total before each entry, and again at the
+    end of the NBT. Only the comparison of the charge total can wait for the end.
 - **Behavior:** a total that is equal to its limit passes.
-- **Behavior:** when the input ends before the declared data, the read fails. After a structure
-  pass, the error is that of an input that ends too early. A reader without that pass gives a
-  quota error when the charge is larger than the limit. NBQ-REF-002 gives the same refusal for
-  the two errors.
+- **Behavior:** when the input ends before the declared data, the read fails. An NBT can end too
+  early and also have a total above its limit. The read then gives one of the two errors, and the
+  time of the comparison selects it. This is also so for each other error in the structure of the
+  NBT. NBQ-REF-002 gives the same refusal for each of these errors.
 - **Behavior:** a negative declared length stays a decode error, as before this document.
 
 Provenance: `design`. A charge before the allocation bounds the memory that the reader allocates by
 the budget. A declared length of `2147483647` thus costs no allocation. A structure pass keeps this
-bound, because it allocates nothing. Kind: semantic.
+bound, because no declared length gives memory for its index, and the tag limit bounds the entries.
+The charge total can wait, because no memory of the pass depends on it. Kind: semantic.
 Confidence: high.
 
 ## 4. The refusal
 
 ### NBQ-REF-001: Quota error of the reader
 
-- **Behavior:** the reader stops at the first quota error. It reads no more bytes of the decode
-  unit and gives no partial value.
+- **Behavior:** the reader stops at the first quota error and gives no partial value. A structure
+  pass can find the quota error at the end of the NBT (NBQ-CHG-002).
 - **Behavior:** a user of the library can tell a quota error from an error of input that ends too
   early.
 - **Behavior:** the reader allocates memory only for data that it charged, and it charges the data
-  before it allocates the memory. The memory of a decode unit is thus bounded by the budget. The
-  reader can read the data before the charge, in a structure pass (NBQ-CHG-002).
-- **Behavior:** the time of the decode is bounded by the bytes of the packet times a factor that
-  grows with the depth of the NBT. The budget does not bound the time. Unresolved entry 6 states
-  why.
+  before it allocates the memory. The index of a structure pass is the one exception, and
+  NBQ-CHG-002 gives its bound. The budget thus bounds the memory of a decode unit.
+- **Behavior:** the time of a structure pass is linear in the bytes of the NBT. The budget does not
+  bound the time of the whole decode. Unresolved entry 6 states why.
 - **Behavior:** a quota error is not a panic. It does not stop the thread of the reader.
 
 Provenance: `design`. A user of the library must know that the input is too large, not
@@ -362,15 +370,15 @@ question for an implementer.
 5. **Follow-up limits on single components.** Default: none in this document. These belong to the
    documents of their values: a limit on each array of a component, the depth of the hidden effect
    of a potion effect, and the depth of the arguments of a `translate` text.
-6. **The time of the decode** (NBQ-REF-001). Default: the time is bounded by the bytes of the
-   packet times a factor of the depth, not by the budget. Two causes are known:
+6. **The time of the decode** (NBQ-REF-001). Default: the bytes of the packet and the depth of the
+   NBT bound the time, not the budget. A structure pass and a walk through its index are linear.
+   Two causes of more work stay:
    - after the budget accepts a text or a value of a component, the reader decodes it a second
      time, and the second decode does not charge the budget;
-   - to read a Compound with one entry with an empty name, the reader can skip the value and
-     then read it again. At each level of depth, the reader can skip the same bytes again. The
-     work is then the depth times the size.
+   - a data type that tries more than one form of a value copies the value first. The work can then
+     grow with the depth of the value.
 
-   A later issue can bound the time. This document does not state the fix.
+   A later issue can bound the time.
 
 ## 8. Test vectors
 
@@ -394,9 +402,9 @@ The budget of each vector is one of these:
 | NBQ-VEC-001 | Byte array, `N = 2097152`, with the data | 2 097 152 | 1 | passes |
 | NBQ-VEC-002 | Byte array, `N = 2097153`, the input ends after `N` | 2 097 153 | 1 | quota error, or the error of an early end (NBQ-CHG-002) |
 | NBQ-VEC-003 | Int array, `N = 2147483647`, the input ends after `N` | 8 589 934 588 | 1 | as NBQ-VEC-002, with no allocation for the data |
-| NBQ-VEC-004 | List of Compound, `N = 600000`, then 600 000 End bytes | 2 400 005 at the head | 600 001 at the head | quota error at the head |
+| NBQ-VEC-004 | List of Compound, `N = 600000`, then 600 000 End bytes | 2 400 005 at the head | 600 001 at the head | quota error |
 | NBQ-VEC-005 | List of Byte, `N = 262143`, with the data | 1 310 720 | 262 144 | passes |
-| NBQ-VEC-006 | List of Byte, `N = 262144`, with the data | 1 310 725 | 262 145 at the head | quota error at the head |
+| NBQ-VEC-006 | List of Byte, `N = 262144`, with the data | 1 310 725 | 262 145 at the head | quota error |
 
 ### NBQ-VEC-007 to NBQ-VEC-011: Reader, one wire stack
 
@@ -427,7 +435,7 @@ Compound with one entry with the name `a` and a Byte array of `N` bytes. Its cha
 | NBQ-VEC-016 | the stack of NBQ-VEC-007 | the refusal of NBQ-VEC-013 |
 | NBQ-VEC-017 | an `edit_book` packet with 101 pages of 1 character | the refusal of NBQ-VEC-013 |
 | NBQ-VEC-018 | the stack of NBQ-VEC-020 with 13 books and no names, slot 36 | slot 36 holds the stack. The connection stays open. |
-| NBQ-VEC-019 | `minecraft:custom_data` = `{"a": [List of Byte, N = 300000]}`, with the data, slot 36 | the refusal of NBQ-VEC-013, at the head of the List: the tag total is 300 002 |
+| NBQ-VEC-019 | `minecraft:custom_data` = `{"a": [List of Byte, N = 300000]}`, with the data, slot 36 | the refusal of NBQ-VEC-013. The tag total at the head of the List is 300 002 |
 
 - NBQ-VEC-018 is the shulker box of a player in creative mode (NBQ-CFG-002). Its charge is
   15 974 400 and its tag total is 2 600. The packet has about 7 996 500 bytes, less than the limit
