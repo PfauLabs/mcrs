@@ -1,69 +1,94 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use std::hash::{BuildHasher, RandomState};
+use mcrs_minecraft_fixtures::unhex;
 
-#[derive(Clone, Copy, Debug)]
-enum Expected {
-    Equal,
-    Unequal,
+use serde::Deserialize;
+
+use crate::support::{Tag, equal, fixture, matches, read_network, same_hash};
+
+const PENDING: &[&str] = &[];
+
+#[derive(Deserialize)]
+struct Binary {
+    comparisons: Vec<Comparison>,
 }
 
-fn compound(tag: NbtTag) -> NbtTag {
-    let mut compound = NbtCompound::default();
-    compound.child_tags.push(("value".to_owned(), tag));
-    NbtTag::Compound(compound)
+#[derive(Deserialize)]
+struct Comparison {
+    name: String,
+    left: String,
+    right: String,
+    equal: bool,
+    left_matches_right: bool,
+}
+
+fn read(bytes: &str) -> Tag {
+    let (tag, _) = read_network(&unhex(bytes)).unwrap();
+    tag.expect("a present root")
 }
 
 #[test]
-fn numbers_compare_by_tag_kind_and_bit_pattern() {
-    let quiet_float = f32::from_bits(0x7fc0_0000);
-    let payload_float = f32::from_bits(0xffa0_0001);
-    let quiet_double = f64::from_bits(0x7ff8_0000_0000_0000);
-    let payload_double = f64::from_bits(0xfff4_0000_0000_0001);
+fn each_comparison_of_the_fixture_gives_the_result_of_the_game() {
+    let fixture: Binary = fixture("nbt-binary.json");
+    let mut mismatches = Vec::new();
+    for case in fixture.comparisons {
+        let name = case.name.as_str();
+        if PENDING.contains(&name) {
+            continue;
+        }
+        let (left, right) = (read(&case.left), read(&case.right));
+        for (left, right) in [(&left, &right), (&right, &left)] {
+            if equal(left, right) != case.equal {
+                mismatches.push(format!("{name}: equality"));
+            }
+        }
+        if matches(&left, &right) != case.left_matches_right {
+            mismatches.push(format!("{name}: match"));
+        }
+    }
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+}
+
+#[test]
+fn numbers_compare_by_kind_and_value_and_each_nan_is_the_same_nan() {
     let cases = [
+        (Tag::Float(0x7fc0_0000), Tag::Float(0xffa0_0001), true),
         (
-            NbtTag::Float(quiet_float),
-            NbtTag::Float(payload_float),
-            Expected::Equal,
+            Tag::Double(0x7ff8_0000_0000_0000),
+            Tag::Double(0xfff4_0000_0000_0001),
+            true,
         ),
         (
-            NbtTag::Double(quiet_double),
-            NbtTag::Double(payload_double),
-            Expected::Equal,
+            Tag::Float(1.5f32.to_bits()),
+            Tag::Float(1.5f32.to_bits()),
+            true,
         ),
-        (NbtTag::Float(1.5), NbtTag::Float(1.5), Expected::Equal),
-        (NbtTag::Double(-0.0), NbtTag::Double(-0.0), Expected::Equal),
-        (NbtTag::Float(0.0), NbtTag::Float(-0.0), Expected::Unequal),
-        (NbtTag::Double(0.0), NbtTag::Double(-0.0), Expected::Unequal),
-        (NbtTag::Float(1.0), NbtTag::Double(1.0), Expected::Unequal),
         (
-            NbtTag::Float(quiet_float),
-            NbtTag::Double(quiet_double),
-            Expected::Unequal,
+            Tag::Float(1.0f32.to_bits()),
+            Tag::Double(1.0f64.to_bits()),
+            false,
         ),
-        (NbtTag::Int(1), NbtTag::Byte(1), Expected::Unequal),
+        (
+            Tag::Float(0x7fc0_0000),
+            Tag::Double(0x7ff8_0000_0000_0000),
+            false,
+        ),
+        (Tag::Int(1), Tag::Byte(1), false),
     ];
-    let hasher = RandomState::new();
     for (left, right, expected) in cases {
         let wrapped = [
             (left.clone(), right.clone()),
             (
-                NbtTag::List(vec![left.clone()]),
-                NbtTag::List(vec![right.clone()]),
+                Tag::List(vec![left.clone()]),
+                Tag::List(vec![right.clone()]),
             ),
-            (compound(left), compound(right)),
+            (
+                Tag::Compound(vec![("v".to_owned(), left)]),
+                Tag::Compound(vec![("v".to_owned(), right)]),
+            ),
         ];
         for (left, right) in wrapped {
-            match expected {
-                Expected::Equal => {
-                    assert_eq!(left, right);
-                    assert_eq!(
-                        hasher.hash_one(&left),
-                        hasher.hash_one(&right),
-                        "{left:?} and {right:?} are equal, so their hashes are equal"
-                    );
-                }
-                Expected::Unequal => assert_ne!(left, right),
+            assert_eq!(equal(&left, &right), expected, "{left:?} and {right:?}");
+            if expected {
+                assert!(same_hash(&left, &right), "{left:?} and {right:?}");
             }
         }
     }
