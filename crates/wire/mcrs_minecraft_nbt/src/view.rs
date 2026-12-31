@@ -156,7 +156,7 @@ impl<'i, 'a> Children<'i, 'a> {
         }
     }
 
-    #[inline]
+    #[inline(always)]
     fn value(&mut self, kind: Kind) -> Option<TagView<'i, 'a>> {
         let (length, slots) = match extent(kind, self.rest)? {
             Extent::Indexed => {
@@ -220,7 +220,7 @@ struct Entries<'i, 'a>(Children<'i, 'a>);
 impl<'i, 'a> Iterator for Entries<'i, 'a> {
     type Item = Entry<'i, 'a>;
 
-    #[inline]
+    #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
         let [id] = take_array(&mut self.0.rest)?;
         let Some(kind) = Kind::from_id(id) else {
@@ -270,7 +270,7 @@ struct Elements<'i, 'a> {
 impl<'i, 'a> Iterator for Elements<'i, 'a> {
     type Item = TagView<'i, 'a>;
 
-    #[inline]
+    #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
         self.left = self.left.checked_sub(1)?;
         let element = self.children.value(self.kind)?;
