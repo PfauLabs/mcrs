@@ -25,6 +25,7 @@ use mcrs_minecraft_engine_session::{
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
@@ -633,9 +634,8 @@ fn encode_ready(
         .filter(|(_, threads)| columns.len() > 1 && threads.get() > 1);
     match parallel {
         Some((pool, threads)) => {
-            let per_thread = columns.len() / threads + usize::from(columns.len() % threads != 0);
-            let chunk =
-                per_thread / CHUNKS_PER_THREAD + usize::from(per_thread % CHUNKS_PER_THREAD != 0);
+            let per_thread = Divisor::<NonZeroUsize>::new(threads).div_ceil(columns.len());
+            let chunk = Divisor::<NonZeroUsize>::new(CHUNKS_PER_THREAD).div_ceil(per_thread);
             columns.par_chunk_map_mut(pool, chunk, encode_all);
         }
         None => encode_all(0, columns),

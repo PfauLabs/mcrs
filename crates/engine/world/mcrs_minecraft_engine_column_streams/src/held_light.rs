@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Component, Query};
+use mcrs_minecraft_anvil::section_row;
 use mcrs_minecraft_chunk::{BlockLight, LightLayer, LightStorage, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle::SectionRelit;
 use mcrs_voxel::SectionPos;
@@ -43,11 +44,8 @@ impl HeldLight {
     }
 
     fn take(&mut self, section: SectionPos, layer: LightLayer, light: &LightStorage) -> bool {
-        let row = section
-            .y
-            .checked_sub(self.min_section_y)
-            .and_then(|index| usize::try_from(index).ok())
-            .and_then(|index| self.rows.get_mut(index));
+        let row =
+            section_row(self.min_section_y, section.y).and_then(|index| self.rows.get_mut(index));
         let Some(row) = row else {
             return true;
         };

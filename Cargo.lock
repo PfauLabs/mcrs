@@ -6875,6 +6875,7 @@ dependencies = [
  "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_nbt",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_registries",

@@ -55,8 +55,8 @@ impl StoredColumn {
         if ColumnPos::from(pos) != column {
             return None;
         }
-        let row = (pos.y >> SectionPos::BITS).checked_sub(self.min_section_y)?;
-        let section = self.sections.get(usize::try_from(row).ok()?)?;
+        let row = section_row(self.min_section_y, pos.y >> SectionPos::BITS)?;
+        let section = self.sections.get(row)?;
         Some(section.blocks.0.get(LocalPos::from(pos)))
     }
 
@@ -66,6 +66,11 @@ impl StoredColumn {
             .iter()
             .any(|section| section.block_light.is_some() || section.sky_light.is_some())
     }
+}
+
+#[must_use]
+pub fn section_row(min_section_y: i32, section_y: i32) -> Option<usize> {
+    usize::try_from(section_y.checked_sub(min_section_y)?).ok()
 }
 
 #[derive(Clone, Debug)]

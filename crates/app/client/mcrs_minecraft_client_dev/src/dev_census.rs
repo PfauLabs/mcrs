@@ -42,7 +42,7 @@ pub fn census(
         if let Some(count) = counts.get_mut(sample.stage as usize) {
             *count += 1;
         }
-        if let Some(after) = sample.sent_after {
+        if let Some(&Some(after)) = sample.reached.get(ColumnStage::Sent as usize) {
             sent.push(after);
         }
     }
@@ -67,7 +67,6 @@ pub fn census(
     let mut hop = Vec::new();
     let hops = ColumnStage::ALL
         .iter()
-        .skip(1)
         .map(|stage| {
             hop.clear();
             hop.extend(samples.iter().filter_map(|sample| sample.hop(*stage)));

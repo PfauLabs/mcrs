@@ -8,14 +8,7 @@ use rustc_hash::FxHashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum ColumnStage {
-    Ticketed,
     Spawned,
-    Queued,
-    Generating,
-    Filled,
-    Ran,
-    Merged,
-    Loaded,
     Ready,
     Sent,
     Received,
@@ -23,15 +16,8 @@ pub enum ColumnStage {
 }
 
 impl ColumnStage {
-    pub const ALL: [ColumnStage; 12] = [
-        ColumnStage::Ticketed,
+    pub const ALL: [ColumnStage; 5] = [
         ColumnStage::Spawned,
-        ColumnStage::Queued,
-        ColumnStage::Generating,
-        ColumnStage::Filled,
-        ColumnStage::Ran,
-        ColumnStage::Merged,
-        ColumnStage::Loaded,
         ColumnStage::Ready,
         ColumnStage::Sent,
         ColumnStage::Received,
@@ -40,14 +26,7 @@ impl ColumnStage {
 
     pub fn label(self) -> &'static str {
         match self {
-            ColumnStage::Ticketed => "ticket",
             ColumnStage::Spawned => "spawn",
-            ColumnStage::Queued => "queue",
-            ColumnStage::Generating => "gen",
-            ColumnStage::Filled => "fill",
-            ColumnStage::Ran => "run",
-            ColumnStage::Merged => "merge",
-            ColumnStage::Loaded => "load",
             ColumnStage::Ready => "ready",
             ColumnStage::Sent => "sent",
             ColumnStage::Received => "recv",
@@ -63,7 +42,6 @@ struct Trace {
     stage: ColumnStage,
     entered: Instant,
     first: Instant,
-    sent_after: Option<Duration>,
     reached: [Option<Duration>; STAGES],
 }
 
@@ -71,8 +49,6 @@ pub struct ColumnSample {
     pub pos: ColumnPos,
     pub stage: ColumnStage,
     pub in_stage: Duration,
-    pub age: Duration,
-    pub sent_after: Option<Duration>,
     pub reached: [Option<Duration>; STAGES],
 }
 
@@ -139,9 +115,6 @@ impl ColumnTraces {
             if let Some(reached) = trace.reached.get_mut(stage as usize) {
                 *reached = Some(now - trace.first);
             }
-            if stage == ColumnStage::Sent {
-                trace.sent_after = Some(now - trace.first);
-            }
         } else {
             if self.0.len() >= CAPACITY {
                 self.0.clear();
@@ -156,7 +129,6 @@ impl ColumnTraces {
                     stage,
                     entered: now,
                     first: now,
-                    sent_after: None,
                     reached,
                 },
             );
@@ -169,8 +141,6 @@ impl ColumnTraces {
             pos: *pos,
             stage: trace.stage,
             in_stage: now - trace.entered,
-            age: now - trace.first,
-            sent_after: trace.sent_after,
             reached: trace.reached,
         }));
     }
@@ -202,12 +172,6 @@ impl ColumnTraceLog {
 pub fn mark(log: Option<&ColumnTraceLog>, pos: ColumnPos, stage: ColumnStage) {
     if let Some(log) = log {
         log.record(TraceEvent::mark(pos, stage, Instant::now()));
-    }
-}
-
-pub fn forget(log: Option<&ColumnTraceLog>, pos: ColumnPos) {
-    if let Some(log) = log {
-        log.record(TraceEvent::Forget(pos));
     }
 }
 

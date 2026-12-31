@@ -70,8 +70,8 @@ boundary.
   **Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `DimensionList` goes away.
   `RunningDimensions` holds the same set in a second form. The module `dimension_order` ranks
   a key for the dimension order.
-- The ticket types are `SimulationTicket` and `HeldSimulationArea` in
-  `mcrs_minecraft_engine_world`, and `HotTicket` and `RemoteTicket` in `mcrs_minecraft_engine`.
+- The ticket types are `SimulationTicket` in `mcrs_minecraft_engine_world`, and `HotTicket` and
+  `RemoteTicket` in `mcrs_minecraft_engine`.
 - `StoredColumn` in `mcrs_minecraft_region_disk` has no entity part.
 - `docs/spec/dimension-change.md` states the dimension change of a player and of an entity
   (DIM-CHG-001 to DIM-CHG-009). `docs/spec/argument-entity.md` states the dimension order
@@ -429,7 +429,7 @@ Each row below names an old type and the step that deletes it.
 | The flag `player_save_failed` of `DimOutput` | A message with the session and the error | step 5 |
 | `PlayerTransfer`, `Departure`, `CarriedPlayer`, `Crossing` | `EntityParcel` and the session part | step 7 |
 | `CaptureCause` | `RemovalCause` | step 7 |
-| `SimulationTicket`, `HeldSimulationArea`, `HotTicket` | `Ticket` | step 10 |
+| `SimulationTicket`, `HotTicket` | `Ticket` | step 10 |
 | `RemoteTicket`, `RemoteTickets`, `TicketUpdate`, `TicketMail` | The ticket request and its answer; `RemoteTickets` is crate-private in `mcrs_minecraft_engine_player` | step 11 |
 | `GameRules` | `GameRuleValues` | #1162 |
 

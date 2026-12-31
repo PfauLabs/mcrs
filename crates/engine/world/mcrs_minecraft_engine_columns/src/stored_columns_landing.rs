@@ -1,4 +1,5 @@
 use core::time::Duration;
+use mcrs_minecraft_anvil::section_row;
 use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
@@ -362,8 +363,7 @@ fn take_unplaceable(
     entries
         .extract_if(.., |entry| {
             row_of(entry)
-                .and_then(|row| row.checked_sub(min_section_y))
-                .and_then(|index| usize::try_from(index).ok())
+                .and_then(|row| section_row(min_section_y, row))
                 .and_then(|index| sections.get(index))
                 .is_none()
         })
@@ -431,10 +431,7 @@ fn land_column(
         let Ok(&pos) = positions.get(section) else {
             continue;
         };
-        let content = pos
-            .y
-            .checked_sub(min_section_y)
-            .and_then(|index| usize::try_from(index).ok())
+        let content = section_row(min_section_y, pos.y)
             .and_then(|index| contents.get_mut(index))
             .and_then(Option::take);
         let Some(content) = content else {

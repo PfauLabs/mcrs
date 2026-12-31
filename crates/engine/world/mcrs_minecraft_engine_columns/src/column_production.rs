@@ -1,3 +1,4 @@
+use mcrs_minecraft_anvil::section_row;
 use std::mem;
 use std::vec;
 
@@ -214,7 +215,7 @@ impl ColumnProduction {
             return;
         }
         mem::swap(&mut self.views, views);
-        check_left_columns(views, &self.views, store);
+        visit_left_columns(views, &self.views, |column| store.check_written(column));
         views.clear();
         let views = &self.views;
         self.wanted.retain(|column, _| {
@@ -281,11 +282,7 @@ impl ColumnProduction {
         let relit = light.is_some();
         if let Some(light) = light {
             for section in light.sections {
-                let Some(index) = section
-                    .y
-                    .checked_sub(stored.min_section_y)
-                    .and_then(|index| usize::try_from(index).ok())
-                else {
+                let Some(index) = section_row(stored.min_section_y, section.y) else {
                     continue;
                 };
                 if let Some(held) = stored.sections.get_mut(index) {
@@ -472,14 +469,6 @@ impl ColumnProduction {
 
 pub(crate) fn is_loaded(loading: Option<&ColumnLoading>, column: ColumnPos) -> bool {
     loading.is_some_and(|loading| loading.is_column_loaded(column))
-}
-
-fn check_left_columns(
-    old: &[ChunkTrackingView],
-    new: &[ChunkTrackingView],
-    store: &mut ColumnStoreLink,
-) {
-    visit_left_columns(old, new, |column| store.check_written(column));
 }
 
 struct Span {
