@@ -96,10 +96,11 @@ fn check<T: DeserializeOwned + PartialEq + fmt::Debug>(
     input: &[u8],
     expected: T,
 ) {
-    if PENDING_NUMBERS.contains(&(name, field)) {
-        return;
-    }
+    let pending = PENDING_NUMBERS.contains(&(name, field));
     for (source, read) in each_source::<T>(input) {
+        if pending && source != "walk" {
+            continue;
+        }
         match read {
             Ok(read) if read == expected => {}
             read => mismatches.push(format!("{name} {field} {source}: {read:?}")),
@@ -149,10 +150,11 @@ fn sequence<T: DeserializeOwned + Serialize + fmt::Debug>(
     expected: &str,
 ) {
     let name = case.name.as_str();
-    if PENDING_SEQUENCES.contains(&(name, target)) {
-        return;
-    }
+    let pending = PENDING_SEQUENCES.contains(&(name, target));
     for (source, read) in each_source::<T>(&hex(&case.input)) {
+        if pending && source != "walk" {
+            continue;
+        }
         let ours = read.as_ref().ok().and_then(|value| written(value));
         let wanted = (expected != "refused").then(|| hex(expected));
         if ours != wanted {

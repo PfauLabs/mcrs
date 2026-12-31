@@ -360,6 +360,10 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Value<'_, 'de, E> {
     fn deserialize_u128<V: Visitor<'de>>(self, _: V) -> Result<V::Value, E> {
         Err(E::mismatch())
     }
+
+    fn is_human_readable(&self) -> bool {
+        false
+    }
 }
 
 impl<E> Scalar<E> {
@@ -487,6 +491,10 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Scalar<E> {
         char str string bytes byte_buf unit unit_struct seq tuple tuple_struct map struct enum
         identifier
     }
+
+    fn is_human_readable(&self) -> bool {
+        false
+    }
 }
 
 pub(crate) struct Key<'de, E>(pub(crate) StrRef<'de>, pub(crate) PhantomData<E>);
@@ -497,16 +505,6 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
     #[inline]
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
         visit_text(self.0, visitor)
-    }
-
-    #[inline]
-    fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
-        let key = self.0.as_bytes();
-        if key.is_ascii() {
-            visitor.visit_borrowed_bytes(key)
-        } else {
-            visit_text(self.0, visitor)
-        }
     }
 
     #[inline]
@@ -538,7 +536,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
 
     forward_to_deserialize_any! {
         bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 str string bytes byte_buf unit
-        unit_struct seq tuple tuple_struct map struct ignored_any
+        unit_struct seq tuple tuple_struct map struct identifier ignored_any
     }
 }
 
@@ -568,6 +566,10 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Payload<'de, E> {
         bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
         option unit unit_struct newtype_struct tuple tuple_struct map struct enum identifier
         ignored_any
+    }
+
+    fn is_human_readable(&self) -> bool {
+        false
     }
 }
 

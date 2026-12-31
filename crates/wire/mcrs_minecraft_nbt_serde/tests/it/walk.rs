@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
-use std::fmt::Debug;
+use std::fmt::{self, Debug};
 
 use mcrs_minecraft_nbt::{Budget, ReadError};
 use mcrs_minecraft_nbt_serde::{Error, from_network, from_network_seed};
-use serde::de::{DeserializeOwned, IgnoredAny};
+use serde::de::{DeserializeOwned, IgnoredAny, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use crate::support::{AnyCompound, AnyTag, IntArray, from_stream, from_walk, hex};
@@ -250,5 +250,119 @@ fn a_tuple_skips_the_rest_of_a_longer_list() {
     ] {
         let bytes = hex(&format!("0a {list} 03 0001 61 00000007 00"));
         assert_eq!(read(&bytes), Ok(Turned { r: (1, 2), a: 7 }));
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Readable(bool);
+
+impl<'de> Deserialize<'de> for Readable {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let readable = deserializer.is_human_readable();
+        IgnoredAny::deserialize(deserializer)?;
+        Ok(Self(readable))
+    }
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Forms {
+    a: Readable,
+    l: Vec<Readable>,
+    i: Vec<Readable>,
+    m: BTreeMap<Readable, Readable>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Name(String);
+
+struct OnlyStr;
+
+impl Visitor<'_> for OnlyStr {
+    type Value = Name;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a key")
+    }
+
+    fn visit_str<E>(self, name: &str) -> Result<Name, E> {
+        Ok(Name(name.to_owned()))
+    }
+}
+
+macro_rules! key {
+    ($name:ident, $method:ident) => {
+        #[derive(Debug, PartialEq)]
+        struct $name(Name);
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                deserializer.$method(OnlyStr).map(Self)
+            }
+        }
+
+        impl PartialOrd for $name {
+            fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+                Some(self.cmp(other))
+            }
+        }
+
+        impl Ord for $name {
+            fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+                self.0.0.cmp(&other.0.0)
+            }
+        }
+
+        impl Eq for $name {}
+    };
+}
+
+key!(Identifier, deserialize_identifier);
+key!(Any, deserialize_any);
+key!(Str, deserialize_str);
+
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(tag = "t")]
+enum Free {
+    One { a: AnyTag },
+}
+
+#[test]
+fn a_type_sees_the_forms_that_the_present_reader_gives_it() {
+    let forms = "0a 01 0001 61 01 09 0001 6c 08 00000001 0001 78 \
+                 07 0001 69 00000001 05 0a 0001 6d 01 0001 6b 01 00 00";
+    assert_as_the_present_reader::<Forms>(forms);
+    assert_eq!(
+        read(&hex(forms)),
+        Ok(Forms {
+            a: Readable(false),
+            l: vec![Readable(false)],
+            i: vec![Readable(false)],
+            m: BTreeMap::from([(Readable(true), Readable(false))]),
+        })
+    );
+
+    for key in ["0001 61", "0002 c3a9", "0002 c080"] {
+        let bytes = format!("0a 01 {key} 01 00");
+        assert_as_the_present_reader::<BTreeMap<Identifier, i8>>(&bytes);
+        assert_as_the_present_reader::<BTreeMap<Any, i8>>(&bytes);
+        assert_as_the_present_reader::<BTreeMap<Str, i8>>(&bytes);
+        assert!(
+            read::<BTreeMap<Identifier, i8>>(&hex(&bytes)).is_ok(),
+            "{key}"
+        );
+        assert!(read::<BTreeMap<Any, i8>>(&hex(&bytes)).is_ok(), "{key}");
+        assert!(read::<BTreeMap<Str, i8>>(&hex(&bytes)).is_ok(), "{key}");
+    }
+
+    for value in [
+        "01 0001 61 fd",
+        "02 0001 61 012c",
+        "05 0001 61 3fc00000",
+        "07 0001 61 00000002 01c8",
+        "0b 0001 61 00000001 00000007",
+        "0c 0001 61 00000001 0000000000000007",
+        "0a 0001 61 01 0001 62 01 0c 0001 63 00000000 00",
+    ] {
+        assert_as_the_present_reader::<Free>(&format!("0a 08 0001 74 0003 4f6e65 {value} 00"));
     }
 }
