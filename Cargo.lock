@@ -14279,12 +14279,12 @@ dependencies = [
 name = "mcrs_minecraft_worldgen_blueprint"
 version = "0.6.0"
 dependencies = [
- "glam",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_worldgen_feature",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

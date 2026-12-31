@@ -1,14 +1,12 @@
 use mcrs_minecraft_data_value::data_value;
 use std::collections::BTreeMap;
-use std::io::Cursor;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt_serde::from_bytes_unnamed;
+use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
 use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -361,22 +359,8 @@ pub enum TemplateError {
 }
 
 fn orientation(name: &str) -> Option<(Direction, Direction)> {
-    use Direction::{Down, East, North, South, Up, West};
-    Some(match name {
-        "down_east" => (Down, East),
-        "down_north" => (Down, North),
-        "down_south" => (Down, South),
-        "down_west" => (Down, West),
-        "up_east" => (Up, East),
-        "up_north" => (Up, North),
-        "up_south" => (Up, South),
-        "up_west" => (Up, West),
-        "west_up" => (West, Up),
-        "east_up" => (East, Up),
-        "north_up" => (North, Up),
-        "south_up" => (South, Up),
-        _ => return None,
-    })
+    let (front, top) = name.split_once('_')?;
+    Some((Direction::from_name(front)?, Direction::from_name(top)?))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -570,10 +554,8 @@ impl Template {
     ) -> Result<Vec<FrozenEntity>, TemplateError> {
         let mut entities = Vec::with_capacity(self.entities.len());
         for (index, entity) in self.entities.iter().enumerate() {
-            let tag: EntityTag = Nbt::new(String::new(), entity.nbt.clone())
-                .write_unnamed()
-                .and_then(|bytes| from_bytes_unnamed(Cursor::new(bytes)))
-                .map_err(|error| TemplateError::Entity {
+            let tag: EntityTag =
+                from_compound(&entity.nbt).map_err(|error| TemplateError::Entity {
                     id: id.clone(),
                     index,
                     what: error.to_string(),

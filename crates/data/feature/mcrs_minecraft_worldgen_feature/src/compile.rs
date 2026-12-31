@@ -116,7 +116,7 @@ pub fn build_feature_steps(
     registries: &LoadedFeatures,
 ) -> Result<FeatureSteps, FeatureCompileError> {
     let mut interner = Interner::new(registries);
-    let mut tokens_per_biome: Vec<Vec<Vec<Token>>> = Vec::with_capacity(biomes.len());
+    let mut tokens_per_biome: Vec<Vec<Vec<usize>>> = Vec::with_capacity(biomes.len());
 
     for biome in biomes {
         let mut steps = Vec::with_capacity(biome.len());
@@ -131,7 +131,11 @@ pub fn build_feature_steps(
     }
 
     let sorted = build_features_per_step(&tokens_per_biome).map_err(|token| {
-        FeatureCompileError::FeatureCycle(match &token.entry.id {
+        let id = interner
+            .entries
+            .get(token)
+            .and_then(|entry| entry.id.as_ref());
+        FeatureCompileError::FeatureCycle(match id {
             Some(id) => id.to_string(),
             None => "an inline feature".to_owned(),
         })
@@ -142,7 +146,7 @@ pub fn build_feature_steps(
         .map(|step| {
             step.iter()
                 .enumerate()
-                .map(|(position, token)| (token.index, position))
+                .map(|(position, &token)| (token, position))
                 .collect()
         })
         .collect();
@@ -156,7 +160,7 @@ pub fn build_feature_steps(
                 .map(|(step, positions)| {
                     let mut bits = FixedBitSet::with_capacity(positions.len());
                     for token in biome.get(step).into_iter().flatten() {
-                        if let Some(&position) = positions.get(&token.index) {
+                        if let Some(&position) = positions.get(token) {
                             bits.insert(position);
                         }
                     }
@@ -168,78 +172,45 @@ pub fn build_feature_steps(
 
     let steps = sorted
         .iter()
-        .map(|step| step.iter().map(|token| Arc::clone(&token.entry)).collect())
-        .collect();
-
-    let token = sorted
-        .iter()
-        .map(|step| step.iter().map(|token| token.index).collect())
+        .map(|step| {
+            step.iter()
+                .filter_map(|&token| interner.entries.get(token).cloned())
+                .collect()
+        })
         .collect();
 
     Ok(FeatureSteps {
         steps,
         per_biome,
-        token,
+        token: sorted,
     })
-}
-
-#[derive(Clone)]
-struct Token {
-    index: usize,
-    entry: Arc<CompiledPlacedFeature>,
-}
-
-impl PartialEq for Token {
-    fn eq(&self, other: &Self) -> bool {
-        self.index == other.index
-    }
-}
-
-impl Eq for Token {}
-
-impl std::hash::Hash for Token {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.index.hash(state);
-    }
-}
-
-impl PartialOrd for Token {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for Token {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.index.cmp(&other.index)
-    }
 }
 
 struct Interner<'a> {
     registries: &'a LoadedFeatures,
-    next_index: usize,
-    by_id: HashMap<ResourceLocationBuf, Token>,
+    entries: Vec<Arc<CompiledPlacedFeature>>,
+    by_id: HashMap<ResourceLocationBuf, usize>,
 }
 
 impl<'a> Interner<'a> {
     fn new(registries: &'a LoadedFeatures) -> Self {
         Interner {
             registries,
-            next_index: 0,
+            entries: Vec::new(),
             by_id: HashMap::new(),
         }
     }
 
-    fn token(&mut self, holder: &Holder<PlacedFeature>) -> Result<Token, FeatureCompileError> {
+    fn token(&mut self, holder: &Holder<PlacedFeature>) -> Result<usize, FeatureCompileError> {
         match holder {
             Holder::Reference(id) => self.reference(id),
             Holder::Inline(placed) => Ok(self.push(None, placed)),
         }
     }
 
-    fn reference(&mut self, id: &ResourceLocationBuf) -> Result<Token, FeatureCompileError> {
-        if let Some(token) = self.by_id.get(id) {
-            return Ok(token.clone());
+    fn reference(&mut self, id: &ResourceLocationBuf) -> Result<usize, FeatureCompileError> {
+        if let Some(&token) = self.by_id.get(id) {
+            return Ok(token);
         }
         let placed = self
             .registries
@@ -247,20 +218,16 @@ impl<'a> Interner<'a> {
             .get(id)
             .ok_or_else(|| FeatureCompileError::UnknownPlacedFeature(id.clone()))?;
         let token = self.push(Some(id.clone()), placed);
-        self.by_id.insert(id.clone(), token.clone());
+        self.by_id.insert(id.clone(), token);
         Ok(token)
     }
 
-    fn push(&mut self, id: Option<ResourceLocationBuf>, placed: &PlacedFeature) -> Token {
-        let index = self.next_index;
-        self.next_index += 1;
-        Token {
-            index,
-            entry: Arc::new(CompiledPlacedFeature {
-                id,
-                placed: placed.clone(),
-            }),
-        }
+    fn push(&mut self, id: Option<ResourceLocationBuf>, placed: &PlacedFeature) -> usize {
+        self.entries.push(Arc::new(CompiledPlacedFeature {
+            id,
+            placed: placed.clone(),
+        }));
+        self.entries.len() - 1
     }
 }
 

@@ -2,7 +2,7 @@ use super::*;
 use mcrs_minecraft_resource::rl;
 
 pub fn grass_11x13(c: &mut Canvas) {
-    c.variant_of([16, 1, 16], Turn::NONE, grass_16x16);
+    c.solid(&GROUND, [0, 0, 0], [12, 0, 10]);
 }
 
 pub fn grass_16x16(c: &mut Canvas) {
@@ -10,7 +10,7 @@ pub fn grass_16x16(c: &mut Canvas) {
 }
 
 pub fn grass_9x9(c: &mut Canvas) {
-    c.variant_of([13, 1, 11], Turn::NONE, grass_11x13);
+    c.solid(&GROUND, [0, 0, 0], [8, 0, 8]);
 }
 
 pub const TEMPLATES: &[Entry] = &[

@@ -13,9 +13,7 @@ pub enum Tag {
     String(&'static str),
     List(&'static [Tag]),
     Compound(Fields),
-    ByteArray(&'static [u8]),
     IntArray(&'static [i32]),
-    LongArray(&'static [i64]),
 }
 
 pub type Fields = &'static [(&'static str, Tag)];
@@ -32,14 +30,12 @@ impl Tag {
             Tag::String(value) => NbtTag::String(value.to_owned()),
             Tag::List(items) => NbtTag::List(items.iter().map(Tag::to_nbt).collect()),
             Tag::Compound(fields) => NbtTag::Compound(compound(fields)),
-            Tag::ByteArray(bytes) => NbtTag::ByteArray(bytes.into()),
             Tag::IntArray(ints) => NbtTag::IntArray(ints.to_vec()),
-            Tag::LongArray(longs) => NbtTag::LongArray(longs.to_vec()),
         }
     }
 }
 
-pub fn compound(fields: Fields) -> NbtCompound {
+pub fn compound(fields: &[(&str, Tag)]) -> NbtCompound {
     NbtCompound {
         child_tags: fields
             .iter()
@@ -68,12 +64,7 @@ pub fn layered(layers: &[Fields]) -> NbtCompound {
         buckets *= 2;
     }
     fields.sort_by_key(|(name, _)| (bucket(name, buckets), *name));
-    NbtCompound {
-        child_tags: fields
-            .iter()
-            .map(|(name, tag)| ((*name).to_owned(), tag.to_nbt()))
-            .collect(),
-    }
+    compound(&fields)
 }
 
 pub(super) enum BlockData {
