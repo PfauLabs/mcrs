@@ -139,7 +139,8 @@ fn read_operation(source: Option<DataValueRef<'_>>) -> Result<Operation, Attribu
     let name = source
         .as_str()
         .ok_or(AttributeReadError::ModifierNotString)?;
-    Operation::from_name(name).ok_or_else(|| AttributeReadError::UnknownModifier(name.to_owned()))
+    Operation::from_name(&name)
+        .ok_or_else(|| AttributeReadError::UnknownModifier(name.into_owned()))
 }
 
 impl Serialize for ModifierEntry {

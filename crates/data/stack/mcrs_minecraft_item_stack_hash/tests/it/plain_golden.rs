@@ -90,7 +90,7 @@ pub(crate) fn read_golden_input(
     if !NOT_READ_FROM_A_DATA_PACK.contains(&(kind, input)) {
         return read.map_err(|error| format!("{kind} reads {input}: {error}"));
     }
-    let saved = read_saved_value(component, TagDeserializer(saved))
+    let saved = read_saved_value(component, TagDeserializer(saved.view()))
         .map_err(|error| format!("{kind} reads the recorded form of {input}: {error}"))?;
     ensure(
         !read.is_ok_and(|read| same_value(component, &read, &saved)),
@@ -336,7 +336,7 @@ fn check_persistent(
         .iter()
         .find(|case| case.kind == kind && case.input == input)
     {
-        let value = read_saved_value(component, TagDeserializer(&json(input)))
+        let value = read_saved_value(component, TagDeserializer(json(input).view()))
             .map_err(|error| format!("{kind} reads {input}: {error}"))?;
         let written = json_of(component, &value);
         return ensure(same_json(&written, case.json), || {

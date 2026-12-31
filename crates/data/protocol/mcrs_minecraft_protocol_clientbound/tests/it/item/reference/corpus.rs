@@ -78,14 +78,14 @@ fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String
 
 fn predicate_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
     let names = names(items);
-    let file = ItemPredicateFile::deserialize(TagDeserializer(source))
+    let file = ItemPredicateFile::deserialize(TagDeserializer(source.view()))
         .map_err(|error| error.to_string())?;
     BakedItemPredicate::read(&file, &names, test_registries())
         .map_err(|error| format!("{error:?}"))?;
     let mut bytes = Vec::new();
     SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, &names, &mut bytes)
         .ok_or("the item predicate has a saved seed")?
-        .deserialize(TagDeserializer(source))
+        .deserialize(TagDeserializer(source.view()))
         .map_err(|error| error.to_string())?;
     let saved = Saved::at_root(SHAPES, ITEM_PREDICATE_ROOT, &bytes, &names)
         .ok_or("the item predicate has a saved form")?;

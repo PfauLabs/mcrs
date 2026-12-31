@@ -833,7 +833,7 @@ fn loot_cnd_019_environment_attribute_check_reads_by_position() {
             ("probability".to_owned(), probability.into()),
         ]);
         let list = NbtTag::from(vec![NbtTag::from(entry)]);
-        let list = DataValue::deserialize(TagDeserializer(&list)).expect("a list");
+        let list = DataValue::deserialize(TagDeserializer(list.view())).expect("a list");
         let mut value = AttributeValue::read(AttributeType::AmbientParticles, list.as_ref())
             .expect("an ambient particle");
         if let AttributeValue::AmbientParticles(particles) = &mut value {

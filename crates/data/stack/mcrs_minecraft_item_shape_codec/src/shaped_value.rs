@@ -108,7 +108,7 @@ fn check_values(patch: DataValueRef<'_>) -> Result<(), ReadError> {
     let names = InternedNames::of([], [patch]);
     let mut bytes = Vec::new();
     for (name, value) in patch.entries().into_iter().flatten() {
-        let Some(kind) = DataComponentType::read(name) else {
+        let Some(kind) = DataComponentType::read(&name) else {
             continue;
         };
         let component = ComponentType(kind.id().number());

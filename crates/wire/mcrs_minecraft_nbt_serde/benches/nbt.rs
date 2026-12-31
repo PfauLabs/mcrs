@@ -5,7 +5,7 @@ use std::time::Duration;
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_nbt::NbtTag;
-use mcrs_minecraft_nbt::{Budget, Content, Index, NetworkTag, TagView};
+use mcrs_minecraft_nbt::{Budget, Content, Index, NetworkTag, TagRef, TagView};
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
     nbt_array, nbt_byte_array, nbt_long_array, overwrite_file, overwrite_network, to_nbt_tag,
@@ -460,21 +460,20 @@ fn tree(mut bytes: &[u8]) -> Option<NbtTag> {
     NbtTag::decode(&mut bytes).ok()
 }
 
-fn text_bytes(tag: &NbtTag) -> usize {
+fn text_bytes(tag: TagRef<'_>) -> usize {
     match tag {
-        NbtTag::String(text) => text.len(),
-        NbtTag::List(items) => items.iter().map(text_bytes).sum(),
-        NbtTag::Compound(compound) => compound
-            .child_tags
+        TagRef::String(text) => text.as_str().len(),
+        TagRef::List(items) => items.iter().map(text_bytes).sum(),
+        TagRef::Compound(compound) => compound
             .iter()
-            .map(|(name, value)| name.len() + text_bytes(value))
+            .map(|(name, value)| name.as_str().len() + text_bytes(value))
             .sum(),
         _ => 0,
     }
 }
 
 fn walk(bytes: &[u8]) -> Option<usize> {
-    Some(text_bytes(&tree(bytes)?))
+    Some(text_bytes(tree(bytes)?.view()))
 }
 
 fn write_tree(tag: &NbtTag, output: &mut Vec<u8>) -> Option<usize> {
@@ -535,15 +534,7 @@ fn hop(bytes: &[u8], path: [&str; 2], output: &mut Vec<u8>) -> Option<usize> {
     let NbtTag::Compound(mut root) = tag.tag().to_tag().ok()? else {
         return None;
     };
-    let NbtTag::Compound(changed) = &mut root
-        .child_tags
-        .iter_mut()
-        .find(|(name, _)| name == outer)?
-        .1
-    else {
-        return None;
-    };
-    changed.insert(inner, 0);
+    root.get_mut(outer)?.as_compound_mut()?.insert(inner, 0);
     write_tree(&NbtTag::Compound(root), output)
 }
 

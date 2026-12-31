@@ -499,7 +499,7 @@ fn the_saved_seed_accepts_and_refuses_each_row_in_json_and_nbt() {
             &row.kind,
             &mut serde_json::Deserializer::from_str(&row.saved),
         );
-        let nbt = seed(&row.kind, TagDeserializer(tag));
+        let nbt = seed(&row.kind, TagDeserializer(tag.view()));
         if [json, nbt] != [row.json, row.nbt] {
             failures.push(format!(
                 "{} {}: expected json {:?} and nbt {:?}, json {json:?}, nbt {nbt:?}",

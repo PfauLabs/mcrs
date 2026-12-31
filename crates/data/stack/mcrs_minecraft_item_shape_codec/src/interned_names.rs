@@ -29,13 +29,13 @@ impl InternedNames {
 
 fn collect(value: DataValueRef<'_>, names: &mut Vec<ResourceLocationBuf>) {
     if let Some(text) = value.as_str() {
-        collect_name(text, names);
+        collect_name(&text, names);
     }
     for item in value.items().into_iter().flatten() {
         collect(item, names);
     }
     for (key, value) in value.entries().into_iter().flatten() {
-        collect_name(key, names);
+        collect_name(&key, names);
         collect(value, names);
     }
 }

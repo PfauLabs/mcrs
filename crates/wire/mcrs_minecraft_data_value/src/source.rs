@@ -1,7 +1,7 @@
-use std::{slice, vec};
+use std::borrow::Cow;
+use std::slice;
 
-use mcrs_minecraft_nbt::NbtTag;
-use mcrs_minecraft_nbt::TagString;
+use mcrs_minecraft_nbt::{TagRef, TextRef};
 
 use crate::json::Json;
 use crate::node::{Format, Node};
@@ -16,7 +16,7 @@ pub(crate) enum Element {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Source<'a> {
     Json(&'a Json),
-    Nbt(&'a NbtTag),
+    Nbt(TagRef<'a>),
     ArrayElement(Element),
     Rest(&'a [Entry<'a>], Format),
 }
@@ -37,46 +37,47 @@ impl<'a> Source<'a> {
     pub(crate) fn of(node: &'a Node) -> Self {
         match node {
             Node::Json(json) => Self::Json(json),
-            Node::Nbt(tag) => Self::Nbt(tag),
+            Node::Nbt(tag) => Self::Nbt(tag.view()),
         }
     }
 
     pub(crate) fn is_null(self) -> bool {
-        matches!(self, Self::Json(Json::Null) | Self::Nbt(NbtTag::End))
+        matches!(self, Self::Json(Json::Null) | Self::Nbt(TagRef::End))
     }
 }
 
-pub(crate) type Entry<'a> = (&'a str, Source<'a>);
+pub(crate) type Entry<'a> = (Cow<'a, str>, Source<'a>);
 
-pub(crate) enum EntryIter<'a> {
+pub(crate) enum EntryIter<'a, N> {
     Json(slice::Iter<'a, (String, Json)>, Option<&'a Hidden<'a>>),
-    Nbt(slice::Iter<'a, (TagString, NbtTag)>, Option<&'a Hidden<'a>>),
+    Nbt(N, Option<&'a Hidden<'a>>),
     Rest(slice::Iter<'a, Entry<'a>>, Option<&'a Hidden<'a>>),
-    Taken(vec::IntoIter<Entry<'a>>),
 }
 
-fn visible<'a, K: AsRef<str>, V>(
-    entries: &mut slice::Iter<'a, (K, V)>,
+fn visible<'a>(
+    mut entries: impl Iterator<Item = Entry<'a>>,
     hidden: Option<&Hidden<'_>>,
-) -> Option<&'a (K, V)> {
-    entries.find(|(key, _)| !hidden.is_some_and(|hidden| hidden.hides(key.as_ref())))
+) -> Option<Entry<'a>> {
+    entries.find(|(key, _)| !hidden.is_some_and(|hidden| hidden.hides(key)))
 }
 
-impl<'a> Iterator for EntryIter<'a> {
+impl<'a, N> Iterator for EntryIter<'a, N>
+where
+    N: ExactSizeIterator<Item = (TextRef<'a>, TagRef<'a>)>,
+{
     type Item = Entry<'a>;
 
     fn next(&mut self) -> Option<Entry<'a>> {
         match self {
-            Self::Json(entries, hidden) => {
-                visible(entries, *hidden).map(|(key, value)| (key.as_str(), Source::Json(value)))
-            }
-            Self::Nbt(entries, hidden) => {
-                visible(entries, *hidden).map(|(key, tag)| (key.as_str(), Source::Nbt(tag)))
-            }
-            Self::Rest(entries, hidden) => entries
-                .find(|(key, _)| !hidden.is_some_and(|hidden| hidden.hides(key)))
-                .copied(),
-            Self::Taken(entries) => entries.next(),
+            Self::Json(entries, hidden) => visible(
+                entries.map(|(key, value)| (key.into(), Source::Json(value))),
+                *hidden,
+            ),
+            Self::Nbt(entries, hidden) => visible(
+                entries.map(|(key, tag)| (key.as_str(), Source::Nbt(tag))),
+                *hidden,
+            ),
+            Self::Rest(entries, hidden) => visible(entries.cloned(), *hidden),
         }
     }
 
@@ -85,21 +86,20 @@ impl<'a> Iterator for EntryIter<'a> {
             Self::Json(entries, hidden) => (entries.len(), hidden.is_some()),
             Self::Nbt(entries, hidden) => (entries.len(), hidden.is_some()),
             Self::Rest(entries, hidden) => (entries.len(), hidden.is_some()),
-            Self::Taken(entries) => (entries.len(), false),
         };
         (if hidden { 0 } else { most }, Some(most))
     }
 }
 
-pub(crate) enum Items<'a> {
+pub(crate) enum Items<'a, N> {
     Json(slice::Iter<'a, Json>),
-    Nbt(slice::Iter<'a, NbtTag>),
+    Nbt(N),
     Bytes(slice::Iter<'a, u8>),
     Ints(slice::Iter<'a, [u8; 4]>),
     Longs(slice::Iter<'a, [u8; 8]>),
 }
 
-impl<'a> Iterator for Items<'a> {
+impl<'a, N: ExactSizeIterator<Item = TagRef<'a>>> Iterator for Items<'a, N> {
     type Item = Source<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -128,4 +128,4 @@ impl<'a> Iterator for Items<'a> {
     }
 }
 
-impl ExactSizeIterator for Items<'_> {}
+impl<'a, N: ExactSizeIterator<Item = TagRef<'a>>> ExactSizeIterator for Items<'a, N> {}

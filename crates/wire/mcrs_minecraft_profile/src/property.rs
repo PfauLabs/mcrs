@@ -84,7 +84,7 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
                 return Err(D::Error::custom(ProfileError::TooManyProperties(count)));
             }
             properties.extend(values.into_iter().map(|value| Property {
-                name: name.to_owned(),
+                name: name.as_ref().to_owned(),
                 value,
                 signature: None,
             }));

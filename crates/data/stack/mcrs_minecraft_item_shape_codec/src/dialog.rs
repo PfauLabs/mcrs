@@ -407,7 +407,7 @@ impl<'de> Deserialize<'de> for OptionEntry {
         let value = DataValue::deserialize(d)?;
         if let Some(id) = value.as_ref().as_str() {
             return Ok(OptionEntry {
-                id: id.to_owned(),
+                id: id.into_owned(),
                 display: None,
                 initial: false,
             });
@@ -611,7 +611,7 @@ impl<'de> Deserialize<'de> for Action {
         let Some(kind) = kind.as_str() else {
             return Err(D::Error::custom("'type' is not a string"));
         };
-        let entry = DialogActionType::deserialize(StrDeserializer::<D::Error>::new(kind))?;
+        let entry = DialogActionType::deserialize(StrDeserializer::<D::Error>::new(&kind))?;
 
         match entry {
             DialogActionType::DynamicRunCommand | DialogActionType::DynamicCustom => {

@@ -152,7 +152,7 @@ impl FreeNbt for NbtTag {
         match self {
             Self::Long(value) => *self = narrowest_integer(*value),
             Self::Double(value) => *self = narrowest_number(*value),
-            Self::List(items) => items.narrow(),
+            Self::List(items) => items.items_mut().narrow(),
             Self::Compound(compound) => compound.narrow(),
             _ => {}
         }
@@ -161,7 +161,7 @@ impl FreeNbt for NbtTag {
 
 impl FreeNbt for NbtCompound {
     fn narrow(&mut self) {
-        for (_, value) in &mut self.child_tags {
+        for (_, value) in self.iter_mut() {
             value.narrow();
         }
     }

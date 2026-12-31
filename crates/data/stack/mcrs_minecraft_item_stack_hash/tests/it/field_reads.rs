@@ -22,7 +22,7 @@ fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
 
 fn json_from_nbt(kind: &str, tag: NbtTag) -> Option<String> {
     let component = type_of(kind);
-    read_saved_value(component, TagDeserializer(tag))
+    read_saved_value(component, TagDeserializer(tag.view()))
         .ok()
         .map(|value| json_of(component, &value))
 }

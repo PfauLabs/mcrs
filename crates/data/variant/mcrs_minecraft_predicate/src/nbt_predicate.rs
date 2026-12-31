@@ -22,7 +22,7 @@ impl<'de> Deserialize<'de> for NbtPredicate {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = DataValue::deserialize(d)?;
         if let Some(text) = value.as_ref().as_str() {
-            return mcrs_minecraft_snbt::parse_compound(text)
+            return mcrs_minecraft_snbt::parse_compound(&text)
                 .map(NbtPredicate)
                 .map_err(D::Error::custom);
         }

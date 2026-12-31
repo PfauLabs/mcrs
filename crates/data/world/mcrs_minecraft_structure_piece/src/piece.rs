@@ -141,7 +141,7 @@ impl<'de> Deserialize<'de> for SavedProcessors {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = DataValue::deserialize(deserializer)?;
         if let Some(text) = value.as_ref().as_str() {
-            return read_registry_id("processors", text).map(Self::Reference);
+            return read_registry_id("processors", &text).map(Self::Reference);
         }
         match value.as_ref().kind() {
             DataKind::List => value.read::<_, D::Error>().map(Self::Inline),

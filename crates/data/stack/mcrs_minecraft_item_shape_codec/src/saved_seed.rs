@@ -1001,7 +1001,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                 element.insert(key_name, NbtTag::from(name.clone()));
                 element.insert(value_name, NbtTag::from(value));
                 self.seed(item, out)
-                    .deserialize(TagDeserializer(&NbtTag::Compound(element)))
+                    .deserialize(TagDeserializer(element.view()))
                     .map_err(de::Error::custom)?;
                 count = count.saturating_add(1);
             }
@@ -1194,7 +1194,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
             .find(|(name, _)| tag_key == Some(name.as_str()))
             .and_then(|(_, value)| value.as_ref().as_str())
             .ok_or(fail(self.bad()))?;
-        read.tag = Some(self.tag_index(tag, name).map_err(fail)?);
+        read.tag = Some(self.tag_index(tag, &name).map_err(fail)?);
         let choice = Choosing {
             tag,
             chosen: read.tag,
@@ -1557,7 +1557,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         }
         let mut out = Vec::new();
         self.map_seed(MapRead::Components, &mut out)
-            .deserialize(TagDeserializer(&item.components))
+            .deserialize(TagDeserializer(item.components.view()))
             .map_err(|_| self.bad())
     }
 

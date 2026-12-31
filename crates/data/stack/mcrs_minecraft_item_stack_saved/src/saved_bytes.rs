@@ -20,7 +20,7 @@ pub fn read_saved_bytes<'output, L: NameIds>(
     let Some(seed) = SavedSeed::new(SHAPES, component, names, output) else {
         return Ok(None);
     };
-    if seed.deserialize(TagDeserializer(value)).is_err() {
+    if seed.deserialize(TagDeserializer(value.view())).is_err() {
         output.truncate(start);
         return Err(SavedError::BadShapedValue(component));
     }

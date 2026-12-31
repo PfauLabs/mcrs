@@ -159,7 +159,7 @@ impl<'de> Deserialize<'de> for Profile {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = DataValue::deserialize(d)?;
         if let Some(name) = value.as_ref().as_str() {
-            return Profile::named(name).map_err(D::Error::custom);
+            return Profile::named(&name).map_err(D::Error::custom);
         }
         if value.as_ref().kind() != DataKind::Map {
             return Err(D::Error::custom("expected a profile or a player name"));

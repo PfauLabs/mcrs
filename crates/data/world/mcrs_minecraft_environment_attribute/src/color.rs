@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use mcrs_minecraft_codec::color_value;
 use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_modifier::{Number, argb, byte, hex_argb, hex_rgb, rgb};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use serde::de::value;
 
 use crate::read_error::AttributeReadError;
@@ -42,8 +42,8 @@ pub(crate) fn number(value: DataValueRef<'_>) -> Option<Number> {
 
 pub(crate) fn byte_flag(value: DataValueRef<'_>) -> Option<bool> {
     match value.as_nbt() {
-        Some(NbtTag::Byte(0)) => Some(false),
-        Some(NbtTag::Byte(1)) => Some(true),
+        Some(TagRef::Byte(0)) => Some(false),
+        Some(TagRef::Byte(1)) => Some(true),
         Some(_) => None,
         None if value.kind() == DataKind::Bool => value.read::<bool, value::Error>().ok(),
         None => None,
@@ -65,7 +65,7 @@ fn list_channels<const N: usize>(value: DataValueRef<'_>) -> Option<[f32; N]> {
 fn channels<const N: usize>(value: DataValueRef<'_>, form: Form) -> Option<[f32; N]> {
     let array = matches!(
         value.as_nbt(),
-        Some(NbtTag::ByteArray(_) | NbtTag::IntArray(_) | NbtTag::LongArray(_))
+        Some(TagRef::ByteArray(_) | TagRef::IntArray(_) | TagRef::LongArray(_))
     );
     match form {
         Form::File if array => None,
@@ -84,7 +84,7 @@ pub(crate) fn read_rgb(
     form: Form,
 ) -> Result<[f32; 3], AttributeReadError> {
     let read = match value.as_str() {
-        Some(text) => hex_rgb(text),
+        Some(text) => hex_rgb(&text),
         None => packed(value)
             .map(rgb)
             .or_else(|| channels::<3>(value, form)),
@@ -99,7 +99,7 @@ pub(crate) fn read_argb(
     form: Form,
 ) -> Result<[f32; 4], AttributeReadError> {
     let read = match value.as_str() {
-        Some(text) => hex_argb(text),
+        Some(text) => hex_argb(&text),
         None => packed(value)
             .map(argb)
             .or_else(|| channels::<4>(value, form)),

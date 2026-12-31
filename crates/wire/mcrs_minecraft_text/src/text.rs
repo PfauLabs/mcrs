@@ -272,7 +272,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for Text<I> {
 impl<I: TextSerde> Text<I> {
     fn from_held<E: de::Error>(value: DataValueRef<'_>) -> Result<Self, E> {
         if let Some(text) = value.as_str() {
-            return Ok(Text::text(text.to_owned()));
+            return Ok(Text::text(text.into_owned()));
         }
         if let Some(mut items) = value.items() {
             let first = items
@@ -582,7 +582,7 @@ impl<I: TextSerde> TextContent<I> {
             let kind = kind
                 .as_str()
                 .ok_or_else(|| E::custom("'type' is not a string"))?;
-            return Self::of_kind(kind, fields);
+            return Self::of_kind(&kind, fields);
         }
         let attempt = |kind| Self::of_kind::<de::value::Error>(kind, fields).ok();
         (["text", "translatable", "keybind", "score"].into_iter())
@@ -631,7 +631,7 @@ impl<I: TextSerde> TextContent<I> {
                 fallback: fields
                     .get(field_name::FALLBACK)
                     .and_then(DataValueRef::as_str)
-                    .map(|fallback| Cow::Owned(fallback.to_owned())),
+                    .map(|fallback| Cow::Owned(fallback.into_owned())),
                 with: match fields.get(field_name::WITH) {
                     Some(with) => with
                         .items()
@@ -907,7 +907,7 @@ pub fn parse_hyphenated_uuid(v: &str) -> Option<Uuid> {
 
 fn read_uuid<E: de::Error>(fields: DataValueRef<'_>) -> Result<Uuid, E> {
     match fields.get(field_name::UUID).and_then(DataValueRef::as_str) {
-        Some(v) => parse_hyphenated_uuid(v)
+        Some(v) => parse_hyphenated_uuid(&v)
             .ok_or_else(|| E::custom(format_args!("Invalid UUID {v}: Invalid UUID string: {v}"))),
         None => required::<CutIntArray<4>, E>(fields, field_name::UUID)
             .map(mcrs_minecraft_profile::ints_uuid),

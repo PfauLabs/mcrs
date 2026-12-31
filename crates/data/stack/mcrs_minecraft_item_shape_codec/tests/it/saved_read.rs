@@ -56,7 +56,7 @@ fn from_json(kind: &str, json: &str) -> Option<Result<Vec<u8>, String>> {
 fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
     let bytes = unhex(nbt);
     let tag = NbtTag::decode(&mut &bytes[..]).expect("the sample is network NBT");
-    saved_read(kind, TagDeserializer(tag))
+    saved_read(kind, TagDeserializer(tag.view()))
 }
 
 fn wire_read(kind: &str, wire: &str) -> Vec<u8> {
@@ -280,7 +280,7 @@ fn assert_accepted(cases: &[(RootId, impl AsRef<str>, bool)]) {
         let json = json.as_ref();
         let from_json = root_read(*root, &mut serde_json::Deserializer::from_str(json));
         let tag: NbtTag = free_nbt(&mut serde_json::Deserializer::from_str(json)).expect(json);
-        let from_tag = root_read(*root, TagDeserializer(tag));
+        let from_tag = root_read(*root, TagDeserializer(tag.view()));
         assert_eq!(from_json.is_some(), *accepted, "{json}");
         assert_eq!(from_tag, from_json, "{json}");
     }
@@ -402,7 +402,7 @@ fn dlg_dev_009_a_text_reads_with_sixteen_nested_events_and_no_more() {
         for (levels, accepted) in [(NESTED_EVENTS, true), (NESTED_EVENTS + 1, false)] {
             let text = nested(levels, "a");
             let tag = mcrs_minecraft_snbt::parse_tag(&text).expect(&text);
-            let saved = saved_read("minecraft:custom_name", TagDeserializer(tag)).unwrap();
+            let saved = saved_read("minecraft:custom_name", TagDeserializer(tag.view())).unwrap();
             assert_eq!(saved.is_ok(), accepted, "saved, chain {chain}, {levels}");
             let wire = wire_read_bytes("minecraft:custom_name", &network_nbt(&text));
             assert_eq!(wire.is_ok(), accepted, "wire, chain {chain}, {levels}");

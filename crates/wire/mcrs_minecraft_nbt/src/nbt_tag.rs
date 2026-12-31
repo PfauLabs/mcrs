@@ -775,13 +775,10 @@ impl<'de> Deserialize<'de> for NbtTag {
 
             fn visit_seq<A: serde::de::SeqAccess<'de>>(
                 self,
-                mut seq: A,
+                seq: A,
             ) -> Result<Self::Value, A::Error> {
-                let mut vec = Vec::<NbtTag>::new();
-                while let Some(value) = seq.next_element()? {
-                    vec.push(value);
-                }
-                Ok(NbtTag::from(vec))
+                let items = serde::de::value::SeqAccessDeserializer::new(seq);
+                Ok(NbtTag::from(Vec::<NbtTag>::deserialize(items)?))
             }
 
             fn visit_map<A: serde::de::MapAccess<'de>>(

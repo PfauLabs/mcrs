@@ -1,7 +1,7 @@
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use mcrs_minecraft_nbt_serde::{
     from_file, from_tag, nbt_int_array, nbt_long_array, to_nbt_compound, write_file,
 };
@@ -187,8 +187,8 @@ fn a_registry_value_keeps_its_nbt_tag_types() {
         tags,
     };
     let written = to_nbt_compound(&value).unwrap();
-    assert_eq!(written.get_string("type"), Some("minecraft:circle"));
-    assert_eq!(written.get_int("int"), Some(70_000));
+    assert_eq!(written.get_str("type").as_deref(), Some("minecraft:circle"));
+    assert_eq!(written.get("int"), Some(TagRef::Int(70_000)));
 
     let from_memory: Wide = from_tag(NbtTag::Compound(written.clone())).unwrap();
     assert_eq!(from_memory, value);

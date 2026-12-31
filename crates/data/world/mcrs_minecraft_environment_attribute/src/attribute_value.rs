@@ -183,7 +183,7 @@ fn read_integer(source: DataValueRef<'_>, form: Form) -> Result<i32, AttributeRe
 }
 
 fn tri_state(source: DataValueRef<'_>) -> Result<TriState, AttributeReadError> {
-    let read = match source.as_str() {
+    let read = match source.as_str().as_deref() {
         Some("default") => Some(TriState::Default),
         Some("true") => Some(TriState::True),
         Some("false") => Some(TriState::False),

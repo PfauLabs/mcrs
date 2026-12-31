@@ -1,4 +1,4 @@
-use std::{mem, slice};
+use std::{mem, slice, vec};
 
 use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
@@ -8,7 +8,7 @@ use crate::data_value_ref::DataValueRef;
 use crate::node::Format;
 use crate::read_error::ReadError;
 use crate::reader::{Key, Reader};
-use crate::source::{Entry, EntryIter, Source};
+use crate::source::{Entry, Source};
 
 pub(crate) const HELD: &str = "(held)";
 const FLATTENED: &str = "(flattened) ";
@@ -23,13 +23,13 @@ pub(crate) enum Nulls {
     Dropped,
 }
 
-struct Entries<'a> {
-    iter: EntryIter<'a>,
+struct Entries<'a, I> {
+    iter: I,
     nulls: Nulls,
     current: Option<Entry<'a>>,
 }
 
-impl<'a> Entries<'a> {
+impl<'a, I: Iterator<Item = Entry<'a>>> Entries<'a, I> {
     fn advance(&mut self) -> Option<Entry<'a>> {
         let nulls = self.nulls;
         self.iter
@@ -37,7 +37,7 @@ impl<'a> Entries<'a> {
     }
 }
 
-impl<'de> MapAccess<'de> for Entries<'_> {
+impl<'de, 'a, I: Iterator<Item = Entry<'a>>> MapAccess<'de> for Entries<'a, I> {
     type Error = ReadError;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
@@ -45,7 +45,7 @@ impl<'de> MapAccess<'de> for Entries<'_> {
         seed: K,
     ) -> Result<Option<K::Value>, ReadError> {
         self.current = self.advance();
-        (self.current)
+        (self.current.as_ref())
             .map(|(key, _)| seed.deserialize(Key(key)))
             .transpose()
     }
@@ -54,7 +54,7 @@ impl<'de> MapAccess<'de> for Entries<'_> {
         let (key, value) = (self.current.take())
             .ok_or_else(|| ReadError::custom("a value is read after its key"))?;
         seed.deserialize(Reader(DataValueRef::of(value)))
-            .map_err(|error| error.at_key(key))
+            .map_err(|error| error.at_key(&key))
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -65,8 +65,8 @@ impl<'de> MapAccess<'de> for Entries<'_> {
     }
 }
 
-pub(crate) fn visit_entries<'de, V: Visitor<'de>>(
-    iter: EntryIter<'_>,
+pub(crate) fn visit_entries<'de, 'a, V: Visitor<'de>>(
+    iter: impl Iterator<Item = Entry<'a>>,
     nulls: Nulls,
     visitor: V,
 ) -> Result<V::Value, ReadError> {
@@ -108,11 +108,11 @@ impl Fields<'_> {
         let own: Vec<_> = self
             .entries
             .extract_if(.., |(key, _)| {
-                declared.contains(key) && !key.starts_with(FLATTENED)
+                declared.contains(&key.as_ref()) && !key.starts_with(FLATTENED)
             })
             .collect();
         visitor.visit_map(StructAccess {
-            entries: EntryIter::Taken(own.into_iter()),
+            entries: own.into_iter(),
             flattened: declared.iter(),
             fields: self,
             unread,
@@ -122,7 +122,7 @@ impl Fields<'_> {
 }
 
 struct StructAccess<'a, 'f> {
-    entries: EntryIter<'a>,
+    entries: vec::IntoIter<Entry<'a>>,
     flattened: slice::Iter<'static, &'static str>,
     fields: &'f mut Fields<'a>,
     unread: Unread,
@@ -138,7 +138,7 @@ impl<'de> MapAccess<'de> for StructAccess<'_, '_> {
     ) -> Result<Option<K::Value>, ReadError> {
         loop {
             self.current = self.entries.find(|(_, value)| !value.is_null());
-            if let Some((key, _)) = self.current {
+            if let Some((key, _)) = &self.current {
                 return seed.deserialize(Key(key)).map(Some);
             }
             if let Some(field) = (self.flattened).find(|field| field.starts_with(FLATTENED)) {
@@ -147,7 +147,7 @@ impl<'de> MapAccess<'de> for StructAccess<'_, '_> {
             if self.unread == Unread::Kept || self.fields.entries.is_empty() {
                 return Ok(None);
             }
-            self.entries = EntryIter::Taken(mem::take(&mut self.fields.entries).into_iter());
+            self.entries = mem::take(&mut self.fields.entries).into_iter();
         }
     }
 
@@ -155,7 +155,7 @@ impl<'de> MapAccess<'de> for StructAccess<'_, '_> {
         match self.current.take() {
             Some((key, value)) => seed
                 .deserialize(Reader(DataValueRef::of(value)))
-                .map_err(|error| error.at_key(key)),
+                .map_err(|error| error.at_key(&key)),
             None => seed.deserialize(Rest(self.fields)),
         }
     }
@@ -168,7 +168,7 @@ impl<'de> Deserializer<'de> for Rest<'_, '_> {
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
         visit_entries(
-            EntryIter::Taken(mem::take(&mut self.0.entries).into_iter()),
+            mem::take(&mut self.0.entries).into_iter(),
             Nulls::Read,
             visitor,
         )
@@ -195,7 +195,7 @@ impl<'de> Deserializer<'de> for Rest<'_, '_> {
         let entry = self
             .0
             .entries
-            .extract_if(.., |(key, _)| variants.contains(key))
+            .extract_if(.., |(key, _)| variants.contains(&key.as_ref()))
             .next();
         let (name, value) =
             entry.ok_or_else(|| ReadError::custom("no key of a flattened enum is present"))?;

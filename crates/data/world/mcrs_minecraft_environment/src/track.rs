@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Deserializer, Serialize, Serializer};
@@ -251,8 +251,8 @@ fn read_track(attribute: EnvironmentAttribute, source: DataValueRef<'_>) -> Resu
     let modifier: Operation = match source.get("modifier") {
         Some(modifier) => {
             let name = modifier.as_str().ok_or("`modifier` is not a string")?;
-            Operation::from_name(name)
-                .ok_or_else(|| AttributeReadError::UnknownModifier(name.to_owned()).to_string())?
+            Operation::from_name(&name)
+                .ok_or_else(|| AttributeReadError::UnknownModifier(name.into_owned()).to_string())?
         }
         None => Operation::Override,
     };
@@ -273,7 +273,7 @@ fn read_track(attribute: EnvironmentAttribute, source: DataValueRef<'_>) -> Resu
             let ticks = keyframe
                 .get("ticks")
                 .and_then(|ticks| match ticks.as_nbt() {
-                    Some(NbtTag::Long(_)) => None,
+                    Some(TagRef::Long(_)) => None,
                     _ => ticks.integer(),
                 })
                 .and_then(|ticks| i32::try_from(ticks).ok())
