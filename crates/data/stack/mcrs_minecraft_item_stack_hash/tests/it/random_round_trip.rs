@@ -2,6 +2,7 @@ use std::fs;
 use std::io::Cursor;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
@@ -250,8 +251,12 @@ fn json_of(template: &ItemTemplate) -> String {
     serde_json::to_string(&NbtTag::Compound(saved_of(template))).expect("the saved form is JSON")
 }
 
+fn json_tag(json: &str) -> NbtTag {
+    free_nbt(&mut serde_json::Deserializer::from_str(json)).expect("the written JSON reads back")
+}
+
 fn from_json(json: &str) -> ItemTemplate {
-    let tag: NbtTag = serde_json::from_str(json).expect("the written JSON reads back");
+    let tag = json_tag(json);
     read_saved_template(&tag, names())
         .unwrap_or_else(|error| panic!("template from JSON {json}: {error:?}"))
 }
@@ -264,10 +269,8 @@ fn template_round_trips(template: &ItemTemplate) {
 
     let json = json_of(template);
     let once = from_json(&json);
-    let tag =
-        |json: &str| serde_json::from_str::<NbtTag>(json).expect("the written JSON reads back");
     assert!(
-        tag(&json_of(&once)).eq_unordered(&tag(&json)),
+        json_tag(&json_of(&once)).eq_unordered(&json_tag(&json)),
         "template JSON round trip of {json}"
     );
     assert_eq!(from_json(&json_of(&once)), once, "template JSON is stable");

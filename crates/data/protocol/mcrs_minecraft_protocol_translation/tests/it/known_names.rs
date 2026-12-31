@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
@@ -589,7 +590,7 @@ const REFUSALS: [Refusal; 6] = [
 ];
 
 fn json_tag(json: &str) -> NbtTag {
-    serde_json::from_str(json).unwrap()
+    free_nbt(&mut serde_json::Deserializer::from_str(json)).unwrap()
 }
 
 fn spoiled(mut tag: NbtTag, refusal: Refusal) -> NbtTag {

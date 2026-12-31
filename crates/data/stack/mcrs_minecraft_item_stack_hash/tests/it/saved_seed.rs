@@ -1,5 +1,6 @@
 use std::fs;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
@@ -492,7 +493,8 @@ fn rows() -> Vec<Row> {
 fn the_saved_seed_accepts_and_refuses_each_row_in_json_and_nbt() {
     let mut failures = Vec::new();
     for row in rows() {
-        let tag: NbtTag = serde_json::from_str(&row.saved).expect("the row holds JSON");
+        let tag: NbtTag = free_nbt(&mut serde_json::Deserializer::from_str(&row.saved))
+            .expect("the row holds JSON");
         let json = seed(
             &row.kind,
             &mut serde_json::Deserializer::from_str(&row.saved),

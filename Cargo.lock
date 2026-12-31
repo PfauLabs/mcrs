@@ -11667,6 +11667,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_boss_bar",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
