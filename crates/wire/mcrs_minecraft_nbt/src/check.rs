@@ -2,7 +2,10 @@ use alloc::vec::Vec;
 
 use crate::budget::Budget;
 use crate::error::{MAX_DEPTH, ReadError};
-use crate::kind::{END_ID, Kind};
+use crate::kind::{
+    BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID, Kind,
+    LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
+};
 use crate::payload::{fixed_size, take_array, take_string};
 
 const INDEX_KEPT_BYTES: usize = 64 * 1024;
@@ -99,7 +102,7 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
         slots,
         visit,
     };
-    pass.payload(input, kind, level)?;
+    pass.value(input, kind.id(), level)?;
     let (Some(bytes), Some(tags)) = (
         budget.bytes.checked_sub(pass.bytes),
         budget.tags.checked_sub(pass.tags),
@@ -136,31 +139,33 @@ fn container_length(length: usize) -> Result<u32, ReadError> {
 }
 
 impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
-    fn payload(&mut self, input: &mut &'a [u8], kind: Kind, level: u32) -> Result<(), ReadError> {
-        match kind {
-            Kind::Byte => self.scalar(input, 1),
-            Kind::Short => self.scalar(input, 2),
-            Kind::Int => self.scalar(input, 4),
-            Kind::Long => self.scalar(input, 8),
-            Kind::Float => {
-                self.floats(input, kind, 1);
+    #[inline(always)]
+    fn value(&mut self, input: &mut &'a [u8], id: u8, level: u32) -> Result<(), ReadError> {
+        match id {
+            BYTE_ID => self.scalar(input, 1),
+            SHORT_ID => self.scalar(input, 2),
+            INT_ID => self.scalar(input, 4),
+            LONG_ID => self.scalar(input, 8),
+            FLOAT_ID => {
+                self.floats(input, Kind::Float, 1);
                 self.scalar(input, 4)
             }
-            Kind::Double => {
-                self.floats(input, kind, 1);
+            DOUBLE_ID => {
+                self.floats(input, Kind::Double, 1);
                 self.scalar(input, 8)
             }
-            Kind::ByteArray => self.array(input, 1),
-            Kind::IntArray => self.array(input, 4),
-            Kind::LongArray => self.array(input, 8),
-            Kind::String => {
+            BYTE_ARRAY_ID => self.array(input, 1),
+            INT_ARRAY_ID => self.array(input, 4),
+            LONG_ARRAY_ID => self.array(input, 8),
+            STRING_ID => {
                 let text = string(input)?;
                 self.bytes += 2 * text.len() as u64;
                 (self.visit)(Found::Value(text));
                 Ok(())
             }
-            Kind::List => self.list(input, level),
-            Kind::Compound => self.compound(input, level),
+            LIST_ID => self.list(input, level),
+            COMPOUND_ID => self.compound(input, level),
+            _ => Err(ReadError::UnknownKind(id)),
         }
     }
 
@@ -224,6 +229,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
         }
     }
 
+    #[inline(never)]
     fn list(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ReadError> {
         let level = self.enter(level)?;
         let before = input.len();
@@ -252,7 +258,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             self.tags += count as u64;
             let slot = self.open()?;
             for _ in 0..count {
-                self.payload(input, kind, level)?;
+                self.value(input, id, level)?;
             }
             self.close(
                 slot,
@@ -264,6 +270,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
         Ok(())
     }
 
+    #[inline(never)]
     fn compound(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ReadError> {
         let level = self.enter(level)?;
         let before = input.len();
@@ -276,8 +283,9 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             if id == END_ID {
                 break;
             }
-            let kind = Kind::from_id(id).ok_or(ReadError::UnknownKind(id))?;
-            let key = string(input)?;
+            let Ok(key) = string(input) else {
+                return Err(without_key(id));
+            };
             self.bytes += 2 * key.len() as u64;
             self.tags += 1;
             if INDEXED && keys == Keys::Distinct {
@@ -288,10 +296,18 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
                 places |= place;
             }
             (self.visit)(Found::Key(key));
-            self.payload(input, kind, level)?;
+            self.value(input, id, level)?;
         }
         self.close(slot, container_length(before - input.len())?, keys);
         Ok(())
+    }
+}
+
+#[cold]
+fn without_key(id: u8) -> ReadError {
+    match Kind::from_id(id) {
+        Some(_) => ReadError::UnexpectedEnd,
+        None => ReadError::UnknownKind(id),
     }
 }
 
