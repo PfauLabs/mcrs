@@ -49,29 +49,31 @@ final class NbtBinaryGoldens {
 
         CodecGoldens.writeJson(output, "  ", true, out -> {
             out.beginObject();
-            rows(in, "network", out, NbtBinaryGoldens::network);
-            rows(in, "saved", out, NbtBinaryGoldens::saved);
-            rows(in, "numbers", out, NbtBinaryGoldens::numbers);
-            rows(in, "sequences", out, NbtBinaryGoldens::sequences);
-            rows(in, "comparisons", out, NbtBinaryGoldens::comparison);
-            rows(in, "removals", out, NbtBinaryGoldens::removal);
-            rows(in, "sets", out, NbtBinaryGoldens::set);
-            rows(in, "long_strings", out, NbtBinaryGoldens::longString);
-            rows(in, "wire_strings", out, NbtBinaryGoldens::wireString);
-            rows(in, "wire_string_writes", out, NbtBinaryGoldens::wireStringWrite);
-            rows(in, "var_ints", out, (row, writer) -> integer(row, writer, VarInt::read, value -> value));
-            rows(in, "var_longs", out, (row, writer) -> integer(row, writer, VarLong::read, value -> value));
+            rows(in, "network", out, NbtBinaryGoldens::network, "input", "zeros", "suffix");
+            rows(in, "saved", out, NbtBinaryGoldens::saved, "input", "zeros", "suffix");
+            rows(in, "numbers", out, NbtBinaryGoldens::numbers, "input");
+            rows(in, "sequences", out, NbtBinaryGoldens::sequences, "input");
+            rows(in, "comparisons", out, NbtBinaryGoldens::comparison, "left", "right");
+            rows(in, "removals", out, NbtBinaryGoldens::removal, "path", "tag");
+            rows(in, "sets", out, NbtBinaryGoldens::set, "path", "tag", "value");
+            rows(in, "long_strings", out, NbtBinaryGoldens::longString, "text", "repeat");
+            rows(in, "wire_strings", out, NbtBinaryGoldens::wireString, "input", "zeros", "suffix", "max");
+            rows(in, "wire_string_writes", out, NbtBinaryGoldens::wireStringWrite, "units");
+            rows(in, "var_ints", out, (row, writer) -> integer(row, writer, VarInt::read, value -> value), "input");
+            rows(in, "var_longs", out, (row, writer) -> integer(row, writer, VarLong::read, value -> value), "input");
             out.endObject();
         });
     }
 
-    private static void rows(final JsonObject in, final String group, final JsonWriter out, final Row row)
-        throws Exception {
+    private static void rows(
+        final JsonObject in, final String group, final JsonWriter out, final Row row, final String... inputs
+    ) throws Exception {
         out.name(group).beginArray();
         for (JsonElement element : in.getAsJsonArray(group)) {
             JsonObject given = element.getAsJsonObject();
             out.beginObject();
-            for (String input : new String[] {"name", "input", "zeros", "suffix", "path", "tag", "value", "text", "repeat", "left", "right", "max", "units"}) {
+            out.name("name").value(given.get("name").getAsString());
+            for (String input : inputs) {
                 if (given.has(input)) {
                     out.name(input);
                     if (given.getAsJsonPrimitive(input).isNumber()) {

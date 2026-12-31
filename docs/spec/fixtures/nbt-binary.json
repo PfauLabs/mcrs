@@ -67,7 +67,6 @@
     {
       "name": "string root",
       "input": "0800026869",
-      "units": "00680069",
       "result": "accepted",
       "rest": 0,
       "charge": 40,
@@ -77,7 +76,6 @@
     {
       "name": "empty string root",
       "input": "080000",
-      "units": "",
       "result": "accepted",
       "rest": 0,
       "charge": 36,
@@ -361,7 +359,6 @@
     {
       "name": "string with a raw nul",
       "input": "080003610062",
-      "units": "006100000062",
       "result": "accepted",
       "rest": 0,
       "charge": 42,
@@ -371,7 +368,6 @@
     {
       "name": "string with a two byte nul",
       "input": "08000461c08062",
-      "units": "006100000062",
       "result": "accepted",
       "rest": 0,
       "charge": 42,
@@ -381,7 +377,6 @@
     {
       "name": "string of two bytes",
       "input": "080002c3a9",
-      "units": "00e9",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -391,7 +386,6 @@
     {
       "name": "string of three bytes",
       "input": "080003e282ac",
-      "units": "20ac",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -401,7 +395,6 @@
     {
       "name": "string with a surrogate pair",
       "input": "080006eda0bdedb880",
-      "units": "d83dde00",
       "result": "accepted",
       "rest": 0,
       "charge": 40,
@@ -416,7 +409,6 @@
     {
       "name": "string with a lone high surrogate",
       "input": "080003eda080",
-      "units": "d800",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -426,7 +418,6 @@
     {
       "name": "string with a lone low surrogate",
       "input": "080003edb080",
-      "units": "dc00",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -436,7 +427,6 @@
     {
       "name": "string with reversed surrogates",
       "input": "080006edb080eda080",
-      "units": "dc00d800",
       "result": "accepted",
       "rest": 0,
       "charge": 40,
@@ -446,7 +436,6 @@
     {
       "name": "string with an overlong two byte form",
       "input": "080002c1a1",
-      "units": "0061",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -456,7 +445,6 @@
     {
       "name": "string with an overlong three byte form",
       "input": "080003e081a1",
-      "units": "0061",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -501,7 +489,6 @@
     {
       "name": "string with an overlong three byte nul",
       "input": "080003e08080",
-      "units": "0000",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -511,7 +498,6 @@
     {
       "name": "string with an overlong U+0001",
       "input": "080002c081",
-      "units": "0001",
       "result": "accepted",
       "rest": 0,
       "charge": 38,
@@ -1838,7 +1824,6 @@
     {
       "name": "minus one",
       "input": "ffffffff0f",
-      "value": -1,
       "result": "accepted",
       "value": -1,
       "rest": 0
@@ -1846,7 +1831,6 @@
     {
       "name": "excess bit 4 of the fifth byte",
       "input": "ffffffff1f",
-      "value": -1,
       "result": "accepted",
       "value": -1,
       "rest": 0
@@ -1854,7 +1838,6 @@
     {
       "name": "all excess bits",
       "input": "ffffffff7f",
-      "value": -1,
       "result": "accepted",
       "value": -1,
       "rest": 0
@@ -1862,7 +1845,6 @@
     {
       "name": "zero with an excess bit",
       "input": "8080808010",
-      "value": 0,
       "result": "accepted",
       "value": 0,
       "rest": 0
@@ -1875,7 +1857,6 @@
     {
       "name": "one in two bytes",
       "input": "8100",
-      "value": 1,
       "result": "accepted",
       "value": 1,
       "rest": 0
@@ -1883,7 +1864,6 @@
     {
       "name": "zero in five bytes",
       "input": "8080808000",
-      "value": 0,
       "result": "accepted",
       "value": 0,
       "rest": 0
@@ -1898,7 +1878,6 @@
     {
       "name": "minus one",
       "input": "ffffffffffffffffff01",
-      "value": -1,
       "result": "accepted",
       "value": -1,
       "rest": 0
@@ -1906,7 +1885,6 @@
     {
       "name": "excess bit 1 of the tenth byte",
       "input": "ffffffffffffffffff03",
-      "value": -1,
       "result": "accepted",
       "value": -1,
       "rest": 0
@@ -1914,7 +1892,6 @@
     {
       "name": "all excess bits",
       "input": "ffffffffffffffffff7f",
-      "value": -1,
       "result": "accepted",
       "value": -1,
       "rest": 0
@@ -1922,7 +1899,6 @@
     {
       "name": "zero with an excess bit",
       "input": "80808080808080808002",
-      "value": 0,
       "result": "accepted",
       "value": 0,
       "rest": 0
@@ -1935,7 +1911,6 @@
     {
       "name": "one in two bytes",
       "input": "8100",
-      "value": 1,
       "result": "accepted",
       "value": 1,
       "rest": 0
