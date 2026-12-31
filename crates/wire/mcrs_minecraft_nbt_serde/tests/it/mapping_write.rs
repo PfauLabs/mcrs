@@ -2,6 +2,7 @@ use mcrs_minecraft_nbt::WriteError;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
+use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::support::{
@@ -110,6 +111,23 @@ impl Serialize for Pairs {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_map(self.0.iter().copied())
     }
+}
+
+struct EntryWhileAKeyWaits;
+
+impl Serialize for EntryWhileAKeyWaits {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+        map.serialize_key("a")?;
+        map.serialize_entry("b", &1)?;
+        map.serialize_value(&2)?;
+        map.end()
+    }
+}
+
+#[test]
+fn an_entry_between_a_key_and_its_value_is_an_error() {
+    assert_eq!(written(&EntryWhileAKeyWaits), None);
 }
 
 #[test]

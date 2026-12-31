@@ -744,7 +744,7 @@ impl<'b, G: Give<'b>> ser::SerializeMap for Compound<'b, G> {
     ) -> Fast<()> {
         let kind = kind_of(value) & !OPTIONAL;
         self.settle()?;
-        if kind == REFUSED || kind == END_ID {
+        if kind == REFUSED || kind == END_ID || self.pending.is_some() {
             return fail();
         }
         let Some(mut out) = self.out.take() else {
