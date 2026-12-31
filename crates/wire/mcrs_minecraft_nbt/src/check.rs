@@ -65,6 +65,8 @@ const NOTHING_OPEN: u32 = 0;
 const IN_COMPOUND: u32 = u32::MAX;
 const LIST_OF_LISTS: u32 = 1;
 const ONE_ELEMENT: u32 = 2;
+const SHALLOW_PARENTS: usize = 16;
+const ALL_PARENTS: usize = MAX_DEPTH as usize;
 const MAX_OPEN_ELEMENTS: usize = (IN_COMPOUND / ONE_ELEMENT) as usize;
 
 struct Pass<'a, 's, V, const INDEXED: bool, const COUNTED: bool> {
@@ -103,7 +105,7 @@ fn run<'a, const INDEXED: bool, const COUNTED: bool>(
     slots: &mut Vec<Slot>,
     visit: impl FnMut(Found<'a>),
 ) -> Result<&'a [u8], ReadError> {
-    let mut pass = Pass::<_, INDEXED, COUNTED> {
+    let pass = Pass::<_, INDEXED, COUNTED> {
         rest: input,
         total: input.len(),
         charge_beyond_input: 0,
@@ -112,8 +114,8 @@ fn run<'a, const INDEXED: bool, const COUNTED: bool>(
         slots,
         slot: 0,
         visit,
-    };
-    pass.root(kind.id(), level)?;
+    }
+    .root(kind.id(), level)?;
     let consumed = input.len() - pass.rest.len();
     if matches!(kind, Kind::List | Kind::Compound) {
         container_length(consumed)?;
@@ -144,25 +146,46 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
     Pass<'a, '_, V, INDEXED, COUNTED>
 {
     #[inline(always)]
-    fn root(&mut self, mut id: u8, level: u32) -> Result<(), ReadError> {
-        if !matches!(id, LIST_ID | COMPOUND_ID) {
-            return self.leaf(id);
+    fn root(mut self, id: u8, level: u32) -> Result<Self, ReadError> {
+        if matches!(id, LIST_ID | COMPOUND_ID) {
+            return self.container::<SHALLOW_PARENTS>(id, level);
         }
-        let mut parents = [0_u32; MAX_DEPTH as usize];
+        self.leaf(id)?;
+        Ok(self)
+    }
+
+    #[inline(never)]
+    fn deep_container(self, id: u8, level: u32) -> Result<Self, ReadError> {
+        self.container::<ALL_PARENTS>(id, level)
+    }
+
+    #[inline(always)]
+    fn container<const PARENTS: usize>(
+        mut self,
+        mut id: u8,
+        level: u32,
+    ) -> Result<Self, ReadError> {
+        let mut parents = [NOTHING_OPEN; PARENTS];
         let mut depth = 0_usize;
         let mut open = NOTHING_OPEN;
         loop {
-            self.enter(level, depth)?;
-            let entered = if id == COMPOUND_ID {
-                self.open_slot(self.position())?;
-                Some(IN_COMPOUND)
+            if let Some(parent) = parents.get_mut(depth) {
+                self.enter(level, depth)?;
+                let entered = if id == COMPOUND_ID {
+                    self.open_slot(self.position())?;
+                    Some(IN_COMPOUND)
+                } else {
+                    self.list()?
+                };
+                if let Some(entered) = entered {
+                    *parent = open;
+                    depth += 1;
+                    open = entered;
+                }
+            } else if PARENTS < ALL_PARENTS {
+                self = self.deep_container(id, level.saturating_add(depth as u32))?;
             } else {
-                self.list()?
-            };
-            if let Some(entered) = entered {
-                *parents.get_mut(depth).ok_or(ReadError::TooDeep)? = open;
-                depth += 1;
-                open = entered;
+                return Err(ReadError::TooDeep);
             }
             id = 'child: loop {
                 if open == IN_COMPOUND {
@@ -193,7 +216,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
                     };
                 }
                 if depth == 0 {
-                    return Ok(());
+                    return Ok(self);
                 }
                 self.close_slot();
                 depth -= 1;

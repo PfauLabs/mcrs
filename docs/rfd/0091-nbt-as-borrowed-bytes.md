@@ -1358,8 +1358,8 @@ the same disassembly. An allocation count uses a warm buffer. The rows do not re
 | 3 | `TagView::read` checks the bytes and fills the index in one walk. |
 | 3 | An index of a view read records nothing about the keys. `get` gives the last value for the key. |
 | 4 | The const parameter of the pass selects the bit "no key repeats". Only the serde read sets it. |
-| 3 | The first pass is one loop with one `match` on the kind byte for each tag. It has no recursion. |
-| 3 | The first pass keeps the open containers in an array of 512 words on the machine stack. It does not allocate for them. |
+| 3 | The first pass is one loop with one `match` on the kind byte for each tag. It has no recursion, except the one call for a container below level 16. |
+| 3 | The first pass keeps the open containers in an array on the machine stack, and does not allocate for them. The array has 16 words, because the time to clear 512 words is more than the check of one long array. A container below level 16 goes through one call of the same loop with 512 words. |
 | 3 | A List of Strings and a List of arrays have their own loops. |
 | 3 | The entries of a compound have their own loop. Only a child List or compound leaves it. |
 | 3 | A length of a key or a String below 256 comes from its low byte alone. The position of the next tag depends on this length, so each cycle of the load delays each later tag. A longer length goes through a cold call, which keeps the compiler from a merge of the two paths. |
