@@ -8,7 +8,7 @@ pub fn one() -> i32 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedItem {
     pub id: String,
-    #[serde(default = "one")]
+    #[serde(default = "one", deserialize_with = "mcrs_minecraft_item::saved_count")]
     pub count: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub components: Option<NbtCompound>,

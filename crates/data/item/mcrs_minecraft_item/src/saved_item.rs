@@ -76,18 +76,26 @@ impl fmt::Display for SavedItemError {
 
 impl core::error::Error for SavedItemError {}
 
+pub fn saved_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i32, D::Error> {
+    cut_bounded::<D, 1, 99, 1>(deserializer).map(i32::from)
+}
+
+fn default_count() -> i32 {
+    1
+}
+
 #[derive(Deserialize)]
 struct SavedItemRepr {
     id: ResourceLocationBuf,
-    #[serde(default, deserialize_with = "cut_bounded")]
-    count: Bounded<1, 99, 1>,
+    #[serde(default = "default_count", deserialize_with = "saved_count")]
+    count: i32,
     #[serde(default)]
     components: ComponentPatchFile,
 }
 
 impl SavedItemRepr {
     fn item(self) -> Result<SavedItem, SavedItemError> {
-        let count = u8::try_from(self.count.0)
+        let count = u8::try_from(self.count)
             .ok()
             .and_then(Count::new)
             .ok_or(SavedItemError::CountOutOfRange)?;

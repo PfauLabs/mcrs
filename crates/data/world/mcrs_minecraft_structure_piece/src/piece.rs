@@ -1,3 +1,4 @@
+use mcrs_minecraft_codec::cut_int_value;
 use mcrs_minecraft_core::{HeightmapName, Mirror, Rotation, mirror, rotation};
 use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -196,27 +197,7 @@ fn serialize_byte<S: Serializer>(value: &u8, serializer: S) -> Result<S::Ok, S::
 }
 
 fn deserialize_direction<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
-    struct Direction;
-    impl serde::de::Visitor<'_> for Direction {
-        type Value = u8;
-
-        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("a number")
-        }
-
-        fn visit_i64<E>(self, value: i64) -> Result<u8, E> {
-            Ok(u8::try_from((value % 4).abs()).unwrap_or(0))
-        }
-
-        fn visit_u64<E>(self, value: u64) -> Result<u8, E> {
-            Ok(u8::try_from(value % 4).unwrap_or(0))
-        }
-
-        fn visit_f64<E>(self, value: f64) -> Result<u8, E> {
-            Ok(((value as i64) % 4).unsigned_abs() as u8)
-        }
-    }
-    deserializer.deserialize_any(Direction)
+    Ok((cut_int_value(deserializer)? as i8).unsigned_abs() % 4)
 }
 
 #[data_value(registry = crate::structure_piece_keys::StructurePieceType, key = "id")]

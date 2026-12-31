@@ -1,6 +1,8 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_trig::wrap_degrees;
 
+use mcrs_minecraft_codec::cut_int_value;
+
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_data_value::data_value;
@@ -118,7 +120,10 @@ use mcrs_minecraft_item_key::item_keys::Item;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemStack {
     pub id: Item,
-    #[serde(default = "mcrs_minecraft_block_entity::one")]
+    #[serde(
+        default = "mcrs_minecraft_block_entity::one",
+        deserialize_with = "mcrs_minecraft_item::saved_count"
+    )]
     pub count: i32,
 }
 
@@ -135,10 +140,10 @@ fn facing_id<S: serde::Serializer>(facing: &Direction, serializer: S) -> Result<
 fn facing_from_id<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Direction, D::Error> {
-    let id = i8::deserialize(deserializer)?;
+    let id = (cut_int_value(deserializer)? as i8).unsigned_abs() % 6;
     Direction::ALL
         .into_iter()
-        .find(|direction| *direction as usize == id as usize)
+        .find(|direction| *direction as u8 == id)
         .ok_or_else(|| serde::de::Error::custom(format!("no direction has the id {id}")))
 }
 
