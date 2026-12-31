@@ -457,7 +457,7 @@ struct De<'r, 'de, const C: bool> {
     level: u32,
 }
 
-impl<'de, const C: bool> De<'_, 'de, C> {
+impl<const C: bool> De<'_, '_, C> {
     #[cold]
     #[inline(always)]
     fn other<T>(self) -> R<T> {

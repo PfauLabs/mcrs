@@ -1,6 +1,6 @@
 use mcrs_minecraft_nbt::{Budget, MAX_DEPTH};
 
-pub(crate) const SIZE: [u8; 16] = [0, 1, 2, 4, 8, 4, 8, 1, 0, 0, 0, 4, 8, 0, 0, 0];
+const SIZE: [u8; 16] = [0, 1, 2, 4, 8, 4, 8, 1, 0, 0, 0, 4, 8, 0, 0, 0];
 
 #[derive(Clone, Copy)]
 pub(crate) struct Left {
@@ -26,7 +26,10 @@ impl Left {
 
 #[inline(always)]
 pub(crate) fn size(id: u8) -> usize {
-    SIZE[usize::from(id & 15)] as usize
+    match SIZE.get(usize::from(id & 15)) {
+        Some(&size) => size.into(),
+        None => 0,
+    }
 }
 
 #[inline(always)]
