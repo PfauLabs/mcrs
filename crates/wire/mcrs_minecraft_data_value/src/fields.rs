@@ -26,14 +26,20 @@ pub(crate) enum Nulls {
 struct Entries<'a, I> {
     iter: I,
     nulls: Nulls,
+    passed: usize,
     current: Option<Entry<'a>>,
 }
 
 impl<'a, I: Iterator<Item = Entry<'a>>> Entries<'a, I> {
     fn advance(&mut self) -> Option<Entry<'a>> {
-        let nulls = self.nulls;
-        self.iter
-            .find(|(_, value)| nulls == Nulls::Read || !value.is_null())
+        let Self {
+            iter,
+            nulls,
+            passed,
+            ..
+        } = self;
+        iter.inspect(|_| *passed = passed.saturating_add(1))
+            .find(|(_, value)| *nulls == Nulls::Read || !value.is_null())
     }
 }
 
@@ -70,10 +76,10 @@ pub(crate) fn visit_entries<'de, 'a, V: Visitor<'de>>(
     nulls: Nulls,
     visitor: V,
 ) -> Result<V::Value, ReadError> {
-    let (_, length) = iter.size_hint();
     let mut access = Entries {
         iter,
         nulls,
+        passed: 0,
         current: None,
     };
     let value = visitor.visit_map(&mut access)?;
@@ -81,7 +87,7 @@ pub(crate) fn visit_entries<'de, 'a, V: Visitor<'de>>(
         Ok(value)
     } else {
         Err(ReadError::invalid_length(
-            length.unwrap_or_default(),
+            access.passed.saturating_add(access.iter.count()),
             &"fewer elements in map",
         ))
     }

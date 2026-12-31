@@ -110,6 +110,12 @@ impl<'a> DataValueRef<'a> {
 
     #[must_use]
     pub fn get(self, key: &str) -> Option<Self> {
+        if self.hidden.is_some_and(|hidden| hidden.hides(key)) {
+            return None;
+        }
+        if let Source::Nbt(tag) = self.source {
+            return Some(Self::of(Source::Nbt(tag.as_compound()?.get(key)?)));
+        }
         self.entries()?
             .find(|(name, _)| *name == key)
             .map(|(_, value)| value)
