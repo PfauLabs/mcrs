@@ -8,6 +8,7 @@ use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::Velocity;
 
 use mcrs_minecraft_item_entity::Cause;
@@ -26,7 +27,6 @@ use mcrs_minecraft_replication::MobSpawn;
 use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
-use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockPos;
@@ -91,7 +91,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
     let mut app = app();
     let world = app.world_mut();
     let feet = DVec3::new(0.5, FLOOR, 0.5);
-    let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), Collect::Survival);
+    let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), GameMode::Survival);
     launch(
         world,
         STONE,
@@ -194,7 +194,7 @@ fn ien_pck_005_a_partial_pickup_sends_the_take_of_the_part_before_the_new_stack(
     let mut app = app();
     let world = app.world_mut();
     let feet = DVec3::new(0.5, FLOOR, 0.5);
-    let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), Collect::Survival);
+    let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), GameMode::Survival);
     for index in 0..35 {
         fill_slot(world, player, index, DIRT, 64);
     }
@@ -242,7 +242,7 @@ fn ien_pck_005_a_partial_pickup_sends_the_take_of_the_part_before_the_new_stack(
 fn item_take_and_removal_across_tile_edge_go_to_spawn_tile() {
     let mut app = app();
     let world = app.world_mut();
-    collector(world, DVec3::new(1.0, FLOOR, 0.5), Collect::Survival);
+    collector(world, DVec3::new(1.0, FLOOR, 0.5), GameMode::Survival);
     launch(
         world,
         STONE,

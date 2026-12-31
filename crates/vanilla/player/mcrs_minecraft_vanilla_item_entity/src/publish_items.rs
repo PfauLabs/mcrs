@@ -4,7 +4,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::Added;
 use bevy_ecs::query::Changed;
-use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Populated;
@@ -13,7 +12,6 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::Ref;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -31,7 +29,6 @@ use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::SpawnLook;
 
-use crate::ItemCollector;
 use crate::PickedUp;
 use crate::wire_stack::wire_stack_of;
 
@@ -66,19 +63,15 @@ pub(crate) fn takes_pending(takes: Res<Takes>, released: Res<Released>) -> bool 
 
 pub(crate) fn publish_takes(
     mut picked: MessageReader<PickedUp>,
-    collectors: Query<(Has<Player>, Option<&Owner>, Option<&ItemCollector>)>,
+    collectors: Query<&Owner>,
     mut takes: ResMut<Takes>,
     mut released: ResMut<Released>,
     mut events: ResMut<TileEvents>,
 ) {
     takes.0.clear();
     takes.0.extend(picked.read().filter_map(|pickup| {
-        let (is_player, owner, collector) = collectors.get(pickup.collector).ok()?;
-        let collector = if is_player {
-            EntityId(player_network_id(owner?.0).cast_unsigned())
-        } else {
-            collector?.id
-        };
+        let owner = collectors.get(pickup.collector).ok()?;
+        let collector = EntityId(player_network_id(owner.0).cast_unsigned());
         Some(Take {
             item: pickup.item,
             signal: MobSignal::Taken {

@@ -1,7 +1,6 @@
 mod assign_item_id;
 mod block_drops;
 mod collect_items;
-mod item_collector;
 mod item_entity_plugin;
 mod merge_items;
 mod owner;
@@ -14,8 +13,6 @@ mod wire_stack;
 
 pub use block_drops::BlockDestroyDrops;
 pub use collect_items::pickup_box;
-pub use item_collector::Collect;
-pub use item_collector::ItemCollector;
 pub use item_entity_plugin::ItemEntityPlugin;
 pub use item_entity_plugin::ItemEntitySet;
 pub use owner::Owner;
