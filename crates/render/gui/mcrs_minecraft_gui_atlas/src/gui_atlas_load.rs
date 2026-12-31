@@ -1,7 +1,7 @@
 use crate::gui_atlas_layout::GuiAtlasLayout;
 use crate::gui_images::GuiImages;
 use crate::gui_sprite_id::GuiSpriteId;
-use crate::gui_texture_id::GuiTextureId;
+use crate::gui_texture_id::{GuiTextureId, TitleArt};
 use crate::sprite::{GuiSprite, Scaling};
 use crate::stitch_request::{StitchRequest, StitchRequests};
 use bevy::asset::RenderAssetUsages;
@@ -116,11 +116,12 @@ pub fn build_gui_atlas(
     limit: u32,
 ) -> GuiAtlasParts {
     let mut loading = Loading::new(pack, limit);
+    let title_art = TitleArt::of(pack);
     for id in GuiTextureId::ALL {
-        loading.texture(id.name(), &format!("minecraft/{}", id.name()));
+        loading.texture(id.name(), &id.path(title_art));
     }
     let sprite_scalings = GuiSpriteId::ALL.map(|id| (id, loading.sprite(id.name())));
-    let glint = loading.read(GLINT, &format!("minecraft/textures/{GLINT}.png"));
+    let glint = loading.read(&format!("minecraft/textures/{GLINT}.png"));
     for request in requests.iter() {
         loading.request(request);
     }
@@ -197,6 +198,7 @@ pub fn build_gui_atlas(
         regions,
         sprites,
         textures,
+        title_art,
         missing,
         page_origins,
         missing_glyph,
@@ -279,10 +281,10 @@ impl<'a> Loading<'a> {
         }
     }
 
-    fn read(&self, name: &str, path: &str) -> Option<RgbaImage> {
+    fn read(&self, path: &str) -> Option<RgbaImage> {
         let image = self.pack.files().image_within(path, self.limit);
         image
-            .inspect_err(|error| error!("GUI image minecraft:{name}: {error}"))
+            .inspect_err(|error| error!("GUI image {path}: {error}"))
             .ok()
     }
 
@@ -294,7 +296,7 @@ impl<'a> Loading<'a> {
     }
 
     fn texture(&mut self, name: &'static str, path: &str) {
-        let image = self.read(name, path);
+        let image = self.read(path);
         self.keep(name, image);
     }
 
@@ -486,6 +488,31 @@ mod tests {
         a_requested_sprite_wider_than_the_limit_is_missing_and_the_core_atlas_is_kept();
         every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite();
         a_defective_gui_image_changes_only_its_own_element();
+    }
+
+    #[test]
+    fn only_a_pack_with_the_game_logo_selects_the_game_title_art() {
+        use mcrs_minecraft_resource_pack::{PackContents, PackFiles};
+
+        const LOGO: &str = "assets/minecraft/textures/gui/title/minecraft.png";
+        const EDITION: &str = "assets/minecraft/textures/gui/title/edition.png";
+        let files = |path: &str| (path.to_owned(), Vec::new());
+        for (in_pack, expected) in [
+            (None, TitleArt::Mcrs),
+            (Some(LOGO), TitleArt::Game),
+            (Some(EDITION), TitleArt::Mcrs),
+        ] {
+            let packs = in_pack.map(|path| PackContents {
+                id: "pack".to_owned(),
+                files: vec![files(path)],
+            });
+            let stacked = PackFiles::from_packs(
+                vec![files(LOGO), files(EDITION)],
+                packs.into_iter().collect(),
+            );
+            let pack = ResourceSet::from(stacked.files);
+            assert_eq!(TitleArt::of(&pack), expected, "{in_pack:?}");
+        }
     }
 
     fn region_pixels(parts: &GuiAtlasParts, region: &str) -> RgbaImage {

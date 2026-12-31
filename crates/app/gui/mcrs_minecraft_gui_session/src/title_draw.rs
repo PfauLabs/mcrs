@@ -9,6 +9,7 @@ use crate::title_screen::{TitleScreen, TitleText, notice_lines, version_text};
 use mcrs_minecraft_font::{Font, GlyphStyle};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
+use mcrs_minecraft_gui_atlas::TitleArt;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_str;
@@ -63,11 +64,15 @@ pub(crate) fn draw(
         }
     });
     let centre = screen.width / 2;
+    let (logo_share, edition_share) = match atlas.title_art() {
+        TitleArt::Mcrs => (1.0, 1.0),
+        TitleArt::Game => (44.0 / 64.0, 14.0 / 16.0),
+    };
     draw_top(
         &atlas,
         logo,
         IRect::new(centre - 128, 30, centre + 128, 74),
-        44.0 / 64.0,
+        logo_share,
         &mut out,
     );
     let edition = IRect::new(centre - 64, 67, centre + 64, 81);
@@ -75,7 +80,7 @@ pub(crate) fn draw(
         &atlas,
         GuiTextureId::TitleEdition,
         edition,
-        14.0 / 16.0,
+        edition_share,
         &mut out,
     );
     for TitleText { text, at } in &texts.lines {
