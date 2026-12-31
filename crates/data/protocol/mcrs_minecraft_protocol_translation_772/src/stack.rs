@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
+use mcrs_minecraft_protocol::nbt::{Budget, NetworkTag, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
@@ -178,10 +178,16 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .ok()
             .and_then(|index| keys.get(index))
             .ok_or_else(|| self.core.fail(malformed()))?;
-        let span = split_wire_below(input, nbt_level).map_err(|_| self.core.fail(malformed()))?;
+        let span = self.tag_below(input, nbt_level)?;
         let mut compound = compound(span).ok_or_else(|| self.core.fail(malformed()))?;
         compound.put_string(ID, key.to_string());
         Ok(compound)
+    }
+
+    fn tag_below(&mut self, input: &mut &'a [u8], level: u32) -> Result<&'a [u8], ShapeError> {
+        NetworkTag::read_below(input, level, &mut Budget::unlimited())
+            .map(NetworkTag::as_bytes)
+            .map_err(|_| self.core.fail(malformed()))
     }
 
     fn var_int(&mut self, input: &mut &'a [u8]) -> Result<i32, ShapeError> {
@@ -218,8 +224,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let mut occupants = reserved_vec(count.min(input.len() / MIN_OCCUPANT_BYTES));
         let mut pruned = 0u64;
         for _ in 0..count {
-            let span =
-                split_wire_below(input, nbt_level).map_err(|_| self.core.fail(malformed()))?;
+            let span = self.tag_below(input, nbt_level)?;
             let ticks_in_hive = VarInt(self.var_int(input)?);
             let min_ticks_in_hive = VarInt(self.var_int(input)?);
             let typed = compound(span)
@@ -243,8 +248,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         level: u32,
     ) -> Result<Fate, ShapeError> {
         let at = *input;
-        let span = split_wire_below(input, level.saturating_sub(1))
-            .map_err(|_| self.core.fail(malformed()))?;
+        let span = self.tag_below(input, level.saturating_sub(1))?;
         let typed =
             compound(span).and_then(|compound| type_id(&compound, keys).map(|id| (id, compound)));
         let Some((id, mut compound)) = typed else {

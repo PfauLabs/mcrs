@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::path::Path;
 
 use crate::fixture::{
@@ -15,7 +14,6 @@ use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{SectionKind, VoxelId};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_region_file::{RegionFile, SECTOR_BYTES, SynchronousWrites};
@@ -63,9 +61,15 @@ fn fixture_region(fixture: &Fixture, chunks: usize) -> RegionFile {
 }
 
 pub(crate) fn root(nbt: &[u8]) -> NbtCompound {
-    mcrs_minecraft_nbt::Nbt::read(&mut NbtReadHelper::new(Cursor::new(nbt)))
-        .unwrap()
-        .root_tag
+    let (_, root) = mcrs_minecraft_nbt::EncodedTag::read_file(
+        &mut &*nbt,
+        &mut mcrs_minecraft_nbt::Budget::unlimited(),
+    )
+    .unwrap();
+    match root.to_tag() {
+        Ok(mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(compound)) => compound,
+        other => panic!("not a compound: {other:?}"),
+    }
 }
 
 fn translation<V: PaletteId>(from: &PaletteNames<V>, into: &mut PaletteNames<V>) -> Vec<V> {

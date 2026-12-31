@@ -1,15 +1,14 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::HashMap;
-use std::io::Cursor;
 
 use crate::fault::{Checked, Fault};
 
 use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::Nbt;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{Budget, EncodedTag};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
@@ -44,9 +43,16 @@ pub(crate) struct DumpCase {
 pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> Checked<NbtCompound> {
     let len = r.get_u32_le() as usize;
     let bytes = r.copy_to_bytes(len);
-    let nbt = Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
-        .map_err(|e| Fault::new(format!("{label}: {e}")))?;
-    Ok(nbt.root_tag)
+    file_compound(&bytes).map_err(|e| Fault::new(format!("{label}: {e}")))
+}
+
+pub(crate) fn file_compound(mut bytes: &[u8]) -> Result<NbtCompound, String> {
+    let (_, root) = EncodedTag::read_file(&mut bytes, &mut Budget::unlimited())
+        .map_err(|error| error.to_string())?;
+    match root.to_tag().map_err(|error| error.to_string())? {
+        NbtTag::Compound(compound) => Ok(compound),
+        other => Err(format!("not a compound: {other:?}")),
+    }
 }
 
 pub(crate) fn read_box(r: &mut impl Buf) -> BoundingBox {

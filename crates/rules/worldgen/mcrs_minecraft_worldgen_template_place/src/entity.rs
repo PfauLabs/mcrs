@@ -1,12 +1,10 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_trig::wrap_degrees;
-use std::io::Cursor;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
-use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_random::Random;
@@ -166,8 +164,7 @@ impl GeneratedEntity {
     }
 
     pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        let bytes = Nbt::new(String::new(), compound.clone()).write_unnamed()?;
-        mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes))
+        mcrs_minecraft_nbt_serde::from_compound(compound)
     }
 
     pub fn from_template(

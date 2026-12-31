@@ -10965,7 +10965,6 @@ dependencies = [
 name = "mcrs_minecraft_nbt"
 version = "0.6.0"
 dependencies = [
- "bytes",
  "cesu8",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_wire",

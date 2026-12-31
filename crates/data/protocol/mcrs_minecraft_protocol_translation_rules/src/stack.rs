@@ -24,7 +24,7 @@ use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatch;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_item_table::DefaultValue;
-use mcrs_minecraft_nbt::split_wire_below;
+use mcrs_minecraft_nbt::{Budget, EncodedTag, NetworkTag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::RawBytes;
@@ -762,7 +762,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        needed: impl FnOnce(&[u8]) -> bool,
+        needed: impl FnOnce(EncodedTag<'_>) -> bool,
         rewrite: impl FnOnce(&mut NbtCompound) -> Option<u64>,
     ) -> Result<(), ShapeError> {
         if let Some(Shape::TypedNbt(table)) = walk.node(root) {
@@ -771,12 +771,13 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             self.entry(*table, id, IdForm::Plain, Token { at, rest: input })?;
         }
         let at = *input;
-        let span =
-            split_wire_below(input, level.saturating_sub(1)).map_err(|_| self.fail(malformed()))?;
+        let read = NetworkTag::read_below(input, level.saturating_sub(1), &mut Budget::unlimited())
+            .map_err(|_| self.fail(malformed()))?;
+        let span = read.as_bytes();
         if span.first() != Some(&NBT_COMPOUND) {
             return Err(self.fail(malformed()));
         }
-        if !needed(span) {
+        if !needed(read.tag()) {
             return Ok(());
         }
         let mut compound = without_nbt_budget(|| NbtCompound::decode(&mut &*span))
@@ -796,7 +797,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         node: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        needed: &impl Fn(&[u8]) -> bool,
+        needed: &impl Fn(EncodedTag<'_>) -> bool,
         rewrite: &mut impl FnMut(&mut NbtCompound) -> Option<u64>,
     ) -> Result<(), ShapeError> {
         match walk.node(node) {
@@ -863,7 +864,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             }
             lost
         };
-        let needed = |span: &[u8]| rules.reacts(hop, span);
+        let needed = |tag: EncodedTag<'_>| rules.reacts(hop, tag);
         self.rewrite_leaves(walk, root, input, level, &needed, &mut rewrite)?;
         Ok(if refused { Fate::Removed } else { Fate::Kept })
     }
@@ -984,10 +985,13 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             return self.text_up(token);
         }
         let field = self.field(token.at, token.rest)?;
+        let tag = NetworkTag::read(&mut field.bytes(), &mut Budget::unlimited())
+            .map_err(|_| self.fail(MALFORMED))?
+            .tag();
         let dropped = self
             .rules
             .nbt
-            .text(self.editor, &field)
+            .rewrite_text(self.editor, &field, tag)
             .map_err(|error| self.fail(error))?;
         self.count(dropped);
         Ok(())

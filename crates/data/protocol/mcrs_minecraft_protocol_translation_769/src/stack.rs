@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::{
     CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, Shape, ShapeError, Token, WireCheck,
     WireSink,
 };
-use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, MALFORMED, Malformed, Part, Remap, Remaps, RepeatedIds, TranslateError,
@@ -322,7 +322,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let at = *input;
-        self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
+        self.core
+            .edit(input, |e| e.read::<NetworkTag>().map(drop))?;
         self.text_token(Token { at, rest: input })
     }
 
@@ -338,7 +339,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn lock(&mut self, input: &mut &'a [u8]) -> Result<Fate, ShapeError> {
         let at = *input;
-        self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
+        self.core
+            .edit(input, |e| e.read::<NetworkTag>().map(drop))?;
         let token = Token { at, rest: input };
         let mut lock = self.core.saved_tag(token)?;
         let Ok(lost) = NBT_RULES.lock(self.core.direction(), &mut lock) else {
@@ -440,7 +442,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                     }
                 }
                 if *e.read::<bool>()?.value() {
-                    e.read::<WireNbt>()?;
+                    e.read::<NetworkTag>()?;
                 }
                 if direction == Direction::Up {
                     let end = e.here();
@@ -562,7 +564,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn debug_stick_state(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let at = *input;
-        self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
+        self.core
+            .edit(input, |e| e.read::<NetworkTag>().map(drop))?;
         let token = Token { at, rest: input };
         let mut state = self.core.saved_tag(token)?;
         let removed = NBT_RULES

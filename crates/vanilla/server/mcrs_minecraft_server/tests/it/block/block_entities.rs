@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode};
@@ -97,7 +96,9 @@ fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk
             .map(NbtTag::Compound)
             .collect::<Vec<_>>(),
     );
-    let bytes = Nbt::new(String::new(), root).write().unwrap();
+    let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
+    root.serialize_content(&mut file).unwrap();
+    let bytes = file.into_inner();
     parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true).expect("the saved column parses")
 }
 

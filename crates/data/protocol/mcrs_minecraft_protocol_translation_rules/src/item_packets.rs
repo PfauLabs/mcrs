@@ -3,7 +3,7 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -194,9 +194,9 @@ pub(crate) fn advancements(
         }
         let displayed = *e.read::<u8>()?.value() != 0;
         if displayed {
-            let title = e.span(|e| e.read::<WireNbt>().map(drop))?;
+            let title = e.read::<NetworkTag>()?;
             let title = rules.nbt.text(e, &title)?;
-            let description = e.span(|e| e.read::<WireNbt>().map(drop))?;
+            let description = e.read::<NetworkTag>()?;
             let description = rules.nbt.text(e, &description)?;
             stacks.count(title.saturating_add(description));
             rules.displayed_down(stacks, e)?;

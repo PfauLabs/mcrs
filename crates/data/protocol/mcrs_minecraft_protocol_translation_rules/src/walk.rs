@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{
     IdKind, Layout, LayoutError, Layouts, Leaf, TextForm, Visit, Visited, Walker,
@@ -97,7 +97,7 @@ impl<'a> Visit<'a> for Leaves<'_, 'a, '_, '_> {
         self.editor.read_to(input)?;
         let visited = match leaf {
             Leaf::Text(TextForm::Component) => {
-                let text = self.editor.read::<WireNbt>()?;
+                let text = self.editor.read::<NetworkTag>()?;
                 let count = self.rules.nbt.text(self.editor, &text)?;
                 *self.degraded = self.degraded.saturating_add(count);
                 Visited::Read

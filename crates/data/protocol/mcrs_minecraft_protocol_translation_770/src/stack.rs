@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::{NodeId, ShapeError, Token};
-use mcrs_minecraft_protocol::nbt::split_wire_below;
+use mcrs_minecraft_protocol::nbt::{Budget, NetworkTag};
 use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
@@ -132,8 +132,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             if down {
                 display = self.var_int(input)?;
                 if display == OVERRIDE {
-                    split_wire_below(input, level.saturating_sub(1))
-                        .map_err(|_| self.core.fail(TranslateError::Malformed(Malformed::Stack)))?;
+                    NetworkTag::read_below(
+                        input,
+                        level.saturating_sub(1),
+                        &mut Budget::unlimited(),
+                    )
+                    .map_err(|_| self.core.fail(TranslateError::Malformed(Malformed::Stack)))?;
                 }
                 if attributes.get(source).is_none() {
                     self.core.count(1);

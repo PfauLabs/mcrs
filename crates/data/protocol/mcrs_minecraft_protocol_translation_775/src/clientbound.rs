@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::NetworkTag;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
@@ -71,12 +71,12 @@ fn team(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
     if method != TEAM_ADD && method != TEAM_CHANGE {
         return Ok(0);
     }
-    let name = e.read::<WireNbt>()?;
+    let name = e.read::<NetworkTag>()?;
     let mut dropped = NBT_RULES.text(e, &name)?;
     let affixes = e.here();
-    let prefix = e.read::<WireNbt>()?;
+    let prefix = e.read::<NetworkTag>()?;
     dropped = dropped.saturating_add(NBT_RULES.text(e, &prefix)?);
-    let suffix = e.read::<WireNbt>()?;
+    let suffix = e.read::<NetworkTag>()?;
     dropped = dropped.saturating_add(NBT_RULES.text(e, &suffix)?);
     let tail = e.span(|e| {
         let rules = e.span(|e| {

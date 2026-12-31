@@ -1,8 +1,8 @@
+use super::structure_pieces::file_compound;
 use crate::fault::{Checked, Fault, OrFault};
 
 use mcrs_minecraft_worldgen_feature::template::FrozenPalette;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::io::Cursor;
 use std::sync::{Arc, LazyLock};
 
 use bytes::Buf;
@@ -14,8 +14,6 @@ use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::Nbt;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -131,9 +129,8 @@ fn read_placement(r: &mut bytes::Bytes) -> Checked<DumpPlacement> {
         let type_id = dump_string(r);
         let len = r.get_u32_le() as usize;
         let bytes = r.copy_to_bytes(len);
-        let nbt = Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
-            .map_err(|error| Fault::new(format!("block entity at {pos:?}: {error}")))?
-            .root_tag;
+        let nbt = file_compound(&bytes)
+            .map_err(|error| Fault::new(format!("block entity at {pos:?}: {error}")))?;
         entities.push(DumpEntity { pos, type_id, nbt });
     }
     let rng = [r.get_i64_le(), r.get_i64_le()];

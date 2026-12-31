@@ -23,7 +23,9 @@ use mcrs_minecraft_item_shape_codec::{
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
+use mcrs_minecraft_protocol::nbt::{
+    Budget, EncodedTag, NetworkTag, StrRef, StringPlace, without_nbt_budget,
+};
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{
@@ -314,17 +316,24 @@ impl NbtRules {
         typed_fields: TypedFields::Mapped,
     };
 
-    pub fn text<'a, T>(
+    pub fn text<'a>(
+        &self,
+        e: &mut Editor<'a, '_>,
+        text: &Part<'a, NetworkTag<'a>>,
+    ) -> Result<u64, TranslateError> {
+        self.rewrite_text(e, text, text.value().tag())
+    }
+
+    pub(crate) fn rewrite_text<'a, T>(
         &self,
         e: &mut Editor<'a, '_>,
         text: &Part<'a, T>,
+        tag: EncodedTag<'a>,
     ) -> Result<u64, TranslateError> {
         let mut marked = false;
-        let mut rest = text.bytes();
-        split_wire_strings(&mut rest, |string| {
-            marked = marked || self.marks_rewrite(string);
-        })
-        .map_err(|_| MALFORMED)?;
+        tag.visit_strings(|place, string| {
+            marked = marked || self.marks_rewrite(place, string);
+        });
         if !marked {
             return Ok(0);
         }
@@ -352,7 +361,7 @@ impl NbtRules {
         if *e.read::<u8>()?.value() == 0 {
             return Ok(0);
         }
-        let text = e.read::<WireNbt>()?;
+        let text = e.read::<NetworkTag>()?;
         self.text(e, &text)
     }
 
@@ -369,12 +378,12 @@ impl NbtRules {
     }
 
     fn next_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
-        let text = e.read::<WireNbt>()?;
+        let text = e.read::<NetworkTag>()?;
         self.text(e, &text)
     }
 
     pub(crate) fn dialog_nbt(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
-        let dialog = e.read::<WireNbt>()?;
+        let dialog = e.read::<NetworkTag>()?;
         let (mapped, lost) = self.map_nbt(dialog.bytes(), |nbt_rules, tag, lost| {
             if let NbtTag::Compound(dialog) = tag {
                 nbt_rules.dialog(dialog, lost);
@@ -530,19 +539,20 @@ impl NbtRules {
         *atlas = row.substitute.to_string();
     }
 
-    fn marks_rewrite(&self, string: WireString<'_>) -> bool {
-        match string {
-            WireString::Key(key) if key == ATLAS.as_bytes() => !self.atlases.is_empty(),
-            WireString::Key(key) if key == CLICK_EVENT.as_bytes() => {
+    fn marks_rewrite(&self, place: StringPlace, string: StrRef<'_>) -> bool {
+        let bytes = string.as_bytes();
+        match place {
+            StringPlace::Key if bytes == ATLAS.as_bytes() => !self.atlases.is_empty(),
+            StringPlace::Key if bytes == CLICK_EVENT.as_bytes() => {
                 !self.removed_clicks.is_empty() || self.events.is_some()
             }
-            WireString::Key(key) if OBJECT_KEYS.iter().any(|object| key == object.as_bytes()) => {
+            StringPlace::Key if OBJECT_KEYS.iter().any(|object| bytes == object.as_bytes()) => {
                 self.objects == ObjectContent::Literal
             }
-            WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
-            WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
-            WireString::Value(value) => {
-                let bare = bare_key(value);
+            StringPlace::Key => self.events.is_some() && bytes == HOVER_EVENT.as_bytes(),
+            StringPlace::Value if bytes == SHOW_ITEM.as_bytes() => true,
+            StringPlace::Value => {
+                let bare = bare_key(bytes);
                 bare == SHOW_DIALOG.as_bytes()
                     || KeySubstitute::named(self.keys, bare)
                         .iter()
@@ -970,22 +980,21 @@ impl NbtRules {
 
     pub(crate) fn up_text(&self, span: &[u8]) -> bool {
         !(self.conversions.is_empty() && self.key_renames.is_empty())
-            && self.reacts(Direction::Up, span)
+            && NetworkTag::read(&mut &*span, &mut Budget::unlimited())
+                .map_or(true, |tag| self.reacts(Direction::Up, tag.tag()))
     }
 
     #[must_use]
-    pub(crate) fn reacts(&self, hop: Direction, span: &[u8]) -> bool {
+    pub(crate) fn reacts(&self, hop: Direction, tag: EncodedTag<'_>) -> bool {
         let mut reacts = false;
-        let mut rest = span;
-        let read = split_wire_strings(&mut rest, |string| {
-            reacts = reacts || self.reacts_to(hop, string);
+        tag.visit_strings(|place, string| {
+            reacts = reacts || self.reacts_to(hop, place, string);
         });
-        reacts || read.is_err()
+        reacts
     }
 
-    fn reacts_to(&self, hop: Direction, string: WireString<'_>) -> bool {
-        let (WireString::Key(bytes) | WireString::Value(bytes)) = string;
-        let Ok(text) = core::str::from_utf8(bytes) else {
+    fn reacts_to(&self, hop: Direction, place: StringPlace, string: StrRef<'_>) -> bool {
+        let Ok(text) = core::str::from_utf8(string.as_bytes()) else {
             return false;
         };
         same_key(LOCK, text)
@@ -993,10 +1002,10 @@ impl NbtRules {
             || hop == Direction::Up && (text == SHOW_ITEM || text == SHOW_ENTITY)
             || self.fields.iter().any(|row| (row.holds)(text))
             || hop == Direction::Down
-                && (self.marks_rewrite(string)
-                    || match string {
-                        WireString::Key(_) => self.reacts_to_key(text),
-                        WireString::Value(_) => self.reacts_to_value(text),
+                && (self.marks_rewrite(place, string)
+                    || match place {
+                        StringPlace::Key => self.reacts_to_key(text),
+                        StringPlace::Value => self.reacts_to_value(text),
                     })
     }
 

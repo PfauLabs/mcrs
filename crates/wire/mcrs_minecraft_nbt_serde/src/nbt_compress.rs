@@ -1,36 +1,62 @@
-use crate::{deserializer, serializer};
-use flate2::{Compression, read::GzDecoder, write::GzEncoder};
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::{Error, Nbt};
-use std::io::{Cursor, Read, Seek, Write};
+use std::io::{Cursor, Read, Write};
 
-pub fn read_gzip_compound_tag(input: impl Read + Seek) -> Result<NbtCompound, Error> {
-    let mut decoder = GzDecoder::new(input);
-    let mut buf = Vec::new();
-    decoder.read_to_end(&mut buf).map_err(Error::Incomplete)?;
-    let mut reader = NbtReadHelper::new(Cursor::new(buf));
-    let nbt = Nbt::read(&mut reader)?;
-    Ok(nbt.root_tag)
+use flate2::Compression;
+use flate2::read::GzDecoder;
+use flate2::write::GzEncoder;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
+use mcrs_minecraft_nbt::{Budget, COMPOUND_ID, END_ID, EncodedTag, Error, ReadError};
+
+use crate::{from_bytes, to_bytes};
+
+pub fn read_gzip_compound_tag(input: impl Read + std::io::Seek) -> Result<NbtCompound, Error> {
+    let bytes = inflate(input)?;
+    let (_, root) =
+        EncodedTag::read_file(&mut &*bytes, &mut Budget::unlimited()).map_err(read_error)?;
+    match root.to_tag().map_err(|_| Error::Cesu8DecodingError)? {
+        NbtTag::Compound(compound) => Ok(compound),
+        other => Err(Error::NoRootCompound(other.get_type_id())),
+    }
 }
 
 pub fn write_gzip_compound_tag_to_bytes(compound: &NbtCompound) -> Result<Vec<u8>, Error> {
+    let mut file = WriteAdaptor::new(vec![COMPOUND_ID, 0, 0]);
+    compound.serialize_content(&mut file)?;
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
     encoder
-        .write_all(&Nbt::new(String::new(), compound.clone()).write()?)
+        .write_all(&file.into_inner())
         .map_err(Error::Incomplete)?;
     encoder.finish().map_err(Error::Incomplete)
 }
 
 pub fn from_gzip_bytes<'a, T: serde::Deserialize<'a>, R: Read>(input: R) -> Result<T, Error> {
-    let mut decoder = GzDecoder::new(input);
-    let mut buf = Vec::new();
-    decoder.read_to_end(&mut buf).map_err(Error::Incomplete)?;
-    deserializer::from_bytes(Cursor::new(buf))
+    from_bytes(Cursor::new(inflate(input)?))
 }
 
 pub fn to_gzip_bytes_vec<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, Error> {
-    let mut buffer = Vec::new();
-    serializer::to_bytes(value, GzEncoder::new(&mut buffer, Compression::default()))?;
-    Ok(buffer)
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    to_bytes(value, &mut encoder)?;
+    encoder.finish().map_err(Error::Incomplete)
+}
+
+fn inflate(input: impl Read) -> Result<Vec<u8>, Error> {
+    let mut bytes = Vec::new();
+    GzDecoder::new(input)
+        .read_to_end(&mut bytes)
+        .map_err(Error::Incomplete)?;
+    Ok(bytes)
+}
+
+#[cold]
+fn read_error(error: ReadError) -> Error {
+    match error {
+        ReadError::UnexpectedEnd => Error::Incomplete(std::io::ErrorKind::UnexpectedEof.into()),
+        ReadError::UnknownKind(id) => Error::UnknownTagId(id),
+        ReadError::EndRoot => Error::NoRootCompound(END_ID),
+        ReadError::RootKind(kind) => Error::NoRootCompound(kind.id()),
+        ReadError::NegativeLength(length) => Error::NegativeLength(length),
+        ReadError::TooDeep => Error::TooDeep,
+        ReadError::Budget => Error::QuotaExceeded,
+        ReadError::EndList(_) | ReadError::TooLarge => Error::SerdeError(error.to_string()),
+    }
 }

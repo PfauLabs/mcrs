@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
@@ -645,7 +644,9 @@ fn a_saved_item_list_is_kept_as_written() {
     let only_items = |tag: Option<&NbtTag>| {
         let mut compound = NbtCompound::new();
         compound.put("Items", tag.unwrap().clone());
-        Nbt::new(String::new(), compound).write_unnamed().unwrap()
+        let mut network = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10]);
+        compound.serialize_content(&mut network).unwrap();
+        network.into_inner()
     };
     assert_eq!(
         only_items(written.get("Items")),

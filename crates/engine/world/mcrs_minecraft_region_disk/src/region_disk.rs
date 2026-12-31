@@ -1197,7 +1197,6 @@ mod tests {
     }
 
     fn a_column_of_another_version_is_quarantined() {
-        use mcrs_minecraft_nbt::Nbt;
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
         use mcrs_minecraft_region_file::RegionFile;
 
@@ -1210,7 +1209,9 @@ mod tests {
         root.put_int("zPos", 0);
         root.put_int("yPos", 0);
         root.put_string("status", "minecraft:full".to_owned());
-        let bytes = Nbt::new(String::new(), root).write().unwrap();
+        let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
+        root.serialize_content(&mut file).unwrap();
+        let bytes = file.into_inner();
         let region_dir = dir.join("region");
         std::fs::create_dir_all(&region_dir).unwrap();
         let path = region_dir.join("r.0.0.mca");
@@ -1267,7 +1268,6 @@ mod tests {
     }
 
     fn a_bad_column_does_not_hide_its_neighbour() {
-        use mcrs_minecraft_nbt::Nbt;
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
         let dir = temp_dir("bad_column");
@@ -1280,7 +1280,9 @@ mod tests {
         let path = dir.join("region/r.0.0.mca");
         let mut root = NbtCompound::new();
         root.put_int("DataVersion", 1);
-        let damaged = Nbt::new(String::new(), root).write().unwrap();
+        let mut file = mcrs_minecraft_nbt::write_adaptor::WriteAdaptor::new(vec![10, 0, 0]);
+        root.serialize_content(&mut file).unwrap();
+        let damaged = file.into_inner();
         RegionFile::open(&path)
             .unwrap()
             .write_record(

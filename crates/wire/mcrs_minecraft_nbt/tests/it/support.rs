@@ -6,8 +6,8 @@ use mcrs_minecraft_nbt::nbt_read_helper::{NbtReadHelper, get_nbt_string};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_nbt::{
-    COMPOUND_ID, Error, Nbt, positive_zero_in_place, split_wire, split_wire_below,
-    split_wire_payload,
+    Budget, COMPOUND_ID, EncodedTag, Error, ReadError, positive_zero_in_place, split_wire,
+    split_wire_below, split_wire_payload,
 };
 use mcrs_minecraft_wire::Decode;
 
@@ -53,6 +53,20 @@ fn fault(error: Error) -> Fault {
         Error::TooDeep => Fault::TooDeep,
         Error::LargeLength(_) => Fault::TooLong,
         _ => Fault::Other,
+    }
+}
+
+fn read_fault(error: ReadError) -> Fault {
+    match error {
+        ReadError::UnexpectedEnd => Fault::Truncated,
+        ReadError::UnknownKind(_) => Fault::UnknownKind,
+        ReadError::RootKind(_) => Fault::RootKind,
+        ReadError::EndRoot => Fault::AbsentRoot,
+        ReadError::NegativeLength(_) => Fault::NegativeLength,
+        ReadError::EndList(_) => Fault::EndList,
+        ReadError::TooDeep => Fault::TooDeep,
+        ReadError::TooLarge => Fault::TooLong,
+        ReadError::Budget => Fault::Other,
     }
 }
 
@@ -129,10 +143,15 @@ pub(crate) fn reads_network_compound(mut input: &[u8]) -> bool {
 }
 
 pub(crate) fn read_file(input: &[u8]) -> Result<(Tag, usize), Fault> {
-    let mut cursor = Cursor::new(input);
-    let nbt = Nbt::read(&mut NbtReadHelper::new(&mut cursor)).map_err(fault)?;
-    let rest = input.len() - cursor.position() as usize;
-    Ok((from_compound(&nbt.root_tag), rest))
+    let mut rest = input;
+    let (_, root) = EncodedTag::read_file(&mut rest, &mut Budget::unlimited()).map_err(
+        |error| match error {
+            ReadError::EndRoot => Fault::RootKind,
+            other => read_fault(other),
+        },
+    )?;
+    let root = root.to_tag().map_err(|_| Fault::MalformedString)?;
+    Ok((from_crate(&root), rest.len()))
 }
 
 pub(crate) fn write_network(tag: &Tag) -> Result<Vec<u8>, Fault> {
@@ -144,10 +163,12 @@ pub(crate) fn write_network(tag: &Tag) -> Result<Vec<u8>, Fault> {
 }
 
 pub(crate) fn write_file(name: &str, root: &Tag) -> Result<Vec<u8>, Fault> {
-    Nbt::new(name.to_owned(), to_compound(root))
-        .write()
-        .map(|bytes| bytes.to_vec())
-        .map_err(fault)
+    let mut file = WriteAdaptor::new(vec![COMPOUND_ID]);
+    file.write_string(name).map_err(fault)?;
+    to_compound(root)
+        .serialize_content(&mut file)
+        .map_err(fault)?;
+    Ok(file.into_inner())
 }
 
 pub(crate) fn forward(input: &[u8]) -> Option<(&[u8], usize)> {

@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, walk_after_leading_var_int};
@@ -48,7 +48,7 @@ pub(crate) fn player_team(
 }
 
 fn text(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
-    let field = e.read::<WireNbt>()?;
+    let field = e.read::<NetworkTag>()?;
     NBT_RULES.text(e, &field)
 }
 

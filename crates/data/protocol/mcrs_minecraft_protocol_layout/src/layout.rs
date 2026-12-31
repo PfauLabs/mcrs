@@ -828,7 +828,7 @@ impl<'t, V> Walker<'t, V> {
                 let count = length(input)?;
                 Ok(take(input, count).map(drop)?)
             }
-            Layout::Nbt => Ok(nbt::split_wire(input)
+            Layout::Nbt => Ok(nbt::NetworkTag::read(input, &mut nbt::Budget::unlimited())
                 .map(drop)
                 .map_err(|_| LayoutError::Nbt)?),
             Layout::HolderSet => Ok(holder_set(input)?),
