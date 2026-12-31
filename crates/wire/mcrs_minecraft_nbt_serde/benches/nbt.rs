@@ -280,6 +280,59 @@ struct EntryRef<'a> {
     weight: f32,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Part {
+    Plain(String),
+    Styled(Styled),
+}
+
+#[derive(Serialize, Deserialize)]
+struct Styled {
+    text: String,
+    color: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Message {
+    text: String,
+    extra: Vec<Part>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Word {
+    Number(i32),
+    Text(String),
+}
+
+#[derive(Serialize, Deserialize)]
+struct Mixed {
+    messages: Vec<Message>,
+    words: Vec<Word>,
+}
+
+fn mixed() -> Mixed {
+    Mixed {
+        messages: (0..1024)
+            .map(|index| Message {
+                text: format!("message {index:04}"),
+                extra: vec![
+                    Part::Plain(" from ".to_owned()),
+                    Part::Styled(Styled {
+                        text: "the north".to_owned(),
+                        color: "gold".to_owned(),
+                    }),
+                ],
+            })
+            .collect(),
+        words: (0..4096)
+            .map(Word::Number)
+            .chain([Word::Text("end".to_owned())])
+            .collect(),
+    }
+}
+
 fn words(count: usize) -> Vec<i64> {
     (0..count as i64)
         .map(|word| word.wrapping_mul(0x0123_4567_89ab_cdef))
@@ -665,6 +718,10 @@ fn inputs(c: &mut Criterion) {
     bench_clone::<Vec<Entry>>(&mut group, &compounds());
     let compound_bytes = written(&compounds()).unwrap_or_default();
     bench_typed::<Vec<Entry>, Vec<EntryRef<'_>>>(&mut group, &compound_bytes);
+    group.finish();
+
+    let mut group = c.benchmark_group("mixed");
+    bench_input(&mut group, &mixed());
     group.finish();
 
     let mut group = c.benchmark_group("deep");
