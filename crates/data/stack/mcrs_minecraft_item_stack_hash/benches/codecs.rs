@@ -26,6 +26,7 @@ use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt_serde::from_file;
 use mcrs_test_alloc::CountingAllocator;
 use mcrs_test_alloc::allocations;
 
@@ -37,6 +38,7 @@ static GLOBAL: CountingAllocator = CountingAllocator;
 
 struct Recorded {
     wire: Vec<u8>,
+    file: Vec<u8>,
     saved: Compound,
     value: Tag,
     stack: ItemTemplate,
@@ -77,8 +79,13 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
         let stack = read_saved(&saved, &Names).map_err(|error| failed("saved read", error))?;
         let component = ComponentType(u16::from(type_id));
         let shaped = shaped(&stack, component)?;
+        let mut file = Vec::new();
+        saved
+            .write_file(&mut file, "")
+            .map_err(|error| failed("file write", error))?;
         cases.push(Recorded {
             wire,
+            file,
             saved,
             value: nbt,
             stack,
@@ -136,6 +143,9 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
             return Err(failed("wire write by shape", &case.saved));
         }
         read_saved(&case.saved, &Names).map_err(|error| failed("saved read", error))?;
+        if read_file(&case.file).as_ref() != Some(&case.stack) {
+            return Err(failed("file read", &case.saved));
+        }
         read_saved_bytes(case.component, &case.value, &Names, &mut Vec::new())
             .map_err(|error| failed("saved read by shape", error))?
             .ok_or_else(|| failed("saved read by shape", case.component.0))?;
@@ -160,6 +170,11 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
 
 fn sink<T, E>(result: Result<T, E>) {
     drop(black_box(result));
+}
+
+fn read_file(bytes: &[u8]) -> Option<ItemTemplate> {
+    let saved: Compound = from_file(bytes, &mut Budget::unlimited()).ok()?;
+    read_saved(&saved, &Names).ok()
 }
 
 fn read_by_shape(case: &Recorded, bytes: &mut Vec<u8>) {
@@ -231,6 +246,12 @@ fn report(cases: &[Recorded]) {
             "saved read",
             per_stack(cases, |case| {
                 sink(read_saved(&case.saved, &Names));
+            }),
+        ),
+        (
+            "file read",
+            per_stack(cases, |case| {
+                black_box(read_file(&case.file));
             }),
         ),
         (
@@ -310,6 +331,13 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         bench.iter(|| {
             for case in cases {
                 sink(read_saved(&case.saved, &Names));
+            }
+        });
+    });
+    group.bench_function("file_read", |bench| {
+        bench.iter(|| {
+            for case in cases {
+                black_box(read_file(&case.file));
             }
         });
     });
