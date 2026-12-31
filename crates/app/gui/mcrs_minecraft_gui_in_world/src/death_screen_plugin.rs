@@ -27,9 +27,9 @@ impl Plugin for DeathScreenPlugin {
         app.add_message::<PlayerKilled>()
             .add_systems(
                 PreUpdate,
-                (follow_death_screen_buttons
+                follow_death_screen_buttons
                     .after(MenuInputSystems)
-                    .run_if(on_message::<MenuEvent>),),
+                    .run_if(on_message::<MenuEvent>),
             )
             .add_systems(
                 Update,

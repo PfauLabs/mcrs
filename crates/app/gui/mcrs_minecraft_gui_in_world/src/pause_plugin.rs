@@ -47,10 +47,10 @@ impl Plugin for PausePlugin {
             .init_resource::<FocusLossSince>()
             .add_systems(
                 PreUpdate,
-                ((follow_pause_screen, follow_pause_overlay)
+                (follow_pause_screen, follow_pause_overlay)
                     .run_if(on_message::<MenuEvent>)
                     .after(MenuInputSystems)
-                    .after(DebugChordSystems::Track),),
+                    .after(DebugChordSystems::Track),
             )
             .add_systems(
                 Update,
