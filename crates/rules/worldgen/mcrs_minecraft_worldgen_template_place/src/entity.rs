@@ -7,7 +7,7 @@ use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;

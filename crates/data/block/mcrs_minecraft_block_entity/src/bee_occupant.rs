@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -13,7 +13,7 @@ pub struct BeeOccupant {
 impl BeeOccupant {
     pub fn bee(ticks_in_hive: i32) -> Self {
         let mut entity_data = NbtCompound::new();
-        entity_data.put_string(
+        entity_data.insert(
             "id",
             mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Bee
                 .as_static_str()

@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind, SavedAttribute,
     SavedAttributes, SavedModifier,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

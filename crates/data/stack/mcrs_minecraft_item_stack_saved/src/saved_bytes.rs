@@ -4,7 +4,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::de::DeserializeSeed;
 

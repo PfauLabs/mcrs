@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::{Error, Number};
 use mcrs_minecraft_nbt_serde::NumberDeserializer;
 use serde::de;
@@ -132,8 +132,10 @@ impl<'a> DataValueRef<'a> {
             Source::Json(Json::List(items)) => Items::Json(items.iter()),
             Source::Nbt(NbtTag::List(items)) => Items::Nbt(items.iter()),
             Source::Nbt(NbtTag::ByteArray(bytes)) => Items::Bytes(bytes.iter()),
-            Source::Nbt(NbtTag::IntArray(values)) => Items::Ints(values.iter()),
-            Source::Nbt(NbtTag::LongArray(values)) => Items::Longs(values.iter()),
+            Source::Nbt(NbtTag::IntArray(values)) => Items::Ints(values.view().as_chunks().iter()),
+            Source::Nbt(NbtTag::LongArray(values)) => {
+                Items::Longs(values.view().as_chunks().iter())
+            }
             _ => return None,
         })
     }
@@ -141,7 +143,8 @@ impl<'a> DataValueRef<'a> {
     #[must_use]
     pub fn as_str(self) -> Option<&'a str> {
         match self.source {
-            Source::Json(Json::String(text)) | Source::Nbt(NbtTag::String(text)) => Some(text),
+            Source::Json(Json::String(text)) => Some(text),
+            Source::Nbt(NbtTag::String(text)) => Some(text),
             _ => None,
         }
     }

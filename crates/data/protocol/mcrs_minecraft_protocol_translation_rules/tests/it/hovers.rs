@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, KeySubstitute, NbtRules};
@@ -45,13 +45,13 @@ fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRul
 fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
     let mut compound = NbtCompound::new();
     for (name, value) in fields {
-        compound.put(name, value);
+        compound.insert(name, value);
     }
     NbtTag::Compound(compound)
 }
 
 fn string(value: &str) -> NbtTag {
-    NbtTag::String(value.to_string())
+    NbtTag::from(value.to_string())
 }
 
 fn hover(action: &str, fields: Vec<(&str, NbtTag)>) -> NbtTag {
@@ -149,19 +149,19 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
             hovers(keep),
             compound(vec![(
                 "extra",
-                NbtTag::List(vec![show_entity("minecraft:new_mob")]),
+                NbtTag::from(vec![show_entity("minecraft:new_mob")]),
             )]),
             compound(vec![(
                 "extra",
-                NbtTag::List(vec![show_entity("minecraft:old_mob")]),
+                NbtTag::from(vec![show_entity("minecraft:old_mob")]),
             )]),
             0,
         ),
         (
             "a list of texts",
             hovers(keep),
-            NbtTag::List(vec![show_entity("minecraft:new_mob"), string("plain")]),
-            NbtTag::List(vec![show_entity("minecraft:old_mob"), string("plain")]),
+            NbtTag::from(vec![show_entity("minecraft:new_mob"), string("plain")]),
+            NbtTag::from(vec![show_entity("minecraft:old_mob"), string("plain")]),
             0,
         ),
     ];
@@ -189,7 +189,7 @@ fn a_text_with_nothing_to_map_stays_as_it_is() {
         ),
         (
             "a list of plain texts",
-            NbtTag::List(vec![string("a"), string("b")]),
+            NbtTag::from(vec![string("a"), string("b")]),
         ),
     ];
     for (name, text) in table {

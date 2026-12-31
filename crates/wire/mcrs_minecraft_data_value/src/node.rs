@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{Error as _, MapAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -61,9 +61,7 @@ impl Node {
     pub(crate) fn take(&mut self, key: &str) -> Option<Self> {
         match self {
             Self::Json(Json::Map(entries)) => take_entry(entries, key).map(Self::Json),
-            Self::Nbt(NbtTag::Compound(compound)) => {
-                take_entry(&mut compound.child_tags, key).map(Self::Nbt)
-            }
+            Self::Nbt(NbtTag::Compound(compound)) => compound.remove(key).map(Self::Nbt),
             _ => None,
         }
     }
@@ -74,14 +72,14 @@ impl Node {
         match self {
             Self::Json(Json::Map(entries)) => entries.push((key, Json::String(text))),
             Self::Nbt(NbtTag::Compound(compound)) => {
-                compound.child_tags.push((key, NbtTag::String(text)));
+                compound.insert(key, text);
             }
             _ => {}
         }
     }
 }
 
-fn take_entry<V>(entries: &mut Vec<(String, V)>, key: &str) -> Option<V> {
+fn take_entry(entries: &mut Vec<(String, Json)>, key: &str) -> Option<Json> {
     let mut taken = entries.extract_if(.., |(name, _)| name == key);
     taken.next().map(|(_, value)| value)
 }

@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{Error, encode_wire, from_network};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;

@@ -2,8 +2,8 @@ use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::VariantIndices;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::Number;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, MobLooks};
 use mcrs_minecraft_protocol_field::entity_data_index::{
     AGE_LOCKED, SHEEP_WOOL, SHEEP_WOOL_SHEARED,

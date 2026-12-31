@@ -5,7 +5,7 @@ use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack_hash::{HashScratch, hash_stack, matches_hashed};
 use mcrs_minecraft_item_stack_saved::{read_saved_template, write_saved};
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
 use mcrs_minecraft_registry_fixtures::{tag_members, test_item_table, test_registries};
 use mcrs_minecraft_text::Text;

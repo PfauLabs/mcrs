@@ -1,5 +1,7 @@
 use alloc::borrow::Cow;
 use alloc::string::String;
+use core::fmt;
+use core::ops::Deref;
 
 use crate::error::{MalformedString, ReadError};
 use crate::payload::take_string;
@@ -267,4 +269,153 @@ fn short_words(bytes: &[u8]) -> Option<[u64; 2]> {
     let first = bytes.first().copied().unwrap_or_default();
     let last = bytes.last().copied().unwrap_or_default();
     Some([half([first, middle, last, 0]), 0])
+}
+
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TagString(String);
+
+impl TagString {
+    #[inline]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Deref for TagString {
+    type Target = str;
+
+    #[inline]
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl AsRef<str> for TagString {
+    #[inline]
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for TagString {
+    fn from(text: &str) -> Self {
+        Self(text.into())
+    }
+}
+
+impl From<&String> for TagString {
+    fn from(text: &String) -> Self {
+        Self(text.clone())
+    }
+}
+
+impl From<&TagString> for TagString {
+    fn from(text: &TagString) -> Self {
+        text.clone()
+    }
+}
+
+impl From<String> for TagString {
+    fn from(text: String) -> Self {
+        Self(text)
+    }
+}
+
+impl From<TagString> for String {
+    fn from(text: TagString) -> Self {
+        text.0
+    }
+}
+
+impl PartialEq<str> for TagString {
+    #[inline]
+    fn eq(&self, other: &str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<String> for TagString {
+    #[inline]
+    fn eq(&self, other: &String) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<&str> for TagString {
+    #[inline]
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == **other
+    }
+}
+
+impl fmt::Debug for TagString {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.0, formatter)
+    }
+}
+
+impl fmt::Display for TagString {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, formatter)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TextRef<'t>(&'t str);
+
+impl<'t> TextRef<'t> {
+    #[inline]
+    pub fn as_str(self) -> Cow<'t, str> {
+        Cow::Borrowed(self.0)
+    }
+
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl<'t> From<&'t TagString> for TextRef<'t> {
+    #[inline]
+    fn from(text: &'t TagString) -> Self {
+        Self(&text.0)
+    }
+}
+
+impl From<TextRef<'_>> for TagString {
+    fn from(text: TextRef<'_>) -> Self {
+        Self(text.0.into())
+    }
+}
+
+impl PartialEq<str> for TextRef<'_> {
+    #[inline]
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for TextRef<'_> {
+    #[inline]
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl fmt::Debug for TextRef<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self.0, formatter)
+    }
+}
+
+impl fmt::Display for TextRef<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.0, formatter)
+    }
+}
+
+impl serde::Serialize for TagString {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
+    }
 }

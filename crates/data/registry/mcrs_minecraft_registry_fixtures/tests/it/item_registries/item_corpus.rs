@@ -14,7 +14,7 @@ use mcrs_minecraft_item_stack::{
 };
 use mcrs_minecraft_item_table::ItemDefinitionFile;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::rl;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -60,19 +60,17 @@ fn every_prototype_writes_the_components_of_its_file() {
                 .unwrap_or_else(|| panic!("{path}: {} is persistent", kind.location()));
             let json = serde_json::to_string(&saved)
                 .unwrap_or_else(|e| panic!("{path}: {}: {e}", kind.location()));
-            written.put(
-                &kind.location().to_string(),
+            written.insert(
+                kind.location().to_string(),
                 serde_json::from_str::<NbtTag>(&json).unwrap(),
             );
         }
-        let expected = NbtCompound {
-            child_tags: file
-                .item
+        let expected = NbtCompound::from_iter(
+            file.item
                 .components
                 .iter()
-                .map(|(key, value)| (key.clone(), value.clone()))
-                .collect(),
-        };
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
         assert!(
             written.eq_unordered(&expected),
             "{path}\n{written:?}\n{expected:?}"

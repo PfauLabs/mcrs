@@ -2,7 +2,7 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::{
     Registered, RegistryValue, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, TagKey,
     TagKeyBuf,

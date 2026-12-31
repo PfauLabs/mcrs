@@ -1,8 +1,6 @@
-use alloc::string::ToString;
-
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -77,7 +75,7 @@ fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
     let listed = occupants.len();
     occupants.retain(|occupant| {
         matches!(occupant, NbtTag::Compound(occupant) if occupant
-            .get_compound(ENTITY_DATA)
+            .node_compound(ENTITY_DATA)
             .is_some_and(|entity| entity.get_string(ID).is_some()))
     });
     Ok(listed.saturating_sub(occupants.len()) as u64)
@@ -97,7 +95,7 @@ fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
                 Direction::Up => (row.key == full).then_some(row.substitute),
             });
         if let Some(rename) = rename {
-            *block = rename.to_string();
+            *block = rename.into();
         }
     }
     Ok(0)

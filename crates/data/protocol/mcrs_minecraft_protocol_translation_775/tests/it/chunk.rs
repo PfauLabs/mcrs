@@ -2,7 +2,7 @@ use crate::driver::down;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{DirectWidth, WireContainer};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::nbt::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{

@@ -9,7 +9,7 @@ use mcrs_minecraft_item_shape::{
     ShapeTable, Tag,
 };
 use mcrs_minecraft_item_shape_codec::{SavedSink, TextPlace, walk_components, walk_saved};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -97,7 +97,9 @@ impl SavedSink for Strict {
 
     fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
-    fn component_key(&mut self, _: &mut String) {}
+    fn component_key(&mut self, _: &str) -> Option<mcrs_minecraft_nbt::TagString> {
+        None
+    }
 
     fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
         true
@@ -114,7 +116,7 @@ impl SavedSink for Strict {
     fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         match text {
             NbtTag::Compound(map)
-                if map.get("text").is_none() && map.get("translate").is_none() =>
+                if map.node("text").is_none() && map.node("translate").is_none() =>
             {
                 Err(ShapeError::Malformed)
             }
@@ -145,7 +147,7 @@ fn the_default_components_of_every_item_pass_the_walk_of_their_release_unchanged
                 let removed: Vec<&str> = components
                     .child_tags
                     .iter()
-                    .filter(|(key, value)| walked.get(key) != Some(value))
+                    .filter(|(key, value)| walked.node(key) != Some(value))
                     .map(|(key, _)| key.as_str())
                     .collect();
                 failures.push((protocol, removed.join(" "), item));
@@ -279,16 +281,16 @@ impl Builder<'_> {
             Shape::Nbt(_) | Shape::TypedNbt(_) => {
                 compound([("id", NbtTag::String("minecraft:pig".into()))])
             }
-            Shape::Position => NbtTag::List(vec![NbtTag::Int(0); 3]),
+            Shape::Position => NbtTag::from(vec![NbtTag::Int(0); 3]),
             Shape::List { item, .. } => match self.table.node(item) {
                 Some(Shape::WireStack(EmptyStack::Allowed)) => self.slot(),
-                _ => NbtTag::List(vec![self.build(item, rest)]),
+                _ => NbtTag::from(vec![self.build(item, rest)]),
             },
             Shape::Set { item } | Shape::Multimap { item, .. } => {
-                NbtTag::List(vec![self.build(item, rest)])
+                NbtTag::from(vec![self.build(item, rest)])
             }
             Shape::Repeat { item, count, .. } => {
-                NbtTag::List(vec![self.build(item, rest); count as usize])
+                NbtTag::from(vec![self.build(item, rest); count as usize])
             }
             Shape::Map { key, value } => {
                 let NbtTag::String(key) = self.build(key, &[]) else {
@@ -303,21 +305,18 @@ impl Builder<'_> {
                 _ => self.entry(registry),
             },
             Shape::Choice { tag, cases, .. } => self.choice(tag, cases, path),
-            Shape::Record { fields, .. } => NbtTag::Compound(NbtCompound {
-                child_tags: fields
-                    .iter()
-                    .filter_map(|field| {
-                        let on_path = step == Some(field.name);
-                        let required = field.default == FieldDefault::Absent
-                            && !matches!(self.table.node(field.shape), Some(Shape::Optional(_)));
-                        let flag = matches!(self.shape(field.shape), Shape::Bool);
-                        (on_path || required || flag).then(|| {
-                            let rest = if on_path { rest } else { &[] };
-                            (field.name.into(), self.build(field.shape, rest))
-                        })
+            Shape::Record { fields, .. } => {
+                NbtTag::Compound(NbtCompound::from_iter(fields.iter().filter_map(|field| {
+                    let on_path = step == Some(field.name);
+                    let required = field.default == FieldDefault::Absent
+                        && !matches!(self.table.node(field.shape), Some(Shape::Optional(_)));
+                    let flag = matches!(self.shape(field.shape), Shape::Bool);
+                    (on_path || required || flag).then(|| {
+                        let rest = if on_path { rest } else { &[] };
+                        (field.name, self.build(field.shape, rest))
                     })
-                    .collect(),
-            }),
+                })))
+            }
             Shape::Stack | Shape::WireStack(_) => self.stack(),
             Shape::Slots { .. } => self.slot(),
             Shape::Optional(item) | Shape::SavedNbt(item) => self.build(item, path),
@@ -357,7 +356,7 @@ impl Builder<'_> {
             NbtTag::Compound(map) => map,
             _ => NbtCompound::default(),
         };
-        map.put(key, NbtTag::String(word.into()));
+        map.insert(key, NbtTag::String(word.into()));
         NbtTag::Compound(map)
     }
 
@@ -366,7 +365,7 @@ impl Builder<'_> {
     }
 
     fn slot(&self) -> NbtTag {
-        NbtTag::List(vec![compound([
+        NbtTag::from(vec![compound([
             ("slot", NbtTag::Int(0)),
             ("item", self.stack()),
         ])])
@@ -379,12 +378,7 @@ impl Builder<'_> {
 }
 
 fn compound<const N: usize>(entries: [(&str, NbtTag); N]) -> NbtTag {
-    NbtTag::Compound(NbtCompound {
-        child_tags: entries
-            .into_iter()
-            .map(|(key, value)| (key.into(), value))
-            .collect(),
-    })
+    NbtTag::Compound(NbtCompound::from_iter(entries))
 }
 
 fn without(value: &mut NbtTag, path: &[String], field: &str) -> bool {

@@ -30,7 +30,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_motion_state::{BodyState, OnGround, Transform, Velocity};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
@@ -1232,8 +1232,8 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
 
 fn assert_a_player_that_joins_dead_is_hidden(server: &mut PlayServer, watcher: PlayerSession) {
     let mut dat = PlayerDat::default();
-    dat.root.put("Health", NbtTag::Float(0.0));
-    dat.root.put("DeathTime", NbtTag::Short(40));
+    dat.root.insert("Health", NbtTag::Float(0.0));
+    dat.root.insert("DeathTime", NbtTag::Short(40));
     let registry = server.app.world().resource::<PersistedRegistry>();
     let file = PersistedSnapshot::from_dat(dat, registry, Path::new("player.dat")).unwrap();
     let arrival = Arrival {

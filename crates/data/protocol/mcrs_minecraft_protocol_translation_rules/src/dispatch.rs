@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::Part;

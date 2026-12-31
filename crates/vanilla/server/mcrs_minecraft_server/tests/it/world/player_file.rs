@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, write_player};
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, PlayerFlying};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_player_file_fixtures::load_player_file;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -18,7 +18,7 @@ const KEYS: [&str; 4] = ["Inventory", "EnderItems", "SelectedItemSlot", "equipme
 
 fn vanilla_player() -> PlayerDat {
     let mut dat = PlayerDat::default();
-    dat.root.put_list(
+    dat.root.insert(
         "Inventory",
         vec![
             slot_stack(0, "minecraft:diamond_sword", 1),
@@ -26,19 +26,19 @@ fn vanilla_player() -> PlayerDat {
             slot_stack(20, "minecraft:cobblestone", 32),
         ],
     );
-    dat.root.put_list(
+    dat.root.insert(
         "EnderItems",
         vec![
             slot_stack(0, "minecraft:ender_pearl", 16),
             slot_stack(26, "minecraft:emerald", 5),
         ],
     );
-    dat.root.put_int("SelectedItemSlot", 8);
+    dat.root.insert("SelectedItemSlot", 8);
     let mut equipment = NbtCompound::new();
-    equipment.put_component("offhand", stack("minecraft:shield", 1));
-    equipment.put_component("chest", stack("minecraft:iron_chestplate", 1));
-    equipment.put_component("saddle", stack("minecraft:saddle", 1));
-    dat.root.put_component("equipment", equipment);
+    equipment.insert("offhand", stack("minecraft:shield", 1));
+    equipment.insert("chest", stack("minecraft:iron_chestplate", 1));
+    equipment.insert("saddle", stack("minecraft:saddle", 1));
+    dat.root.insert("equipment", equipment);
     dat
 }
 

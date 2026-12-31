@@ -26,8 +26,8 @@ use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
@@ -97,11 +97,11 @@ pub(crate) fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemp
 
 pub(crate) fn saved_value(stack: &ItemTemplate, name: &str) -> NbtTag {
     let saved = write_saved(stack, names()).expect("the stack has a saved form");
-    let Some(NbtTag::Compound(components)) = saved.get("components") else {
+    let Some(NbtTag::Compound(components)) = saved.node("components") else {
         panic!("{name} has a saved component");
     };
     components
-        .get(name)
+        .node(name)
         .unwrap_or_else(|| panic!("{name} is saved"))
         .clone()
 }
@@ -182,10 +182,10 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
 
 fn saved_stack(name: &str, value: NbtTag) -> NbtCompound {
     let mut components = NbtCompound::new();
-    components.put(name, value);
+    components.insert(name, value);
     let mut stack = NbtCompound::new();
-    stack.put("id", NbtTag::String(STONE.into()));
-    stack.put("components", NbtTag::Compound(components));
+    stack.insert("id", NbtTag::String(STONE.into()));
+    stack.insert("components", NbtTag::Compound(components));
     stack
 }
 

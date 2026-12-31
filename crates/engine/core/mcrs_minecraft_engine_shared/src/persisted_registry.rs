@@ -3,8 +3,8 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::PlayerDat;
@@ -53,13 +53,13 @@ impl PersistedSnapshot {
         path: &Path,
     ) -> Result<Self, PersistedError> {
         let mut snapshot = Self::default();
-        for (key, tag) in dat.root.child_tags {
+        for (key, tag) in dat.root {
             let claimed =
                 registry
                     .file_key(&key)
                     .ok_or_else(|| PersistedError::UnclaimedFileKey {
                         path: path.display().to_string(),
-                        key,
+                        key: key.into(),
                     })?;
             snapshot.insert(claimed, tag);
         }
@@ -70,7 +70,7 @@ impl PersistedSnapshot {
     pub fn into_compound(self) -> NbtCompound {
         let mut root = NbtCompound::new();
         for (key, tag) in self {
-            root.put(key, tag);
+            root.insert(key, tag);
         }
         root
     }
@@ -134,12 +134,12 @@ impl PersistedSnapshot {
                 self.fields.insert(key, tag);
             }
             (keys, NbtTag::Compound(compound)) => {
-                for (name, tag) in compound.child_tags {
+                for (name, tag) in compound {
                     let key = keys
                         .iter()
                         .copied()
-                        .find(|key| *key == name)
-                        .ok_or(PersistedError::UnknownKey(name))?;
+                        .find(|key| name == *key)
+                        .ok_or_else(|| PersistedError::UnknownKey(name.into()))?;
                     self.fields.insert(key, tag);
                 }
             }
@@ -156,10 +156,10 @@ impl PersistedSnapshot {
                 let mut compound = NbtCompound::new();
                 for key in keys {
                     if let Some(tag) = self.fields.get(key) {
-                        compound.put(key, tag.clone());
+                        compound.insert(*key, tag.clone());
                     }
                 }
-                (!compound.child_tags.is_empty()).then_some(NbtTag::Compound(compound))
+                (!compound.is_empty()).then_some(NbtTag::Compound(compound))
             }
         }
     }

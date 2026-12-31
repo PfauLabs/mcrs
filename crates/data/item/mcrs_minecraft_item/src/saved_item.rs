@@ -9,8 +9,8 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, InternedNames, Saved};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use serde::de::Error as _;
@@ -143,7 +143,7 @@ impl Serialize for ShapedComponents<'_> {
             }
             bytes.clear();
             let (_, saved) = shaped(key, value, &names, &mut bytes)
-                .ok_or_else(|| S::Error::custom(SavedItemError::Component(key.clone())))?;
+                .ok_or_else(|| S::Error::custom(SavedItemError::Component(key.to_string())))?;
             map.serialize_entry(key, &saved)?;
         }
         map.end()
@@ -163,15 +163,15 @@ fn interned_names(components: &NbtCompound) -> InternedNames {
 fn canonical(components: NbtCompound) -> Result<NbtCompound, SavedItemError> {
     let names = interned_names(&components);
     let mut bytes = Vec::new();
-    let mut child_tags: Vec<(String, NbtTag)> = Vec::with_capacity(components.child_tags.len());
+    let mut canonical_form = NbtCompound::new();
     for (key, value) in &components.child_tags {
         bytes.clear();
-        let entry = canonical_entry(key, value, &names, &mut bytes)
-            .filter(|(canonical, _)| !child_tags.iter().any(|(known, _)| known == canonical))
-            .ok_or_else(|| SavedItemError::Component(key.clone()))?;
-        child_tags.push(entry);
+        let (key, value) = canonical_entry(key, value, &names, &mut bytes)
+            .filter(|(canonical, _)| !canonical_form.contains_key(canonical))
+            .ok_or_else(|| SavedItemError::Component(key.to_string()))?;
+        canonical_form.insert(key, value);
     }
-    Ok(NbtCompound { child_tags })
+    Ok(canonical_form)
 }
 
 #[must_use]

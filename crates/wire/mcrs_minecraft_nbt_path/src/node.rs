@@ -2,8 +2,9 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{IntArray, LongArray};
 
 use crate::selected_tag::SelectedTag;
 
@@ -30,12 +31,12 @@ impl Node {
                 }
             }
             (Node::Name(name), NbtTag::Compound(compound)) => {
-                if let Some(value) = compound.get(name) {
+                if let Some(value) = compound.node(name) {
                     on_selected(SelectedTag::Tag(value));
                 }
             }
             (Node::NamePattern { name, pattern }, NbtTag::Compound(compound)) => {
-                if let Some(value) = compound.get(name)
+                if let Some(value) = compound.node(name)
                     && is_matching_compound(pattern, value)
                 {
                     on_selected(SelectedTag::Tag(value));
@@ -135,13 +136,11 @@ impl Node {
 
     pub(crate) fn write(&self, tag: &mut NbtTag, value: &NbtTag) {
         match (self, tag) {
-            (Node::Name(name), NbtTag::Compound(compound)) => compound.put(name, value.clone()),
+            (Node::Name(name), NbtTag::Compound(compound)) => {
+                compound.insert(name, value.clone());
+            }
             (Node::NamePattern { name, pattern }, NbtTag::Compound(compound)) => {
-                let target = compound
-                    .child_tags
-                    .iter_mut()
-                    .find(|(key, _)| key == name)
-                    .map(|(_, existing)| existing);
+                let target = compound.get_mut(name);
                 if let Some(existing) = target
                     && is_matching_compound(pattern, existing)
                 {
@@ -189,13 +188,17 @@ impl Node {
                 }
             }
             NbtTag::IntArray(array) if append && array.is_empty() => {
-                array.push(number.floor_to_i32());
+                *array = IntArray::from_iter([number.floor_to_i32()]);
             }
-            NbtTag::IntArray(array) => self.fill(array, number.floor_to_i32()),
+            NbtTag::IntArray(array) => {
+                self.fill(array.as_chunks_mut(), number.floor_to_i32().to_be_bytes());
+            }
             NbtTag::LongArray(array) if append && array.is_empty() => {
-                array.push(number.floor_to_i64());
+                *array = LongArray::from_iter([number.floor_to_i64()]);
             }
-            NbtTag::LongArray(array) => self.fill(array, number.floor_to_i64()),
+            NbtTag::LongArray(array) => {
+                self.fill(array.as_chunks_mut(), number.floor_to_i64().to_be_bytes());
+            }
             _ => {}
         }
     }
@@ -216,7 +219,7 @@ impl Node {
 
 fn is_matching_compound(pattern: &NbtCompound, tag: &NbtTag) -> bool {
     match tag {
-        NbtTag::Compound(compound) => pattern.matches(compound),
+        NbtTag::Compound(compound) => pattern.matches(compound.view()),
         _ => false,
     }
 }
@@ -230,7 +233,7 @@ fn entry<'t>(
     if let Some(at) = tags.iter().position(|(key, _)| key == name) {
         tags.get_mut(at).map(|(_, value)| value)
     } else {
-        tags.push((String::from(name), create()));
+        tags.push((name.into(), create()));
         tags.last_mut().map(|(_, value)| value)
     }
 }
@@ -258,8 +261,8 @@ fn array_element(tag: &NbtTag, index: usize) -> Option<NbtTag> {
         NbtTag::ByteArray(array) => array
             .get(index)
             .map(|byte| NbtTag::Byte(i8::from_ne_bytes([*byte]))),
-        NbtTag::IntArray(array) => array.get(index).copied().map(NbtTag::Int),
-        NbtTag::LongArray(array) => array.get(index).copied().map(NbtTag::Long),
+        NbtTag::IntArray(array) => array.get(index).map(NbtTag::Int),
+        NbtTag::LongArray(array) => array.get(index).map(NbtTag::Long),
         _ => None,
     }
 }

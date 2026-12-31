@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 
 pub fn sorted(tag: NbtTag) -> NbtTag {
     match tag {

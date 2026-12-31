@@ -1,6 +1,6 @@
 use mcrs_minecraft_codec::cut_int_value;
 use mcrs_minecraft_data_value::{data_value, free_nbt};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 

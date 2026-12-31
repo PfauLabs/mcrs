@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use mcrs_minecraft_anvil::{Chunk, ChunkError, PaletteLookup, Properties, parse_chunk_in_slot};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_region_file::{
     RecordCompression, RecordPayload, RecordRead, RegionError, RegionFile, SECTOR_BYTES,
 };
@@ -107,23 +107,23 @@ pub(crate) fn nbt_bytes(compound: &NbtCompound) -> Vec<u8> {
 
 pub(crate) fn block(name: &str) -> NbtCompound {
     let mut entry = NbtCompound::new();
-    entry.put_string("id", name.to_string());
+    entry.insert("id", name.to_string());
     entry
 }
 
 pub(crate) fn block_with(name: &str, key: &str, value: &str) -> NbtCompound {
     let mut props = NbtCompound::new();
-    props.put_string(key, value.to_string());
+    props.insert(key, value.to_string());
     let mut entry = block(name);
-    entry.put_component("properties", props);
+    entry.insert("properties", props);
     entry
 }
 
 pub(crate) fn container(palette: Vec<NbtTag>, data: Option<Vec<i64>>) -> NbtCompound {
     let mut c = NbtCompound::new();
-    c.put_list("palette", palette);
+    c.insert("palette", palette);
     if let Some(data) = data {
-        c.put("data", NbtTag::LongArray(data));
+        c.insert("data", NbtTag::from(data));
     }
     c
 }
@@ -140,8 +140,8 @@ pub(crate) fn pack(entries: &[u16], bits: u32) -> Vec<i64> {
 
 pub(crate) fn section(y: i8, block_states: NbtCompound) -> NbtCompound {
     let mut s = NbtCompound::new();
-    s.put_byte("Y", y);
-    s.put_component("block_states", block_states);
+    s.insert("Y", y);
+    s.insert("block_states", block_states);
     s
 }
 
@@ -156,7 +156,7 @@ pub(crate) fn chunk_nbt_versioned(
     data_version: i32,
 ) -> NbtCompound {
     let mut root = chunk_nbt_without_status(x, z, sections, data_version);
-    root.put_string("status", "minecraft:full".to_string());
+    root.insert("status", "minecraft:full".to_string());
     root
 }
 
@@ -167,42 +167,44 @@ pub(crate) fn chunk_nbt_without_status(
     data_version: i32,
 ) -> NbtCompound {
     let mut root = NbtCompound::new();
-    root.put_int("DataVersion", data_version);
-    root.put_int("xPos", x);
-    root.put_int("zPos", z);
-    root.put_int("yPos", -4);
-    root.put_bool("isLightOn", true);
-    root.put_long("InhabitedTime", 42);
-    root.put_long("LastUpdate", 1757);
-    root.put_list("sections", sections);
+    root.insert("DataVersion", data_version);
+    root.insert("xPos", x);
+    root.insert("zPos", z);
+    root.insert("yPos", -4);
+    root.insert("isLightOn", true);
+    root.insert("InhabitedTime", 42_i64);
+    root.insert("LastUpdate", 1757_i64);
+    root.insert("sections", sections);
     root
 }
 
 pub(crate) fn retrogen_record(target_status: &str, rerun: &[&str]) -> NbtCompound {
     let mut record = NbtCompound::new();
-    record.put_string("target_status", target_status.to_string());
-    record.put_list(
+    record.insert("target_status", target_status.to_string());
+    record.insert(
         "statuses_to_rerun",
-        rerun
-            .iter()
-            .map(|status| NbtTag::String(status.to_string()))
-            .collect(),
+        NbtTag::List(
+            rerun
+                .iter()
+                .map(|status| NbtTag::from(status.to_string()))
+                .collect(),
+        ),
     );
     record
 }
 
 pub(crate) fn chunk_with_retrogen(status: &str, record: NbtCompound) -> NbtCompound {
     let mut root = chunk_nbt_without_status(0, 0, Vec::new(), VERSION.world_version);
-    root.put_string("status", status.to_string());
-    root.put_component("retrogen", record);
+    root.insert("status", status.to_string());
+    root.insert("retrogen", record);
     root
 }
 
 pub(crate) fn quart_biomes(entries: &[u16]) -> NbtCompound {
     container(
         vec![
-            NbtTag::String("minecraft:plains".to_string()),
-            NbtTag::String("minecraft:desert".to_string()),
+            NbtTag::from("minecraft:plains".to_string()),
+            NbtTag::from("minecraft:desert".to_string()),
         ],
         Some(pack(entries, 1)),
     )
@@ -213,13 +215,13 @@ pub(crate) fn section_with_noise_biomes(y: i8, noise_biomes: NbtCompound) -> Nbt
         y,
         container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
     );
-    s.put_component("noise_biomes", noise_biomes);
+    s.insert("noise_biomes", noise_biomes);
     s
 }
 
 pub(crate) fn chunk_at(status: &str, sections: Vec<NbtTag>) -> NbtCompound {
     let mut root = chunk_nbt_without_status(0, 0, sections, VERSION.world_version);
-    root.put_string("status", status.to_string());
+    root.insert("status", status.to_string());
     root
 }
 

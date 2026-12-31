@@ -2,7 +2,7 @@ use mcrs_minecraft_inventory_player::{HOTBAR, MAIN};
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
 use mcrs_minecraft_item_stack_saved::{read_saved, read_saved_with_slot};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 
 use crate::player_file::{
     EQUIPMENT, EQUIPMENT_KEY, EquipmentKey, FILE_KEYS, INVENTORY_KEY, PlayerFile, is_slot_key,
@@ -29,7 +29,7 @@ pub fn read<L: NameIds + Prototypes>(
         }
     }
     for EquipmentKey { key, index } in EQUIPMENT {
-        if let Some(saved) = file.equipment.get_compound(key)
+        if let Some(saved) = file.equipment.node_compound(key)
             && let Some(slot) = items.slots.get_mut(usize::from(index))
         {
             let template = read_saved(saved, names).map_err(|cause| FileError::Stack {
@@ -68,11 +68,11 @@ fn bad_key(player: &NbtCompound) -> &'static str {
     FILE_KEYS
         .into_iter()
         .find(|key| {
-            let Some(tag) = player.get(key) else {
+            let Some(tag) = player.node(key) else {
                 return false;
             };
             let mut alone = NbtCompound::new();
-            alone.put(key, tag.clone());
+            alone.insert(*key, tag.clone());
             mcrs_minecraft_nbt_serde::from_tag::<PlayerFile>(NbtTag::Compound(alone)).is_err()
         })
         .unwrap_or(INVENTORY_KEY)

@@ -4,7 +4,7 @@ mod grammar;
 mod operation;
 mod select;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_path::{NbtPath, SelectedTag};
 
 fn tag(snbt: &str) -> NbtTag {
@@ -13,7 +13,7 @@ fn tag(snbt: &str) -> NbtTag {
 
 fn list(snbt: &str) -> Vec<NbtTag> {
     match tag(snbt) {
-        NbtTag::List(list) => list,
+        NbtTag::List(list) => list.into_items(),
         other => panic!("{snbt} is not a list: {other:?}"),
     }
 }

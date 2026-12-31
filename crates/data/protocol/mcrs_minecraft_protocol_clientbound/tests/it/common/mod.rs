@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registry_fixtures::sorted;
 
 pub fn encoded(value: &impl mcrs_minecraft_protocol::Encode) -> Vec<u8> {

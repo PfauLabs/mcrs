@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -17,9 +17,9 @@ impl<'de> Deserialize<'de> for Text {
 impl From<NbtTag> for Text {
     fn from(tag: NbtTag) -> Self {
         match tag {
-            NbtTag::String(text) => Text::Plain(text),
+            NbtTag::String(text) => Text::Plain(text.into()),
             NbtTag::Compound(compound) => match compound.child_tags.as_slice() {
-                [(key, NbtTag::String(text))] if key == "text" => Text::Plain(text.clone()),
+                [(key, NbtTag::String(text))] if key == "text" => Text::Plain(text.to_string()),
                 _ => Text::Rich(NbtTag::Compound(compound)),
             },
             tag => Text::Rich(tag),

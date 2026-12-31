@@ -4,7 +4,7 @@ use crate::common::{
     ServerboundPayload,
 };
 use derive_more::From;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_wire::{Decode, Encode};
 use std::borrow::Cow;

@@ -33,7 +33,7 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::PlaceWrite;

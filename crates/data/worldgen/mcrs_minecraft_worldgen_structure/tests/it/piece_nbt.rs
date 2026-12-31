@@ -6,8 +6,8 @@ use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::{from_file_seed, to_nbt_compound, write_file};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
@@ -141,8 +141,8 @@ fn a_jigsaw_piece_round_trips_through_nbt_as_the_reference_writes_it() {
     let tag = to_nbt_compound(&context.nbt(&piece(1, Projection::Rigid))).unwrap();
     assert_eq!(tag.get_string("id"), Some("minecraft:jigsaw"));
     assert_eq!(
-        tag.get_int_array("BB").map(<[i32]>::to_vec),
-        Some(vec![-25, 63, 1030, -17, 90, 1041])
+        tag.node("BB"),
+        Some(&NbtTag::from(vec![-25, 63, 1030, -17, 90, 1041]))
     );
     assert_eq!(tag.get_int("O"), Some(-1));
     assert_eq!(tag.get_int("GD"), Some(0));
@@ -150,7 +150,7 @@ fn a_jigsaw_piece_round_trips_through_nbt_as_the_reference_writes_it() {
     assert_eq!(tag.get_int("ground_level_delta"), Some(1));
     assert_eq!(tag.get_string("rotation"), Some("CLOCKWISE_90"));
     assert!(tag.get_string("liquid_settings").is_none());
-    let element = tag.get_compound("pool_element").unwrap();
+    let element = tag.node_compound("pool_element").unwrap();
     assert_eq!(
         element.get_string("element_type"),
         Some("minecraft:legacy_single_pool_element")
@@ -161,7 +161,7 @@ fn a_jigsaw_piece_round_trips_through_nbt_as_the_reference_writes_it() {
     );
     assert_eq!(element.get_string("processors"), Some("minecraft:empty"));
     assert_eq!(element.get_string("projection"), Some("rigid"));
-    let junction = &tag.get_list("junctions").unwrap()[0];
+    let junction = &tag.node_list("junctions").unwrap()[0];
     let junction = junction.extract_compound().unwrap();
     assert_eq!(junction.get_int("source_ground_y"), Some(65));
     assert_eq!(junction.get_string("dest_proj"), Some("terrain_matching"));
@@ -538,7 +538,7 @@ fn pieces_round_trip_through_nbt_as_the_reference_writes_them() {
                 Field::Int(value) => tag.get_int(key) == Some(value),
                 Field::Byte(value) => tag.get_byte(key) == Some(value),
                 Field::Str(value) => tag.get_string(key) == Some(value),
-                Field::Ints(value) => tag.get_int_array(key) == Some(value),
+                Field::Ints(value) => tag.node(key) == Some(&NbtTag::from(value.to_vec())),
             };
             assert!(written, "{key} of {piece:?}");
         }
@@ -636,11 +636,7 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
     tag.child_tags
         .retain(|(name, _)| name != "mcrs:rooms" && name != "mcrs:children");
     let mut bytes = Vec::new();
-    write_file(
-        &mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(tag),
-        &mut bytes,
-    )
-    .unwrap();
+    write_file(&mcrs_minecraft_nbt::NbtTag::Compound(tag), &mut bytes).unwrap();
     let loaded = from_file_seed(PieceSeed(context), &bytes, &mut Budget::unlimited()).unwrap();
     let Piece::OceanMonument(loaded) = loaded else {
         panic!("not a monument");
@@ -665,11 +661,8 @@ fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
         gen_depth: 0,
     });
     let tag = to_nbt_compound(&mesa.nbt(&room)).unwrap();
-    let entrances = tag.get_list("Entrances").unwrap();
-    assert_eq!(
-        entrances[0].extract_int_array().map(<[i32]>::to_vec),
-        Some(vec![20, 26, -40, 22, 28, -39])
-    );
+    let entrances = tag.node_list("Entrances").unwrap();
+    assert_eq!(entrances[0], NbtTag::from(vec![20, 26, -40, 22, 28, -39]));
     let mut moved = room.clone();
     moved.move_by(IVec3::new(0, 5, 0));
     let Piece::Mineshaft(MineshaftPiece {
@@ -721,12 +714,12 @@ fn a_piece_the_frozen_set_cannot_resolve_is_refused() {
 
 fn saved_piece(id: &str, keys: Vec<(&str, NbtTag)>) -> NbtCompound {
     let mut piece = NbtCompound::new();
-    piece.put_string("id", format!("minecraft:{id}"));
-    piece.put("BB", NbtTag::IntArray(vec![1, 2, 3, 4, 5, 6]));
-    piece.put_int("O", 1);
-    piece.put_int("GD", 3);
+    piece.insert("id", format!("minecraft:{id}"));
+    piece.insert("BB", NbtTag::from(vec![1, 2, 3, 4, 5, 6]));
+    piece.insert("O", 1);
+    piece.insert("GD", 3);
     for (key, value) in keys {
-        piece.put(key, value);
+        piece.insert(key, value);
     }
     piece
 }
@@ -740,18 +733,18 @@ fn ints(keys: &[&'static str]) -> Vec<(&'static str, NbtTag)> {
 }
 
 fn door(mut keys: Vec<(&'static str, NbtTag)>) -> Vec<(&'static str, NbtTag)> {
-    keys.insert(0, ("EntryDoor", NbtTag::String("WOOD_DOOR".to_owned())));
+    keys.insert(0, ("EntryDoor", NbtTag::from("WOOD_DOOR".to_owned())));
     keys
 }
 
 fn template(mut keys: Vec<(&'static str, NbtTag)>) -> Vec<(&'static str, NbtTag)> {
     keys.extend(ints(&["TPX", "TPY", "TPZ"]));
-    keys.push(("Template", NbtTag::String("minecraft:igloo/top".to_owned())));
+    keys.push(("Template", NbtTag::from("minecraft:igloo/top".to_owned())));
     keys
 }
 
 fn rot(mut keys: Vec<(&'static str, NbtTag)>) -> Vec<(&'static str, NbtTag)> {
-    keys.push(("Rot", NbtTag::String("CLOCKWISE_90".to_owned())));
+    keys.push(("Rot", NbtTag::from("CLOCKWISE_90".to_owned())));
     keys
 }
 
@@ -779,7 +772,7 @@ fn every_piece_type() -> Vec<NbtCompound> {
         vec![
             (
                 "Entrances",
-                NbtTag::List(vec![NbtTag::IntArray(vec![1, 2, 3, 4, 5, 6])]),
+                NbtTag::from(vec![NbtTag::from(vec![1, 2, 3, 4, 5, 6])]),
             ),
             ("MST", NbtTag::Int(1)),
         ],
@@ -851,25 +844,25 @@ fn every_piece_type() -> Vec<NbtCompound> {
     );
     add("tesh", size(flags(&["Witch", "Cat"])));
     let mut room = NbtCompound::new();
-    room.put_int("index", 4);
-    room.put("openings", NbtTag::ByteArray(vec![1, 0, 1, 0, 1, 0].into()));
-    room.put("connections", NbtTag::IntArray(vec![-1, 2, -1, 3, -1, 5]));
+    room.insert("index", 4);
+    room.insert("openings", NbtTag::ByteArray(vec![1, 0, 1, 0, 1, 0].into()));
+    room.insert("connections", NbtTag::from(vec![-1, 2, -1, 3, -1, 5]));
     let child = |kind: &str, extra: &[(&str, i32)]| {
         let mut child = NbtCompound::new();
-        child.put_string("kind", kind.to_owned());
-        child.put("bounds", NbtTag::IntArray(vec![1, 2, 3, 4, 5, 6]));
+        child.insert("kind", kind.to_owned());
+        child.insert("bounds", NbtTag::from(vec![1, 2, 3, 4, 5, 6]));
         for (key, value) in extra {
-            child.put_int(key, *value);
+            child.insert(*key, *value);
         }
         NbtTag::Compound(child)
     };
     add(
         "omb",
         vec![
-            ("mcrs:rooms", NbtTag::List(vec![NbtTag::Compound(room)])),
+            ("mcrs:rooms", NbtTag::from(vec![NbtTag::Compound(room)])),
             (
                 "mcrs:children",
-                NbtTag::List(vec![
+                NbtTag::from(vec![
                     child("simple", &[("room", 4), ("design", 2)]),
                     child("wing", &[("design", 1)]),
                     child("penthouse", &[]),
@@ -885,12 +878,12 @@ fn every_piece_type() -> Vec<NbtCompound> {
     add("shipwreck", rot(shipwreck));
     let mut ruin = template(Vec::new());
     ruin.push(("Integrity", NbtTag::Float(0.5)));
-    ruin.push(("BiomeType", NbtTag::String("COLD".to_owned())));
+    ruin.push(("BiomeType", NbtTag::from("COLD".to_owned())));
     ruin.extend(flags(&["IsLarge"]));
     add("orp", rot(ruin));
     add("ecp", rot(template(flags(&["OW"]))));
     let mut mansion = template(Vec::new());
-    mansion.push(("Mi", NbtTag::String("LEFT_RIGHT".to_owned())));
+    mansion.push(("Mi", NbtTag::from("LEFT_RIGHT".to_owned())));
     add("wmp", rot(mansion));
     let mut properties = NbtCompound::new();
     for key in [
@@ -900,32 +893,32 @@ fn every_piece_type() -> Vec<NbtCompound> {
         "vines",
         "replace_with_blackstone",
     ] {
-        properties.put_byte(key, 1);
+        properties.insert(key, 1_i8);
     }
-    properties.put_float("mossiness", 0.25);
+    properties.insert("mossiness", 0.25_f32);
     let mut portal = template(Vec::new());
-    portal.push(("Rotation", NbtTag::String("CLOCKWISE_180".to_owned())));
-    portal.push(("Mirror", NbtTag::String("FRONT_BACK".to_owned())));
+    portal.push(("Rotation", NbtTag::from("CLOCKWISE_180".to_owned())));
+    portal.push(("Mirror", NbtTag::from("FRONT_BACK".to_owned())));
     portal.push((
         "VerticalPlacement",
-        NbtTag::String("partly_buried".to_owned()),
+        NbtTag::from("partly_buried".to_owned()),
     ));
     portal.push(("Properties", NbtTag::Compound(properties)));
     add("rupo", portal);
     let mut junction = NbtCompound::new();
     for key in ["source_x", "source_ground_y", "source_z", "delta_y"] {
-        junction.put_int(key, 3);
+        junction.insert(key, 3);
     }
-    junction.put_string("dest_proj", "rigid".to_owned());
+    junction.insert("dest_proj", "rigid".to_owned());
     let mut element = NbtCompound::new();
-    element.put_string("element_type", "minecraft:empty_pool_element".to_owned());
+    element.insert("element_type", "minecraft:empty_pool_element".to_owned());
     let mut jigsaw = ints(&["PosX", "PosY", "PosZ", "ground_level_delta"]);
     jigsaw.push(("pool_element", NbtTag::Compound(element)));
-    jigsaw.push(("rotation", NbtTag::String("NONE".to_owned())));
-    jigsaw.push(("junctions", NbtTag::List(vec![NbtTag::Compound(junction)])));
+    jigsaw.push(("rotation", NbtTag::from("NONE".to_owned())));
+    jigsaw.push(("junctions", NbtTag::from(vec![NbtTag::Compound(junction)])));
     jigsaw.push((
         "liquid_settings",
-        NbtTag::String("apply_waterlogging".to_owned()),
+        NbtTag::from("apply_waterlogging".to_owned()),
     ));
     add("jigsaw", jigsaw);
     pieces

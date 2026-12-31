@@ -1,6 +1,7 @@
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_text::{ItemHover, Style, Text as Component, field_name};
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +39,7 @@ impl From<NbtTag> for SignText {
 
 impl SignText {
     pub(crate) fn read(side: &NbtCompound) -> Self {
-        first_readable(side.get("messages")).map_or_else(Self::default, |messages| {
+        first_readable(side.node("messages")).map_or_else(Self::default, |messages| {
             Self::with_messages(side, messages)
         })
     }
@@ -46,16 +47,16 @@ impl SignText {
     fn with_messages(side: &NbtCompound, messages: Box<[Text; 4]>) -> Self {
         Self {
             filtered_messages: side
-                .get("filtered_messages")
+                .node("filtered_messages")
                 .and_then(all_valid)
                 .filter(|filtered| *filtered != messages),
             color: side
-                .get("color")
+                .node("color")
                 .and_then(NbtTag::extract_string)
                 .and_then(DyeColor::named)
                 .unwrap_or(DyeColor::Black),
             has_glowing_text: side
-                .get("has_glowing_text")
+                .node("has_glowing_text")
                 .and_then(number)
                 .is_some_and(|value| value.fraction() != 0.0),
             messages,
@@ -66,17 +67,14 @@ impl SignText {
         let NbtTag::Compound(ref held) = tag else {
             return None;
         };
-        let messages = first_readable(held.get("messages"))?;
+        let messages = first_readable(held.node("messages"))?;
         let read = Self::with_messages(held, messages);
         let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&read).ok()?;
         let NbtTag::Compound(mut side) = tag else {
             return None;
         };
-        side.child_tags
-            .retain(|(key, _)| key != "filtered_messages");
-        for (key, value) in loaded.child_tags {
-            side.put(&key, value);
-        }
+        side.remove("filtered_messages");
+        side.extend(loaded);
         Some(NbtTag::Compound(side))
     }
 }
@@ -117,31 +115,31 @@ pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
     if is_component(&tag) {
         return Some(tag);
     }
-    let NbtTag::Compound(mut map) = tag else {
+    let NbtTag::Compound(map) = tag else {
         return None;
     };
-    map.child_tags = std::mem::take(&mut map.child_tags)
+    let map: NbtCompound = map
         .into_iter()
         .filter_map(|(key, value)| readable_field(key, value))
         .collect();
     Some(NbtTag::Compound(map)).filter(is_component)
 }
 
-fn readable_field(key: String, value: NbtTag) -> Option<(String, NbtTag)> {
+fn readable_field(key: TagString, value: NbtTag) -> Option<(TagString, NbtTag)> {
     if key == field_name::EXTRA {
         let NbtTag::List(children) = value else {
             return None;
         };
         let children: Vec<_> = children.into_iter().filter_map(readable).collect();
-        return (!children.is_empty()).then_some((key, NbtTag::List(children)));
+        return (!children.is_empty()).then_some((key, NbtTag::from(children)));
     }
     let mut alone = NbtCompound::new();
-    alone.put(&key, value.clone());
+    alone.insert(&key, value.clone());
     let mut shown =
         mcrs_minecraft_nbt_serde::from_tag::<Style<ItemHover>>(NbtTag::Compound(alone.clone()))
             .is_ok();
     if key == field_name::CLICK_EVENT || key == field_name::HOVER_EVENT {
-        alone.put("text", "");
+        alone.insert("text", "");
         shown &= component(&NbtTag::Compound(alone)).is_some();
     }
     shown.then_some((key, value))
@@ -225,11 +223,11 @@ mod tests {
 
     fn red_front() -> NbtCompound {
         let mut front = NbtCompound::new();
-        front.put_list("messages", vec![NbtTag::String("a".to_owned()); 4]);
-        front.put_string("color", "red".to_owned());
-        front.put_byte("has_glowing_text", 1);
+        front.insert("messages", vec![NbtTag::from("a".to_owned()); 4]);
+        front.insert("color", "red".to_owned());
+        front.insert("has_glowing_text", 1_i8);
         let mut compound = NbtCompound::new();
-        compound.put("front_text", NbtTag::Compound(front));
+        compound.insert("front_text", NbtTag::Compound(front));
         compound
     }
 

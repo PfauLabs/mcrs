@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as sent_up;
@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::Phase;
 use crate::run::{NEWER, OLDER, Run, encoded, holder, id, item, var};
 
 fn text(value: &str) -> Vec<u8> {
-    encoded(NbtTag::String(value.to_string()))
+    encoded(NbtTag::from(value.to_string()))
 }
 
 #[test]

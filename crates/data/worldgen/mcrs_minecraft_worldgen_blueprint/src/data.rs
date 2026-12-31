@@ -1,6 +1,6 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tag {
@@ -27,21 +27,20 @@ impl Tag {
             Tag::Long(value) => NbtTag::Long(value),
             Tag::Float(value) => NbtTag::Float(value),
             Tag::Double(value) => NbtTag::Double(value),
-            Tag::String(value) => NbtTag::String(value.to_owned()),
+            Tag::String(value) => NbtTag::from(value.to_owned()),
             Tag::List(items) => NbtTag::List(items.iter().map(Tag::to_nbt).collect()),
             Tag::Compound(fields) => NbtTag::Compound(compound(fields)),
-            Tag::IntArray(ints) => NbtTag::IntArray(ints.to_vec()),
+            Tag::IntArray(ints) => NbtTag::from(ints.to_vec()),
         }
     }
 }
 
 pub fn compound(fields: &[(&str, Tag)]) -> NbtCompound {
-    NbtCompound {
-        child_tags: fields
+    NbtCompound::from_iter(
+        fields
             .iter()
-            .map(|(name, tag)| ((*name).to_owned(), tag.to_nbt()))
-            .collect(),
-    }
+            .map(|(name, tag)| ((*name).to_owned(), tag.to_nbt())),
+    )
 }
 
 fn bucket(name: &str, buckets: u32) -> u32 {
@@ -78,12 +77,11 @@ pub(super) enum BlockData {
 }
 
 fn texts(fields: &[(&str, &str)]) -> NbtCompound {
-    NbtCompound {
-        child_tags: fields
+    NbtCompound::from_iter(
+        fields
             .iter()
-            .map(|(name, value)| ((*name).to_owned(), NbtTag::String((*value).to_owned())))
-            .collect(),
-    }
+            .map(|(name, value)| ((*name).to_owned(), NbtTag::from((*value).to_owned()))),
+    )
 }
 
 pub(super) fn chest(loot_table: &str) -> BlockData {

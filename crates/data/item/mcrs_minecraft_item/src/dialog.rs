@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, check_dialog};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
     FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames,
@@ -37,7 +37,7 @@ impl TextMap<ItemHover, ItemHover> for Canonical {
         let mut item = item.clone();
         for (key, value) in &mut item.components.child_tags {
             if let Some((full, written)) = canonical_component(key, value) {
-                *key = full;
+                *key = full.into();
                 *value = written;
             }
         }

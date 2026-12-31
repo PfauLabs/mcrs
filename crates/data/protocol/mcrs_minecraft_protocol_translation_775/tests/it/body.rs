@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use crate::driver::down;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;

@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::{BIT_SET_WORD_BYTES, LIGHT_BIT_SETS, POSITION_BYTES};
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;

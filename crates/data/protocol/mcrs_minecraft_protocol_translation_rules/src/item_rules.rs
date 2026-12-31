@@ -1,11 +1,11 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameIds, NameTable, Roots, Shape, ShapeTable};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::chunk::{bare_key, child_mut, retain_counted};
+use crate::chunk::{bare_key, retain_counted, retain_entries};
 
 const NAMESPACE: &str = "minecraft:";
 const NAMESPACE_LEN: usize = NAMESPACE.len();
@@ -97,7 +97,7 @@ pub(crate) fn components_down(
     components: &mut NbtCompound,
 ) -> u64 {
     let mut dropped = 0u64;
-    components.child_tags.retain(|(key, _)| {
+    components.retain(|key, _| {
         let removed = key.strip_prefix(REMOVED).unwrap_or(key);
         let kept = !source_only_component(layouts, removed);
         if !kept && default_counted(layouts, item, key) {
@@ -124,10 +124,10 @@ pub fn drop_source_only_attributes(layouts: Option<LayoutPair>, body: &mut NbtTa
     let NbtTag::Compound(root) = body else {
         return 0;
     };
-    let Some(NbtTag::Compound(attributes)) = child_mut(root, ATTRIBUTES) else {
+    let Some(NbtTag::Compound(attributes)) = root.get_mut(ATTRIBUTES) else {
         return 0;
     };
-    retain_counted(&mut attributes.child_tags, |(name, _)| {
+    retain_entries(attributes, |name, _| {
         !source_only_in(layouts, KeyTable::EnvironmentAttribute, name)
     })
 }
@@ -143,10 +143,10 @@ pub fn drop_source_only_tracks(
     if registry != TIMELINE {
         return 0;
     }
-    let Some(NbtTag::Compound(tracks)) = child_mut(root, TRACKS) else {
+    let Some(NbtTag::Compound(tracks)) = root.get_mut(TRACKS) else {
         return 0;
     };
-    retain_counted(&mut tracks.child_tags, |(name, _)| {
+    retain_entries(tracks, |name, _| {
         !source_only_in(layouts, KeyTable::EnvironmentAttribute, name)
     })
 }
@@ -159,21 +159,23 @@ pub fn drop_effects(
     let NbtTag::Compound(root) = body else {
         return 0;
     };
-    let Some(NbtTag::Compound(effects)) = child_mut(root, EFFECTS) else {
+    let Some(NbtTag::Compound(effects)) = root.get_mut(EFFECTS) else {
         return 0;
     };
     let mut removed = 0u64;
-    effects.child_tags.retain_mut(|(name, value)| {
+    effects.retain(|name, value| {
         if component(name) {
             removed = removed.saturating_add(1);
             return false;
         }
         if let NbtTag::List(parts) = value {
-            let lost = retain_counted(parts, |part| !names_any(part, &source_only));
+            let lost = retain_counted(parts.items_mut(), |part| {
+                !names_any(part.view(), &source_only)
+            });
             removed = removed.saturating_add(lost);
             return true;
         }
-        if names_any(value, &source_only) {
+        if names_any(value.view(), &source_only) {
             removed = removed.saturating_add(1);
             return false;
         }
@@ -182,28 +184,28 @@ pub fn drop_effects(
     removed
 }
 
-fn names_any(tag: &NbtTag, named: &impl Fn(&str, &str) -> bool) -> bool {
+fn names_any(tag: TagRef<'_>, named: &impl Fn(&str, &str) -> bool) -> bool {
     match tag {
-        NbtTag::Compound(compound) => compound.child_tags.iter().any(|(field, child)| {
-            holds(child, &|key| named(field, key)) || names_any(child, named)
+        TagRef::Compound(compound) => compound.iter().any(|(field, child)| {
+            holds(child, &|key| named(&field.as_str(), key)) || names_any(child, named)
         }),
-        NbtTag::List(list) => list.iter().any(|child| names_any(child, named)),
+        TagRef::List(list) => list.iter().any(|child| names_any(child, named)),
         _ => false,
     }
 }
 
-fn holds(value: &NbtTag, named: &impl Fn(&str) -> bool) -> bool {
+fn holds(value: TagRef<'_>, named: &impl Fn(&str) -> bool) -> bool {
     match value {
-        NbtTag::String(key) => named(key),
-        NbtTag::List(keys) => keys
+        TagRef::String(key) => named(&key.as_str()),
+        TagRef::List(keys) => keys
             .iter()
-            .any(|key| matches!(key, NbtTag::String(key) if named(key))),
+            .any(|key| matches!(key, TagRef::String(key) if named(&key.as_str()))),
         _ => false,
     }
 }
 
 #[must_use]
-pub fn names_source_only_attribute(layouts: Option<LayoutPair>, tag: &NbtTag) -> bool {
+pub fn names_source_only_attribute(layouts: Option<LayoutPair>, tag: TagRef<'_>) -> bool {
     names_any(tag, &|field, key| {
         field == ATTRIBUTE && source_only_in(layouts, KeyTable::Attribute, key)
     })

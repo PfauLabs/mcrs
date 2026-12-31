@@ -2,8 +2,8 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registries::Named;
 use serde_json::Value;
 
@@ -40,12 +40,12 @@ fn tag(value: &Value) -> NbtTag {
         Value::Bool(value) => NbtTag::Byte(i8::from(*value)),
         Value::Number(number) if number.is_f64() => NbtTag::Float(number.as_f64().unwrap() as f32),
         Value::Number(number) => NbtTag::Long(number.as_i64().unwrap()),
-        Value::String(text) => NbtTag::String(text.clone()),
+        Value::String(text) => NbtTag::from(text.clone()),
         Value::Array(items) => NbtTag::List(items.iter().map(tag).collect()),
         Value::Object(fields) => {
             let mut compound = NbtCompound::new();
             for (name, field) in fields {
-                compound.put(name, tag(field));
+                compound.insert(name, tag(field));
             }
             NbtTag::Compound(compound)
         }
@@ -57,13 +57,13 @@ fn particle_tag(value: &Value) -> NbtTag {
     let mut list = Vec::new();
     for item in rows(value) {
         let mut particle = NbtCompound::new();
-        particle.put("type", tag(&item["particle"]));
+        particle.insert("type", tag(&item["particle"]));
         let mut entry = NbtCompound::new();
-        entry.put("particle", NbtTag::Compound(particle));
-        entry.put("probability", tag(&item["probability"]));
+        entry.insert("particle", NbtTag::Compound(particle));
+        entry.insert("probability", tag(&item["probability"]));
         list.push(NbtTag::Compound(entry));
     }
-    NbtTag::List(list)
+    NbtTag::from(list)
 }
 
 fn kind(name: &str) -> AttributeType {

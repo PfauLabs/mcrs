@@ -1,6 +1,6 @@
 use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::SyntaxError;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_snbt::{SnbtError, check_compound, read_compound};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

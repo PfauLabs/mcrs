@@ -20,7 +20,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_registries::{CurrentRegistries, Named};

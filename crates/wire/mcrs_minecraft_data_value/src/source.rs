@@ -1,6 +1,7 @@
 use std::{slice, vec};
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagString;
 
 use crate::json::Json;
 use crate::node::{Format, Node};
@@ -49,16 +50,16 @@ pub(crate) type Entry<'a> = (&'a str, Source<'a>);
 
 pub(crate) enum EntryIter<'a> {
     Json(slice::Iter<'a, (String, Json)>, Option<&'a Hidden<'a>>),
-    Nbt(slice::Iter<'a, (String, NbtTag)>, Option<&'a Hidden<'a>>),
+    Nbt(slice::Iter<'a, (TagString, NbtTag)>, Option<&'a Hidden<'a>>),
     Rest(slice::Iter<'a, Entry<'a>>, Option<&'a Hidden<'a>>),
     Taken(vec::IntoIter<Entry<'a>>),
 }
 
-fn visible<'a, V>(
-    entries: &mut slice::Iter<'a, (String, V)>,
+fn visible<'a, K: AsRef<str>, V>(
+    entries: &mut slice::Iter<'a, (K, V)>,
     hidden: Option<&Hidden<'_>>,
-) -> Option<&'a (String, V)> {
-    entries.find(|(key, _)| !hidden.is_some_and(|hidden| hidden.hides(key)))
+) -> Option<&'a (K, V)> {
+    entries.find(|(key, _)| !hidden.is_some_and(|hidden| hidden.hides(key.as_ref())))
 }
 
 impl<'a> Iterator for EntryIter<'a> {
@@ -94,8 +95,8 @@ pub(crate) enum Items<'a> {
     Json(slice::Iter<'a, Json>),
     Nbt(slice::Iter<'a, NbtTag>),
     Bytes(slice::Iter<'a, u8>),
-    Ints(slice::Iter<'a, i32>),
-    Longs(slice::Iter<'a, i64>),
+    Ints(slice::Iter<'a, [u8; 4]>),
+    Longs(slice::Iter<'a, [u8; 8]>),
 }
 
 impl<'a> Iterator for Items<'a> {
@@ -106,8 +107,12 @@ impl<'a> Iterator for Items<'a> {
             Self::Json(items) => Source::Json(items.next()?),
             Self::Nbt(items) => Source::Nbt(items.next()?),
             Self::Bytes(bytes) => Source::ArrayElement(Element::Byte(bytes.next()?.cast_signed())),
-            Self::Ints(values) => Source::ArrayElement(Element::Int(*values.next()?)),
-            Self::Longs(values) => Source::ArrayElement(Element::Long(*values.next()?)),
+            Self::Ints(values) => {
+                Source::ArrayElement(Element::Int(i32::from_be_bytes(*values.next()?)))
+            }
+            Self::Longs(values) => {
+                Source::ArrayElement(Element::Long(i64::from_be_bytes(*values.next()?)))
+            }
         };
         Some(element)
     }

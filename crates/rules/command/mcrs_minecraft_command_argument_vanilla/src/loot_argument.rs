@@ -6,7 +6,7 @@ use mcrs_minecraft_command::{
     SpannedIdentifier, identifier_matches, read_identifier,
 };
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::{SnbtError, read_tag};
 

@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 
 use crate::PlayerItems;
 

@@ -1,9 +1,9 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, Position, child_mut, same_key};
+use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, Position, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::body::{self, NBT_RULES};
@@ -38,17 +38,17 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
     });
     let components = take(block, COMPONENTS).map(|components| {
         let mut item = NbtCompound::new();
-        item.put_string(ID, PATCHED_ITEM.into());
-        item.put(COMPONENTS, components);
+        item.insert(ID, NbtTag::String(PATCHED_ITEM.into()));
+        item.insert(COMPONENTS, components);
         lost = lost.saturating_add(body::stack(&mut item));
         take(&mut item, COMPONENTS)
     });
     lost = lost.saturating_add(body::compound(block, Position::Entity));
     if let Some(lock) = lock {
-        block.put(LOCK, lock);
+        block.insert(LOCK, lock);
     }
     if let Some(Some(components)) = components {
-        block.put(COMPONENTS, components);
+        block.insert(COMPONENTS, components);
     }
     lost
 }
@@ -56,16 +56,16 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
 fn texts(block: &mut NbtCompound) -> u64 {
     let mut lost = 0u64;
     for name in NAMES {
-        if let Some(name) = child_mut(block, name) {
+        if let Some(name) = block.get_mut(name) {
             lost = lost.saturating_add(body::json(name));
         }
     }
     for side in SIDES {
-        let Some(NbtTag::Compound(side)) = child_mut(block, side) else {
+        let Some(NbtTag::Compound(side)) = block.get_mut(side) else {
             continue;
         };
         for messages in MESSAGES {
-            if let Some(NbtTag::List(lines)) = child_mut(side, messages) {
+            if let Some(NbtTag::List(lines)) = side.get_mut(messages) {
                 for line in lines {
                     lost = lost.saturating_add(body::json(line));
                 }
@@ -86,7 +86,7 @@ fn spawns(block: &mut NbtCompound) -> u64 {
                     let NbtTag::Compound(entry) = entry else {
                         return lost;
                     };
-                    match child_mut(entry, "data") {
+                    match entry.get_mut("data") {
                         Some(NbtTag::Compound(data)) => lost.saturating_add(spawn(data)),
                         _ => lost,
                     }
@@ -99,7 +99,7 @@ fn spawns(block: &mut NbtCompound) -> u64 {
 }
 
 fn spawn(data: &mut NbtCompound) -> u64 {
-    match child_mut(data, "entity") {
+    match data.get_mut("entity") {
         Some(NbtTag::Compound(entity)) => spawned(entity),
         _ => 0,
     }
@@ -112,18 +112,18 @@ fn spawned(entity: &mut NbtCompound) -> u64 {
             .iter()
             .find(|row| row.registry == ENTITY_TYPE)
     {
-        entity.put_string("id", row.substitute.to_string());
+        entity.insert("id", row.substitute.to_string());
     }
     let mut lost = 0u64;
-    if let Some(name) = child_mut(entity, "CustomName") {
+    if let Some(name) = entity.get_mut("CustomName") {
         lost = body::json(name);
     }
     if id.as_deref().is_some_and(|id| same_key(TEXT_DISPLAY, id))
-        && let Some(shown) = child_mut(entity, "text")
+        && let Some(shown) = entity.get_mut("text")
     {
         lost = lost.saturating_add(body::json(shown));
     }
-    if let Some(NbtTag::List(passengers)) = child_mut(entity, "Passengers") {
+    if let Some(NbtTag::List(passengers)) = entity.get_mut("Passengers") {
         for passenger in passengers {
             if let NbtTag::Compound(passenger) = passenger {
                 lost = lost.saturating_add(spawned(passenger));
@@ -138,29 +138,30 @@ fn equip(entity: &mut NbtCompound, id: Option<&str>) -> u64 {
         return 0;
     };
     for (list, slots) in [("HandItems", &HANDS[..]), ("ArmorItems", &ARMOR[..])] {
-        if slots.iter().any(|slot| equipment.get(slot).is_some()) {
+        if slots.iter().any(|slot| equipment.node(slot).is_some()) {
             let stacks: Vec<NbtTag> = slots
                 .iter()
                 .map(|slot| {
                     equipment
-                        .get(slot)
+                        .node(slot)
                         .cloned()
                         .unwrap_or_else(|| NbtTag::Compound(NbtCompound::new()))
                 })
                 .collect();
-            entity.put_list(list, stacks);
+            entity.insert(list, stacks);
         }
     }
-    if let Some(body) = equipment.get("body") {
-        entity.put("body_armor_item", body.clone());
+    if let Some(body) = equipment.node("body") {
+        entity.insert("body_armor_item", body.clone());
     }
-    let Some(stack) = equipment.get("saddle") else {
+    let Some(stack) = equipment.node("saddle") else {
         return 0;
     };
-    match id.and_then(|id| saddle_of(|mob| same_key(mob.as_static_str(), id))) {
-        Some(Saddle::Boolean { .. }) => entity.put_byte("Saddle", 1),
-        Some(Saddle::HorseFlag) => entity.put("SaddleItem", stack.clone()),
+    let (key, saddle) = match id.and_then(|id| saddle_of(|mob| same_key(mob.as_static_str(), id))) {
+        Some(Saddle::Boolean { .. }) => ("Saddle", 1_i8.into()),
+        Some(Saddle::HorseFlag) => ("SaddleItem", stack.clone()),
         None => return 1,
-    }
+    };
+    entity.insert(key, saddle);
     0
 }

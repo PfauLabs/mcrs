@@ -117,7 +117,7 @@ fn depth_stops_at_512() {
         read::<IgnoredAny>(&nest(513)),
         Err(refused(ReadError::TooDeep))
     );
-    let tree: Result<mcrs_minecraft_nbt::nbt_tag::NbtTag, _> = read(&nest(513));
+    let tree: Result<mcrs_minecraft_nbt::NbtTag, _> = read(&nest(513));
     assert_eq!(tree, Err(refused(ReadError::TooDeep)));
 }
 

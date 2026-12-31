@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_nbt::nbt_tag::fold_duplicate_keys;
+use mcrs_minecraft_nbt::unite_repeated_keys;
 use mcrs_minecraft_nbt::{
-    Budget, EncodedTag, Index, Kind, MalformedString, NetworkTag, ReadError, StringPlace, TagRef,
+    Budget, Content, EncodedTag, Index, Kind, MalformedString, NetworkTag, ReadError, StringPlace,
     TagView,
 };
 use mcrs_test_alloc::allocations;
@@ -31,24 +31,24 @@ fn read(mut input: &[u8]) -> Result<(Option<NetworkTag<'_>>, usize), ReadError> 
 
 fn view_tree(view: TagView<'_, '_>) -> Result<Tag, MalformedString> {
     Ok(match view.content() {
-        TagRef::Byte(value) => Tag::Byte(value),
-        TagRef::Short(value) => Tag::Short(value),
-        TagRef::Int(value) => Tag::Int(value),
-        TagRef::Long(value) => Tag::Long(value),
-        TagRef::Float(value) => Tag::Float(value.to_bits()),
-        TagRef::Double(value) => Tag::Double(value.to_bits()),
-        TagRef::String(value) => Tag::String(value.to_str()?.into_owned()),
-        TagRef::List(list) => {
+        Content::Byte(value) => Tag::Byte(value),
+        Content::Short(value) => Tag::Short(value),
+        Content::Int(value) => Tag::Int(value),
+        Content::Long(value) => Tag::Long(value),
+        Content::Float(value) => Tag::Float(value.to_bits()),
+        Content::Double(value) => Tag::Double(value.to_bits()),
+        Content::String(value) => Tag::String(value.to_str()?.into_owned()),
+        Content::List(list) => {
             let elements: Result<Vec<_>, _> = list.iter().map(view_tree).collect();
             Tag::List(elements?)
         }
-        TagRef::Compound(compound) => {
+        Content::Compound(compound) => {
             let mut entries = Vec::new();
             for entry in compound.entries() {
                 let key = entry.key().to_str()?.into_owned();
                 entries.push((key, view_tree(entry.value())?));
             }
-            let entries = fold_duplicate_keys(entries);
+            let entries = unite_repeated_keys(entries);
             for (key, value) in &entries {
                 assert_eq!(
                     view_tree(compound.get(key).expect("a key of the compound"))?,
@@ -59,9 +59,9 @@ fn view_tree(view: TagView<'_, '_>) -> Result<Tag, MalformedString> {
             assert!(compound.get("a key that no case has").is_none());
             Tag::Compound(entries)
         }
-        TagRef::ByteArray(value) => Tag::ByteArray(value.to_vec()),
-        TagRef::IntArray(value) => Tag::IntArray(value.iter().collect()),
-        TagRef::LongArray(value) => Tag::LongArray(value.iter().collect()),
+        Content::ByteArray(value) => Tag::ByteArray(value.to_vec()),
+        Content::IntArray(value) => Tag::IntArray(value.iter().collect()),
+        Content::LongArray(value) => Tag::LongArray(value.iter().collect()),
     })
 }
 
@@ -297,8 +297,8 @@ fn a_view_gives_a_positive_zero_and_a_canonical_copy_has_one() {
     let view = TagView::of(tag, &mut Budget::unlimited(), &mut index).unwrap();
     let compound = view.as_compound().unwrap();
     let bits = |key| match compound.get(key).unwrap().content() {
-        TagRef::Float(value) => u64::from(value.to_bits()),
-        TagRef::Double(value) => value.to_bits(),
+        Content::Float(value) => u64::from(value.to_bits()),
+        Content::Double(value) => value.to_bits(),
         other => panic!("{other:?}"),
     };
     assert_eq!([bits("f"), bits("d")], [0, 0]);
@@ -360,13 +360,13 @@ fn chunk() -> Vec<u8> {
 
 fn walk(view: TagView<'_, '_>) -> usize {
     match view.content() {
-        TagRef::Compound(compound) => compound
+        Content::Compound(compound) => compound
             .entries()
             .map(|entry| usize::from(entry.key().to_str().is_ok()) + walk(entry.value()))
             .sum(),
-        TagRef::List(list) => list.iter().map(walk).sum(),
-        TagRef::String(string) => usize::from(matches!(string.to_str(), Ok(Cow::Borrowed(_)))),
-        TagRef::LongArray(longs) => longs.iter().count(),
+        Content::List(list) => list.iter().map(walk).sum(),
+        Content::String(string) => usize::from(matches!(string.to_str(), Ok(Cow::Borrowed(_)))),
+        Content::LongArray(longs) => longs.iter().count(),
         _ => 1,
     }
 }

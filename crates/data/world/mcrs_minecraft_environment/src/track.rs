@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Deserializer, Serialize, Serializer};

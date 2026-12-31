@@ -3,7 +3,7 @@ use crate::fixture::{
     chunk_parser, compress, container, nbt_bytes, read_region_record, section,
 };
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_region_file::{MethodRecovery, RecordMethod, RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 

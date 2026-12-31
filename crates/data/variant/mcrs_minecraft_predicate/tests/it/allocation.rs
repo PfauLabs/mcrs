@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_predicate::{ActiveEffect, EntityPredicate, PredicateScratch};
 use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::{

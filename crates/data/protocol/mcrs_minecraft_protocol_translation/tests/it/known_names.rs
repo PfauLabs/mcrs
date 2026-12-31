@@ -14,7 +14,7 @@ use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
@@ -310,9 +310,9 @@ fn wrapped(way: Way, case: &Case) -> Option<Case> {
         Way::Carried(_) => return None,
         Way::Hovered => Stack::of("minecraft:custom_name", hover_text(&case.stack)),
         Way::InBlockEntity => {
-            let items = NbtTag::List(vec![case.stack.nbt(Some(0))]);
+            let items = NbtTag::from(vec![case.stack.nbt(Some(0))]);
             let chest = compound(vec![
-                ("id", NbtTag::String("minecraft:chest".to_owned())),
+                ("id", NbtTag::from("minecraft:chest".to_owned())),
                 ("Items", items),
             ]);
             Stack::of("minecraft:block_entity_data", chest)
@@ -408,7 +408,7 @@ fn canonical(tag: NbtTag) -> NbtTag {
                         }
                         other => other,
                     };
-                    (key, child)
+                    (String::from(key), child)
                 })
                 .collect();
             entries.sort_by(|left, right| left.0.cmp(&right.0));
@@ -617,7 +617,7 @@ fn spoiled(mut tag: NbtTag, refusal: Refusal) -> NbtTag {
     let NbtTag::Compound(map) = at else {
         panic!("{}: no compound", refusal.name);
     };
-    map.put(refusal.key, json_tag(refusal.bad));
+    map.insert(refusal.key, json_tag(refusal.bad));
     tag
 }
 

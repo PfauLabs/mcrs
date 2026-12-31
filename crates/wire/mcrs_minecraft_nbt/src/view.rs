@@ -73,38 +73,38 @@ impl<'i, 'a> TagView<'i, 'a> {
     }
 
     #[inline(always)]
-    pub fn content(self) -> TagRef<'i, 'a> {
+    pub fn content(self) -> Content<'i, 'a> {
         let payload = self.payload;
         match self.kind {
-            Kind::Byte => TagRef::Byte(i8::from_be_bytes(number(payload))),
-            Kind::Short => TagRef::Short(i16::from_be_bytes(number(payload))),
-            Kind::Int => TagRef::Int(i32::from_be_bytes(number(payload))),
-            Kind::Long => TagRef::Long(i64::from_be_bytes(number(payload))),
+            Kind::Byte => Content::Byte(i8::from_be_bytes(number(payload))),
+            Kind::Short => Content::Short(i16::from_be_bytes(number(payload))),
+            Kind::Int => Content::Int(i32::from_be_bytes(number(payload))),
+            Kind::Long => Content::Long(i64::from_be_bytes(number(payload))),
             Kind::Float => {
                 let value = f32::from_be_bytes(number(payload));
-                TagRef::Float(if value == 0.0 { 0.0 } else { value })
+                Content::Float(if value == 0.0 { 0.0 } else { value })
             }
             Kind::Double => {
                 let value = f64::from_be_bytes(number(payload));
-                TagRef::Double(if value == 0.0 { 0.0 } else { value })
+                Content::Double(if value == 0.0 { 0.0 } else { value })
             }
-            Kind::String => TagRef::String(StrRef::new(payload.get(2..).unwrap_or_default())),
-            Kind::List => TagRef::List(ListRef(self)),
-            Kind::Compound => TagRef::Compound(CompoundRef(self)),
-            Kind::ByteArray => TagRef::ByteArray(elements(payload)),
-            Kind::IntArray => TagRef::IntArray(BigEndian::new(elements(payload))),
-            Kind::LongArray => TagRef::LongArray(BigEndian::new(elements(payload))),
+            Kind::String => Content::String(StrRef::new(payload.get(2..).unwrap_or_default())),
+            Kind::List => Content::List(ListView(self)),
+            Kind::Compound => Content::Compound(CompoundView(self)),
+            Kind::ByteArray => Content::ByteArray(elements(payload)),
+            Kind::IntArray => Content::IntArray(BigEndian::new(elements(payload))),
+            Kind::LongArray => Content::LongArray(BigEndian::new(elements(payload))),
         }
     }
 
     #[inline]
-    pub fn as_compound(self) -> Option<CompoundRef<'i, 'a>> {
-        matches!(self.kind, Kind::Compound).then_some(CompoundRef(self))
+    pub fn as_compound(self) -> Option<CompoundView<'i, 'a>> {
+        matches!(self.kind, Kind::Compound).then_some(CompoundView(self))
     }
 
     #[inline]
-    pub fn as_list(self) -> Option<ListRef<'i, 'a>> {
-        matches!(self.kind, Kind::List).then_some(ListRef(self))
+    pub fn as_list(self) -> Option<ListView<'i, 'a>> {
+        matches!(self.kind, Kind::List).then_some(ListView(self))
     }
 
     #[inline]
@@ -124,7 +124,7 @@ fn elements(payload: &[u8]) -> &[u8] {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum TagRef<'i, 'a> {
+pub enum Content<'i, 'a> {
     Byte(i8),
     Short(i16),
     Int(i32),
@@ -132,8 +132,8 @@ pub enum TagRef<'i, 'a> {
     Float(f32),
     Double(f64),
     String(StrRef<'a>),
-    List(ListRef<'i, 'a>),
-    Compound(CompoundRef<'i, 'a>),
+    List(ListView<'i, 'a>),
+    Compound(CompoundView<'i, 'a>),
     ByteArray(&'a [u8]),
     IntArray(BigEndian<'a, 4>),
     LongArray(BigEndian<'a, 8>),
@@ -192,9 +192,9 @@ impl<'i, 'a> Entry<'i, 'a> {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct CompoundRef<'i, 'a>(TagView<'i, 'a>);
+pub struct CompoundView<'i, 'a>(TagView<'i, 'a>);
 
-impl<'i, 'a> CompoundRef<'i, 'a> {
+impl<'i, 'a> CompoundView<'i, 'a> {
     #[inline]
     pub fn is_empty(self) -> bool {
         self.0.payload.len() <= 1
@@ -234,9 +234,9 @@ impl<'i, 'a> Iterator for Entries<'i, 'a> {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct ListRef<'i, 'a>(TagView<'i, 'a>);
+pub struct ListView<'i, 'a>(TagView<'i, 'a>);
 
-impl<'i, 'a> ListRef<'i, 'a> {
+impl<'i, 'a> ListView<'i, 'a> {
     #[inline]
     pub fn len(self) -> usize {
         list_head(&mut { self.0.payload })
@@ -301,13 +301,13 @@ impl ExactSizeIterator for Elements<'_, '_> {}
 fn unwrapped<'i, 'a>(element: TagView<'i, 'a>) -> TagView<'i, 'a> {
     match element.kind {
         Kind::Compound if matches!(element.payload, [_, 0, 0, ..]) => {
-            wrapped_value(CompoundRef(element)).unwrap_or(element)
+            wrapped_value(CompoundView(element)).unwrap_or(element)
         }
         _ => element,
     }
 }
 
-fn wrapped_value<'i, 'a>(compound: CompoundRef<'i, 'a>) -> Option<TagView<'i, 'a>> {
+fn wrapped_value<'i, 'a>(compound: CompoundView<'i, 'a>) -> Option<TagView<'i, 'a>> {
     let mut value = None;
     for entry in compound.entries() {
         if !entry.key.as_bytes().is_empty() {

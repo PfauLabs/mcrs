@@ -10,7 +10,7 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_item_shape_codec::{read_wire, write_wire};
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{Decode, Encode};

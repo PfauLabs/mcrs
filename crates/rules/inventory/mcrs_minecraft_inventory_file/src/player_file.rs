@@ -1,5 +1,5 @@
 use mcrs_minecraft_inventory_player::{ArmourSlot, OFF_HAND};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -1,5 +1,5 @@
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;

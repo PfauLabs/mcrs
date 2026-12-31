@@ -5,7 +5,7 @@ use crate::fixture::{
 use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::NoiseBiomes;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_region_file::RegionErrorKind;
 
 #[test]
@@ -49,8 +49,8 @@ fn a_malformed_noise_biomes_container_is_a_load_error() {
     let fixture = Fixture::new("noise_biomes_malformed");
     let short = container(
         vec![
-            NbtTag::String("minecraft:plains".to_string()),
-            NbtTag::String("minecraft:desert".to_string()),
+            NbtTag::from("minecraft:plains".to_string()),
+            NbtTag::from("minecraft:desert".to_string()),
         ],
         Some(vec![0, 0]),
     );

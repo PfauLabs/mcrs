@@ -11,8 +11,8 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_shared::CaptureCause;
 use mcrs_minecraft_engine_shared::PersistedError;
 use mcrs_minecraft_engine_shared::PersistedRegistry;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
@@ -249,7 +249,7 @@ fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFail
         })?
         .into_compound();
     if let Some(item) = selected_item(&data) {
-        data.put_component("SelectedItem", item);
+        data.insert("SelectedItem", item);
     }
     Ok(data)
 }
@@ -257,7 +257,7 @@ fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFail
 fn selected_item(data: &NbtCompound) -> Option<NbtCompound> {
     let slot = data.get_int("SelectedItemSlot")?;
     let mut item = data
-        .get_list("Inventory")?
+        .node_list("Inventory")?
         .iter()
         .find_map(|entry| match entry {
             NbtTag::Compound(entry) if entry.get_byte("Slot").map(i32::from) == Some(slot) => {
@@ -273,7 +273,7 @@ fn snapshot_data(view: EntitySnapshot<'_>) -> NbtCompound {
     let position = view.position();
     let look = view.look();
     let mut data = NbtCompound::new();
-    data.put_list(
+    data.insert(
         "Pos",
         vec![
             NbtTag::Double(position.x),
@@ -281,12 +281,12 @@ fn snapshot_data(view: EntitySnapshot<'_>) -> NbtCompound {
             NbtTag::Double(position.z),
         ],
     );
-    data.put_list(
+    data.insert(
         "Rotation",
         vec![NbtTag::Float(look.yaw), NbtTag::Float(look.pitch)],
     );
     if let Some(health) = view.health {
-        data.put_float("Health", health.health);
+        data.insert("Health", health.health);
     }
     data
 }

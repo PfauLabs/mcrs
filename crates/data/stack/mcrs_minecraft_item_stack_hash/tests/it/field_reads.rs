@@ -1,5 +1,5 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 
 use crate::plain_golden::json_of;
@@ -15,7 +15,7 @@ use mcrs_minecraft_fixtures::unhex;
 fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
     let mut compound = NbtCompound::new();
     for (key, value) in entries {
-        compound.put(key, value);
+        compound.insert(key, value);
     }
     NbtTag::Compound(compound)
 }
@@ -36,7 +36,7 @@ fn a_saved_number_of_another_type_reads_as_the_number_of_the_field() {
         ])
     };
     let stew = |tag: NbtTag| {
-        NbtTag::List(vec![compound(vec![
+        NbtTag::from(vec![compound(vec![
             ("id", NbtTag::String("minecraft:speed".into())),
             ("duration", tag),
         ])])
@@ -45,7 +45,7 @@ fn a_saved_number_of_another_type_reads_as_the_number_of_the_field() {
     let tool = |speed: NbtTag| {
         compound(vec![(
             "rules",
-            NbtTag::List(vec![compound(vec![
+            NbtTag::from(vec![compound(vec![
                 ("blocks", NbtTag::String("minecraft:stone".into())),
                 ("speed", speed),
             ])]),
@@ -69,7 +69,7 @@ fn a_saved_number_of_another_type_reads_as_the_number_of_the_field() {
         ),
         (
             "suspicious_stew_effects",
-            stew(NbtTag::List(vec![NbtTag::Int(1), NbtTag::Int(2)])),
+            stew(NbtTag::from(vec![NbtTag::Int(1), NbtTag::Int(2)])),
             Some(r#"[{"id":"minecraft:speed"}]"#),
         ),
         (

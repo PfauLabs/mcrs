@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_voxel::BlockPos;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};

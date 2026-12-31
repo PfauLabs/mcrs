@@ -4,8 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -25,7 +25,7 @@ impl PlayerDat {
     }
 
     pub fn get(&self, key: &str) -> Option<&NbtTag> {
-        self.root.get(key)
+        self.root.node(key)
     }
 
     pub fn pos(&self) -> Option<[f64; 3]> {
@@ -60,21 +60,21 @@ impl PlayerDat {
 impl Default for PlayerDat {
     fn default() -> Self {
         let mut root = NbtCompound::new();
-        root.put(
+        root.insert(
             POS,
-            NbtTag::List(vec![
+            NbtTag::from(vec![
                 NbtTag::Double(0.0),
                 NbtTag::Double(0.0),
                 NbtTag::Double(0.0),
             ]),
         );
-        root.put(
+        root.insert(
             ROTATION,
-            NbtTag::List(vec![NbtTag::Float(0.0), NbtTag::Float(0.0)]),
+            NbtTag::from(vec![NbtTag::Float(0.0), NbtTag::Float(0.0)]),
         );
-        root.put(
+        root.insert(
             DIMENSION,
-            NbtTag::String(
+            NbtTag::from(
                 mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD
                     .to_buf()
                     .to_string(),
@@ -122,7 +122,7 @@ impl<'de> Deserialize<'de> for PlayerDat {
                         data_version = Some(map.next_value()?);
                     } else {
                         let tag: NbtTag = map.next_value()?;
-                        root.put(&key, tag);
+                        root.insert(&key, tag);
                     }
                 }
                 let data_version =

@@ -116,7 +116,7 @@ impl<'de, T: StrictInts<'de> + Copy + Default, const N: usize> StrictInts<'de> f
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::NbtTag;
     use mcrs_minecraft_nbt_serde::from_tag;
 
     use super::*;

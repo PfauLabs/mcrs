@@ -24,8 +24,8 @@ use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_test_alloc::CountingAllocator;
 use mcrs_test_alloc::allocations;
 
@@ -71,10 +71,10 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
         let nbt =
             NbtTag::decode(&mut &*unhex(&golden.nbt)).map_err(|error| failed("nbt", error))?;
         let mut patch = NbtCompound::new();
-        patch.put(&format!("minecraft:{}", golden.kind), nbt.clone());
+        patch.insert(format!("minecraft:{}", golden.kind), nbt.clone());
         let mut saved = NbtCompound::new();
-        saved.put("id", NbtTag::String("minecraft:stone".into()));
-        saved.put("components", NbtTag::Compound(patch));
+        saved.insert("id", NbtTag::String("minecraft:stone".into()));
+        saved.insert("components", NbtTag::Compound(patch));
         let stack = read_saved(&saved, &Names).map_err(|error| failed("saved read", error))?;
         let component = ComponentType(u16::from(type_id));
         let shaped = shaped(&stack, component)?;

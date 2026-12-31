@@ -1,5 +1,5 @@
 use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_codec::strict;
@@ -12,8 +12,9 @@ use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_nbt_serde::NumberDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -65,11 +66,11 @@ fn read_item<L: NameIds>(id: &str, names: &L) -> Result<Kind, SavedError> {
 }
 
 fn read_stack<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
-    let Some(NbtTag::String(id)) = saved.get(ID) else {
+    let Some(NbtTag::String(id)) = saved.node(ID) else {
         return Err(SavedError::BadItemId);
     };
     let kind = read_item(id, names)?;
-    let count = match saved.get(COUNT) {
+    let count = match saved.node(COUNT) {
         None => 1,
         Some(count) => TagNumber::of(count).ok_or(SavedError::BadCount)?.to_int(),
     };
@@ -78,7 +79,7 @@ fn read_stack<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate
         .and_then(Count::new)
         .ok_or(SavedError::BadCount)?;
     let mut stack = ItemTemplate::new(kind, count);
-    match saved.get(COMPONENTS) {
+    match saved.node(COMPONENTS) {
         None => {}
         Some(NbtTag::Compound(patch)) => read_entries(patch, names, stack.patch_mut())?,
         Some(_) => return Err(SavedError::BadPatch),
@@ -124,14 +125,14 @@ pub fn write_saved<L: NameIds + IdNames>(
     let count = stack.count.get();
     check_saved_depth(stack.patch(), names)?;
     let mut saved = NbtCompound::new();
-    saved.put(ID, NbtTag::String(item.to_string()));
-    saved.put(COUNT, NbtTag::Int(i32::from(count)));
+    saved.insert(ID, NbtTag::from(item.to_string()));
+    saved.insert(COUNT, NbtTag::Int(i32::from(count)));
     let mut patch = NbtCompound::new();
     for entry in stack.patch() {
         write_entry(entry, names, &mut patch)?;
     }
     if !patch.is_empty() {
-        saved.put(COMPONENTS, NbtTag::Compound(patch));
+        saved.insert(COMPONENTS, NbtTag::Compound(patch));
     }
     Ok(saved)
 }
@@ -176,7 +177,7 @@ pub fn read_saved_with_slot<L: NameIds>(
     saved: &NbtCompound,
     names: &L,
 ) -> Result<SlotStack<ItemTemplate>, SavedError> {
-    let slot = match saved.get(SLOT) {
+    let slot = match saved.node(SLOT) {
         None => 0,
         Some(tag) => tag
             .as_number()
@@ -193,7 +194,7 @@ pub fn write_saved_with_slot<L: NameIds + IdNames>(
     names: &L,
 ) -> Result<NbtCompound, SavedError> {
     let mut saved = write_saved(stack, names)?;
-    saved.put(SLOT, NbtTag::Byte(slot.cast_signed()));
+    saved.insert(SLOT, NbtTag::Byte(slot.cast_signed()));
     Ok(saved)
 }
 
@@ -258,7 +259,7 @@ fn write_entry<L: NameIds + IdNames>(
 ) -> Result<(), SavedError> {
     let (component, value) = match entry {
         PatchEntry::Unknown(value) => {
-            patch.put(value.name.as_str(), decode(&value.bytes)?);
+            patch.insert(value.name.as_str(), decode(&value.bytes)?);
             return Ok(());
         }
         PatchEntry::Removal(component) => (*component, None),
@@ -277,11 +278,11 @@ fn write_entry<L: NameIds + IdNames>(
     match value {
         None => {
             let key = format!("{REMOVAL_MARKER}{}", kind.location());
-            patch.put(&key, NbtTag::Compound(NbtCompound::new()));
+            patch.insert(&key, NbtTag::Compound(NbtCompound::new()));
         }
         Some(value) => {
             let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;
-            patch.put(
+            patch.insert(
                 kind.as_static_str(),
                 to_nbt_tag(&saved).map_err(|_| refused)?,
             );
@@ -314,7 +315,7 @@ impl<'key> SavedKey<'key> {
         Ok(Self { kind, name })
     }
 
-    fn is_repeated(self, earlier: &[(String, NbtTag)]) -> bool {
+    fn is_repeated(self, earlier: &[(TagString, NbtTag)]) -> bool {
         earlier
             .iter()
             .any(|(key, _)| SavedKey::read(key).is_ok_and(|key| key == self))

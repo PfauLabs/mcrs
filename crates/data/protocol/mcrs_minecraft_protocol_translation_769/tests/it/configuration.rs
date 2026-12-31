@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::configuration_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as newer;
 use mcrs_minecraft_protocol_translation_core::Phase;
@@ -34,10 +34,10 @@ fn wolf(older_form: bool) -> NbtTag {
         }"#);
     }
     let mut body = NbtCompound::new();
-    body.put_string("wild_texture", "w".to_string());
-    body.put_string("tame_texture", "t".to_string());
-    body.put_string("angry_texture", "a".to_string());
-    body.put_list("biomes", Vec::new());
+    body.insert("wild_texture", "w".to_string());
+    body.insert("tame_texture", "t".to_string());
+    body.insert("angry_texture", "a".to_string());
+    body.insert("biomes", NbtTag::List(Vec::new().into()));
     NbtTag::Compound(body)
 }
 

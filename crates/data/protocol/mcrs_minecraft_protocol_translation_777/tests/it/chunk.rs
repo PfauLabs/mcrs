@@ -4,7 +4,7 @@ use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{Bits, PackedArray};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -75,12 +75,10 @@ fn level(seed: Option<i64>, min_y: i32, biome_count: usize) -> Driver {
         Settings::default().with_hashed_seed(seed)
     });
     let mut driver = Driver::configuration(selector);
-    let dimension = NbtTag::Compound(NbtCompound {
-        child_tags: vec![
-            ("min_y".to_owned(), NbtTag::Int(min_y)),
-            ("height".to_owned(), NbtTag::Int(16 * SECTIONS)),
-        ],
-    });
+    let dimension = NbtTag::Compound(NbtCompound::from_iter([
+        ("min_y".to_owned(), NbtTag::Int(min_y)),
+        ("height".to_owned(), NbtTag::Int(16 * SECTIONS)),
+    ]));
     let biomes = (0..biome_count)
         .map(|index| {
             (

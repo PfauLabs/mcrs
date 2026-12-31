@@ -333,7 +333,7 @@ column_volume!(ColumnStore);
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt::NbtCompound;
     use std::borrow::Cow;
 
     use mcrs_minecraft_block_entity::SignUpdate;
@@ -753,18 +753,12 @@ mod tests {
         assert!(store.holds(pos));
     }
 
-    fn sign_compound(color: &str) -> mcrs_minecraft_nbt::nbt_tag::NbtCompound {
-        let mut front = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-        front.put_list(
-            "messages",
-            vec![mcrs_minecraft_nbt::nbt_tag::NbtTag::String(String::new()); 4],
-        );
-        front.put_string("color", color.to_owned());
-        let mut compound = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-        compound.put(
-            "front_text",
-            mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(front),
-        );
+    fn sign_compound(color: &str) -> mcrs_minecraft_nbt::NbtCompound {
+        let mut front = mcrs_minecraft_nbt::NbtCompound::new();
+        front.insert("messages", vec![mcrs_minecraft_nbt::NbtTag::from(""); 4]);
+        front.insert("color", color.to_owned());
+        let mut compound = mcrs_minecraft_nbt::NbtCompound::new();
+        compound.insert("front_text", mcrs_minecraft_nbt::NbtTag::Compound(front));
         compound
     }
 

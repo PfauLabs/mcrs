@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, NoiseBiomes};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_voxel::ColumnPos;
 
 use crate::write::{Named, assert_same_chunk, root};
@@ -220,8 +220,8 @@ fn every_chunk_written_by_the_game_round_trips_over_what_the_shape_models() {
         let mcrs = root(&written);
         for key in SAME_AS_THE_GAME {
             assert_eq!(
-                game.get(key).cloned().map(sorted),
-                mcrs.get(key).cloned().map(sorted),
+                game.node(key).cloned().map(sorted),
+                mcrs.node(key).cloned().map(sorted),
                 "{name}: {key}"
             );
         }

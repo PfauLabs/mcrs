@@ -1,5 +1,5 @@
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::{ArrayAccess, whole};
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, SeqAccess, Unexpected, Visitor};
@@ -153,9 +153,8 @@ impl<'de> Deserializer<'de> for Reader<'_> {
             Source::Json(&Json::Signed(value)) => visitor.visit_i64(value),
             Source::Json(&Json::Unsigned(value)) => visitor.visit_u64(value),
             Source::Json(&Json::Float(value)) => visitor.visit_f64(value),
-            Source::Json(Json::String(value)) | Source::Nbt(NbtTag::String(value)) => {
-                visitor.visit_str(value)
-            }
+            Source::Json(Json::String(value)) => visitor.visit_str(value),
+            Source::Nbt(NbtTag::String(value)) => visitor.visit_str(value),
             _ => match self.0.number() {
                 Some(number) => Ok(number.deserialize_any(visitor)?),
                 None => Err(ReadError::custom("null is not a value")),

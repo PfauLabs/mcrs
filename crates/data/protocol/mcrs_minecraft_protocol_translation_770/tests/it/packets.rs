@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as configuration_target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as configuration_source;
@@ -92,13 +92,13 @@ impl Link {
 fn compound<const N: usize>(entries: [(&str, NbtTag); N]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for (name, value) in entries {
-        compound.put(name, value);
+        compound.insert(name, value);
     }
     NbtTag::Compound(compound)
 }
 
 fn string(value: &str) -> NbtTag {
-    NbtTag::String(value.to_owned())
+    NbtTag::from(value.to_owned())
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn clicked_text(click: Option<&str>) -> NbtTag {
 #[test]
 fn each_text_field_of_a_block_entity_loses_a_click_that_the_older_client_lacks() {
     fn list(text: NbtTag) -> NbtTag {
-        NbtTag::List(vec![text])
+        NbtTag::from(vec![text])
     }
     fn side(side: &str, field: &str, text: NbtTag) -> NbtTag {
         compound([(side, compound([(field, list(text))]))])

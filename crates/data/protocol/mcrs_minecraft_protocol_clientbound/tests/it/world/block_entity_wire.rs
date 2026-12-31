@@ -1,5 +1,5 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkDataBlockEntity;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEntityData;
@@ -88,7 +88,7 @@ fn a_chunk_entry_data_is_a_compound_or_the_end_tag() {
 #[test]
 fn a_chunk_entry_writes_the_end_tag_only_for_data_without_keys() {
     let mut keyed = NbtCompound::new();
-    keyed.put_int("Delay", 20);
+    keyed.insert("Delay", 20);
     let mut empty = Vec::new();
     chest_entry(NbtCompound::new())
         .encode(&mut empty)

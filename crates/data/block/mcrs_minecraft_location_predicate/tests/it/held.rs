@@ -4,7 +4,7 @@ use mcrs_minecraft_item_shape::{Typed, ValueRef};
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_location_predicate::{CanPlaceOn, any_predicate_matches, bake_held_predicates};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_registry_fixtures::{block_state, test_corpus, test_registries};
 use mcrs_voxel::BlockStateId;
 

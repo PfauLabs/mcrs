@@ -7,7 +7,7 @@ use mcrs_minecraft_chunk::{
     direct_bits,
 };
 use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LONG_ARRAY_ID};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, Encode, PacketSide, RawBytes, VarInt, VarLong,
 };
@@ -44,18 +44,22 @@ pub struct BlockRule {
     pub mapped: &'static [MappedProperty],
 }
 
-pub fn child_mut<'a>(compound: &'a mut NbtCompound, name: &str) -> Option<&'a mut NbtTag> {
-    compound
-        .child_tags
-        .iter_mut()
-        .find(|(key, _)| key == name)
-        .map(|(_, tag)| tag)
-}
-
-pub fn retain_counted<T>(items: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> u64 {
+pub(crate) fn retain_counted(
+    items: &mut Vec<NbtTag>,
+    keep: impl FnMut(&mut NbtTag) -> bool,
+) -> u64 {
     let listed = items.len();
     items.retain_mut(keep);
     u64::try_from(listed.saturating_sub(items.len())).unwrap_or(u64::MAX)
+}
+
+pub fn retain_entries(
+    compound: &mut NbtCompound,
+    keep: impl FnMut(&str, &mut NbtTag) -> bool,
+) -> u64 {
+    let held = compound.len();
+    compound.retain(keep);
+    u64::try_from(held.saturating_sub(compound.len())).unwrap_or(u64::MAX)
 }
 
 pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
@@ -66,10 +70,10 @@ pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
 }
 
 pub(crate) fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
-    let Some(NbtTag::String(name)) = compound.get(NAME) else {
+    let Some(TagRef::String(name)) = compound.get(NAME) else {
         return;
     };
-    if let Some(rule) = block_rule(rules, bare_key(name.as_bytes())) {
+    if let Some(rule) = block_rule(rules, bare_key(name.as_str().as_bytes())) {
         apply_rule(compound, rule);
     }
 }
@@ -80,7 +84,7 @@ pub(crate) fn block_rule<'a>(rules: &'a [BlockRule], bare: &[u8]) -> Option<&'a 
 }
 
 fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
-    let mut values = match child_mut(compound, PROPERTIES) {
+    let mut values = match compound.get_mut(PROPERTIES) {
         Some(NbtTag::Compound(values)) => core::mem::replace(values, NbtCompound::new()),
         _ => NbtCompound::new(),
     };
@@ -89,24 +93,22 @@ fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
         .iter()
         .filter_map(|property| {
             let current = match values.get(property.source) {
-                Some(NbtTag::String(value)) => value.as_str(),
-                _ => property.default,
+                Some(TagRef::String(value)) => value.as_str(),
+                _ => property.default.into(),
             };
-            let row = property.values.iter().find(|row| row.from == current)?;
+            let row = property.values.iter().find(|row| *row.from == *current)?;
             Some((property.property, row.to))
         })
         .collect();
-    values
-        .child_tags
-        .retain(|(key, _)| !rule.dropped.contains(&key.as_str()));
+    values.retain(|key, _| !rule.dropped.contains(&key));
     for (property, value) in mapped {
-        values.put_string(property, value.to_string());
+        values.insert(property, value.to_string());
     }
     for fixed in rule.fixed {
-        values.put_string(fixed.property, fixed.value.to_string());
+        values.insert(fixed.property, fixed.value.to_string());
     }
     if !values.is_empty() {
-        compound.put(PROPERTIES, NbtTag::Compound(values));
+        compound.insert(PROPERTIES, NbtTag::Compound(values));
     }
 }
 
@@ -620,25 +622,24 @@ mod tests {
 
     fn state(properties: Option<&[(&str, &str)]>) -> NbtCompound {
         let mut compound = NbtCompound::new();
-        compound.put_string(BLOCK_NAME, RULE.block.to_owned());
+        compound.insert(BLOCK_NAME, RULE.block.to_owned());
         if let Some(properties) = properties {
             let mut values = NbtCompound::new();
             for (name, value) in properties {
-                values.put_string(name, (*value).to_owned());
+                values.insert(*name, *value);
             }
-            compound.put(BLOCK_PROPERTIES, NbtTag::Compound(values));
+            compound.insert(BLOCK_PROPERTIES, NbtTag::Compound(values));
         }
         compound
     }
 
     fn properties(compound: &NbtCompound) -> Vec<(String, String)> {
-        let Some(NbtTag::Compound(values)) = compound.get(BLOCK_PROPERTIES) else {
+        let Some(values) = compound.get_compound(BLOCK_PROPERTIES) else {
             return Vec::new();
         };
         let mut rows: Vec<(String, String)> = values
-            .child_tags
             .iter()
-            .filter_map(|(key, tag)| Some((key.clone(), tag.extract_string()?.to_owned())))
+            .filter_map(|(key, tag)| Some((key.to_string(), tag.as_str()?.to_string())))
             .collect();
         rows.sort();
         rows

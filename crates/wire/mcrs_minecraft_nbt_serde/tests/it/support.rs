@@ -2,8 +2,8 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{Budget, Error, NetworkTag, ReadError, WriteError};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde as nbt_serde;
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, from_network_seed, from_tag, nbt_array,

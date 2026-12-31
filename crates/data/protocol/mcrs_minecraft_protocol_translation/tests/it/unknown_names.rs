@@ -26,7 +26,7 @@ use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, Subjects, TransformFault, TransformSelector, Translated,
 };
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
@@ -137,7 +137,9 @@ impl SavedSink for Entries {
 
     fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
-    fn component_key(&mut self, _: &mut String) {}
+    fn component_key(&mut self, _: &str) -> Option<mcrs_minecraft_nbt::TagString> {
+        None
+    }
 
     fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
         true
@@ -160,11 +162,11 @@ impl SavedSink for Entries {
         if let Some((at, replacement)) = &self.replace
             && *at == self.seen.len()
         {
-            *name = NbtTag::String(replacement.clone());
+            *name = NbtTag::from(replacement.clone());
         }
         self.seen.push(table);
         if let NbtTag::String(name) = name {
-            self.names.push((table, name.clone()));
+            self.names.push((table, name.to_string()));
         }
         Ok(())
     }
@@ -380,13 +382,13 @@ impl IdNames for ClientNames {
 pub(crate) fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
     let mut compound = NbtCompound::new();
     for (name, value) in entries {
-        compound.put(name, value);
+        compound.insert(name, value);
     }
     NbtTag::Compound(compound)
 }
 
 pub(crate) fn string(value: &str) -> NbtTag {
-    NbtTag::String(value.to_owned())
+    NbtTag::from(value.to_owned())
 }
 
 #[derive(Clone)]
@@ -419,10 +421,10 @@ impl Stack {
         }
         let mut patch = NbtCompound::new();
         for (component, value) in &self.components {
-            patch.put(component, value.clone());
+            patch.insert(component, value.clone());
         }
         for component in &self.removed {
-            patch.put(&format!("!{component}"), compound(Vec::new()));
+            patch.insert(format!("!{component}"), compound(Vec::new()));
         }
         Some(NbtTag::Compound(patch))
     }
@@ -521,7 +523,7 @@ fn path_to(tag: &NbtTag, name: &str, path: &mut String) -> bool {
 
 pub(crate) fn predicates_of(value: &NbtTag) -> Option<NbtTag> {
     match value {
-        NbtTag::Compound(map) => map.get("predicates").cloned(),
+        NbtTag::Compound(map) => map.node("predicates").cloned(),
         NbtTag::List(list) => list.iter().find_map(predicates_of),
         _ => None,
     }
@@ -535,7 +537,7 @@ fn placed(position: &Position, name: &str) -> Case {
         }
         At::TypedId => {
             if let NbtTag::Compound(map) = &mut value {
-                map.put("id", string(name));
+                map.insert("id", string(name));
             }
         }
     }
@@ -601,12 +603,12 @@ fn keyed(pick: impl Fn(NameTable) -> Vec<&'static str>) -> Vec<Case> {
 pub(crate) fn lock_of(case: &Case) -> NbtTag {
     let mut lock = NbtCompound::new();
     if case.stack.id != STICK {
-        lock.put("items", NbtTag::List(vec![string(&case.stack.id)]));
+        lock.insert("items", NbtTag::from(vec![string(&case.stack.id)]));
     }
     if let Some(predicates) = &case.predicates {
-        lock.put("predicates", predicates.clone());
+        lock.insert("predicates", predicates.clone());
     } else if let Some(patch) = case.stack.patch() {
-        lock.put("components", patch);
+        lock.insert("components", patch);
     }
     NbtTag::Compound(lock)
 }
@@ -614,7 +616,7 @@ pub(crate) fn lock_of(case: &Case) -> NbtTag {
 pub(crate) fn hover_text(stack: &Stack) -> NbtTag {
     let mut hover = stack.nbt(None);
     if let NbtTag::Compound(entries) = &mut hover {
-        entries.put("action", string("show_item"));
+        entries.insert("action", string("show_item"));
     }
     compound(vec![("text", string("x")), ("hover_event", hover)])
 }
@@ -635,7 +637,7 @@ pub(crate) fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
                         ("slot", NbtTag::Int(0)),
                         ("item", case.stack.nbt(None)),
                     ]);
-                    Stack::of(CONTAINER, NbtTag::List(vec![held]))
+                    Stack::of(CONTAINER, NbtTag::from(vec![held]))
                 }
                 _ => Stack::of(LOCK, lock_of(case)),
             };
@@ -666,7 +668,7 @@ pub(crate) fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
             VarInt(native_id("minecraft:block_entity_type", "minecraft:chest")?)
                 .encode(&mut body)
                 .unwrap();
-            let items = NbtTag::List(vec![case.stack.nbt(Some(0))]);
+            let items = NbtTag::from(vec![case.stack.nbt(Some(0))]);
             compound(vec![("Items", items)]).encode(&mut body).unwrap();
             ("block_entity_data", play_clientbound::BLOCK_ENTITY_DATA)
         }
@@ -872,10 +874,10 @@ impl<'c> Output<'c> {
             NbtTag::List(list) => list.iter().for_each(|child| self.hovers(child)),
             NbtTag::Compound(map) => {
                 if map.get_string("action") == Some("show_item") {
-                    self.saved_stack(map.get("contents").unwrap_or(tag));
+                    self.saved_stack(map.node("contents").unwrap_or(tag));
                 }
                 if map.get_string("type") == Some("minecraft:item")
-                    && let Some(item) = map.get("item")
+                    && let Some(item) = map.node("item")
                 {
                     self.saved_stack(item);
                 }
@@ -1028,7 +1030,7 @@ impl<'c> Output<'c> {
                 let tag = read(&mut body);
                 self.scan(&tag);
                 if let NbtTag::Compound(map) = &tag
-                    && let Some(NbtTag::List(items)) = map.get("Items")
+                    && let Some(NbtTag::List(items)) = map.node("Items")
                 {
                     for item in items {
                         self.saved_stack(item);
@@ -1140,7 +1142,9 @@ impl SavedSink for Sink<'_, '_> {
 
     fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
-    fn component_key(&mut self, _: &mut String) {}
+    fn component_key(&mut self, _: &str) -> Option<mcrs_minecraft_nbt::TagString> {
+        None
+    }
 
     fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
         true
@@ -1575,7 +1579,7 @@ fn probe(client: i32) -> NbtTag {
     .collect::<Vec<_>>();
     compound(vec![
         ("id", names[0].clone()),
-        ("probe", NbtTag::List(names)),
+        ("probe", NbtTag::from(names)),
     ])
 }
 
@@ -1673,7 +1677,7 @@ fn predicated(kind: &str, value: NbtTag) -> [Stack; 3] {
         ("slot", NbtTag::Int(0)),
         ("item", can_break.nbt(None)),
     ]);
-    let container = Stack::of(CONTAINER, NbtTag::List(vec![held]));
+    let container = Stack::of(CONTAINER, NbtTag::from(vec![held]));
     [can_break, container, Stack::of(LOCK, holder)]
 }
 
@@ -1754,7 +1758,7 @@ fn a_source_only_item_in_a_chunk_does_not_reach_the_newest_older_client() {
     block_entities.extend(var_int(
         native_id("minecraft:block_entity_type", "minecraft:chest").unwrap(),
     ));
-    let items = compound(vec![("Items", NbtTag::List(vec![item]))]);
+    let items = compound(vec![("Items", NbtTag::from(vec![item]))]);
     block_entities.extend(nbt_bytes(&items));
     let session = Selector::default().session(Hop::V777).unwrap();
     let mut pipeline = Pipeline::configured(session, &level_configuration());

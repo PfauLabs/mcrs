@@ -14,8 +14,8 @@ use mcrs_minecraft_data_value::{
 };
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
 use mcrs_minecraft_item_component_key::registry_keys;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::ResolveError;
@@ -590,8 +590,8 @@ impl Serialize for Action {
                 };
                 let mut child_tags = Vec::with_capacity(written.child_tags.len() + 1);
                 child_tags.push((
-                    field_name::TYPE.to_owned(),
-                    NbtTag::String(format!("minecraft:{name}")),
+                    field_name::TYPE.into(),
+                    NbtTag::from(format!("minecraft:{name}")),
                 ));
                 child_tags.append(&mut written.child_tags);
                 written.child_tags = child_tags;

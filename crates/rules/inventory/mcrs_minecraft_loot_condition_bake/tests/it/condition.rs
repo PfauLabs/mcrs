@@ -20,8 +20,8 @@ use mcrs_minecraft_loot_condition::{
 };
 use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionProblem};
 use mcrs_minecraft_loot_condition_file::ConditionFile;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
@@ -332,7 +332,7 @@ fn loot_cnd_006_match_block_reads_the_block_entity() {
         r#"{"type": "minecraft:match_block", "blocks": "minecraft:chest", "nbt": "{CustomName: \"x\"}"}"#,
     );
     let mut named = NbtCompound::new();
-    named.put_string("CustomName", "x".to_owned());
+    named.insert("CustomName", "x".to_owned());
     let unnamed = NbtCompound::new();
     let chest = default_state("minecraft:chest");
     let stone = default_state("minecraft:stone");
@@ -832,7 +832,7 @@ fn loot_cnd_019_environment_attribute_check_reads_by_position() {
             ("particle".to_owned(), particle.into()),
             ("probability".to_owned(), probability.into()),
         ]);
-        let list = NbtTag::List(vec![entry.into()]);
+        let list = NbtTag::from(vec![NbtTag::from(entry)]);
         let list = DataValue::deserialize(TagDeserializer(&list)).expect("a list");
         let mut value = AttributeValue::read(AttributeType::AmbientParticles, list.as_ref())
             .expect("an ambient particle");

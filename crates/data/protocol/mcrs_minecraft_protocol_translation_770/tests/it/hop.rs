@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
@@ -281,10 +281,10 @@ fn a_harness_takes_horse_armor_that_equips_as_a_harness() {
 
 fn chat(action: &str) -> NbtTag {
     let mut click = NbtCompound::new();
-    click.put_string("action", action.to_string());
+    click.insert("action", action.to_string());
     let mut text = NbtCompound::new();
-    text.put_string("text", "minecraft:dried_ghast".to_string());
-    text.put("click_event", NbtTag::Compound(click));
+    text.insert("text", "minecraft:dried_ghast".to_string());
+    text.insert("click_event", NbtTag::Compound(click));
     NbtTag::Compound(text)
 }
 
@@ -313,7 +313,7 @@ fn a_click_on_a_page_of_a_book_in_a_hover_is_removed() {
     let compound = |fields: Vec<(&str, NbtTag)>| {
         let mut compound = NbtCompound::new();
         for (name, value) in fields {
-            compound.put(name, value);
+            compound.insert(name, value);
         }
         NbtTag::Compound(compound)
     };
@@ -322,7 +322,7 @@ fn a_click_on_a_page_of_a_book_in_a_hover_is_removed() {
         let content = compound(vec![
             ("title", NbtTag::String("t".into())),
             ("author", NbtTag::String("a".into())),
-            ("pages", NbtTag::List(pages)),
+            ("pages", NbtTag::from(pages)),
         ]);
         let components = compound(vec![("minecraft:written_book_content", content)]);
         let hover = compound(vec![
@@ -499,11 +499,11 @@ fn a_component_in_entity_data_ends_where_its_value_ends() {
 fn a_predicate_that_names_a_new_attribute_is_removed_from_its_map() {
     let predicate = |attribute: &str| {
         let mut modifier = NbtCompound::new();
-        modifier.put_string("attribute", format!("minecraft:{attribute}"));
+        modifier.insert("attribute", format!("minecraft:{attribute}"));
         let mut contains = NbtCompound::new();
-        contains.put_list("contains", vec![NbtTag::Compound(modifier)]);
+        contains.insert("contains", vec![NbtTag::Compound(modifier)]);
         let mut value = NbtCompound::new();
-        value.put("modifiers", NbtTag::Compound(contains));
+        value.insert("modifiers", NbtTag::Compound(contains));
         let registry = "data_component_predicate_type";
         [
             var(id(NEWER, registry, "attribute_modifiers")),

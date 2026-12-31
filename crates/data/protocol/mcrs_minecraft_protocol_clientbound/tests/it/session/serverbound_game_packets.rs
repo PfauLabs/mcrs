@@ -6,8 +6,8 @@ use std::sync::{LazyLock, OnceLock};
 
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::CookieResponse;
 use mcrs_minecraft_protocol::common::ResourcePackStatus;
@@ -214,8 +214,8 @@ fn every_common_packet_decodes_the_games_bytes() {
     {
         let id = rl!("example:action");
         let mut payload = NbtCompound::new();
-        payload.put_string("name", "ok".into());
-        payload.put_int("count", 3);
+        payload.insert("name", NbtTag::String("ok".into()));
+        payload.insert("count", 3);
         NbtTag::Compound(payload)
             .encode(&mut bytes)
             .expect("the payload is network NBT");

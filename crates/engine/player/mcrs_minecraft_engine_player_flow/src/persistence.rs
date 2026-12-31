@@ -22,7 +22,7 @@ use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
@@ -465,7 +465,7 @@ fn capture_dimension(
     Ok(world
         .get::<InDimension>(player)
         .and_then(|dim| world.get::<ResourceKeyBuf<Dimension>>(dim.0))
-        .map(|key| NbtTag::String(key.to_string())))
+        .map(|key| NbtTag::from(key.to_string())))
 }
 
 #[derive(Resource, Default)]
@@ -822,7 +822,7 @@ pub fn save_player(
     };
     let root = registry.capture_file(world, player, cause)?.into_compound();
     for key in POSE_KEYS {
-        if root.get(key).is_none() {
+        if root.node(key).is_none() {
             return Err(PersistedError::Incomplete(key));
         }
     }
@@ -1079,7 +1079,7 @@ pub(crate) mod tests {
             assert!(abilities.get_byte(key).is_some(), "{key}");
         }
         for key in ["flySpeed", "walkSpeed"] {
-            assert!(abilities.get(key).is_some(), "{key}");
+            assert!(abilities.node(key).is_some(), "{key}");
         }
         let keys: Vec<&str> = dat
             .root
@@ -1119,12 +1119,12 @@ pub(crate) mod tests {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
         dat.root.child_tags.clear();
-        let mut abilities = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-        abilities.put_byte("mayfly", 1);
-        abilities.put_float("flySpeed", 0.2);
-        abilities.put_float("walkSpeed", 0.3);
-        dat.root.put("abilities", NbtTag::Compound(abilities));
-        dat.root.put("playerGameType", NbtTag::Int(0));
+        let mut abilities = mcrs_minecraft_nbt::NbtCompound::new();
+        abilities.insert("mayfly", 1_i8);
+        abilities.insert("flySpeed", 0.2_f32);
+        abilities.insert("walkSpeed", 0.3_f32);
+        dat.root.insert("abilities", NbtTag::Compound(abilities));
+        dat.root.insert("playerGameType", NbtTag::Int(0));
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
 
         let mut app = persistence_test_app(&dir);
@@ -1145,8 +1145,8 @@ pub(crate) mod tests {
             (
                 abilities.get_byte("mayfly"),
                 abilities.get_byte("instabuild"),
-                abilities.get("flySpeed").cloned(),
-                abilities.get("walkSpeed").cloned(),
+                abilities.node("flySpeed").cloned(),
+                abilities.node("walkSpeed").cloned(),
             )
         };
 
@@ -1213,7 +1213,7 @@ pub(crate) mod tests {
         for key in ["SomeVanillaKey", "mcrs:not_registered"] {
             let dir = temp_world_dir().unwrap();
             let mut dat = PlayerDat::default();
-            dat.root.put_string(key, "value".to_owned());
+            dat.root.insert(key, "value".to_owned());
             write_player_dat(&dir, test_profile().id, &dat).unwrap();
 
             let mut app = persistence_test_app(&dir);
@@ -1237,7 +1237,7 @@ pub(crate) mod tests {
     #[test]
     fn the_error_of_an_unknown_key_names_the_file_and_the_key() {
         let mut dat = PlayerDat::default();
-        dat.root.put_string("SomeVanillaKey", "value".to_owned());
+        dat.root.insert("SomeVanillaKey", "value".to_owned());
         let path = std::path::Path::new("world/players/data/x.dat");
         let mut app = persistence_test_app(&temp_world_dir().unwrap());
         let registry = app.world_mut().resource::<PersistedRegistry>();
@@ -1550,7 +1550,7 @@ pub(crate) mod tests {
     fn join_applies_the_host_parsed_snapshot_without_rereading_the_file() {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
-        dat.root.put("TestMarker", NbtTag::Int(7));
+        dat.root.insert("TestMarker", NbtTag::Int(7));
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
         let mut app = persistence_test_app(&dir);
         let path = player_dat_path(&dir, test_profile().id);
@@ -1600,10 +1600,10 @@ pub(crate) mod tests {
             ),
             (doubles(&[1.0, 2.0, 3.0, 4.0]), Ok(at(1.0, 2.0, 3.0))),
             (doubles(&[1.0, 2.0]), Ok(None)),
-            (NbtTag::String("here".to_owned()), Ok(None)),
+            (NbtTag::from("here".to_owned()), Ok(None)),
             (
-                NbtTag::List(vec![
-                    NbtTag::String("a".to_owned()),
+                NbtTag::from(vec![
+                    NbtTag::from("a".to_owned()),
                     NbtTag::Int(1),
                     NbtTag::Byte(2),
                     NbtTag::Long(3),
@@ -1632,7 +1632,7 @@ pub(crate) mod tests {
             let case = format!("SAVE-PLAYER-002: {key} {tag:?}");
             let mut dat = PlayerDat::default();
             dat.root.child_tags.clear();
-            dat.root.put(key, tag);
+            dat.root.insert(key, tag);
             let registry = app.world().resource::<PersistedRegistry>();
             let path = player_dat_path(&dir, test_profile().id);
             let snapshot = PersistedSnapshot::from_dat(dat, registry, &path).unwrap();

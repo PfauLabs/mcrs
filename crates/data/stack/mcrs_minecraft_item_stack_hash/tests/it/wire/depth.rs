@@ -11,8 +11,8 @@ use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::Deserialize;
 
 use crate::common::stack;
@@ -50,12 +50,12 @@ impl Nesting {
             Self::Bundle => item,
             Self::Container => {
                 let mut slot = NbtCompound::new();
-                slot.put("slot", NbtTag::Int(0));
-                slot.put("item", NbtTag::Compound(item));
+                slot.insert("slot", NbtTag::Int(0));
+                slot.insert("item", NbtTag::Compound(item));
                 slot
             }
         };
-        NbtTag::List(vec![NbtTag::Compound(element)])
+        NbtTag::from(vec![NbtTag::Compound(element)])
     }
 
     fn json_list(self, item: &str) -> String {
@@ -116,12 +116,12 @@ impl Chain {
         ));
         for _ in 0..self.levels {
             let mut components = NbtCompound::new();
-            components.put(
-                &format!("minecraft:{}", self.nesting.component()),
+            components.insert(
+                format!("minecraft:{}", self.nesting.component()),
                 self.nesting.saved_list(item),
             );
             item = saved(r#"{id:"minecraft:stone"}"#);
-            item.put("components", NbtTag::Compound(components));
+            item.insert("components", NbtTag::Compound(components));
         }
         item
     }
@@ -383,7 +383,7 @@ fn refuse_deep_stacks() {
 
     for (levels, expected) in [(510, None), (511, Some(SavedError::TooDeep))] {
         let mut entity_data = nested_compound(levels);
-        entity_data.put("id", NbtTag::String("minecraft:pig".into()));
+        entity_data.insert("id", NbtTag::String("minecraft:pig".into()));
         let saved_stack =
             stone_with_component("minecraft:entity_data", NbtTag::Compound(entity_data));
         assert_eq!(
@@ -410,9 +410,9 @@ fn refuse_deep_stacks() {
 
 fn stone_with_component(name: &str, value: NbtTag) -> NbtCompound {
     let mut components = NbtCompound::new();
-    components.put(name, value);
+    components.insert(name, value);
     let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-    stone.put("components", NbtTag::Compound(components));
+    stone.insert("components", NbtTag::Compound(components));
     stone
 }
 
@@ -420,7 +420,7 @@ fn nested_compound(levels: usize) -> NbtCompound {
     let mut compound = NbtCompound::new();
     for _ in 1..levels {
         let mut outer = NbtCompound::new();
-        outer.put("a", NbtTag::Compound(compound));
+        outer.insert("a", NbtTag::Compound(compound));
         compound = outer;
     }
     compound

@@ -19,8 +19,8 @@ use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::WireTemplate;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
@@ -195,7 +195,7 @@ impl Gen {
                 let mut sides = NbtCompound::new();
                 for side in SIDES {
                     if self.rng.random_bool(0.5) {
-                        sides.put(side, self.saved_template(depth));
+                        sides.insert(side, self.saved_template(depth));
                     }
                 }
                 NbtTag::Compound(sides)
@@ -206,12 +206,12 @@ impl Gen {
                 for slot in 0..n {
                     if slot + 1 == n || self.rng.random_bool(0.6) {
                         let mut entry = NbtCompound::new();
-                        entry.put("slot", NbtTag::Int(slot));
-                        entry.put("item", self.saved_template(depth));
+                        entry.insert("slot", NbtTag::Int(slot));
+                        entry.insert("item", self.saved_template(depth));
                         slots.push(NbtTag::Compound(entry));
                     }
                 }
-                NbtTag::List(slots)
+                NbtTag::from(slots)
             }
         };
         let mut value = Vec::new();

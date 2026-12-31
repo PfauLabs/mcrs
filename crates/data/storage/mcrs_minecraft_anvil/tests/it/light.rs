@@ -1,8 +1,8 @@
 use crate::fixture::{Fixture, STONE, ZLIB, block, chunk_nbt, container, read_one, section};
 use mcrs_minecraft_anvil::{ChunkError, LIGHT_BYTES};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_region_file::RegionErrorKind;
 
 #[test]
@@ -14,7 +14,7 @@ fn a_section_outside_any_height_range_keeps_its_light() {
         120,
         container(vec![NbtTag::Compound(block("minecraft:air"))], None),
     );
-    s.put("SkyLight", NbtTag::ByteArray(light.into_boxed_slice()));
+    s.insert("SkyLight", NbtTag::ByteArray(light.into_boxed_slice()));
 
     let chunk = read_one(&fixture, ZLIB, &chunk_nbt(0, 0, vec![NbtTag::Compound(s)])).unwrap();
     assert_eq!(chunk.sections[0].y, 120);
@@ -30,7 +30,7 @@ fn light_arrays_must_be_2048_bytes() {
         0,
         container(vec![NbtTag::Compound(block("minecraft:air"))], None),
     );
-    s.put(
+    s.insert(
         "BlockLight",
         NbtTag::ByteArray(vec![0u8; 100].into_boxed_slice()),
     );
@@ -48,10 +48,10 @@ fn chunk_with_block_light(value: NbtTag) -> NbtCompound {
     let mut sky = vec![0u8; LIGHT_BYTES];
     sky[0] = 0x0f;
     let mut first = NbtCompound::new();
-    first.put_byte("Y", 0);
-    first.put("BlockLight", value);
-    first.put("SkyLight", NbtTag::ByteArray(sky.into_boxed_slice()));
-    first.put_component(
+    first.insert("Y", 0_i8);
+    first.insert("BlockLight", value);
+    first.insert("SkyLight", NbtTag::ByteArray(sky.into_boxed_slice()));
+    first.insert(
         "block_states",
         container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
     );
@@ -89,7 +89,7 @@ fn light_that_is_no_collection_reads_as_absent() {
     assert_block_light_is_absent(
         &fixture,
         vec![
-            ("a string", NbtTag::String("bright".to_string())),
+            ("a string", NbtTag::from("bright".to_string())),
             ("an int", NbtTag::Int(7)),
             ("a compound", NbtTag::Compound(NbtCompound::new())),
         ],

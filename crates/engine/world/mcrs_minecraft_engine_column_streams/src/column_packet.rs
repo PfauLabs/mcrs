@@ -205,7 +205,7 @@ mod tests {
     };
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
-    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt::NbtCompound;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
@@ -385,7 +385,7 @@ mod tests {
         };
         let kept = |x| {
             let mut compound = sign(x).saved().clone();
-            compound.put_string("id", "test:unknown".to_owned());
+            compound.insert("id", "test:unknown".to_owned());
             SavedBlockEntity::Kept(compound)
         };
         let mut cells = vec![BlockStateId::AIR; LocalPos::COUNT];

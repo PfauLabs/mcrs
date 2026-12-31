@@ -6,7 +6,7 @@ use criterion::{BenchmarkGroup, BenchmarkId, Criterion, Throughput};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::{v769, v773, v777};
@@ -87,13 +87,13 @@ fn system_chat() -> anyhow::Result<Vec<u8>> {
 fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
     let mut compound = NbtCompound::new();
     for (name, value) in fields {
-        compound.put(name, value);
+        compound.insert(name, value);
     }
     NbtTag::Compound(compound)
 }
 
 fn string(value: &str) -> NbtTag {
-    NbtTag::String(value.to_string())
+    NbtTag::from(value.to_string())
 }
 
 fn hover_text() -> NbtTag {
@@ -110,7 +110,7 @@ fn hover_text() -> NbtTag {
         ),
         (
             "minecraft:lore",
-            NbtTag::List(vec![string("first line"), string("second line")]),
+            NbtTag::from(vec![string("first line"), string("second line")]),
         ),
         (
             "minecraft:custom_data",
@@ -159,8 +159,8 @@ fn chest(component: (&str, NbtTag)) -> NbtTag {
                 ("components", compound(vec![component.clone()])),
             ])
         })
-        .collect();
-    compound(vec![("Items", NbtTag::List(items))])
+        .collect::<Vec<_>>();
+    compound(vec![("Items", NbtTag::from(items))])
 }
 
 fn block_entity_stack(data: &NbtTag) -> anyhow::Result<Vec<u8>> {

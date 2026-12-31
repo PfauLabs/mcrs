@@ -32,9 +32,11 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::default_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
+use mcrs_minecraft_nbt::BigEndian;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::Number;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::{Named, Registries};
@@ -135,9 +137,10 @@ fn summon_entity(
         .transpose()
         .map_err(|_| failed())?;
     let registries = context.lookup().registry_lookup().registries;
-    let stated = nbt
-        .as_ref()
-        .and_then(|nbt| uuid_of(nbt.get_int_array("UUID")?));
+    let stated = nbt.as_ref().and_then(|nbt| match nbt.get("UUID")? {
+        TagRef::IntArray(words) => uuid_of(words),
+        _ => None,
+    });
     if stated.is_some_and(|uuid| context.lookup().is_uuid_taken(uuid)) {
         return Err(CommandFailure::translate(
             "commands.summon.failed.uuid",
@@ -233,7 +236,7 @@ impl<'a> Summoned<'a> {
                 let tags = tags
                     .into_iter()
                     .filter_map(|tag| match tag {
-                        NbtTag::String(tag) => Some(tag),
+                        NbtTag::String(tag) => Some(tag.into()),
                         _ => None,
                     })
                     .collect();
@@ -309,12 +312,12 @@ impl<'a> Summoned<'a> {
                 ("PickupDelay", tag) => set_short(&mut values.pickup_delay, &tag),
                 ("Health", tag) => set_short(&mut values.health, &tag),
                 ("Owner", NbtTag::IntArray(words)) => {
-                    if let Some(owner) = uuid_of(&words) {
+                    if let Some(owner) = uuid_of(words.view()) {
                         self.entity.insert(Owner(owner));
                     }
                 }
                 ("Thrower", NbtTag::IntArray(words)) => {
-                    if let Some(thrower) = uuid_of(&words) {
+                    if let Some(thrower) = uuid_of(words.view()) {
                         self.entity.insert(Thrower(thrower));
                     }
                 }
@@ -416,10 +419,7 @@ fn rotation(tag: &NbtTag) -> Rotation {
     }
 }
 
-fn uuid_of(words: &[i32]) -> Option<u128> {
-    let [a, b, c, d] = words[..] else {
-        return None;
-    };
-    let word = |value: i32| u128::from(value.cast_unsigned());
-    Some(word(a) << 96 | word(b) << 64 | word(c) << 32 | word(d))
+fn uuid_of(words: BigEndian<'_, 4>) -> Option<u128> {
+    let bytes = words.as_chunks().as_flattened().try_into().ok()?;
+    Some(u128::from_be_bytes(bytes))
 }

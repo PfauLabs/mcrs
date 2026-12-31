@@ -6,8 +6,8 @@ use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_region_file::RegionErrorKind;
 
 #[test]
@@ -56,12 +56,12 @@ fn stone_with_old_biomes() -> NbtCompound {
         0,
         container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
     );
-    s.put_component(
+    s.insert(
         "biomes",
         container(
             vec![
-                NbtTag::String("minecraft:plains".to_string()),
-                NbtTag::String("minecraft:desert".to_string()),
+                NbtTag::from("minecraft:plains".to_string()),
+                NbtTag::from("minecraft:desert".to_string()),
             ],
             Some(vec![0i64; 1]),
         ),
@@ -71,7 +71,7 @@ fn stone_with_old_biomes() -> NbtCompound {
 
 fn bad_sections() -> Vec<BadSection> {
     let mut weighted = block("minecraft:stone");
-    weighted.put_int("Weight", 3);
+    weighted.insert("Weight", 3);
     let huge: Vec<NbtTag> = (0..=u32::from(u16::MAX) + 1)
         .map(|i| NbtTag::Compound(block(&format!("b{i}"))))
         .collect();
@@ -244,7 +244,7 @@ fn air_and_stone() -> Vec<NbtTag> {
 
 fn container_holding(palette: Vec<NbtTag>, data: NbtTag) -> NbtCompound {
     let mut c = container(palette, None);
-    c.put("data", data);
+    c.insert("data", data);
     c
 }
 
@@ -252,16 +252,16 @@ fn container_holding(palette: Vec<NbtTag>, data: NbtTag) -> NbtCompound {
 fn block_data_in_another_array_or_a_list_reads_one_word_per_element() {
     let fixture = Fixture::new("block_data_by_element");
     let stored = [
-        ("a long array", NbtTag::LongArray(vec![1; 256])),
-        ("an int array", NbtTag::IntArray(vec![1; 256])),
+        ("a long array", NbtTag::from(vec![1_i64; 256])),
+        ("an int array", NbtTag::from(vec![1; 256])),
         (
             "a byte array",
             NbtTag::ByteArray(vec![1u8; 256].into_boxed_slice()),
         ),
-        ("a list of ints", NbtTag::List(vec![NbtTag::Int(1); 256])),
+        ("a list of ints", NbtTag::from(vec![NbtTag::Int(1); 256])),
         (
             "a list of doubles",
-            NbtTag::List(vec![NbtTag::Double(1.9); 256]),
+            NbtTag::from(vec![NbtTag::Double(1.9); 256]),
         ),
     ];
     for (shape, value) in stored {
@@ -285,16 +285,16 @@ fn block_data_in_another_array_or_a_list_reads_one_word_per_element() {
 fn biome_data_widens_each_element_as_a_signed_number() {
     let fixture = Fixture::new("biome_data_by_element");
     let stored = [
-        ("a long array", NbtTag::LongArray(vec![-2; 64])),
-        ("an int array", NbtTag::IntArray(vec![-2; 64])),
+        ("a long array", NbtTag::from(vec![-2_i64; 64])),
+        ("an int array", NbtTag::from(vec![-2; 64])),
         ("a byte array", NbtTag::ByteArray(Box::new([0xfe; 64]))),
         (
             "a list of shorts",
-            NbtTag::List(vec![NbtTag::Short(-2); 64]),
+            NbtTag::from(vec![NbtTag::Short(-2); 64]),
         ),
         (
             "a list of doubles",
-            NbtTag::List(vec![NbtTag::Double(-2.7); 64]),
+            NbtTag::from(vec![NbtTag::Double(-2.7); 64]),
         ),
     ];
     for (shape, value) in stored {
@@ -303,10 +303,10 @@ fn biome_data_widens_each_element_as_a_signed_number() {
             container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
         );
         let palette = vec![
-            NbtTag::String("minecraft:plains".to_string()),
-            NbtTag::String("minecraft:desert".to_string()),
+            NbtTag::from("minecraft:plains".to_string()),
+            NbtTag::from("minecraft:desert".to_string()),
         ];
-        s.put_component("biomes", container_holding(palette, value));
+        s.insert("biomes", container_holding(palette, value));
         let chunk = read_one(&fixture, ZLIB, &chunk_nbt(0, 0, vec![NbtTag::Compound(s)]))
             .unwrap_or_else(|err| panic!("{shape}: {err}"));
         let biomes = chunk.sections[0].biomes.as_ref().unwrap();
@@ -326,11 +326,11 @@ fn biome_data_widens_each_element_as_a_signed_number() {
 fn packed_data_that_is_no_list_of_numbers_reads_as_absent() {
     let fixture = Fixture::new("packed_data_malformed");
     let malformed = [
-        NbtTag::String("not a long stream".to_string()),
+        NbtTag::from("not a long stream".to_string()),
         NbtTag::Int(7),
         NbtTag::Compound(NbtCompound::new()),
-        NbtTag::List(vec![NbtTag::String("x".to_string())]),
-        NbtTag::List(vec![NbtTag::Long(1), NbtTag::String("x".to_string())]),
+        NbtTag::from(vec![NbtTag::from("x".to_string())]),
+        NbtTag::from(vec![NbtTag::Long(1), NbtTag::from("x".to_string())]),
     ];
     for value in malformed {
         let needed = container_holding(air_and_stone(), value.clone());

@@ -1,7 +1,7 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 
 use crate::SignText;
@@ -431,7 +431,7 @@ impl Fill {
             Fill::Long(value) => NbtTag::Long(value),
             Fill::Float(value) => NbtTag::Float(value),
             Fill::Compound => NbtTag::Compound(NbtCompound::new()),
-            Fill::List => NbtTag::List(Vec::new()),
+            Fill::List => NbtTag::List(Vec::new().into()),
             Fill::SignText => to_nbt_tag(&SignText::default()).ok()?,
             Fill::Air => NbtTag::from(Block::Air.as_static_str()),
             Fill::InstanceData => {
@@ -496,7 +496,8 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
                 .as_ref()
                 .and_then(NbtTag::extract_string)
                 .and_then(location)
-                .unwrap_or_default(),
+                .unwrap_or_default()
+                .into(),
         )),
         Rule::Joint => {
             let default = match front {
@@ -533,7 +534,7 @@ pub(crate) fn apply_load_defaults(
             .next()
             .map(|(_, tag)| tag);
         if let Some(tag) = loaded(key.rule, existing, front) {
-            saved.put(key.name, tag);
+            saved.insert(key.name, tag);
         }
     }
 }
@@ -558,9 +559,9 @@ pub(crate) fn sent_data(
     for (name, tag) in &saved.child_tags {
         if sent
             .iter()
-            .any(|key| key.name == name && key.rule.sends(tag, phase))
+            .any(|key| name == key.name && key.rule.sends(tag, phase))
         {
-            data.put(name, tag.clone());
+            data.insert(name, tag.clone());
         }
     }
     for key in sent {
@@ -569,8 +570,8 @@ pub(crate) fn sent_data(
             Rule::Active(_) if phase == TrialSpawnerPhase::Active => NbtTag::Long(0),
             _ => continue,
         };
-        if data.get(key.name).is_none() {
-            data.put(key.name, tag);
+        if data.node(key.name).is_none() {
+            data.insert(key.name, tag);
         }
     }
     data
@@ -587,7 +588,7 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
     let mut unread = None;
     let mut filtered = NbtCompound::new();
     for (name, tag) in &saved.child_tags {
-        let Some(key) = keys.iter().find(|key| key.name == name) else {
+        let Some(key) = keys.iter().find(|key| name == key.name) else {
             if let Some(held) = undecoded_stack_key(name, tag) {
                 unread.get_or_insert(held);
             }
@@ -604,7 +605,7 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
         });
         differs |= value.as_ref().is_none_or(|value| !value.eq_unordered(tag));
         if let Some(value) = value {
-            filtered.put(name, value);
+            filtered.insert(name, value);
         }
     }
     ClientForm {
@@ -619,9 +620,7 @@ pub(crate) fn with_client_values(
     client: &NbtCompound,
 ) -> NbtCompound {
     let mut known = saved.clone();
-    known
-        .child_tags
-        .retain(|(name, _)| row_of(kind).sent.iter().all(|key| key.name != name));
-    known.child_tags.extend(client.child_tags.iter().cloned());
+    known.retain(|name, _| row_of(kind).sent.iter().all(|key| key.name != name));
+    known.extend(client.iter().map(|(name, tag)| (name, tag.to_tag())));
     known
 }

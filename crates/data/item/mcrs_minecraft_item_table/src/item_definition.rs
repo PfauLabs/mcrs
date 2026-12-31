@@ -2,7 +2,7 @@ use alloc::collections::BTreeMap;
 use alloc::string::String;
 
 use mcrs_minecraft_data_value::free_nbt;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 

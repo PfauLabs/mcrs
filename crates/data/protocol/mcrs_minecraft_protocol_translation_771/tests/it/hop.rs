@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as target_configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
@@ -244,13 +244,13 @@ fn nbt(tag: &NbtTag) -> Vec<u8> {
 
 fn hover_item(id: &str) -> NbtTag {
     let mut hover = NbtCompound::new();
-    hover.put_string("action", "show_item".to_string());
-    hover.put_string("id", id.to_string());
-    hover.put("count", NbtTag::Int(1));
-    hover.put("components", NbtTag::Compound(NbtCompound::new()));
+    hover.insert("action", "show_item".to_string());
+    hover.insert("id", id.to_string());
+    hover.insert("count", NbtTag::Int(1));
+    hover.insert("components", NbtTag::Compound(NbtCompound::new()));
     let mut text = NbtCompound::new();
-    text.put_string("text", "x".to_string());
-    text.put("hover_event", NbtTag::Compound(hover));
+    text.insert("text", "x".to_string());
+    text.insert("hover_event", NbtTag::Compound(hover));
     NbtTag::Compound(text)
 }
 
@@ -296,9 +296,9 @@ fn a_hover_of_the_new_disc_takes_the_disc_13_without_the_default_patch() {
 fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
     let song = |sound: NbtTag| {
         let mut body = NbtCompound::new();
-        body.put("sound_event", sound);
-        body.put("length_in_seconds", NbtTag::Float(1.0));
-        body.put("comparator_output", NbtTag::Int(1));
+        body.insert("sound_event", sound);
+        body.insert("length_in_seconds", NbtTag::Float(1.0));
+        body.insert("comparator_output", NbtTag::Int(1));
         NbtTag::Compound(body)
     };
     let packet = |sound: NbtTag| {
@@ -315,7 +315,7 @@ fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
         out
     };
     let mut direct = NbtCompound::new();
-    direct.put_string("sound_id", "minecraft:music_disc.lava_chicken".to_string());
+    direct.insert("sound_id", "minecraft:music_disc.lava_chicken".to_string());
     let mut run = Run::new();
     let sent = run.down(
         Phase::Configuration,
@@ -335,7 +335,7 @@ fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
 fn a_stack_of_the_new_disc_takes_the_disc_13_with_a_flagged_song_holder() {
     let mut run = Run::new();
     let mut song = NbtCompound::new();
-    song.put_string("sound_event", "minecraft:music_disc.13".to_string());
+    song.insert("sound_event", "minecraft:music_disc.13".to_string());
     let mut songs = Vec::new();
     ClientboundRegistryData {
         registry: ResourceLocation::new_static("minecraft:jukebox_song").unwrap(),

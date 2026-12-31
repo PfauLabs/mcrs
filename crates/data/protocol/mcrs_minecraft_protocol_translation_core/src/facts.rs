@@ -9,7 +9,7 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Baked, Look, RelativeFlags};
 use mcrs_minecraft_protocol::bytes::{Buf, BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 

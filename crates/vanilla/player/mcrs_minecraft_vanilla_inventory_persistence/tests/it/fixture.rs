@@ -43,8 +43,8 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_motion_state::{OnGround, Transform};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -110,8 +110,8 @@ pub fn gameplay_app() -> App {
 
 pub fn saved(name: &str, count: i32) -> NbtCompound {
     let mut saved = NbtCompound::new();
-    saved.put("id", NbtTag::String(format!("minecraft:{name}")));
-    saved.put("count", NbtTag::Int(count));
+    saved.insert("id", NbtTag::from(format!("minecraft:{name}")));
+    saved.insert("count", NbtTag::Int(count));
     saved
 }
 
@@ -121,9 +121,9 @@ pub fn stack(kind: Kind, count: u8) -> ItemStack {
 
 pub fn slotted(slot: i8, name: &str, count: i32) -> NbtCompound {
     let mut saved = NbtCompound::new();
-    saved.put("Slot", NbtTag::Byte(slot));
-    saved.put("id", NbtTag::String(format!("minecraft:{name}")));
-    saved.put("count", NbtTag::Int(count));
+    saved.insert("Slot", NbtTag::Byte(slot));
+    saved.insert("id", NbtTag::from(format!("minecraft:{name}")));
+    saved.insert("count", NbtTag::Int(count));
     saved
 }
 

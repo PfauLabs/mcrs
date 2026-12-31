@@ -2,7 +2,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BlockStateId;
 use serde::{Deserialize, Serialize};
@@ -124,9 +124,9 @@ pub fn client_block_state(saved: Option<&NbtTag>, blocks: &BlockDefinitions) -> 
     let (name, properties) = match saved {
         Some(NbtTag::String(name)) => (Some(name.as_str()), None),
         Some(NbtTag::Compound(state)) => {
-            let properties = state.get("properties");
+            let properties = state.node("properties");
             unread = properties.is_some_and(|held| !matches!(held, NbtTag::Compound(_)));
-            (state.get_string("id"), state.get_compound("properties"))
+            (state.get_string("id"), state.node_compound("properties"))
         }
         _ => (None, None),
     };
@@ -153,11 +153,11 @@ pub fn client_block_state(saved: Option<&NbtTag>, blocks: &BlockDefinitions) -> 
         Some((_, properties)) if !properties.is_empty() => {
             let mut values = NbtCompound::new();
             for (property, value) in properties {
-                values.put_string(&property, value);
+                values.insert(&property, value);
             }
             let mut stated = NbtCompound::new();
-            stated.put("id", id);
-            stated.put_component("properties", values);
+            stated.insert("id", id);
+            stated.insert("properties", values);
             NbtTag::Compound(stated)
         }
         _ => id,

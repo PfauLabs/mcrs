@@ -1,5 +1,5 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 
 use crate::build::{Tags, Validate};
 use crate::error::{SnbtError, SnbtErrorKind};

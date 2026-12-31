@@ -2,8 +2,6 @@ use mcrs_minecraft_wire::Sink;
 
 use crate::{MAX_DEPTH, WriteError};
 
-const BLOCK: usize = 64;
-
 pub(crate) trait Output {
     fn reserve_bytes(&mut self, additional: usize);
     fn put_bytes(&mut self, bytes: &[u8]);
@@ -142,23 +140,6 @@ fn put_modified(out: &mut impl Output, text: &str) -> Result<(), WriteError> {
     }
     out.put_bytes(rest.as_bytes());
     Ok(())
-}
-
-#[inline(always)]
-pub(crate) fn put_array<const N: usize, T: Copy>(
-    out: &mut impl Output,
-    values: &[T],
-    bytes: impl Fn(T) -> [u8; N],
-) {
-    out.reserve_bytes(4 + values.len() * N);
-    out.put_bytes(&(values.len() as u32).to_be_bytes());
-    let mut block = [[0; N]; BLOCK];
-    for chunk in values.chunks(BLOCK) {
-        for (to, &from) in block.iter_mut().zip(chunk) {
-            *to = bytes(from);
-        }
-        out.put_bytes(block.get(..chunk.len()).unwrap_or_default().as_flattened());
-    }
 }
 
 #[inline]

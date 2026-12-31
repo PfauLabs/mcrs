@@ -1,13 +1,11 @@
-use alloc::string::ToString;
-
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
     AtlasSubstitute, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, TypedData,
-    ValueRule, child_mut,
+    ValueRule,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -34,11 +32,11 @@ fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) {
     let NbtTag::Compound(consumable) = consumable else {
         return;
     };
-    let Some(NbtTag::String(name)) = child_mut(consumable, ANIMATION) else {
+    let Some(NbtTag::String(name)) = consumable.get_mut(ANIMATION) else {
         return;
     };
     if names.contains(&name.as_str()) {
-        *name = renamed.to_string();
+        *name = renamed.into();
     }
 }
 

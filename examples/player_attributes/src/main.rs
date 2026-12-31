@@ -14,7 +14,7 @@ use mcrs_minecraft_entity_attribute::InstanceChange;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::SavedAttributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::to_gzip_bytes_vec;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -78,7 +78,7 @@ fn main() -> anyhow::Result<()> {
     if let Some(note) = rewrite_note(dat.get(ATTRIBUTES), &written, &edits) {
         eprintln!("{note}");
     }
-    dat.root.put(ATTRIBUTES, written);
+    dat.root.insert(ATTRIBUTES, written);
     write_atomic(path, &to_gzip_bytes_vec(&dat)?).with_context(|| format!("{}", path.display()))?;
     print_header();
     for &attribute in &changed {
@@ -152,7 +152,7 @@ fn same_tag(left: &NbtTag, right: &NbtTag) -> bool {
                 && left
                     .child_tags
                     .iter()
-                    .all(|(key, value)| right.get(key).is_some_and(|other| same_tag(value, other)))
+                    .all(|(key, value)| right.node(key).is_some_and(|other| same_tag(value, other)))
         }
         (NbtTag::List(left), NbtTag::List(right)) => {
             left.len() == right.len()

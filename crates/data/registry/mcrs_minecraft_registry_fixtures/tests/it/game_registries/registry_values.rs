@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
 use mcrs_minecraft_snbt::parse_tag;
@@ -94,10 +94,7 @@ fn same_leaf(ours: &NbtTag, game: &NbtTag) -> bool {
     }
 }
 
-fn child<'a>(
-    compound: &'a mcrs_minecraft_nbt::nbt_tag::NbtCompound,
-    key: &str,
-) -> Option<&'a NbtTag> {
+fn child<'a>(compound: &'a mcrs_minecraft_nbt::NbtCompound, key: &str) -> Option<&'a NbtTag> {
     compound
         .child_tags
         .iter()
@@ -108,11 +105,11 @@ fn child<'a>(
 fn visit(path: String, ours: Option<&NbtTag>, game: Option<&NbtTag>, out: &mut Vec<Difference>) {
     match (ours, game) {
         (Some(NbtTag::Compound(a)), Some(NbtTag::Compound(b))) => {
-            let keys: BTreeSet<&String> = a
+            let keys: BTreeSet<&str> = a
                 .child_tags
                 .iter()
                 .chain(&b.child_tags)
-                .map(|(key, _)| key)
+                .map(|(key, _)| key.as_str())
                 .collect();
             for key in keys {
                 visit(format!("{path}.{key}"), child(a, key), child(b, key), out);

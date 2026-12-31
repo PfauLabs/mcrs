@@ -37,7 +37,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
@@ -793,7 +793,7 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
 
 fn save_health(save: &Path, id: Uuid, health: f32) {
     let mut root = NbtCompound::new();
-    root.put_float("Health", health);
+    root.insert("Health", health);
     let dat = PlayerDat::new(VERSION.world_version, root);
     write_player_dat(save, id, &dat).unwrap();
 }

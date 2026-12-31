@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_login::configuration::{
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::damage_type::DamageType;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
@@ -151,7 +151,7 @@ fn a_pack_replacing_a_shipped_damage_type_is_what_the_server_uses_and_sends() {
         .expect("a client that knows the vanilla pack still receives the replaced entry");
     assert_eq!(
         sent.extract_compound()
-            .and_then(|arrow| arrow.get("exhaustion")),
+            .and_then(|arrow| arrow.node("exhaustion")),
         Some(&NbtTag::Float(0.75))
     );
     assert!(

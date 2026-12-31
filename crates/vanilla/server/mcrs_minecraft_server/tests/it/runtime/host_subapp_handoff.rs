@@ -219,7 +219,7 @@ fn join_with_live_nether_end_and_overworld(
     if let Some(dimension) = &saved {
         write_player_dat(&save, uuid, &{
             let mut dat = PlayerDat::default();
-            dat.root.put_string("Dimension", dimension.to_string());
+            dat.root.insert("Dimension", dimension.to_string());
             dat
         })
         .unwrap();
@@ -285,7 +285,7 @@ fn a_file_without_a_dimension_keeps_its_position_when_the_spawn_dimension_is_clo
     use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
     use mcrs_minecraft_engine_shared::SavedSpawn;
     use mcrs_minecraft_motion_state::Rotation;
-    use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+    use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
     use mcrs_minecraft_save::{PlayerDat, RespawnData, write_player_dat};
 
     #[derive(Resource, Default)]
@@ -330,9 +330,9 @@ fn a_file_without_a_dimension_keeps_its_position_when_the_spawn_dimension_is_clo
         let data_version = PlayerDat::default().data_version;
         let mut dat = PlayerDat::new(data_version, NbtCompound::new());
         dat.root
-            .put_list("Pos", at.to_array().map(NbtTag::Double).to_vec());
+            .insert("Pos", at.to_array().map(NbtTag::Double).to_vec());
         dat.root
-            .put_list("Rotation", [90.0, 10.0].map(NbtTag::Float).to_vec());
+            .insert("Rotation", [90.0, 10.0].map(NbtTag::Float).to_vec());
         dat
     })
     .unwrap();
@@ -415,7 +415,7 @@ fn a_player_whose_saved_dimension_opens_slowly_at_the_start_enters_it() {
         .id;
     write_player_dat(&save, uuid, &{
         let mut dat = PlayerDat::default();
-        dat.root.put_string("Dimension", nether.to_string());
+        dat.root.insert("Dimension", nether.to_string());
         dat
     })
     .unwrap();

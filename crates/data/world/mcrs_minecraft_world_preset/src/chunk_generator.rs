@@ -1,7 +1,7 @@
 use alloc::format;
 
 use mcrs_minecraft_nbt::Error;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};

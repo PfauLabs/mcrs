@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 use core::mem;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 
 use crate::node::Node;
 use crate::selected_tag::SelectedTag;
@@ -133,7 +133,7 @@ fn get_or_create<'t>(
 
 fn new_tag_before(node: &Node) -> NbtTag {
     if node.is_index() {
-        NbtTag::List(Vec::new())
+        NbtTag::List(Vec::new().into())
     } else {
         NbtTag::Compound(NbtCompound::new())
     }

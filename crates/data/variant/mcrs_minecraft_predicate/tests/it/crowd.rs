@@ -9,7 +9,7 @@ use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::{LocationView, SmokeTable};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{ActiveEffect, EntityView, PredicateTables};
 use mcrs_minecraft_registry_fixtures::{SWORD_TABLE, corpus, test_registries};

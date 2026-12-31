@@ -14,8 +14,8 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 
 pub use crate::fixture::*;
 
@@ -33,7 +33,7 @@ pub fn app() -> App {
 
 pub fn equippable(slot: &str) -> NbtCompound {
     let mut saved = NbtCompound::new();
-    saved.put("slot", NbtTag::String(slot.to_owned()));
+    saved.insert("slot", NbtTag::from(slot.to_owned()));
     saved
 }
 

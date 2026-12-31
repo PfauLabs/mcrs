@@ -1,7 +1,7 @@
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_stack_hash::HashScratch;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::Deserialize;
 
 use crate::plain_golden::hash_of;

@@ -8,7 +8,7 @@ use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;

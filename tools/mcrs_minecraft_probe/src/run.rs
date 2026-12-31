@@ -230,7 +230,7 @@ impl Clients {
                     .map(|field| {
                         (
                             field.clone(),
-                            file.get(field).map(mcrs_minecraft_snbt::write),
+                            file.node(field).map(mcrs_minecraft_snbt::write),
                         )
                     })
                     .collect();

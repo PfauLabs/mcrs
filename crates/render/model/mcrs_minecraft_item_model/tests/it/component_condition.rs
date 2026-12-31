@@ -14,7 +14,7 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_item_table::bake;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registry_fixtures::{RegistryLookup, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;

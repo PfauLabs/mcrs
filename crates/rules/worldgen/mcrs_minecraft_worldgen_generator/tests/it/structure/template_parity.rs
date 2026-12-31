@@ -14,8 +14,8 @@ use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::block_pos_seed;
@@ -262,18 +262,18 @@ fn id_of(entity: &TypedBlockEntity) -> String {
 }
 
 pub(crate) fn canonical(compound: &NbtCompound) -> NbtCompound {
-    let mut child_tags: Vec<(String, NbtTag)> = compound
+    let mut entries: Vec<(String, NbtTag)> = compound
         .child_tags
         .iter()
         .filter(|(_, value)| match value {
             NbtTag::List(items) => !items.is_empty(),
-            NbtTag::Compound(inner) => !inner.child_tags.is_empty(),
+            NbtTag::Compound(inner) => !inner.is_empty(),
             _ => true,
         })
-        .map(|(key, value)| (key.clone(), canonical_tag(value)))
+        .map(|(key, value)| (key.to_string(), canonical_tag(value)))
         .collect();
-    child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-    NbtCompound { child_tags }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    NbtCompound::from_iter(entries)
 }
 
 pub(crate) fn canonical_tag(tag: &NbtTag) -> NbtTag {

@@ -59,7 +59,7 @@ use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
@@ -474,14 +474,14 @@ pub fn rows_hold(failed: Vec<String>) {
 
 pub fn stack(id: &str, count: i32) -> NbtCompound {
     let mut stack = NbtCompound::new();
-    stack.put_string("id", id.to_owned());
-    stack.put_int("count", count);
+    stack.insert("id", id.to_owned());
+    stack.insert("count", count);
     stack
 }
 
 pub fn slot_stack(slot: i8, id: &str, count: i32) -> NbtTag {
     let mut stack = stack(id, count);
-    stack.put_byte("Slot", slot);
+    stack.insert("Slot", slot);
     NbtTag::Compound(stack)
 }
 

@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape_codec::{ItemPredicateFile, Saved, SavedSeed};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, read_saved_template, write_saved};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use serde::Deserialize;
@@ -38,14 +38,14 @@ fn with_count(template: &NbtTag) -> NbtTag {
     let mut saved = match template {
         NbtTag::String(id) => {
             let mut saved = NbtCompound::new();
-            saved.put("id", NbtTag::String(id.clone()));
+            saved.insert("id", NbtTag::from(id.clone()));
             saved
         }
         NbtTag::Compound(saved) => saved.clone(),
         other => return other.clone(),
     };
-    if saved.get("count").is_none() {
-        saved.put("count", NbtTag::Int(1));
+    if saved.node("count").is_none() {
+        saved.insert("count", NbtTag::Int(1));
     }
     NbtTag::Compound(saved)
 }
@@ -71,7 +71,7 @@ fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String
     *carrier.patch_mut() = patch;
     let written = write_saved(&carrier, &names).map_err(|error| format!("{error:?}"))?;
     Ok(written
-        .get("components")
+        .node("components")
         .cloned()
         .unwrap_or_else(|| NbtTag::Compound(NbtCompound::new())))
 }
@@ -152,7 +152,7 @@ fn run(name: &str, visit: impl Fn(&mut Family, &str, &NbtCompound)) -> Vec<Strin
 }
 
 fn string<'a>(map: &'a NbtCompound, key: &str) -> Option<&'a str> {
-    match map.get(key) {
+    match map.node(key) {
         Some(NbtTag::String(text)) => Some(text),
         _ => None,
     }
@@ -176,21 +176,21 @@ fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
         _ => None,
     };
     if let Some((form, field)) = field
-        && let Some(value) = map.get(field)
+        && let Some(value) = map.node(field)
     {
         family.check(form, file, &format!("{at}.{field}"), value);
     }
-    if map.get("trigger").is_some()
-        && let Some(NbtTag::Compound(conditions)) = map.get("conditions")
+    if map.node("trigger").is_some()
+        && let Some(NbtTag::Compound(conditions)) = map.node("conditions")
     {
         for field in ["item", "rod", "fired_from_weapon"] {
-            if let Some(predicate) = conditions.get(field) {
+            if let Some(predicate) = conditions.node(field) {
                 let at = format!("{at}.conditions.{field}");
                 family.check(Form::ItemPredicate, file, &at, predicate);
             }
         }
         for field in ["items", "ingredients"] {
-            if let Some(NbtTag::List(predicates)) = conditions.get(field) {
+            if let Some(NbtTag::List(predicates)) = conditions.node(field) {
                 for (i, predicate) in predicates.iter().enumerate() {
                     let at = format!("{at}.conditions.{field}[{i}]");
                     family.check(Form::ItemPredicate, file, &at, predicate);
@@ -199,15 +199,15 @@ fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
         }
     }
     for field in ["minecraft:equipment", "minecraft:slots"] {
-        if let Some(NbtTag::Compound(slots)) = map.get(field) {
+        if let Some(NbtTag::Compound(slots)) = map.node(field) {
             for (slot, predicate) in &slots.child_tags {
                 let at = format!("{at}.{field}.{slot}");
                 family.check(Form::ItemPredicate, file, &at, predicate);
             }
         }
     }
-    if let Some(NbtTag::Compound(display)) = map.get("display")
-        && let Some(icon) = display.get("icon")
+    if let Some(NbtTag::Compound(display)) = map.node("display")
+        && let Some(icon) = display.node("icon")
     {
         family.check(Form::Template, file, &format!("{at}.display.icon"), icon);
     }
@@ -226,7 +226,7 @@ mod exhaustive {
                 "minecraft:brewing" => "output",
                 _ => "result",
             };
-            let Some(result) = root.get(field) else {
+            let Some(result) = root.node(field) else {
                 return;
             };
             let transmute = matches!(
@@ -235,9 +235,9 @@ mod exhaustive {
             );
             if let NbtTag::Compound(result) = result
                 && transmute
-                && result.get("id").is_none()
+                && result.node("id").is_none()
             {
-                if let Some(components) = result.get("components") {
+                if let Some(components) = result.node("components") {
                     family.check(
                         Form::Patch,
                         file,
@@ -259,12 +259,12 @@ mod exhaustive {
 
     fn villager_trades_carry_templates_and_exact_predicates() -> Vec<String> {
         run("villager_trade", |family, file, root| {
-            if let Some(gives) = root.get("gives") {
+            if let Some(gives) = root.node("gives") {
                 family.check(Form::Template, file, "gives", gives);
             }
             for field in ["wants", "additional_wants"] {
-                if let Some(NbtTag::Compound(cost)) = root.get(field)
-                    && let Some(components) = cost.get("components")
+                if let Some(NbtTag::Compound(cost)) = root.node(field)
+                    && let Some(components) = cost.node("components")
                 {
                     family.check(
                         Form::Patch,

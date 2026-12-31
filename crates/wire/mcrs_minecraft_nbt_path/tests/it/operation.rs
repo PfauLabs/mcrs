@@ -1,5 +1,5 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_path::NbtPathOperationError;
 
 use crate::{list, path, tag};
@@ -147,13 +147,13 @@ fn loot_mod_051_set_converts_the_value_to_the_element_type_of_an_array() {
         ("[L; 0l]", NbtTag::Float(-0.5), "[L; -1l]"),
     ];
     for (array, value, expected) in cases {
-        let mut root = NbtTag::List(vec![tag(array)]);
+        let mut root = NbtTag::from(vec![tag(array)]);
         assert_eq!(
             path("[0][0]").set(&mut root, value),
             Ok(()),
             "{array} {value:?}"
         );
-        assert_eq!(root, NbtTag::List(vec![tag(expected)]), "{array} {value:?}");
+        assert_eq!(root, NbtTag::from(vec![tag(expected)]), "{array} {value:?}");
     }
 }
 
@@ -163,7 +163,7 @@ fn loot_mod_051_a_value_that_is_not_numeric_leaves_the_array_unchanged() {
         for value in ["\"x\"", "{}", "[1]"] {
             let mut root = NbtTag::Compound(NbtCompound::new());
             if let NbtTag::Compound(compound) = &mut root {
-                compound.put("a", tag(array));
+                compound.insert("a", tag(array));
             }
             let before = root.clone();
             let result = path(text).set(&mut root, &tag(value));
@@ -178,7 +178,7 @@ fn loot_mod_051_set_fails_before_any_change_when_nodes_plus_level_reach_512() {
     let nested = |level: usize, innermost: NbtTag| {
         let mut value = innermost;
         for _ in 0..level {
-            value = NbtTag::List(vec![value]);
+            value = NbtTag::from(vec![value]);
         }
         value
     };
@@ -190,7 +190,7 @@ fn loot_mod_051_set_fails_before_any_change_when_nodes_plus_level_reach_512() {
             NbtTag::Int(1),
             Err(NbtPathOperationError::TooDeep),
         ),
-        ("a", 510, NbtTag::IntArray(vec![1]), Ok(())),
+        ("a", 510, NbtTag::from(vec![1]), Ok(())),
         ("a.b", 509, NbtTag::Int(1), Ok(())),
         (
             "a.b",

@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -91,10 +91,10 @@ pub(crate) fn compound(compound: &mut NbtCompound, position: Position) -> u64 {
 
 fn is_stack(compound: &NbtCompound) -> bool {
     let counted = matches!(
-        compound.get(COUNT),
+        compound.node(COUNT),
         Some(NbtTag::Byte(_) | NbtTag::Short(_) | NbtTag::Int(_) | NbtTag::Long(_))
     );
-    let patched = matches!(compound.get(COMPONENTS), Some(NbtTag::Compound(_)));
+    let patched = matches!(compound.node(COMPONENTS), Some(NbtTag::Compound(_)));
     (counted || patched)
         && PAIR.is_some_and(|pair| {
             compound

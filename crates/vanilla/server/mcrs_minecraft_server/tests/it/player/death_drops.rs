@@ -23,8 +23,8 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -83,29 +83,29 @@ struct Case {
 
 fn stack(item: Item, count: u8) -> NbtCompound {
     let mut stack = NbtCompound::new();
-    stack.put_string("id", item.as_static_str().to_owned());
-    stack.put_int("count", i32::from(count));
+    stack.insert("id", item.as_static_str().to_owned());
+    stack.insert("count", i32::from(count));
     stack
 }
 
 fn file(case: &Case) -> PlayerDat {
     let mut main = stack(STONE.item, STONE.count);
-    main.put_byte("Slot", 3);
+    main.insert("Slot", 3_i8);
     let mut helmet = stack(HELMET.item, HELMET.count);
     if let Some(enchantment) = case.helmet_enchantment {
         let mut levels = NbtCompound::new();
-        levels.put_int(enchantment, 1);
+        levels.insert(enchantment, 1);
         let mut components = NbtCompound::new();
-        components.put("minecraft:enchantments", levels);
-        helmet.put("components", components);
+        components.insert("minecraft:enchantments", levels);
+        helmet.insert("components", components);
     }
     let mut equipment = NbtCompound::new();
-    equipment.put("head", helmet);
-    equipment.put("offhand", stack(TORCH.item, TORCH.count));
+    equipment.insert("head", helmet);
+    equipment.insert("offhand", stack(TORCH.item, TORCH.count));
     let mut dat = PlayerDat::default();
-    dat.root.put_list("Inventory", vec![NbtTag::Compound(main)]);
-    dat.root.put("equipment", equipment);
-    dat.root.put_int("playerGameType", case.game_type);
+    dat.root.insert("Inventory", vec![NbtTag::Compound(main)]);
+    dat.root.insert("equipment", equipment);
+    dat.root.insert("playerGameType", case.game_type);
     dat
 }
 

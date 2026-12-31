@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_resource::ResourceLocation;
 

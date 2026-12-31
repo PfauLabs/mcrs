@@ -18,7 +18,7 @@ use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKi
 use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};

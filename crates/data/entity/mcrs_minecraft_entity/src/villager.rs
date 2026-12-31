@@ -80,20 +80,20 @@ impl Decode<'_> for VillagerData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::NbtCompound;
+    use mcrs_minecraft_nbt::NbtTag;
     use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 
     fn compound(fields: &[(&str, NbtTag)]) -> NbtTag {
         let mut compound = NbtCompound::default();
         for (name, tag) in fields {
-            compound.put(name, tag.clone());
+            compound.insert(*name, tag.clone());
         }
         NbtTag::Compound(compound)
     }
 
     fn text(value: &str) -> NbtTag {
-        NbtTag::String(value.to_owned())
+        NbtTag::from(value.to_owned())
     }
 
     #[test]

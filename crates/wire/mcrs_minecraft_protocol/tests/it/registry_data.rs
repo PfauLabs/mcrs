@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -7,7 +7,7 @@ use crate::encoded;
 
 fn compound(name: &str, value: i32) -> NbtCompound {
     let mut compound = NbtCompound::new();
-    compound.put_int(name, value);
+    compound.insert(name, value);
     compound
 }
 
@@ -27,11 +27,9 @@ fn registry_data_decodes_exactly_its_own_bytes() {
                 },
                 mcrs_minecraft_protocol::configuration::Entry {
                     id: ResourceLocation::read("minecraft:axe").expect("entry id"),
-                    data: Some(std::borrow::Cow::Owned(
-                        mcrs_minecraft_nbt::nbt_tag::NbtTag::List(vec![
-                            compound("weight", 1).into(),
-                        ]),
-                    )),
+                    data: Some(std::borrow::Cow::Owned(mcrs_minecraft_nbt::NbtTag::List(
+                        [compound("weight", 1).into()].into_iter().collect(),
+                    ))),
                 },
             ],
         };

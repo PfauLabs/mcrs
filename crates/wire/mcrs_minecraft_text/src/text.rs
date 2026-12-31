@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use mcrs_minecraft_codec::{ArgbInt, CutIntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, wire_as_named};

@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 
@@ -62,8 +62,8 @@ fn heightmaps(protocol: i32) -> Vec<u8> {
         return [var(3), map(1, 11), map(4, 44), map(5, 55)].concat();
     }
     let mut maps = NbtCompound::new();
-    maps.put("WORLD_SURFACE", NbtTag::LongArray(vec![11]));
-    maps.put("MOTION_BLOCKING", NbtTag::LongArray(vec![44]));
+    maps.insert("WORLD_SURFACE", NbtTag::from(vec![11_i64]));
+    maps.insert("MOTION_BLOCKING", NbtTag::from(vec![44_i64]));
     encoded(NbtTag::Compound(maps))
 }
 
@@ -90,9 +90,9 @@ fn sign(protocol: i32) -> NbtTag {
 fn spawner(protocol: i32) -> NbtTag {
     let data = |entity| {
         let mut spawn = NbtCompound::new();
-        spawn.put("entity", entity);
+        spawn.insert("entity", entity);
         let mut block = NbtCompound::new();
-        block.put("SpawnData", NbtTag::Compound(spawn));
+        block.insert("SpawnData", NbtTag::Compound(spawn));
         NbtTag::Compound(block)
     };
     if protocol == NEWER {
@@ -106,13 +106,13 @@ fn spawner(protocol: i32) -> NbtTag {
         }"#));
     }
     let mut entity = NbtCompound::new();
-    entity.put_string("CustomName", "\"p\"".to_string());
-    entity.put_string("id", "minecraft:pig".to_string());
-    entity.put(
+    entity.insert("CustomName", "\"p\"".to_string());
+    entity.insert("id", "minecraft:pig".to_string());
+    entity.insert(
         "HandItems",
         tag(r#"[{ "id": "minecraft:egg", "count": 1 }, {}]"#),
     );
-    entity.put("Saddle", NbtTag::Byte(1));
+    entity.insert("Saddle", NbtTag::Byte(1));
     data(NbtTag::Compound(entity))
 }
 
@@ -134,7 +134,7 @@ fn level_chunk(protocol: i32, block: &str) -> Vec<u8> {
 fn enter_level(run: &mut Run, height: i32) {
     let dimension = |height| {
         let mut body = NbtCompound::new();
-        body.put_int("height", height);
+        body.insert("height", height);
         body
     };
     run.register(

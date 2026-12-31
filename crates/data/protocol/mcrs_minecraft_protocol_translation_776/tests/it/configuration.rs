@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -15,20 +15,17 @@ fn location(text: &'static str) -> ResourceLocation<'static> {
 }
 
 fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
-    NbtTag::Compound(NbtCompound {
-        child_tags: fields
-            .into_iter()
-            .map(|(key, tag)| (key.to_owned(), tag))
-            .collect(),
-    })
+    NbtTag::Compound(NbtCompound::from_iter(
+        fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)),
+    ))
 }
 
 fn string(text: &str) -> NbtTag {
-    NbtTag::String(text.to_owned())
+    NbtTag::from(text.to_owned())
 }
 
 fn list(items: Vec<NbtTag>) -> NbtTag {
-    NbtTag::List(items)
+    NbtTag::from(items)
 }
 
 fn translate_body(registry: &'static str, body: NbtTag) -> NbtTag {
@@ -60,7 +57,7 @@ fn at<'a>(tag: &'a NbtTag, path: &str) -> Option<&'a NbtTag> {
     path.split('.')
         .filter(|step| !step.is_empty())
         .try_fold(tag, |tag, step| match tag {
-            NbtTag::Compound(compound) => compound.get(step),
+            NbtTag::Compound(compound) => compound.node(step),
             NbtTag::List(items) => items.get(step.parse::<usize>().ok()?),
             _ => None,
         })
@@ -493,7 +490,7 @@ fn bodies_take_the_form_of_26_2() {
         for (path, expected) in case.present {
             let actual = at(&output, path);
             assert!(
-                actual.is_some_and(|actual| expected.matches(actual)),
+                actual.is_some_and(|actual| expected.matches(actual.view())),
                 "{}: {path} is {actual:?}, expected {expected:?}",
                 case.name
             );

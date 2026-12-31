@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::nbt::NbtCompound;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, TranslateError};

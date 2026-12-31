@@ -1,6 +1,6 @@
 use crate::{Group, ListKind, ReportError};
 use core::ops::Range;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Clone, Debug)]

@@ -33,8 +33,8 @@ use crate::shaped::component;
 use crate::shaped::names;
 use crate::shaped::workspace;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 
 fn count() -> Count {
     Count::new(1).expect("one is a count")
@@ -256,7 +256,7 @@ fn compared(left: ItemTemplate, right: ItemTemplate) -> [bool; 2] {
 fn compound(entries: &[(&str, NbtTag)]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for (key, value) in entries {
-        compound.put(key, value.clone());
+        compound.insert(*key, value.clone());
     }
     NbtTag::Compound(compound)
 }
@@ -289,7 +289,7 @@ fn stk_eq_005_and_006_compare_by_the_value_of_the_shape() {
         with_saved_named(
             ItemTemplate::new(Kind(0), count()),
             DataComponentType::Bees,
-            &NbtTag::List(vec![occupant]),
+            &NbtTag::from(vec![occupant]),
             names(),
         )
     };
@@ -376,7 +376,7 @@ fn a_tool_rule_takes_a_speed_above_zero_and_below_infinity_and_a_food_takes_a_na
             ("blocks", NbtTag::String("minecraft:stone".into())),
             ("speed", NbtTag::Float(speed)),
         ]);
-        compound(&[("rules", NbtTag::List(vec![rule]))])
+        compound(&[("rules", NbtTag::from(vec![rule]))])
     };
     let cases = [
         ("speed 0", 0.0, false),

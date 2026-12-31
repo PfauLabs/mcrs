@@ -4,7 +4,7 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::Budget;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, EndpointProfile, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Transform, TranslationBuffers};
@@ -26,14 +26,14 @@ fn strings(values: &[&str]) -> NbtTag {
     NbtTag::List(
         values
             .iter()
-            .map(|value| NbtTag::String((*value).to_owned()))
+            .map(|value| NbtTag::from((*value).to_owned()))
             .collect(),
     )
 }
 
 fn lock(items: &[&str], attributes: NbtTag) -> NbtTag {
     let modifier = compound(vec![("attribute", attributes)]);
-    let modifiers = compound(vec![("contains", NbtTag::List(vec![modifier]))]);
+    let modifiers = compound(vec![("contains", NbtTag::from(vec![modifier]))]);
     let predicate = compound(vec![("modifiers", modifiers)]);
     compound(vec![
         ("items", strings(items)),
@@ -50,9 +50,9 @@ fn with_component(lock: NbtTag, component: Option<(&str, NbtTag)>) -> NbtTag {
     };
     let mut components = NbtCompound::new();
     if let Some((component, value)) = component {
-        components.put(component, value);
+        components.insert(component, value);
     }
-    lock.put("components", NbtTag::Compound(components));
+    lock.insert("components", NbtTag::Compound(components));
     NbtTag::Compound(lock)
 }
 
@@ -98,8 +98,8 @@ fn sent_lock(client: i32, lock: &NbtTag) -> NbtTag {
 
 fn sent_hover(client: i32, lock: &NbtTag) -> NbtTag {
     let hover = compound(vec![
-        ("action", NbtTag::String("show_item".to_owned())),
-        ("id", NbtTag::String("minecraft:stick".to_owned())),
+        ("action", NbtTag::from("show_item".to_owned())),
+        ("id", NbtTag::from("minecraft:stick".to_owned())),
         ("count", NbtTag::Int(1)),
         (
             "components",
@@ -107,7 +107,7 @@ fn sent_hover(client: i32, lock: &NbtTag) -> NbtTag {
         ),
     ]);
     let text = compound(vec![
-        ("text", NbtTag::String("x".to_owned())),
+        ("text", NbtTag::from("x".to_owned())),
         ("hover_event", hover),
     ]);
     let mut body = Vec::new();
@@ -118,9 +118,9 @@ fn sent_hover(client: i32, lock: &NbtTag) -> NbtTag {
     let NbtTag::Compound(text) = text else {
         panic!("the text is not a compound: {text:?}");
     };
-    text.get_compound("hover_event")
-        .and_then(|hover| hover.get_compound("components"))
-        .and_then(|components| components.get("minecraft:lock"))
+    text.node_compound("hover_event")
+        .and_then(|hover| hover.node_compound("components"))
+        .and_then(|components| components.node("minecraft:lock"))
         .unwrap()
         .clone()
 }
@@ -129,7 +129,7 @@ fn sent_hover(client: i32, lock: &NbtTag) -> NbtTag {
 fn an_older_client_gets_no_name_that_it_lacks_in_an_nbt_set() {
     let armor = || strings(&["minecraft:armor"]);
     let drag = || strings(&["minecraft:air_drag_modifier"]);
-    let none = || NbtTag::List(Vec::new());
+    let none = || NbtTag::List(Vec::new().into());
     let items = |item| [item, "minecraft:stone"];
     let rows = [
         (
@@ -158,7 +158,7 @@ fn an_older_client_gets_no_name_that_it_lacks_in_an_nbt_set() {
                 lock(&items("minecraft:sulfur_cube_bucket"), armor()),
                 Some((
                     "minecraft:sulfur_cube_content",
-                    compound(vec![("id", NbtTag::String("minecraft:stone".to_owned()))]),
+                    compound(vec![("id", NbtTag::from("minecraft:stone".to_owned()))]),
                 )),
             ),
             with_component(lock(&items("minecraft:tadpole_bucket"), armor()), None),
@@ -172,11 +172,11 @@ fn an_older_client_gets_no_name_that_it_lacks_in_an_nbt_set() {
                     compound(vec![
                         (
                             "uses",
-                            NbtTag::String("minecraft:brewing/uses_default".to_owned()),
+                            NbtTag::from("minecraft:brewing/uses_default".to_owned()),
                         ),
                         (
                             "speed_multiplier",
-                            NbtTag::String("minecraft:brewing/speed_default".to_owned()),
+                            NbtTag::from("minecraft:brewing/speed_default".to_owned()),
                         ),
                     ]),
                 )),
@@ -252,7 +252,7 @@ fn cooldown(group: &str) -> Vec<u8> {
 fn cooled_lock(group: &str) -> NbtTag {
     let cooldown = compound(vec![
         ("seconds", NbtTag::Float(1.5)),
-        ("cooldown_group", NbtTag::String(group.to_owned())),
+        ("cooldown_group", NbtTag::from(group.to_owned())),
     ]);
     compound(vec![(
         "components",
@@ -380,13 +380,13 @@ impl Skips {
     }
 
     fn matches_the_full_walk(&mut self, component: usize, data: &NbtCompound) {
-        let lock = if data.get("lock").is_some() {
+        let lock = if data.node("lock").is_some() {
             "minecraft:lock"
         } else {
             "lock"
         };
         let mut walked = data.clone();
-        walked.put(lock, NbtTag::Compound(NbtCompound::new()));
+        walked.insert(lock, NbtTag::Compound(NbtCompound::new()));
         let data = NbtTag::Compound(data.clone());
         let walked = NbtTag::Compound(walked);
         for hop in [Direction::Down, Direction::Up] {
@@ -446,14 +446,14 @@ fn without_the_empty_lock(name: &str, sent: &[u8]) -> Vec<u8> {
 }
 
 fn shapes(name: &str) -> Vec<NbtCompound> {
-    let string = |value: &str| NbtTag::String(value.to_owned());
+    let string = |value: &str| NbtTag::from(value.to_owned());
     let in_a_stack = |value: NbtTag| {
         let item = compound(vec![
             ("id", string("minecraft:stone")),
             ("count", NbtTag::Int(1)),
             ("components", compound(vec![(name, value)])),
         ]);
-        compound(vec![("Items", NbtTag::List(vec![item]))])
+        compound(vec![("Items", NbtTag::from(vec![item]))])
     };
     let spawned = compound(vec![("entity", compound(vec![("id", string(name))]))]);
     [
@@ -468,7 +468,7 @@ fn shapes(name: &str) -> Vec<NbtCompound> {
         compound(vec![(name, compound(vec![("id", string(name))]))]),
         compound(vec![(
             name,
-            NbtTag::List(vec![compound(vec![("id", string("minecraft:brick"))])]),
+            NbtTag::from(vec![compound(vec![("id", string("minecraft:brick"))])]),
         )]),
         compound(vec![("type", string(name))]),
         compound(vec![

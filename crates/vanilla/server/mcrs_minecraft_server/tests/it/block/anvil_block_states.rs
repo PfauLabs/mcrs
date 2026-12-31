@@ -4,8 +4,8 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_voxel::BlockStateId;
 
 fn text(value: &PropertyValue) -> String {
@@ -30,13 +30,13 @@ fn state_properties(block: &BlockEntry, state: BlockStateId) -> Vec<(&str, &Prop
 
 fn entry(name: &str, properties: &[(&str, String)]) -> NbtTag {
     let mut entry = NbtCompound::new();
-    entry.put_string("id", name.to_string());
+    entry.insert("id", name.to_string());
     if !properties.is_empty() {
         let mut props = NbtCompound::new();
         for (key, value) in properties {
-            props.put_string(key, value.clone());
+            props.insert(*key, value.clone());
         }
-        entry.put_component("properties", props);
+        entry.insert("properties", props);
     }
     NbtTag::Compound(entry)
 }
@@ -52,22 +52,22 @@ fn default_entry(block: &BlockEntry) -> NbtTag {
 fn section(y: i8, palette: Vec<NbtTag>) -> NbtTag {
     let len = palette.len();
     let mut states = NbtCompound::new();
-    states.put_list("palette", palette);
+    states.insert("palette", palette);
     if len > 1 {
         let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(4);
         let bits = mcrs_minecraft_chunk::Bits::new(bits).unwrap();
         let indices: Vec<u16> = (0..4096).map(|i| (i % len) as u16).collect();
-        states.put(
+        states.insert(
             "data",
-            NbtTag::LongArray(
+            NbtTag::from(
                 mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
                     .into_vec(),
             ),
         );
     }
     let mut section = NbtCompound::new();
-    section.put_byte("Y", y);
-    section.put_component("block_states", states);
+    section.insert("Y", y);
+    section.insert("block_states", states);
     NbtTag::Compound(section)
 }
 
@@ -75,11 +75,11 @@ fn section_with_light(y: i8, palette: Vec<NbtTag>, sky: u8, block: u8) -> NbtTag
     let NbtTag::Compound(mut section) = section(y, palette) else {
         unreachable!()
     };
-    section.put(
+    section.insert(
         "SkyLight",
         NbtTag::ByteArray(vec![sky; LIGHT_BYTES].into_boxed_slice()),
     );
-    section.put(
+    section.insert(
         "BlockLight",
         NbtTag::ByteArray(vec![block; LIGHT_BYTES].into_boxed_slice()),
     );
@@ -92,17 +92,17 @@ fn chunk(sections: Vec<NbtTag>) -> Result<Chunk, ChunkError> {
 
 fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, ChunkError> {
     let mut root = NbtCompound::new();
-    root.put_int("DataVersion", mcrs_minecraft_core::VERSION.world_version);
-    root.put_int("xPos", 0);
-    root.put_int("zPos", 0);
+    root.insert("DataVersion", mcrs_minecraft_core::VERSION.world_version);
+    root.insert("xPos", 0);
+    root.insert("zPos", 0);
     if let Some(y_pos) = y_pos {
-        root.put_int("yPos", y_pos);
+        root.insert("yPos", y_pos);
     }
-    root.put_string("status", "minecraft:full".to_string());
-    root.put_bool("isLightOn", true);
-    root.put_long("InhabitedTime", 0);
-    root.put_long("LastUpdate", 0);
-    root.put_list("sections", sections);
+    root.insert("status", "minecraft:full".to_string());
+    root.insert("isLightOn", true);
+    root.insert("InhabitedTime", 0_i64);
+    root.insert("LastUpdate", 0_i64);
+    root.insert("sections", sections);
     let mut file = Vec::new();
     root.write_file(&mut file, "").unwrap();
     let bytes = file;

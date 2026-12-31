@@ -21,8 +21,8 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_player_file_fixtures::{load_player_file, temp_world_dir, test_profile};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::sorted;
@@ -65,17 +65,17 @@ fn spawn_player(app: &mut App) -> Entity {
 }
 
 fn s(value: &str) -> NbtTag {
-    NbtTag::String(value.to_owned())
+    NbtTag::from(value.to_owned())
 }
 
 fn doubles(values: [f64; 3]) -> NbtTag {
-    NbtTag::List(values.map(NbtTag::Double).to_vec())
+    NbtTag::from(values.map(NbtTag::Double).to_vec())
 }
 
 fn compound_of(entries: Vec<(&str, NbtTag)>) -> NbtCompound {
     let mut compound = NbtCompound::new();
     for (key, tag) in entries {
-        compound.put(key, tag);
+        compound.insert(key, tag);
     }
     compound
 }
@@ -85,7 +85,7 @@ fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
 }
 
 fn list_of(values: Vec<NbtTag>) -> NbtTag {
-    NbtTag::List(values)
+    NbtTag::from(values)
 }
 
 fn flags(keys: &[&'static str], value: i8) -> Vec<(&'static str, NbtTag)> {
@@ -97,8 +97,8 @@ fn flags(keys: &[&'static str], value: i8) -> Vec<(&'static str, NbtTag)> {
     reason = "the file is one table with a row for each key of the layout"
 )]
 fn vanilla_player() -> NbtCompound {
-    let uuid = NbtTag::IntArray(vec![0, 0, 0, UUID as i32]);
-    let ints = |values: &[i32]| NbtTag::IntArray(values.to_vec());
+    let uuid = NbtTag::from(vec![0, 0, 0, UUID as i32]);
+    let ints = |values: &[i32]| NbtTag::from(values.to_vec());
     let entity = |id: &str| {
         compound(vec![
             ("id", s(id)),
@@ -377,7 +377,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
 fn a_key_that_the_layout_does_not_list_fails_the_load() {
     let dir = temp_world_dir().unwrap();
     let mut root = vanilla_player();
-    root.put_string("Surprise", "x".to_owned());
+    root.insert("Surprise", "x".to_owned());
     write_file(&dir, root);
 
     let mut app = app(&dir);
@@ -391,7 +391,7 @@ fn a_key_that_the_layout_does_not_list_fails_the_load() {
 fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
     let dir = temp_world_dir().unwrap();
     let mut root = NbtCompound::new();
-    root.put_string("Dimension", "minecraft:overworld".to_owned());
+    root.insert("Dimension", "minecraft:overworld".to_owned());
     write_file(&dir, root);
 
     let mut app = app(&dir);
@@ -413,7 +413,7 @@ fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
 fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
     let dir = temp_world_dir().unwrap();
     let mut root = vanilla_player();
-    root.put_string("Team", "red".to_owned());
+    root.insert("Team", "red".to_owned());
     write_file(&dir, root);
 
     let mut app = app(&dir);
@@ -437,7 +437,7 @@ fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
 fn put_in(tag: &mut NbtTag, path: &[&str], key: &str, value: NbtTag) -> Option<()> {
     match (tag, path.split_first()) {
         (NbtTag::Compound(compound), None) => {
-            compound.put(key, value);
+            compound.insert(key, value);
             Some(())
         }
         (NbtTag::Compound(compound), Some((head, rest))) => {

@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_769;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::HolderId;
@@ -39,13 +39,13 @@ fn predicate(blocks: Vec<u8>, state: [&str; 2]) -> Vec<u8> {
 }
 
 fn text() -> Vec<u8> {
-    encoded(NbtTag::String("t".to_string()))
+    encoded(NbtTag::from("t".to_string()))
 }
 
 fn compound(entries: &[(&str, &str)]) -> Vec<u8> {
     let mut state = NbtCompound::new();
     for (key, value) in entries {
-        state.put_string(key, (*value).to_string());
+        state.insert(*key, (*value).to_string());
     }
     encoded(NbtTag::Compound(state))
 }

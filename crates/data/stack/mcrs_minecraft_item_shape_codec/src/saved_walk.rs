@@ -1,8 +1,8 @@
-use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use mcrs_minecraft_item_shape::Bare;
@@ -57,7 +57,7 @@ pub trait SavedSink {
 
     fn stack(&mut self, item: Option<&str>, components: &mut NbtCompound);
 
-    fn component_key(&mut self, name: &mut String);
+    fn component_key(&mut self, name: &str) -> Option<TagString>;
 
     fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool;
 
@@ -95,7 +95,9 @@ impl SavedSink for Probe {
 
     fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
-    fn component_key(&mut self, _: &mut alloc::string::String) {}
+    fn component_key(&mut self, _: &str) -> Option<TagString> {
+        None
+    }
 
     fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
         true
@@ -327,12 +329,8 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
                 item,
                 array.iter().map(|byte| NbtTag::Byte(byte.cast_signed())),
             )?,
-            NbtTag::IntArray(array) => {
-                self.array(item, array.iter().map(|int| NbtTag::Int(*int)))?
-            }
-            NbtTag::LongArray(array) => {
-                self.array(item, array.iter().map(|long| NbtTag::Long(*long)))?
-            }
+            NbtTag::IntArray(array) => self.array(item, array.iter().map(NbtTag::Int))?,
+            NbtTag::LongArray(array) => self.array(item, array.iter().map(NbtTag::Long))?,
             tag if single == Single::Bare => {
                 self.value(item, tag, sink)?;
                 1
@@ -351,7 +349,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
                         return true;
                     };
                     record
-                        .get(field.name)
+                        .node(field.name)
                         .is_none_or(|key| sink.keeps(*table, key))
                 })
             }
@@ -385,7 +383,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
                 break;
             };
             let read = (name.as_ptr(), name.len());
-            let mut named = NbtTag::String(core::mem::take(name));
+            let mut named = NbtTag::from(core::mem::take(name));
             let walked = self.value(key, &mut named, sink);
             if let NbtTag::String(mapped) = named {
                 *name = mapped;
@@ -422,8 +420,8 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
     }
 
     fn predicates<S: SavedSink>(self, roots: Roots, map: &mut NbtCompound, sink: &mut S) {
+        map.rename_keys(|name, _| sink.component_key(name));
         retain_checked(map, sink, |name, child, sink| {
-            sink.component_key(name);
             self.predicate(roots, name, child, sink)
         });
     }
@@ -464,6 +462,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
             place: TextPlace::Strict,
             ..self
         };
+        map.rename_keys(|name, _| sink.component_key(name));
         retain_checked(map, sink, |name, child, sink| {
             within.component(name, child, removals, sink)
         });
@@ -471,15 +470,14 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
 
     fn component<S: SavedSink>(
         self,
-        name: &mut String,
+        name: &str,
         child: &mut NbtTag,
         removals: Removals,
         sink: &mut S,
     ) -> Checked {
-        sink.component_key(name);
         let (removal, name) = match (removals, name.strip_prefix(REMOVAL_MARKER)) {
             (Removals::Allowed, Some(name)) => (true, name),
-            _ => (false, name.as_str()),
+            _ => (false, name),
         };
         let resolved = location(name)
             .ok()
@@ -719,9 +717,9 @@ enum Removals {
 fn retain_checked<S: SavedSink>(
     map: &mut NbtCompound,
     sink: &mut S,
-    mut check: impl FnMut(&mut String, &mut NbtTag, &mut S) -> Checked,
+    mut check: impl FnMut(&str, &mut NbtTag, &mut S) -> Checked,
 ) {
-    map.child_tags.retain_mut(|(name, child)| {
+    map.retain(|name, child| {
         let losses = sink.losses();
         let Checked::Failed { counted } = check(name, child, sink) else {
             return true;
@@ -793,7 +791,7 @@ fn string(tag: &NbtTag) -> Result<&str, ShapeError> {
     }
 }
 
-fn repeated(entries: &[(String, NbtTag)], at: usize) -> bool {
+fn repeated(entries: &[(TagString, NbtTag)], at: usize) -> bool {
     let Some((name, _)) = entries.get(at) else {
         return false;
     };
@@ -827,7 +825,7 @@ fn entry_set<S: SavedSink>(
         }
         NbtTag::String(_) if sink.keeps(table, tag) => entry(table, tag, sink),
         NbtTag::String(_) => {
-            *tag = NbtTag::List(Vec::new());
+            *tag = NbtTag::List(Vec::new().into());
             Ok(())
         }
         NbtTag::List(names) => {
@@ -860,7 +858,7 @@ fn nbt(form: NbtForm, tag: &NbtTag) -> Result<(), ShapeError> {
 fn typed_nbt(tag: &NbtTag) -> Result<(), ShapeError> {
     match tag {
         NbtTag::String(_) => Ok(()),
-        NbtTag::Compound(map) => match map.get(ID) {
+        NbtTag::Compound(map) => match map.node(ID) {
             Some(NbtTag::String(id)) => location(id).map(drop),
             _ => Err(ShapeError::Malformed),
         },

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_datapack::Typed;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 
 pub enum Source<'s> {
     File { path: &'s str, bytes: Cow<'s, [u8]> },

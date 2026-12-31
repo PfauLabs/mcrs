@@ -15,7 +15,7 @@ use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_shape_codec::read_wire;
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_wire::{Decode, Encode};

@@ -1,7 +1,7 @@
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::{
     from_file, from_tag, nbt_int_array, nbt_long_array, to_nbt_compound, write_file,
 };
@@ -156,23 +156,23 @@ enum Wide {
 #[test]
 fn a_registry_value_keeps_its_nbt_tag_types() {
     let mut tags = NbtCompound::new();
-    tags.put_byte("byte", -3);
-    tags.put_short("short", 300);
-    tags.put_int("int", 70_000);
-    tags.put_long("long", 5_000_000_000);
-    tags.put_float("float", 1.5);
-    tags.put_double("double", 2.25);
-    tags.put_string("string", "text".into());
-    tags.put(
+    tags.insert("byte", -3_i8);
+    tags.insert("short", 300_i16);
+    tags.insert("int", 70_000);
+    tags.insert("long", 5_000_000_000_i64);
+    tags.insert("float", 1.5_f32);
+    tags.insert("double", 2.25);
+    tags.insert("string", NbtTag::String("text".into()));
+    tags.insert(
         "bytes",
         NbtTag::ByteArray(vec![1, 200, 3].into_boxed_slice()),
     );
-    tags.put("ints", NbtTag::IntArray(vec![1, -2, 70_000]));
-    tags.put("longs", NbtTag::LongArray(vec![1, -2, 5_000_000_000]));
-    tags.put_list("list", vec![NbtTag::Int(1), NbtTag::Int(2)]);
+    tags.insert("ints", NbtTag::from(vec![1, -2, 70_000]));
+    tags.insert("longs", NbtTag::from(vec![1_i64, -2, 5_000_000_000]));
+    tags.insert("list", vec![NbtTag::Int(1), NbtTag::Int(2)]);
     let mut inner = NbtCompound::new();
-    inner.put_short("inner", 4);
-    tags.put_component("compound", inner);
+    inner.insert("inner", 4_i16);
+    tags.insert("compound", inner);
 
     let value = Wide::Circle {
         byte: -3,

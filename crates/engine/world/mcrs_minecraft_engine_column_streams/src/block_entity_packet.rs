@@ -7,7 +7,7 @@ use mcrs_minecraft_block_entity::{
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_item_shape::{IdNames, NameIds, NoNames};
 use mcrs_minecraft_item_shape_codec::list_tag_members;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkDataBlockEntity;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEntityData;
 use mcrs_voxel::BlockStateId;

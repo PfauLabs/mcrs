@@ -5,12 +5,12 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, ValueRule,
-    drop_source_only_tracks, retain_counted,
+    drop_source_only_tracks, retain_entries,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -137,18 +137,16 @@ fn wolf_sounds(body: &mut NbtTag) {
     let NbtTag::Compound(root) = body else {
         return;
     };
-    let fields = core::mem::take(&mut root.child_tags);
+    let fields = core::mem::take(root);
     for (name, value) in fields {
         match (name.as_str(), value) {
             (ADULT_SOUNDS, NbtTag::Compound(adult)) => {
-                for (sound, value) in adult.child_tags {
-                    if sound != STEP_SOUND {
-                        root.child_tags.push((sound, value));
-                    }
-                }
+                root.extend(adult.into_iter().filter(|(sound, _)| sound != STEP_SOUND));
             }
             (BABY_SOUNDS, _) => {}
-            (_, value) => root.child_tags.push((name, value)),
+            (_, value) => {
+                root.insert(name, value);
+            }
         }
     }
 }
@@ -161,8 +159,8 @@ fn test_environment(tag: &mut NbtTag) {
                 .is_some_and(source_only_test_environment) =>
         {
             let mut all_of = NbtCompound::new();
-            all_of.put_string(TYPE, ALL_OF.to_string());
-            all_of.put_list(DEFINITIONS, Vec::new());
+            all_of.insert(TYPE, ALL_OF.to_string());
+            all_of.insert(DEFINITIONS, NbtTag::List(Vec::new().into()));
             *compound = all_of;
         }
         NbtTag::Compound(compound) => {
@@ -184,7 +182,7 @@ fn asset_id(row: &AssetRow, root: &mut NbtCompound) {
             continue;
         }
         if let Some(mapped) = mapped_asset(row, asset) {
-            *asset = mapped;
+            *asset = mapped.into();
         }
     }
 }
@@ -211,14 +209,12 @@ fn attributes(tag: &mut NbtTag) -> u64 {
     match tag {
         NbtTag::Compound(compound) => {
             let mut pruned = 0u64;
-            for (name, child) in &mut compound.child_tags {
+            for (name, child) in compound.iter_mut() {
                 if let NbtTag::Compound(map) = child
                     && name == ATTRIBUTES
                 {
                     pruned = pruned
-                        .saturating_add(retain_counted(&mut map.child_tags, |(key, _)| {
-                            !source_only_attribute(key)
-                        }));
+                        .saturating_add(retain_entries(map, |key, _| !source_only_attribute(key)));
                 }
                 pruned = pruned.saturating_add(attributes(child));
             }

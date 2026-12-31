@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use mcrs_minecraft_lang::{Piece, template_pieces};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_text::FormatCode;
 use mcrs_minecraft_text::{Color, Text, TextContent, TextTypes, TranslateArg};
 

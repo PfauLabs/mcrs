@@ -1,8 +1,9 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagString;
 
 use crate::error::IntegerType;
 use crate::text::StrText;
@@ -101,7 +102,7 @@ fn string(text: StrText<'_>) -> String {
 
 impl Build for Tags {
     type Value = NbtTag;
-    type Compound = NbtCompound;
+    type Compound = Vec<(TagString, NbtTag)>;
     type List = Vec<NbtTag>;
     type Array = TagArray;
 
@@ -117,26 +118,19 @@ impl Build for Tags {
     }
 
     fn string(&mut self, text: StrText<'_>) -> NbtTag {
-        NbtTag::String(string(text))
+        NbtTag::from(string(text))
     }
 
-    fn compound(&mut self) -> NbtCompound {
-        NbtCompound::new()
+    fn compound(&mut self) -> Self::Compound {
+        Vec::new()
     }
 
-    fn insert(&mut self, compound: &mut NbtCompound, key: StrText<'_>, value: NbtTag) {
-        match compound
-            .child_tags
-            .iter_mut()
-            .find(|(k, _)| key.chars().eq(k.chars()))
-        {
-            Some(entry) => entry.1 = value,
-            None => compound.child_tags.push((string(key), value)),
-        }
+    fn insert(&mut self, compound: &mut Self::Compound, key: StrText<'_>, value: NbtTag) {
+        compound.push((string(key).into(), value));
     }
 
-    fn finish_compound(&mut self, compound: NbtCompound) -> NbtTag {
-        NbtTag::Compound(compound)
+    fn finish_compound(&mut self, compound: Self::Compound) -> NbtTag {
+        NbtTag::Compound(NbtCompound::from_iter(compound))
     }
 
     fn list(&mut self) -> Vec<NbtTag> {
@@ -148,7 +142,7 @@ impl Build for Tags {
     }
 
     fn finish_list(&mut self, list: Vec<NbtTag>) -> NbtTag {
-        NbtTag::List(list)
+        NbtTag::from(list)
     }
 
     fn array(&mut self, kind: ArrayKind) -> TagArray {
@@ -170,8 +164,8 @@ impl Build for Tags {
     fn finish_array(&mut self, array: TagArray) -> NbtTag {
         match array {
             TagArray::Byte(values) => NbtTag::ByteArray(values.into_boxed_slice()),
-            TagArray::Int(values) => NbtTag::IntArray(values),
-            TagArray::Long(values) => NbtTag::LongArray(values),
+            TagArray::Int(values) => NbtTag::from(values),
+            TagArray::Long(values) => NbtTag::from(values),
         }
     }
 }

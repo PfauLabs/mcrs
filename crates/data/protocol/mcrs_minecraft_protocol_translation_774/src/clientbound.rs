@@ -6,7 +6,7 @@ use mcrs_minecraft_text::field_name::EXTRA;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
@@ -146,12 +146,12 @@ pub(crate) fn low_disk_space(
     }
     let part = |key: &str, value: &str| {
         let mut part = NbtCompound::new();
-        part.put_string(key, value.to_string());
+        part.insert(key, value.to_string());
         NbtTag::Compound(part)
     };
     let mut content = NbtCompound::new();
-    content.put_string(TEXT, alloc::string::String::new());
-    content.put_list(
+    content.insert(TEXT, alloc::string::String::new());
+    content.insert(
         EXTRA,
         vec![
             part(TRANSLATE, LOW_DISK_SPACE),

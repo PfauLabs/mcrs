@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SelectedTag<'t> {

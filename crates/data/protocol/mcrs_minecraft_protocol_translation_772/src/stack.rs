@@ -7,8 +7,8 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{Budget, NetworkTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
@@ -180,7 +180,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .ok_or_else(|| self.core.fail(malformed()))?;
         let span = self.tag_below(input, nbt_level)?;
         let mut compound = compound(span).ok_or_else(|| self.core.fail(malformed()))?;
-        compound.put_string(ID, key.to_string());
+        compound.insert(ID, key.to_string());
         Ok(compound)
     }
 

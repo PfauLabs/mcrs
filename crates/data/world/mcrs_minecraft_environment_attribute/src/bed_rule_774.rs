@@ -1,6 +1,6 @@
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_modifier::Operation;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use serde::Deserialize;
 
 use crate::read_error::AttributeReadError;
@@ -26,9 +26,9 @@ fn read(tag: &NbtTag) -> Result<BedRule774, AttributeReadError> {
     let NbtTag::Compound(fields) = tag else {
         return Err(AttributeReadError::Expected("a bed rule"));
     };
-    let modifier = match fields.get("modifier") {
+    let modifier = match fields.node("modifier") {
         Some(NbtTag::String(name)) => Operation::from_name(name)
-            .ok_or_else(|| AttributeReadError::UnknownModifier(name.clone()))?,
+            .ok_or_else(|| AttributeReadError::UnknownModifier(name.to_string()))?,
         Some(_) => return Err(AttributeReadError::ModifierNotString),
         None => return Err(AttributeReadError::Missing("modifier")),
     };
@@ -37,7 +37,7 @@ fn read(tag: &NbtTag) -> Result<BedRule774, AttributeReadError> {
     }
     decode(
         fields
-            .get("argument")
+            .node("argument")
             .ok_or(AttributeReadError::Missing("argument"))?,
     )
 }
@@ -47,7 +47,7 @@ pub fn fold_bed_rule_774<'a>(
 ) -> Result<Option<BedRule774>, AttributeReadError> {
     let key = EnvironmentAttribute::GameplayBedRule.as_static_str();
     let mut rule = None;
-    for tag in layers.into_iter().filter_map(|layer| layer.get(key)) {
+    for tag in layers.into_iter().filter_map(|layer| layer.node(key)) {
         rule = Some(read(tag)?);
     }
     Ok(rule)

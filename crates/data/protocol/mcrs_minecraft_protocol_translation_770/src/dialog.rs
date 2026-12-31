@@ -1,7 +1,7 @@
 use alloc::string::ToString;
 
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, same_key};
@@ -29,7 +29,7 @@ pub(crate) fn show(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, 
     let conduct = any(&dialog, &|name, value| {
         name == ID && matches!(value, NbtTag::String(id) if id == CODE_OF_CONDUCT)
     });
-    let text = NbtTag::String(if conduct { RULES } else { QUESTION }.to_string());
+    let text = NbtTag::from(if conduct { RULES } else { QUESTION }.to_string());
     c.out.edit(target::DISCONNECT, &[], |e| {
         let here = e.here();
         e.insert(&here, &text)

@@ -1,7 +1,7 @@
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack_saved::{write_saved, write_saved_with_slot};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 
 use crate::player_file::{EQUIPMENT, EQUIPMENT_KEY, EquipmentKey, INVENTORY_KEY, PlayerFile};
 use crate::{FileError, PlayerInventoryFile};
@@ -36,20 +36,20 @@ pub fn write<L: NameIds + IdNames>(
                     key: EQUIPMENT_KEY,
                     cause,
                 })?;
-            saved_file.equipment.put(key, NbtTag::Compound(saved));
+            saved_file.equipment.insert(key, NbtTag::Compound(saved));
         }
     }
     for (key, saved) in &file.kept_equipment.child_tags {
-        saved_file.equipment.put(key, saved.clone());
+        saved_file.equipment.insert(key, saved.clone());
     }
     let Ok(NbtTag::Compound(written)) = mcrs_minecraft_nbt_serde::to_nbt_tag(&saved_file) else {
         return Err(FileError::NotACompound);
     };
-    if written.get(EQUIPMENT_KEY).is_none() {
+    if written.node(EQUIPMENT_KEY).is_none() {
         player.child_tags.retain(|(key, _)| key != EQUIPMENT_KEY);
     }
     for (key, tag) in written.child_tags {
-        player.put(&key, tag);
+        player.insert(&key, tag);
     }
     Ok(())
 }

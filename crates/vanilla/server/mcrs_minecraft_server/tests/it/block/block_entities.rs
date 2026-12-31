@@ -22,8 +22,8 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -84,12 +84,12 @@ impl<V> PaletteLookup<V> for NoPalette {
 
 fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
     let mut root = NbtCompound::new();
-    root.put_int("DataVersion", VERSION.world_version);
-    root.put_int("xPos", 2);
-    root.put_int("zPos", -1);
-    root.put_int("yPos", -4);
-    root.put_string("status", "minecraft:full".to_string());
-    root.put_list(
+    root.insert("DataVersion", VERSION.world_version);
+    root.insert("xPos", 2);
+    root.insert("zPos", -1);
+    root.insert("yPos", -4);
+    root.insert("status", "minecraft:full".to_string());
+    root.insert(
         "block_entities",
         block_entities
             .into_iter()
@@ -104,10 +104,10 @@ fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk
 
 fn positioned(id: &str) -> NbtCompound {
     let mut compound = NbtCompound::new();
-    compound.put_string("id", id.to_string());
-    compound.put_int("x", 35);
-    compound.put_int("y", 71);
-    compound.put_int("z", -14);
+    compound.insert("id", id.to_string());
+    compound.insert("x", 35);
+    compound.insert("y", 71);
+    compound.insert("z", -14);
     compound
 }
 
@@ -125,11 +125,11 @@ fn read_back_through_anvil(entries: &[TypedBlockEntity]) -> Vec<TypedBlockEntity
 #[test]
 fn a_broken_known_kind_is_an_error() {
     let mut broken = positioned("minecraft:beehive");
-    broken.put_string("bees", "not a list".to_string());
+    broken.insert("bees", "not a list".to_string());
     assert!(saved_block_entities(&saved_column(vec![broken])).is_err());
 
     let mut no_coordinates = NbtCompound::new();
-    no_coordinates.put_string("id", "minecraft:beehive".to_string());
+    no_coordinates.insert("id", "minecraft:beehive".to_string());
     assert_eq!(
         saved_column(vec![no_coordinates.clone()]).block_entities,
         [no_coordinates]
@@ -253,12 +253,12 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
             .expect("an entry the client did not receive");
         for saved_only in ["id", "x", "y", "z", "SpawnPotentials"] {
             assert!(
-                data.get(saved_only).is_none(),
+                data.node(saved_only).is_none(),
                 "{saved_only} stays on the server"
             );
         }
         assert_eq!(
-            data.get("Delay").is_some(),
+            data.node("Delay").is_some(),
             matches!(expected, TypedBlockEntity::MobSpawner { .. }),
             "a spawner sends its timers and nothing else sends them"
         );
@@ -279,12 +279,12 @@ fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
         let mut saved = positioned("minecraft:chest");
         saved.child_tags.retain(|(key, _)| key != "id");
         if let Some(id) = id {
-            saved.put_string("id", id.to_owned());
+            saved.insert("id", id.to_owned());
         }
-        saved.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        saved.insert("LootTable", "minecraft:chests/simple_dungeon".to_owned());
         let mut stack = NbtCompound::new();
-        stack.put_string("id", "minecraft:bread".to_owned());
-        saved.put_list("Items", vec![NbtTag::Compound(stack)]);
+        stack.insert("id", "minecraft:bread".to_owned());
+        saved.insert("Items", vec![NbtTag::Compound(stack)]);
         SavedBlockEntity::Kept(saved)
     };
 
@@ -362,7 +362,7 @@ fn despawning_a_section_leaves_no_orphan_block_entity() {
 fn a_saved_occupant_names_the_entity_it_holds() {
     let compound =
         mcrs_minecraft_nbt_serde::to_nbt_compound(&generated_nest()).expect("the hive writes");
-    let NbtTag::List(bees) = compound.get("bees").expect("the hive carries its bees") else {
+    let NbtTag::List(bees) = compound.node("bees").expect("the hive carries its bees") else {
         panic!("bees is a list");
     };
     assert_eq!(bees.len(), 2);
@@ -370,13 +370,14 @@ fn a_saved_occupant_names_the_entity_it_holds() {
         let NbtTag::Compound(bee) = bee else {
             panic!("an occupant is a compound")
         };
-        let NbtTag::Compound(entity_data) = bee.get("entity_data").expect("entity_data is written")
+        let NbtTag::Compound(entity_data) =
+            bee.node("entity_data").expect("entity_data is written")
         else {
             panic!("entity_data is a compound")
         };
         assert_eq!(
-            entity_data.get("id"),
-            Some(&NbtTag::String("minecraft:bee".to_owned()))
+            entity_data.node("id"),
+            Some(&NbtTag::from("minecraft:bee".to_owned()))
         );
     }
 }
@@ -401,7 +402,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
     breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
 
     let mut spawns = NbtCompound::new();
-    spawns.put_long("next_mob_spawns_at", 0);
+    spawns.insert("next_mob_spawns_at", 0_i64);
     let everyone = ColumnAudience::Everyone;
     let newcomers = ColumnAudience::Newcomers;
     let clients = BlockUpdateFlags::CLIENTS;

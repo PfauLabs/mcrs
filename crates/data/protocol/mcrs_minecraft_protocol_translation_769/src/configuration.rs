@@ -2,11 +2,11 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{Frame, HolderId, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Position;
 use mcrs_minecraft_protocol_translation_rules::{
-    AddedTag, Ctx, Handled, RegistryEntry, child_mut, registry_data,
+    AddedTag, Ctx, Handled, RegistryEntry, registry_data,
 };
 use mcrs_minecraft_resource::rl;
 
@@ -71,10 +71,12 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
     match entry.registry {
         "minecraft:worldgen/biome" => biome(body),
         "minecraft:wolf_variant" => wolf_variant(body),
-        "minecraft:trim_material" => body.put(INGREDIENT, ingredient(path)),
+        "minecraft:trim_material" => {
+            body.insert(INGREDIENT, ingredient(path));
+        }
         "minecraft:trim_pattern" => {
             let item = template(c.hop.down.to, path).ok_or(TranslateError::Internal)?;
-            body.put(TEMPLATE_ITEM, item);
+            body.insert(TEMPLATE_ITEM, item);
         }
         _ => {}
     }
@@ -84,7 +86,7 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
 }
 
 fn biome(body: &mut NbtCompound) {
-    if let Some(NbtTag::Compound(effects)) = child_mut(body, "effects") {
+    if let Some(NbtTag::Compound(effects)) = body.get_mut("effects") {
         effects
             .child_tags
             .retain(|(name, _)| name != "dry_foliage_color");
@@ -93,13 +95,13 @@ fn biome(body: &mut NbtCompound) {
 
 fn wolf_variant(body: &mut NbtCompound) {
     let mut out = NbtCompound::new();
-    if let Some(assets) = body.get_compound("assets") {
+    if let Some(assets) = body.node_compound("assets") {
         for (asset, texture) in WOLF_TEXTURES {
-            if let Some(value) = assets.get(asset) {
-                out.put(texture, value.clone());
+            if let Some(value) = assets.node(asset) {
+                out.insert(texture, value.clone());
             }
         }
     }
-    out.put_list("biomes", Vec::new());
+    out.insert("biomes", NbtTag::List(Vec::new().into()));
     *body = out;
 }

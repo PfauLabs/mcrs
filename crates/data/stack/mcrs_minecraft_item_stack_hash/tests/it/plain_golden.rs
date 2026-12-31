@@ -13,7 +13,7 @@ use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use serde::Deserialize;
@@ -456,13 +456,13 @@ fn rejected_inputs_are_rejected() {
 #[test]
 fn records_read_a_list_no_better_than_vanilla_does() {
     for (kind, tag) in [
-        ("enchantable", NbtTag::List(vec![NbtTag::Int(7)])),
+        ("enchantable", NbtTag::from(vec![NbtTag::Int(7)])),
         ("enchantable", NbtTag::Int(7)),
-        ("villager_food", NbtTag::List(vec![NbtTag::Int(7)])),
-        ("attack_animation", NbtTag::List(vec![])),
+        ("villager_food", NbtTag::from(vec![NbtTag::Int(7)])),
+        ("attack_animation", NbtTag::List(vec![].into())),
         (
             "attack_animation",
-            NbtTag::List(vec![NbtTag::String("stab".into()), NbtTag::Int(10)]),
+            NbtTag::from(vec![NbtTag::String("stab".into()), NbtTag::Int(10)]),
         ),
         ("interact_animation", NbtTag::Int(6)),
     ] {

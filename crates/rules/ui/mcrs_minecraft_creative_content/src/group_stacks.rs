@@ -1,6 +1,5 @@
 use alloc::string::String;
 use alloc::string::ToString;
-use alloc::vec;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_creative_report::Group;
@@ -13,8 +12,8 @@ use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_potion::potion_keys::Potion;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -145,18 +144,16 @@ impl<L: NameIds> GroupStacks<'_, L> {
 
     fn push(&mut self, value: NbtTag) {
         let component: ResourceLocation<'_> = self.group.component();
-        let saved = NbtCompound {
-            child_tags: vec![
-                (
-                    String::from("id"),
-                    NbtTag::String(self.group.item().to_string()),
-                ),
-                (
-                    String::from("components"),
-                    compound(component.to_string(), value),
-                ),
-            ],
-        };
+        let saved = NbtCompound::from_iter([
+            (
+                String::from("id"),
+                NbtTag::from(self.group.item().to_string()),
+            ),
+            (
+                String::from("components"),
+                compound(component.to_string(), value),
+            ),
+        ]);
         if let Ok(stack) = read_saved(&saved, self.names) {
             self.stacks.push(ItemStack::normalize(stack, self.items));
         }
@@ -164,7 +161,5 @@ impl<L: NameIds> GroupStacks<'_, L> {
 }
 
 fn compound(key: String, value: NbtTag) -> NbtTag {
-    NbtTag::Compound(NbtCompound {
-        child_tags: vec![(key, value)],
-    })
+    NbtTag::Compound(NbtCompound::from_iter([(key, value)]))
 }

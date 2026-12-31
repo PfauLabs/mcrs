@@ -5,7 +5,7 @@ use mcrs_minecraft_command_tree::{NumberRange, ParserProperties, SuggestionType}
 use mcrs_minecraft_keys::command_argument_type as argument;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -46,16 +46,13 @@ fn play() -> Driver {
 }
 
 pub(crate) fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
-    NbtTag::Compound(NbtCompound {
-        child_tags: fields
-            .into_iter()
-            .map(|(key, tag)| (key.to_owned(), tag))
-            .collect(),
-    })
+    NbtTag::Compound(NbtCompound::from_iter(
+        fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)),
+    ))
 }
 
 fn string(text: &str) -> NbtTag {
-    NbtTag::String(text.to_owned())
+    NbtTag::from(text.to_owned())
 }
 
 pub(crate) fn registry_data(registry: &'static str, body: NbtTag) -> Vec<u8> {
@@ -194,7 +191,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
         (
             registry_data(
                 "minecraft:enchantment",
-                NbtTag::List(vec![
+                NbtTag::from(vec![
                     compound(vec![
                         ("fluids", string("minecraft:water")),
                         ("state", compound(vec![("source", string("false"))])),
@@ -210,7 +207,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
             ),
             vec![(
                 "minecraft:enchantment",
-                NbtTag::List(vec![
+                NbtTag::from(vec![
                     compound(vec![("fluids", string("minecraft:flowing_water"))]),
                     compound(vec![
                         ("fluids", string("minecraft:lava")),
@@ -251,7 +248,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
                     ),
                     (
                         "sounds",
-                        NbtTag::List(vec![
+                        NbtTag::from(vec![
                             string("minecraft:music_disc.flurry"),
                             string("minecraft:entity.chicken_picky.step"),
                         ]),
@@ -279,7 +276,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
                     ),
                     (
                         "sounds",
-                        NbtTag::List(vec![
+                        NbtTag::from(vec![
                             direct("minecraft:music_disc.flurry"),
                             direct("minecraft:entity.chicken.step"),
                         ]),

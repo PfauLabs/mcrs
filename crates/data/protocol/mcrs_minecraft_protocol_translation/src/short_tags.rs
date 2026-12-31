@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{TagReference, tag_reference};
 use mcrs_minecraft_protocol::frame::TransformFault;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_core::{
@@ -99,7 +99,7 @@ impl<'a> ShortTags<'a> {
     fn walk(&mut self, field: &str, tag: &NbtTag, kind: Option<&str>) {
         match tag {
             NbtTag::Compound(compound) => {
-                let kind = match compound.get("type") {
+                let kind = match compound.node("type") {
                     Some(NbtTag::String(kind)) => Some(kind.as_str()),
                     _ => None,
                 };

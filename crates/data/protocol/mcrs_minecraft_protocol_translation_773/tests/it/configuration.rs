@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
@@ -290,7 +290,7 @@ fn effects_of(biome: &str) -> NbtTag {
     let Some(NbtTag::Compound(root)) = bodies.pop() else {
         panic!("no biome body");
     };
-    root.get("effects").cloned().unwrap()
+    root.node("effects").cloned().unwrap()
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn tr773_cfg_009_the_climate_folds_and_sanitizes_the_entries() {
         let NbtTag::Compound(effects) = effects else {
             panic!("{name}");
         };
-        let got = effects.get(field).cloned().unwrap();
+        let got = effects.node(field).cloned().unwrap();
         match (&got, &expected) {
             (NbtTag::Float(got), NbtTag::Float(expected)) => {
                 assert_eq!(got.to_bits(), expected.to_bits(), "{name}");

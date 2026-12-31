@@ -3,7 +3,7 @@ use std::fmt;
 
 use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_attribute::read_float;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 

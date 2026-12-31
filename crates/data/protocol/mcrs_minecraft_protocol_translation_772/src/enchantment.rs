@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::NbtTag;
 use mcrs_minecraft_protocol_translation_rules::drop_effects;
 
 const ENTITY: &str = "entity";

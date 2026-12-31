@@ -10,7 +10,7 @@ use core::cell::Cell;
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_value::FrozenTicks;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_text::Text;
 use serde::de::{DeserializeOwned, Error as _, Visitor};

@@ -1,6 +1,6 @@
 use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TrialSpawnerPhase};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_test_alloc::allocations;
 use mcrs_voxel::BlockPos;
@@ -9,12 +9,12 @@ use crate::read_in_own_block;
 
 fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
     let mut compound = NbtCompound::new();
-    compound.put_string("id", "minecraft:test".to_owned());
+    compound.insert("id", "minecraft:test".to_owned());
     for name in ["x", "y", "z"] {
-        compound.put_int(name, 1);
+        compound.insert(name, 1);
     }
     for (name, tag) in tags {
-        compound.put(name, tag.clone());
+        compound.insert(*name, tag.clone());
     }
     compound
 }
@@ -22,7 +22,7 @@ fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
 fn expected(tags: &[(&str, NbtTag)]) -> NbtCompound {
     let mut compound = NbtCompound::new();
     for (name, tag) in tags {
-        compound.put(name, tag.clone());
+        compound.insert(*name, tag.clone());
     }
     compound
 }
@@ -37,9 +37,9 @@ fn byte(value: i8) -> NbtTag {
 
 fn blank_sign_text() -> NbtTag {
     let mut side = NbtCompound::new();
-    side.put_byte("has_glowing_text", 0);
-    side.put_string("color", "black".to_owned());
-    side.put_list("messages", vec![text(""); 4]);
+    side.insert("has_glowing_text", 0_i8);
+    side.insert("color", "black".to_owned());
+    side.insert("messages", vec![text(""); 4]);
     NbtTag::Compound(side)
 }
 
@@ -131,7 +131,7 @@ fn a_spawner_sends_its_timers_and_the_trial_spawner_its_next_spawn_time() {
             MobSpawner,
             saved(&[
                 ("Delay", NbtTag::Short(20)),
-                ("SpawnPotentials", NbtTag::List(Vec::new())),
+                ("SpawnPotentials", NbtTag::List(Vec::new().into())),
             ]),
             expected(&[
                 ("Delay", NbtTag::Short(20)),
@@ -417,7 +417,7 @@ fn the_other_types_send_their_own_keys_and_no_others() {
         };
         let mut input = compound(input);
         for axis in ["x", "y", "z"] {
-            input.put_int(axis, 1);
+            input.insert(axis, 1);
         }
         case(name, kind, input, compound(want))
     });
@@ -427,9 +427,9 @@ fn the_other_types_send_their_own_keys_and_no_others() {
 #[test]
 fn a_full_chest_costs_the_chunk_packet_no_allocation() {
     let mut item = NbtCompound::new();
-    item.put_string("id", "minecraft:bread".to_owned());
-    let mut chest = saved(&[("Items", NbtTag::List(vec![NbtTag::Compound(item); 27]))]);
-    chest.put_string("id", "minecraft:chest".to_owned());
+    item.insert("id", "minecraft:bread".to_owned());
+    let mut chest = saved(&[("Items", NbtTag::from(vec![NbtTag::Compound(item); 27]))]);
+    chest.insert("id", "minecraft:chest".to_owned());
     let entry = loaded(chest, "a full chest");
     let entry = entry.modelled().expect("a full chest");
     let blocks = corpus();
@@ -646,11 +646,11 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
             panic!("{case}");
         };
         for axis in ["x", "y", "z"] {
-            input.put_int(axis, 0);
+            input.insert(axis, 0);
         }
         let loaded = read_in_own_block(input.clone()).entity;
         for (name, tag) in input.child_tags {
-            let kept = loaded.saved().get(&name);
+            let kept = loaded.saved().node(&name);
             assert!(
                 kept.is_some_and(|kept| kept.eq_unordered(&tag)),
                 "{case}: the save of {name}: {kept:?}"
@@ -682,7 +682,7 @@ fn normal_data_keeps_no_second_form() {
             panic!("{text}");
         };
         for axis in ["x", "y", "z"] {
-            input.put_int(axis, 0);
+            input.insert(axis, 0);
         }
         let entry = loaded(input, text);
         let before = allocations();
@@ -839,7 +839,7 @@ fn a_type_that_is_not_modelled_is_saved_as_it_was() {
             panic!("{saved}");
         };
         for axis in ["x", "y", "z"] {
-            input.put_int(axis, 0);
+            input.insert(axis, 0);
         }
         let entry = read_in_own_block(input.clone()).entity;
         assert_eq!(entry, SavedBlockEntity::Kept(input), "{saved}");
@@ -853,13 +853,13 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
             panic!("{saved}");
         };
         for axis in ["x", "y", "z"] {
-            input.put_int(axis, 0);
+            input.insert(axis, 0);
         }
         let read = read_in_own_block(input.clone());
         assert!(read.fault.is_some(), "{saved}");
         let entry = read.entity;
         for (name, tag) in input.child_tags {
-            assert_eq!(entry.saved().get(&name), Some(&tag), "{saved}: {name}");
+            assert_eq!(entry.saved().node(&name), Some(&tag), "{saved}: {name}");
         }
         let sent = entry
             .modelled()

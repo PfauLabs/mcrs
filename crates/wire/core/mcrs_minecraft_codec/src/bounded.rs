@@ -136,7 +136,7 @@ impl<'de> Deserialize<'de> for NonNegativeFloat {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::NbtTag;
 
     use super::*;
 

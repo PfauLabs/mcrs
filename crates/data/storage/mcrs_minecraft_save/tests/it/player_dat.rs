@@ -5,8 +5,8 @@ use std::sync::LazyLock;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 use uuid::Uuid;
@@ -79,7 +79,7 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     assert_eq!(equipment_keys, ["chest", "offhand"]);
     assert_eq!(
         equipment
-            .get_compound("chest")
+            .node_compound("chest")
             .and_then(|entry| entry.get_string("id")),
         Some("minecraft:leather_chestplate")
     );

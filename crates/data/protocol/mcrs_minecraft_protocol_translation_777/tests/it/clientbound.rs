@@ -2,7 +2,7 @@ use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::{WireItemCost, WireStack, WireTemplate};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::advancement::{
@@ -884,13 +884,13 @@ fn nbt(tag: &NbtTag) -> Vec<u8> {
 
 fn hovered(action: &str, fields: &[(&str, NbtTag)]) -> NbtTag {
     let mut hover = NbtCompound::new();
-    hover.put_string("action", action.to_string());
+    hover.insert("action", action.to_string());
     for (name, field) in fields {
-        hover.put(name, field.clone());
+        hover.insert(*name, field.clone());
     }
     let mut compound = NbtCompound::new();
-    compound.put_string("text", "x".to_string());
-    compound.put("hover_event", NbtTag::Compound(hover));
+    compound.insert("text", "x".to_string());
+    compound.insert("hover_event", NbtTag::Compound(hover));
     NbtTag::Compound(compound)
 }
 
@@ -899,7 +899,7 @@ fn entity(id: &str) -> NbtTag {
         "show_entity",
         &[
             ("id", NbtTag::from(id)),
-            ("uuid", NbtTag::IntArray(vec![1, 2, 3, 4])),
+            ("uuid", NbtTag::from(vec![1, 2, 3, 4])),
         ],
     )
 }
@@ -959,24 +959,24 @@ fn team(suffix: &NbtTag) -> Vec<u8> {
 
 fn dialog(entity_id: &str, item_id: &str) -> NbtTag {
     let mut stack = NbtCompound::new();
-    stack.put_string("id", item_id.to_string());
+    stack.insert("id", item_id.to_string());
     let mut element = NbtCompound::new();
-    element.put_string("type", "minecraft:item".to_string());
-    element.put("item", NbtTag::Compound(stack));
+    element.insert("type", "minecraft:item".to_string());
+    element.insert("item", NbtTag::Compound(stack));
     let mut dialog = NbtCompound::new();
-    dialog.put_string("type", "minecraft:notice".to_string());
-    dialog.put("title", entity(entity_id));
-    dialog.put("body", NbtTag::List(vec![NbtTag::Compound(element)]));
+    dialog.insert("type", "minecraft:notice".to_string());
+    dialog.insert("title", entity(entity_id));
+    dialog.insert("body", NbtTag::from(vec![NbtTag::Compound(element)]));
     NbtTag::Compound(dialog)
 }
 
 fn clicked(entity_id: &str, item_id: &str) -> NbtTag {
     let mut click = NbtCompound::new();
-    click.put_string("action", "show_dialog".to_string());
-    click.put("dialog", dialog(entity_id, item_id));
+    click.insert("action", "show_dialog".to_string());
+    click.insert("dialog", dialog(entity_id, item_id));
     let mut text = NbtCompound::new();
-    text.put_string("text", "x".to_string());
-    text.put("click_event", NbtTag::Compound(click));
+    text.insert("text", "x".to_string());
+    text.insert("click_event", NbtTag::Compound(click));
     NbtTag::Compound(text)
 }
 
@@ -1011,7 +1011,7 @@ pub(crate) fn show_item(id: &str, components: &[&str]) -> NbtTag {
         } else {
             NbtTag::Compound(NbtCompound::new())
         };
-        compound.put(key, value);
+        compound.insert(*key, value);
     }
     shown_item(id, compound)
 }
@@ -1288,7 +1288,7 @@ fn hover_rows() -> [HoverRow; 10] {
     let dispense = ["minecraft:dispense_behavior", "minecraft:rarity"];
     let kept = chat(&show_item("minecraft:stone", &rarity));
     let mut invalid = NbtCompound::new();
-    invalid.put("minecraft:rarity", NbtTag::Compound(NbtCompound::new()));
+    invalid.insert("minecraft:rarity", NbtTag::Compound(NbtCompound::new()));
     [
         (
             game,

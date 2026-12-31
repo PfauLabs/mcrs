@@ -1,5 +1,5 @@
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_nbt::nbt_tag::deepest;
+use mcrs_minecraft_nbt::deepest;
 use mcrs_minecraft_nbt::{MAX_DEPTH, WriteError};
 use mcrs_minecraft_nbt_serde::{SerializeError, levels_of};
 

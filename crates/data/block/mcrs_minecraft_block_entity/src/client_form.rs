@@ -13,7 +13,8 @@ use mcrs_minecraft_item_shape_codec::{
 };
 use mcrs_minecraft_item_stack_saved::read_slot;
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::TagString;
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
@@ -118,7 +119,7 @@ pub(crate) const SHARED_DATA: Form = Form::Record(&[
 
 pub(crate) const INSTANCE_DATA: Form = Form::Record(&[
     optional("test", STRING),
-    filled("size", Form::Ints(3), || NbtTag::IntArray(vec![0; 3])),
+    filled("size", Form::Ints(3), || NbtTag::from(vec![0; 3])),
     filled("rotation", STRING, || NbtTag::from("none")),
     filled("ignore_entities", Form::Typed(rewritten::<bool>), || {
         NbtTag::Byte(0)
@@ -135,7 +136,7 @@ impl Form {
         let read = match (self, tag) {
             (Form::Scalar, NbtTag::Compound(_) | NbtTag::List(_)) => None,
             (Form::Scalar, _) => Some(tag.clone()),
-            (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::String),
+            (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::from),
             (Form::Text, _) => text(tag, lost, 0),
             (Form::Side, NbtTag::Compound(held)) => side(held, lost),
             (Form::BlockState, _) => Some(tag.clone()),
@@ -156,7 +157,7 @@ impl Form {
             (Form::Ints(len), _) => from_tag::<Vec<i32>>(tag.clone())
                 .ok()
                 .filter(|ints| ints.len() == len)
-                .map(NbtTag::IntArray),
+                .map(NbtTag::from),
             (Form::Typed(read), _) => read(tag),
             (Form::Listed(read), NbtTag::List(items)) => {
                 Some(listed(items, lost, |item, _| read(item)))
@@ -195,7 +196,7 @@ fn record(fields: &[Field], held: &NbtCompound, lost: &mut bool) -> Option<NbtTa
     let mut known = NbtCompound::new();
     for field in fields {
         let read = held
-            .get(field.name)
+            .node(field.name)
             .and_then(|value| field.form.client(value, lost));
         let value = match (read, field.absent) {
             (Some(value), _) => value,
@@ -203,7 +204,7 @@ fn record(fields: &[Field], held: &NbtCompound, lost: &mut bool) -> Option<NbtTa
             (None, Absent::Refused) => return None,
             (None, Absent::Filled(fill)) => fill(),
         };
-        known.put(field.name, value);
+        known.insert(field.name, value);
     }
     Some(NbtTag::Compound(known))
 }
@@ -477,7 +478,7 @@ fn side(held: &NbtCompound, lost: &mut bool) -> Option<NbtTag> {
 }
 
 fn component(kind: DataComponentType, value: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
-    let alone = [(kind.as_static_str().to_owned(), value.clone())];
+    let alone = [(TagString::from(kind.as_static_str()), value.clone())];
     components(&alone, lost, 0)
         .child_tags
         .pop()
@@ -485,7 +486,7 @@ fn component(kind: DataComponentType, value: &NbtTag, lost: &mut bool) -> Option
 }
 
 fn pattern_layer(layer: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
-    let alone = NbtTag::List(vec![layer.clone()]);
+    let alone = NbtTag::from(vec![layer.clone()]);
     match component(DataComponentType::BannerPatterns, &alone, lost)? {
         NbtTag::List(layers) => layers.into_iter().next(),
         _ => None,
@@ -496,13 +497,11 @@ fn sherds(sides: &NbtCompound, lost: &mut bool) -> NbtCompound {
     let mut known = NbtCompound::new();
     for (name, sherd) in &sides.child_tags {
         let mut alone = NbtCompound::new();
-        alone.put(name, sherd.clone());
+        alone.insert(name, sherd.clone());
         let alone = NbtTag::Compound(alone);
         match component(DataComponentType::PotDecorations, &alone, lost) {
             Some(NbtTag::Compound(written)) => {
-                for (name, sherd) in written.child_tags {
-                    known.put(&name, sherd);
-                }
+                known.extend(written);
             }
             _ => *lost = true,
         }
@@ -511,14 +510,16 @@ fn sherds(sides: &NbtCompound, lost: &mut bool) -> NbtCompound {
 }
 
 fn components<'a>(
-    held: impl IntoIterator<Item = &'a (String, NbtTag)>,
+    held: impl IntoIterator<Item = &'a (TagString, NbtTag)>,
     lost: &mut bool,
     depth: u8,
 ) -> NbtCompound {
     let mut known = NbtCompound::new();
     for (key, value) in held {
         match canonical_component(key, value) {
-            Some((key, value)) => known.put(&key, value),
+            Some((key, value)) => {
+                known.insert(key, value);
+            }
             None => *lost = true,
         }
     }
@@ -554,7 +555,9 @@ impl SavedSink for KnownTexts<'_> {
 
     fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
-    fn component_key(&mut self, _: &mut String) {}
+    fn component_key(&mut self, _: &str) -> Option<TagString> {
+        None
+    }
 
     fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
         true
@@ -590,18 +593,18 @@ fn stack(tag: &NbtTag, lost: &mut bool) -> Option<NbtCompound> {
     };
     let mut bare = NbtCompound::new();
     for key in ["id", "count"] {
-        if let Some(value) = held.get(key) {
-            bare.put(key, value.clone());
+        if let Some(value) = held.node(key) {
+            bare.insert(key, value.clone());
         }
     }
     let names = InternedNames::default();
     let mut written = write_saved(&read_saved(&bare, &names).ok()?, &names).ok()?;
-    match held.get("components") {
+    match held.node("components") {
         None => {}
         Some(NbtTag::Compound(patch)) => {
             let patch = components(&patch.child_tags, lost, 0);
             if !patch.is_empty() {
-                written.put_component("components", patch);
+                written.insert("components", patch);
             }
         }
         Some(_) => *lost = true,
@@ -628,7 +631,7 @@ fn slotted(tag: &NbtTag, slots: usize, lost: &mut bool) -> Option<(u8, NbtTag)> 
     let NbtTag::Compound(held) = tag else {
         return None;
     };
-    let slot = match held.get("Slot").and_then(NbtTag::as_number) {
+    let slot = match held.node("Slot").and_then(NbtTag::as_number) {
         None => 0,
         Some(number) => read_slot(number)?,
     };
@@ -636,13 +639,13 @@ fn slotted(tag: &NbtTag, slots: usize, lost: &mut bool) -> Option<(u8, NbtTag)> 
         return None;
     }
     let mut written = stack(tag, lost)?;
-    written.put("Slot", NbtTag::Byte(slot.cast_signed()));
+    written.insert("Slot", NbtTag::Byte(slot.cast_signed()));
     Some((slot, NbtTag::Compound(written)))
 }
 
 fn display_item(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
     let unknown_component = matches!(tag, NbtTag::Compound(held) if held
-    .get_compound("components")
+    .node_compound("components")
     .is_some_and(|patch| patch.child_tags.iter().any(|(key, _)| {
         DataComponentType::read(key.strip_prefix('!').unwrap_or(key)).is_none()
     })));

@@ -1,8 +1,8 @@
 use core::fmt;
 
 use mcrs_minecraft_keys::creative_mode_tab;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 
@@ -99,13 +99,13 @@ impl Group {
 
     #[must_use]
     pub(crate) fn holds(self, saved: &NbtCompound) -> bool {
-        let Some(NbtTag::String(id)) = saved.get("id") else {
+        let Some(NbtTag::String(id)) = saved.node("id") else {
             return false;
         };
         if ResourceLocation::read(id).ok() != Some(self.item()) {
             return false;
         }
-        let Some(NbtTag::Compound(components)) = saved.get("components") else {
+        let Some(NbtTag::Compound(components)) = saved.node("components") else {
             return false;
         };
         components

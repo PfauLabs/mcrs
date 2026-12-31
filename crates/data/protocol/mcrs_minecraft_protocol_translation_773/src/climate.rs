@@ -5,7 +5,7 @@ use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, BedRule774, fold_bed_rule_774, fold_layers,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 pub(crate) const ATTRIBUTES: &str = "attributes";
@@ -23,7 +23,9 @@ impl Climate {
         let root = body.extract_compound();
         Self {
             key: key.to_string(),
-            attributes: root.and_then(|root| root.get_compound(ATTRIBUTES)).cloned(),
+            attributes: root
+                .and_then(|root| root.node_compound(ATTRIBUTES))
+                .cloned(),
             end_sky: root
                 .and_then(|root| root.get_string(SKYBOX))
                 .and_then(Skybox::from_name)
@@ -45,7 +47,7 @@ impl<'a> Layers<'a> {
 
     pub(crate) fn listed(self, attribute: EnvironmentAttribute) -> bool {
         self.dimension
-            .is_some_and(|map| map.get(attribute.as_static_str()).is_some())
+            .is_some_and(|map| map.node(attribute.as_static_str()).is_some())
     }
 
     pub(crate) fn value(

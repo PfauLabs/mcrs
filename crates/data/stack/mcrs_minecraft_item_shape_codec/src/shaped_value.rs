@@ -9,7 +9,7 @@ use mcrs_minecraft_item_shape::shapes::{
     MOB_EFFECTS_PREDICATE_ROOT, SHAPES, WRITTEN_BOOK_PAGE_ROOT,
 };
 use mcrs_minecraft_item_shape::{NameIds, RootId, TextTape};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use serde::de::{self, DeserializeSeed};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

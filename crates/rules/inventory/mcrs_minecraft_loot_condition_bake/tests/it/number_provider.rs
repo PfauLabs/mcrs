@@ -12,8 +12,8 @@ use mcrs_minecraft_loot_condition_bake::{
     bake_named_entries,
 };
 use mcrs_minecraft_loot_condition_file::{FloatProviderFile, IntProviderFile};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
@@ -400,7 +400,7 @@ fn reg_fld_722_the_decode_is_strict() {
         NbtTag::Compound(NbtCompound::from_iter([
             (
                 "type".to_string(),
-                NbtTag::String("minecraft:constant".to_string()),
+                NbtTag::from("minecraft:constant".to_string()),
             ),
             ("value".to_string(), value),
         ]))

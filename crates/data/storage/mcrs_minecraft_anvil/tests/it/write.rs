@@ -14,8 +14,8 @@ use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{SectionKind, VoxelId};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_region_file::{RegionFile, SECTOR_BYTES, SynchronousWrites};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
@@ -67,7 +67,7 @@ pub(crate) fn root(nbt: &[u8]) -> NbtCompound {
     )
     .unwrap();
     match root.to_tag() {
-        Ok(mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(compound)) => compound,
+        Ok(mcrs_minecraft_nbt::NbtTag::Compound(compound)) => compound,
         other => panic!("not a compound: {other:?}"),
     }
 }
@@ -228,13 +228,13 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
     let mut arrays = 0;
     for (pos, nbt) in &replaced {
         let root = root(nbt);
-        for section in root.get_list("sections").unwrap() {
+        for section in root.node_list("sections").unwrap() {
             let NbtTag::Compound(section) = section else {
                 panic!("chunk {pos:?}: a section is not a compound");
             };
             for field in ["block_states", "biomes"] {
-                let container = section.get_compound(field).unwrap();
-                if let Some(data) = container.get("data") {
+                let container = section.node_compound(field).unwrap();
+                if let Some(data) = container.node("data") {
                     assert!(
                         matches!(data, NbtTag::LongArray(_)),
                         "{field} data: {data:?}"
@@ -243,7 +243,7 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
                 }
             }
             for field in ["BlockLight", "SkyLight"] {
-                if let Some(light) = section.get(field) {
+                if let Some(light) = section.node(field) {
                     assert!(matches!(light, NbtTag::ByteArray(_)), "{field}: {light:?}");
                     arrays += 1;
                 }
@@ -278,23 +278,23 @@ fn written_retrogen(record: NbtCompound, dir: &Fixture, name: &str) -> NbtCompou
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
     let read = read_named(&rewrite(&mut region, &[(pos, nbt.clone())], &dir.dir), pos);
     assert_same_chunk(&read, &mut original, name);
-    root(&nbt).get_compound("retrogen").unwrap().clone()
+    root(&nbt).node_compound("retrogen").unwrap().clone()
 }
 
 #[test]
 fn an_empty_missing_bedrock_is_not_written() {
     let dst = Fixture::new("retrogen_empty_dst");
     let mut record = retrogen_record("minecraft:full", &["minecraft:biomes"]);
-    record.put("missing_bedrock", NbtTag::LongArray(Vec::new()));
+    record.insert("missing_bedrock", NbtTag::LongArray(Vec::new().into()));
     let written = written_retrogen(record, &dst, "retrogen_empty_src");
-    assert!(written.get("missing_bedrock").is_none());
+    assert!(written.node("missing_bedrock").is_none());
 
     let mut record = retrogen_record("minecraft:full", &["minecraft:biomes"]);
-    record.put("missing_bedrock", NbtTag::LongArray(vec![3, 0, 0]));
+    record.insert("missing_bedrock", NbtTag::from(vec![3_i64, 0, 0]));
     let written = written_retrogen(record, &dst, "retrogen_zero_words_src");
     assert_eq!(
-        written.get("missing_bedrock"),
-        Some(&NbtTag::LongArray(vec![3]))
+        written.node("missing_bedrock"),
+        Some(&NbtTag::from(vec![3_i64]))
     );
 }
 
@@ -320,12 +320,12 @@ fn noise_biomes_are_written_back_only_when_held() {
 
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
     let written = root(&nbt);
-    let sections = written.get_list("sections").unwrap();
+    let sections = written.node_list("sections").unwrap();
     let has_key = |index: usize| {
         let NbtTag::Compound(section) = &sections[index] else {
             panic!("a section is not a compound");
         };
-        section.get("noise_biomes").is_some()
+        section.node("noise_biomes").is_some()
     };
     assert!(has_key(0));
     assert!(!has_key(1));
@@ -436,7 +436,7 @@ fn an_edited_chunk_drops_its_saved_light_and_heightmaps() {
     let nbt = write_chunk(&edited.chunk, -4, &edited.blocks, &edited.biomes).unwrap();
     assert!(
         root(&nbt)
-            .get_compound("Heightmaps")
+            .node_compound("Heightmaps")
             .is_some_and(|maps| maps.child_tags.is_empty())
     );
 
@@ -475,11 +475,11 @@ fn a_chunk_needing_256_sectors_goes_to_an_external_file() {
         })
         .collect();
     let mut chest = NbtCompound::new();
-    chest.put_string("id", "minecraft:chest".to_string());
-    chest.put_int("x", 33 * 16);
-    chest.put_int("y", 20);
-    chest.put_int("z", 2 * 16);
-    chest.put("noise", NbtTag::ByteArray(noise));
+    chest.insert("id", "minecraft:chest".to_string());
+    chest.insert("x", 33 * 16);
+    chest.insert("y", 20);
+    chest.insert("z", 2 * 16);
+    chest.insert("noise", NbtTag::ByteArray(noise));
     original.chunk.block_entities.push(chest);
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
 
@@ -561,7 +561,7 @@ fn a_state_without_properties_is_written_as_a_bare_name() {
             0,
             container(
                 vec![
-                    NbtTag::String("minecraft:stone".to_string()),
+                    NbtTag::from("minecraft:stone".to_string()),
                     NbtTag::Compound(block_with("minecraft:oak_log", "axis", "y")),
                 ],
                 Some(pack(&[0, 1].repeat(2048), 4)),
@@ -571,15 +571,15 @@ fn a_state_without_properties_is_written_as_a_bare_name() {
     let region = RegionFile::open(fixture.region(0, 0, &single_slot(ZLIB, &root_in))).unwrap();
     let n = read_named(&region, ColumnPos::new(0, 0));
     let root = root(&write_chunk(&n.chunk, -4, &n.blocks, &n.biomes).unwrap());
-    let NbtTag::Compound(section) = &root.get_list("sections").unwrap()[0] else {
+    let NbtTag::Compound(section) = &root.node_list("sections").unwrap()[0] else {
         panic!("a section is not a compound");
     };
     let palette = section
-        .get_compound("block_states")
+        .node_compound("block_states")
         .unwrap()
-        .get_list("palette")
+        .node_list("palette")
         .unwrap();
-    assert_eq!(palette[0], NbtTag::String("minecraft:stone".to_string()));
+    assert_eq!(palette[0], NbtTag::from("minecraft:stone".to_string()));
     assert_eq!(
         palette[1],
         NbtTag::Compound(block_with("minecraft:oak_log", "axis", "y"))

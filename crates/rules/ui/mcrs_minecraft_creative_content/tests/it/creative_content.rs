@@ -12,8 +12,8 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{
     load_registries, test_additions, test_item_table, test_packs, test_registries,
@@ -404,24 +404,18 @@ fn expected_stacks(expected: &[Expected], names: &RegistryNames<'_>) -> Vec<Item
 }
 
 fn book(enchantment: &str, level: i32) -> NbtCompound {
-    let levels = NbtCompound {
-        child_tags: vec![(enchantment.to_owned(), NbtTag::Int(level))],
-    };
-    let components = NbtCompound {
-        child_tags: vec![(
-            "minecraft:stored_enchantments".to_owned(),
-            NbtTag::Compound(levels),
-        )],
-    };
-    NbtCompound {
-        child_tags: vec![
-            (
-                "id".to_owned(),
-                NbtTag::String("minecraft:enchanted_book".to_owned()),
-            ),
-            ("components".to_owned(), NbtTag::Compound(components)),
-        ],
-    }
+    let levels = NbtCompound::from_iter([(enchantment.to_owned(), NbtTag::Int(level))]);
+    let components = NbtCompound::from_iter([(
+        "minecraft:stored_enchantments".to_owned(),
+        NbtTag::Compound(levels),
+    )]);
+    NbtCompound::from_iter([
+        (
+            "id".to_owned(),
+            NbtTag::from("minecraft:enchanted_book".to_owned()),
+        ),
+        ("components".to_owned(), NbtTag::Compound(components)),
+    ])
 }
 
 #[test]

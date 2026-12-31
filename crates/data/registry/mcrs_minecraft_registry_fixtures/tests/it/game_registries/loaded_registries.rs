@@ -17,7 +17,7 @@ use mcrs_minecraft_instrument::InstrumentValue;
 use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::ResolvedDialog;
 use mcrs_minecraft_item_shape_codec::{Action, DialogBody, Input};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registries::{
     ClientPacks, Declaration, Diagnostic, IdSet, Registries, Resolve, Resolver, Stage,
 };
@@ -513,7 +513,7 @@ fn assert_samples_round_trip(
     }
 }
 
-fn synced_named<T: Resolve>(json: &str) -> mcrs_minecraft_nbt::nbt_tag::NbtCompound
+fn synced_named<T: Resolve>(json: &str) -> mcrs_minecraft_nbt::NbtCompound
 where
     T::Named: serde::de::DeserializeOwned + serde::Serialize,
 {
@@ -834,33 +834,33 @@ fn dialog_values_are_synced_with_the_tags_the_game_writes() {
     for (field, tag) in [
         ("columns", NbtTag::Int(3)),
         ("pause", NbtTag::Byte(0)),
-        ("after_action", NbtTag::String("none".to_owned())),
+        ("after_action", NbtTag::from("none".to_owned())),
     ] {
-        assert_eq!(dialog.get(field), Some(&tag), "{field}");
+        assert_eq!(dialog.node(field), Some(&tag), "{field}");
     }
-    let NbtTag::List(actions) = dialog.get("actions").expect("the actions are a list") else {
+    let NbtTag::List(actions) = dialog.node("actions").expect("the actions are a list") else {
         panic!("the actions are not a list");
     };
     let NbtTag::Compound(button) = &actions[0] else {
         panic!("a button is not a compound");
     };
-    assert_eq!(button.get("width"), Some(&NbtTag::Int(100)));
-    let NbtTag::Compound(click) = button.get("action").expect("the button acts") else {
+    assert_eq!(button.node("width"), Some(&NbtTag::Int(100)));
+    let NbtTag::Compound(click) = button.node("action").expect("the button acts") else {
         panic!("an action is not a compound");
     };
-    assert_eq!(click.get("page"), Some(&NbtTag::Int(2)));
+    assert_eq!(click.node("page"), Some(&NbtTag::Int(2)));
     assert_eq!(
-        click.get("type"),
-        Some(&NbtTag::String("minecraft:change_page".to_owned()))
+        click.node("type"),
+        Some(&NbtTag::from("minecraft:change_page".to_owned()))
     );
-    let NbtTag::List(inputs) = dialog.get("inputs").expect("the inputs are a list") else {
+    let NbtTag::List(inputs) = dialog.node("inputs").expect("the inputs are a list") else {
         panic!("the inputs are not a list");
     };
     let NbtTag::Compound(range) = &inputs[0] else {
         panic!("an input is not a compound");
     };
-    assert_eq!(range.get("start"), Some(&NbtTag::Float(0.0)));
-    assert_eq!(range.get("step"), Some(&NbtTag::Float(0.5)));
+    assert_eq!(range.node("start"), Some(&NbtTag::Float(0.0)));
+    assert_eq!(range.node("step"), Some(&NbtTag::Float(0.5)));
 }
 
 fn enchantment_json(supported_items: &str, effects: &str) -> String {

@@ -7,7 +7,7 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
 };
@@ -74,7 +74,7 @@ fn each_field_of_the_location_predicate_adds_its_test_pred_loc_002() {
     let village = registry_id("minecraft:worldgen/structure", "minecraft:village_plains");
     let water = FluidState::source_of(Fluid::Water.id());
     let mut saved = NbtCompound::new();
-    saved.put_string("CustomName", "Box".to_owned());
+    saved.insert("CustomName", "Box".to_owned());
 
     let cases: Vec<(&str, &str, Grid, bool)> = vec![
         (
@@ -365,7 +365,7 @@ fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
     let stone = block_state("minecraft:stone", &[]);
     let dirt = block_state("minecraft:dirt", &[]);
     let mut saved = NbtCompound::new();
-    saved.put_string("CustomName", "Box".to_owned());
+    saved.insert("CustomName", "Box".to_owned());
     let cases: [(&str, BlockStateId, Option<&NbtCompound>, bool); 5] = [
         (r#"{"blocks": "minecraft:stone"}"#, dirt, None, false),
         (r#"{"blocks": "minecraft:stone"}"#, stone, None, true),

@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_mob_effect::{
 };
 use mcrs_minecraft_mob_effect::{Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRemoveMobEffect, ClientboundUpdateMobEffect,

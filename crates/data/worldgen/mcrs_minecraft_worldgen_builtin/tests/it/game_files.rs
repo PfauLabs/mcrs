@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_worldgen_builtin as builtin;

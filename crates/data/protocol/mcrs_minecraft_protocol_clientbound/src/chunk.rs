@@ -6,7 +6,7 @@ use mcrs_minecraft_chunk::{
     direct_bits, encode_container,
 };
 use mcrs_minecraft_nbt::END_ID;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_protocol::{
     Decode as DecodeTrait, Encode as EncodeTrait, Error, ErrorKind, Result, VarInt, VarLong,
 };

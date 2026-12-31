@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker};
@@ -304,7 +304,7 @@ fn sherds_of_block_entity_data_go_up_as_four_present_id_only_sides() {
         (vec![], vec![brick(), brick(), brick(), brick()]),
     ];
     for (listed, sides) in table {
-        let old = nbt_of(vec![("sherds", NbtTag::List(listed))]);
+        let old = nbt_of(vec![("sherds", NbtTag::from(listed))]);
         let new = nbt_of(vec![(
             "sherds",
             NbtTag::Compound(nbt_of(
@@ -702,12 +702,7 @@ fn each_value_that_the_down_hop_loses_inside_a_component_is_counted() {
 }
 
 fn nbt_of(fields: Vec<(&str, NbtTag)>) -> NbtCompound {
-    NbtCompound {
-        child_tags: fields
-            .into_iter()
-            .map(|(key, tag)| (key.to_owned(), tag))
-            .collect(),
-    }
+    NbtCompound::from_iter(fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)))
 }
 
 fn nbt_bytes(compound: &NbtCompound) -> Vec<u8> {
@@ -717,7 +712,7 @@ fn nbt_bytes(compound: &NbtCompound) -> Vec<u8> {
 }
 
 fn string(text: &str) -> NbtTag {
-    NbtTag::String(text.to_owned())
+    NbtTag::from(text.to_owned())
 }
 
 #[test]
@@ -934,7 +929,7 @@ fn a_decorated_pot_stack_gets_the_sherd_list_and_the_block_state_form() {
     let expected = nbt_of(vec![
         (
             "sherds",
-            NbtTag::List(vec![
+            NbtTag::from(vec![
                 string("minecraft:angler_pottery_sherd"),
                 brick(),
                 brick(),
@@ -1407,7 +1402,7 @@ fn a_map_color_in_nbt_is_removed_going_up_and_each_one_is_counted() {
             "items",
             compound(vec![(
                 "contains",
-                NbtTag::List(vec![compound(vec![(
+                NbtTag::from(vec![compound(vec![(
                     "components",
                     components(colored, false),
                 )])]),

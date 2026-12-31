@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Formatter};
 
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -56,7 +56,7 @@ impl<'de> Visitor<'de> for TagVisitor {
     }
 
     fn visit_str<E>(self, text: &str) -> Result<NbtTag, E> {
-        Ok(NbtTag::String(text.to_string()))
+        Ok(NbtTag::from(text.to_string()))
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut values: A) -> Result<NbtTag, A::Error> {
@@ -64,19 +64,17 @@ impl<'de> Visitor<'de> for TagVisitor {
         while let Some(Parsed(tag)) = values.next_element()? {
             list.push(tag);
         }
-        Ok(NbtTag::List(list))
+        Ok(NbtTag::from(list))
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<NbtTag, A::Error> {
-        let mut sorted = BTreeMap::new();
+        let mut sorted = BTreeMap::<String, NbtTag>::new();
         while let Some((name, field)) = fields.next_entry()? {
             if let Some(Parsed(tag)) = field {
                 sorted.insert(name, tag);
             }
         }
-        Ok(NbtTag::Compound(NbtCompound {
-            child_tags: sorted.into_iter().collect(),
-        }))
+        Ok(NbtTag::Compound(NbtCompound::from_iter(sorted)))
     }
 }
 
@@ -87,9 +85,8 @@ impl Serialize for Json<'_> {
             NbtTag::List(list) => serializer.collect_seq(list.iter().map(Json)),
             NbtTag::Compound(compound) => match compound.child_tags.as_slice() {
                 [(name, tag)] if name == WRAPPER => Json(tag).serialize(serializer),
-                fields => {
-                    serializer.collect_map(fields.iter().map(|(name, tag)| (name, Json(tag))))
-                }
+                fields => serializer
+                    .collect_map(fields.iter().map(|(name, tag)| (name.as_str(), Json(tag)))),
             },
             tag => Serialize::serialize(tag, serializer),
         }

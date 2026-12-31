@@ -1,5 +1,5 @@
 use mcrs_minecraft_codec::Validate;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
@@ -60,8 +60,8 @@ impl<'de> Deserialize<'de> for Words {
                 NbtTag::ByteArray(bytes) => {
                     Some(bytes.iter().map(|&b| i64::from(b as i8)).collect())
                 }
-                NbtTag::IntArray(ints) => Some(ints.into_iter().map(i64::from).collect()),
-                NbtTag::LongArray(longs) => Some(longs),
+                NbtTag::IntArray(ints) => Some(ints.iter().map(i64::from).collect()),
+                NbtTag::LongArray(longs) => Some(longs.iter().collect()),
                 NbtTag::List(tags) => tags.iter().map(word).collect(),
                 _ => None,
             },

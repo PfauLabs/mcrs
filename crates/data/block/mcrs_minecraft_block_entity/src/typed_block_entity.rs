@@ -5,8 +5,8 @@ use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::{from_tag, nbt_flag, nbt_int_array};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
@@ -431,10 +431,10 @@ fn fuel_total() -> i32 {
 
 pub(crate) fn fresh_listener() -> NbtCompound {
     let mut selector = NbtCompound::new();
-    selector.put_long("tick", -1);
+    selector.insert("tick", -1_i64);
     let mut listener = NbtCompound::new();
-    listener.put_component("selector", selector);
-    listener.put_int("event_delay", 0);
+    listener.insert("selector", selector);
+    listener.insert("event_delay", 0);
     listener
 }
 
@@ -516,7 +516,7 @@ impl TypedBlockEntity {
 
     pub fn mob_spawner(pos: BlockPos, entity_id: &str) -> Self {
         let mut entity = NbtCompound::new();
-        entity.put_string("id", entity_id.to_owned());
+        entity.insert("id", entity_id.to_owned());
         TypedBlockEntity::MobSpawner {
             x: pos.x,
             y: pos.y,

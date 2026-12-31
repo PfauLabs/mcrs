@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker, When};
@@ -131,12 +131,8 @@ fn patch(added: &[(u16, Vec<u8>)], removed: &[u16]) -> Vec<u8> {
 }
 
 pub(crate) fn typed_nbt(protocol: i32, kind: &str, fields: Vec<(&str, NbtTag)>) -> Vec<u8> {
-    let compound = NbtCompound {
-        child_tags: fields
-            .into_iter()
-            .map(|(key, tag)| (key.to_owned(), tag))
-            .collect(),
-    };
+    let compound =
+        NbtCompound::from_iter(fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)));
     let mut out = var(id(protocol, "minecraft:block_entity_type", kind));
     compound.encode(&mut out).unwrap();
     out
@@ -315,7 +311,7 @@ fn each_26_2_only_value_of_a_block_predicate_and_of_a_patch_is_removed_and_count
     let named_sulfur = typed_nbt(
         776,
         "minecraft:chest",
-        vec![("id", NbtTag::String("minecraft:potent_sulfur".to_owned()))],
+        vec![("id", NbtTag::from("minecraft:potent_sulfur".to_owned()))],
     );
     let cases = [
         (predicate(776, &[exact], &[]), predicate(775, &[], &[]), 1),
@@ -359,7 +355,7 @@ fn a_nested_potent_sulfur_block_entity_is_removed_and_counted_and_its_removal_st
     let sulfur = typed_nbt(
         776,
         "minecraft:potent_sulfur",
-        vec![("id", NbtTag::String("minecraft:potent_sulfur".to_owned()))],
+        vec![("id", NbtTag::from("minecraft:potent_sulfur".to_owned()))],
     );
     let inner = |protocol, values: &[(u16, Vec<u8>)]| {
         [var(1), nested_stack_of(apple(protocol), values)].concat()
@@ -1003,16 +999,16 @@ pub fn unlengthed(body: &[u8]) -> Vec<u8> {
 
 fn riding_cube(protocol: i32, cube: &str, held: &str) -> Vec<u8> {
     let mut body = NbtCompound::new();
-    body.put_string("id", held.to_owned());
+    body.insert("id", held.to_owned());
     let mut equipment = NbtCompound::new();
-    equipment.put_component("body", body);
+    equipment.insert("body", body);
     let mut passenger = NbtCompound::new();
-    passenger.put_string("id", cube.to_owned());
-    passenger.put_component("equipment", equipment);
+    passenger.insert("id", cube.to_owned());
+    passenger.insert("equipment", equipment);
     let mut data = NbtCompound::new();
-    data.put(
+    data.insert(
         "Passengers",
-        NbtTag::List(vec![NbtTag::Compound(passenger)]),
+        NbtTag::from(vec![NbtTag::Compound(passenger)]),
     );
     let mut out = var(id(protocol, "minecraft:entity_type", "minecraft:pig"));
     data.encode(&mut out).unwrap();

@@ -39,8 +39,8 @@ use mcrs_minecraft_item_stack_wire::strip_lengths;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_item_stack_wire::write_wire_not_empty;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
@@ -793,9 +793,9 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
 
         let tag = NbtTag::decode(&mut &*unhex(nbt)).expect("the golden holds one NBT value");
         let mut patch = NbtCompound::new();
-        patch.put(&format!("minecraft:{}", value.kind), tag);
+        patch.insert(format!("minecraft:{}", value.kind), tag);
         let mut saved = saved(r#"{id:"minecraft:stone"}"#);
-        saved.put("components", NbtTag::Compound(patch));
+        saved.insert("components", NbtTag::Compound(patch));
         let from_saved =
             read_saved(&saved, &IndexedNames).expect("the game saved a valid component");
         if value.kind == "lodestone_tracker" && read != Some(from_saved.clone()) {
@@ -1016,9 +1016,9 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             assert_eq!(hex(&wire(read.as_ref())), hex(&bare), "{component}");
 
             let mut patch = NbtCompound::new();
-            patch.put("minecraft:equippable", nbt);
+            patch.insert("minecraft:equippable", nbt);
             let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-            stone.put("components", NbtTag::Compound(patch.clone()));
+            stone.insert("components", NbtTag::Compound(patch.clone()));
             let from_saved =
                 read_saved(&stone, &IndexedNames).expect("the game saved a valid component");
             assert_eq!(read, Some(from_saved.clone()), "{component}");
@@ -1027,7 +1027,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
                 write_saved(&from_saved, &IndexedNames).expect("the component has a saved form");
             assert!(
                 written
-                    .get("components")
+                    .node("components")
                     .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
                 "{component}"
             );
@@ -1065,9 +1065,9 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
         assert_eq!(hex(&wire(read.as_ref())), hex(&bare), "{case}");
 
         let mut patch = NbtCompound::new();
-        patch.put(&format!("minecraft:{kind}"), nbt);
+        patch.insert(format!("minecraft:{kind}"), nbt);
         let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-        stone.put("components", NbtTag::Compound(patch.clone()));
+        stone.insert("components", NbtTag::Compound(patch.clone()));
         let from_saved =
             read_saved(&stone, &IndexedNames).expect("the game saved a valid component");
         assert_eq!(read, Some(from_saved.clone()), "{case}");
@@ -1076,7 +1076,7 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
             write_saved(&from_saved, &IndexedNames).expect("the component has a saved form");
         assert!(
             written
-                .get("components")
+                .node("components")
                 .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
             "{case}"
         );
@@ -1231,13 +1231,13 @@ fn a_named_colour_equals_its_rgb_value_and_keeps_its_spelling() {
 
     for (stack, spelling) in [(&named, "red"), (&rgb, "#FF5555")] {
         let written = write_saved(stack, &IndexedNames).expect("the name has a saved form");
-        let Some(NbtTag::Compound(patch)) = written.get("components") else {
+        let Some(NbtTag::Compound(patch)) = written.node("components") else {
             panic!("the stack has a patch");
         };
-        let Some(NbtTag::Compound(name)) = patch.get("minecraft:custom_name") else {
+        let Some(NbtTag::Compound(name)) = patch.node("minecraft:custom_name") else {
             panic!("the name is a map");
         };
-        let color = name.get("color");
+        let color = name.node("color");
         assert_eq!(color, Some(&NbtTag::String(spelling.into())));
 
         let from_saved = read_saved(&written, &IndexedNames).expect("the written form reads");
@@ -1528,11 +1528,11 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
         .expect("the wire form of a block state reads")
         .expect("the stack is not empty");
     let written = write_saved(&read, &IndexedNames).expect("the stack has a saved form");
-    let Some(NbtTag::Compound(components)) = written.get("components") else {
+    let Some(NbtTag::Compound(components)) = written.node("components") else {
         panic!("the stack has saved components");
     };
     let state = components
-        .get("minecraft:block_state")
+        .node("minecraft:block_state")
         .expect("the block state is saved");
     assert!(
         state.eq_unordered(&NbtTag::Compound(saved(r#"{a:"2"}"#))),

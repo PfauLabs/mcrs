@@ -142,7 +142,7 @@ pub(crate) fn chunk_of(
         .map(|entity| {
             let mut saved = entity.saved().clone();
             if !entity.is_opaque() {
-                saved.put_byte("keepPacked", 0);
+                saved.insert("keepPacked", 0_i8);
             }
             saved
         })

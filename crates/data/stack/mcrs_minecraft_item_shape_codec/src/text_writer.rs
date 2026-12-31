@@ -5,7 +5,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
     IdNames, NameIds, NameTable, ShapeError, TextTape, shapes::SHAPES,
 };
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagString};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag, write_network};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
@@ -80,8 +80,8 @@ fn walk_tag<L: NameIds + IdNames>(tag: &mut NbtTag, names: &L) -> bool {
 }
 
 fn walk_compound<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) -> bool {
-    let item = matches!(compound.get(ID), Some(NbtTag::String(_)));
-    let custom = matches!(compound.get(ACTION), Some(NbtTag::String(action)) if action == CUSTOM);
+    let item = matches!(compound.node(ID), Some(NbtTag::String(_)));
+    let custom = matches!(compound.node(ACTION), Some(NbtTag::String(action)) if action == CUSTOM);
     let mut replaced = false;
     for (key, child) in &mut compound.child_tags {
         replaced |= match child {
@@ -146,7 +146,9 @@ impl<L: NameIds + IdNames> SavedSink for Listing<'_, L> {
 
     fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
-    fn component_key(&mut self, _: &mut alloc::string::String) {}
+    fn component_key(&mut self, _: &str) -> Option<TagString> {
+        None
+    }
 
     fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
         true
@@ -174,7 +176,7 @@ impl<L: NameIds + IdNames> SavedSink for Listing<'_, L> {
         };
         let entry = |id: &u16| {
             let name = self.names.name(table, *id).ok_or(ShapeError::Malformed)?;
-            Ok(NbtTag::String(name.to_string()))
+            Ok(NbtTag::from(name.to_string()))
         };
         *set = match members {
             [only] => entry(only)?,

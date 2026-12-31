@@ -11,8 +11,8 @@ use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -998,8 +998,8 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
             keys = keys.saturating_add(1);
             for value in map.next_value::<Vec<String>>()? {
                 let mut element = NbtCompound::new();
-                element.put(key_name, NbtTag::String(name.clone()));
-                element.put(value_name, NbtTag::String(value));
+                element.insert(key_name, NbtTag::from(name.clone()));
+                element.insert(value_name, NbtTag::from(value));
                 self.seed(item, out)
                     .deserialize(TagDeserializer(&NbtTag::Compound(element)))
                     .map_err(de::Error::custom)?;

@@ -1,8 +1,8 @@
 use serde::de::DeserializeOwned;
 use std::hash::{BuildHasher, RandomState};
 
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{Budget, EncodedTag, Kind, NetworkTag, ReadError, WriteError};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_wire::Decode;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -68,11 +68,11 @@ pub(crate) fn from_crate(tag: &NbtTag) -> Tag {
         NbtTag::Float(v) => Tag::Float(v.to_bits()),
         NbtTag::Double(v) => Tag::Double(v.to_bits()),
         NbtTag::ByteArray(v) => Tag::ByteArray(v.to_vec()),
-        NbtTag::String(v) => Tag::String(v.clone()),
+        NbtTag::String(v) => Tag::String(v.clone().into()),
         NbtTag::List(v) => Tag::List(v.iter().map(from_crate).collect()),
         NbtTag::Compound(v) => from_compound(v),
-        NbtTag::IntArray(v) => Tag::IntArray(v.clone()),
-        NbtTag::LongArray(v) => Tag::LongArray(v.clone()),
+        NbtTag::IntArray(v) => Tag::IntArray(v.iter().collect()),
+        NbtTag::LongArray(v) => Tag::LongArray(v.iter().collect()),
     }
 }
 
@@ -81,7 +81,7 @@ fn from_compound(compound: &NbtCompound) -> Tag {
         compound
             .child_tags
             .iter()
-            .map(|(key, value)| (key.clone(), from_crate(value)))
+            .map(|(key, value)| (key.clone().into(), from_crate(value)))
             .collect(),
     )
 }
@@ -95,11 +95,11 @@ fn to_crate(tag: &Tag) -> NbtTag {
         Tag::Float(v) => NbtTag::Float(f32::from_bits(*v)),
         Tag::Double(v) => NbtTag::Double(f64::from_bits(*v)),
         Tag::ByteArray(v) => NbtTag::ByteArray(v.clone().into_boxed_slice()),
-        Tag::String(v) => NbtTag::String(v.clone()),
+        Tag::String(v) => NbtTag::from(v.clone()),
         Tag::List(v) => NbtTag::List(v.iter().map(to_crate).collect()),
         Tag::Compound(_) => NbtTag::Compound(to_compound(tag)),
-        Tag::IntArray(v) => NbtTag::IntArray(v.clone()),
-        Tag::LongArray(v) => NbtTag::LongArray(v.clone()),
+        Tag::IntArray(v) => NbtTag::from(v.clone()),
+        Tag::LongArray(v) => NbtTag::from(v.clone()),
     }
 }
 
@@ -107,12 +107,11 @@ fn to_compound(tag: &Tag) -> NbtCompound {
     let Tag::Compound(entries) = tag else {
         panic!("not a compound: {tag:?}");
     };
-    NbtCompound {
-        child_tags: entries
+    NbtCompound::from_iter(
+        entries
             .iter()
-            .map(|(key, value)| (key.clone(), to_crate(value)))
-            .collect(),
-    }
+            .map(|(key, value)| (key.clone(), to_crate(value))),
+    )
 }
 
 pub(crate) fn read_network(input: &[u8]) -> Result<(Option<Tag>, usize), Fault> {
@@ -196,7 +195,7 @@ pub(crate) fn same_hash(left: &Tag, right: &Tag) -> bool {
 }
 
 pub(crate) fn matches(tag: &Tag, pattern: &Tag) -> bool {
-    to_crate(pattern).matches(&to_crate(tag))
+    to_crate(pattern).matches(to_crate(tag).view())
 }
 
 pub(crate) fn merge(target: &Tag, source: &Tag) -> Tag {

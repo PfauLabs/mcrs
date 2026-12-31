@@ -1,7 +1,7 @@
 use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 
 use crate::golden::GOLDEN;
 use mcrs_minecraft_snbt::*;
@@ -468,7 +468,7 @@ fn a_tag_matches_when_the_actual_tag_holds_it() {
     for (expected, actual, result) in cases {
         let (expected_tag, actual_tag) = (parse_tag(expected).unwrap(), parse_tag(actual).unwrap());
         assert_eq!(
-            expected_tag.matches(&actual_tag),
+            expected_tag.matches(actual_tag.view()),
             result,
             "{expected} in {actual}"
         );

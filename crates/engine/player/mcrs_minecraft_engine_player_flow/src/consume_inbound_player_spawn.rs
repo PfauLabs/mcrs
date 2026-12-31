@@ -240,7 +240,7 @@ mod tests {
     use mcrs_minecraft_engine_player_state::GameModePlugin;
     use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_engine_shared::PersistedRegistry;
-    use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+    use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
     use mcrs_minecraft_player_file_fixtures::test_profile;
     use mcrs_minecraft_resource_id::Id;
     use mcrs_minecraft_save::PlayerDat;
@@ -324,15 +324,15 @@ mod tests {
 
     fn snapshot(case: &Case, registry: &PersistedRegistry) -> PersistedSnapshot {
         let mut abilities = NbtCompound::new();
-        abilities.put_byte("flying", i8::from(case.saved_flying));
-        abilities.put_float("flySpeed", case.saved_fly_speed);
-        abilities.put_float("walkSpeed", 0.3);
+        abilities.insert("flying", i8::from(case.saved_flying));
+        abilities.insert("flySpeed", case.saved_fly_speed);
+        abilities.insert("walkSpeed", 0.3_f32);
         let mut dat = PlayerDat::default();
-        dat.root.put("abilities", NbtTag::Compound(abilities));
+        dat.root.insert("abilities", NbtTag::Compound(abilities));
         dat.root
-            .put("playerGameType", NbtTag::Int(case.saved_mode.id()));
+            .insert("playerGameType", NbtTag::Int(case.saved_mode.id()));
         if case.unreadable_uuid {
-            dat.root.put_string("UUID", "not four ints".to_owned());
+            dat.root.insert("UUID", "not four ints".to_owned());
         }
         PersistedSnapshot::from_dat(dat, registry, std::path::Path::new("player.dat")).unwrap()
     }

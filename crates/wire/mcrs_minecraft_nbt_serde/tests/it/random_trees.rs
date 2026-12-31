@@ -1,5 +1,5 @@
 use mcrs_minecraft_nbt::WriteError;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{SerializeError, write_network};
 
 struct Random(u64);
@@ -16,9 +16,9 @@ fn leaf(random: &mut Random) -> NbtTag {
     match random.below(6) {
         0 => NbtTag::Byte(1),
         1 => NbtTag::Int(random.below(100) as i32),
-        2 => NbtTag::String("a\0\u{1F600}".repeat(random.below(3) as usize)),
+        2 => NbtTag::from("a\0\u{1F600}".repeat(random.below(3) as usize)),
         3 => NbtTag::IntArray((0..random.below(70) as i32).collect()),
-        4 => NbtTag::LongArray(vec![-1; random.below(3) as usize]),
+        4 => NbtTag::from(vec![-1_i64; random.below(3) as usize]),
         _ => NbtTag::ByteArray(vec![7; random.below(4) as usize].into_boxed_slice()),
     }
 }
@@ -27,14 +27,10 @@ fn tree(random: &mut Random, depth: u32) -> NbtTag {
     let size = random.below(5);
     match random.below(if depth == 0 { 1 } else { 4 }) {
         1 => NbtTag::List((0..size).map(|_| tree(random, depth - 1)).collect()),
-        2 => NbtTag::Compound(NbtCompound {
-            child_tags: (0..size)
-                .map(|_| {
-                    let key = ["", "", "key"][random.below(3) as usize];
-                    (key.to_owned(), tree(random, depth - 1))
-                })
-                .collect(),
-        }),
+        2 => NbtTag::Compound(NbtCompound::from_iter((0..size).map(|_| {
+            let key = ["", "", "key"][random.below(3) as usize];
+            (key.to_owned(), tree(random, depth - 1))
+        }))),
         3 => NbtTag::List((0..size).map(|_| leaf(random)).collect()),
         _ => leaf(random),
     }
@@ -55,12 +51,12 @@ fn the_streaming_writer_and_the_tree_writer_give_the_same_bytes() {
 
 fn nested_lists(lists: u32, mixed: bool) -> NbtTag {
     let last = if mixed {
-        NbtTag::String("a".to_owned())
+        NbtTag::from("a".to_owned())
     } else {
         NbtTag::Int(2)
     };
-    (1..lists).fold(NbtTag::List(vec![NbtTag::Int(1), last]), |inner, _| {
-        NbtTag::List(vec![inner])
+    (1..lists).fold(NbtTag::from(vec![NbtTag::Int(1), last]), |inner, _| {
+        NbtTag::from(vec![inner])
     })
 }
 

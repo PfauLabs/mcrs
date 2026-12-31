@@ -10,8 +10,8 @@ use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_stack_saved::read_slot;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
@@ -145,8 +145,8 @@ impl PickNames<'_> {
             && let Some(value) = block.value_of(state, property)
         {
             let mut held = NbtCompound::new();
-            held.put_string(property, value.to_text());
-            components.put_component(BLOCK_STATE, held);
+            held.insert(property, value.to_text());
+            components.insert(BLOCK_STATE, held);
         }
         let Some(entity) = entity else {
             return components;
@@ -192,28 +192,28 @@ struct Probe<'a> {
 impl Probe<'_> {
     fn saved(&self, components: NbtCompound) -> NbtTag {
         let mut saved = NbtCompound::new();
-        saved.put_string("id", self.identifier.to_owned());
-        saved.put_int("count", 1);
-        saved.put_component("components", components);
+        saved.insert("id", self.identifier.to_owned());
+        saved.insert("count", 1);
+        saved.insert("components", components);
         NbtTag::Compound(saved)
     }
 
     fn accepts(&self, component: &str, value: &NbtTag) -> bool {
         let mut held = NbtCompound::new();
-        held.put(component, value.clone());
+        held.insert(component, value.clone());
         read_saved_template(&self.saved(held), self.names).is_ok()
     }
 
     fn put(&self, components: &mut NbtCompound, component: &str, value: NbtTag) {
         if self.accepts(component, &value) {
-            components.put(component, value);
+            components.insert(component, value);
         }
     }
 
     fn accepted(&self, component: &str, elements: &[NbtTag]) -> Vec<NbtTag> {
         elements
             .iter()
-            .filter(|element| self.accepts(component, &NbtTag::List(vec![(*element).clone()])))
+            .filter(|element| self.accepts(component, &NbtTag::from(vec![(*element).clone()])))
             .cloned()
             .collect()
     }
@@ -240,25 +240,25 @@ fn copy_all(
     let mut data = NbtCompound::new();
     for (key, value) in entity.clone() {
         let removed = matches!(key.as_str(), "id" | "x" | "y" | "z" | "components")
-            || keys.iter().any(|(listed, _)| *listed == key)
+            || keys.iter().any(|(listed, _)| key == *listed)
             || (keys.contains(&LOOT) && key == SEED)
             || (kind == "command_block" && COMMAND_BLOCK_STATE_KEYS.contains(&key.as_str()));
         if !removed {
-            data.put(&key, value);
+            data.insert(&key, value);
         }
     }
     if !data.is_empty() {
         if let Some(id) = entity.get_string("id") {
-            data.put_string("id", id.to_owned());
+            data.insert("id", id.to_owned());
         }
-        components.put_component(BLOCK_ENTITY_DATA, data);
+        components.insert(BLOCK_ENTITY_DATA, data);
     }
     copy_kept(probe, entity, components);
     copy_keys(probe, entity, keys, slot_count, components);
 }
 
 fn copy_kept(probe: &Probe, entity: &NbtCompound, components: &mut NbtCompound) {
-    if let Some(kept) = entity.get_compound("components") {
+    if let Some(kept) = entity.node_compound("components") {
         for (name, value) in kept.clone() {
             probe.put(components, &name, value);
         }
@@ -273,7 +273,7 @@ fn copy_keys(
     components: &mut NbtCompound,
 ) {
     for &(key, component) in keys {
-        let value = entity.get(key);
+        let value = entity.node(key);
         match key {
             "Items" => {
                 let items = value.and_then(NbtTag::extract_list).unwrap_or_default();
@@ -291,9 +291,9 @@ fn copy_keys(
             "LootTable" => {
                 let Some(table) = value else { continue };
                 let mut loot = NbtCompound::new();
-                loot.put("loot_table", table.clone());
+                loot.insert("loot_table", table.clone());
                 if let Some(seed) = entity.get_long(SEED).filter(|seed| *seed != 0) {
-                    loot.put_long("seed", seed);
+                    loot.insert("seed", seed);
                 }
                 probe.put(components, component, NbtTag::Compound(loot));
             }
@@ -306,7 +306,7 @@ fn copy_keys(
             }
             "is_waxed" => {
                 if entity.get_byte(key).is_some_and(|waxed| waxed != 0) {
-                    components.put_component(component, NbtCompound::new());
+                    components.insert(component, NbtCompound::new());
                 }
             }
             "sherds" => {
@@ -314,11 +314,11 @@ fn copy_keys(
                     .filter(|sherds| probe.accepts(component, sherds))
                     .cloned()
                     .unwrap_or_else(|| NbtTag::Compound(NbtCompound::new()));
-                components.put(component, decorations);
+                components.insert(component, decorations);
             }
             "bees" | "patterns" => match value {
                 Some(NbtTag::List(elements)) => {
-                    components.put(component, NbtTag::List(probe.accepted(component, elements)));
+                    components.insert(component, NbtTag::from(probe.accepted(component, elements)));
                 }
                 Some(other) => probe.put(components, component, other.clone()),
                 None => {}
@@ -334,14 +334,14 @@ fn copy_keys(
 
 fn slot_entry(tag: &NbtTag) -> Option<(u8, NbtTag)> {
     let stack = tag.extract_compound()?;
-    let slot = match stack.get("Slot").and_then(NbtTag::as_number) {
+    let slot = match stack.node("Slot").and_then(NbtTag::as_number) {
         None => 0,
         Some(number) => read_slot(number)?,
     };
     let mut item = NbtCompound::new();
     for (key, value) in stack.clone() {
         if key != "Slot" {
-            item.put(&key, value);
+            item.insert(&key, value);
         }
     }
     Some((slot, NbtTag::Compound(item)))
@@ -357,13 +357,13 @@ fn put_slots(
         .into_iter()
         .map(|(slot, item)| {
             let mut entry = NbtCompound::new();
-            entry.put_int("slot", i32::from(slot));
-            entry.put("item", item);
+            entry.insert("slot", i32::from(slot));
+            entry.insert("item", item);
             (slot, NbtTag::Compound(entry))
         })
-        .filter(|(_, entry)| probe.accepts(component, &NbtTag::List(vec![entry.clone()])))
+        .filter(|(_, entry)| probe.accepts(component, &NbtTag::from(vec![entry.clone()])))
         .collect();
-    components.put(component, NbtTag::List(entries.into_values().collect()));
+    components.insert(component, NbtTag::List(entries.into_values().collect()));
 }
 
 #[cfg(test)]
@@ -399,11 +399,11 @@ mod tests {
         let lookup = RegistryNames::new(registries, &table);
         let saved = write_saved(stack.as_template(), &lookup).unwrap();
         let mut found: Vec<_> = saved
-            .get_compound("components")
+            .node_compound("components")
             .map(|held| {
                 held.clone()
                     .into_iter()
-                    .map(|(name, value)| (name, text_form(&value)))
+                    .map(|(name, value)| (name.into(), text_form(&value)))
                     .collect()
             })
             .unwrap_or_default();
@@ -415,7 +415,7 @@ mod tests {
         let mut found: Vec<_> = parse_compound(snbt)
             .unwrap()
             .into_iter()
-            .map(|(name, value)| (name, text_form(&value)))
+            .map(|(name, value)| (name.into(), text_form(&value)))
             .collect();
         found.sort();
         found

@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView};
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{Budget, Content, Index, NetworkTag, TagView};
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
     nbt_array, nbt_byte_array, nbt_long_array, overwrite_file, overwrite_network, to_nbt_tag,
@@ -497,9 +497,9 @@ fn view_text_bytes(view: TagView<'_, '_>) -> usize {
     let text_len =
         |text: mcrs_minecraft_nbt::StrRef<'_>| text.to_str().map_or(0, |text| text.len());
     match view.content() {
-        TagRef::String(text) => text_len(text),
-        TagRef::List(list) => list.iter().map(view_text_bytes).sum(),
-        TagRef::Compound(compound) => compound
+        Content::String(text) => text_len(text),
+        Content::List(list) => list.iter().map(view_text_bytes).sum(),
+        Content::Compound(compound) => compound
             .entries()
             .map(|entry| text_len(entry.key()) + view_text_bytes(entry.value()))
             .sum(),
@@ -543,7 +543,7 @@ fn hop(bytes: &[u8], path: [&str; 2], output: &mut Vec<u8>) -> Option<usize> {
     else {
         return None;
     };
-    changed.put_int(inner, 0);
+    changed.insert(inner, 0);
     write_tree(&NbtTag::Compound(root), output)
 }
 

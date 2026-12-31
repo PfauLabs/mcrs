@@ -16,7 +16,7 @@ use mcrs_minecraft_item_shape::{
     EntryKey, EntrySet, Leaf, NameIds, ShapeError, Typed, ValueRef, ValueView,
 };
 use mcrs_minecraft_item_shape_codec::BlockPredicateFile;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Decode;
@@ -155,7 +155,7 @@ impl BakedBlockPredicate {
             return false;
         }
         if let Some(nbt) = &self.nbt
-            && !block_entity.is_some_and(|data| nbt.matches(data))
+            && !block_entity.is_some_and(|data| nbt.matches(data.view()))
         {
             return false;
         }

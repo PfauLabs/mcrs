@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_section::{BlockEntities, SectionIndex};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_location_predicate::{CanPlaceOn, any_predicate_matches, bake_held_predicates};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 

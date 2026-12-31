@@ -1,6 +1,6 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::Error;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use serde::{Deserialize, Serialize};

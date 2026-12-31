@@ -183,7 +183,7 @@ pub fn paint_igloo<W: WorldGenVolume>(
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Rotation;
-    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt::NbtCompound;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, StateCount};
     use mcrs_minecraft_worldgen_feature::template::{
@@ -285,13 +285,13 @@ mod tests {
         let empty = NbtCompound::new;
         let undecodable = || {
             let mut nbt = NbtCompound::new();
-            nbt.put_string("Items", "x".to_owned());
+            nbt.insert("Items", "x".to_owned());
             nbt
         };
         let holding = |nbt: &mut NbtCompound, seed: i64| {
             nbt.child_tags.retain(|(key, _)| key != "Items");
-            nbt.put_string("LootTable", table.clone());
-            nbt.put_long("LootTableSeed", seed);
+            nbt.insert("LootTable", table.clone());
+            nbt.insert("LootTableSeed", seed);
         };
         for (state, compound, kind, seed, next) in [
             (

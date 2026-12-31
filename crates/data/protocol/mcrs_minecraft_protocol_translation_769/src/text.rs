@@ -1,7 +1,7 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::KeySubstitute;
 use mcrs_minecraft_text::field_name::{
@@ -85,7 +85,7 @@ fn rename(
             lost = lost.saturating_add(1);
             return false;
         };
-        *name = names.to.to_string();
+        *name = names.to.into();
         *event = NbtTag::Compound(form);
         true
     });
@@ -98,8 +98,8 @@ fn action(event: &NbtCompound) -> Option<String> {
 
 fn event(action: String, field: &str, value: impl Into<NbtTag>) -> NbtCompound {
     let mut event = NbtCompound::new();
-    event.put_string(ACTION, action);
-    event.put(field, value);
+    event.insert(ACTION, action);
+    event.insert(field, value);
     event
 }
 
@@ -117,11 +117,11 @@ fn click_down(click: &mut NbtCompound) -> Option<NbtCompound> {
             }
         }
         SUGGEST_COMMAND => text(COMMAND)?,
-        CHANGE_PAGE => page(click.get(PAGE)?)?,
+        CHANGE_PAGE => page(click.node(PAGE)?)?,
         COPY_TO_CLIPBOARD => text(VALUE)?,
         _ => return None,
     };
-    Some(event(action, VALUE, NbtTag::String(value)))
+    Some(event(action, VALUE, NbtTag::from(value)))
 }
 
 fn page(tag: &NbtTag) -> Option<String> {
@@ -147,7 +147,7 @@ fn click_up(click: &mut NbtCompound) -> Option<NbtCompound> {
         COPY_TO_CLIPBOARD => VALUE,
         _ => return None,
     };
-    Some(event(action, field, NbtTag::String(value)))
+    Some(event(action, field, NbtTag::from(value)))
 }
 
 fn hover_down(hover: &mut NbtCompound) -> Option<NbtCompound> {
@@ -156,15 +156,15 @@ fn hover_down(hover: &mut NbtCompound) -> Option<NbtCompound> {
         SHOW_TEXT => take(hover, VALUE)?,
         SHOW_ITEM => {
             let mut item = NbtCompound::new();
-            item.put(ID, take(hover, ID)?);
+            item.insert(ID, take(hover, ID)?);
             move_field(hover, &mut item, COUNT);
             move_field(hover, &mut item, COMPONENTS);
             NbtTag::Compound(item)
         }
         SHOW_ENTITY => {
             let mut entity = NbtCompound::new();
-            entity.put(TYPE, take(hover, ID)?);
-            entity.put(ID, take(hover, UUID)?);
+            entity.insert(TYPE, take(hover, ID)?);
+            entity.insert(ID, take(hover, UUID)?);
             move_field(hover, &mut entity, NAME);
             NbtTag::Compound(entity)
         }
@@ -187,8 +187,8 @@ fn hover_up(hover: &mut NbtCompound) -> Option<NbtCompound> {
         (SHOW_ENTITY, NbtTag::Compound(mut entity)) => {
             let mut kind = entity.get_string(TYPE)?.to_string();
             entity_type_up(&mut kind);
-            let mut hover = event(action, ID, NbtTag::String(kind));
-            hover.put(UUID, take(&mut entity, ID)?);
+            let mut hover = event(action, ID, NbtTag::from(kind));
+            hover.insert(UUID, take(&mut entity, ID)?);
             move_field(&mut entity, &mut hover, NAME);
             Some(hover)
         }
@@ -198,7 +198,7 @@ fn hover_up(hover: &mut NbtCompound) -> Option<NbtCompound> {
 
 fn move_field(from: &mut NbtCompound, to: &mut NbtCompound, name: &str) {
     if let Some(value) = take(from, name) {
-        to.put(name, value);
+        to.insert(name, value);
     }
 }
 

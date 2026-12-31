@@ -5,12 +5,12 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     FieldRule, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, TypedData, ValueRule,
-    child_mut, drop_source_only_effects,
+    drop_source_only_effects,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -83,21 +83,21 @@ fn infiniburn(body: &mut NbtTag) {
     let NbtTag::Compound(root) = body else {
         return;
     };
-    let Some(value) = child_mut(root, INFINIBURN) else {
+    let Some(value) = root.get_mut(INFINIBURN) else {
         return;
     };
     if matches!(value, NbtTag::String(tag) if tag.starts_with('#')) {
         return;
     }
-    *value = NbtTag::String(INFINIBURN_OVERWORLD.to_string());
+    *value = NbtTag::from(INFINIBURN_OVERWORLD.to_string());
 }
 
 fn difficulty(tag: &mut NbtTag) {
     match tag {
         NbtTag::Compound(compound) if compound.get_string(TYPE) == Some(DIFFICULTY) => {
             let mut all_of = NbtCompound::new();
-            all_of.put_string(TYPE, ALL_OF.to_string());
-            all_of.put_list(DEFINITIONS, Vec::new());
+            all_of.insert(TYPE, ALL_OF.to_string());
+            all_of.insert(DEFINITIONS, NbtTag::List(Vec::new().into()));
             *compound = all_of;
         }
         NbtTag::Compound(compound) => {
@@ -171,14 +171,14 @@ fn entity_predicate(compound: &mut NbtCompound) {
             continue;
         }
         if path == ENTITY_TYPE {
-            compound.put(TYPE, value);
+            compound.insert(TYPE, value);
             continue;
         }
         let Some(kind) = path
             .strip_prefix(TYPE_SPECIFIC)
             .and_then(|rest| rest.strip_prefix('/'))
         else {
-            compound.put(path, value);
+            compound.insert(path, value);
             continue;
         };
         let Some(index) = part_index(&key) else {
@@ -195,10 +195,10 @@ fn entity_predicate(compound: &mut NbtCompound) {
             NbtTag::Compound(part) => part,
             _ => NbtCompound::new(),
         };
-        part.put_string(TYPE, format!("{NAMESPACE}{kind}"));
+        part.insert(TYPE, format!("{NAMESPACE}{kind}"));
         type_specific = Some((index, NbtTag::Compound(part)));
     }
     if let Some((_, part)) = type_specific {
-        compound.put(TYPE_SPECIFIC, part);
+        compound.insert(TYPE_SPECIFIC, part);
     }
 }

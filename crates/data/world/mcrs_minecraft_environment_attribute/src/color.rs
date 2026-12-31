@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use mcrs_minecraft_codec::color_value;
 use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_modifier::{Number, argb, byte, hex_argb, hex_rgb, rgb};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use serde::de::value;
 
 use crate::read_error::AttributeReadError;

@@ -9,7 +9,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::{Lookup, NoLookup, Source, SpannedIdentifier, read_identifier};
 use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::{check_compound, read_compound};
 use mcrs_voxel::BlockStateId;
@@ -41,7 +41,7 @@ impl<'a> BlockPredicate<'a> {
         let Ok((expected, _)) = read_compound(self.input, start) else {
             return false;
         };
-        saved().is_some_and(|actual| expected.matches(&actual))
+        saved().is_some_and(|actual| expected.matches(actual.view()))
     }
 
     #[must_use]

@@ -3,8 +3,9 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 use core::fmt::Write;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagString;
 
 use crate::java_number::write_java_number;
 use crate::text;
@@ -54,7 +55,7 @@ pub(crate) fn write_tag(tag: &NbtTag, out: &mut String) {
             out.push(']');
         }
         NbtTag::Compound(v) => {
-            let mut entries: Vec<&(String, NbtTag)> = v.child_tags.iter().collect();
+            let mut entries: Vec<&(TagString, NbtTag)> = v.child_tags.iter().collect();
             entries.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
             out.push('{');
             for (i, (key, value)) in entries.into_iter().enumerate() {

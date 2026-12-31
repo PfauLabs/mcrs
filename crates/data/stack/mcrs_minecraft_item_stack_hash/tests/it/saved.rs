@@ -19,8 +19,8 @@ use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_saved::write_saved_optional;
 use mcrs_minecraft_item_stack_saved::write_saved_with_slot;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_profile::ProfileIdentity;
 use mcrs_minecraft_profile::Property;
@@ -309,7 +309,7 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
     );
 
     let written = write_saved(&stack, &Names).expect("each entry has a saved form");
-    let Some(NbtTag::Compound(patch)) = written.get("components") else {
+    let Some(NbtTag::Compound(patch)) = written.node("components") else {
         panic!("the writer wrote no patch: {}", write_compound(&written));
     };
     let keys: Vec<&str> = patch
@@ -618,11 +618,11 @@ fn too_deep_custom_data() -> NbtCompound {
     let mut deep = NbtCompound::new();
     for _ in 0..600 {
         let mut outer = NbtCompound::new();
-        outer.put("a", NbtTag::Compound(deep));
+        outer.insert("a", NbtTag::Compound(deep));
         deep = outer;
     }
     let mut patch = NbtCompound::new();
-    patch.put("minecraft:custom_data", NbtTag::Compound(deep));
+    patch.insert("minecraft:custom_data", NbtTag::Compound(deep));
     patch
 }
 
@@ -810,9 +810,9 @@ const JSON_ONLY_ERRORS: [(&str, &str); 2] = [
 
 fn with_component(kind: &str, value: NbtTag) -> NbtCompound {
     let mut patch = NbtCompound::new();
-    patch.put(&format!("minecraft:{kind}"), value);
+    patch.insert(format!("minecraft:{kind}"), value);
     let mut nbt = saved(r#"{id:"minecraft:stone"}"#);
-    nbt.put("components", NbtTag::Compound(patch));
+    nbt.insert("components", NbtTag::Compound(patch));
     nbt
 }
 
@@ -833,11 +833,11 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let held = matches!(&read.patch()[..], [PatchEntry::Value(_)]);
         assert!(held, "{} {hex} is not decoded", value.kind);
         let written = write_saved(&read, &Names).expect("the component has a saved form");
-        let Some(NbtTag::Compound(patch)) = written.get("components") else {
+        let Some(NbtTag::Compound(patch)) = written.node("components") else {
             panic!("the writer wrote no patch for {}", value.kind);
         };
         let key = format!("minecraft:{}", value.kind);
-        let written = patch.get(&key).expect("the writer wrote the component");
+        let written = patch.node(&key).expect("the writer wrote the component");
         let expected = tag_of(&bytes);
         if matches!(expected, NbtTag::Compound(_) | NbtTag::List(_)) {
             assert!(written.eq_unordered(&expected), "{} {hex}", value.kind);
@@ -872,23 +872,23 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
 
 fn mob_visibility(visibility: f32) -> NbtTag {
     let mut value = NbtCompound::new();
-    value.put(
+    value.insert(
         "targeting_entity_types",
         NbtTag::String("minecraft:zombie".into()),
     );
-    value.put("visibility", NbtTag::Float(visibility));
+    value.insert("visibility", NbtTag::Float(visibility));
     NbtTag::Compound(value)
 }
 
 fn inline_instrument(use_duration: f32) -> NbtTag {
     let mut instrument = NbtCompound::new();
-    instrument.put(
+    instrument.insert(
         "sound_event",
         NbtTag::String("minecraft:entity.item.break".into()),
     );
-    instrument.put("use_duration", NbtTag::Float(use_duration));
-    instrument.put("range", NbtTag::Float(1.0));
-    instrument.put("description", NbtTag::String("x".into()));
+    instrument.insert("use_duration", NbtTag::Float(use_duration));
+    instrument.insert("range", NbtTag::Float(1.0));
+    instrument.insert("description", NbtTag::String("x".into()));
     NbtTag::Compound(instrument)
 }
 

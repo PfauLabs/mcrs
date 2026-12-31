@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
 use mcrs_minecraft_item::dialog::DialogRef;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_predicate::EntityPredicate;
 use mcrs_minecraft_registries::Named;

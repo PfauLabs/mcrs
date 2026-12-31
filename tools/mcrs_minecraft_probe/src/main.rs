@@ -5,7 +5,7 @@ use anyhow::Context;
 use anyhow::bail;
 use mcrs_minecraft_fixtures::free_port;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_probe_trace::Host;
 use mcrs_minecraft_probe_trace::PlayerBan;

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag, fold_duplicate_keys};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag, unite_repeated_keys};
 use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
@@ -120,7 +120,7 @@ impl<'de> Visitor<'de> for Capture {
         while let Some(entry) = map.next_entry()? {
             entries.push(entry);
         }
-        Ok(Json::Map(fold_duplicate_keys(entries)))
+        Ok(Json::Map(unite_repeated_keys(entries)))
     }
 }
 
