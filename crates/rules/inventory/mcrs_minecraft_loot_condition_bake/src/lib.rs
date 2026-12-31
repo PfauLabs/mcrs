@@ -8,7 +8,7 @@ mod named_bake;
 
 pub use add_loot_conditions::add_loot_conditions;
 pub use condition_baker::{BakeReport, ConditionBaker, Reported};
-pub use condition_problem::{ConditionProblem, ConditionRejection};
+pub use condition_problem::ConditionProblem;
 pub use loot_registries_missing::LootRegistriesMissing;
 pub use member_kind::MemberKind;
 pub use named_bake::{NamedIssue, bake_named_entries};

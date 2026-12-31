@@ -12,7 +12,7 @@ pub use baked_loot::BakedLoot;
 pub use item_rules::{EnchantmentRule, ItemRules};
 pub use keyed_seed::{BlockLootCause, KeyedSeed, LootSource, name_key};
 pub use loot_scratch::LootScratch;
-pub use loot_tables::{LootTables, PredicateRef, RollError};
+pub use loot_tables::{LootTables, RollError};
 pub use modifier::{CountIncrease, Modifier, ModifierOp, SetLevel};
 pub use set_attribute::SetAttribute;
 pub use table::{Entry, EntryKind, Pool, Span, Table};

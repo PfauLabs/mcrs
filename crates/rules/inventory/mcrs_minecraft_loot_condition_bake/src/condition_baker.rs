@@ -15,7 +15,6 @@ use mcrs_minecraft_item_shape_codec::{BlockPredicateFile, ItemPredicateFile};
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
 };
-use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider, LootCondition};
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParam, ContextParams, DispatchCase, EnchantedBonus, FloatAggregate,
@@ -37,7 +36,7 @@ use mcrs_minecraft_resource::{
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::WeightedDistribution;
 
-use crate::condition_problem::{ConditionProblem, ConditionRejection};
+use crate::condition_problem::ConditionProblem;
 use crate::dependency::Dependency;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::member_kind::MemberKind;
@@ -138,21 +137,6 @@ impl<'a> ConditionBaker<'a> {
     pub fn condition(&mut self, file: &ConditionFile) -> Reported<Condition> {
         let test = self.test(file);
         self.finish(test)
-    }
-
-    pub fn validate(
-        &mut self,
-        file: &ConditionFile,
-        key_set: ContextKeySet,
-    ) -> Result<(), ConditionRejection> {
-        let Reported { value, report } = self.condition(file);
-        if let Some(problem) = report.problems.into_iter().next() {
-            return Err(ConditionRejection::Unresolved(problem));
-        }
-        value
-            .reads()
-            .check(key_set)
-            .map_err(ConditionRejection::NotAllowed)
     }
 
     fn test(&mut self, file: &ConditionFile) -> Condition {
@@ -299,7 +283,7 @@ impl<'a> ConditionBaker<'a> {
         named: &LocationPredicate<Named>,
     ) -> Option<BakedLocationPredicate> {
         self.needs_smoke()?;
-        let predicate = self.resolved::<LocationPredicate>(Some("predicate"), named)?;
+        let predicate = self.resolved::<LocationPredicate>(named)?;
         let baked =
             BakedLocationPredicate::bake(&predicate, self.names, self.registries, self.definitions);
         self.baked(baked)
@@ -321,7 +305,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn entity_predicate(&mut self, named: &EntityPredicate<Named>) -> Option<BakedEntityPredicate> {
         self.needs_smoke()?;
-        let predicate = self.resolved::<EntityPredicate>(Some("predicate"), named)?;
+        let predicate = self.resolved::<EntityPredicate>(named)?;
         let baked = predicate.bake(self.registries, self.definitions, self.names);
         self.baked(baked)
     }
@@ -338,17 +322,16 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn resolved<T: Resolve>(&mut self, field: Option<&str>, named: &T::Named) -> Option<T>
+    fn resolved<T: Resolve>(&mut self, named: &T::Named) -> Option<T>
     where
         T::Named: Clone,
     {
         match T::resolve(named.clone(), self.registries) {
             Ok(resolved) => Some(resolved),
             Err(error) => {
-                let path = match (field, error.path()) {
-                    (Some(field), Some(path)) => format!("{field}.{path}"),
-                    (Some(field), None) => field.to_owned(),
-                    (None, path) => path.unwrap_or_default().to_owned(),
+                let path = match error.path() {
+                    Some(path) => format!("predicate.{path}"),
+                    None => "predicate".to_owned(),
                 };
                 self.report.problems.push(ConditionProblem::Unresolved {
                     path,
@@ -418,7 +401,11 @@ impl<'a> ConditionBaker<'a> {
                 .iter()
                 .map(|score| ObjectiveTest {
                     objective: score.key.as_str().into(),
-                    range: self.int_range(&format!("scores.{}", score.key), &score.value),
+                    range: self.range(
+                        &format!("scores.{}", score.key),
+                        &score.value,
+                        Self::condition_int,
+                    ),
                 })
                 .collect(),
         }
@@ -432,7 +419,7 @@ impl<'a> ConditionBaker<'a> {
             return Some(Condition::DamageSourceProperties(None));
         };
         self.needs_smoke()?;
-        let predicate = self.resolved::<DamageSourcePredicate>(Some("predicate"), named)?;
+        let predicate = self.resolved::<DamageSourcePredicate>(named)?;
         let baked = predicate.bake(self.registries, self.definitions, self.names);
         let baked = self.baked(baked)?;
         Some(Condition::DamageSourceProperties(Some(Box::new(baked))))
@@ -453,7 +440,7 @@ impl<'a> ConditionBaker<'a> {
         Condition::TimeCheck(Box::new(TimeCheck {
             clock: id,
             period,
-            value: self.int_range("value", value),
+            value: self.range("value", value, Self::condition_int),
         }))
     }
 
@@ -464,7 +451,7 @@ impl<'a> ConditionBaker<'a> {
     ) -> Condition {
         Condition::IntValueCheck(Box::new(ValueCheck {
             value: self.condition_int("value", value),
-            test: self.int_range("test", test),
+            test: self.range("test", test, Self::condition_int),
         }))
     }
 
@@ -475,42 +462,25 @@ impl<'a> ConditionBaker<'a> {
     ) -> Condition {
         Condition::FloatValueCheck(Box::new(ValueCheck {
             value: self.condition_float("value", value),
-            test: self.float_range("test", test),
+            test: self.range("test", test, Self::condition_float),
         }))
     }
 
-    fn int_range(
+    fn range<P, N>(
         &mut self,
         part: &str,
-        range: &RangeFile<IntProviderFile>,
-    ) -> NumberRange<IntProvider> {
+        range: &RangeFile<P>,
+        bake: fn(&mut Self, &str, &P) -> N,
+    ) -> NumberRange<N> {
         match range {
-            RangeFile::Point(point) => NumberRange::Point(self.condition_int(part, point)),
+            RangeFile::Point(point) => NumberRange::Point(bake(self, part, point)),
             RangeFile::Bounds { min, max } => NumberRange::Bounds {
                 min: min
                     .as_ref()
-                    .map(|min| self.condition_int(&format!("{part}.min"), min)),
+                    .map(|min| bake(self, &format!("{part}.min"), min)),
                 max: max
                     .as_ref()
-                    .map(|max| self.condition_int(&format!("{part}.max"), max)),
-            },
-        }
-    }
-
-    fn float_range(
-        &mut self,
-        part: &str,
-        range: &RangeFile<FloatProviderFile>,
-    ) -> NumberRange<FloatProvider> {
-        match range {
-            RangeFile::Point(point) => NumberRange::Point(self.condition_float(part, point)),
-            RangeFile::Bounds { min, max } => NumberRange::Bounds {
-                min: min
-                    .as_ref()
-                    .map(|min| self.condition_float(&format!("{part}.min"), min)),
-                max: max
-                    .as_ref()
-                    .map(|max| self.condition_float(&format!("{part}.max"), max)),
+                    .map(|max| bake(self, &format!("{part}.max"), max)),
             },
         }
     }
@@ -795,19 +765,7 @@ impl<'a> ConditionBaker<'a> {
         op: IntAggregate,
         inputs: &SetFile<IntProviderFile>,
     ) -> IntProvider {
-        let inputs = match inputs {
-            SetFile::Tag(tag) => self
-                .tag_members::<ContextIntProvider>(tag, ConditionProblem::UnknownProvider)
-                .map(|keys| keys.into_iter().map(|key| self.named_int(key)).collect()),
-            SetFile::List(list) => Some(
-                list.0
-                    .iter()
-                    .enumerate()
-                    .map(|(number, file)| *self.int_at(&format!("inputs[{number}]"), file))
-                    .collect(),
-            ),
-        };
-        match self.non_empty(inputs) {
+        match self.inputs::<ContextIntProvider, _, _>(inputs, Self::named_int, Self::int_at) {
             Some(inputs) => IntProvider::Aggregate(op, inputs),
             None => IntProvider::Fault,
         }
@@ -818,22 +776,31 @@ impl<'a> ConditionBaker<'a> {
         op: FloatAggregate,
         inputs: &SetFile<FloatProviderFile>,
     ) -> FloatProvider {
+        match self.inputs::<ContextFloatProvider, _, _>(inputs, Self::named_float, Self::float_at) {
+            Some(inputs) => FloatProvider::Aggregate(op, inputs),
+            None => FloatProvider::Fault,
+        }
+    }
+
+    fn inputs<R: Registered, P, N>(
+        &mut self,
+        inputs: &SetFile<P>,
+        named: fn(&mut Self, &ResourceLocationBuf) -> N,
+        bake: fn(&mut Self, &str, &P) -> Box<N>,
+    ) -> Option<Box<[N]>> {
         let inputs = match inputs {
             SetFile::Tag(tag) => self
-                .tag_members::<ContextFloatProvider>(tag, ConditionProblem::UnknownProvider)
-                .map(|keys| keys.into_iter().map(|key| self.named_float(key)).collect()),
+                .tag_members::<R>(tag, ConditionProblem::UnknownProvider)
+                .map(|keys| keys.into_iter().map(|key| named(self, key)).collect()),
             SetFile::List(list) => Some(
                 list.0
                     .iter()
                     .enumerate()
-                    .map(|(number, file)| *self.float_at(&format!("inputs[{number}]"), file))
+                    .map(|(number, file)| *bake(self, &format!("inputs[{number}]"), file))
                     .collect(),
             ),
         };
-        match self.non_empty(inputs) {
-            Some(inputs) => FloatProvider::Aggregate(op, inputs),
-            None => FloatProvider::Fault,
-        }
+        self.non_empty(inputs)
     }
 
     fn non_empty<N>(&mut self, inputs: Option<Box<[N]>>) -> Option<Box<[N]>> {

@@ -1,8 +1,8 @@
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_loot_condition::{
-    Condition, ConditionEvaluation, DynamicName, FloatProvider, IntProvider, LootContext,
-    LootInputs, LootWorld, NamedEntries, bounded,
+    Condition, ConditionEvaluation, DynamicName, FloatProvider, IntProvider, LootInputs, LootWorld,
+    bounded,
 };
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
@@ -70,14 +70,12 @@ impl Span {
 
 pub(crate) struct Evaluation<'e, 'c, E, W> {
     pub(crate) tables: &'e [Table],
-    pub(crate) named: &'e NamedEntries,
-    pub(crate) context: &'e LootContext<'c, E>,
-    pub(crate) world: &'e W,
+    pub(crate) inputs: LootInputs<'e, 'c, E, W>,
     pub(crate) rules: &'e ItemRules,
 }
 
 #[derive(Clone, Copy)]
-struct Place<'p> {
+pub(crate) struct Place<'p> {
     table: &'p Table,
     pool: &'p Pool,
     leaf: u32,
@@ -101,26 +99,8 @@ impl Table {
     }
 }
 
-impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
-    pub(crate) fn inputs(&self) -> LootInputs<'e, 'c, E, W> {
-        LootInputs {
-            named: self.named,
-            context: self.context,
-            world: self.world,
-        }
-    }
-
-    pub(crate) fn root<R: Random>(
-        &self,
-        table: &Table,
-        random: &mut R,
-        scratch: &mut LootScratch,
-        stacks: &mut Vec<Option<ItemStack>>,
-    ) {
-        self.table(table, None, random, scratch, stacks);
-    }
-
-    fn table<R: Random>(
+impl<E: Copy, W: LootWorld<E>> Evaluation<'_, '_, E, W> {
+    pub(crate) fn table<R: Random>(
         &self,
         table: &Table,
         outer: Option<&Place<'_>>,
@@ -145,11 +125,10 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         if !self.passes(pool.condition.as_ref(), random, &mut scratch.predicates) {
             return;
         }
-        let mut evaluation =
-            ConditionEvaluation::new(self.inputs(), random, &mut scratch.predicates);
+        let mut evaluation = ConditionEvaluation::new(self.inputs, random, &mut scratch.predicates);
         let rolls = evaluation.read_int(&pool.rolls);
         let bonus_rolls = evaluation.read_float(&pool.bonus_rolls);
-        let bonus = (bonus_rolls * self.context.luck).floor() as i32;
+        let bonus = (bonus_rolls * self.inputs.context.luck).floor() as i32;
         for _ in 0..rolls.saturating_add(bonus) {
             scratch.candidates.clear();
             for index in pool.entries.indices() {
@@ -216,7 +195,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
     }
 
     fn weight(&self, entry: &Entry) -> i32 {
-        let weight = entry.quality as f32 * self.context.luck + entry.weight as f32;
+        let weight = entry.quality as f32 * self.inputs.context.luck + entry.weight as f32;
         let weight = weight.floor() as i32;
         weight.max(0)
     }
@@ -257,7 +236,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
                 self.nested(place, nested, random, scratch, stacks);
             }
             EntryKind::Dynamic(name) => {
-                for stack in self.context.dynamic_name(*name) {
+                for stack in self.inputs.context.dynamic_name(*name) {
                     self.emit(
                         place,
                         WorkStack::copy(stack.as_ref()),
@@ -348,7 +327,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         random: &mut R,
         scratch: &mut PredicateScratch,
     ) {
-        let inputs = self.inputs();
+        let inputs = self.inputs;
         let rules = self.rules;
         if !self.passes(modifier.condition.as_ref(), random, scratch) {
             return;
@@ -365,7 +344,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
                 };
             }
             ModifierOp::ExplosionDecay => {
-                if let Some(radius) = self.context.explosion_radius {
+                if let Some(radius) = self.inputs.context.explosion_radius {
                     let chance = 1.0 / radius;
                     stack.count = (0..count)
                         .map(|_| i32::from(random.next_f32() <= chance))
@@ -389,7 +368,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
             ModifierOp::OreDrops(_)
             | ModifierOp::UniformBonus { .. }
             | ModifierOp::BinomialBonus { .. } => {
-                if let Some(tool) = self.context.tool {
+                if let Some(tool) = self.inputs.context.tool {
                     stack.count = modifier::apply_bonus(&modifier.op, tool, count, random);
                 }
             }
@@ -457,7 +436,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         scratch: &mut PredicateScratch,
     ) -> bool {
         condition.is_none_or(|condition| {
-            ConditionEvaluation::new(self.inputs(), random, scratch).test(condition)
+            ConditionEvaluation::new(self.inputs, random, scratch).test(condition)
         })
     }
 }
@@ -486,6 +465,7 @@ mod tests {
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_location_predicate::BlockHost;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+    use mcrs_minecraft_loot_condition::LootContext;
     use mcrs_minecraft_loot_condition_bake::add_loot_conditions;
     use mcrs_minecraft_loot_condition_bake::bake_named_entries;
     use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -506,9 +486,11 @@ mod tests {
             .expect("the loot registries are declared");
         let evaluation = Evaluation {
             tables: &[],
-            named: &named,
-            context: &context,
-            world: &BlockHost::none(),
+            inputs: LootInputs {
+                named: &named,
+                context: &context,
+                world: &BlockHost::none(),
+            },
             rules: &rules,
         };
         let enchantment = Id::checked(0, 1);

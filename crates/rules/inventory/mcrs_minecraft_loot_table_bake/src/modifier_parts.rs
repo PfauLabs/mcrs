@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_codec::{NonEmpty, RgbInt};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item_equipment::SlotGroup;
@@ -68,18 +69,8 @@ pub struct AttributeFile {
     pub attribute: ResourceLocationBuf,
     pub id: ResourceLocationBuf,
     pub amount: FloatProviderFile,
-    pub operation: AttributeOperation,
+    pub operation: ModifierOperation,
     pub slot: SlotsFile,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-pub enum AttributeOperation {
-    #[serde(rename = "add_value")]
-    Value,
-    #[serde(rename = "add_multiplied_base")]
-    MultipliedBase,
-    #[serde(rename = "add_multiplied_total")]
-    MultipliedTotal,
 }
 
 #[data_value]

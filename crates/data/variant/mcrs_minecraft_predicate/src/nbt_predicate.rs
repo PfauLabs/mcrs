@@ -8,8 +8,7 @@ pub(crate) struct NbtPredicate(pub(crate) NbtCompound);
 
 impl PartialEq for NbtPredicate {
     fn eq(&self, other: &Self) -> bool {
-        mcrs_minecraft_snbt::write_compound(&self.0)
-            == mcrs_minecraft_snbt::write_compound(&other.0)
+        self.0.eq_unordered(&other.0)
     }
 }
 

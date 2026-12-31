@@ -36,6 +36,10 @@ impl ContextParams {
         Self(self.0 | other.0)
     }
 
+    pub fn union_all(sets: impl Iterator<Item = Self>) -> Self {
+        sets.fold(Self::EMPTY, Self::union)
+    }
+
     #[must_use]
     pub const fn contains(self, param: ContextParam) -> bool {
         self.0 & bit(param) != 0

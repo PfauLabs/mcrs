@@ -15,16 +15,14 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::shapes::{
     ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
 };
-use mcrs_minecraft_item_shape::{
-    EntryKey, EntryRef, Leaf, NameIds, RootId, ShapeError, ValueRef, ValueView,
-};
+use mcrs_minecraft_item_shape::{EntryKey, EntryRef, Leaf, NameIds, RootId, ValueRef, ValueView};
 use mcrs_minecraft_item_shape_codec::{EntityComponentsFile, EntityPredicatesFile, MobEffectsFile};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{self, Error as _, MapAccess, Visitor};
+use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, EffectTest, LivingTest};
@@ -311,14 +309,14 @@ impl EntityPredicate {
             .as_ref()
             .map(|file| file.bytes(names))
             .transpose()
-            .map_err(rejected)?;
+            .map_err(unreadable)?;
         let components = holds_entries(components.as_deref(), ENTITY_COMPONENTS_ROOT)?;
         let predicates = self
             .predicates
             .as_ref()
             .map(|file| file.bytes(names))
             .transpose()
-            .map_err(rejected)?;
+            .map_err(unreadable)?;
         let predicates = holds_entries(predicates.as_deref(), ENTITY_PREDICATES_ROOT)?;
         let mut deferred = if components || predicates {
             DeferredTest::Unmatched
@@ -381,11 +379,7 @@ impl EntityPredicate {
     }
 }
 
-fn rejected(error: de::value::Error) -> PredicateIssue {
-    PredicateIssue::UnreadableEntityPredicate(Some(error.to_string()))
-}
-
-fn unreadable(error: ShapeError) -> PredicateIssue {
+fn unreadable(error: impl fmt::Display) -> PredicateIssue {
     PredicateIssue::UnreadableEntityPredicate(Some(error.to_string()))
 }
 
@@ -404,7 +398,7 @@ fn read_effects<L: NameIds>(
     file: &MobEffectsFile,
     names: &L,
 ) -> Result<Box<[EffectTest]>, PredicateIssue> {
-    let bytes = file.bytes(names).map_err(rejected)?;
+    let bytes = file.bytes(names).map_err(unreadable)?;
     let value = ValueRef::at_root(&SHAPES, MOB_EFFECTS_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
     let ValueView::Entries(entries) = ValueView::of(value).map_err(unreadable)? else {
         return Err(UNREADABLE);
@@ -549,7 +543,7 @@ impl TypeSpecificPredicate {
     fn nested(&self) -> Option<&EntityPredicate> {
         match self {
             TypeSpecificPredicate::Lightning(lightning) => lightning.entity_struck.as_deref(),
-            TypeSpecificPredicate::Player(player) => player.looking_at(),
+            TypeSpecificPredicate::Player(player) => player.looking_at.as_deref(),
             TypeSpecificPredicate::FishingHook(_)
             | TypeSpecificPredicate::CubeMob(_)
             | TypeSpecificPredicate::Raider(_)
@@ -593,10 +587,6 @@ impl PlayerPredicate {
             && self.advancements.is_empty()
             && self.looking_at.is_none()
             && self.input.is_none()
-    }
-
-    fn looking_at(&self) -> Option<&EntityPredicate> {
-        self.looking_at.as_deref()
     }
 }
 
