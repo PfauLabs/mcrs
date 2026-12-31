@@ -12115,7 +12115,6 @@ dependencies = [
  "derive-where",
  "fixedbitset",
  "hashbrown 0.16.1",
- "mcrs_minecraft_client_jar",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_nbt",
