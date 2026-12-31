@@ -32,6 +32,11 @@ fn a_borrowed_byte_slice_points_into_the_input() {
     assert_eq!((bytes, rest), (&input[1..3], &input[3..]));
     assert!(borrows_from(bytes, &input));
     every_prefix_is_short::<&[u8]>(&input[..3]);
+
+    let (signed, rest) = decoded::<&[i8]>(&input).unwrap();
+    assert_eq!((signed, rest), (&[8_i8, 9][..], &input[3..]));
+    assert_eq!(signed.as_ptr().cast::<u8>(), input[1..].as_ptr());
+    every_prefix_is_short::<&[i8]>(&input[..3]);
 }
 
 #[test]

@@ -1,8 +1,9 @@
 use std::borrow::Cow;
 use std::fmt::Debug;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glam::{DVec3, IVec3, Vec2, Vec3, Vec4};
-use mcrs_minecraft_wire::{Decode, Encode, RawBytes, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, RawBytes, Result, VarInt};
 use uuid::Uuid;
 
 use crate::support::{
@@ -121,6 +122,28 @@ fn an_array_has_no_count() {
         whole::<[VarInt; 2]>(&[1, 0xff, 0xff, 0xff, 0xff, 0xff]),
         Err(Kind::VarIntTooLong)
     );
+}
+
+static DROPPED: AtomicUsize = AtomicUsize::new(0);
+
+struct Counted;
+
+impl Decode<'_> for Counted {
+    fn decode(input: &mut &[u8]) -> Result<Self> {
+        u8::decode(input).map(|_| Counted)
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        DROPPED.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn an_array_that_fails_drops_the_elements_it_read() {
+    assert!(whole::<[Counted; 3]>(&[1, 2]).is_err());
+    assert_eq!(DROPPED.load(Ordering::Relaxed), 2);
 }
 
 #[test]
