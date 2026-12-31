@@ -648,3 +648,15 @@ fn shift_up<const N: usize>(bytes: &mut [u8], distance: usize, mut left: usize) 
     }
     left
 }
+
+pub(crate) fn mix(a: u64, b: u64) -> u64 {
+    (a ^ b).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29)
+}
+
+pub(crate) fn digest_bytes(seed: u64, b: &[u8]) -> u64 {
+    let (words, tail) = b.as_chunks::<8>();
+    let h = words.iter().fold(mix(seed, b.len() as u64), |h, w| {
+        mix(h, u64::from_le_bytes(*w))
+    });
+    tail.iter().fold(h, |h, b| mix(h, u64::from(*b)))
+}

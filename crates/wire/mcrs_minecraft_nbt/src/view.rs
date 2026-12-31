@@ -932,17 +932,23 @@ impl<'t> Container<'t> {
     }
 
     #[inline(always)]
-    pub(crate) fn unwrapped(self, child: Child) -> Child {
-        if child.id == COMPOUND_ID
-            && let Some([BYTE_ID..=LONG_ARRAY_ID, 0, 0]) = bytes_at(self.block, child.value)
-        {
+    pub(crate) fn is_wrapper(self, compound: Child) -> bool {
+        matches!(
+            bytes_at(self.block, compound.value),
+            Some([BYTE_ID..=LONG_ARRAY_ID, 0, 0])
+        )
+    }
+
+    #[inline(always)]
+    fn unwrapped(self, child: Child) -> Child {
+        if child.id == COMPOUND_ID && self.is_wrapper(child) {
             return self.wrapped(child);
         }
         child
     }
 
     #[inline(never)]
-    fn wrapped(self, child: Child) -> Child {
+    pub(crate) fn wrapped(self, child: Child) -> Child {
         let mut members = self.inside(child).members();
         let Some((_, value)) = members.head() else {
             return child;

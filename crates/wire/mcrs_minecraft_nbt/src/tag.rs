@@ -10,7 +10,7 @@ use mcrs_minecraft_wire::{Decode, Encode, Sink};
 
 use crate::big_endian::{BigEndian, IntArray, LongArray};
 use crate::budget::Budget;
-use crate::check::Index;
+use crate::check::{Index, unite_repeated_keys};
 use crate::encoded_tag::EncodedTag;
 use crate::error::{MAX_DEPTH, MalformedString, ReadError, WriteError};
 use crate::kind::{
@@ -19,7 +19,9 @@ use crate::kind::{
 use crate::number::{
     Number, double_identity, float_identity, positive_zero_f32, positive_zero_f64,
 };
-use crate::payload::{Encoded, Head, RARE, bare, copy_small, has_table, put_word, root_kind};
+use crate::payload::{
+    Encoded, Head, RARE, bare, copy_small, digest_bytes, has_table, mix, put_word, root_kind,
+};
 use crate::string::{
     NO_TEXT, SHORT_TEXT, TagString, Text, TextRef, is_rare, put_string, put_text, set_text,
     short_place,
@@ -29,11 +31,6 @@ use crate::view::{
     canonical_lists, is_wrapper, place_of, unwrapped, view_of, wire_key,
 };
 use crate::wire::{Output, SinkOutput, array, check_length, check_level, count};
-
-pub const NBT_ARRAY_TAG: &str = "__nbt_array";
-pub const NBT_INT_ARRAY_TAG: &str = "__nbt_int_array";
-pub const NBT_LONG_ARRAY_TAG: &str = "__nbt_long_array";
-pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
 
 const MOVED: usize = 1 << 16;
 const OPENED: usize = 512;
@@ -269,13 +266,13 @@ fn decode<'t, const WALK: bool>(container: Container<'t>, child: &mut Child) -> 
             if WALK {
                 *child = container.after_list(*child)?;
             }
-            TagRef::List(ListRef(ListForm::Encoded(inside)))
+            encoded_list(inside)
         }
         Kind::Compound => {
             if WALK {
                 *child = container.after_container(*child)?;
             }
-            TagRef::Compound(CompoundRef(CompoundForm::Encoded(inside)))
+            encoded_compound(inside)
         }
     })
 }
@@ -283,6 +280,22 @@ fn decode<'t, const WALK: bool>(container: Container<'t>, child: &mut Child) -> 
 #[inline(never)]
 fn decode_element(container: Container<'_>, index: usize) -> Option<TagRef<'_>> {
     decode::<false>(container, &mut container.element(index)?)
+}
+
+#[cold]
+#[inline(never)]
+fn decode_wrapped(container: Container<'_>, child: Child) -> Option<TagRef<'_>> {
+    decode::<false>(container, &mut container.wrapped(child))
+}
+
+#[inline(always)]
+fn encoded_list(container: Container<'_>) -> TagRef<'_> {
+    TagRef::List(ListRef(ListForm::Encoded(container)))
+}
+
+#[inline(always)]
+fn encoded_compound(container: Container<'_>) -> TagRef<'_> {
+    TagRef::Compound(CompoundRef(CompoundForm::Encoded(container)))
 }
 
 struct EncodedEntries<'t>(Members<'t>);
@@ -298,6 +311,37 @@ impl<'t> Iterator for EncodedEntries<'t> {
         Some((TextRef::wire(key), value))
     }
 
+    #[inline(always)]
+    fn fold<A, F: FnMut(A, Self::Item) -> A>(mut self, start: A, mut add: F) -> A {
+        let mut sum = start;
+        let container = self.0.container;
+        while let Some((key, mut child)) = self.0.head() {
+            let key = TextRef::wire(key);
+            if child.id == COMPOUND_ID {
+                let Some(next) = container.after_container(child) else {
+                    break;
+                };
+                self.0.next = next;
+                sum = add(sum, (key, encoded_compound(container.inside(child))));
+                continue;
+            }
+            if child.id == LIST_ID {
+                let Some(next) = container.after_list(child) else {
+                    break;
+                };
+                self.0.next = next;
+                sum = add(sum, (key, encoded_list(container.inside(child))));
+                continue;
+            }
+            let Some(value) = decode::<true>(container, &mut child) else {
+                break;
+            };
+            self.0.next = child;
+            sum = add(sum, (key, value));
+        }
+        sum
+    }
+
     #[inline]
     fn size_hint(&self) -> (usize, Option<usize>) {
         let left = self.0.clone().count();
@@ -309,23 +353,49 @@ impl ExactSizeIterator for EncodedEntries<'_> {}
 
 struct EncodedItems<'t>(Elements<'t>);
 
+impl<'t> EncodedItems<'t> {
+    #[inline(always)]
+    fn compound(&mut self) -> Option<TagRef<'t>> {
+        let Elements {
+            container, next, ..
+        } = &mut self.0;
+        let child = *next;
+        *next = container.after_container(child)?;
+        if container.is_wrapper(child) {
+            return decode_wrapped(*container, child);
+        }
+        Some(encoded_compound(container.inside(child)))
+    }
+}
+
 impl<'t> Iterator for EncodedItems<'t> {
     type Item = TagRef<'t>;
 
     #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
-        let Elements {
-            container,
-            left,
-            next,
-        } = &mut self.0;
-        *left = left.checked_sub(1)?;
-        if next.id == COMPOUND_ID {
-            let mut child = container.unwrapped(*next);
-            *next = container.after_container(*next)?;
-            return decode::<false>(*container, &mut child);
+        self.0.left = self.0.left.checked_sub(1)?;
+        if self.0.next.id == COMPOUND_ID {
+            return self.compound();
         }
-        decode::<true>(*container, next)
+        decode::<true>(self.0.container, &mut self.0.next)
+    }
+
+    #[inline(always)]
+    fn fold<A, F: FnMut(A, Self::Item) -> A>(mut self, start: A, mut add: F) -> A {
+        let mut sum = start;
+        if self.0.next.id == COMPOUND_ID {
+            for _ in 0..self.0.left {
+                let Some(compound) = self.compound() else {
+                    break;
+                };
+                sum = add(sum, compound);
+            }
+            return sum;
+        }
+        for tag in self {
+            sum = add(sum, tag);
+        }
+        sum
     }
 
     #[inline]
@@ -1536,18 +1606,6 @@ impl AsRef<Self> for Compound {
     }
 }
 
-fn mix(a: u64, b: u64) -> u64 {
-    (a ^ b).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29)
-}
-
-fn digest_bytes(seed: u64, b: &[u8]) -> u64 {
-    let (words, tail) = b.as_chunks::<8>();
-    let h = words.iter().fold(mix(seed, b.len() as u64), |h, w| {
-        mix(h, u64::from_le_bytes(*w))
-    });
-    tail.iter().fold(h, |h, b| mix(h, u64::from(*b)))
-}
-
 #[inline(never)]
 fn digest_leaf(t: TagRef<'_>) -> u64 {
     let kind = t.kind().id().into();
@@ -1813,63 +1871,6 @@ impl Decode<'_> for Tag {
             &mut Index::default(),
         )?)
     }
-}
-
-const LINEAR_SCAN_MAX: usize = 16;
-
-fn has_duplicate_key<K: PartialEq, V>(entries: &[(K, V)]) -> bool {
-    entries.iter().enumerate().any(|(index, (key, _))| {
-        entries
-            .iter()
-            .skip(index + 1)
-            .any(|(other, _)| other == key)
-    })
-}
-
-#[must_use]
-pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)> {
-    if entries.len() < 2 {
-        return entries;
-    }
-    if entries.len() <= LINEAR_SCAN_MAX && !has_duplicate_key(&entries) {
-        return entries;
-    }
-    let mut by_key: Vec<(&K, usize)> = entries
-        .iter()
-        .enumerate()
-        .map(|(index, (key, _))| (key, index))
-        .collect();
-    by_key.sort_unstable();
-    if by_key
-        .windows(2)
-        .all(|pair| matches!(pair, [first, second] if first.0 != second.0))
-    {
-        return entries;
-    }
-    let mut value_source: Vec<Option<usize>> = vec![None; entries.len()];
-    for group in by_key.chunk_by(|first, second| first.0 == second.0) {
-        if let (Some(first), Some(last)) = (group.first(), group.last())
-            && let Some(source) = value_source.get_mut(first.1)
-        {
-            *source = Some(last.1);
-        }
-    }
-    let mut slots: Vec<Option<(K, V)>> = entries.into_iter().map(Some).collect();
-    let mut folded = Vec::with_capacity(slots.len());
-    for (position, source) in value_source.into_iter().enumerate() {
-        let Some(source) = source else {
-            continue;
-        };
-        let Some((key, first_value)) = slots.get_mut(position).and_then(Option::take) else {
-            continue;
-        };
-        let value = slots
-            .get_mut(source)
-            .and_then(Option::take)
-            .map_or(first_value, |(_, last_value)| last_value);
-        folded.push((key, value));
-    }
-    folded
 }
 
 #[inline(always)]

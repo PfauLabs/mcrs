@@ -4,10 +4,12 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::tag::{
-    Compound, CompoundRef, ListRef, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
-    NBT_LONG_ARRAY_TAG, Tag, TagRef,
-};
+use crate::tag::{Compound, CompoundRef, ListRef, Tag, TagRef};
+
+pub const NBT_ARRAY_TAG: &str = "__nbt_array";
+pub const NBT_INT_ARRAY_TAG: &str = "__nbt_int_array";
+pub const NBT_LONG_ARRAY_TAG: &str = "__nbt_long_array";
+pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
 
 impl Serialize for Tag {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
