@@ -1,9 +1,35 @@
 use std::borrow::Cow;
 use std::{fmt, io, str};
 
+use crate::{Decode, Encode};
+
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 pub struct Error(Box<Repr>);
+
+#[derive(PartialEq, Eq, Debug)]
+pub struct Site {
+    pub owner: &'static str,
+    pub field: &'static str,
+}
+
+impl Site {
+    fn mark(&self, error: Error) -> Error {
+        error.with_context(self.field).with_context(self.owner)
+    }
+}
+
+pub fn read<'a, T: Decode<'a>>(input: &mut &'a [u8], site: &'static Site) -> Result<T> {
+    T::decode(input).map_err(|error| site.mark(error))
+}
+
+pub fn write<T: Encode + ?Sized>(
+    value: &T,
+    out: impl io::Write,
+    site: &'static Site,
+) -> Result<()> {
+    value.encode(out).map_err(|error| site.mark(error))
+}
 
 struct Repr {
     kind: ErrorKind,
