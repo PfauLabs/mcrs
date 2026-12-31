@@ -5,7 +5,9 @@ use bevy_ecs::message::{MessageWriter, Messages};
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Changed, Local, Query, Res, ResMut};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::{any_match_filter, any_with_component, on_message};
+use bevy_ecs::schedule::common_conditions::{
+    any_match_filter, any_with_component, on_message, resource_changed,
+};
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, Latency, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -42,7 +44,7 @@ impl Plugin for TabListPlugin {
                 receive_views.run_if(views_changed),
                 show_hats.run_if(any_match_filter::<Changed<PlayerAppearance>>),
                 measure_latency.run_if(any_with_component::<Latency>),
-                send_changes.run_if(lists_changed),
+                send_changes.run_if(resource_changed::<TabLists>),
             )
                 .chain()
                 .in_set(HostNoticeSystems::TabList),
@@ -191,7 +193,7 @@ fn with_lists(world: &mut World, run: impl FnOnce(&World, &mut TabLists)) {
     }
 }
 
-fn write(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
+pub(crate) fn write(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
     if !packets.is_empty() {
         world.write_message_batch(packets.drain(..));
     }
@@ -238,10 +240,6 @@ fn show_hats(
             lists.show_hat(session.0, appearance.skin_parts.hat());
         }
     }
-}
-
-fn lists_changed(lists: Res<TabLists>) -> bool {
-    lists.is_changed()
 }
 
 fn send_changes(

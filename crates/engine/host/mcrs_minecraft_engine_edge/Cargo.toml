@@ -12,7 +12,6 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_text.workspace = true
@@ -53,4 +52,5 @@ world-access = []
 
 [dev-dependencies]
 mcrs_minecraft_profile.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }

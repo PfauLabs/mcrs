@@ -6,13 +6,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
 pub(crate) struct PlayerChatIndex(i32);
 
 impl PlayerChatIndex {
-    #[must_use]
-    pub(crate) fn next(self) -> VarInt {
-        VarInt(self.0)
-    }
-
     pub(crate) fn head(self) -> PacketHead {
-        PacketHead::new(ClientboundPlayerChat::ID, self.next())
+        PacketHead::new(ClientboundPlayerChat::ID, VarInt(self.0))
     }
 
     pub(crate) fn advance(&mut self) {
