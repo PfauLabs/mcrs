@@ -91,7 +91,7 @@ impl SavedSink for Strict {
         Ok(())
     }
 
-    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+    fn keeps(&mut self, _: NameTable, _: mcrs_minecraft_nbt::TagRef<'_>) -> bool {
         true
     }
 

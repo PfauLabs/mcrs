@@ -91,18 +91,18 @@ impl Hash for NbtTag {
 
 impl NbtTag {
     #[must_use]
-    pub fn eq_unordered(&self, other: &NbtTag) -> bool {
-        match (self, other) {
-            (Self::Compound(left), Self::Compound(right)) => left.eq_unordered(right),
-            (Self::List(left), Self::List(right)) => {
+    pub fn eq_unordered<'a>(&self, other: impl Into<TagRef<'a>>) -> bool {
+        match (self, other.into()) {
+            (Self::Compound(left), TagRef::Compound(right)) => left.eq_unordered(right),
+            (Self::List(left), TagRef::List(right)) => {
                 left.len() == right.len()
                     && left
                         .items
                         .iter()
-                        .zip(right.items.iter())
+                        .zip(right.iter())
                         .all(|(left, right)| left.eq_unordered(right))
             }
-            _ => self == other,
+            (left, right) => left.view() == right,
         }
     }
 
@@ -848,12 +848,13 @@ impl NbtCompound {
     }
 
     #[must_use]
-    pub fn eq_unordered(&self, other: &NbtCompound) -> bool {
-        self.child_tags.len() == other.child_tags.len()
+    pub fn eq_unordered<'a>(&self, other: impl Into<CompoundRef<'a>>) -> bool {
+        let other = other.into();
+        self.child_tags.len() == other.len()
             && self
                 .child_tags
                 .iter()
-                .all(|(key, value)| other.node(key).is_some_and(|held| value.eq_unordered(held)))
+                .all(|(key, value)| other.get(key).is_some_and(|held| value.eq_unordered(held)))
     }
 
     #[must_use]

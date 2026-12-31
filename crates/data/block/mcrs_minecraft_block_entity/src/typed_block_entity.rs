@@ -5,9 +5,10 @@ use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
-use mcrs_minecraft_nbt_serde::{from_tag, nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{from_compound, from_tag, nbt_flag, nbt_int_array};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
 use mcrs_voxel::BlockPos;
@@ -506,8 +507,10 @@ impl TypedBlockEntity {
         }
     }
 
-    pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        from_tag(NbtTag::Compound(compound.clone()))
+    pub fn from_compound<'a>(
+        compound: impl Into<CompoundRef<'a>>,
+    ) -> Result<Self, mcrs_minecraft_nbt::Error> {
+        from_compound(compound)
     }
 
     pub fn chest(pos: BlockPos, loot_table: String, loot_table_seed: i64) -> Self {

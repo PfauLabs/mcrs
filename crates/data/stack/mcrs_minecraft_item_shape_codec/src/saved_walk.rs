@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -47,7 +48,7 @@ pub trait SavedSink {
 
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError>;
 
-    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool;
+    fn keeps(&mut self, table: NameTable, member: TagRef<'_>) -> bool;
 
     fn tag_set(&mut self, _table: NameTable, _set: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
@@ -85,7 +86,7 @@ impl SavedSink for Probe {
         Ok(())
     }
 
-    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+    fn keeps(&mut self, _: NameTable, _: TagRef<'_>) -> bool {
         true
     }
 
@@ -319,7 +320,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
     ) -> Result<(), ShapeError> {
         let count = match tag {
             NbtTag::List(list) => {
-                list.retain(|element| self.holds_member(item, element, sink));
+                list.retain(|element| self.holds_member(item, element.view(), sink));
                 for element in &mut *list {
                     self.value(item, element, sink)?;
                 }
@@ -340,16 +341,16 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
         check(count_fits(count, min, max))
     }
 
-    fn holds_member<S: SavedSink>(self, item: NodeId, member: &NbtTag, sink: &mut S) -> bool {
+    fn holds_member<S: SavedSink>(self, item: NodeId, member: TagRef<'_>, sink: &mut S) -> bool {
         match (self.table.node(item), member) {
             (Some(Shape::Entry(table)), member) => sink.keeps(*table, member),
-            (Some(Shape::Record { fields, .. }), NbtTag::Compound(record)) => {
+            (Some(Shape::Record { fields, .. }), TagRef::Compound(record)) => {
                 fields.iter().all(|field| {
                     let Some(Shape::Entry(table)) = self.table.node(field.shape) else {
                         return true;
                     };
                     record
-                        .node(field.name)
+                        .get(field.name)
                         .is_none_or(|key| sink.keeps(*table, key))
                 })
             }
@@ -823,13 +824,13 @@ fn entry_set<S: SavedSink>(
             location(name.strip_prefix(TAG_MARKER).ok_or(ShapeError::Malformed)?)?;
             sink.tag_set(table, tag)
         }
-        NbtTag::String(_) if sink.keeps(table, tag) => entry(table, tag, sink),
+        NbtTag::String(_) if sink.keeps(table, tag.view()) => entry(table, tag, sink),
         NbtTag::String(_) => {
             *tag = NbtTag::List(Vec::new().into());
             Ok(())
         }
         NbtTag::List(names) => {
-            names.retain(|name| sink.keeps(table, name));
+            names.retain(|name| sink.keeps(table, name.view()));
             for name in names {
                 entry(table, name, sink)?;
             }

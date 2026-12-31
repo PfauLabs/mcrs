@@ -11,6 +11,7 @@ use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use serde::de::Error as _;
@@ -142,7 +143,7 @@ impl Serialize for ShapedComponents<'_> {
                 continue;
             }
             bytes.clear();
-            let (_, saved) = shaped(key, value, &names, &mut bytes)
+            let (_, saved) = shaped(key, value.view(), &names, &mut bytes)
                 .ok_or_else(|| S::Error::custom(SavedItemError::Component(key.to_string())))?;
             map.serialize_entry(key, &saved)?;
         }
@@ -166,7 +167,7 @@ fn canonical(components: NbtCompound) -> Result<NbtCompound, SavedItemError> {
     let mut canonical_form = NbtCompound::new();
     for (key, value) in &components.child_tags {
         bytes.clear();
-        let (key, value) = canonical_entry(key, value, &names, &mut bytes)
+        let (key, value) = canonical_entry(key, value.view(), &names, &mut bytes)
             .filter(|(canonical, _)| !canonical_form.contains_key(canonical))
             .ok_or_else(|| SavedItemError::Component(key.to_string()))?;
         canonical_form.insert(key, value);
@@ -175,20 +176,20 @@ fn canonical(components: NbtCompound) -> Result<NbtCompound, SavedItemError> {
 }
 
 #[must_use]
-pub fn canonical_component(key: &str, value: &NbtTag) -> Option<(String, NbtTag)> {
+pub fn canonical_component(key: &str, value: TagRef<'_>) -> Option<(String, NbtTag)> {
     let names = InternedNames::of([key], [value.into()]);
     canonical_entry(key, value, &names, &mut Vec::new())
 }
 
 fn canonical_entry(
     key: &str,
-    value: &NbtTag,
+    value: TagRef<'_>,
     names: &InternedNames,
     bytes: &mut Vec<u8>,
 ) -> Option<(String, NbtTag)> {
     if let Some(removed) = key.strip_prefix(REMOVAL_MARKER) {
         let kind = component_type(removed)?;
-        let NbtTag::Compound(_) = value else {
+        let TagRef::Compound(_) = value else {
             return None;
         };
         return Some((
@@ -207,7 +208,7 @@ fn component_type(key: &str) -> Option<DataComponentType> {
 
 fn shaped<'a>(
     key: &str,
-    value: &NbtTag,
+    value: TagRef<'_>,
     names: &'a InternedNames,
     bytes: &'a mut Vec<u8>,
 ) -> Option<(DataComponentType, Saved<'a, InternedNames>)> {

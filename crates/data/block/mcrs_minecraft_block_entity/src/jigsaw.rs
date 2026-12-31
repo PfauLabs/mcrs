@@ -33,7 +33,7 @@ pub struct JigsawData {
 impl JigsawData {
     pub fn load(mut compound: NbtCompound, front: JigsawFront) -> Result<Self, Error> {
         apply_load_defaults(BlockEntityType::Jigsaw, &mut compound, front);
-        let form = client_form(BlockEntityType::Jigsaw, &compound);
+        let form = client_form(BlockEntityType::Jigsaw, compound.view());
         let loaded = form.differs.map_or(compound, |differs| *differs);
         from_tag(NbtTag::Compound(loaded))
     }

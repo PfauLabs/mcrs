@@ -85,7 +85,7 @@ impl Column {
                     i32::from(entry.y),
                     origin.z + i32::from(packed & 15),
                 );
-                let texts = SignTexts::from_compound(&entry.data).ok()?;
+                let texts = SignTexts::from_compound(&*entry.data).ok()?;
                 Some(SignEntity { pos, texts })
             })
             .collect();

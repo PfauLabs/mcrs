@@ -67,7 +67,7 @@ shaped_files! {
 }
 
 fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value::Error> {
-    let names = InternedNames::of([], [file]);
+    let names = InternedNames::of::<&str>([], [file]);
     let bytes = read_shaped(root, &names, file.into_deserializer())
         .map_err(<de::value::Error as de::Error>::custom)?;
     let saved = Saved::at_root(SHAPES, root, &bytes, &names)
@@ -105,7 +105,7 @@ impl<'de> Deserialize<'de> for ComponentPatchFile {
 }
 
 fn check_values(patch: DataValueRef<'_>) -> Result<(), ReadError> {
-    let names = InternedNames::of([], [patch]);
+    let names = InternedNames::of::<&str>([], [patch]);
     let mut bytes = Vec::new();
     for (name, value) in patch.entries().into_iter().flatten() {
         let Some(kind) = DataComponentType::read(&name) else {

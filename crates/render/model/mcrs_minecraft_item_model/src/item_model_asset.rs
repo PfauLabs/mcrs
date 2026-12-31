@@ -292,7 +292,7 @@ fn predicate_bytes(kind: ComponentKind, saved: DataValueRef<'_>) -> Result<Vec<u
             ));
         }
         ComponentKind::Predicate(kind) => {
-            let names = InternedNames::of([], [saved]);
+            let names = InternedNames::of::<&str>([], [saved]);
             SavedSeed::at_root(
                 SHAPES,
                 RootId::Predicate(kind.id().number()),

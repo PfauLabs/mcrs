@@ -5,7 +5,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
     IdNames, NameIds, NameTable, ShapeError, TextTape, shapes::SHAPES,
 };
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagString};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef, TagString};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag, write_network};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
@@ -140,7 +140,7 @@ impl<L: NameIds + IdNames> SavedSink for Listing<'_, L> {
         Ok(())
     }
 
-    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+    fn keeps(&mut self, _: NameTable, _: TagRef<'_>) -> bool {
         true
     }
 

@@ -1,7 +1,7 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 
 use crate::SignText;
@@ -435,13 +435,13 @@ impl Fill {
             Fill::SignText => to_nbt_tag(&SignText::default()).ok()?,
             Fill::Air => NbtTag::from(Block::Air.as_static_str()),
             Fill::InstanceData => {
-                INSTANCE_DATA.client(&NbtTag::Compound(NbtCompound::new()), &mut false)?
+                INSTANCE_DATA.client(TagRef::Compound(NbtCompound::new().view()), &mut false)?
             }
         })
     }
 
     fn adopt(self, tag: NbtTag) -> Option<NbtTag> {
-        let number = number(&tag);
+        let number = number(tag.view());
         Some(match (self, number) {
             (Fill::Byte(_), Some(value)) => {
                 NbtTag::Byte(value.integer(i8::MIN.into(), i8::MAX.into()) as i8)
@@ -478,23 +478,23 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
             existing.map_or_else(|| fill.build(), |tag| fill.adopt(tag))
         }
         Rule::Clamped { min, max, default } => {
-            let value = existing.as_ref().and_then(number).map_or(default, |value| {
-                (value.integer(i32::MIN.into(), i32::MAX.into()) as i32).clamp(min, max)
-            });
+            let value = existing
+                .as_ref()
+                .and_then(|tag| number(tag.view()))
+                .map_or(default, |value| {
+                    (value.integer(i32::MIN.into(), i32::MAX.into()) as i32).clamp(min, max)
+                });
             Some(NbtTag::Int(value))
         }
         Rule::OneOf(choices) => Some(
             existing
-                .filter(|tag| {
-                    tag.extract_string()
-                        .is_some_and(|text| choices.contains(text))
-                })
+                .filter(|tag| tag.as_str().is_some_and(|text| choices.contains(text)))
                 .unwrap_or_else(|| NbtTag::from(choices.default)),
         ),
         Rule::Location => Some(NbtTag::String(
             existing
                 .as_ref()
-                .and_then(NbtTag::extract_string)
+                .and_then(NbtTag::as_str)
                 .and_then(location)
                 .unwrap_or_default()
                 .into(),
@@ -507,7 +507,7 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
             Some(
                 existing
                     .filter(|tag| {
-                        tag.extract_string()
+                        tag.as_str()
                             .is_some_and(|text| ["rollable", "aligned"].contains(&text))
                     })
                     .unwrap_or_else(|| NbtTag::from(default)),
@@ -515,7 +515,7 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
         }
         Rule::HitDirection => existing
             .as_ref()
-            .and_then(number)
+            .and_then(|tag| number(tag.view()))
             .and_then(|face| i8::try_from(face.whole()).ok())
             .filter(|face| (0..=5).contains(face))
             .map(NbtTag::Byte),
@@ -528,11 +528,7 @@ pub(crate) fn apply_load_defaults(
     front: JigsawFront,
 ) {
     for key in row_of(kind).sent {
-        let existing = saved
-            .child_tags
-            .extract_if(.., |(name, _)| name == key.name)
-            .next()
-            .map(|(_, tag)| tag);
+        let existing = saved.remove(key.name);
         if let Some(tag) = loaded(key.rule, existing, front) {
             saved.insert(key.name, tag);
         }
@@ -540,9 +536,9 @@ pub(crate) fn apply_load_defaults(
 }
 
 impl Rule {
-    fn sends(self, tag: &NbtTag, phase: TrialSpawnerPhase) -> bool {
+    fn sends(self, tag: TagRef<'_>, phase: TrialSpawnerPhase) -> bool {
         match self {
-            Rule::SavedTrue => matches!(tag, NbtTag::Byte(value) if *value != 0),
+            Rule::SavedTrue => matches!(tag, TagRef::Byte(value) if value != 0),
             Rule::Active(_) => phase == TrialSpawnerPhase::Active,
             _ => true,
         }
@@ -551,17 +547,17 @@ impl Rule {
 
 pub(crate) fn sent_data(
     kind: BlockEntityType,
-    saved: &NbtCompound,
+    saved: CompoundRef<'_>,
     phase: TrialSpawnerPhase,
 ) -> NbtCompound {
     let sent = row_of(kind).sent;
     let mut data = NbtCompound::new();
-    for (name, tag) in &saved.child_tags {
+    for (name, tag) in saved.iter() {
         if sent
             .iter()
             .any(|key| name == key.name && key.rule.sends(tag, phase))
         {
-            data.insert(name, tag.clone());
+            data.insert(&*name.as_str(), tag.to_tag());
         }
     }
     for key in sent {
@@ -570,7 +566,7 @@ pub(crate) fn sent_data(
             Rule::Active(_) if phase == TrialSpawnerPhase::Active => NbtTag::Long(0),
             _ => continue,
         };
-        if data.node(key.name).is_none() {
+        if !data.contains_key(key.name) {
             data.insert(key.name, tag);
         }
     }
@@ -582,14 +578,14 @@ pub(crate) struct ClientForm {
     pub(crate) unread: Option<&'static str>,
 }
 
-pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientForm {
+pub(crate) fn client_form(kind: BlockEntityType, saved: CompoundRef<'_>) -> ClientForm {
     let keys = row_of(kind).sent;
     let mut differs = false;
     let mut unread = None;
     let mut filtered = NbtCompound::new();
-    for (name, tag) in &saved.child_tags {
+    for (name, tag) in saved.iter() {
         let Some(key) = keys.iter().find(|key| name == key.name) else {
-            if let Some(held) = undecoded_stack_key(name, tag) {
+            if let Some(held) = undecoded_stack_key(&name.as_str(), tag) {
                 unread.get_or_insert(held);
             }
             continue;
@@ -605,7 +601,7 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
         });
         differs |= value.as_ref().is_none_or(|value| !value.eq_unordered(tag));
         if let Some(value) = value {
-            filtered.insert(name, value);
+            filtered.insert(&*name.as_str(), value);
         }
     }
     ClientForm {
@@ -616,10 +612,10 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
 
 pub(crate) fn with_client_values(
     kind: BlockEntityType,
-    saved: &NbtCompound,
-    client: &NbtCompound,
+    saved: CompoundRef<'_>,
+    client: CompoundRef<'_>,
 ) -> NbtCompound {
-    let mut known = saved.clone();
+    let mut known = saved.to_compound();
     known.retain(|name, _| row_of(kind).sent.iter().all(|key| key.name != name));
     known.extend(client.iter().map(|(name, tag)| (name, tag.to_tag())));
     known

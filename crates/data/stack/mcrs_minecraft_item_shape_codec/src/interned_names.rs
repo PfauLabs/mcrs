@@ -10,13 +10,13 @@ pub struct InternedNames(Vec<ResourceLocationBuf>);
 
 impl InternedNames {
     #[must_use]
-    pub fn of<'k, 'v>(
-        keys: impl IntoIterator<Item = &'k str>,
+    pub fn of<'v, K: AsRef<str>>(
+        keys: impl IntoIterator<Item = K>,
         values: impl IntoIterator<Item = DataValueRef<'v>>,
     ) -> Self {
         let mut names = Vec::new();
         for key in keys {
-            collect_name(key, &mut names);
+            collect_name(key.as_ref(), &mut names);
         }
         for value in values {
             collect(value, &mut names);

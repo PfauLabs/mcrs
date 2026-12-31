@@ -1336,10 +1336,11 @@ impl SavedSink for Walker<'_> {
         Ok(())
     }
 
-    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool {
-        let NbtTag::String(key) = member else {
+    fn keeps(&mut self, table: NameTable, member: TagRef<'_>) -> bool {
+        let TagRef::String(key) = member else {
             return true;
         };
+        let key = &*key.as_str();
         let renamed = |row: &(DataComponentType, &str)| same_key(row.0.as_static_str(), key);
         let kept = self.hop == Direction::Up
             || KeySubstitute::of(self.rules.keys, key, table.registry()).is_some()

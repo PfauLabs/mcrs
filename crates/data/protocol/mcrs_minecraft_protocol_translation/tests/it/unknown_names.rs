@@ -131,7 +131,7 @@ pub(crate) struct Entries {
 }
 
 impl SavedSink for Entries {
-    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+    fn keeps(&mut self, _: NameTable, _: mcrs_minecraft_nbt::TagRef<'_>) -> bool {
         true
     }
 
@@ -1136,7 +1136,7 @@ fn token_tag(token: Token<'_>) -> Result<NbtTag, ShapeError> {
 struct Sink<'o, 'c>(&'o mut Output<'c>);
 
 impl SavedSink for Sink<'_, '_> {
-    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+    fn keeps(&mut self, _: NameTable, _: mcrs_minecraft_nbt::TagRef<'_>) -> bool {
         true
     }
 

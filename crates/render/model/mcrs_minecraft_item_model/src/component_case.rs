@@ -50,7 +50,7 @@ impl ComponentCase {
             Err(
                 SavedError::UnnamedId(_) | SavedError::UnknownItem | SavedError::BadShapedValue(_),
             ) => {
-                let names = InternedNames::of([], [saved.as_ref()]);
+                let names = InternedNames::of::<&str>([], [saved.as_ref()]);
                 Self::read(component, saved, &names).map(|case| Self {
                     link: Link::Pending,
                     ..case
@@ -82,7 +82,7 @@ impl ComponentCase {
         component: DataComponentType,
     ) -> Result<(), SavedError> {
         let mut pending: Vec<&mut Self> = cases.filter(|case| case.link == Link::Pending).collect();
-        let names = InternedNames::of([], pending.iter().map(|case| case.saved.as_ref()));
+        let names = InternedNames::of::<&str>([], pending.iter().map(|case| case.saved.as_ref()));
         for case in &mut pending {
             **case = Self {
                 link: Link::Pending,

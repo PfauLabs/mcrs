@@ -1,6 +1,8 @@
 use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_text::{ItemHover, Style, Text as Component, field_name};
 use serde::{Deserialize, Serialize};
@@ -31,32 +33,32 @@ impl Default for SignText {
 impl From<NbtTag> for SignText {
     fn from(tag: NbtTag) -> Self {
         match tag {
-            NbtTag::Compound(side) => Self::read(&side),
+            NbtTag::Compound(side) => Self::read(side.view()),
             _ => Self::default(),
         }
     }
 }
 
 impl SignText {
-    pub(crate) fn read(side: &NbtCompound) -> Self {
-        first_readable(side.node("messages")).map_or_else(Self::default, |messages| {
+    pub(crate) fn read(side: CompoundRef<'_>) -> Self {
+        first_readable(side.get("messages")).map_or_else(Self::default, |messages| {
             Self::with_messages(side, messages)
         })
     }
 
-    fn with_messages(side: &NbtCompound, messages: Box<[Text; 4]>) -> Self {
+    fn with_messages(side: CompoundRef<'_>, messages: Box<[Text; 4]>) -> Self {
         Self {
             filtered_messages: side
-                .node("filtered_messages")
+                .get("filtered_messages")
                 .and_then(all_valid)
                 .filter(|filtered| *filtered != messages),
             color: side
-                .node("color")
-                .and_then(NbtTag::extract_string)
-                .and_then(DyeColor::named)
+                .get("color")
+                .and_then(TagRef::as_str)
+                .and_then(|name| DyeColor::named(&name.as_str()))
                 .unwrap_or(DyeColor::Black),
             has_glowing_text: side
-                .node("has_glowing_text")
+                .get("has_glowing_text")
                 .and_then(number)
                 .is_some_and(|value| value.fraction() != 0.0),
             messages,
@@ -67,8 +69,8 @@ impl SignText {
         let NbtTag::Compound(ref held) = tag else {
             return None;
         };
-        let messages = first_readable(held.node("messages"))?;
-        let read = Self::with_messages(held, messages);
+        let messages = first_readable(held.get("messages"))?;
+        let read = Self::with_messages(held.view(), messages);
         let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&read).ok()?;
         let NbtTag::Compound(mut side) = tag else {
             return None;
@@ -79,11 +81,15 @@ impl SignText {
     }
 }
 
-fn first_readable(tag: Option<&NbtTag>) -> Option<Box<[Text; 4]>> {
-    let Some(NbtTag::List(lines)) = tag else {
+fn first_readable(tag: Option<TagRef<'_>>) -> Option<Box<[Text; 4]>> {
+    let Some(TagRef::List(lines)) = tag else {
         return None;
     };
-    let mut readable = lines.iter().cloned().filter_map(readable).map(Text::from);
+    let mut readable = lines
+        .iter()
+        .map(TagRef::to_tag)
+        .filter_map(readable)
+        .map(Text::from);
     Some(Box::new([
         readable.next()?,
         readable.next()?,
@@ -92,27 +98,27 @@ fn first_readable(tag: Option<&NbtTag>) -> Option<Box<[Text; 4]>> {
     ]))
 }
 
-fn all_valid(tag: &NbtTag) -> Option<Box<[Text; 4]>> {
-    let NbtTag::List(lines) = tag else {
+fn all_valid(tag: TagRef<'_>) -> Option<Box<[Text; 4]>> {
+    let TagRef::List(lines) = tag else {
         return None;
     };
-    let lines: &[NbtTag; 4] = lines.as_slice().try_into().ok()?;
-    lines
-        .iter()
-        .all(is_component)
-        .then(|| Box::new(lines.clone().map(Text::from)))
+    if lines.len() != 4 || !lines.iter().all(is_component) {
+        return None;
+    }
+    let texts: Box<[Text]> = lines.iter().map(|line| Text::from(line.to_tag())).collect();
+    texts.try_into().ok()
 }
 
-fn component(tag: &NbtTag) -> Option<Component> {
-    mcrs_minecraft_nbt_serde::from_tag(tag.clone()).ok()
+fn component(tag: TagRef<'_>) -> Option<Component> {
+    mcrs_minecraft_nbt_serde::from_tag_ref(tag).ok()
 }
 
-fn is_component(tag: &NbtTag) -> bool {
-    matches!(tag, NbtTag::String(_)) || component(tag).is_some()
+fn is_component(tag: TagRef<'_>) -> bool {
+    matches!(tag, TagRef::String(_)) || component(tag).is_some()
 }
 
 pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
-    if is_component(&tag) {
+    if is_component(tag.view()) {
         return Some(tag);
     }
     let NbtTag::Compound(map) = tag else {
@@ -122,7 +128,7 @@ pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
         .into_iter()
         .filter_map(|(key, value)| readable_field(key, value))
         .collect();
-    Some(NbtTag::Compound(map)).filter(is_component)
+    Some(NbtTag::Compound(map)).filter(|tag| is_component(tag.view()))
 }
 
 fn readable_field(key: TagString, value: NbtTag) -> Option<(TagString, NbtTag)> {
@@ -135,12 +141,10 @@ fn readable_field(key: TagString, value: NbtTag) -> Option<(TagString, NbtTag)> 
     }
     let mut alone = NbtCompound::new();
     alone.insert(&key, value.clone());
-    let mut shown =
-        mcrs_minecraft_nbt_serde::from_tag::<Style<ItemHover>>(NbtTag::Compound(alone.clone()))
-            .is_ok();
+    let mut shown = mcrs_minecraft_nbt_serde::from_compound::<Style<ItemHover>>(&alone).is_ok();
     if key == field_name::CLICK_EVENT || key == field_name::HOVER_EVENT {
         alone.insert("text", "");
-        shown &= component(&NbtTag::Compound(alone)).is_some();
+        shown &= component(TagRef::Compound(alone.view())).is_some();
     }
     shown.then_some((key, value))
 }
@@ -150,14 +154,14 @@ pub(crate) enum Number {
     Fraction(f64),
 }
 
-pub(crate) fn number(tag: &NbtTag) -> Option<Number> {
+pub(crate) fn number(tag: TagRef<'_>) -> Option<Number> {
     match tag {
-        NbtTag::Byte(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Short(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Int(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Long(value) => Some(Number::Whole(*value)),
-        NbtTag::Float(value) => Some(Number::Fraction(f64::from(*value))),
-        NbtTag::Double(value) => Some(Number::Fraction(*value)),
+        TagRef::Byte(value) => Some(Number::Whole(i64::from(value))),
+        TagRef::Short(value) => Some(Number::Whole(i64::from(value))),
+        TagRef::Int(value) => Some(Number::Whole(i64::from(value))),
+        TagRef::Long(value) => Some(Number::Whole(value)),
+        TagRef::Float(value) => Some(Number::Fraction(f64::from(value))),
+        TagRef::Double(value) => Some(Number::Fraction(value)),
         _ => None,
     }
 }
@@ -198,8 +202,10 @@ pub struct SignUpdate {
 }
 
 impl SignUpdate {
-    pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(compound.clone()))
+    pub fn from_compound<'a>(
+        compound: impl Into<CompoundRef<'a>>,
+    ) -> Result<Self, mcrs_minecraft_nbt::Error> {
+        mcrs_minecraft_nbt_serde::from_compound(compound)
     }
 
     #[must_use]
@@ -212,7 +218,9 @@ impl SignUpdate {
 }
 
 impl SignTexts {
-    pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
+    pub fn from_compound<'a>(
+        compound: impl Into<CompoundRef<'a>>,
+    ) -> Result<Self, mcrs_minecraft_nbt::Error> {
         SignUpdate::from_compound(compound).map(|update| update.applied_to(Self::default()))
     }
 }
