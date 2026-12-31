@@ -35,6 +35,17 @@ The author proposed each other choice, and the owner accepted it as a part of th
 then raised 17 objections, accepted the answers in a second pass and raised nine points more. Section
 "Objections" gives all answers. The owner did not review them yet.
 
+The owner then required a design that is better than the public Rust libraries for NBT. A measurement
+against 15 of them changed four parts of the design:
+
+- The first pass can write an index into a buffer of the caller. Navigation needs this index.
+- The tree has its own string type, which holds a short string in place.
+- A write of a borrowed value is one copy. A write through serde allocates nothing.
+- Section "The targets" gives a limit for each operation. A step that misses its limit does not merge.
+
+The design does not reach the fastest library in each row. Section "The targets" names these rows and the
+reasons. The owner did not review this amendment yet.
+
 Nothing of this RFD is in the repository. A prototype outside it compiled the parts whose signatures were
 in doubt. Section "Evidence" says what it showed.
 
@@ -43,7 +54,9 @@ in doubt. Section "Evidence" says what it showed.
 - **Encoded tag**: the kind and the payload of one NBT tag that passed the check of section "The borrowed
   view". The kind byte can be in another place than the payload.
 - **Network tag**: an encoded tag whose kind byte is directly before its payload.
-- **View**: a value that reads an encoded tag in place.
+- **Index**: a list of the end of each container of an encoded tag, in a buffer of the caller.
+- **Container**: a Compound, or a List whose elements have no fixed size.
+- **View**: a value that reads an encoded tag in place with its index. Its type is `TagView`.
 - **Tree**: the owned form, where each tag is a Rust value.
 - **Network form**: the kind byte and the payload, with no name.
 - **File form**: the kind byte of a Compound, a name, and the payload.
@@ -185,7 +198,8 @@ part of a checked tag. One pass checks these facts:
 - a List with the length 0 is empty for each value of its kind byte (NBT-LIST-002);
 - a List of End has the length 0;
 - no level is above 512, counted from the level that the caller gives;
-- the charge does not exceed the budget that the caller gives.
+- the charge does not exceed the budget that the caller gives;
+- no container has 2^31 bytes or more, because an index entry has 31 bits for the length.
 
 After the pass, each other method trusts the bytes. An access to a view returns no error of structure.
 The code still uses checked slices, because the lints deny a panic. A branch that the check makes
@@ -214,20 +228,54 @@ It is `TagBuf`, which comes later.
 bytes (NBT-EQ-001), so an `==` would hide a choice. A caller uses `same_value` for the value and compares
 `as_bytes` or `payload` for the bytes.
 
-**A child is an encoded tag.** `CompoundRef::entries` gives an `Entry` with the raw key and the value as an
-`EncodedTag`. `CompoundRef::get` and the iterator of a list also give an `EncodedTag`. Thus a caller can copy
-a child, give it to serde or look into it with `view`. The iterator finds the end of a value before it
-gives the value. This costs one skip, which the next step of the iteration needs also.
+**The index.** Without an index, an iterator must pass a value to find its end. A walk then passes a deep
+value one time for each level above it. `Index` removes this cost. The caller owns it and uses it again for
+the next tag. It is a `Vec` with one entry of 8 bytes for each container, in the order of the bytes:
+
+| Part of the entry | Size | Use |
+|---|---|---|
+| the length of the payload | 31 bits | the end of the container in the bytes |
+| a key can repeat | 1 bit | section "Repeated keys" below |
+| the number of entries for the containers inside | 32 bits | the next container in the index |
+
+The first pass writes the entries, so there is no second pass. A value that is not a container gets no entry,
+because its first bytes give its length. An indexed pass compares the tags with the budget before it adds an
+entry. Thus the index uses at most 2 MB for the budget of a packet. `Index` has no lock and no shared owner.
+
+**Navigation needs an index.** `EncodedTag` and `NetworkTag` have only the operations that go forward one time:
+the copy, the charge, the levels, the visit of the strings and the conversion to a tree. They have no `get`
+and no iterator. `TagView<'i, 'a>` has these. `'i` is the index and `'a` is the input. A text with the
+lifetime `'a` can thus live longer than the index. The quadratic walk is not possible, because no type has it.
+
+A caller gets a view in two ways. `TagView::read` and its two variants check the input and write the index in
+one pass. `index` makes the view of a tag that was read before, for example by `Decode`. It is one more pass.
+
+**A child is a view.** `CompoundRef::entries` gives an `Entry` with the raw key and the value as a `TagView`.
+`CompoundRef::get` and the iterator of a list also give a `TagView`. `TagView::encoded` gives the encoded tag,
+so a caller can copy a child or keep it without the index. The end of each child is one step.
 
 **A walk does not allocate.** A skip of an array or of a list of numbers is one step. A recursion is at
 most 512 levels deep.
 
-**The cost of a walk.** A walk over all levels with these iterators can pass a deep part one time for each
-level above it. The bound is the depth times the number of tags. The conversion to a tree and the serde
-reader do not use the iterators. They have a position that only moves forward.
+**The cost of a walk.** A walk over all levels is linear in the number of tags. The conversion to a tree has
+a position that only moves forward, so it is linear without an index.
+
+The design without an index has the bound "512 levels times the tags". The budget of 262144 tags permits
+134 million steps for one packet. The prototype measured this attack with 262000 tags below 510 levels:
+
+| Tags at the lowest level | No index | Index |
+|---|---|---|
+| empty strings | 53 ms | 0.7 to 1.9 ms |
+| compounds with one key | 527 ms | 0.7 to 1.9 ms |
+| 1.3 million compounds with one key in 7.8 MB, no budget | 2600 ms | 9.4 ms |
 
 **Repeated keys.** `entries` gives each entry in the order of the bytes, repeats included. `get` gives the
 last value for the key, as the tree does. Section "serde" gives the rule for a struct.
+
+The indexed pass sets the bit "a key can repeat" of a compound in two cases. The hashes of two keys use the
+same one of 128 places, or a key has a byte of `80` or more. The second case is necessary, because `61` and
+`C1 A1` are different bytes for one text. When the bit is clear, no key repeats. `get` then stops at the first
+hit, and the serde reader does no pass over the keys. When the bit is set, the reader does the exact test.
 
 **Arrays.** An array adds no level. A Byte array is `&[u8]`. An Int array and a Long array are
 `BigEndian<'a, 4>` and `BigEndian<'a, 8>`. The type wraps `&'a [[u8; N]]`, which has an alignment of 1. The
@@ -244,14 +292,14 @@ conversions of `nbt.md`. `to_i32` is the value conversion (NBT-NUM-003). `floor_
 conversion (NBT-NUM-004). `Number` replaces `NumberTag` of `nbt_serde` and `Number` of `nbt_path`.
 
 **The compare.** `same_value` follows NBT-EQ-001 on two encoded tags. Equal bytes are equal tags. Other bytes
-need a compare level by level:
+need a compare level by level. The method makes an index for each side, and it drops them at its end:
 
 - For two compounds, it pushes the entries of both sides into one buffer and sorts them by key and place.
 - It keeps the last entry of each key, compares each pair of values one time and gives the space back.
 - A list compares by index, without wrappers.
 - A malformed string is equal only to the same bytes.
 
-The work is `n log n` compares of keys, and one skip of each value for each level above it.
+The work is `n log n` compares of keys.
 
 Two users of it are in the crate `item_stack`. `ItemStack` compares its patch entries in one function. That
 function uses the compare of the shapes for a known component. It also calls `same_value` for the bytes of
@@ -266,7 +314,7 @@ absent tag. NBT-ROOT-003 refuses that byte in a file. Old protocols with a named
 
 ### Strings
 
-`StrRef` holds the raw bytes of a string. The check of the tag does not look at them. The module `str_ref`
+`StrRef` holds the raw bytes of a string. The check of the tag does not look at them. The module `string`
 has our own decoder for NBT-STR-001 to NBT-STR-004:
 
 | Bytes | Result in `to_str` and `to_tag` |
@@ -279,7 +327,11 @@ has our own decoder for NBT-STR-001 to NBT-STR-004:
 
 A borrow needs two facts: the bytes are valid UTF-8, and no byte is `F0` or more. The second test is
 necessary because Rust accepts a sequence of 4 bytes. A string that needs a decode becomes one `String`.
-A compare with a `&str` decodes in place and allocates nothing. A malformed string is equal to no text.
+A compare with a `&str` allocates nothing. Equal valid bytes are equal, and two different ASCII strings are not
+equal. Only the other cases decode in place. A malformed string is equal to no text.
+
+A conversion to text costs 2 to 7 ns for a short string in safe code. Thus no view converts a string that the
+caller does not ask for.
 
 The encoder writes the shortest form, NUL as `C0 80` and a character above U+FFFF as a surrogate pair. A
 forward copies the raw bytes, so it keeps each long form and each lone surrogate (NBT-SKIP-004). A tree
@@ -302,6 +354,10 @@ component quota" gives the check that prevents this.
 of one decode unit use the same value. `Budget::unlimited()` is for a file and for bytes that a check
 already accepted. It is a function, because a `&mut` of a constant changes only a copy. The two functions
 that set a scope go away. No code uses a budget that its caller did not give.
+
+The pass adds the charges and compares the sum one time at its end. Only the indexed pass also compares the
+tags before each entry, because the entry uses memory. A tag can be malformed and also above the budget. The
+two passes can then report different errors, but both refuse the tag (NBQ-REF-002).
 
 `Decode` of `mcrs_minecraft_wire` has no parameter for a budget. Its impl for `NetworkTag` and for the
 stacks checks the structure and the depth, with no budget. This table gives each direction:
@@ -403,12 +459,21 @@ component with no network NBT skips the third place.
 
 A tree stays, because 37 production crates edit one. `Tag` is an enum of the twelve kinds. End is not a
 kind of it: a place that can be empty holds `Option<Tag>`. `Compound` keeps its entries in one
-`Vec<(String, Tag)>` with a private field. Each method keeps the keys unique and keeps the order. `iter`
+`Vec<(TagString, Tag)>` with a private field. Each method keeps the keys unique and keeps the order. `iter`
 and each writer use that order.
+
+**The strings of the tree.** `TagString` holds a key and the value of a String tag. It has 24 bytes, as a
+`String` has, and `Tag` stays at 32 bytes. A text of at most 22 bytes is in place. A longer text is a
+`Box<str>`. The type is safe code, so `as_str` checks the bytes of a short text again. This costs 2 to 7 ns.
+`==`, the order and each writer use the bytes and do not pay it.
+
+Most keys and ids are short, so a compound costs one allocation and not one for each string. A list of 4096
+compounds with three fields then costs 4098 allocations. `azalea-nbt` has 4109, a tree with `String` has 20483,
+and the tree of today has 36869. The type cannot be changed in place. An edit replaces the string.
 
 **A bulk build.** A tree from bytes, a tree from serde, `FromIterator` and `Extend` get many entries at one
 time. A search for each key is quadratic, and a client can send such a compound. The function
-`unite_repeated_keys` of the module `tag` takes a `Vec<(String, V)>`. It keeps the first place and the last
+`unite_repeated_keys` of the module `tag` takes a `Vec<(K, V)>`. It keeps the first place and the last
 value of each key in `n log n` compares. It is generic and public, because the JSON object of
 `mcrs_minecraft_data_value` has the same rule. It replaces `fold_duplicate_keys`. `Extend` joins the old and
 the new entries with it, so the keys stay unique.
@@ -529,6 +594,13 @@ moves nothing.
 adds the wrapper to it and checks the limit again. Thus 512 lists are valid, and the same lists with a second
 kind in the last one give `WriteError::TooDeep`.
 
+**The cost.** The writer puts the kind, the length and the bytes of a key into the buffer in one step. A string
+of ASCII with no NUL is a copy. An open list or compound is a value on the stack, so it costs no allocation.
+The prototype wrote 4096 compounds through serde with 0 allocations. The code of today needs 36879.
+
+A write of an encoded tag or of a view is one copy of its bytes. `EncodedTag::write`, `ValueWriter::encoded`
+and `CompoundWriter::copy` do this. A hop that changes one entry thus copies the others and builds no tree.
+
 **The tree writer** is a plain walk over the tree. It knows each length and each list kind before it writes,
 so it moves nothing. It refuses a level above 512, because code can build such a tree. The walk gives its
 bytes to a closure. `Tag::write` puts them into a `Vec<u8>`, and `Encode` puts them into the `Sink` of RFD 92
@@ -545,37 +617,38 @@ empty name (NBT-ROOT-003). The other names serve old protocols.
 
 ### serde
 
-The reader takes an `EncodedTag<'de>`, a `&'de Tag`, a `&'de Compound` or a `Number`. It is one type with an
+The reader takes a `TagView<'_, 'de>`, a `&'de Tag`, a `&'de Compound` or a `Number`. It is one type with an
 enum for the source. From bytes, it gives a string with `visit_borrowed_str` and an array with
 `visit_borrowed_bytes`. A field of the type `&'de str` fails for a string that needs a decode, for example a
 string with an emoji. The documentation tells a user to write `Cow<'de, str>` with `#[serde(borrow)]`.
 
 The structure check runs first over the whole input. The serde reader then trusts the bytes. Thus the
-check has one home, and an ignored field is one skip.
+check has one home, and an ignored field is one step in the index. A key that is a known field gives the static
+name of the field, so it needs no conversion to text. The functions that read bytes take the `Index` of the
+caller. A caller that reads many values keeps one index for all of them.
 
-**The position.** `Deserializer` is implemented for `&mut Deserializer<'de>`. The reader of a nested value
+**The position.** `Deserializer` is implemented for `&mut Deserializer<'_, 'de>`. The reader of a nested value
 moves the position of the outer reader. Thus no value is read one time to use it and one time to find its
-end. When a visitor stops early, the access skips the entries that are left. Two places still read ahead:
+end. When a visitor stops early, the index gives the end of the value. Two places still read ahead:
 the pass over the keys of a struct, and the test for a wrapper in a list of compounds.
 
 **Repeated keys in a struct.** serde refuses a field that comes two times. The format thus hides the
 repeat. `deserialize_struct` gets the static list of the known fields, and it works in this way:
 
-1. One pass over the keys sets one bit for each known field. The bits are one `u128`. A struct with more
+1. When the index says that no key repeats, the reader gives the entries in the order of the bytes. The
+   steps below do not run.
+2. One pass over the keys sets one bit for each known field. The bits are one `u128`. A struct with more
    known fields gets one pass for each 128 of them.
-2. When no bit is set two times, the reader gives the entries in the order of the bytes.
-3. When a known field repeats, the reader gives each known field one time, with the value of `get`. It then
+3. When no bit is set two times, the reader gives the entries in the order of the bytes.
+4. When a known field repeats, the reader gives each known field one time, with the value of `get`. It then
    gives each unknown key, so that `deny_unknown_fields` still refuses it.
 
 The passes allocate nothing. A tree has no repeated key, so its reader has no such pass. The reader does not
 examine a string in a value that a later value replaces.
 
 In the bound, `T` is the number of tags of the input. `F` is the largest number of known fields of a struct.
-`D` is the number of structs around a value, at most 512. The compares of keys are at most `2 × F × T`. The
-skips of values are at most `(F + 2) × D × T`.
-
-`F` comes from our code, so the work is linear in the input. The factor `D` is above the nesting of the types
-only for a type that contains itself.
+The compares of keys are at most `2 × F × T`. The steps over values are at most `(F + 2) × T`, because the
+index gives each end. `F` comes from our code, so the work is linear in the input.
 
 These cases differ from the rule, because serde copies the entries into its own buffer or has its own
 check. They still report a duplicate field:
@@ -648,7 +721,8 @@ or the wire error needs:
 
 ```rust
 pub enum ReadError {
-    UnexpectedEnd, UnknownKind(u8), EndRoot, RootKind(Kind), NegativeLength(i32), EndList(i32), TooDeep, Budget,
+    UnexpectedEnd, UnknownKind(u8), EndRoot, RootKind(Kind), NegativeLength(i32), EndList(i32), TooDeep, TooLarge,
+    Budget,
 }
 pub enum WriteError { TooLong { len: usize, max: usize }, TooDeep, KeyAndValue }
 pub struct MalformedString;
@@ -666,7 +740,7 @@ is also a value with no allocation:
 | `UnknownKind(tag)` | `UnknownTag { ty: "NBT kind", tag }` |
 | `TooLong { len, max }` | `TooLong { len, max }` |
 | `MalformedString` | `InvalidUtf8` |
-| `EndRoot`, `RootKind`, `EndList`, `Budget`, `KeyAndValue` | `Invalid` with a static reason |
+| `EndRoot`, `RootKind`, `EndList`, `TooLarge`, `Budget`, `KeyAndValue` | `Invalid` with a static reason |
 
 A caller that must know a quota error uses `ReadError`. `item_shape` then does not split a bad tag a second
 time to find the cause.
@@ -694,6 +768,7 @@ impl<'a> NetworkTag<'a> {
     pub fn read_below(input: &mut &'a [u8], level: u32, budget: &mut Budget) -> Result<Self, ReadError>;
     pub fn as_bytes(self) -> &'a [u8];
     pub fn tag(self) -> EncodedTag<'a>;
+    pub fn index<'i>(self, index: &'i mut Index) -> TagView<'i, 'a>;
 }
 
 pub struct EncodedTag<'a> { /* private */ }
@@ -703,9 +778,7 @@ impl<'a> EncodedTag<'a> {
     pub fn read_file_optional(input: &mut &'a [u8], budget: &mut Budget) -> Result<Option<(StrRef<'a>, Self)>, ReadError>;
     pub fn kind(self) -> Kind;
     pub fn payload(self) -> &'a [u8];
-    pub fn view(self) -> TagRef<'a>;
-    pub fn as_compound(self) -> Option<CompoundRef<'a>>;
-    pub fn as_list(self) -> Option<ListRef<'a>>;
+    pub fn index<'i>(self, index: &'i mut Index) -> TagView<'i, 'a>;
     pub fn as_str(self) -> Option<StrRef<'a>>;
     pub fn as_number(self) -> Option<Number>;
     pub fn levels(self) -> u32;
@@ -718,22 +791,37 @@ impl<'a> EncodedTag<'a> {
     pub fn to_tag(self) -> Result<Tag, MalformedString>;
 }
 
-pub enum TagRef<'a> {
+pub struct Index { /* private */ } // Default; it keeps its capacity
+pub struct TagView<'i, 'a> { /* private */ }
+impl<'i, 'a> TagView<'i, 'a> { // each read is one pass
+    pub fn read(input: &mut &'a [u8], budget: &mut Budget, index: &'i mut Index) -> Result<Self, ReadError>; // the network form
+    pub fn read_payload(
+        input: &mut &'a [u8], kind: Kind, level: u32, budget: &mut Budget, index: &'i mut Index) -> Result<Self, ReadError>;
+    pub fn read_file(
+        input: &mut &'a [u8], budget: &mut Budget, index: &'i mut Index) -> Result<(StrRef<'a>, Self), ReadError>;
+    pub fn encoded(self) -> EncodedTag<'a>;
+    pub fn content(self) -> TagRef<'i, 'a>;
+    pub fn as_compound(self) -> Option<CompoundRef<'i, 'a>>;
+    pub fn as_list(self) -> Option<ListRef<'i, 'a>>;
+    pub fn as_str(self) -> Option<StrRef<'a>>;
+    pub fn as_number(self) -> Option<Number>;
+}
+pub enum TagRef<'i, 'a> {
     Byte(i8), Short(i16), Int(i32), Long(i64), Float(f32), Double(f64),
-    String(StrRef<'a>), List(ListRef<'a>), Compound(CompoundRef<'a>),
+    String(StrRef<'a>), List(ListRef<'i, 'a>), Compound(CompoundRef<'i, 'a>),
     ByteArray(&'a [u8]), IntArray(BigEndian<'a, 4>), LongArray(BigEndian<'a, 8>),
 }
-pub struct Entry<'a> { /* private */ }
-impl<'a> Entry<'a> { pub fn key(self) -> StrRef<'a>; pub fn value(self) -> EncodedTag<'a>; }
-impl<'a> CompoundRef<'a> {
+pub struct Entry<'i, 'a> { /* private */ }
+impl<'i, 'a> Entry<'i, 'a> { pub fn key(self) -> StrRef<'a>; pub fn value(self) -> TagView<'i, 'a>; }
+impl<'i, 'a> CompoundRef<'i, 'a> {
     pub fn is_empty(self) -> bool;
-    pub fn get(self, key: &str) -> Option<EncodedTag<'a>>;
-    pub fn entries(self) -> impl Iterator<Item = Entry<'a>>;
+    pub fn get(self, key: &str) -> Option<TagView<'i, 'a>>;
+    pub fn entries(self) -> impl Iterator<Item = Entry<'i, 'a>>;
 }
-impl<'a> ListRef<'a> {
+impl<'i, 'a> ListRef<'i, 'a> {
     pub fn len(self) -> usize;
     pub fn is_empty(self) -> bool;
-    pub fn iter(self) -> impl ExactSizeIterator<Item = EncodedTag<'a>>;
+    pub fn iter(self) -> impl ExactSizeIterator<Item = TagView<'i, 'a>>;
 }
 impl<'a, const N: usize> BigEndian<'a, N> { // iter and get: i32 for N = 4, i64 for N = 8
     pub fn len(self) -> usize;
@@ -753,7 +841,10 @@ impl Number {
     pub fn floor_to_i32(self) -> i32; // and i8, i16, i64, bool: NBT-NUM-004
 }
 
-pub enum Tag { Byte(i8), /* .. */ List(Vec<Tag>), Compound(Compound), /* .. */ LongArray(Vec<i64>) }
+pub struct TagString { /* private */ } // From<&str>, From<String>, From<TagString> for String; Eq, Ord, Hash
+impl TagString { pub fn as_str(&self) -> &str; pub fn as_bytes(&self) -> &[u8]; }
+
+pub enum Tag { Byte(i8), /* .. */ String(TagString), List(Vec<Tag>), Compound(Compound), /* .. */ LongArray(Vec<i64>) }
 impl Tag {
     pub fn kind(&self) -> Kind;
     pub fn as_number(&self) -> Option<Number>;
@@ -767,7 +858,7 @@ impl Tag {
     pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError>; // the network form
 }
 impl PartialEq for Tag; // without the order of keys, as Eq and Hash
-impl From<T> for Tag; // each number kind, bool, String, &str, Vec<Tag>, Compound, Number and the three array vectors
+impl From<T> for Tag; // each number kind, bool, TagString, String, &str, Vec<Tag>, Compound, Number and the three array vectors
 impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn new() -> Self;
     pub fn len(&self) -> usize;
@@ -775,7 +866,7 @@ impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn contains_key(&self, key: &str) -> bool;
     pub fn get(&self, key: &str) -> Option<&Tag>;
     pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;
-    pub fn insert(&mut self, key: impl Into<String>, value: impl Into<Tag>) -> Option<Tag>;
+    pub fn insert(&mut self, key: impl Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;
     pub fn remove(&mut self, key: &str) -> Option<Tag>;
     pub fn retain(&mut self, keep: impl FnMut(&str, &mut Tag) -> bool);
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &Tag)>;
@@ -786,8 +877,8 @@ impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError>;
     pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>;
 }
-impl FromIterator<(String, Tag)> for Compound; // and Extend, IntoIterator
-pub fn unite_repeated_keys<V>(entries: Vec<(String, V)>) -> Vec<(String, V)>;
+impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator
+pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
 
 pub fn write_network<E: From<WriteError>>(
     out: &mut Vec<u8>, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Written<'e>, E>) -> Result<(), E>;
@@ -816,7 +907,7 @@ impl<'b> ListWriter<'b> {
 impl<'b> CompoundWriter<'b> {
     pub fn entry<'k, E: From<WriteError>>(
         &mut self, key: impl Into<Key<'k>>, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Written<'e>, E>) -> Result<(), E>;
-    pub fn copy(&mut self, entry: Entry<'_>) -> Result<(), WriteError>;
+    pub fn copy(&mut self, entry: Entry<'_, '_>) -> Result<(), WriteError>;
     pub fn int<'k>(&mut self, key: impl Into<Key<'k>>, value: i32) -> Result<(), WriteError>; // and one for each scalar and array
     pub fn key<'k>(&mut self, key: impl Into<Key<'k>>) -> Result<(), WriteError>;
     pub fn value<E: From<WriteError>>( // None removes the key
@@ -826,9 +917,10 @@ impl<'b> CompoundWriter<'b> {
 
 // mcrs_minecraft_nbt_serde
 pub const DEFAULT_INFLATE_LIMIT: usize;
-pub struct Deserializer<'de>; // From<EncodedTag<'de>>, From<&'de Tag>, From<&'de Compound>, From<Number>
-pub fn from_encoded<'de, T: Deserialize<'de>>(tag: EncodedTag<'de>) -> Result<T, Error>;
-pub fn from_file<'de, T: Deserialize<'de>>(input: &'de [u8]) -> Result<T, Error>;
+pub struct Deserializer<'i, 'de>; // From<TagView<'i, 'de>>, From<&'de Tag>, From<&'de Compound>, From<Number>
+pub fn from_view<'de, T: Deserialize<'de>>(tag: TagView<'_, 'de>) -> Result<T, Error>;
+pub fn from_encoded<'de, T: Deserialize<'de>>(tag: EncodedTag<'de>, index: &mut Index) -> Result<T, Error>;
+pub fn from_file<'de, T: Deserialize<'de>>(input: &'de [u8], index: &mut Index) -> Result<T, Error>;
 pub fn from_tag<'de, T: Deserialize<'de>>(tag: &'de Tag) -> Result<T, Error>;
 pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de Compound) -> Result<T, Error>;
 pub fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>;
@@ -870,9 +962,10 @@ row above its own row.
 | Files of `nbt/src` | Content |
 |---|---|
 | `kind`, `error`, `number` | `Kind`; the three errors; `Number` with its two conversions |
-| `budget`, `str_ref`, `big_endian` | `Budget`; `StrRef` with the decoder and the encoder of a string; the slice of an Int array and of a Long array |
+| `budget`, `string`, `big_endian` | `Budget`; `StrRef`, `TagString`, the decoder and the encoder of a string; the slice of an Int array and of a Long array |
 | `payload` | the extent of a payload, the skip of one, and the rule for the kind of a list and for a wrapper |
-| `check`, `view` | the first pass, `MAX_DEPTH` and the two charges; `TagRef`, `CompoundRef`, `ListRef` and `Entry` |
+| `check` | the first pass, `Index`, `MAX_DEPTH` and the two charges |
+| `view` | `TagView`, `TagRef`, `CompoundRef`, `ListRef` and `Entry` |
 | `tag` | `Tag`, `Compound`, the equality, the hash, `unite_repeated_keys` and the walk that writes a tree |
 | `encoded_tag` | `EncodedTag`, `NetworkTag`, `StringPlace`, `to_tag` and `same_value` |
 | `writer` | `ValueWriter`, `Written`, `ListWriter`, `CompoundWriter`, `Key` and the root functions |
@@ -881,7 +974,7 @@ row above its own row.
 
 Two directions prevent a cycle. `writer` imports `tag` and `encoded_tag`, and `tag` does not import
 `writer`. `encoded_tag` imports `tag` for `to_tag`, and `tag` does not import `encoded_tag`. `view` and
-`encoded_tag` are the one pair that would form a cycle, because a child is an encoded tag. `view` thus
+`encoded_tag` are the one pair that would form a cycle, because each one makes the other. `view` thus
 declares the struct `EncodedTag` and its access methods. `encoded_tag` has its reads, its conversions and its
 compare.
 `TagBuf` goes into `encoded_tag`.
@@ -959,12 +1052,12 @@ that it replaces. The lint counts do not rise.
 |---|---|---|---|
 | 1 | The merge of `nbt.md` with the changes of this RFD, the list of narrow typed fields with a decision for each, the tests over bytes from `nbt-binary.json` and from the serde table, and the benchmark with its first numbers | the tests that name internal items | yes |
 | 2 | Exact widths in the serde read of a tag; `Held` for the three types that buffer | the read flag | yes |
-| 3 | `EncodedTag`, `NetworkTag` and the views. The hops, `protocol_layout` and `text` use them. The callers of `Nbt` change | `WireNbt`, `WireString`, `split_wire_strings`, `Nbt` | yes |
-| 4 | `Number`, and the serde reader over borrowed bytes with the rule for repeated fields. `anvil`, `save`, the templates and `item_shape_codec` use it | the reader over `Read + Seek`, `read_wire`, `NumberTag`, the second `Number`, the read half of the gzip functions | yes |
+| 3 | `EncodedTag`, `NetworkTag`, `Index` and `TagView`, with the attack of the deep walk as a benchmark input. The hops, `protocol_layout` and `text` use them. The callers of `Nbt` change | `WireNbt`, `WireString`, `split_wire_strings`, `Nbt` | yes |
+| 4 | `Number`, and the serde reader over a `TagView` with the rule for repeated fields. Each hot caller keeps one `Index`. `anvil`, `save`, the templates and `item_shape_codec` use it | the reader over `Read + Seek`, `read_wire`, `NumberTag`, the second `Number`, the read half of the gzip functions | yes |
 | 5 | The budget as an argument, the two borrowed packets with their queue, the marker `charge_nbt`, and each tree read through `EncodedTag::to_tag` | the low-level reader, the ambient budget, the default of `item_stack_wire`, the other `split_wire` functions, `positive_zero_in_place` | yes |
-| 6 | The writer and one serde writer | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |
+| 6 | The writer and one serde writer, with a test that counts 0 allocations for each compound | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |
 | 7 | The methods of the compound in all 37 crates that edit | public `child_tags`, the `put` methods, the typed getters | yes |
-| 8 | A new tree with the new names in all crates, the bulk build, and the equality without order; no End in a tree | the old tree, `eq_unordered`, `fold_duplicate_keys`, `WriteAdaptor`, the id constants, three dependencies | yes |
+| 8 | A new tree with the new names in all crates, `TagString`, the bulk build, and the equality without order; no End in a tree | the old tree, `eq_unordered`, `fold_duplicate_keys`, `WriteAdaptor`, the id constants, three dependencies | yes |
 | 9 | The features, `no_std`, the README files and the pages of `docs-site` | nothing | yes |
 | 10 | The component quota in the two readers and the writer of `item_shape` and `item_shape_codec` | nothing | yes |
 | 11 | `remove`, `parse_text` and the path with no node in `nbt_path`; the check of the path in `text` | nothing | yes |
@@ -983,6 +1076,14 @@ writes the header itself until step 6. `mcrs_minecraft_probe` and the example `i
 name `Nbt`. They call the gzip function that reads, so they follow it in step 4. The tests that name `Nbt`
 follow in step 3.
 
+**The targets.** Steps 3, 4, 6 and 8 each have rows in section "The targets". The pull request of such a step
+gives the median of each of its rows. A row above its target stops the step until the cause is known. The rule
+of 5 percent against the step before it also applies.
+
+**The callers and the index.** A hop, the region reader of `anvil` and the client reader each own one index and
+use it again. `RawText::to_text` and other cold calls make an index and drop it. A
+packet type never holds an index, so no packet changes for it.
+
 **The files.** Old files and new files are together in `nbt/src` from step 3 to step 8, and the limit of 15
 applies in each step. The crate has 10 files today, and step 2 leaves 9. Step 3 adds six files, puts `kind`
 in the place of `tag_id`, and deletes `nbt`. The result is 14. Step 4 adds `number`, step 5 deletes one file,
@@ -992,7 +1093,8 @@ and step 6 adds `writer`. Step 8 ends at 15. The id constants stay in `kind` unt
 user of the low-level reader.
 
 Step 8 touches about 80 crates and 324 files. Outside `nbt`, it is a rename
-that a tool makes. Its one change of behaviour is the equality. Step 7 exists so that step 8 edits no logic
+that a tool makes. A caller that takes a `String` out of a tree converts the `TagString`. Its one change of
+behaviour is the equality. Step 7 exists so that step 8 edits no logic
 of a caller. Step 7 can be two pull requests by layer. The second one makes the field private.
 
 Step 10 needs step 6. Step 11 needs step 8. Step 12 needs step 10, because the quota also refuses a malformed
@@ -1011,16 +1113,19 @@ Each count uses `mcrs_test_alloc`. Each buffer of a caller is warm.
 | Case | Allocations that pass |
 |---|---|
 | `NetworkTag::read` of each fixture, valid or not | 0 |
+| `TagView::read` of each valid fixture, with a warm index | 0 |
 | A walk over each entry and each array of a chunk, with plain strings | 0 |
 | `CompoundRef::get` with a present key and an absent key | 0 |
 | serde read of a struct with borrowed fields | 0 |
 | `write_network` for a list with one kind | 0 |
 | `write_network` for a value with one mixed list | 1 |
+| serde write of 4096 compounds with three fields | 0 |
+| `to_tag` of 4096 compounds with three fields and short strings | 4098 at most |
 | serde read of a struct with a repeated field, from bytes | 0 |
 | `component_charge_fits` of each fixture, if stage 3 does not run | 0 |
 | `component_charge_fits` with stage 3 | 1, and the growth of one buffer |
 | `same_value` of two tags with the same bytes | 0 |
-| `same_value` of two other tags | 1, and the growth of one buffer |
+| `same_value` of two other tags | 3, and the growth of three buffers |
 | `Decode` of each serverbound packet with NBT | 0 |
 | `==` of two compounds with the same order, and `Hash` | 0 |
 | `Tag::write` into a buffer with capacity | 0 |
@@ -1061,10 +1166,109 @@ Three benchmarks of today show the effect on a user: `decode_region` of `anvil`,
 before and after. A median that is more than 5 percent slower stops the step until the cause is known.
 RFD 92 uses the same threshold. `decode_region` also measures the pass over the keys of each struct.
 
-**The public libraries.** The new code is measured against the public Rust libraries for NBT before the release
-of 0.6.0. The measurement uses only their public API, and no one opens their source for it.
+### The targets
 
-**The prototype.** A crate outside the repository, with no `unsafe` and with serde 1.0.228, compiled these
+The numbers come from an Apple M4 Max with a nightly compiler of 2026-12-25, `opt-level` 3, fat LTO, one codegen
+unit and the system allocator. Each number is the best median of repeated runs. Rows with a spread above 10
+percent were repeated, and some of them stayed above it. The measurement used only the public API of each library.
+No one opened the source of a library for it.
+
+"Prototype" is throwaway code with no `unsafe`, which the last part of this section describes. "Target" is the
+limit for the step. It is about 10 percent above the prototype, or more where a row was not stable. On another
+machine, measure `na_nbt` in the same run and scale the target with it.
+
+The inputs are these:
+
+- `terrain`: a generated chunk of 24 sections, 168 KB;
+- `chunk`: a small chunk from a game server, 12 KB;
+- `compounds`: a list of 4096 compounds with three fields, 188 KB;
+- `deep`: 512 levels, 2.6 KB;
+- `longs`: one array of 65536 numbers;
+- `unicode`: keys and strings outside ASCII, 20 KB.
+
+| Operation | Input | Best library | Today | Prototype | Target | Step |
+|---|---|---|---|---|---|---|
+| First pass, no index | terrain | `na_nbt` 1.67 µs | 3.88 µs | 1.80 µs | 2.0 µs | 3 |
+| | chunk | `na_nbt` 0.50 µs | 1.37 µs | 0.69 µs | 0.76 µs | 3 |
+| | compounds | `na_nbt` 28.8 µs | 79.7 µs | 33.5 µs | 38 µs | 3 |
+| | deep | `na_nbt` 2.62 µs | 4.86 µs | 3.54 µs | 4.0 µs | 3 |
+| First pass with the index | terrain | `na_nbt` 1.67 µs | none | 1.93 µs | 2.2 µs | 3 |
+| | chunk | `na_nbt` 0.50 µs | none | 0.81 µs | 0.90 µs | 3 |
+| | compounds | `na_nbt` 28.8 µs | none | 44.8 µs | 50 µs | 3 |
+| | deep | `na_nbt` 2.62 µs | none | 4.77 µs | 5.3 µs | 3 |
+| Read and walk, each string as text | terrain | `na_nbt` 10.0 µs | 57.5 µs | 15.3 µs | 17 µs | 3 |
+| | chunk | `na_nbt` 1.48 µs | 13.8 µs | 3.23 µs | 3.6 µs | 3 |
+| | compounds | `na_nbt` 64.7 µs | 884 µs | 178 µs | 195 µs | 3 |
+| | deep | `na_nbt` 6.60 µs | 44.3 µs | 9.87 µs | 11 µs | 3 |
+| Read one deep field | terrain | `na_nbt` 1.70 µs | 17.0 µs | 2.01 µs | 2.3 µs | 3 |
+| | chunk | `na_nbt` 0.52 µs | 4.06 µs | 0.90 µs | 1.0 µs | 3 |
+| Write a borrowed value | terrain | `na_nbt` 4.81 µs | 19.6 µs | 2.06 µs | 2.3 µs | 3 |
+| | chunk | `na_nbt` 0.27 µs | 3.77 µs | 0.15 µs | 0.17 µs | 3 |
+| | compounds | `na_nbt` 5.39 µs | 193 µs | 2.28 µs | 2.6 µs | 3 |
+| | deep | `na_nbt` 62 ns | 8.12 µs | 29 ns | 35 ns | 3 |
+| Read and write back | terrain | `na_nbt` 6.47 µs | 69.7 µs | 3.96 µs | 4.4 µs | 3 |
+| | chunk | `na_nbt` 0.75 µs | 17.3 µs | 0.83 µs | 0.92 µs | 3 |
+| | compounds | `na_nbt` 34.4 µs | 1070 µs | 36.6 µs | 41 µs | 3 |
+| serde read, borrowed strings | terrain | `na_nbt` 7.98 µs | none | 11.1 µs | 13 µs | 4 |
+| | chunk | `na_nbt` 1.56 µs | none | 3.31 µs | 3.7 µs | 4 |
+| | compounds | `na_nbt` 78.2 µs | none | 176 µs | 205 µs | 4 |
+| serde read, owned strings | terrain | `na_nbt` 12.9 µs | 32.6 µs | 17.3 µs | 20 µs | 4 |
+| | chunk | `na_nbt` 1.90 µs | 5.07 µs | 3.91 µs | 4.3 µs | 4 |
+| | compounds | `na_nbt` 117 µs | 374 µs | 250 µs | 285 µs | 4 |
+| serde write | terrain | `nbtx` 4.60 µs | 53.0 µs | 6.72 µs | 7.4 µs | 6 |
+| | chunk | `na_nbt` 0.43 µs | 7.75 µs | 0.87 µs | 0.96 µs | 6 |
+| | compounds | `na_nbt` 32.9 µs | 800 µs | 80.8 µs | 89 µs | 6 |
+| Read a tree | terrain | `na_nbt` 16.3 µs | 49.1 µs | 18.9 µs | 21 µs | 8 |
+| | chunk | `na_nbt` 4.01 µs | 13.3 µs | 5.50 µs | 6.1 µs | 8 |
+| | compounds | `na_nbt` 164 µs | 857 µs | 266 µs | 295 µs | 8 |
+| | deep | `na_nbt` 17.8 µs | 38.4 µs | 25.0 µs | 28 µs | 8 |
+| | longs | `na_nbt` 6.46 µs | 37.5 µs | 9.1 µs | 10 µs | 8 |
+| | unicode | `na_nbt` 9.43 µs | 39.9 µs | 34 µs | 38 µs | 8 |
+| Write a tree | terrain | `na_nbt` 5.65 µs | 19.6 µs | 8.0 µs | 8.8 µs | 8 |
+| | chunk | `na_nbt` 0.97 µs | 3.77 µs | 1.5 µs | 1.7 µs | 8 |
+| | compounds | `na_nbt` 38.8 µs | 193 µs | 92 µs | 101 µs | 8 |
+| | deep | `azalea-nbt` 4.31 µs | 8.12 µs | 5.8 µs | 6.4 µs | 8 |
+
+The prototype of the serde reader did the pass over the keys for each struct. The six serde read rows were
+measured with that pass off, which is the effect of a clear bit. They are an estimate, because the prototype did
+not join the index to the serde reader. With the pass on, `compounds` takes 268 µs with borrowed strings.
+
+**Where the design is better.** A write of a borrowed value is 1.8 to 2.4 times as fast as `na_nbt`. Read and
+write back is better on terrain. The first pass is better than each library except `na_nbt`, with one
+exception: `soulshale-nbt` skips `deep` in 2.83 µs. Each row is better than the code of today.
+
+**Where the design is behind `na_nbt`.** `na_nbt` has no limit for the depth and no budget, and it accepts invalid
+UTF-8. Input with 100000 levels overflows its stack in a walk and in a read to a tree. The design keeps its
+checks and has no `unsafe`, so these factors stay:
+
+| Operation | Factor to `na_nbt` | Reason |
+|---|---|---|
+| First pass, no index | 1.1 to 1.4 | the depth, the charge and checked slices |
+| First pass with the index | 1.2 to 1.8 | the same, the entries and the bit for a repeated key |
+| Read one deep field | 1.2 to 1.7 | the first pass |
+| Read and walk | 1.5 to 2.8 | a check of UTF-8 for each string; without text, `compounds` takes 86 µs |
+| Read a tree | 1.2 to 1.6; `unicode` 3.6 | `na_nbt` keeps the raw bytes, and we decode them |
+| Write a tree | 1.4 to 2.4; `unicode` about 6 | the same, and a check of the capacity for each write |
+| serde read | 1.3 to 2.3 | the check of UTF-8 for each string |
+| serde write | 1.4 to 2.5 | a check of the capacity for each write, and the rules for lists |
+
+**Where the design is behind another library also.** These rows are not a win, and the design does not hide them:
+
+- the walk of `compounds`: `simdnbt` 119 µs, which gives raw bytes and no text;
+- the walk of `unicode`: `valence_nbt` 18.1 µs, the prototype 25 µs;
+- the tree of `deep`: `azalea-nbt` 21.5 µs; the tree of `longs`: `soulshale-nbt` 6.7 µs;
+- the tree of `unicode`: `simdnbt` 11.1 µs, which keeps raw bytes;
+- the tree of `compounds`: `azalea-nbt` 245 to 251 µs, about 6 percent better;
+- the write of a tree: `azalea-nbt` 7.2 µs on terrain, 1.1 µs on `chunk` and 57 µs on `compounds`;
+- the serde read of `chunk`: `fastnbt` 2.96 µs with borrowed strings and 3.48 µs with owned strings;
+- the serde write of `chunk`: `nbtx` 0.61 µs.
+
+**The memory of the index.** `terrain` needs 1152 bytes, `chunk` 1024, `deep` 4096 and `compounds` 32784.
+`na_nbt` uses 55968 bytes for `terrain` and 62816 for `compounds`.
+
+### The prototypes
+
+**The first prototype.** A crate outside the repository, with no `unsafe` and with serde 1.0.228, compiled these
 parts: the check, the views, the writer core, both serde directions, the two sources and the marker of the
 packet table. It is deleted. It showed these facts:
 
@@ -1079,6 +1283,10 @@ packet table. It is deleted. It showed these facts:
   the component charge gave the results of this RFD.
 - A `flatten`, an internal tag and a double alias reported a duplicate field.
 
+**The second prototype.** A second crate, also with no `unsafe`, gave the numbers of section "The targets". It
+had the first pass, the views with and without an index, the tree with three string types and the first writer.
+Its walks and its written sizes agreed with those of the public libraries. It is deleted also.
+
 ## Alternatives
 
 - **Change the present code file by file.** It keeps the split into functions of the old code. It then
@@ -1089,12 +1297,28 @@ packet table. It is deleted. It showed these facts:
   value that rests, and `TagBuf` is that case.
 - **A tree with borrowed strings.** It removes the copies of the strings only. It allocates for each list
   and compound, and it gives a third form.
-- **An index of all tags in a buffer of the caller.** It makes each skip one step, also in a deep value.
-  Each reader then carries a buffer, and the check writes one entry for each tag. No caller reads many
-  keys of one deep value. A measurement of such a caller reopens this choice.
+- **No index.** The first version of this design had none. A walk then costs the depth times the tags. One walk
+  of `deep` takes 928 µs in place of 9.9 µs, and a hostile packet costs 0.5 s. One deep field of `terrain` takes
+  5.4 µs in place of 2.0 µs.
+- **An index only for a caller that reads many fields.** The views then exist two times, and the slow one is
+  the simple one. A caller does not know that its input is hostile. One view with an index costs one argument.
+- **An index of all tags.** It adds an entry for each number and string, and their first bytes already give
+  their end.
+- **An index inside the encoded tag.** Each `Decode` then allocates, and a packet that nobody reads pays for it.
+- **An index with no bit for a repeated key.** The indexed pass is then up to 20 percent faster. The serde read
+  of `compounds` is about 1.5 times as slow, because each struct needs the pass over its keys.
+- **A tree with `String`.** The read of `compounds` takes 507 µs and 20483 allocations.
+- **`compact_str` for the tree.** It read `compounds` in 398 µs, our type in 266 µs. It also adds a dependency.
+- **`smol_str` for the tree.** Its long strings have shared ownership, which the rules forbid.
+- **A tree that keeps raw bytes.** It wins the row `unicode`. Each reader of the tree must then decode a string
+  and handle a malformed one.
+- **An output buffer with zeros at its end.** The write of a tree then takes 60 to 69 µs on `compounds`.
+  It is slower on arrays and on `unicode`.
 - **A check of the strings in the first pass.** Section "Strings" gives the reasons.
-- **`from_utf8_unchecked` after a check.** It saves one scan of a short string. It is the only `unsafe`
-  code of the crate, and no measurement asks for it.
+- **`from_utf8_unchecked` after a test for ASCII.** It is the only `unsafe` code that a measurement asks for. It
+  saves about 4 ns for each short string. The walk of `compounds` is then near 1.8 times `na_nbt` in place of 2.8.
+  This is an estimate. The design keeps `forbid(unsafe_code)`, and the owner can change this later with no
+  change of the API.
 - **A view with no first pass that returns an error at each step.** Each caller then handles an error at
   each access, and a caller can act on the first half of a bad value.
 - **One pass for the check and the serde read.** It saves one walk, but it puts the depth, the lengths and
@@ -1171,15 +1395,19 @@ These objections stand:
 - **The dispatcher walks a hostile packet to its end before the quota stops it.** The packet has at most
   8 388 608 bytes, and the walk is linear. The connection then closes, so a client pays one connection for
   one walk.
-- **A deep chain of wrappers makes a reader skip the same bytes at each level.** Entry 6 of section 7 of
-  `nbt-quota.md` says this. The bound stays at the depth times the tags of the budget.
+- **The index adds a second lifetime and an argument to the API.** The price is visible at each caller that reads
+  a field. It buys a linear walk that no caller can miss.
+- **The design is behind `na_nbt` in most reads.** Section "The targets" gives the factors. The checks and the
+  safe code are the cause, and the requirements keep both.
 - **A number out of range converts with no error.** NBT-NUM-003 is the behaviour of the game. A user that
   wants an error must read a wider number, and the compiler does not remind the user of it.
 
 ## What reopens this decision
 
 - `decode_region` or `codecs` is slower after step 4 or step 6, and the first pass is the cause.
-- A caller reads many keys of a deep value on a hot path. Then the index returns.
+- A step misses a target and the cause is the design. Then the design changes, not the target.
+- The owner permits one `unsafe` conversion of ASCII bytes. Then `StrRef::to_str` and `TagString` change inside.
+- The capacity that an index keeps after a large tag is a problem for a caller with many connections.
 - A capture shows a packet that passes today and that the first pass refuses.
 - The benchmark with nested wrapper-shaped compounds shows a value that a client can cause. Then the pass at
   the root also adds these wrappers.
