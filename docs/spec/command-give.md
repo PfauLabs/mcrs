@@ -402,7 +402,7 @@ particular arrangement of text nodes when the same visible content and hover dat
 
 - **Provenance**: `black_box_confirmed` (`give.json`: `client.single-default`, `client.rarity-uncommon`, `client.rarity-rare`, `client.rarity-epic`, `client.custom-name`, `client.custom-name-styled`, `client.item-name`, `client.lore-mixed`).
   Also `black_box_confirmed` (`give.json`: `client.tooltip-hidden`, `client.removed-component`, `client.empty-brackets`, `client.modified-air`, `client.air-over-limit`, `client.toomanyitems-epic`).
-  Also `source_suggested_black_box_confirmed` (inherited) ([item-stack.md](item-stack.md), `STK-SHP-010..014`; [text-component.md](text-component.md), `TXT-HOV-001..003`, `TXT-NBT-002`).
+  Also `source_suggested_black_box_confirmed` (inherited) ([item-stack.md](item-stack.md), `STK-SHP-010..014`; [text-component.md](text-component.md), `TXT-HOV-001..003`; [nbt.md](nbt.md), `NBT-LIST-004`).
 - **Kind**: `semantic`.
 - **Confidence**: high for the captured cases; medium for inherited or general rules.
 

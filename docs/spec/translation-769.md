@@ -1321,7 +1321,7 @@ high.
     marks. 1.21.5 reads both.
 - **Free NBT, map:** in both directions, the hop reads the String by `snbt.md` and writes the value as
   a Compound. A Compound does not change. The NBT form of a list with more than one kind of element
-  is that of `text-component.md`, TXT-NBT-002. This is the form that the same value has in a
+  is that of `nbt.md`, NBT-LIST-004. This is the form that the same value has in a
   component `minecraft:custom_data`. The hop does not change the value (`translation-nbt.md`,
   TRN-NBT-002). A String that gives no Compound is not valid.
 - **Not valid:** in both directions, a value that is not valid goes away by `translation-nbt.md`,

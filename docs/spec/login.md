@@ -131,8 +131,8 @@ This document states only what a client, a server or a packet capture can see.
 
 | Type | Form |
 |------|------|
-| VarInt | `compression.md`, section 0.1 |
-| String (n) | a VarInt byte count, then UTF-8 bytes. The byte count is at most `3 × n`. The text holds at most `n` UTF-16 code units |
+| VarInt, VarLong | `compression.md`, section 0.1 and FRAME-013 |
+| String (n) | a VarInt byte count, then UTF-8 bytes. The byte count is at most `3 × n`. The text holds at most `n` UTF-16 code units (LOGIN-TYPE-001) |
 | Identifier | a String (32767) that holds `namespace:path` |
 | UUID | 16 bytes: the high 64 bits, then the low 64 bits, both big-endian |
 | Boolean | 1 byte: `0x00` false, `0x01` true. A writer writes only these two bytes. A reader takes each other byte as true, as `item-stack.md`, STK-SHP-002, states and experiment E46 there confirms |
@@ -145,6 +145,35 @@ This document states only what a client, a server or a packet capture can see.
 | Optional X | a Boolean, then an X when the Boolean is true |
 | Rest | all the bytes that remain in the packet |
 
+#### LOGIN-TYPE-001: String (n)
+
+- **Behavior:** the bytes are standard UTF-8. They are not the modified UTF-8 of `nbt.md`,
+  NBT-STR-001. Thus U+0000 is the byte `00`, and a character above U+FFFF has 4 bytes.
+- **Behavior:** these inputs are a decode error:
+  - a negative byte count, a byte count above `3 × n`, and a byte count above the number of bytes that
+    remain in the packet;
+  - a text with more than `n` UTF-16 code units;
+  - bytes that are not valid UTF-8. This part is a deviation (LOGIN-TYPE-DEV-001). It includes the
+    bytes `c0 80`, a surrogate as 3 bytes, a form that is longer than necessary, and a sequence that
+    is not complete.
+- **Postconditions:** a decode error in a packet closes the connection (`compression.md`, FRAME-009).
+- **Behavior:** a writer gives an error for a text above `n` code units.
+
+| `n` | Bytes | Result |
+|-----|-------|--------|
+| 16 | `02 68 69` | `hi` |
+| 16 | `01 00` | U+0000 |
+| 16 | `04 f0 9f 98 80` | U+1F600, 2 code units |
+| 1 | `04 f0 9f 98 80` | decode error: the byte count is above 3 |
+| 1 | `02 61 61` | decode error: 2 code units |
+| 16 | `ff ff ff ff 0f` | decode error: the byte count is negative |
+| 16 | `05 61` | decode error: the packet is too short |
+| 16 | `02 c0 80`, `06 ed a0 bd ed b8 80`, `03 ed a0 80`, `01 ff`, `01 80` | decode error: not valid UTF-8 |
+| 16 | `03 61 e2 82`, `02 c3 41`, `02 c1 a1` | decode error: not valid UTF-8 |
+
+Provenance: `source_suggested_black_box_confirmed`; `design` for the bytes that are not valid UTF-8.
+Kind: wire; deviation for the bytes that are not valid UTF-8. Confidence: high.
+
 ### 0.3 Provenance and confidence
 
 This document uses the provenance labels of `registry.md`, section 0.3.
@@ -154,11 +183,14 @@ This document uses the provenance labels of `registry.md`, section 0.3.
 - `assets/mcrs/reports/packets.json`: the packet id report. Its LOGIN section gives
   the packet ids of the 26.4 table (LOGIN-PKT-001, LOGIN-PKT-002). No artefact in
   the repository gives the 26.3 table.
+- `docs/spec/fixtures/nbt-binary.json`: the results of the game for a String, in the groups
+  `wire_strings` and `wire_string_writes` (LOGIN-TYPE-001). E1 of `nbt.md` is the experiment.
 
 ### 0.5 ID prefixes
 
 | Prefix | Subject |
 |--------|---------|
+| `LOGIN-TYPE` | wire types |
 | `LOGIN-VER` | protocol versions and the switch mode of a connection |
 | `LOGIN-HS` | the handshake that leads to LOGIN |
 | `LOGIN-PKT` | packet ids and field layouts |
@@ -170,6 +202,7 @@ This document uses the provenance labels of `registry.md`, section 0.3.
 | `LOGIN-ERR` | errors and edge cases |
 | `LOGIN-SES` | the HTTP calls to the session server, and the account of the client |
 | `LOGIN-JOIN` | the steps of CONFIGURATION and the entry to PLAY |
+| `LOGIN-TYPE-DEV` | intentional deviations from the rules of the wire types |
 | `LOGIN-SES-DEV` | intentional deviations from the rules of the session calls |
 | `LOGIN-HS-DEV` | intentional deviations from the rules of the handshake |
 | `LOGIN-JOIN-DEV` | intentional deviations from the rules of the entry to PLAY |
@@ -1902,6 +1935,19 @@ there. Kind: wire for the form; semantic for the content. Confidence: high.
 ---
 
 ## 13. Intentional deviations
+
+### LOGIN-TYPE-DEV-001: A String that is not valid UTF-8
+
+- **Rule:** LOGIN-TYPE-001.
+- **Reference:** the reader replaces each part that is not valid UTF-8 with U+FFFD, and accepts the
+  String. Thus `02 c3 41` gives U+FFFD and `A`, and `03 ed a0 80` gives U+FFFD. The writer writes a
+  lone surrogate as `?`.
+- **Reason:** no vanilla writer writes such bytes. A replacement gives a text that the sender did not
+  send, for example in a name or in an identifier.
+- **Visible to the client:** no for a vanilla client. Another client that sends such bytes gets the
+  disconnect of `compression.md`, FRAME-009.
+- **Bug reference:** none.
+- **Test:** the test expects a decode error for each case of the fixture with U+FFFD in its result.
 
 ### LOGIN-SES-DEV-001: One limit for the whole answer body
 

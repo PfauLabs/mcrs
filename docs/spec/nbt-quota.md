@@ -9,8 +9,9 @@ The budget adds to the limits that other documents state. These limits stay as t
 
 - the frame limit of 2 097 151 bytes and the limit of 8 388 608 bytes for an inflated packet
   (`compression.md`, FRAME-003 and FRAME-007);
-- the depth of 512 levels and the quota of 2097152 bytes for one text (`text-component.md`,
-  TXT-NBT-005; `item-stack.md`, STK-SHP-004);
+- the depth of 512 levels of each network NBT (`nbt.md`, NBT-DEP-001);
+- the quota of 2097152 for the charge of one network NBT of a component or of a text (`nbt.md`,
+  NBT-LIM-001; `item-stack.md`, STK-SHP-076);
 - the limits on entries, lines and nested stacks in `item-stack.md`.
 
 Each of these limits applies to one value. A packet can hold many values, and a stack can hold
@@ -35,7 +36,7 @@ prescribe an architecture.
   the wire. For a String, it is the unsigned 16-bit number of bytes. For an array or a List, it is
   the signed 32-bit number of elements.
 - **Charge**: a number that the reader adds to a budget for each part of a tag that it reads
-  (NBQ-CHG-001). A charge is not a count of bytes on the wire.
+  (NBQ-CHG-001). It is not the charge of STK-SHP-076. A charge is not a count of bytes on the wire.
 - **Budget**: two limits and two totals: the byte limit with the charge total, and the tag limit
   with the tag total.
 - **Decode unit**: the input that one budget covers (NBQ-UNIT-001).
@@ -91,7 +92,8 @@ Out of scope:
   from a file.
 - **Behavior:** the input applies to each connection. The input does not change while the server
   runs.
-- **Behavior:** the depth limit of 512 levels is not an input. It stays as TXT-NBT-005 states.
+- **Behavior:** the depth limit of 512 levels is not an input. It stays as NBT-DEP-001 (`nbt.md`)
+  states.
 - **Behavior:** a user of the library who decodes a wire stack alone can give a budget. When the
   user gives no budget, the reader uses the defaults of this table.
 
@@ -301,15 +303,15 @@ Kind: semantic. Confidence: high.
 - **Behavior:** the packet holds no network NBT. The budget of NBQ-UNIT-001 adds nothing for it.
 
 Provenance: `documentation`. The limits are in the public description of the protocol of the game
-on the Minecraft Wiki. The String (n) form is that of `login.md`, section 0.1. The disconnect is
+on the Minecraft Wiki. The String (n) form is that of `login.md`, section 0.2. The disconnect is
 `design`, as in NBQ-REF-002. Kind: wire. Confidence: high.
 
 ## 6. Intentional deviations
 
 - **Rule:** NBQ-UNIT-001 and NBQ-CHG-001.
-  - **Reference:** for a text of an item, the vanilla server limits each network NBT alone, with
-    its own measure of the size (TXT-NBT-005). That measure is not specified. A limit on the sum
-    of a packet is not known.
+  - **Reference:** for a text of an item, the vanilla server limits each network NBT alone. It uses
+    the charge of STK-SHP-076 (`item-stack.md`), which differs from the charge of NBQ-CHG-001. A
+    limit on the sum of a packet is not known.
   - **Reason:** a limit for each NBT alone lets one packet hold many NBT at that limit. The work
     for one packet then grows with the number of NBT.
   - **Visible to the client:** only for a packet with a charge larger than the byte limit, or with

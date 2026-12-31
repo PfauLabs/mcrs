@@ -1,0 +1,1949 @@
+{
+  "network": [
+    {
+      "name": "absent root",
+      "input": "00",
+      "result": "absent",
+      "rest": 0,
+      "charge": 0,
+      "written": "00"
+    },
+    {
+      "name": "byte root",
+      "input": "017f",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 9,
+      "written": "017f"
+    },
+    {
+      "name": "short root",
+      "input": "020102",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 10,
+      "written": "020102"
+    },
+    {
+      "name": "int root",
+      "input": "0301020304",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 12,
+      "written": "0301020304"
+    },
+    {
+      "name": "long root",
+      "input": "040102030405060708",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 16,
+      "written": "040102030405060708"
+    },
+    {
+      "name": "float root",
+      "input": "053f800000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 12,
+      "written": "053f800000"
+    },
+    {
+      "name": "double root",
+      "input": "063ff0000000000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 16,
+      "written": "063ff0000000000000"
+    },
+    {
+      "name": "byte array root",
+      "input": "070000000201ff",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 26,
+      "written": "070000000201ff"
+    },
+    {
+      "name": "string root",
+      "input": "0800026869",
+      "units": "00680069",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 40,
+      "written": "0800026869",
+      "units": "00680069"
+    },
+    {
+      "name": "empty string root",
+      "input": "080000",
+      "units": "",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 36,
+      "written": "080000",
+      "units": ""
+    },
+    {
+      "name": "list root",
+      "input": "0903000000020000000100000002",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 68,
+      "written": "0903000000020000000100000002"
+    },
+    {
+      "name": "compound root",
+      "input": "0a010001610100",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 123,
+      "written": "0a010001610100"
+    },
+    {
+      "name": "empty compound root",
+      "input": "0a00",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 48,
+      "written": "0a00"
+    },
+    {
+      "name": "int array root",
+      "input": "0b0000000100000005",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 28,
+      "written": "0b0000000100000005"
+    },
+    {
+      "name": "long array root",
+      "input": "0c000000010000000000000005",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 32,
+      "written": "0c000000010000000000000005"
+    },
+    {
+      "name": "unknown kind 13 root",
+      "input": "0d00",
+      "result": "refused"
+    },
+    {
+      "name": "unknown kind 255 root",
+      "input": "ff00",
+      "result": "refused"
+    },
+    {
+      "name": "trailing bytes",
+      "input": "0a00ffff",
+      "result": "accepted",
+      "rest": 2,
+      "charge": 48,
+      "written": "0a00"
+    },
+    {
+      "name": "no bytes",
+      "input": "",
+      "result": "refused"
+    },
+    {
+      "name": "short input",
+      "input": "030102",
+      "result": "refused"
+    },
+    {
+      "name": "unknown entry kind",
+      "input": "0a0d00016100",
+      "result": "refused"
+    },
+    {
+      "name": "no compound end",
+      "input": "0a0100016101",
+      "result": "refused"
+    },
+    {
+      "name": "repeated key",
+      "input": "0a0300016100000001030001610000000200",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 168,
+      "written": "0a030001610000000200"
+    },
+    {
+      "name": "three entries with one key",
+      "input": "0a03000161000000010300016100000002030001610000000300",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 210,
+      "written": "0a030001610000000300"
+    },
+    {
+      "name": "repeated key of another kind",
+      "input": "0a03000161000000010800016100017800",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 194,
+      "written": "0a0800016100017800"
+    },
+    {
+      "name": "one entry for the charge",
+      "input": "0a030001610000000200",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 126,
+      "written": "0a030001610000000200"
+    },
+    {
+      "name": "empty key",
+      "input": "0a0300000000000100",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 124,
+      "written": "0a0300000000000100"
+    },
+    {
+      "name": "empty list of end",
+      "input": "090000000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 36,
+      "written": "090000000000"
+    },
+    {
+      "name": "empty list of int",
+      "input": "090300000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 36,
+      "written": "090000000000"
+    },
+    {
+      "name": "empty list of an unknown kind 13",
+      "input": "090d00000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 36,
+      "written": "090000000000"
+    },
+    {
+      "name": "empty list of an unknown kind 255",
+      "input": "09ff00000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 36,
+      "written": "090000000000"
+    },
+    {
+      "name": "list of end with a length",
+      "input": "090000000001",
+      "result": "refused"
+    },
+    {
+      "name": "list of an unknown kind with a length",
+      "input": "090d0000000100",
+      "result": "refused"
+    },
+    {
+      "name": "list with a negative length",
+      "input": "0903ffffffff",
+      "result": "refused"
+    },
+    {
+      "name": "list of end with a negative length",
+      "input": "0900ffffffff",
+      "result": "refused"
+    },
+    {
+      "name": "list of an unknown kind with a negative length",
+      "input": "090dffffffff",
+      "result": "refused"
+    },
+    {
+      "name": "list with a huge length",
+      "input": "09017fffffff00",
+      "result": "refused"
+    },
+    {
+      "name": "byte array with a negative length",
+      "input": "07ffffffff",
+      "result": "refused"
+    },
+    {
+      "name": "int array with a negative length",
+      "input": "0bffffffff",
+      "result": "refused"
+    },
+    {
+      "name": "long array with a negative length",
+      "input": "0cffffffff",
+      "result": "refused"
+    },
+    {
+      "name": "byte array with a huge length",
+      "input": "077fffffff00",
+      "result": "refused"
+    },
+    {
+      "name": "long array with a huge length",
+      "input": "0c7fffffff00",
+      "result": "refused"
+    },
+    {
+      "name": "byte array longer than the input",
+      "input": "070000001000",
+      "result": "refused"
+    },
+    {
+      "name": "mixed list",
+      "input": "090a00000002080000000162000800017400016300",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 346,
+      "written": "090a00000002080000000162000800017400016300"
+    },
+    {
+      "name": "all wrappers of int",
+      "input": "090a0000000203000000000001000300000000000200",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 292,
+      "written": "0903000000020000000100000002"
+    },
+    {
+      "name": "double wrapper",
+      "input": "090a000000010a0000030000000000010000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 276,
+      "written": "090a000000010a0000030000000000010000"
+    },
+    {
+      "name": "wrapper of an empty compound",
+      "input": "090a000000010a00000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 200,
+      "written": "090a0000000100"
+    },
+    {
+      "name": "wrapper with two entries",
+      "input": "090a0000000103000000000001030001610000000100",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 242,
+      "written": "090a0000000103000000000001030001610000000100"
+    },
+    {
+      "name": "wrapper with a repeated empty key",
+      "input": "090a00000001030000000000010300000000000200",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 204,
+      "written": "09030000000100000002"
+    },
+    {
+      "name": "list of compounds",
+      "input": "090a000000020000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 140,
+      "written": "090a000000020000"
+    },
+    {
+      "name": "list of empty lists",
+      "input": "0909000000010300000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 76,
+      "written": "0909000000010000000000"
+    },
+    {
+      "name": "string with a raw nul",
+      "input": "080003610062",
+      "units": "006100000062",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 42,
+      "written": "08000461c08062",
+      "units": "006100000062"
+    },
+    {
+      "name": "string with a two byte nul",
+      "input": "08000461c08062",
+      "units": "006100000062",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 42,
+      "written": "08000461c08062",
+      "units": "006100000062"
+    },
+    {
+      "name": "string of two bytes",
+      "input": "080002c3a9",
+      "units": "00e9",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "080002c3a9",
+      "units": "00e9"
+    },
+    {
+      "name": "string of three bytes",
+      "input": "080003e282ac",
+      "units": "20ac",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "080003e282ac",
+      "units": "20ac"
+    },
+    {
+      "name": "string with a surrogate pair",
+      "input": "080006eda0bdedb880",
+      "units": "d83dde00",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 40,
+      "written": "080006eda0bdedb880",
+      "units": "d83dde00"
+    },
+    {
+      "name": "string with a four byte sequence",
+      "input": "080004f09f9880",
+      "result": "refused"
+    },
+    {
+      "name": "string with a lone high surrogate",
+      "input": "080003eda080",
+      "units": "d800",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "080003eda080",
+      "units": "d800"
+    },
+    {
+      "name": "string with a lone low surrogate",
+      "input": "080003edb080",
+      "units": "dc00",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "080003edb080",
+      "units": "dc00"
+    },
+    {
+      "name": "string with reversed surrogates",
+      "input": "080006edb080eda080",
+      "units": "dc00d800",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 40,
+      "written": "080006edb080eda080",
+      "units": "dc00d800"
+    },
+    {
+      "name": "string with an overlong two byte form",
+      "input": "080002c1a1",
+      "units": "0061",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "08000161",
+      "units": "0061"
+    },
+    {
+      "name": "string with an overlong three byte form",
+      "input": "080003e081a1",
+      "units": "0061",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "08000161",
+      "units": "0061"
+    },
+    {
+      "name": "string with a truncated two byte form",
+      "input": "080001c3",
+      "result": "refused"
+    },
+    {
+      "name": "string with a truncated three byte form",
+      "input": "080002e282",
+      "result": "refused"
+    },
+    {
+      "name": "string with a bad second byte",
+      "input": "080002c341",
+      "result": "refused"
+    },
+    {
+      "name": "string with a bad third byte",
+      "input": "080003e28241",
+      "result": "refused"
+    },
+    {
+      "name": "string with a continuation first",
+      "input": "08000180",
+      "result": "refused"
+    },
+    {
+      "name": "string with a continuation first, high",
+      "input": "080001bf",
+      "result": "refused"
+    },
+    {
+      "name": "string with a four byte head alone",
+      "input": "080001f0",
+      "result": "refused"
+    },
+    {
+      "name": "string with an overlong three byte nul",
+      "input": "080003e08080",
+      "units": "0000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "080002c080",
+      "units": "0000"
+    },
+    {
+      "name": "string with an overlong U+0001",
+      "input": "080002c081",
+      "units": "0001",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 38,
+      "written": "08000101",
+      "units": "0001"
+    },
+    {
+      "name": "truncated form at the end of a longer payload",
+      "input": "0a080001610001c3010001a90100",
+      "result": "refused"
+    },
+    {
+      "name": "string with the byte ff",
+      "input": "080001ff",
+      "result": "refused"
+    },
+    {
+      "name": "negative zero float",
+      "input": "0580000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 12,
+      "written": "0500000000"
+    },
+    {
+      "name": "negative zero double",
+      "input": "068000000000000000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 16,
+      "written": "060000000000000000"
+    },
+    {
+      "name": "float nan with bits",
+      "input": "057fc00001",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 12,
+      "written": "057fc00001"
+    },
+    {
+      "name": "float signalling nan",
+      "input": "057f800001",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 12,
+      "written": "057f800001"
+    },
+    {
+      "name": "double nan with bits",
+      "input": "067ff8000000000001",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 16,
+      "written": "067ff8000000000001"
+    },
+    {
+      "name": "float infinity",
+      "input": "05ff800000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 12,
+      "written": "05ff800000"
+    },
+    {
+      "name": "nested charge",
+      "input": "0a0900016c0a000000010700026b32000000030102030000",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 297,
+      "written": "0a0900016c0a000000010700026b32000000030102030000"
+    },
+    {
+      "name": "byte array at the quota",
+      "input": "0a07000161001fff76",
+      "zeros": 2097014,
+      "suffix": "00",
+      "result": "accepted",
+      "rest": 0,
+      "charge": 2097152
+    },
+    {
+      "name": "byte array above the quota",
+      "input": "0a07000161001fff77",
+      "zeros": 2097015,
+      "suffix": "00",
+      "result": "refused"
+    }
+  ],
+  "saved": [
+    {
+      "name": "empty root",
+      "input": "0a000000",
+      "result": "accepted",
+      "rest": 0,
+      "written": "0a000000",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "named root",
+      "input": "0a000568656c6c6f010001610100",
+      "result": "accepted",
+      "rest": 0,
+      "written": "0a0000010001610100",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "root name that is not modified UTF-8",
+      "input": "0a0001ff00",
+      "result": "accepted",
+      "rest": 0,
+      "written": "0a000000",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "end root",
+      "input": "00",
+      "result": "refused",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "int root",
+      "input": "03000000000001",
+      "result": "refused",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "unknown root kind",
+      "input": "0d000000",
+      "result": "refused",
+      "skipped": "refused"
+    },
+    {
+      "name": "trailing bytes",
+      "input": "0a000000ffff",
+      "result": "accepted",
+      "rest": 2,
+      "written": "0a000000",
+      "skipped": "accepted",
+      "skipped_rest": 2
+    },
+    {
+      "name": "no name",
+      "input": "0a00",
+      "result": "refused",
+      "skipped": "refused"
+    },
+    {
+      "name": "list with a negative length",
+      "input": "0a00000900016103ffffffff00",
+      "result": "refused",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "list of end with a length",
+      "input": "0a000009000161000000000300",
+      "result": "refused",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "empty list of an unknown kind",
+      "input": "0a0000090001610d0000000000",
+      "result": "accepted",
+      "rest": 0,
+      "written": "0a000009000161000000000000",
+      "skipped": "refused"
+    },
+    {
+      "name": "unknown entry kind",
+      "input": "0a00000d00016100",
+      "result": "refused",
+      "skipped": "refused"
+    },
+    {
+      "name": "string that is not modified UTF-8",
+      "input": "0a0000080001610001ff00",
+      "result": "refused",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "key that is not modified UTF-8",
+      "input": "0a0000010001ff0100",
+      "result": "refused",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "array with a negative length",
+      "input": "0a000007000161ffffffff00",
+      "result": "refused",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    },
+    {
+      "name": "array longer than the input",
+      "input": "0a0000070001610000001000",
+      "result": "refused",
+      "skipped": "refused"
+    },
+    {
+      "name": "list longer than the input",
+      "input": "0a000009000161010000001000",
+      "result": "refused",
+      "skipped": "refused"
+    },
+    {
+      "name": "no compound end",
+      "input": "0a00000100016101",
+      "result": "refused",
+      "skipped": "refused"
+    },
+    {
+      "name": "mixed list",
+      "input": "0a0000090001610a0000000208000000016200080001740001630000",
+      "result": "accepted",
+      "rest": 0,
+      "written": "0a0000090001610a0000000208000000016200080001740001630000",
+      "skipped": "accepted",
+      "skipped_rest": 0
+    }
+  ],
+  "numbers": [
+    {
+      "name": "byte -1",
+      "input": "01ff",
+      "byte": -1,
+      "short": -1,
+      "int": -1,
+      "long": -1,
+      "float_bits": "bf800000",
+      "double_bits": "bff0000000000000",
+      "codec_byte": -1,
+      "codec_short": -1,
+      "codec_int": -1,
+      "codec_long": -1,
+      "codec_float_bits": "bf800000",
+      "codec_double_bits": "bff0000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "byte 1",
+      "input": "0101",
+      "byte": 1,
+      "short": 1,
+      "int": 1,
+      "long": 1,
+      "float_bits": "3f800000",
+      "double_bits": "3ff0000000000000",
+      "codec_byte": 1,
+      "codec_short": 1,
+      "codec_int": 1,
+      "codec_long": 1,
+      "codec_float_bits": "3f800000",
+      "codec_double_bits": "3ff0000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "short 200",
+      "input": "0200c8",
+      "byte": -56,
+      "short": 200,
+      "int": 200,
+      "long": 200,
+      "float_bits": "43480000",
+      "double_bits": "4069000000000000",
+      "codec_byte": -56,
+      "codec_short": 200,
+      "codec_int": 200,
+      "codec_long": 200,
+      "codec_float_bits": "43480000",
+      "codec_double_bits": "4069000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "short -32768",
+      "input": "028000",
+      "byte": 0,
+      "short": -32768,
+      "int": -32768,
+      "long": -32768,
+      "float_bits": "c7000000",
+      "double_bits": "c0e0000000000000",
+      "codec_byte": 0,
+      "codec_short": -32768,
+      "codec_int": -32768,
+      "codec_long": -32768,
+      "codec_float_bits": "c7000000",
+      "codec_double_bits": "c0e0000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "int 255",
+      "input": "03000000ff",
+      "byte": -1,
+      "short": 255,
+      "int": 255,
+      "long": 255,
+      "float_bits": "437f0000",
+      "double_bits": "406fe00000000000",
+      "codec_byte": -1,
+      "codec_short": 255,
+      "codec_int": 255,
+      "codec_long": 255,
+      "codec_float_bits": "437f0000",
+      "codec_double_bits": "406fe00000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "int 256",
+      "input": "0300000100",
+      "byte": 0,
+      "short": 256,
+      "int": 256,
+      "long": 256,
+      "float_bits": "43800000",
+      "double_bits": "4070000000000000",
+      "codec_byte": 0,
+      "codec_short": 256,
+      "codec_int": 256,
+      "codec_long": 256,
+      "codec_float_bits": "43800000",
+      "codec_double_bits": "4070000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "int 40000",
+      "input": "0300009c40",
+      "byte": 64,
+      "short": -25536,
+      "int": 40000,
+      "long": 40000,
+      "float_bits": "471c4000",
+      "double_bits": "40e3880000000000",
+      "codec_byte": 64,
+      "codec_short": -25536,
+      "codec_int": 40000,
+      "codec_long": 40000,
+      "codec_float_bits": "471c4000",
+      "codec_double_bits": "40e3880000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "int 16777217",
+      "input": "0301000001",
+      "byte": 1,
+      "short": 1,
+      "int": 16777217,
+      "long": 16777217,
+      "float_bits": "4b800000",
+      "double_bits": "4170000010000000",
+      "codec_byte": 1,
+      "codec_short": 1,
+      "codec_int": 16777217,
+      "codec_long": 16777217,
+      "codec_float_bits": "4b800000",
+      "codec_double_bits": "4170000010000000",
+      "codec_flag": true
+    },
+    {
+      "name": "long 4294967297",
+      "input": "040000000100000001",
+      "byte": 1,
+      "short": 1,
+      "int": 1,
+      "long": 4294967297,
+      "float_bits": "4f800000",
+      "double_bits": "41f0000000100000",
+      "codec_byte": 1,
+      "codec_short": 1,
+      "codec_int": 1,
+      "codec_long": 4294967297,
+      "codec_float_bits": "4f800000",
+      "codec_double_bits": "41f0000000100000",
+      "codec_flag": true
+    },
+    {
+      "name": "long 9007199254740993",
+      "input": "040020000000000001",
+      "byte": 1,
+      "short": 1,
+      "int": 1,
+      "long": 9007199254740993,
+      "float_bits": "5a000000",
+      "double_bits": "4340000000000000",
+      "codec_byte": 1,
+      "codec_short": 1,
+      "codec_int": 1,
+      "codec_long": 9007199254740993,
+      "codec_float_bits": "5a000000",
+      "codec_double_bits": "4340000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "long 9223372036854775807",
+      "input": "047fffffffffffffff",
+      "byte": -1,
+      "short": -1,
+      "int": -1,
+      "long": 9223372036854775807,
+      "float_bits": "5f000000",
+      "double_bits": "43e0000000000000",
+      "codec_byte": -1,
+      "codec_short": -1,
+      "codec_int": -1,
+      "codec_long": 9223372036854775807,
+      "codec_float_bits": "5f000000",
+      "codec_double_bits": "43e0000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "float 1.5",
+      "input": "053fc00000",
+      "byte": 1,
+      "short": 1,
+      "int": 1,
+      "long": 1,
+      "float_bits": "3fc00000",
+      "double_bits": "3ff8000000000000",
+      "codec_byte": 1,
+      "codec_short": 1,
+      "codec_int": 1,
+      "codec_long": 1,
+      "codec_float_bits": "3fc00000",
+      "codec_double_bits": "3ff8000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "float -1.5",
+      "input": "05bfc00000",
+      "byte": -2,
+      "short": -2,
+      "int": -2,
+      "long": -2,
+      "float_bits": "bfc00000",
+      "double_bits": "bff8000000000000",
+      "codec_byte": -1,
+      "codec_short": -1,
+      "codec_int": -1,
+      "codec_long": -1,
+      "codec_float_bits": "bfc00000",
+      "codec_double_bits": "bff8000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "float 0.5",
+      "input": "053f000000",
+      "byte": 0,
+      "short": 0,
+      "int": 0,
+      "long": 0,
+      "float_bits": "3f000000",
+      "double_bits": "3fe0000000000000",
+      "codec_byte": 0,
+      "codec_short": 0,
+      "codec_int": 0,
+      "codec_long": 0,
+      "codec_float_bits": "3f000000",
+      "codec_double_bits": "3fe0000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "float 300",
+      "input": "0543960000",
+      "byte": 127,
+      "short": 300,
+      "int": 300,
+      "long": 300,
+      "float_bits": "43960000",
+      "double_bits": "4072c00000000000",
+      "codec_byte": 44,
+      "codec_short": 300,
+      "codec_int": 300,
+      "codec_long": 300,
+      "codec_float_bits": "43960000",
+      "codec_double_bits": "4072c00000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "float NaN",
+      "input": "057fc00000",
+      "byte": 0,
+      "short": 0,
+      "int": 0,
+      "long": 0,
+      "float_bits": "7fc00000",
+      "double_bits": "7ff8000000000000",
+      "codec_byte": 0,
+      "codec_short": 0,
+      "codec_int": 0,
+      "codec_long": 0,
+      "codec_float_bits": "7fc00000",
+      "codec_double_bits": "7ff8000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "float infinity",
+      "input": "057f800000",
+      "byte": 127,
+      "short": 32767,
+      "int": 2147483647,
+      "long": 9223372036854775807,
+      "float_bits": "7f800000",
+      "double_bits": "7ff0000000000000",
+      "codec_byte": -1,
+      "codec_short": -1,
+      "codec_int": 2147483647,
+      "codec_long": 9223372036854775807,
+      "codec_float_bits": "7f800000",
+      "codec_double_bits": "7ff0000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "double 1.5",
+      "input": "063ff8000000000000",
+      "byte": 1,
+      "short": 1,
+      "int": 1,
+      "long": 1,
+      "float_bits": "3fc00000",
+      "double_bits": "3ff8000000000000",
+      "codec_byte": 1,
+      "codec_short": 1,
+      "codec_int": 1,
+      "codec_long": 1,
+      "codec_float_bits": "3fc00000",
+      "codec_double_bits": "3ff8000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "double -1.5",
+      "input": "06bff8000000000000",
+      "byte": -2,
+      "short": -2,
+      "int": -2,
+      "long": -2,
+      "float_bits": "bfc00000",
+      "double_bits": "bff8000000000000",
+      "codec_byte": -1,
+      "codec_short": -1,
+      "codec_int": -1,
+      "codec_long": -1,
+      "codec_float_bits": "bfc00000",
+      "codec_double_bits": "bff8000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "double 200",
+      "input": "064069000000000000",
+      "byte": 127,
+      "short": 200,
+      "int": 200,
+      "long": 200,
+      "float_bits": "43480000",
+      "double_bits": "4069000000000000",
+      "codec_byte": -56,
+      "codec_short": 200,
+      "codec_int": 200,
+      "codec_long": 200,
+      "codec_float_bits": "43480000",
+      "codec_double_bits": "4069000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "double 1e30",
+      "input": "0646293e5939a08cea",
+      "byte": 127,
+      "short": 32767,
+      "int": 2147483647,
+      "long": 9223372036854775807,
+      "float_bits": "7149f2ca",
+      "double_bits": "46293e5939a08cea",
+      "codec_byte": -1,
+      "codec_short": -1,
+      "codec_int": 2147483647,
+      "codec_long": 9223372036854775807,
+      "codec_float_bits": "7149f2ca",
+      "codec_double_bits": "46293e5939a08cea",
+      "codec_flag": true
+    },
+    {
+      "name": "double -1e30",
+      "input": "06c6293e5939a08cea",
+      "byte": -128,
+      "short": -32768,
+      "int": -2147483648,
+      "long": -9223372036854775808,
+      "float_bits": "f149f2ca",
+      "double_bits": "c6293e5939a08cea",
+      "codec_byte": 0,
+      "codec_short": 0,
+      "codec_int": -2147483648,
+      "codec_long": -9223372036854775808,
+      "codec_float_bits": "f149f2ca",
+      "codec_double_bits": "c6293e5939a08cea",
+      "codec_flag": true
+    },
+    {
+      "name": "double 0.1",
+      "input": "063fb999999999999a",
+      "byte": 0,
+      "short": 0,
+      "int": 0,
+      "long": 0,
+      "float_bits": "3dcccccd",
+      "double_bits": "3fb999999999999a",
+      "codec_byte": 0,
+      "codec_short": 0,
+      "codec_int": 0,
+      "codec_long": 0,
+      "codec_float_bits": "3dcccccd",
+      "codec_double_bits": "3fb999999999999a",
+      "codec_flag": true
+    },
+    {
+      "name": "double NaN",
+      "input": "067ff8000000000000",
+      "byte": 0,
+      "short": 0,
+      "int": 0,
+      "long": 0,
+      "float_bits": "7fc00000",
+      "double_bits": "7ff8000000000000",
+      "codec_byte": 0,
+      "codec_short": 0,
+      "codec_int": 0,
+      "codec_long": 0,
+      "codec_float_bits": "7fc00000",
+      "codec_double_bits": "7ff8000000000000",
+      "codec_flag": true
+    },
+    {
+      "name": "double zero",
+      "input": "060000000000000000",
+      "byte": 0,
+      "short": 0,
+      "int": 0,
+      "long": 0,
+      "float_bits": "00000000",
+      "double_bits": "0000000000000000",
+      "codec_byte": 0,
+      "codec_short": 0,
+      "codec_int": 0,
+      "codec_long": 0,
+      "codec_float_bits": "00000000",
+      "codec_double_bits": "0000000000000000",
+      "codec_flag": false
+    }
+  ],
+  "sequences": [
+    {
+      "name": "byte list",
+      "input": "0901000000020102",
+      "byte_list": "0901000000020102",
+      "int_list": "0903000000020000000100000002",
+      "long_list": "09040000000200000000000000010000000000000002",
+      "byte_array": "07000000020102",
+      "int_array": "0b000000020000000100000002",
+      "long_array": "0c0000000200000000000000010000000000000002"
+    },
+    {
+      "name": "int list",
+      "input": "0903000000020000000100000102",
+      "byte_list": "0901000000020102",
+      "int_list": "0903000000020000000100000102",
+      "long_list": "09040000000200000000000000010000000000000102",
+      "byte_array": "07000000020102",
+      "int_array": "0b000000020000000100000102",
+      "long_array": "0c0000000200000000000000010000000000000102"
+    },
+    {
+      "name": "empty list",
+      "input": "090000000000",
+      "byte_list": "090000000000",
+      "int_list": "090000000000",
+      "long_list": "090000000000",
+      "byte_array": "0700000000",
+      "int_array": "0b00000000",
+      "long_array": "0c00000000"
+    },
+    {
+      "name": "byte array",
+      "input": "070000000201ff",
+      "byte_list": "09010000000201ff",
+      "int_list": "09030000000200000001ffffffff",
+      "long_list": "0904000000020000000000000001ffffffffffffffff",
+      "byte_array": "070000000201ff",
+      "int_array": "0b0000000200000001ffffffff",
+      "long_array": "0c000000020000000000000001ffffffffffffffff"
+    },
+    {
+      "name": "int array",
+      "input": "0b000000020000000100000102",
+      "byte_list": "0901000000020102",
+      "int_list": "0903000000020000000100000102",
+      "long_list": "09040000000200000000000000010000000000000102",
+      "byte_array": "07000000020102",
+      "int_array": "0b000000020000000100000102",
+      "long_array": "0c0000000200000000000000010000000000000102"
+    },
+    {
+      "name": "long array",
+      "input": "0c000000010000000100000002",
+      "byte_list": "09010000000102",
+      "int_list": "09030000000100000002",
+      "long_list": "0904000000010000000100000002",
+      "byte_array": "070000000102",
+      "int_array": "0b0000000100000002",
+      "long_array": "0c000000010000000100000002"
+    },
+    {
+      "name": "empty byte array",
+      "input": "0700000000",
+      "byte_list": "090000000000",
+      "int_list": "090000000000",
+      "long_list": "090000000000",
+      "byte_array": "0700000000",
+      "int_array": "0b00000000",
+      "long_array": "0c00000000"
+    },
+    {
+      "name": "byte and int",
+      "input": "090a0000000201000001000300000000000200",
+      "byte_list": "0901000000020102",
+      "int_list": "0903000000020000000100000002",
+      "long_list": "09040000000200000000000000010000000000000002",
+      "byte_array": "07000000020102",
+      "int_array": "0b000000020000000100000002",
+      "long_array": "0c0000000200000000000000010000000000000002"
+    },
+    {
+      "name": "float list",
+      "input": "090500000001bfc00000",
+      "byte_list": "090100000001ff",
+      "int_list": "090300000001ffffffff",
+      "long_list": "090400000001ffffffffffffffff",
+      "byte_array": "0700000001ff",
+      "int_array": "0b00000001ffffffff",
+      "long_array": "0c00000001ffffffffffffffff"
+    },
+    {
+      "name": "int and string",
+      "input": "090a00000002030000000000010008000000016200",
+      "byte_list": "refused",
+      "int_list": "refused",
+      "long_list": "refused",
+      "byte_array": "refused",
+      "int_array": "refused",
+      "long_array": "refused"
+    },
+    {
+      "name": "string",
+      "input": "08000161",
+      "byte_list": "refused",
+      "int_list": "refused",
+      "long_list": "refused",
+      "byte_array": "refused",
+      "int_array": "refused",
+      "long_array": "refused"
+    },
+    {
+      "name": "int",
+      "input": "0300000001",
+      "byte_list": "refused",
+      "int_list": "refused",
+      "long_list": "refused",
+      "byte_array": "refused",
+      "int_array": "refused",
+      "long_array": "refused"
+    }
+  ],
+  "comparisons": [
+    {
+      "name": "order of keys",
+      "left": "0a0100016101010001620200",
+      "right": "0a0100016202010001610100",
+      "equal": true,
+      "left_matches_right": true
+    },
+    {
+      "name": "order of elements",
+      "left": "0903000000020000000100000002",
+      "right": "0903000000020000000200000001",
+      "equal": false,
+      "left_matches_right": true
+    },
+    {
+      "name": "kind of a number",
+      "left": "0101",
+      "right": "0300000001",
+      "equal": false,
+      "left_matches_right": false
+    },
+    {
+      "name": "array and list",
+      "left": "0b0000000100000001",
+      "right": "09030000000100000001",
+      "equal": false,
+      "left_matches_right": false
+    },
+    {
+      "name": "kind of an array",
+      "left": "0700000000",
+      "right": "0b00000000",
+      "equal": false,
+      "left_matches_right": false
+    },
+    {
+      "name": "empty lists of two kinds",
+      "left": "090300000000",
+      "right": "090800000000",
+      "equal": true,
+      "left_matches_right": true
+    },
+    {
+      "name": "wrappers and plain ints",
+      "left": "090a000000010300000000000100",
+      "right": "09030000000100000001",
+      "equal": true,
+      "left_matches_right": true
+    },
+    {
+      "name": "two nan floats",
+      "left": "057fc00000",
+      "right": "057fc00001",
+      "equal": true,
+      "left_matches_right": true
+    },
+    {
+      "name": "two nan doubles",
+      "left": "067ff8000000000000",
+      "right": "06fff8000000000001",
+      "equal": true,
+      "left_matches_right": true
+    },
+    {
+      "name": "two zeros",
+      "left": "0500000000",
+      "right": "0580000000",
+      "equal": true,
+      "left_matches_right": true
+    },
+    {
+      "name": "more keys on the right",
+      "left": "0a010001610100",
+      "right": "0a0100016101010001620200",
+      "equal": false,
+      "left_matches_right": false
+    },
+    {
+      "name": "repeated element of the pattern",
+      "left": "0901000000020101",
+      "right": "0901000000020102",
+      "equal": false,
+      "left_matches_right": false
+    },
+    {
+      "name": "shorter list on the right",
+      "left": "0901000000020101",
+      "right": "09010000000101",
+      "equal": false,
+      "left_matches_right": true
+    },
+    {
+      "name": "empty list on the left",
+      "left": "090000000000",
+      "right": "09010000000101",
+      "equal": false,
+      "left_matches_right": false
+    },
+    {
+      "name": "more keys on the left",
+      "left": "0a0100016101010001620200",
+      "right": "0a010001610100",
+      "equal": false,
+      "left_matches_right": true
+    },
+    {
+      "name": "longer list on the right",
+      "left": "09010000000101",
+      "right": "0901000000020101",
+      "equal": false,
+      "left_matches_right": false
+    },
+    {
+      "name": "empty list on the right",
+      "left": "09010000000101",
+      "right": "090000000000",
+      "equal": false,
+      "left_matches_right": false
+    }
+  ],
+  "removals": [
+    {
+      "name": "name",
+      "path": "a",
+      "tag": "{a:1,b:2}",
+      "removed": 1,
+      "after": "{b:2}"
+    },
+    {
+      "name": "absent name",
+      "path": "c",
+      "tag": "{a:1,b:2}",
+      "removed": 0,
+      "after": "{a:1,b:2}"
+    },
+    {
+      "name": "name of a non-compound",
+      "path": "a.b",
+      "tag": "{a:1}",
+      "removed": 0,
+      "after": "{a:1}"
+    },
+    {
+      "name": "name in name",
+      "path": "a.b",
+      "tag": "{a:{b:1}}",
+      "removed": 1,
+      "after": "{a:{}}"
+    },
+    {
+      "name": "name with a pattern that matches",
+      "path": "a{b:1}",
+      "tag": "{a:{b:1,c:2}}",
+      "removed": 1,
+      "after": "{}"
+    },
+    {
+      "name": "name with a pattern that does not match",
+      "path": "a{b:2}",
+      "tag": "{a:{b:1}}",
+      "removed": 0,
+      "after": "{a:{b:1}}"
+    },
+    {
+      "name": "root pattern",
+      "path": "{a:1}",
+      "tag": "{a:1}",
+      "removed": 0,
+      "after": "{a:1}"
+    },
+    {
+      "name": "name after a root pattern",
+      "path": "{a:1}.a",
+      "tag": "{a:1,b:2}",
+      "removed": 1,
+      "after": "{b:2}"
+    },
+    {
+      "name": "name after a root pattern that does not match",
+      "path": "{a:2}.a",
+      "tag": "{a:1,b:2}",
+      "removed": 0,
+      "after": "{a:1,b:2}"
+    },
+    {
+      "name": "all of a list",
+      "path": "a[]",
+      "tag": "{a:[1,2,3]}",
+      "removed": 3,
+      "after": "{a:[]}"
+    },
+    {
+      "name": "all of an array",
+      "path": "a[]",
+      "tag": "{a:[I;1,2,3]}",
+      "removed": 3,
+      "after": "{a:[I;]}"
+    },
+    {
+      "name": "all of an empty list",
+      "path": "a[]",
+      "tag": "{a:[]}",
+      "removed": 0,
+      "after": "{a:[]}"
+    },
+    {
+      "name": "index of a list",
+      "path": "a[1]",
+      "tag": "{a:[1,2,3]}",
+      "removed": 1,
+      "after": "{a:[1,3]}"
+    },
+    {
+      "name": "negative index of a list",
+      "path": "a[-1]",
+      "tag": "{a:[1,2,3]}",
+      "removed": 1,
+      "after": "{a:[1,2]}"
+    },
+    {
+      "name": "index out of range",
+      "path": "a[3]",
+      "tag": "{a:[1,2,3]}",
+      "removed": 0,
+      "after": "{a:[1,2,3]}"
+    },
+    {
+      "name": "negative index out of range",
+      "path": "a[-4]",
+      "tag": "{a:[1,2,3]}",
+      "removed": 0,
+      "after": "{a:[1,2,3]}"
+    },
+    {
+      "name": "last element",
+      "path": "a[0]",
+      "tag": "{a:[1]}",
+      "removed": 1,
+      "after": "{a:[]}"
+    },
+    {
+      "name": "index of a byte array",
+      "path": "a[0]",
+      "tag": "{a:[B;1b,2b]}",
+      "removed": 1,
+      "after": "{a:[B;2B]}"
+    },
+    {
+      "name": "index of an int array",
+      "path": "a[1]",
+      "tag": "{a:[I;1,2]}",
+      "removed": 1,
+      "after": "{a:[I;1]}"
+    },
+    {
+      "name": "negative index of a long array",
+      "path": "a[-1]",
+      "tag": "{a:[L;1L,2L]}",
+      "removed": 1,
+      "after": "{a:[L;1L]}"
+    },
+    {
+      "name": "element pattern",
+      "path": "a[{b:1}]",
+      "tag": "{a:[{b:1},{b:2},{b:1,c:3},4]}",
+      "removed": 2,
+      "after": "{a:[{b:2},4]}"
+    },
+    {
+      "name": "element pattern on an array",
+      "path": "a[{b:1}]",
+      "tag": "{a:[I;1]}",
+      "removed": 0,
+      "after": "{a:[I;1]}"
+    },
+    {
+      "name": "empty element pattern",
+      "path": "a[{}]",
+      "tag": "{a:[{b:1},4]}",
+      "removed": 1,
+      "after": "{a:[4]}"
+    },
+    {
+      "name": "name in each element",
+      "path": "a[].b",
+      "tag": "{a:[{b:1},{b:2},{c:3}]}",
+      "removed": 2,
+      "after": "{a:[{},{},{c:3}]}"
+    },
+    {
+      "name": "index in each element",
+      "path": "a[][0]",
+      "tag": "{a:[[1,2],[3],[]]}",
+      "removed": 2,
+      "after": "{a:[[2],[],[]]}"
+    },
+    {
+      "name": "no node",
+      "path": "",
+      "tag": "{a:1}",
+      "removed": "error",
+      "after": "{a:1}"
+    },
+    {
+      "name": "no node on a non-compound",
+      "path": "",
+      "tag": "1",
+      "removed": "error",
+      "after": "1"
+    },
+    {
+      "name": "middle node that selects nothing",
+      "path": "a[].b.c",
+      "tag": "{a:[{b:1},{d:{c:1}}]}",
+      "removed": 0,
+      "after": "{a:[{b:1},{d:{c:1}}]}"
+    },
+    {
+      "name": "path with two selected containers of one key",
+      "path": "a[].b",
+      "tag": "{a:[{b:1},{b:1}]}",
+      "removed": 2,
+      "after": "{a:[{},{}]}"
+    },
+    {
+      "name": "name after an array element",
+      "path": "a[0].b",
+      "tag": "{a:[I;1]}",
+      "removed": 0,
+      "after": "{a:[I;1]}"
+    }
+  ],
+  "sets": [
+    {
+      "name": "no node",
+      "path": "",
+      "tag": "{a:1}",
+      "value": "2",
+      "set": "error",
+      "after": "{a:1}"
+    },
+    {
+      "name": "no node and a compound value",
+      "path": "",
+      "tag": "{a:1}",
+      "value": "{b:2}",
+      "set": "error",
+      "after": "{a:1}"
+    },
+    {
+      "name": "name",
+      "path": "a",
+      "tag": "{a:1}",
+      "value": "2",
+      "set": 1,
+      "after": "{a:2}"
+    },
+    {
+      "name": "index in an absent list",
+      "path": "a[0]",
+      "tag": "{}",
+      "value": "1",
+      "set": 0,
+      "after": "{a:[]}"
+    },
+    {
+      "name": "last node that writes nothing",
+      "path": "a[5]",
+      "tag": "{a:[1]}",
+      "value": "2",
+      "set": 0,
+      "after": "{a:[1]}"
+    },
+    {
+      "name": "middle node with no tag",
+      "path": "a[0].b",
+      "tag": "{}",
+      "value": "1",
+      "set": "error",
+      "after": "{a:[]}"
+    }
+  ],
+  "long_strings": [
+    {
+      "name": "65535 bytes",
+      "text": "a",
+      "repeat": 65535,
+      "network": 65543,
+      "file": 65545
+    },
+    {
+      "name": "65536 bytes",
+      "text": "a",
+      "repeat": 65536,
+      "network": "refused",
+      "file": 10
+    },
+    {
+      "name": "65535 bytes of three byte units",
+      "text": "ア",
+      "repeat": 21845,
+      "network": 65543,
+      "file": 65545
+    },
+    {
+      "name": "65538 bytes of three byte units",
+      "text": "ア",
+      "repeat": 21846,
+      "network": "refused",
+      "file": 10
+    }
+  ],
+  "wire_strings": [
+    {
+      "name": "ascii",
+      "input": "026869",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "00680069"
+    },
+    {
+      "name": "raw nul",
+      "input": "0100",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "0000"
+    },
+    {
+      "name": "two byte nul",
+      "input": "02c080",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "fffdfffd"
+    },
+    {
+      "name": "four byte sequence",
+      "input": "04f09f9880",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "d83dde00"
+    },
+    {
+      "name": "surrogate pair of three bytes each",
+      "input": "06eda0bdedb880",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "fffdfffd"
+    },
+    {
+      "name": "lone surrogate",
+      "input": "03eda080",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "fffd"
+    },
+    {
+      "name": "byte ff",
+      "input": "01ff",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "fffd"
+    },
+    {
+      "name": "truncated sequence",
+      "input": "0361e282",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "0061fffd"
+    },
+    {
+      "name": "bad second byte",
+      "input": "02c341",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "fffd0041"
+    },
+    {
+      "name": "overlong two byte form",
+      "input": "02c1a1",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "fffdfffd"
+    },
+    {
+      "name": "continuation first",
+      "input": "0180",
+      "max": 16,
+      "result": "accepted",
+      "units_read": "fffd"
+    },
+    {
+      "name": "byte count above three times the limit",
+      "input": "0461616161",
+      "max": 1,
+      "result": "refused"
+    },
+    {
+      "name": "too many code units",
+      "input": "026161",
+      "max": 1,
+      "result": "refused"
+    },
+    {
+      "name": "four byte sequence and one code unit",
+      "input": "04f09f9880",
+      "max": 1,
+      "result": "refused"
+    },
+    {
+      "name": "negative byte count",
+      "input": "ffffffff0f",
+      "max": 16,
+      "result": "refused"
+    },
+    {
+      "name": "byte count beyond the input",
+      "input": "0561",
+      "max": 16,
+      "result": "refused"
+    }
+  ],
+  "wire_string_writes": [
+    {
+      "name": "lone high surrogate",
+      "units": "d800",
+      "written": "013f"
+    },
+    {
+      "name": "lone low surrogate",
+      "units": "dc00",
+      "written": "013f"
+    },
+    {
+      "name": "surrogate pair",
+      "units": "d83dde00",
+      "written": "04f09f9880"
+    },
+    {
+      "name": "nul",
+      "units": "0000",
+      "written": "0100"
+    }
+  ],
+  "var_ints": [
+    {
+      "name": "minus one",
+      "input": "ffffffff0f",
+      "value": -1,
+      "result": "accepted",
+      "value": -1,
+      "rest": 0
+    },
+    {
+      "name": "excess bit 4 of the fifth byte",
+      "input": "ffffffff1f",
+      "value": -1,
+      "result": "accepted",
+      "value": -1,
+      "rest": 0
+    },
+    {
+      "name": "all excess bits",
+      "input": "ffffffff7f",
+      "value": -1,
+      "result": "accepted",
+      "value": -1,
+      "rest": 0
+    },
+    {
+      "name": "zero with an excess bit",
+      "input": "8080808010",
+      "value": 0,
+      "result": "accepted",
+      "value": 0,
+      "rest": 0
+    },
+    {
+      "name": "continuation on the fifth byte",
+      "input": "ffffffff8f00",
+      "result": "refused"
+    },
+    {
+      "name": "one in two bytes",
+      "input": "8100",
+      "value": 1,
+      "result": "accepted",
+      "value": 1,
+      "rest": 0
+    },
+    {
+      "name": "zero in five bytes",
+      "input": "8080808000",
+      "value": 0,
+      "result": "accepted",
+      "value": 0,
+      "rest": 0
+    },
+    {
+      "name": "truncated",
+      "input": "80",
+      "result": "refused"
+    }
+  ],
+  "var_longs": [
+    {
+      "name": "minus one",
+      "input": "ffffffffffffffffff01",
+      "value": -1,
+      "result": "accepted",
+      "value": -1,
+      "rest": 0
+    },
+    {
+      "name": "excess bit 1 of the tenth byte",
+      "input": "ffffffffffffffffff03",
+      "value": -1,
+      "result": "accepted",
+      "value": -1,
+      "rest": 0
+    },
+    {
+      "name": "all excess bits",
+      "input": "ffffffffffffffffff7f",
+      "value": -1,
+      "result": "accepted",
+      "value": -1,
+      "rest": 0
+    },
+    {
+      "name": "zero with an excess bit",
+      "input": "80808080808080808002",
+      "value": 0,
+      "result": "accepted",
+      "value": 0,
+      "rest": 0
+    },
+    {
+      "name": "continuation on the tenth byte",
+      "input": "ffffffffffffffffff8100",
+      "result": "refused"
+    },
+    {
+      "name": "one in two bytes",
+      "input": "8100",
+      "value": 1,
+      "result": "accepted",
+      "value": 1,
+      "rest": 0
+    },
+    {
+      "name": "truncated",
+      "input": "80",
+      "result": "refused"
+    }
+  ]
+}

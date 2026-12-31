@@ -650,25 +650,16 @@ tags:
 | boolean | Byte, `0b` or `1b` |
 | int | Int |
 | map | Compound |
-| list | List (TXT-NBT-002) |
+| list | List (NBT-LIST-004 of `nbt.md`) |
 | `uuid` | Int Array with 4 elements |
 | number argument | the tag of its number kind |
 | `payload` | the tag that the text holds |
 
-**TXT-NBT-002** (`source_suggested_black_box_confirmed`, wire). An NBT List tag holds elements of
-one tag kind. A list of the saved form can hold elements of different kinds, for example a string
-and a map in `extra`. The writer then writes a list of Compound tags:
-
-- An element that is a Compound tag stays as it is, unless it is a wrapper.
-- Each other element becomes a wrapper: a Compound tag with one entry, whose name is the empty
-  string and whose value is the element.
-
-A wrapper is a Compound tag with exactly one entry whose name is the empty string. A reader of a
-list of Compound tags replaces each wrapper with its value. When each element of a list has the
-same tag kind, the writer writes the elements without a wrapper. For example, `extra` of
+**TXT-NBT-002** (`source_suggested_black_box_confirmed`, wire). A list of the saved form can hold
+elements of different kinds, for example a string and a map in `extra`. NBT-LIST-004 and NBT-LIST-005
+of `nbt.md` state the bytes of such a list and its wrappers. For example, `extra` of
 `{text:"a",extra:["b",{text:"c",color:"blue"}]}` has the bytes
 `0a 00000002 | 08 0000 0001 62 00 | 08 0005 636f6c6f72 0004 626c7565 08 0004 74657874 0001 63 00`.
-This rule is a rule of NBT. It is here because no other document states it yet.
 
 **TXT-NBT-003** (`source_suggested_black_box_confirmed`, wire). The wire form of a text is one
 network NBT of its canonical form. The plain text `plain` is `08 0005 706c61696e`. The empty text
@@ -690,14 +681,15 @@ these limits:
 | depth of the NBT | 512 levels |
 | size of the NBT | a quota of 2097152 bytes |
 
-A tag past a limit is a decode error. The exact measure of the size is not specified. The same
-limits apply to a text in each packet that does not state a different quota. A document for a
-packet states the quota of that packet. The depth of a text counts each list and each compound.
-Thus a chain of children uses 2 levels for each child.
+A tag past a limit is a decode error. The size is the charge of STK-SHP-076 (`item-stack.md`). It is
+not the number of bytes. A writer gives an error for a text past a limit (NBT-DEP-002 and
+NBT-LIM-001 of `nbt.md`). The same limits apply to a text in each packet that does not state a
+different quota. A document for a packet states the quota of that packet. The depth of a text counts
+each list and each compound (NBT-DEP-001). Thus a chain of children uses 2 levels for each child.
 
 **TXT-NBT-006** (`source_suggested`, wire). The text sets no limit on the length of a string. NBT
-does: a String tag holds at most 65535 bytes of its encoded form. A writer gives an error for a
-longer string. JSON has no such limit.
+does: NBT-STR-005 and NBT-STR-006 of `nbt.md` limit a String tag to 65535 bytes, and a writer gives
+an error for a longer string. JSON has no such limit.
 
 **TXT-NBT-007** (`source_suggested`, semantic). A saved form that is not a valid text is a decode
 error in the wire form. The reader gives no text. A text that has no saved form is an error of
@@ -1373,7 +1365,6 @@ For the owner:
 
 - **Q3**: TXT-CNT-011. Which document owns the profile of a player, with its keys `name`, `id` and
   `properties` and its skin fields?
-- **Q5**: TXT-NBT-002. The wrapper rule is a rule of NBT. Does it move to a document for NBT?
 - **Q6**: TXT-EQ-005. The item hover keeps the components of a `show_item` hover as
   NBT below the item crate. Equality of two such hovers then compares NBT, not components. The
   owner decides if this difference from TXT-EQ-004 is acceptable below the item crate.
@@ -1387,7 +1378,6 @@ For the owner:
 
 Not decided by an experiment yet:
 
-- **U1**: TXT-NBT-005. The exact measure of the NBT quota.
 - **U2**: TXT-SAV-005. The result of a `type` key that is not a string.
 - **U3**: TXT-SAV-009, TXT-SAV-010. The result of a NaN, of an infinity and of a fraction smaller
   than 1 in a boolean field and in an int field.

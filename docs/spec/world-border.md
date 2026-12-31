@@ -24,12 +24,8 @@ is in `dimension-change.md`.
 
 ### 0.2 Wire types
 
-VarInt has the form of `login.md`, section 0.2. Double has the form of `commands-packet.md`,
-section 0.2. This type is also used:
-
-| Type | Form |
-|------|------|
-| VarLong | a Long in the variable-length form of VarInt, with at most 10 bytes |
+VarInt and VarLong have the form of `compression.md`, section 0.1. Double has the form of
+`commands-packet.md`, section 0.2.
 
 ### 0.3 Provenance and confidence
 
