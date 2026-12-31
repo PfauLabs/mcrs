@@ -5,7 +5,6 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_wire::ErrorKind;
 
 use crate::WireError;
 use crate::var_int::read_var_int;
@@ -171,12 +170,5 @@ impl Eq for WireFrame {}
 impl Hash for WireFrame {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.bytes().hash(state);
-    }
-}
-
-pub(crate) fn codec_error(error: WireError) -> mcrs_minecraft_wire::Error {
-    match error {
-        WireError::UnexpectedEnd => ErrorKind::UnexpectedEnd.into(),
-        other => mcrs_minecraft_wire::Error::other(other),
     }
 }

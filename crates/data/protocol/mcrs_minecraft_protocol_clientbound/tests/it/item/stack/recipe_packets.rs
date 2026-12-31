@@ -7,7 +7,7 @@ use mcrs_minecraft_item::{ItemValue, Text};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRecipeBookAdd, ClientboundRecipeBookRemove, ClientboundRecipeBookSettings,
     ClientboundUpdateRecipes,
@@ -359,10 +359,13 @@ fn ingredient_rejects_what_vanilla_refuses_to_construct() {
     let air_id = Item::Air.id().number() as u8;
     let empty_stonecutter = [1, SlotDisplayType::Empty as u8];
     let error = SelectableRecipe::<Wire>::decode(&mut &empty_stonecutter[..]).unwrap_err();
-    assert_eq!(error.kind().to_string(), "Ingredients can't be empty");
+    assert_eq!(error.kind, ErrorKind::Invalid("Ingredients can't be empty"));
     let air_stonecutter = [3, air_id, 1, SlotDisplayType::Empty as u8];
     let error = SelectableRecipe::<Wire>::decode(&mut &air_stonecutter[..]).unwrap_err();
-    assert_eq!(error.kind().to_string(), "Ingredient can't contain air");
+    assert_eq!(
+        error.kind,
+        ErrorKind::Invalid("Ingredient can't contain air")
+    );
     let error = Ingredient::<Resolved>(IdSet::List(Box::new([])))
         .validate()
         .unwrap_err();
@@ -389,9 +392,9 @@ fn nested_displays_stop_at_the_depth_bound_instead_of_overflowing() {
         SlotDisplayType::WithAnyPotion
     );
     let error = SlotDisplay::<Wire>::decode(&mut &wrapped(MAX_NESTING)[..]).unwrap_err();
-    assert_eq!(error.to_string(), "value nested deeper than 64 levels");
+    assert_eq!(error.kind, ErrorKind::TooDeep { max: MAX_NESTING });
     let error = SlotDisplay::<Wire>::decode(&mut &wrapped(10_000)[..]).unwrap_err();
-    assert_eq!(error.to_string(), "value nested deeper than 64 levels");
+    assert_eq!(error.kind, ErrorKind::TooDeep { max: MAX_NESTING });
     let error = SlotDisplay::<Wire>::decode(&mut &wrapped(MAX_NESTING - 1)[..]);
     assert!(error.is_ok(), "the bound is reset after a failed decode");
 }
@@ -401,7 +404,7 @@ fn every_branch_of_a_display_has_its_own_depth() {
     let decode = |wire: &[u8]| {
         SlotDisplay::<Wire>::decode(&mut &wire[..])
             .map(|_| ())
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.kind)
     };
     let chain = |levels: u32, leaf: SlotDisplayType| {
         let mut wire = [SlotDisplayType::WithAnyPotion as u8].repeat(levels as usize);
@@ -415,16 +418,13 @@ fn every_branch_of_a_display_has_its_own_depth() {
     };
     let deepest = chain(MAX_NESTING - 2, SlotDisplayType::Empty);
     let too_deep = chain(MAX_NESTING - 1, SlotDisplayType::Empty);
-    let refused = Err("value nested deeper than 64 levels".to_owned());
+    let refused = Err(ErrorKind::TooDeep { max: MAX_NESTING });
     let cases = [
         (composite(&[deepest.clone(), deepest.clone()]), Ok(())),
-        (
-            composite(&[deepest.clone(), too_deep.clone()]),
-            refused.clone(),
-        ),
+        (composite(&[deepest.clone(), too_deep.clone()]), refused),
         (
             composite(&[composite(std::slice::from_ref(&deepest))]),
-            refused.clone(),
+            refused,
         ),
         (
             [vec![SlotDisplayType::Dyed as u8], deepest.clone(), deepest].concat(),

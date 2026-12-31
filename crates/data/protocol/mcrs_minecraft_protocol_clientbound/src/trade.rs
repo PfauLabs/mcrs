@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::WireItemCost;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol::wire::ensure;
+use mcrs_minecraft_protocol::Error;
 
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use mcrs_minecraft_wire::Sink;
@@ -37,7 +37,9 @@ fn costs_an_item(cost: &WireItemCost) -> bool {
 
 impl Encode for MerchantOffer {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        ensure!(sells_a_stack(&self.result), "Empty ItemStack not allowed");
+        if !sells_a_stack(&self.result) {
+            return Err(Error::invalid("Empty ItemStack not allowed"));
+        }
         self.cost_a.encode(out)?;
         self.result.encode(out)?;
         self.cost_b.encode(out)?;
@@ -54,14 +56,17 @@ impl Encode for MerchantOffer {
 impl Decode<'_> for MerchantOffer {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let cost_a = WireItemCost::decode(r)?;
-        ensure!(costs_an_item(&cost_a), "An item cost of air is not allowed");
+        if !costs_an_item(&cost_a) {
+            return Err(Error::invalid("An item cost of air is not allowed"));
+        }
         let result = WireStack::decode(r)?;
-        ensure!(sells_a_stack(&result), "Empty ItemStack not allowed");
+        if !sells_a_stack(&result) {
+            return Err(Error::invalid("Empty ItemStack not allowed"));
+        }
         let cost_b: Option<WireItemCost> = Option::decode(r)?;
-        ensure!(
-            cost_b.as_ref().is_none_or(costs_an_item),
-            "An item cost of air is not allowed"
-        );
+        if !cost_b.as_ref().is_none_or(costs_an_item) {
+            return Err(Error::invalid("An item cost of air is not allowed"));
+        }
         let out_of_stock = bool::decode(r)?;
         let uses = i32::decode(r)?;
         let max_uses = i32::decode(r)?;

@@ -131,7 +131,7 @@ impl Click {
 impl mcrs_minecraft_wire::Encode for Click {
     fn encode(&self, out: &mut impl mcrs_minecraft_wire::Sink) -> mcrs_minecraft_wire::Result<()> {
         i16::try_from(self.clicked)
-            .map_err(mcrs_minecraft_wire::Error::other)?
+            .map_err(mcrs_minecraft_wire::Error::from)?
             .encode(out)?;
         self.button.encode(out)?;
         self.kind.encode(out)

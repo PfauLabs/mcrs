@@ -389,7 +389,7 @@ impl<I: TextSerde> Encode for Text<I> {
 impl<I: TextSerde> Decode<'_> for Text<I> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let value = DataValue::from(NbtTag::decode(r)?);
-        Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::other)
+        Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::from)
     }
 }
 #[derive(Clone, PartialEq, Debug, Serialize)]

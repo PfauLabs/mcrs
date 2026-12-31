@@ -848,7 +848,7 @@ impl<'t> WireCheck<'t> {
         let start = *input;
         mcrs_minecraft_nbt::split_wire_below(input, level)
             .map(drop)
-            .map_err(|error| match error.kind() {
+            .map_err(|error| match error.kind {
                 ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
                 _ if mcrs_minecraft_nbt::split_wire(&mut &start[..]).is_ok() => ShapeError::TooDeep,
                 _ => self.bad(),

@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Context, Encode, Result, VarInt};
+use crate::{Encode, Result, VarInt};
 use mcrs_minecraft_wire::Sink;
 
 pub trait Packet: std::fmt::Debug {
@@ -16,9 +16,7 @@ pub trait Packet: std::fmt::Debug {
     where
         Self: Encode,
     {
-        VarInt(Self::ID)
-            .encode(out)
-            .context("failed to encode packet ID")?;
+        VarInt(Self::ID).encode(out)?;
 
         self.encode(out)
     }

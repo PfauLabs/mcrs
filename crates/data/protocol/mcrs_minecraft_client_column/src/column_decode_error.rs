@@ -1,11 +1,12 @@
 use std::fmt;
 
 use mcrs_minecraft_protocol::Error;
+use mcrs_minecraft_protocol_clientbound::chunk::SectionsError;
 
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ColumnDecodeError {
-    Sections(Error),
+    Sections(SectionsError),
     Light(Error),
     UnknownBiome(u8),
 }
@@ -13,9 +14,8 @@ pub enum ColumnDecodeError {
 impl fmt::Display for ColumnDecodeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ColumnDecodeError::Sections(error) | ColumnDecodeError::Light(error) => {
-                write!(f, "{error}")
-            }
+            ColumnDecodeError::Sections(error) => write!(f, "{error}"),
+            ColumnDecodeError::Light(error) => write!(f, "{error}"),
             ColumnDecodeError::UnknownBiome(number) => {
                 write!(f, "biome {number} is not one the session registries hold")
             }

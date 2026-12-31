@@ -1,6 +1,6 @@
 use std::ops::{Deref, DerefMut};
 
-use crate::{Context, Decode, Encode, ErrorKind, Result, Sink};
+use crate::{Decode, Encode, ErrorKind, Result, Sink};
 
 const fn group_count(value: u64) -> usize {
     ((u64::BITS + 6 - (value | 1).leading_zeros()) / 7) as usize
@@ -180,7 +180,11 @@ pub fn encode_registry_id(id: u16, out: &mut impl Sink) -> Result<()> {
 #[inline]
 pub fn decode_registry_id(input: &mut &[u8]) -> Result<u16> {
     let VarInt(raw) = VarInt::decode(input)?;
-    u16::try_from(raw)
-        .ok()
-        .with_context(|| format!("registry id {raw} is outside 0..=65535"))
+    u16::try_from(raw).ok().ok_or_else(|| {
+        ErrorKind::OutOfRange {
+            what: "registry id",
+            value: raw,
+        }
+        .into()
+    })
 }

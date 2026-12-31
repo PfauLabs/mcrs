@@ -1,5 +1,4 @@
-use crate::error::Site;
-use crate::{ErrorKind, Result, Sink};
+use crate::{ErrorKind, Result, Sink, Site};
 
 pub trait Encode {
     fn encode(&self, out: &mut impl Sink) -> Result<()>;
@@ -32,7 +31,7 @@ pub fn decode_whole<'a, T: Decode<'a>>(body: &'a [u8]) -> Result<T> {
 
 #[inline]
 pub fn read<'a, T: Decode<'a>>(input: &mut &'a [u8], site: &'static Site) -> Result<T> {
-    T::decode(input).map_err(|error| site.mark(error))
+    T::decode(input).map_err(|error| error.at(site))
 }
 
 #[inline]
@@ -41,5 +40,5 @@ pub fn write<T: Encode + ?Sized>(
     out: &mut impl Sink,
     site: &'static Site,
 ) -> Result<()> {
-    value.encode(out).map_err(|error| site.mark(error))
+    value.encode(out).map_err(|error| error.at(site))
 }

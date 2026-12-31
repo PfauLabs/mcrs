@@ -13,7 +13,6 @@ use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
-use mcrs_minecraft_wire::Decode;
 use serde::Deserialize;
 
 use crate::common::stack;
@@ -21,8 +20,8 @@ use crate::common::var_int;
 use mcrs_minecraft_fixtures::unhex;
 
 use super::stack::{
-    STONE, assert_container_of_refused, frame_error, hash, hex, read_all, read_wire_with_length,
-    saved, stone_with, wire, wire_with_length, with_one_component, with_wire_bytes,
+    STONE, assert_container_of_refused, hash, hex, read_all, read_wire_with_length, saved,
+    stone_with, wire, wire_with_length, with_one_component, with_wire_bytes,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -319,9 +318,7 @@ fn refuse_deep_stacks() {
         let (bare, prefixed) = chain.wire();
         let from_bare = read_all(&bare, read_wire);
         let from_prefixed = read_all(&prefixed, read_wire_with_length);
-        let from_frame = WireStack::decode(&mut bare.as_slice())
-            .map(drop)
-            .map_err(|error| frame_error(&error));
+        let from_frame = WireStack::scan(&mut bare.as_slice()).map(drop);
         let from_saved =
             (readers == Readers::All).then(|| read_saved(&chain.saved(), &IndexedNames));
         let from_json = (readers == Readers::All).then(|| read_json(&chain.json()));

@@ -6,7 +6,7 @@ use mcrs_minecraft_nbt::rest_after;
 
 pub fn encode_wire<T: serde::Serialize>(value: &T, out: &mut impl Sink) -> Result<()> {
     let mut bytes = Vec::new();
-    crate::encode_wire_bytes(value, &mut bytes).map_err(Error::other)?;
+    crate::encode_wire_bytes(value, &mut bytes)?;
     out.put(&bytes);
     Ok(())
 }

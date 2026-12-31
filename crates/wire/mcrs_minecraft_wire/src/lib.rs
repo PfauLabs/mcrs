@@ -13,8 +13,7 @@ extern crate self as mcrs_minecraft_wire;
 #[doc(hidden)]
 pub mod __private {
     pub use crate::codec::{read, write};
-    pub use crate::error::Site;
-    pub use crate::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
+    pub use crate::{Decode, Encode, ErrorKind, Result, Sink, Site, VarInt};
     #[cfg(feature = "resource")]
     pub use mcrs_minecraft_resource_id::{Resolve, ResolveError};
 }
@@ -40,7 +39,7 @@ mod vector;
 
 pub use bounded::{Bounded, DecodeWithin, EncodeWithin};
 pub use codec::{Decode, Encode, decode_whole};
-pub use error::{Context, Error, ErrorKind, Result};
+pub use error::{Error, ErrorKind, Result, Site};
 #[cfg(feature = "resource")]
 pub use from_wire::{BlockStates, FromWire, WireNames};
 pub use input::{MAX_NESTING, decode_count, encode_count};

@@ -1498,7 +1498,7 @@ impl<'t> ValueSplit<'t> {
     }
 
     pub fn split_nbt<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
-        mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
+        mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind {
             ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
             _ => self.bad(),
         })

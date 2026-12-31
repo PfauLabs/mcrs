@@ -163,7 +163,37 @@ impl From<ContainerError> for mcrs_minecraft_wire::Error {
         match error {
             ContainerError::Truncated => ErrorKind::UnexpectedEnd.into(),
             ContainerError::VarInt => ErrorKind::VarIntTooLong.into(),
-            other => Self::invalid(other.to_string()),
+            ContainerError::NegativePaletteLength(len) => ErrorKind::NegativeLength(len).into(),
+            ContainerError::PaletteWidth { .. } => {
+                Self::invalid("a palette is wider than the bits of its entries")
+            }
+            ContainerError::RegistryId(value) => ErrorKind::OutOfRange {
+                what: "registry id",
+                value,
+            }
+            .into(),
+            ContainerError::Value(id) => ErrorKind::OutOfRange {
+                what: "container value",
+                value: i32::from(id),
+            }
+            .into(),
+            ContainerError::Width(_) => Self::invalid("a container cannot be packed at its width"),
+            ContainerError::PaletteIndex { index, .. } => ErrorKind::OutOfRange {
+                what: "palette index",
+                value: i32::from(index),
+            }
+            .into(),
+            ContainerError::DataLength(_) => {
+                Self::invalid("the packed longs do not fit the container")
+            }
+            ContainerError::CellCount { .. } => {
+                Self::invalid("the cell count does not fit the container")
+            }
+            ContainerError::MappedWidth { id, .. } => ErrorKind::OutOfRange {
+                what: "mapped id",
+                value: i32::from(id),
+            }
+            .into(),
         }
     }
 }
@@ -599,7 +629,7 @@ fn direct_width(bits: u32) -> Result<Bits, ContainerError> {
 fn read_var_int(input: &mut &[u8]) -> Result<i32, ContainerError> {
     VarInt::decode(input)
         .map(|VarInt(value)| value)
-        .map_err(|error| match error.kind() {
+        .map_err(|error| match error.kind {
             ErrorKind::UnexpectedEnd => ContainerError::Truncated,
             _ => ContainerError::VarInt,
         })

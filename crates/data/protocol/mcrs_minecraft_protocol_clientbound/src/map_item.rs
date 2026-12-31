@@ -42,6 +42,16 @@ pub enum MapRegionError {
     PixelCount { expected: usize, actual: usize },
 }
 
+impl From<MapRegionError> for Error {
+    fn from(error: MapRegionError) -> Self {
+        Self::invalid(match error {
+            MapRegionError::Empty => "a map region has no pixels",
+            MapRegionError::OutsideMap => "a map region leaves the map",
+            MapRegionError::PixelCount { .. } => "a map region has a wrong pixel count",
+        })
+    }
+}
+
 impl<'a> MapRegion<'a> {
     pub fn new(
         area: MapArea,
@@ -92,7 +102,7 @@ impl<'a> MapRegion<'a> {
             return Ok(None);
         }
         let pixels = sent.get(..area.pixel_count()).unwrap_or(sent);
-        Self::new(area, pixels).map(Some).map_err(Error::other)
+        Self::new(area, pixels).map(Some).map_err(Error::from)
     }
 }
 

@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::common::{
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{
     BodyError, Bounded, Encode, EncodedBody, ErrorKind, Packet, PacketError, RawBytes, VarInt,
-    WritePacket,
+    WritePacket, wire::encode_count,
 };
 use mcrs_minecraft_protocol_clientbound::chat::FilterMask;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -166,13 +166,8 @@ impl Texts<'_> {
                 list.id.encode(&mut *first).map_err(named)?;
                 list.start.encode(&mut *first).map_err(named)?;
                 list.length.encode(&mut *first).map_err(named)?;
-                VarInt(
-                    i32::try_from(list.suggestions.len())
-                        .map_err(mcrs_minecraft_protocol::Error::other)
-                        .map_err(named)?,
-                )
-                .encode(&mut *first)
-                .map_err(named)?;
+                encode_count(list.suggestions.len(), i32::MAX as usize, &mut *first)
+                    .map_err(named)?;
                 for entry in &list.suggestions {
                     let tooltip = entry.tooltip.as_ref().and_then(|tooltip| {
                         write_text(tooltip, names, second)

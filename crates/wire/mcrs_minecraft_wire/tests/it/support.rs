@@ -17,14 +17,14 @@ pub enum Kind {
 pub type Outcome<T> = std::result::Result<T, Kind>;
 
 fn kind_of(error: &Error) -> Kind {
-    match error.kind() {
+    match error.kind {
         ErrorKind::UnexpectedEnd => Kind::UnexpectedEnd,
-        &ErrorKind::TrailingBytes(left) => Kind::TrailingBytes(left),
+        ErrorKind::TrailingBytes(left) => Kind::TrailingBytes(left),
         ErrorKind::VarIntTooLong => Kind::VarIntTooLong,
-        &ErrorKind::NegativeLength(len) => Kind::NegativeLength(len),
-        &ErrorKind::TooLong { len, max } => Kind::TooLong { len, max },
-        ErrorKind::InvalidUtf8(_) => Kind::InvalidUtf8,
-        &ErrorKind::UnknownTag { ty, tag } => Kind::UnknownTag { ty, tag },
+        ErrorKind::NegativeLength(len) => Kind::NegativeLength(len),
+        ErrorKind::TooLong { len, max } => Kind::TooLong { len, max },
+        ErrorKind::InvalidUtf8 => Kind::InvalidUtf8,
+        ErrorKind::UnknownTag { ty, tag } => Kind::UnknownTag { ty, tag },
         _ => Kind::Other,
     }
 }

@@ -200,10 +200,11 @@ impl mcrs_minecraft_protocol::Decode<'_> for PositionPath {
             0 => Ok(Self::Linear(mcrs_minecraft_protocol::Decode::decode(r)?)),
             1 => {
                 let steps: Vec<PositionStep> = mcrs_minecraft_protocol::Decode::decode(r)?;
-                mcrs_minecraft_protocol::wire::ensure!(
-                    !steps.is_empty(),
-                    "a stepped PositionPath has no step and so no end position"
-                );
+                if steps.is_empty() {
+                    return Err(mcrs_minecraft_protocol::Error::invalid(
+                        "a stepped PositionPath has no step and so no end position",
+                    ));
+                }
                 Ok(Self::Stepped {
                     steps,
                     start_immediately: bool::decode(r)?,
@@ -388,10 +389,9 @@ impl VecDelta {
         }
         let start_immediately = bool::decode(r)?;
         let step_count = step_count as usize;
-        mcrs_minecraft_protocol::wire::ensure!(
-            step_count <= r.len() / Self::MIN_ENCODED_STEP_LEN,
-            "VecDelta with {step_count} steps exceeds the remaining input"
-        );
+        if step_count > r.len() / Self::MIN_ENCODED_STEP_LEN {
+            return Err(mcrs_minecraft_protocol::ErrorKind::UnexpectedEnd.into());
+        }
         let mut steps = Vec::with_capacity(step_count);
         for _ in 0..step_count {
             steps.push(DeltaStep::decode(r)?);
@@ -671,10 +671,11 @@ pub struct ClientboundSetEquipment {
 
 impl mcrs_minecraft_protocol::Encode for ClientboundSetEquipment {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        mcrs_minecraft_protocol::wire::ensure!(
-            !self.slots.is_empty(),
-            "SetEquipment with no slots"
-        );
+        if self.slots.is_empty() {
+            return Err(mcrs_minecraft_protocol::Error::invalid(
+                "SetEquipment with no slots",
+            ));
+        }
         self.entity_id.encode(out)?;
         let last = self.slots.len() - 1;
         for (i, (slot, stack)) in self.slots.iter().enumerate() {
@@ -694,10 +695,12 @@ impl mcrs_minecraft_protocol::Decode<'_> for ClientboundSetEquipment {
             let byte = u8::decode(r)?;
             slots.push((
                 EquipmentSlot::from_id(byte & 0x7F).ok_or_else(|| {
-                    mcrs_minecraft_protocol::Error::invalid(format!(
-                        "invalid equipment slot {}",
-                        byte & 0x7F
-                    ))
+                    mcrs_minecraft_protocol::Error::from(
+                        mcrs_minecraft_protocol::ErrorKind::OutOfRange {
+                            what: "equipment slot",
+                            value: i32::from(byte & 0x7F),
+                        },
+                    )
                 })?,
                 WireStack::decode(r)?,
             ));

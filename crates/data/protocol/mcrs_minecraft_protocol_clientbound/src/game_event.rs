@@ -82,9 +82,9 @@ impl<'a> Decode<'a> for GameEventKind {
                     2 => GameMode::Adventure,
                     3 => GameMode::Spectator,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                            "invalid GameMode value: {param}"
-                        )));
+                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                            "invalid GameMode value",
+                        ));
                     }
                 };
                 Ok(GameEventKind::ChangeGameMode(mode))
@@ -94,9 +94,9 @@ impl<'a> Decode<'a> for GameEventKind {
                     0 => EnterCredits::SeenBefore,
                     1 => EnterCredits::FirstTime,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                            "invalid EnterCredits value: {param}"
-                        )));
+                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                            "invalid EnterCredits value",
+                        ));
                     }
                 };
                 Ok(GameEventKind::WinGame(credits))
@@ -109,9 +109,9 @@ impl<'a> Decode<'a> for GameEventKind {
                     103 => DemoMessage::InventoryControl,
                     104 => DemoMessage::ScreenshotControl,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                            "invalid DemoMessage value: {param}"
-                        )));
+                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                            "invalid DemoMessage value",
+                        ));
                     }
                 };
                 Ok(GameEventKind::DemoEvent(message))
@@ -124,9 +124,11 @@ impl<'a> Decode<'a> for GameEventKind {
             11 => Ok(GameEventKind::ImmediateRespawn(param != 0.0)),
             12 => Ok(GameEventKind::LimitedCrafting(param != 0.0)),
             13 => Ok(GameEventKind::LevelChunksLoadStart),
-            _ => Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                "invalid GameEventKind id: {event_id}"
-            ))),
+            _ => Err(mcrs_minecraft_protocol::ErrorKind::UnknownTag {
+                ty: "GameEventKind",
+                tag: i32::from(event_id),
+            }
+            .into()),
         }
     }
 }

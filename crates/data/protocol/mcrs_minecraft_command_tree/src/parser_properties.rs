@@ -3,7 +3,7 @@ use crate::number_range::NumberRange;
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::RawText;
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -63,7 +63,10 @@ pub(crate) fn decode_properties<'a>(id: VarInt, r: &mut &'a [u8]) -> Result<Pars
     let key = usize::try_from(id.0)
         .ok()
         .and_then(|index| parser::ENTRIES.get(index))
-        .ok_or_else(|| Error::invalid(format!("parser id {} is not in the registry", id.0)))?;
+        .ok_or(ErrorKind::UnknownTag {
+            ty: "command_argument_type",
+            tag: id.0,
+        })?;
     let form = ArgumentForm::of_key(key);
     let is = |entry| *key == entry;
     let properties = if is(parser::FLOAT) {

@@ -1,4 +1,4 @@
-use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, ensure};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink};
 use std::borrow::Cow;
 use std::vec::Vec;
 
@@ -39,7 +39,9 @@ impl Encode for TeamAction<'_> {
                 members.encode(out)
             }
             Self::Unknown(id) => {
-                ensure!(!(0..=4).contains(id), "team action {id} is a known action");
+                if (0..=4).contains(id) {
+                    return Err(Error::invalid("an unknown team action has a known id"));
+                }
                 id.encode(out)
             }
         }

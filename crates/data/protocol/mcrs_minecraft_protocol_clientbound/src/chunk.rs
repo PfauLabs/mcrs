@@ -7,9 +7,8 @@ use mcrs_minecraft_chunk::{
 };
 use mcrs_minecraft_nbt::END_ID;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol::wire::{Context, bail, ensure};
 use mcrs_minecraft_protocol::{
-    Decode as DecodeTrait, Encode as EncodeTrait, Result, VarInt, VarLong,
+    Decode as DecodeTrait, Encode as EncodeTrait, Error, ErrorKind, Result, VarInt, VarLong,
 };
 use mcrs_minecraft_wire::Sink;
 use mcrs_minecraft_wire::{Decode, Encode};
@@ -92,12 +91,15 @@ impl EncodeTrait for LightChunk {
 impl<'a> DecodeTrait<'a> for LightChunk {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         let len = VarInt::decode(r)?.0;
-        ensure!(len == 2048, "expected light section length 2048, got {len}");
+        if len != 2048 {
+            return Err(ErrorKind::OutOfRange {
+                what: "light section length",
+                value: len,
+            }
+            .into());
+        }
         let Some((bytes, rest)) = r.split_first_chunk::<2048>() else {
-            bail!(
-                "not enough data to decode light section (need 2048, have {})",
-                r.len()
-            );
+            return Err(ErrorKind::UnexpectedEnd.into());
         };
         *r = rest;
         Ok(LightChunk(*bytes))
@@ -343,6 +345,16 @@ impl ChunkSection {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, thiserror::Error)]
+pub enum SectionsError {
+    #[error("chunk section {index}: {error}")]
+    Blocks { index: usize, error: Error },
+    #[error("biomes of chunk section {index}: {error}")]
+    Biomes { index: usize, error: Error },
+    #[error("{0} bytes follow the chunk sections")]
+    TrailingBytes(usize),
+}
+
 #[derive(Clone, Copy, PartialEq, Debug, Encode, Decode)]
 pub struct ColumnBiomesData<'a> {
     pub z: i32,
@@ -355,21 +367,20 @@ impl ColumnBiomesData<'_> {
         &self,
         section_count: usize,
         biome_registry_len: usize,
-    ) -> Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>> {
+    ) -> std::result::Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>, SectionsError> {
         let direct_bits = direct_bits(biome_registry_len);
         let mut r = self.data;
         let sections = (0..section_count)
             .map(|index| {
-                decode_container(&mut r, direct_bits)
-                    .map_err(mcrs_minecraft_protocol::Error::from)
-                    .with_context(|| format!("biomes of chunk section {index}"))
+                decode_container(&mut r, direct_bits).map_err(|error| SectionsError::Biomes {
+                    index,
+                    error: error.into(),
+                })
             })
-            .collect::<Result<Vec<_>>>()?;
-        ensure!(
-            r.is_empty(),
-            "{} bytes left over after the biomes of {section_count} chunk sections",
-            r.len()
-        );
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if !r.is_empty() {
+            return Err(SectionsError::TrailingBytes(r.len()));
+        }
         Ok(sections)
     }
 }
@@ -380,21 +391,19 @@ impl ChunkData<'_> {
         section_count: usize,
         block_state_count: usize,
         biome_registry_len: usize,
-    ) -> Result<Vec<ChunkSection>> {
+    ) -> std::result::Result<Vec<ChunkSection>, SectionsError> {
         let direct_bits =
             SectionDirectBits::of_block_states_and_biomes(block_state_count, biome_registry_len);
         let mut r = self.data;
         let sections = (0..section_count)
             .map(|index| {
                 ChunkSection::read(&mut r, direct_bits)
-                    .with_context(|| format!("chunk section {index}"))
+                    .map_err(|error| SectionsError::Blocks { index, error })
             })
-            .collect::<Result<Vec<_>>>()?;
-        ensure!(
-            r.is_empty(),
-            "{} bytes left over after {section_count} chunk sections",
-            r.len()
-        );
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if !r.is_empty() {
+            return Err(SectionsError::TrailingBytes(r.len()));
+        }
         Ok(sections)
     }
 }

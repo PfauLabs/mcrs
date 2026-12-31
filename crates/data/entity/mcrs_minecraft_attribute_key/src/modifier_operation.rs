@@ -77,12 +77,16 @@ impl mcrs_minecraft_wire::Encode for ModifierOperation {
 #[cfg(feature = "wire")]
 impl mcrs_minecraft_wire::Decode<'_> for ModifierOperation {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        use mcrs_minecraft_wire::Context;
         use mcrs_minecraft_wire::ErrorKind;
         use mcrs_minecraft_wire::VarInt;
 
         let tag = VarInt::decode(r)
-            .context("failed to decode enum discriminant in `ModifierOperation`")?
+            .map_err(|error| {
+                error.at(&mcrs_minecraft_wire::Site {
+                    owner: "ModifierOperation",
+                    field: "tag",
+                })
+            })?
             .0;
         u8::try_from(tag)
             .ok()

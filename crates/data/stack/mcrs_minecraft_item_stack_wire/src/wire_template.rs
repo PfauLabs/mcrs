@@ -17,7 +17,6 @@ use crate::var_int::read_var_int;
 use crate::wire;
 use crate::wire::Entries;
 use crate::wire::STACK_LEVEL;
-use crate::wire_frame::codec_error;
 use crate::wire_scan;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -87,7 +86,7 @@ impl WireTemplate {
         &self.bytes
     }
 
-    fn scan(input: &mut &[u8]) -> Result<Self, WireError> {
+    pub fn scan(input: &mut &[u8]) -> Result<Self, WireError> {
         let start = *input;
         let (kind, count) =
             mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || scan_template(input))
@@ -124,6 +123,6 @@ impl Encode for WireTemplate {
 
 impl Decode<'_> for WireTemplate {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        Self::scan(r).map_err(codec_error)
+        Self::scan(r).map_err(mcrs_minecraft_wire::Error::from)
     }
 }

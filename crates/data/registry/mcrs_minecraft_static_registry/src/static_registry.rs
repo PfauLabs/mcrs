@@ -33,10 +33,13 @@ macro_rules! static_registry {
             fn decode(r: &mut &[u8]) -> $crate::__wire::Result<Self> {
                 let id = $crate::__wire::decode_registry_id(r)?;
                 Self::from_protocol_id(id).ok_or_else(|| {
-                    $crate::__wire::Error::invalid($crate::unknown_id(
-                        <Self as ::mcrs_minecraft_resource::Registered>::REGISTRY.location(),
-                        id,
-                    ))
+                    $crate::__wire::ErrorKind::UnknownTag {
+                        ty: <Self as ::mcrs_minecraft_resource::Registered>::REGISTRY
+                            .location()
+                            .path(),
+                        tag: i32::from(id),
+                    }
+                    .into()
                 })
             }
         }

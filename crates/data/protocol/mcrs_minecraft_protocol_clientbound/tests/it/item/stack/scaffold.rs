@@ -6,7 +6,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_item_stack_wire::HashedStack;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_minecraft_registries::{IdSet, Resolved};
 use mcrs_minecraft_resource_id::Id;
 
@@ -133,8 +133,11 @@ fn a_kind_is_a_var_int_on_the_wire() {
     VarInt(123).encode(&mut unknown).unwrap();
     let error = DataComponentType::decode(&mut &unknown[..]).unwrap_err();
     assert_eq!(
-        error.kind().to_string(),
-        "registry minecraft:data_component_type has no id 123"
+        error.kind,
+        ErrorKind::UnknownTag {
+            ty: "data_component_type",
+            tag: 123,
+        }
     );
 }
 
@@ -144,7 +147,15 @@ fn a_holder_id_below_zero_is_an_error_not_a_panic() {
     let lookup = lookup();
     let min_var_int = [0x80, 0x80, 0x80, 0x80, 0x08];
     let error = Sound::decode_checked(&lookup, &mut &min_var_int[..]).unwrap_err();
-    assert!(error.to_string().contains("is outside"), "{error}");
+    assert_eq!(
+        error
+            .downcast_ref::<mcrs_minecraft_protocol::Error>()
+            .map(|error| error.kind),
+        Some(ErrorKind::OutOfRange {
+            what: "holder id",
+            value: i32::MIN,
+        })
+    );
     let too_big = [0xFF, 0xFF, 0xFF, 0xFF, 0x07];
     assert!(Sound::decode_checked(&lookup, &mut &too_big[..]).is_err());
 }

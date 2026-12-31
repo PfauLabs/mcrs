@@ -73,7 +73,7 @@ pub(crate) fn from_stream<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failur
 
 pub(crate) fn from_slice<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
     read_wire(&mut bytes, |d| {
-        T::deserialize(d).map_err(mcrs_minecraft_wire::Error::other)
+        T::deserialize(d).map_err(mcrs_minecraft_wire::Error::from)
     })
     .map_err(|error| Failure {
         fault: Fault::Rejected,

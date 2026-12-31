@@ -331,7 +331,7 @@ mod tests {
     impl Encode for Failing {
         fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
             out.put(&[1, 2, 3]);
-            crate::wire::bail!("refused after writing")
+            Err(crate::Error::invalid("refused after writing"))
         }
     }
 

@@ -1130,9 +1130,9 @@ impl Encode for NbtCompound {
         let mut writer = WriteAdaptor::new(SinkWriter(out));
         writer
             .write_u8(crate::COMPOUND_ID)
-            .map_err(mcrs_minecraft_wire::Error::other)?;
+            .map_err(mcrs_minecraft_wire::Error::from)?;
         self.serialize_content(&mut writer)
-            .map_err(mcrs_minecraft_wire::Error::other)
+            .map_err(mcrs_minecraft_wire::Error::from)
     }
 }
 
@@ -1140,7 +1140,7 @@ impl Decode<'_> for NbtCompound {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         let mut cursor = Cursor::new(*r);
         let compound = NbtCompound::deserialize_root(&mut NbtReadHelper::new(&mut cursor))
-            .map_err(mcrs_minecraft_wire::Error::other)?;
+            .map_err(mcrs_minecraft_wire::Error::from)?;
         *r = rest_after(r, cursor.position())?;
         Ok(compound)
     }
@@ -1149,7 +1149,7 @@ impl Decode<'_> for NbtCompound {
 impl Encode for NbtTag {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         self.serialize(&mut WriteAdaptor::new(SinkWriter(out)))
-            .map_err(mcrs_minecraft_wire::Error::other)
+            .map_err(mcrs_minecraft_wire::Error::from)
     }
 }
 
@@ -1157,7 +1157,7 @@ impl Decode<'_> for NbtTag {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         let mut cursor = Cursor::new(*r);
         let tag = NbtTag::deserialize(&mut NbtReadHelper::new(&mut cursor))
-            .map_err(mcrs_minecraft_wire::Error::other)?;
+            .map_err(mcrs_minecraft_wire::Error::from)?;
         *r = rest_after(r, cursor.position())?;
         Ok(tag)
     }

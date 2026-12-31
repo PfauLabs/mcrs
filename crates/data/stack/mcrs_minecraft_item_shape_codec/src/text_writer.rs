@@ -34,7 +34,7 @@ pub fn write_text<'s, I: TextSerde, L: NameIds + IdNames>(
     scratch: &'s mut Vec<u8>,
 ) -> Result<RawText<'s>> {
     scratch.clear();
-    encode_wire_bytes(text, scratch).map_err(Error::other)?;
+    encode_wire_bytes(text, scratch).map_err(Error::from)?;
     if let Some(listed) = listed_nbt(scratch, names) {
         scratch.clear();
         listed.encode(&mut *scratch)?;

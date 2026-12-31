@@ -1,6 +1,6 @@
 use crate::parser_properties::{ParserProperties, decode_properties};
 use crate::suggestion_type::SuggestionType;
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -98,7 +98,13 @@ impl<'a> Decode<'a> for CommandNode<'a> {
                     suggestions,
                 }
             }
-            other => return Err(Error::invalid(format!("node kind {other} does not exist"))),
+            other => {
+                return Err(ErrorKind::UnknownTag {
+                    ty: "CommandNode",
+                    tag: i32::from(other),
+                }
+                .into());
+            }
         };
         Ok(Self {
             kind,

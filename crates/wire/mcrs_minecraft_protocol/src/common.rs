@@ -44,11 +44,9 @@ impl Encode for ClientboundPayload<'_> {
                 brand.encode(out)
             }
             ClientboundPayload::Raw(raw) => {
-                crate::wire::ensure!(
-                    raw.channel != BRAND_CHANNEL,
-                    "the channel {} is a typed payload",
-                    raw.channel
-                );
+                if raw.channel == BRAND_CHANNEL {
+                    return Err(crate::Error::invalid("the channel is a typed payload"));
+                }
                 raw.encode(out)
             }
         }
@@ -160,11 +158,9 @@ impl Encode for ServerboundPayload<'_> {
                 mods.encode(out)
             }
             ServerboundPayload::Raw(raw) => {
-                crate::wire::ensure!(
-                    raw.channel != BRAND_CHANNEL && raw.channel != MOD_LIST_CHANNEL,
-                    "the channel {} is a typed payload",
-                    raw.channel
-                );
+                if raw.channel == BRAND_CHANNEL || raw.channel == MOD_LIST_CHANNEL {
+                    return Err(crate::Error::invalid("the channel is a typed payload"));
+                }
                 raw.encode(out)
             }
         }
@@ -225,15 +221,19 @@ impl Encode for CustomClickAction<'_> {
         match &self.payload {
             None => body.push(NbtTag::End.get_type_id()),
             Some(NbtTag::End) => {
-                crate::wire::bail!("a click action payload cannot be an end tag")
+                return Err(crate::Error::invalid(
+                    "a click action payload cannot be an end tag",
+                ));
             }
             Some(tag) => tag.encode(&mut body)?,
         }
-        crate::wire::ensure!(
-            body.len() <= MAX_CLICK_PAYLOAD,
-            "a click action payload of {} bytes exceeds {MAX_CLICK_PAYLOAD}",
-            body.len()
-        );
+        if body.len() > MAX_CLICK_PAYLOAD {
+            return Err(crate::ErrorKind::TooLong {
+                len: body.len(),
+                max: MAX_CLICK_PAYLOAD,
+            }
+            .into());
+        }
         body.as_slice().encode(out)
     }
 }
@@ -246,11 +246,9 @@ impl<'a> Decode<'a> for CustomClickAction<'a> {
             NbtTag::End => None,
             tag => Some(tag),
         };
-        crate::wire::ensure!(
-            body.is_empty(),
-            "{} bytes follow a click action payload",
-            body.len()
-        );
+        if !body.is_empty() {
+            return Err(crate::ErrorKind::TrailingBytes(body.len()).into());
+        }
         Ok(Self { id, payload })
     }
 }

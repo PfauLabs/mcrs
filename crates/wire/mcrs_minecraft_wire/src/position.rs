@@ -1,6 +1,6 @@
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
-use crate::{Decode, Encode, Error, Result, Sink, decode_registry_id, encode_registry_id};
+use crate::{Decode, Encode, ErrorKind, Result, Sink, decode_registry_id, encode_registry_id};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Debug)]
 pub struct BlockStateNumber(pub u16);
@@ -38,10 +38,11 @@ impl Part {
     fn pack(self, value: i32) -> Result<u64> {
         let half = 1_i32 << (self.bits - 1);
         if !(-half..half).contains(&value) {
-            return Err(Error::invalid(format!(
-                "{} coordinate {value} does not fit in {} bits",
-                self.axis, self.bits
-            )));
+            return Err(ErrorKind::OutOfRange {
+                what: self.axis,
+                value,
+            }
+            .into());
         }
         let mask = (1_u64 << self.bits) - 1;
         Ok((i64::from(value).cast_unsigned() & mask) << self.shift)

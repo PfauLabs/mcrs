@@ -2,7 +2,7 @@ use core::fmt;
 use core::str::FromStr;
 
 use derive_more::{From, Into};
-use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt, bail};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 
 #[derive(
     Copy, Clone, PartialEq, Eq, Debug, Default, Encode, Decode, serde::Serialize, serde::Deserialize,
@@ -121,7 +121,11 @@ impl Decode<'_> for OptGameMode {
             .and_then(|index| GameMode::ALL.get(index));
         match mode {
             Some(&mode) => Ok(Self(Some(mode))),
-            None => bail!("invalid optional game mode of {id}"),
+            None => Err(ErrorKind::OutOfRange {
+                what: "optional game mode",
+                value: id,
+            }
+            .into()),
         }
     }
 }

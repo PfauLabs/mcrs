@@ -97,9 +97,9 @@ where
     let input = *r;
     let mut reader = NbtReadHelper::new(Cursor::new(input)).below_level(level);
     if root == Root::Tag {
-        reader.read_root_kind().map_err(Error::other)?;
+        reader.read_root_kind()?;
     }
-    NbtTag::walk_data(&mut reader, tag_id, step).map_err(Error::other)?;
+    NbtTag::walk_data(&mut reader, tag_id, step)?;
     let end = usize::try_from(reader.reader.position())
         .map_err(|_| Error::from(ErrorKind::UnexpectedEnd))?;
     let (tag, rest) = input
@@ -118,7 +118,7 @@ pub fn positive_zero_in_place(tag: &mut [u8]) -> Result<()> {
         reader.read_root_kind()?;
         NbtTag::walk_data(&mut reader, tag_id, &mut positive_zero_run)
     })
-    .map_err(Error::other)
+    .map_err(Error::from)
 }
 
 fn lend<'a>(

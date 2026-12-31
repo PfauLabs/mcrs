@@ -221,6 +221,12 @@ impl<M: Refs> RecipeDisplay<M> {
 
 impl<M: Refs> Validate for RecipeDisplay<M> {
     fn validate(&self) -> Result<(), String> {
+        self.check().map_err(String::from)
+    }
+}
+
+impl<M: Refs> RecipeDisplay<M> {
+    fn check(&self) -> std::result::Result<(), &'static str> {
         if let Self::CraftingShaped {
             width,
             height,
@@ -229,7 +235,7 @@ impl<M: Refs> Validate for RecipeDisplay<M> {
         } = self
             && ingredients.len() as i64 != i64::from(*width) * i64::from(*height)
         {
-            return Err("Invalid shaped recipe display contents".into());
+            return Err("Invalid shaped recipe display contents");
         }
         Ok(())
     }
@@ -237,7 +243,7 @@ impl<M: Refs> Validate for RecipeDisplay<M> {
 
 impl mcrs_minecraft_protocol::Encode for RecipeDisplay<Wire> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        self.validate()
+        self.check()
             .map_err(mcrs_minecraft_protocol::Error::invalid)?;
         self.kind().encode(out)?;
         match self {
@@ -342,7 +348,7 @@ impl mcrs_minecraft_protocol::Decode<'_> for RecipeDisplay<Wire> {
             },
         };
         display
-            .validate()
+            .check()
             .map_err(mcrs_minecraft_protocol::Error::invalid)?;
         Ok(display)
     }

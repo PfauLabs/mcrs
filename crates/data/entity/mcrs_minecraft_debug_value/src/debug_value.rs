@@ -1,7 +1,6 @@
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Result;
-use mcrs_minecraft_wire::bail;
-use mcrs_minecraft_wire::{Encode, Sink};
+use mcrs_minecraft_wire::{Encode, Error, Sink};
 
 use crate::DebugGoals;
 use crate::DebugPath;
@@ -82,7 +81,7 @@ impl Decode<'_> for DebugUpdate {
         Ok(Self::Set(match kind {
             DebugType::EntityPaths => DebugValue::Path(DebugPath::decode(r)?),
             DebugType::GoalSelectors => DebugValue::Goals(DebugGoals::decode(r)?),
-            _ => bail!("the debug type {kind:?} has no typed value"),
+            _ => return Err(Error::invalid("the debug type has no typed value")),
         }))
     }
 }

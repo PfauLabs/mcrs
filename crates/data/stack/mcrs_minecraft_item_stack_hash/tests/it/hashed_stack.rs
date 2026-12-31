@@ -21,7 +21,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
-use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
@@ -484,8 +483,8 @@ fn the_reader_refuses_what_the_wire_form_does_not_allow() {
         ),
     ];
     for (name, bytes, expected) in cases {
-        let read = Option::<HashedStack>::decode(&mut bytes.as_slice()).map_err(wire_error);
-        assert_eq!(read, Err(Some(expected)), "{name}");
+        let read = Option::<HashedStack>::decode(&mut bytes.as_slice());
+        assert_eq!(read, Err(expected.into()), "{name}");
     }
 
     let accepted: [(&str, Vec<u8>, HashedStack); 2] = [
@@ -516,7 +515,7 @@ fn the_reader_refuses_what_the_wire_form_does_not_allow() {
         ),
     ];
     for (name, bytes, expected) in accepted {
-        let read = Option::<HashedStack>::decode(&mut bytes.as_slice()).map_err(wire_error);
+        let read = Option::<HashedStack>::decode(&mut bytes.as_slice());
         assert_eq!(read, Ok(Some(expected)), "{name}");
     }
 
@@ -527,10 +526,9 @@ fn the_reader_refuses_what_the_wire_form_does_not_allow() {
         values: Vec::new(),
         removals: vec![REPAIR_COST_TYPE, REPAIR_COST_TYPE],
     };
-    assert_eq!(
-        repeated.encode(&mut output).map_err(wire_error),
-        Err(Some(WireError::RepeatedComponentType(REPAIR_COST_TYPE)))
-    );
+    let refusal = WireError::RepeatedComponentType(REPAIR_COST_TYPE);
+    assert_eq!(repeated.check(), Err(refusal.clone()));
+    assert_eq!(repeated.encode(&mut output), Err(refusal.into()));
     assert_eq!(output, [0xAA], "a failed write leaves the output as it was");
 }
 
@@ -556,12 +554,4 @@ fn a_match_of_a_name_with_an_entity_hover_allocates_nothing_after_the_warm_up() 
     let allocated = allocations() - before;
 
     assert_eq!((matched, allocated), (Ok(true), 0));
-}
-
-fn wire_error(error: mcrs_minecraft_wire::Error) -> Option<WireError> {
-    match error.kind() {
-        ErrorKind::UnexpectedEnd => Some(WireError::UnexpectedEnd),
-        ErrorKind::Other(error) => error.downcast_ref::<WireError>().cloned(),
-        _ => None,
-    }
 }

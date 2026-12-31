@@ -6,11 +6,14 @@ use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf, ResourceLocation, Res
 use mcrs_minecraft_resource_id::Id;
 
 use crate::input::{MAX_TEXT_UNITS, decode_text, encode_count, encode_text};
-use crate::{Decode, Encode, Error, Result, Sink, decode_registry_id, encode_registry_id};
+use crate::{
+    Decode, Encode, Error, ErrorKind, Result, Sink, decode_registry_id, encode_registry_id,
+};
 
 impl<'a> Decode<'a> for ResourceLocation<'a> {
     fn decode(input: &mut &'a [u8]) -> Result<Self> {
-        ResourceLocation::read(decode_text(input, MAX_TEXT_UNITS)?).map_err(Error::other)
+        ResourceLocation::read(decode_text(input, MAX_TEXT_UNITS)?)
+            .map_err(|_| Error::invalid("not a valid resource location"))
     }
 }
 
@@ -65,8 +68,13 @@ impl<R> Decode<'_> for Id<R> {
     #[inline]
     fn decode(input: &mut &[u8]) -> Result<Self> {
         let number = decode_registry_id(input)?;
-        Id::checked(number, usize::from(u16::MAX) + 1)
-            .ok_or_else(|| Error::invalid("registry id is outside 0..=65535"))
+        Id::checked(number, usize::from(u16::MAX) + 1).ok_or_else(|| {
+            ErrorKind::OutOfRange {
+                what: "registry id",
+                value: i32::from(number),
+            }
+            .into()
+        })
     }
 }
 

@@ -6,7 +6,7 @@ use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::{Id, Namer, Resolve, ResolveError, Resolver, TagId};
 use mcrs_minecraft_wire::{
-    Context, Decode, Encode, ErrorKind, FromWire, Result, Sink, VarInt, WireId, WireNames,
+    Decode, Encode, ErrorKind, FromWire, Result, Sink, VarInt, WireId, WireNames,
 };
 use serde::de::{self, Deserialize, Deserializer, SeqAccess};
 use serde::ser::{Serialize, SerializeSeq, Serializer};
@@ -332,7 +332,13 @@ fn decode_holder_id(r: &mut &[u8]) -> Result<Option<u16>> {
     raw.checked_sub(1)
         .and_then(|id| u16::try_from(id).ok())
         .map(Some)
-        .with_context(|| format!("holder id {raw} is outside 0..=65536"))
+        .ok_or_else(|| {
+            ErrorKind::OutOfRange {
+                what: "holder id",
+                value: raw,
+            }
+            .into()
+        })
 }
 
 impl<R: Registered, V: Encode> Encode for Ref<Wire, R, V> {

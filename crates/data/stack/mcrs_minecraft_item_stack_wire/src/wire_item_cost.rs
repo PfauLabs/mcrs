@@ -20,7 +20,6 @@ use crate::var_int::put_var_int;
 use crate::var_int::read_var_int;
 use crate::wire;
 use crate::wire::STACK_LEVEL;
-use crate::wire_frame::codec_error;
 use crate::wire_scan;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -148,6 +147,6 @@ impl Encode for WireItemCost {
 
 impl Decode<'_> for WireItemCost {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        Self::scan(r).map_err(codec_error)
+        Self::scan(r).map_err(mcrs_minecraft_wire::Error::from)
     }
 }

@@ -11,7 +11,6 @@ use mcrs_minecraft_wire::encode_count;
 
 use crate::WireError;
 use crate::var_int::read_var_int;
-use crate::wire_frame::codec_error;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HashedStack {
@@ -32,7 +31,7 @@ impl HashedStack {
 
 impl Encode for HashedStack {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
-        self.check().map_err(codec_error)?;
+        self.check().map_err(mcrs_minecraft_wire::Error::from)?;
         VarInt(i32::from(self.kind.0)).encode(out)?;
         VarInt(self.count).encode(out)?;
         encode_count(self.values.len(), MAX_HASHED_ENTRIES, out)?;
@@ -50,7 +49,7 @@ impl Encode for HashedStack {
 
 impl Decode<'_> for HashedStack {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        read_hashed(r).map_err(codec_error)
+        read_hashed(r).map_err(mcrs_minecraft_wire::Error::from)
     }
 }
 

@@ -57,7 +57,8 @@ pub fn encode_count(len: usize, max: usize, out: &mut impl Sink) -> Result<()> {
 
 pub(crate) fn decode_text<'a>(input: &mut &'a [u8], max_units: usize) -> Result<&'a str> {
     let len = decode_count(input, max_units.saturating_mul(3))?;
-    let text = str::from_utf8(take(input, len)?)?;
+    let text =
+        str::from_utf8(take(input, len)?).map_err(|_| Error::from(ErrorKind::InvalidUtf8))?;
     check_units(text, max_units)?;
     Ok(text)
 }

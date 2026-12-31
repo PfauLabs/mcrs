@@ -34,10 +34,11 @@ pub struct MetadataEntry<'a> {
 
 impl mcrs_minecraft_protocol::Encode for MetadataEntry<'_> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        mcrs_minecraft_protocol::wire::ensure!(
-            self.index != METADATA_END,
-            "entity data index {METADATA_END} is the end marker"
-        );
+        if self.index == METADATA_END {
+            return Err(mcrs_minecraft_protocol::Error::invalid(
+                "an entity data index is the end marker",
+            ));
+        }
         self.index.encode(out)?;
         self.value.encode(out)
     }

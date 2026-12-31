@@ -1,6 +1,6 @@
 use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_wire::{Bounded, Decode, Encode, ErrorKind, Sink};
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, Sink};
 use uuid::Uuid;
 
 use serde::de::Error as _;
@@ -173,7 +173,9 @@ impl<'de> Deserialize<'de> for Profile {
 
 fn encode_grouped(properties: &[Property], out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
     if !is_grouped_by_name(properties) {
-        return Err(ErrorKind::Invalid("properties are not grouped by name".into()).into());
+        return Err(mcrs_minecraft_wire::Error::invalid(
+            "properties are not grouped by name",
+        ));
     }
     encode_properties(properties, out)
 }

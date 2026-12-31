@@ -34,6 +34,24 @@ pub enum Error {
 
 pub const MAX_DEPTH: u32 = 512;
 
+impl From<Error> for mcrs_minecraft_wire::Error {
+    fn from(error: Error) -> Self {
+        Self::invalid(match error {
+            Error::Incomplete(_) => return mcrs_minecraft_wire::ErrorKind::UnexpectedEnd.into(),
+            Error::NoRootCompound(_) => "the NBT root tag is not a compound",
+            Error::EndRoot => "the NBT root tag is TAG_End",
+            Error::UnknownTagId(_) => "an unknown NBT tag id",
+            Error::Cesu8DecodingError => "an NBT string is not valid modified UTF-8",
+            Error::SerdeError(_) => "the value does not fit its NBT form",
+            Error::UnsupportedType(_) => "NBT has no form for the value",
+            Error::NegativeLength(_) => "an NBT list has a negative length",
+            Error::LargeLength(_) => "an NBT length is too large",
+            Error::TooDeep => "the NBT value is nested too deep",
+            Error::QuotaExceeded => "the network NBT exceeds its budget",
+        })
+    }
+}
+
 impl ser::Error for Error {
     fn custom<T: Display>(msg: T) -> Self {
         Error::SerdeError(msg.to_string())

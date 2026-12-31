@@ -52,7 +52,6 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_wire::Decode;
-use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
@@ -108,25 +107,7 @@ pub(super) fn read_wire_with_length(
     input: &mut &[u8],
     names: &IndexedNames,
 ) -> Result<Option<ItemTemplate>, WireError> {
-    WireStackWithLength::decode(input)
-        .map_err(|error| frame_error(&error))?
-        .read(names)
-}
-
-pub(super) fn frame_error(error: &mcrs_minecraft_wire::Error) -> WireError {
-    match error.kind() {
-        ErrorKind::Other(other) => other
-            .downcast_ref::<WireError>()
-            .expect("the frame gives a wire error")
-            .clone(),
-        kind => {
-            assert!(
-                matches!(kind, ErrorKind::UnexpectedEnd),
-                "the frame gives {kind:?}"
-            );
-            WireError::UnexpectedEnd
-        }
-    }
+    WireStackWithLength::scan(input)?.read(names)
 }
 
 pub(super) fn read_all<T>(
@@ -495,7 +476,7 @@ fn an_item_template_on_the_wire_is_the_item_then_the_count_then_the_patch() {
     let read = |bytes: &str| -> Result<u8, WireError> {
         let bytes = unhex(bytes);
         let mut input = bytes.as_slice();
-        let template = WireTemplate::decode(&mut input).map_err(|error| frame_error(&error))?;
+        let template = WireTemplate::scan(&mut input)?;
         assert!(input.is_empty(), "{} bytes are left", input.len());
         template
             .read(&IndexedNames)
@@ -773,8 +754,7 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
         let bare = [header.clone(), component].concat();
         if !DECODED_PLAIN.contains(&value.kind.as_str()) {
             let names = report_names().expect("the reports load");
-            let read = WireStackWithLength::decode(&mut prefixed.as_slice())
-                .map_err(|error| frame_error(&error))
+            let read = WireStackWithLength::scan(&mut prefixed.as_slice())
                 .and_then(|stack| stack.read(names))
                 .expect("the game wrote it");
             let written = WireStackWithLength::write(read.as_ref(), names)
@@ -1062,7 +1042,7 @@ fn the_frame_ends_each_recorded_stack_where_the_typed_read_ends_it() {
     for golden in golden_cases(GoldenSet::All) {
         let bytes = [with_one_component(golden.kind, &golden.wire), vec![0xff]].concat();
         let mut framed = bytes.as_slice();
-        let frame = WireStack::decode(&mut framed).map_err(|error| frame_error(&error));
+        let frame = WireStack::scan(&mut framed);
         assert!(frame.is_ok(), "{}: {frame:?}", golden.case);
         let mut typed = bytes.as_slice();
         let read = read_wire(&mut typed, &IndexedNames);
@@ -1351,7 +1331,7 @@ fn one_wire_stack_shares_one_nbt_budget_with_the_stacks_inside_it() {
 
 fn decode_with_length(bytes: &[u8]) -> Result<Vec<u8>, WireError> {
     let mut input = bytes;
-    let frame = WireStackWithLength::decode(&mut input).map_err(|error| frame_error(&error))?;
+    let frame = WireStackWithLength::scan(&mut input)?;
     assert!(input.is_empty(), "{} bytes are left", input.len());
     Ok(frame.bytes().to_vec())
 }

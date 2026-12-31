@@ -10,13 +10,16 @@ use crate::wire::Entries;
 use crate::wire::read_frame;
 use crate::wire::write_frame;
 use crate::wire_frame::WireFrame;
-use crate::wire_frame::codec_error;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WireStackWithLength(WireFrame);
 
 impl WireStackWithLength {
+    pub fn scan(input: &mut &[u8]) -> Result<Self, WireError> {
+        WireFrame::scan(input, Entries::LengthPrefixed).map(Self)
+    }
+
     pub const EMPTY: Self = Self(WireFrame::EMPTY);
 
     pub fn write<L: NameIds + IdNames>(
@@ -58,8 +61,6 @@ impl Encode for WireStackWithLength {
 
 impl Decode<'_> for WireStackWithLength {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        WireFrame::scan(r, Entries::LengthPrefixed)
-            .map(Self)
-            .map_err(codec_error)
+        Self::scan(r).map_err(mcrs_minecraft_wire::Error::from)
     }
 }

@@ -1043,7 +1043,7 @@ pub(crate) fn read_var_int(
 ) -> Result<i32, ShapeError> {
     VarInt::decode(input)
         .map(|VarInt(value)| value)
-        .map_err(|error| match error.kind() {
+        .map_err(|error| match error.kind {
             ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
             _ => bad(),
         })
