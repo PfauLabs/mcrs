@@ -53,6 +53,15 @@ pub trait ArrayVisitor<'de>: Sized {
 
     fn visit_array<E: de::Error>(self, kind: ArrayKind, payload: &[u8]) -> Result<Self::Value, E>;
 
+    #[inline(always)]
+    fn visit_borrowed_array<E: de::Error>(
+        self,
+        kind: ArrayKind,
+        payload: &'de [u8],
+    ) -> Result<Self::Value, E> {
+        self.visit_array(kind, payload)
+    }
+
     fn visit_other<D: serde::Deserializer<'de>>(
         self,
         deserializer: D,
@@ -117,5 +126,10 @@ impl<'de, V: ArrayVisitor<'de>> de::Visitor<'de> for Payload<V> {
 
     fn visit_bytes<E: de::Error>(self, payload: &[u8]) -> Result<V::Value, E> {
         self.visitor.visit_array(self.kind, payload)
+    }
+
+    #[inline(always)]
+    fn visit_borrowed_bytes<E: de::Error>(self, payload: &'de [u8]) -> Result<V::Value, E> {
+        self.visitor.visit_borrowed_array(self.kind, payload)
     }
 }

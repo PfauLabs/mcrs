@@ -1,6 +1,13 @@
 #[derive(Clone, Copy, Debug)]
 pub struct BigEndian<'a, const N: usize>(&'a [[u8; N]]);
 
+impl<'a, const N: usize> From<&'a [[u8; N]]> for BigEndian<'a, N> {
+    #[inline]
+    fn from(chunks: &'a [[u8; N]]) -> Self {
+        Self(chunks)
+    }
+}
+
 impl<'a, const N: usize> BigEndian<'a, N> {
     #[inline]
     pub(crate) fn new(bytes: &'a [u8]) -> Self {

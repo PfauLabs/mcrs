@@ -11,6 +11,7 @@ use serde::forward_to_deserialize_any;
 
 use crate::error::Dropped;
 use crate::fast_skip::{self, Left, size};
+use crate::list::NBT_LIST_TAG;
 use crate::walk_reader::{Num, Root, split_number};
 use crate::walk_value::Scalar;
 
@@ -54,6 +55,21 @@ pub(crate) fn read<'de, S: DeserializeSeed<'de>, const C: bool>(
         budget
     };
     Some((value, cur.input, budget))
+}
+
+#[inline(always)]
+pub(crate) fn item<'de, T: Deserialize<'de>>(id: u8, input: &'de [u8]) -> Option<(T, &'de [u8])> {
+    let mut cur = Cur::<false> {
+        input,
+        failed: false,
+        allowance: input.len() as u64,
+        left: Left::of(Budget::unlimited()),
+    };
+    let value = cur.value(id, 0, |value| T::deserialize(value));
+    if cur.failed {
+        return None;
+    }
+    Some((value.ok()?, cur.input))
 }
 
 struct Cur<'de, const C: bool> {
@@ -695,6 +711,15 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
         visitor: V,
     ) -> R<V::Value> {
         let id = self.id;
+        if name == NBT_LIST_TAG {
+            if id != LIST_ID {
+                return self.other();
+            }
+            let before = self.cur.input;
+            self.cur.skip(id, self.level)?;
+            let length = before.len() - self.cur.input.len();
+            return visitor.visit_borrowed_bytes(before.get(..length).ok_or(Dropped)?);
+        }
         if name != NBT_ARRAY_TAG {
             return visitor.visit_newtype_struct(self);
         }

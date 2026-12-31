@@ -8,6 +8,7 @@ use serde::forward_to_deserialize_any;
 use std::marker::PhantomData;
 
 use crate::error::{Error, MISMATCH};
+use crate::list::NBT_LIST_TAG;
 use crate::walk_access::{Entries, Items, Scalars, Variant};
 use crate::walk_reader::{Num, Reader, visit_text, width};
 
@@ -311,6 +312,12 @@ impl<'de> de::Deserializer<'de> for Value<'_, 'de> {
         name: &'static str,
         visitor: V,
     ) -> Result<V::Value, Error> {
+        if name == NBT_LIST_TAG && self.id == LIST_ID {
+            let before = self.reader.input;
+            self.reader.skip_pending()?;
+            let length = before.len() - self.reader.input.len();
+            return visitor.visit_borrowed_bytes(before.get(..length).unwrap_or_default());
+        }
         if name != NBT_ARRAY_TAG {
             return visitor.visit_newtype_struct(self);
         }

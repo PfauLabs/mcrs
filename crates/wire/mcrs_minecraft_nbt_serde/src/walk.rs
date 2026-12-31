@@ -73,9 +73,27 @@ pub fn from_network_in_place<'de, T: Deserialize<'de> + Default>(
     budget: &mut Budget,
     place: &mut T,
 ) -> Result<(), Error> {
-    if fast(Root::Network, InPlace(place), input, budget).is_none() {
+    walk_in_place(Root::Network, input, budget, place)
+}
+
+pub fn from_file_in_place<'de, T: Deserialize<'de> + Default>(
+    mut input: &'de [u8],
+    budget: &mut Budget,
+    place: &mut T,
+) -> Result<(), Error> {
+    walk_in_place(Root::File, &mut input, budget, place)
+}
+
+#[inline]
+fn walk_in_place<'de, T: Deserialize<'de> + Default>(
+    root: Root,
+    input: &mut &'de [u8],
+    budget: &mut Budget,
+    place: &mut T,
+) -> Result<(), Error> {
+    if fast(root, InPlace(place), input, budget).is_none() {
         *place = T::default();
-        *place = exact(Root::Network, PhantomData::<T>, input, budget)?;
+        *place = exact(root, PhantomData::<T>, input, budget)?;
     }
     Ok(())
 }
@@ -139,6 +157,28 @@ fn exact<'de, S: DeserializeSeed<'de>>(
     Ok(value)
 }
 
+#[inline(always)]
+pub(crate) fn item<'de, T: Deserialize<'de>>(
+    id: u8,
+    input: &'de [u8],
+) -> Result<(T, &'de [u8]), Error> {
+    match fast_reader::item(id, input) {
+        Some(item) => Ok(item),
+        None => exact_item(id, input),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn exact_item<'de, T: Deserialize<'de>>(id: u8, input: &'de [u8]) -> Result<(T, &'de [u8]), Error> {
+    let mut reader = Reader::new(input, Budget::unlimited());
+    let value = read_value(id, PhantomData::<T>, &mut reader)?;
+    match reader.broken() {
+        Some(error) => Err(Error::read(error)),
+        None => Ok((value, reader.input)),
+    }
+}
+
 #[inline]
 fn read<'de, S: DeserializeSeed<'de>>(
     root: Root,
@@ -155,6 +195,15 @@ fn read<'de, S: DeserializeSeed<'de>>(
         }
         reader.string()?;
     }
+    read_value(id, seed, reader)
+}
+
+#[inline]
+fn read_value<'de, S: DeserializeSeed<'de>>(
+    id: u8,
+    seed: S,
+    reader: &mut Reader<'de>,
+) -> Result<S::Value, Error> {
     reader.pending = id;
     let value = seed.deserialize(Value { reader, id })?;
     reader.skip_pending()?;
