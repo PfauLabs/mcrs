@@ -13,18 +13,20 @@ use crate::budget::Budget;
 use crate::check::Index;
 use crate::encoded_tag::EncodedTag;
 use crate::error::{MAX_DEPTH, MalformedString, ReadError, WriteError};
-use crate::kind::{BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, INT_ID, Kind, LONG_ID, STRING_ID};
+use crate::kind::{
+    BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, INT_ID, Kind, LIST_ID, LONG_ID, STRING_ID,
+};
 use crate::number::{
     Number, double_identity, float_identity, positive_zero_f32, positive_zero_f64,
 };
-use crate::payload::{Encoded, Head, RARE, bare, copy_small, put_word, root_kind, table};
+use crate::payload::{Encoded, Head, RARE, bare, copy_small, has_table, put_word, root_kind};
 use crate::string::{
     NO_TEXT, SHORT_TEXT, TagString, Text, TextRef, is_rare, put_string, put_text, set_text,
     short_place,
 };
 use crate::view::{
-    CompoundView, Content, ListView, TagView, block_view, canonical_lists, container, found,
-    is_wrapper, place_at, place_of, unwrapped, view_of, wire_key,
+    Child, CompoundView, Container, Content, Elements, ListView, Members, Place, TagView,
+    canonical_lists, is_wrapper, place_of, unwrapped, view_of, wire_key,
 };
 use crate::wire::{Output, SinkOutput, array, check_length, check_level, count};
 
@@ -36,6 +38,7 @@ pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
 const MOVED: usize = 1 << 16;
 const OPENED: usize = 512;
 const NO_STRING_MOVE: usize = 2048;
+const LARGEST_BLOCK: usize = i32::MAX as usize;
 
 type Node = (TagString, Tag);
 
@@ -70,10 +73,20 @@ struct Stored {
     old: Option<Tag>,
 }
 
+fn tag_at(block: &Encoded, place: Place) -> Option<Tag> {
+    let (payload, slots, levels) = block.parts();
+    let value = view_of(Kind::Compound, payload, slots).at(
+        bare(slots, Kind::Compound),
+        place,
+        Kind::from_id(place.id)?,
+    )?;
+    Some(build(value, lower(levels)))
+}
+
 #[inline]
 fn set(encoded: &mut Encoded, key: &str, value: &Tag) -> Option<Stored> {
     let (payload, slots, _) = encoded.parts();
-    let place = place_of(payload, slots, key.as_bytes());
+    let place = place_of(encoded, key.as_bytes());
     let number = match value {
         Tag::Byte(v) => (*v as u64, 1),
         Tag::Short(v) => (*v as u64, 2),
@@ -87,26 +100,28 @@ fn set(encoded: &mut Encoded, key: &str, value: &Tag) -> Option<Stored> {
         && p.end - p.value == number.1
         && p.slots == 0
     {
-        let start = encoded.head().start as usize;
-        let old_kind = Kind::from_id(*payload.get(p.start)?)?;
+        let start = encoded.head().start as usize + p.start;
+        let value_start = start + p.value - p.start;
+        let old_kind = Kind::from_id(p.id)?;
         let old = build(view_of(old_kind, payload.get(p.value..p.end)?, &[]), 0);
-        *encoded.0.get_mut(start + p.start)? = value.kind().id();
+        *encoded.0.get_mut(start)? = value.kind().id();
         let bytes = number.0.to_be_bytes();
-        copy_small(&mut encoded.0, start + p.value, bytes.get(8 - number.1..)?);
+        copy_small(&mut encoded.0, value_start, bytes.get(8 - number.1..)?);
         return Some(Stored { old: Some(old) });
     }
     if place.is_none()
         && number.1 != 0
         && !is_rare(key.as_bytes())
-        && table(slots).is_none()
+        && !has_table(slots)
         && encoded.append(value.kind(), key.as_bytes(), number)
     {
         return Some(Stored { old: None });
     }
-    let (payload, slots, levels) = encoded.parts();
-    if payload.len() <= OPENED
-        && (payload.len() + slots.len() * 8 + Head::SIZE + 32 > encoded.0.len()
-            || encoded.head().start != 0)
+    let (payload, _, _) = encoded.parts();
+    let h = encoded.head();
+    let end = (h.start + h.length) as usize;
+    if encoded.0.len() > LARGEST_BLOCK
+        || (payload.len() <= OPENED && (end + 32 > encoded.0.len() || h.is_taken()))
     {
         return None;
     }
@@ -143,11 +158,7 @@ fn set(encoded: &mut Encoded, key: &str, value: &Tag) -> Option<Stored> {
     if payload.len() - p.end > MOVED && p.end - p.start != entry.len() {
         return None;
     }
-    let kind = Kind::from_id(*payload.get(p.start)?)?;
-    let old = build(
-        block_view(encoded, Kind::Compound).at(bare(slots), p, kind)?,
-        lower(levels),
-    );
+    let old = tag_at(encoded, p)?;
     encoded.splice(p.start, p.end, p.slot..p.slot + p.slots, entry);
     Some(Stored { old: Some(old) })
 }
@@ -222,7 +233,7 @@ pub struct ListRef<'t>(ListForm<'t>);
 
 #[derive(Clone, Copy)]
 enum ListForm<'t> {
-    Encoded(TagView<'t, 't>),
+    Encoded(Container<'t>),
     Owned(&'t [Tag]),
     Patched(&'t Patched),
 }
@@ -232,32 +243,98 @@ pub struct CompoundRef<'t>(CompoundForm<'t>);
 
 #[derive(Clone, Copy)]
 enum CompoundForm<'t> {
-    Encoded(TagView<'t, 't>),
+    Encoded(Container<'t>),
     Owned(&'t [Node]),
 }
 
 #[inline(always)]
-fn content_ref<'t>(content: Content<'t, 't>) -> TagRef<'t> {
-    match content {
-        Content::Byte(x) => TagRef::Byte(x),
-        Content::Short(x) => TagRef::Short(x),
-        Content::Int(x) => TagRef::Int(x),
-        Content::Long(x) => TagRef::Long(x),
-        Content::Float(x) => TagRef::Float(x),
-        Content::Double(x) => TagRef::Double(x),
-        Content::String(x) => TagRef::String(TextRef::wire(x.as_bytes())),
-        Content::ByteArray(x) => TagRef::ByteArray(x),
-        Content::IntArray(x) => TagRef::IntArray(x),
-        Content::LongArray(x) => TagRef::LongArray(x),
-        Content::List(x) => TagRef::List(ListRef(ListForm::Encoded(x.view()))),
-        Content::Compound(x) => TagRef::Compound(CompoundRef(CompoundForm::Encoded(x.view()))),
+fn decode<'t, const WALK: bool>(container: Container<'t>, child: &mut Child) -> Option<TagRef<'t>> {
+    let inside = container.inside(*child);
+    Some(match Kind::from_id(child.id)? {
+        Kind::Byte => TagRef::Byte(i8::from_be_bytes(container.take(child)?)),
+        Kind::Short => TagRef::Short(i16::from_be_bytes(container.take(child)?)),
+        Kind::Int => TagRef::Int(i32::from_be_bytes(container.take(child)?)),
+        Kind::Long => TagRef::Long(i64::from_be_bytes(container.take(child)?)),
+        Kind::Float => TagRef::Float(positive_zero_f32(f32::from_be_bytes(
+            container.take(child)?,
+        ))),
+        Kind::Double => TagRef::Double(positive_zero_f64(f64::from_be_bytes(
+            container.take(child)?,
+        ))),
+        Kind::String => TagRef::String(TextRef::wire(container.take_text(child)?)),
+        Kind::ByteArray => TagRef::ByteArray(container.take_array(child, 1)?),
+        Kind::IntArray => TagRef::IntArray(BigEndian::new(container.take_array(child, 4)?)),
+        Kind::LongArray => TagRef::LongArray(BigEndian::new(container.take_array(child, 8)?)),
+        Kind::List => {
+            if WALK {
+                *child = container.after_list(*child)?;
+            }
+            TagRef::List(ListRef(ListForm::Encoded(inside)))
+        }
+        Kind::Compound => {
+            if WALK {
+                *child = container.after_container(*child)?;
+            }
+            TagRef::Compound(CompoundRef(CompoundForm::Encoded(inside)))
+        }
+    })
+}
+
+#[inline(never)]
+fn decode_element(container: Container<'_>, index: usize) -> Option<TagRef<'_>> {
+    decode::<false>(container, &mut container.element(index)?)
+}
+
+struct EncodedEntries<'t>(Members<'t>);
+
+impl<'t> Iterator for EncodedEntries<'t> {
+    type Item = (TextRef<'t>, TagRef<'t>);
+
+    #[inline(always)]
+    fn next(&mut self) -> Option<Self::Item> {
+        let (key, mut child) = self.0.head()?;
+        let value = decode::<true>(self.0.container, &mut child)?;
+        self.0.next = child;
+        Some((TextRef::wire(key), value))
+    }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let left = self.0.clone().count();
+        (left, Some(left))
     }
 }
 
-#[inline(always)]
-fn encoded_ref<'t>(v: TagView<'t, 't>) -> TagRef<'t> {
-    content_ref(v.content())
+impl ExactSizeIterator for EncodedEntries<'_> {}
+
+struct EncodedItems<'t>(Elements<'t>);
+
+impl<'t> Iterator for EncodedItems<'t> {
+    type Item = TagRef<'t>;
+
+    #[inline(always)]
+    fn next(&mut self) -> Option<Self::Item> {
+        let Elements {
+            container,
+            left,
+            next,
+        } = &mut self.0;
+        *left = left.checked_sub(1)?;
+        if next.id == COMPOUND_ID {
+            let mut child = container.unwrapped(*next);
+            *next = container.after_container(*next)?;
+            return decode::<false>(*container, &mut child);
+        }
+        decode::<true>(*container, next)
+    }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.0.left, Some(self.0.left))
+    }
 }
+
+impl ExactSizeIterator for EncodedItems<'_> {}
 
 #[inline(always)]
 fn build(v: TagView<'_, '_>, levels: u32) -> Tag {
@@ -347,8 +424,15 @@ impl Tag {
         let (rest, facts) = index.tree_pass(input, kind, budget)?;
         let payload = input.get(..input.len() - rest.len()).unwrap_or_default();
         *input = rest;
-        let v = view_of(kind, payload, index.slots().get(1..).unwrap_or_default());
-        if facts.odd || (facts.wrappers && !canonical_lists(v)) {
+        let slots = index.slots().get(1..).unwrap_or_default();
+        if slots.len() > LARGEST_BLOCK {
+            return Err(ReadError::TooLarge);
+        }
+        let v = view_of(kind, payload, slots);
+        if facts.odd
+            || Encoded::size(payload.len(), slots.len()) > LARGEST_BLOCK
+            || (facts.wrappers && !canonical_lists(v))
+        {
             return Ok(full(v));
         }
         let mut tag = build(v, facts.levels);
@@ -357,8 +441,9 @@ impl Tag {
             && let Self::List(List(Items::Encoded(e))) | Self::Compound(Compound(Body::Encoded(e))) =
                 &mut tag
         {
+            let start = e.head().start;
             for at in fixes {
-                if let Some(b) = e.0.get_mut(*at as usize) {
+                if let Some(b) = e.0.get_mut((start + at) as usize) {
                     *b = 0;
                 }
             }
@@ -522,8 +607,10 @@ fn levels(tag: TagRef<'_>) -> u32 {
     let mut next = Some((tag, 0));
     while let Some((tag, around)) = next {
         let below = match tag {
-            TagRef::List(ListRef(ListForm::Encoded(v)))
-            | TagRef::Compound(CompoundRef(CompoundForm::Encoded(v))) => v.encoded().levels(),
+            TagRef::List(ListRef(ListForm::Encoded(c))) => c.view(Kind::List).encoded().levels(),
+            TagRef::Compound(CompoundRef(CompoundForm::Encoded(c))) => {
+                c.view(Kind::Compound).encoded().levels()
+            }
             TagRef::List(list) => {
                 let mixed = list.is_mixed();
                 let mut below = 1;
@@ -689,7 +776,7 @@ impl List {
     #[must_use]
     pub fn view(&self) -> ListRef<'_> {
         ListRef(match &self.0 {
-            Items::Encoded(e) => ListForm::Encoded(block_view(e, Kind::List)),
+            Items::Encoded(e) => ListForm::Encoded(Container::of(e)),
             Items::Owned(v) => ListForm::Owned(v),
             Items::Patched(p) => ListForm::Patched(p),
         })
@@ -726,7 +813,7 @@ impl List {
 
     pub fn get_mut(&mut self, index: usize) -> Option<&mut Tag> {
         if let Items::Encoded(e) = &mut self.0 {
-            let base = Encoded(mem::take(&mut e.0));
+            let base = mem::take(e);
             self.0 = Items::Patched(Box::new(Patched {
                 base,
                 edits: Vec::new(),
@@ -740,7 +827,9 @@ impl List {
         let at = match patched.edit(index) {
             Ok(at) => at,
             Err(at) => {
-                let (place, element) = block_view(&patched.base, Kind::List).element(index)?;
+                let (place, element) = Container::of(&patched.base)
+                    .view(Kind::List)
+                    .element(index)?;
                 let edit = Edit {
                     index: index as u32,
                     start: place.start as u32,
@@ -758,10 +847,8 @@ impl List {
         loop {
             let (base, edits) = match self.0 {
                 Items::Owned(ref mut v) => return v,
-                Items::Encoded(ref mut e) => (Encoded(mem::take(&mut e.0)), Vec::new()),
-                Items::Patched(ref mut p) => {
-                    (Encoded(mem::take(&mut p.base.0)), mem::take(&mut p.edits))
-                }
+                Items::Encoded(ref mut e) => (mem::take(e), Vec::new()),
+                Items::Patched(ref mut p) => (mem::take(&mut p.base), mem::take(&mut p.edits)),
             };
             self.0 = Items::Owned(open_list(&base, edits));
         }
@@ -790,7 +877,8 @@ impl List {
 
 fn open_list(base: &Encoded, edits: Vec<Edit>) -> Vec<Tag> {
     let levels = lower(base.head().levels);
-    let mut out: Vec<Tag> = block_view(base, Kind::List)
+    let mut out: Vec<Tag> = Container::of(base)
+        .view(Kind::List)
         .as_list()
         .map(|l| l.iter().map(|v| build(v, levels)).collect())
         .unwrap_or_default();
@@ -813,8 +901,7 @@ impl Patched {
         if let Ok(at) = self.edit(index) {
             return self.edits.get(at).map(|e| e.tag.view());
         }
-        let (_, element) = block_view(&self.base, Kind::List).element(index)?;
-        Some(encoded_ref(unwrapped(element)))
+        decode_element(Container::of(&self.base), index)
     }
 }
 
@@ -845,11 +932,9 @@ impl<'t> ListRef<'t> {
     #[must_use]
     pub fn len(self) -> usize {
         match self.0 {
-            ListForm::Encoded(v) => v.as_list().map_or(0, ListView::len),
+            ListForm::Encoded(c) => c.list_length(),
             ListForm::Owned(v) => v.len(),
-            ListForm::Patched(p) => block_view(&p.base, Kind::List)
-                .as_list()
-                .map_or(0, ListView::len),
+            ListForm::Patched(p) => Container::of(&p.base).list_length(),
         }
     }
 
@@ -863,9 +948,10 @@ impl<'t> ListRef<'t> {
     #[must_use]
     pub fn get(self, index: usize) -> Option<TagRef<'t>> {
         match self.0 {
-            ListForm::Encoded(v) => v
-                .element(index)
-                .map(|(_, element)| encoded_ref(unwrapped(element))),
+            ListForm::Encoded(c) => match c.plain_element(index) {
+                Some(c) => Some(TagRef::Compound(CompoundRef(CompoundForm::Encoded(c)))),
+                None => decode_element(c, index),
+            },
             ListForm::Owned(v) => v.get(index).map(Tag::view),
             ListForm::Patched(p) => p.element(index),
         }
@@ -874,31 +960,21 @@ impl<'t> ListRef<'t> {
     #[inline(always)]
     #[must_use]
     pub fn get_compound(self, index: usize) -> Option<CompoundRef<'t>> {
-        let ListForm::Encoded(v) = self.0 else {
-            return self.get(index)?.as_compound();
-        };
-        if let Some(v) = v.flat_element(index)
-            && !matches!(v.encoded().payload(), [_, 0, 0, ..])
-        {
-            return Some(CompoundRef(CompoundForm::Encoded(v)));
-        }
-        let (_, element) = v.element(index)?;
-        let v = unwrapped(element);
-        (v.encoded().kind() == Kind::Compound).then_some(CompoundRef(CompoundForm::Encoded(v)))
+        self.get(index)?.as_compound()
     }
 
     #[inline]
     pub fn iter(self) -> impl ExactSizeIterator<Item = TagRef<'t>> {
         match self.0 {
-            ListForm::Encoded(v) => Either::Left(v.elements().map(content_ref)),
+            ListForm::Encoded(c) => Either::Left(EncodedItems(c.elements())),
             ListForm::Owned(v) => Either::Right(Either::Left(v.iter().map(Tag::view))),
             ListForm::Patched(p) => {
                 let mut edits = p.edits.iter().peekable();
-                let base = block_view(&p.base, Kind::List).elements().enumerate();
+                let base = EncodedItems(Container::of(&p.base).elements()).enumerate();
                 Either::Right(Either::Right(base.map(move |(index, element)| {
                     match edits.next_if(|e| e.index as usize == index) {
                         Some(edit) => edit.tag.view(),
-                        None => content_ref(element),
+                        None => element,
                     }
                 })))
             }
@@ -914,7 +990,7 @@ impl<'t> ListRef<'t> {
     #[must_use]
     pub fn to_list(self) -> List {
         List(match self.0 {
-            ListForm::Encoded(v) => Items::Encoded(copy_of(v)),
+            ListForm::Encoded(c) => Items::Encoded(copy_of(c.view(Kind::List))),
             ListForm::Owned(v) => Items::Owned(v.to_vec()),
             ListForm::Patched(p) => Items::Patched(Box::new(p.clone())),
         })
@@ -980,7 +1056,7 @@ impl Compound {
     #[must_use]
     pub fn view(&self) -> CompoundRef<'_> {
         CompoundRef(match &self.0 {
-            Body::Encoded(e) => CompoundForm::Encoded(block_view(e, Kind::Compound)),
+            Body::Encoded(e) => CompoundForm::Encoded(Container::of(e)),
             Body::Owned(v) => CompoundForm::Owned(v),
         })
     }
@@ -1078,7 +1154,7 @@ impl Compound {
         loop {
             let e = match self.0 {
                 Body::Owned(ref mut v) => return v,
-                Body::Encoded(ref mut e) => Encoded(mem::take(&mut e.0)),
+                Body::Encoded(ref mut e) => mem::take(e),
             };
             self.0 = Body::Owned(open(e, room));
         }
@@ -1116,7 +1192,7 @@ impl Compound {
     fn insert_encoded(&mut self, key: &str, value: Tag) -> Option<Tag> {
         if let Body::Encoded(e) = &mut self.0 {
             let h = e.head();
-            let small_taken = h.start != 0 && (h.end - h.start) as usize <= OPENED;
+            let small_taken = h.is_taken() && h.length as usize <= OPENED;
             if !small_taken && let Some(stored) = set(e, key, &value) {
                 return stored.old;
             }
@@ -1155,13 +1231,8 @@ impl Compound {
 
     pub fn remove(&mut self, key: &str) -> Option<Tag> {
         if let Body::Encoded(e) = &mut self.0 {
-            let (payload, slots, levels) = e.parts();
-            let p = place_of(payload, slots, &wire_key(key))?;
-            let kind = Kind::from_id(*payload.get(p.start)?)?;
-            let old = build(
-                block_view(e, Kind::Compound).at(bare(slots), p, kind)?,
-                lower(levels),
-            );
+            let p = place_of(e, &wire_key(key))?;
+            let old = tag_at(e, p)?;
             e.splice(p.start, p.end, p.slot..p.slot + p.slots, &[]);
             return Some(old);
         }
@@ -1228,7 +1299,7 @@ impl Compound {
             Body::Owned(v) => v.shrink_to_fit(),
             Body::Encoded(e) => {
                 let (payload, slots, levels) = e.parts();
-                if e.0.len() > payload.len() + slots.len() * 8 + Head::SIZE {
+                if e.0.len() > Encoded::size(payload.len(), slots.len()) {
                     *e = Encoded::new(payload, slots, levels, 0);
                 }
             }
@@ -1238,104 +1309,75 @@ impl Compound {
 
 #[cold]
 #[inline(never)]
-fn copied(e: &Encoded, kind: Kind, h: Head) -> Tag {
-    let slots = h.slots as usize;
-    let (Some(payload), Some(slots)) = (
-        e.0.get(h.start as usize..h.end as usize),
-        e.0.get(slots..slots + h.count as usize * 8),
-    ) else {
-        return Tag::Byte(0);
-    };
-    build(view_of(kind, payload, slots.as_chunks().0), h.levels)
+fn copied(block: &Encoded, kind: Kind, taken: Head) -> Tag {
+    build(Container::part(block, taken).view(kind), taken.levels)
 }
 
 #[inline(never)]
-fn other(v: TagView<'_, '_>, levels: u32) -> Tag {
-    build(v, levels)
+fn other(container: Container<'_>, mut child: Child, levels: u32) -> Tag {
+    match decode::<false>(container, &mut child) {
+        Some(TagRef::List(_)) => build(container.inside(child).view(Kind::List), levels),
+        Some(TagRef::Compound(_)) => build(container.inside(child).view(Kind::Compound), levels),
+        leaf => leaf.map_or(Tag::Byte(0), TagRef::to_tag),
+    }
 }
 
 #[inline(never)]
 fn open(e: Encoded, room: usize) -> Vec<Node> {
-    let view = block_view(&e, Kind::Compound);
-    let (_, whole, all) = view.parts();
-    let slots = bare(all);
     let head = e.head();
     let levels = lower(head.levels);
     let plain = levels & RARE == 0;
-    let mut out = Vec::with_capacity(if whole.len() <= OPENED {
+    let size = head.length as usize;
+    let container = Container::of(&e);
+    let mut members = container.members();
+    let mut out = Vec::with_capacity(if size <= OPENED {
         room
     } else {
-        view.as_compound().map_or(0, |c| c.entries().count()) + 2
+        members.clone().count() + 2
     });
     let mut large: Option<(usize, Kind, Head)> = None;
-    let (mut at, mut slot) = (0, 0);
-    while let Some(&[id, high, low]) = whole.get(at..at + 3).and_then(|b| b.first_chunk::<3>()) {
-        let n = usize::from(u16::from_be_bytes([high, low]));
-        let value = at + 3 + n;
-        let Some(place) = place_at(whole, slots, (at, slot), n) else {
-            break;
-        };
-        let word = |size: usize| {
-            whole
-                .get(value..value + size)
-                .and_then(|b| b.first_chunk::<8>())
-                .map_or(0, |b| u64::from_be_bytes(*b))
-        };
+    while let Some((key, mut child)) = members.head()
+        && let Some(next) = container.after(child)
+    {
         out.push((NO_TEXT, Tag::Byte(0)));
         let Some((name, tag)) = out.last_mut() else {
             break;
         };
-        set_text(name, whole, at + 3, n, plain);
-        match id {
-            INT_ID => {
-                *tag = Tag::Int(
-                    whole
-                        .get(value..value + 4)
-                        .and_then(|b| b.first_chunk::<4>())
-                        .map_or(0, |b| i32::from_be_bytes(*b)),
-                );
-            }
-            BYTE_ID => *tag = Tag::Byte(whole.get(value).copied().unwrap_or_default() as i8),
-            LONG_ID => *tag = Tag::Long(word(8) as i64),
-            DOUBLE_ID => *tag = Tag::Double(f64::from_bits(word(8))),
+        set_text(name, &e.0, child.value - key.len(), key.len(), plain);
+        let length = next.value - child.value;
+        match child.id {
+            INT_ID => *tag = Tag::Int(i32::from_be_bytes(taken(container, &mut child))),
+            BYTE_ID => *tag = Tag::Byte(i8::from_be_bytes(taken(container, &mut child))),
+            LONG_ID => *tag = Tag::Long(i64::from_be_bytes(taken(container, &mut child))),
+            DOUBLE_ID => *tag = Tag::Double(f64::from_be_bytes(taken(container, &mut child))),
             STRING_ID => {
                 *tag = Tag::String(NO_TEXT);
                 if let Tag::String(text) = tag {
-                    set_text(text, whole, value + 2, place.end - value - 2, plain);
+                    set_text(text, &e.0, child.value + 2, length - 2, plain);
                 }
             }
-            _ => {
-                let Some(kind) = Kind::from_id(id) else { break };
-                if matches!(kind, Kind::List | Kind::Compound)
-                    && (place.end - value > whole.len() / 2
-                        || (whole.len() <= OPENED && large.is_none()))
-                {
-                    let count = place.slots.saturating_sub(1);
-                    let first = (all.len() - slots.len()) + slot + 1;
-                    let taken = Head {
-                        start: head.start + value as u32,
-                        end: head.start + place.end as u32,
-                        slots: if count == 0 {
-                            head.start + place.end as u32
-                        } else {
-                            head.slots + first as u32 * 8
-                        },
-                        count: count as u32,
-                        levels,
-                    };
-                    if let Some((before, kind, head)) = large.replace((out.len() - 1, kind, taken))
-                        && let Some((_, tag)) = out.get_mut(before)
-                    {
-                        *tag = copied(&e, kind, head);
-                    }
-                } else if let Some(v) = view.at(slots, place, kind) {
-                    *tag = other(v, levels);
+            LIST_ID | COMPOUND_ID if length > size / 2 || (size <= OPENED && large.is_none()) => {
+                let kind = if child.id == LIST_ID {
+                    Kind::List
                 } else {
-                    break;
+                    Kind::Compound
+                };
+                let part = Head {
+                    start: child.value as u32,
+                    slots: child.slot as u32 + 8,
+                    levels,
+                    length: length as u32,
+                    count: (((next.slot - child.slot) / 8).saturating_sub(1)) as u32,
+                };
+                if let Some((before, kind, part)) = large.replace((out.len() - 1, kind, part))
+                    && let Some((_, tag)) = out.get_mut(before)
+                {
+                    *tag = copied(&e, kind, part);
                 }
             }
+            _ => *tag = other(container, child, levels),
         }
-        (at, slot) = (place.end, slot + place.slots);
+        members.next = next;
     }
     if let Some((i, kind, head)) = large {
         let mut child = e;
@@ -1351,6 +1393,16 @@ fn open(e: Encoded, room: usize) -> Vec<Node> {
     out
 }
 
+#[inline(always)]
+fn taken<const N: usize>(container: Container<'_>, child: &mut Child) -> [u8; N] {
+    container.take(child).unwrap_or([0; N])
+}
+
+#[inline(never)]
+fn owned_value<'t>(v: &'t [Node], key: &str) -> Option<&'t Tag> {
+    v.get(seek(v, key)?).map(|(_, tag)| tag)
+}
+
 impl<'t> CompoundRef<'t> {
     #[inline]
     #[must_use]
@@ -1362,7 +1414,7 @@ impl<'t> CompoundRef<'t> {
     #[must_use]
     pub fn is_empty(self) -> bool {
         match self.0 {
-            CompoundForm::Encoded(v) => v.as_compound().is_none_or(CompoundView::is_empty),
+            CompoundForm::Encoded(c) => c.members().head().is_none(),
             CompoundForm::Owned(v) => v.is_empty(),
         }
     }
@@ -1377,8 +1429,8 @@ impl<'t> CompoundRef<'t> {
     #[must_use]
     pub fn get(self, key: &str) -> Option<TagRef<'t>> {
         match self.0 {
-            CompoundForm::Encoded(v) => found(v, key).map(encoded_ref),
-            CompoundForm::Owned(v) => v.get(seek(v, key)?).map(|(_, t)| t.view()),
+            CompoundForm::Encoded(c) => decode::<false>(c, &mut c.find(key)?),
+            CompoundForm::Owned(v) => owned_value(v, key).map(Tag::view),
         }
     }
 
@@ -1386,11 +1438,12 @@ impl<'t> CompoundRef<'t> {
     #[must_use]
     pub fn get_list(self, key: &str) -> Option<ListRef<'t>> {
         match self.0 {
-            CompoundForm::Encoded(v) => {
-                container(v, key, Kind::List).map(|v| ListRef(ListForm::Encoded(v)))
+            CompoundForm::Encoded(c) => {
+                let child = c.find(key).filter(|child| child.id == LIST_ID)?;
+                Some(ListRef(ListForm::Encoded(c.inside(child))))
             }
-            CompoundForm::Owned(v) => match v.get(seek(v, key)?) {
-                Some((_, Tag::List(l))) => Some(l.view()),
+            CompoundForm::Owned(v) => match owned_value(v, key) {
+                Some(Tag::List(l)) => Some(l.view()),
                 _ => None,
             },
         }
@@ -1400,11 +1453,12 @@ impl<'t> CompoundRef<'t> {
     #[must_use]
     pub fn get_compound(self, key: &str) -> Option<Self> {
         match self.0 {
-            CompoundForm::Encoded(v) => {
-                container(v, key, Kind::Compound).map(|v| Self(CompoundForm::Encoded(v)))
+            CompoundForm::Encoded(c) => {
+                let child = c.find(key).filter(|child| child.id == COMPOUND_ID)?;
+                Some(Self(CompoundForm::Encoded(c.inside(child))))
             }
-            CompoundForm::Owned(v) => match v.get(seek(v, key)?) {
-                Some((_, Tag::Compound(c))) => Some(c.view()),
+            CompoundForm::Owned(v) => match owned_value(v, key) {
+                Some(Tag::Compound(c)) => Some(c.view()),
                 _ => None,
             },
         }
@@ -1424,10 +1478,7 @@ impl<'t> CompoundRef<'t> {
     #[inline]
     pub fn iter(self) -> impl ExactSizeIterator<Item = (TextRef<'t>, TagRef<'t>)> {
         match self.0 {
-            CompoundForm::Encoded(v) => Either::Left(
-                v.members()
-                    .map(|(key, value)| (TextRef::wire(key.as_bytes()), content_ref(value))),
-            ),
+            CompoundForm::Encoded(c) => Either::Left(EncodedEntries(c.members())),
             CompoundForm::Owned(v) => Either::Right(v.iter().map(|(k, t)| (k.into(), t.view()))),
         }
     }
@@ -1435,14 +1486,14 @@ impl<'t> CompoundRef<'t> {
     #[must_use]
     pub fn to_compound(self) -> Compound {
         Compound(match self.0 {
-            CompoundForm::Encoded(v) => Body::Encoded(copy_of(v)),
+            CompoundForm::Encoded(c) => Body::Encoded(copy_of(c.view(Kind::Compound))),
             CompoundForm::Owned(v) => Body::Owned(v.to_vec()),
         })
     }
 
     fn is_wrapper(self) -> bool {
         match self.0 {
-            CompoundForm::Encoded(v) => is_wrapper(v),
+            CompoundForm::Encoded(c) => is_wrapper(c.view(Kind::Compound)),
             CompoundForm::Owned(v) => matches!(v, [(key, _)] if key.bytes().is_empty()),
         }
     }
@@ -1526,12 +1577,16 @@ fn digest(t: TagRef<'_>) -> u64 {
     }
 }
 
+fn same_payload(a: Container<'_>, b: Container<'_>, kind: Kind) -> bool {
+    a.view(kind).encoded().payload() == b.view(kind).encoded().payload()
+}
+
 fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
     match (a, b) {
         (TagRef::Compound(a), TagRef::Compound(b)) => same_compound(a, b),
         (TagRef::List(a), TagRef::List(b)) => {
             if let (ListForm::Encoded(a), ListForm::Encoded(b)) = (a.0, b.0)
-                && a.encoded().payload() == b.encoded().payload()
+                && same_payload(a, b, Kind::List)
             {
                 return true;
             }
@@ -1553,7 +1608,7 @@ fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
 
 fn same_compound(a: CompoundRef<'_>, b: CompoundRef<'_>) -> bool {
     if let (CompoundForm::Encoded(a), CompoundForm::Encoded(b)) = (a.0, b.0)
-        && a.encoded().payload() == b.encoded().payload()
+        && same_payload(a, b, Kind::Compound)
     {
         return true;
     }
@@ -1866,9 +1921,9 @@ fn put_body(out: &mut impl Output, compound: &Compound, depth: u32) -> Result<()
 
 fn put_ref(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
     match tag {
-        TagRef::List(ListRef(ListForm::Encoded(v)))
-        | TagRef::Compound(CompoundRef(CompoundForm::Encoded(v))) => {
-            out.put_bytes(v.encoded().payload());
+        TagRef::List(ListRef(ListForm::Encoded(c)))
+        | TagRef::Compound(CompoundRef(CompoundForm::Encoded(c))) => {
+            out.put_bytes(c.view(tag.kind()).encoded().payload());
             Ok(())
         }
         TagRef::List(ListRef(ListForm::Owned(v))) => put_list(out, v, 0),

@@ -3,15 +3,19 @@ use alloc::vec::Vec;
 
 use crate::big_endian::BigEndian;
 use crate::budget::Budget;
-use crate::check::{Index, key_tag, pass};
+use crate::check::{Index, pass};
 use crate::encoded_tag::{EncodedTag, NetworkTag, file_name};
 use crate::error::ReadError;
 use crate::kind::Kind;
-use crate::kind::{BYTE_ARRAY_ID, COMPOUND_ID, INT_ARRAY_ID, INT_ID, LIST_ID, STRING_ID};
+use crate::kind::{
+    BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, END_ID, INT_ARRAY_ID, INT_ID, LIST_ID, LONG_ARRAY_ID,
+    STRING_ID,
+};
 use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::payload::{
-    Encoded, Extent, FLAT, Slot, bare, extent, fixed, list_head, root_kind, slot_inner,
-    slot_length, split, step, table, take_array, take_string, text_length,
+    Encoded, Extent, GROUP, Head, Slot, VACANT, bare, extent, fixed, indexed_element,
+    is_plain_table, is_table_head, key_tag, list_head, root_kind, slot_inner, slot_length,
+    table_size, take_array, text_length,
 };
 use crate::string::{StrRef, is_rare, put_units};
 
@@ -152,7 +156,7 @@ impl<'i, 'a> Children<'i, 'a> {
     fn of(container: TagView<'i, 'a>, rest: &'a [u8]) -> Self {
         Self {
             rest,
-            slots: bare(container.slots),
+            slots: bare(container.slots, container.kind),
         }
     }
 
@@ -171,25 +175,6 @@ impl<'i, 'a> Children<'i, 'a> {
             kind,
             payload: self.rest.split_off(..length)?,
             slots,
-        })
-    }
-
-    #[inline(always)]
-    fn content(&mut self, kind: Kind) -> Option<Content<'i, 'a>> {
-        let rest = &mut self.rest;
-        Some(match kind {
-            Kind::Byte => Content::Byte(i8::from_be_bytes(take_array(rest)?)),
-            Kind::Short => Content::Short(i16::from_be_bytes(take_array(rest)?)),
-            Kind::Int => Content::Int(i32::from_be_bytes(take_array(rest)?)),
-            Kind::Long => Content::Long(i64::from_be_bytes(take_array(rest)?)),
-            Kind::Float => Content::Float(positive_zero_f32(f32::from_be_bytes(take_array(rest)?))),
-            Kind::Double => {
-                Content::Double(positive_zero_f64(f64::from_be_bytes(take_array(rest)?)))
-            }
-            Kind::String => Content::String(StrRef::new(take_string(rest)?)),
-            Kind::ByteArray | Kind::IntArray | Kind::LongArray => self.value(kind)?.content(),
-            Kind::List => Content::List(ListView(self.value(kind)?)),
-            Kind::Compound => Content::Compound(CompoundView(self.value(kind)?)),
         })
     }
 }
@@ -216,11 +201,6 @@ impl<'i, 'a> Entry<'i, 'a> {
 pub struct CompoundView<'i, 'a>(TagView<'i, 'a>);
 
 impl<'i, 'a> CompoundView<'i, 'a> {
-    #[inline(always)]
-    pub(crate) fn view(self) -> TagView<'i, 'a> {
-        self.0
-    }
-
     #[inline]
     pub fn is_empty(self) -> bool {
         self.0.payload.len() <= 1
@@ -242,34 +222,29 @@ impl<'i, 'a> CompoundView<'i, 'a> {
     }
 
     #[inline]
-    pub(crate) fn walk(self) -> Entries<'i, 'a> {
+    fn walk(self) -> Entries<'i, 'a> {
         Entries(Children::of(self.0, self.0.payload))
     }
 }
 
 #[derive(Clone)]
-pub(crate) struct Entries<'i, 'a>(Children<'i, 'a>);
-
-impl<'a> Entries<'_, 'a> {
-    #[inline(always)]
-    fn head(&mut self) -> Option<(u8, StrRef<'a>)> {
-        let &[id, high, low, ref rest @ ..] = self.0.rest else {
-            return None;
-        };
-        self.0.rest = rest;
-        let key = self.0.rest.split_off(..text_length(high, low))?;
-        Some((id, StrRef::new(key)))
-    }
-}
+struct Entries<'i, 'a>(Children<'i, 'a>);
 
 impl<'i, 'a> Iterator for Entries<'i, 'a> {
     type Item = Entry<'i, 'a>;
 
     #[inline(always)]
     fn next(&mut self) -> Option<Self::Item> {
-        let (id, key) = self.head()?;
+        let &[id, high, low, ref rest @ ..] = self.0.rest else {
+            return None;
+        };
+        self.0.rest = rest;
+        let key = self.0.rest.split_off(..text_length(high, low))?;
         let value = self.0.value(Kind::from_id(id)?)?;
-        Some(Entry { key, value })
+        Some(Entry {
+            key: StrRef::new(key),
+            value,
+        })
     }
 
     #[inline]
@@ -281,34 +256,10 @@ impl<'i, 'a> Iterator for Entries<'i, 'a> {
 
 impl ExactSizeIterator for Entries<'_, '_> {}
 
-pub(crate) struct MemberContents<'i, 'a>(Entries<'i, 'a>);
-
-impl<'i, 'a> Iterator for MemberContents<'i, 'a> {
-    type Item = (StrRef<'a>, Content<'i, 'a>);
-
-    #[inline(always)]
-    fn next(&mut self) -> Option<Self::Item> {
-        let (id, key) = self.0.head()?;
-        Some((key, self.0.0.content(Kind::from_id(id)?)?))
-    }
-
-    #[inline]
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.0.size_hint()
-    }
-}
-
-impl ExactSizeIterator for MemberContents<'_, '_> {}
-
 #[derive(Clone, Copy, Debug)]
 pub struct ListView<'i, 'a>(TagView<'i, 'a>);
 
 impl<'i, 'a> ListView<'i, 'a> {
-    #[inline(always)]
-    pub(crate) fn view(self) -> TagView<'i, 'a> {
-        self.0
-    }
-
     #[inline]
     pub fn len(self) -> usize {
         list_head(&mut { self.0.payload })
@@ -327,14 +278,14 @@ impl<'i, 'a> ListView<'i, 'a> {
     }
 
     #[inline]
-    pub(crate) fn walk(self) -> Elements<'i, 'a> {
+    fn walk(self) -> Walk<'i, 'a> {
         let mut rest = self.0.payload;
         let (element, length) = list_head(&mut rest).unwrap_or_default();
         let (kind, left) = match Kind::from_id(element) {
             Some(kind) => (kind, usize::try_from(length).unwrap_or_default()),
             None => (Kind::Byte, 0),
         };
-        Elements {
+        Walk {
             left,
             kind,
             children: Children::of(self.0, rest),
@@ -342,13 +293,13 @@ impl<'i, 'a> ListView<'i, 'a> {
     }
 }
 
-pub(crate) struct Elements<'i, 'a> {
+struct Walk<'i, 'a> {
     kind: Kind,
     left: usize,
     children: Children<'i, 'a>,
 }
 
-impl<'i, 'a> Iterator for Elements<'i, 'a> {
+impl<'i, 'a> Iterator for Walk<'i, 'a> {
     type Item = TagView<'i, 'a>;
 
     #[inline(always)]
@@ -372,30 +323,7 @@ impl<'i, 'a> Iterator for Elements<'i, 'a> {
     }
 }
 
-impl ExactSizeIterator for Elements<'_, '_> {}
-
-pub(crate) struct ElementContents<'i, 'a>(Elements<'i, 'a>);
-
-impl<'i, 'a> Iterator for ElementContents<'i, 'a> {
-    type Item = Content<'i, 'a>;
-
-    #[inline(always)]
-    fn next(&mut self) -> Option<Self::Item> {
-        let elements = &mut self.0;
-        if elements.kind == Kind::Compound {
-            return elements.next().map(TagView::content);
-        }
-        elements.left = elements.left.checked_sub(1)?;
-        elements.children.content(elements.kind)
-    }
-
-    #[inline]
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.0.size_hint()
-    }
-}
-
-impl ExactSizeIterator for ElementContents<'_, '_> {}
+impl ExactSizeIterator for Walk<'_, '_> {}
 
 #[inline(always)]
 pub(crate) fn unwrapped<'i, 'a>(element: TagView<'i, 'a>) -> TagView<'i, 'a> {
@@ -427,23 +355,7 @@ pub(crate) fn view_of<'i, 'a>(kind: Kind, payload: &'a [u8], slots: &'i [Slot]) 
     }
 }
 
-#[inline(always)]
-pub(crate) fn block_view(block: &Encoded, kind: Kind) -> TagView<'_, '_> {
-    let (payload, slots, _) = block.parts();
-    view_of(kind, payload, slots)
-}
-
 impl<'i, 'a> TagView<'i, 'a> {
-    #[inline]
-    pub(crate) fn elements(self) -> ElementContents<'i, 'a> {
-        ElementContents(ListView(self).walk())
-    }
-
-    #[inline]
-    pub(crate) fn members(self) -> MemberContents<'i, 'a> {
-        MemberContents(CompoundView(self).walk())
-    }
-
     #[inline(always)]
     pub(crate) fn parts(self) -> (Kind, &'a [u8], &'i [Slot]) {
         (self.kind, self.payload, self.slots)
@@ -470,41 +382,40 @@ pub(crate) struct Place {
 }
 
 #[inline(always)]
-pub(crate) fn same_bytes(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
+fn same_bytes(a: &[u8], b: &[u8]) -> bool {
+    let n = b.len();
+    if n < 8 {
+        return same_short(a, b);
     }
-    let long = |b: &[u8; 16]| u128::from_ne_bytes(*b);
-    let word = |b: &[u8; 8]| u64::from_ne_bytes(*b);
-    let half = |b: &[u8; 4]| u32::from_ne_bytes(*b);
-    if let (Some(c), Some(d), Some(e), Some(f)) = (
+    if n > 16 {
+        return same_long(a, b);
+    }
+    let (Some(c), Some(d), Some(e), Some(f)) = (
         a.first_chunk::<8>(),
         b.first_chunk::<8>(),
         a.last_chunk::<8>(),
         b.last_chunk::<8>(),
-    ) {
-        if let (Some(c), Some(d), Some(e), Some(f)) = (
-            a.first_chunk::<16>(),
-            b.first_chunk::<16>(),
-            a.last_chunk::<16>(),
-            b.last_chunk::<16>(),
-        ) {
-            if a.len() > 32 {
-                return a == b;
-            }
-            return (long(c) ^ long(d)) | (long(e) ^ long(f)) == 0;
-        }
-        return (word(c) ^ word(d)) | (word(e) ^ word(f)) == 0;
-    }
-    if let (Some(c), Some(d), Some(e), Some(f)) = (
-        a.first_chunk::<4>(),
-        b.first_chunk::<4>(),
-        a.last_chunk::<4>(),
-        b.last_chunk::<4>(),
-    ) {
-        return (half(c) ^ half(d)) | (half(e) ^ half(f)) == 0;
+    ) else {
+        return false;
+    };
+    let word = |b: &[u8; 8]| u64::from_le_bytes(*b);
+    (word(c) ^ word(d)) | (word(e) ^ word(f)) == 0
+}
+
+#[inline(always)]
+fn same_short(a: &[u8], b: &[u8]) -> bool {
+    if b.len() >= 4 {
+        return a.first_chunk::<4>() == b.first_chunk() && a.last_chunk::<4>() == b.last_chunk();
     }
     a.first() == b.first() && a.last() == b.last() && a.get(1) == b.get(1)
+}
+
+#[inline(always)]
+fn same_long(a: &[u8], b: &[u8]) -> bool {
+    if b.len() > 32 {
+        return a == b;
+    }
+    a.first_chunk::<16>() == b.first_chunk() && a.last_chunk::<16>() == b.last_chunk()
 }
 
 #[inline(always)]
@@ -559,115 +470,6 @@ fn size_of_value(
     ))
 }
 
-const NO_ENTRY: usize = usize::MAX;
-const NOWHERE: (usize, usize) = (NO_ENTRY, 0);
-
-#[cold]
-#[inline(never)]
-fn near_end(
-    payload: &[u8],
-    slots: &[Slot],
-    key: &[u8],
-    mut start: usize,
-    mut slot: usize,
-) -> (usize, usize) {
-    while let (Some(rest), Some(slots)) = (payload.get(start..), slots.get(slot..)) {
-        let Some((name, size, own)) = step(rest, slots) else {
-            break;
-        };
-        if same_bytes(name, key) {
-            return (start, slot);
-        }
-        start += size;
-        slot += own;
-    }
-    NOWHERE
-}
-
-#[inline(always)]
-fn in_table(payload: &[u8], table: &[Slot], key: &[u8]) -> (usize, usize) {
-    const ONES: u64 = 0x0001_0001_0001_0001;
-    let Some((entries, tags)) = table.split_at_checked(table.len() - table.len().div_ceil(5))
-    else {
-        return NOWHERE;
-    };
-    let want = key_tag(key) * ONES;
-    for (i, tags) in tags.iter().enumerate() {
-        let x = u64::from_le_bytes(*tags) ^ want;
-        let mut found = x.wrapping_sub(ONES) & !x & (ONES << 15);
-        while found != 0 {
-            let Some(entry) = entries.get(i * 4 + (found.trailing_zeros() / 16) as usize) else {
-                return NOWHERE;
-            };
-            let start = slot_length(*entry);
-            if payload
-                .get(start + 3..start + 3 + key.len())
-                .is_some_and(|k| same_bytes(k, key))
-            {
-                return (start, slot_inner(*entry));
-            }
-            found &= found - 1;
-        }
-    }
-    NOWHERE
-}
-
-#[inline(always)]
-pub(crate) fn locate(payload: &[u8], slots: &[Slot], table: &[Slot], key: &[u8]) -> (usize, usize) {
-    let (place, _) = locate_with_id(payload, slots, table, key);
-    place
-}
-
-#[inline(always)]
-pub(crate) fn locate_with_id(
-    payload: &[u8],
-    slots: &[Slot],
-    table: &[Slot],
-    key: &[u8],
-) -> ((usize, usize), u8) {
-    let with_id = |at: (usize, usize)| (at, payload.get(at.0).copied().unwrap_or_default());
-    if !table.is_empty() {
-        return with_id(in_table(payload, table, key));
-    }
-    let (mut start, mut slot) = (0, 0);
-    loop {
-        let Some(head) = payload
-            .get(start..start + 8)
-            .and_then(|b| b.first_chunk::<8>())
-        else {
-            return if start + 1 == payload.len() {
-                (NOWHERE, 0)
-            } else {
-                with_id(near_end(payload, slots, key, start, slot))
-            };
-        };
-        let head = u64::from_le_bytes(*head);
-        let length = if head & 0xFF00 == 0 {
-            (head >> 16) as u8 as usize
-        } else {
-            long_length(head)
-        };
-        if length == key.len()
-            && payload
-                .get(start + 3..start + 3 + length)
-                .is_some_and(|k| same_bytes(k, key))
-        {
-            return ((start, slot), head as u8);
-        }
-        let value = start + 3 + length;
-        let Some((size, own)) = size_of_value(head as u8, payload, value, slots, slot) else {
-            return (NOWHERE, 0);
-        };
-        start = value + size;
-        slot += own;
-    }
-}
-#[cold]
-#[inline(never)]
-fn long_length(head: u64) -> usize {
-    ((head >> 8) as u16).swap_bytes().into()
-}
-
 #[inline(always)]
 pub(crate) fn place_at(
     payload: &[u8],
@@ -675,17 +477,7 @@ pub(crate) fn place_at(
     (start, slot): (usize, usize),
     key: usize,
 ) -> Option<Place> {
-    place_of_kind(*payload.get(start)?, payload, slots, (start, slot), key)
-}
-
-#[inline(always)]
-pub(crate) fn place_of_kind(
-    id: u8,
-    payload: &[u8],
-    slots: &[Slot],
-    (start, slot): (usize, usize),
-    key: usize,
-) -> Option<Place> {
+    let id = *payload.get(start)?;
     let value = start + 3 + key;
     let (size, own) = size_of_value(id, payload, value, slots, slot)?;
     Some(Place {
@@ -699,14 +491,15 @@ pub(crate) fn place_of_kind(
 }
 
 #[inline(always)]
-pub(crate) fn place_of(payload: &[u8], slots: &[Slot], key: &[u8]) -> Option<Place> {
-    let (slots, table) = split(slots);
-    place_at(
-        payload,
-        slots,
-        locate(payload, slots, table, key),
-        key.len(),
-    )
+pub(crate) fn place_of(block: &Encoded, key: &[u8]) -> Option<Place> {
+    let container = Container::of(block);
+    let child = container.find_bytes(key)?;
+    let (payload, slots, _) = block.parts();
+    let bare = bare(slots, Kind::Compound);
+    let table = (slots.len() - bare.len()) * 8;
+    let slot = child.slot.checked_sub(container.slots + table)? / 8;
+    let start = child.value - container.payload - 3 - key.len();
+    place_at(payload, bare, (start, slot), key.len())
 }
 
 impl<'i, 'a> TagView<'i, 'a> {
@@ -720,49 +513,6 @@ impl<'i, 'a> TagView<'i, 'a> {
         })
     }
     #[inline(always)]
-    pub(crate) fn direct_child(
-        self,
-        slots: &'i [Slot],
-        (start, slot): (usize, usize),
-        key: usize,
-        kind: Kind,
-    ) -> Option<TagView<'i, 'a>> {
-        let rest = self.payload.get(start + 3 + key..)?;
-        if kind != Kind::Compound && *rest.first()? != COMPOUND_ID {
-            return None;
-        }
-        let (own, after) = slots.get(slot..)?.split_first()?;
-        Some(TagView {
-            kind,
-            payload: rest.get(..slot_length(*own))?,
-            slots: after.get(..slot_inner(*own))?,
-        })
-    }
-    #[inline(always)]
-    pub(crate) fn flat_element(self, index: usize) -> Option<TagView<'i, 'a>> {
-        let &[COMPOUND_ID, a, b, c, d] = self.payload.first_chunk::<5>()? else {
-            return None;
-        };
-        let (bare, table) = table(self.slots)?;
-        if bare.len() != u32::from_be_bytes([a, b, c, d]) as usize || bare.len() == table.len() {
-            return None;
-        }
-        let from = index / FLAT;
-        let before = bare
-            .get(from * FLAT..index)?
-            .iter()
-            .fold(0, |n, s| n + slot_length(*s));
-        let start = slot_length(*table.get(from)?) + before;
-        let payload = self
-            .payload
-            .get(start..start + slot_length(*bare.get(index)?))?;
-        Some(TagView {
-            kind: Kind::Compound,
-            payload,
-            slots: &[],
-        })
-    }
-    #[inline(always)]
     pub(crate) fn element(self, index: usize) -> Option<(Place, TagView<'i, 'a>)> {
         let (head, rest) = self.payload.split_first_chunk::<5>()?;
         let &[id, a, b, c, d] = head;
@@ -771,23 +521,13 @@ impl<'i, 'a> TagView<'i, 'a> {
         if index >= count {
             return None;
         }
-        let (bare, table) = split(self.slots);
+        let bare = bare(self.slots, self.kind);
         let (start, slot, size, own);
         let flat = fixed(id);
         if flat != 0 {
             (start, slot, size, own) = (5 + index * flat, 0, flat, 0);
-        } else if !table.is_empty() {
-            if table.len() == count {
-                let entry = *table.get(index)?;
-                (start, slot) = (slot_length(entry), slot_inner(entry));
-            } else {
-                let from = index / FLAT;
-                let before = bare
-                    .get(from * FLAT..index)?
-                    .iter()
-                    .fold(0, |n, s| n + slot_length(*s));
-                (start, slot) = (slot_length(*table.get(from)?) + before, index);
-            }
+        } else if bare.len() != self.slots.len() {
+            (start, slot) = indexed_element(self.slots, index)?;
             let s = *bare.get(slot)?;
             (size, own) = (slot_length(s), 1 + slot_inner(s));
         } else if matches!(kind, Kind::Compound) {
@@ -830,66 +570,6 @@ pub(crate) fn wire_key(key: &str) -> Cow<'_, [u8]> {
     units.into()
 }
 
-#[cold]
-#[inline(never)]
-fn rare_place(payload: &[u8], slots: &[Slot], key: &str) -> (usize, usize) {
-    if !is_rare(key.as_bytes()) {
-        return NOWHERE;
-    }
-    let (slots, table) = split(slots);
-    locate(payload, slots, table, &wire_key(key))
-}
-
-#[cold]
-#[inline(never)]
-fn rare_length(payload: &[u8], start: usize) -> usize {
-    match payload.get(start + 1..start + 3) {
-        Some([high, low]) => u16::from_be_bytes([*high, *low]).into(),
-        _ => 0,
-    }
-}
-
-#[inline(always)]
-pub(crate) fn found<'t>(v: TagView<'t, 't>, key: &str) -> Option<TagView<'t, 't>> {
-    let (_, payload, all) = v.parts();
-    let (slots, table) = split(all);
-    let mut at = locate(payload, slots, table, key.as_bytes());
-    let mut length = key.len();
-    if at.0 == NO_ENTRY {
-        at = rare_place(payload, all, key);
-        if at.0 == NO_ENTRY {
-            return None;
-        }
-        length = rare_length(payload, at.0);
-    }
-    let place = place_at(payload, slots, at, length)?;
-    v.at(slots, place, Kind::from_id(place.id)?)
-}
-
-#[inline(always)]
-pub(crate) fn container<'t>(v: TagView<'t, 't>, key: &str, kind: Kind) -> Option<TagView<'t, 't>> {
-    let (_, payload, all) = v.parts();
-    let (slots, table) = split(all);
-    let (at, id) = locate_with_id(payload, slots, table, key.as_bytes());
-    if at.0 == NO_ENTRY {
-        return rare_container(v, key, kind);
-    }
-    if id != kind.id() {
-        return None;
-    }
-    let direct = v.direct_child(slots, at, key.len(), kind);
-    if direct.is_some() || kind == Kind::Compound {
-        return direct;
-    }
-    rare_container(v, key, kind)
-}
-
-#[cold]
-#[inline(never)]
-fn rare_container<'t>(v: TagView<'t, 't>, key: &str, kind: Kind) -> Option<TagView<'t, 't>> {
-    found(v, key).filter(|v| v.encoded().kind() == kind)
-}
-
 pub(crate) fn is_wrapper(v: TagView<'_, '_>) -> bool {
     matches!(v.encoded().payload(), [_, 0, 0, ..])
         && v.as_compound()
@@ -926,4 +606,484 @@ pub(crate) fn canonical_lists(v: TagView<'_, '_>) -> bool {
 
 fn holds(v: &TagView<'_, '_>) -> bool {
     matches!(v.encoded().kind(), Kind::List | Kind::Compound)
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Container<'t> {
+    block: &'t [u8],
+    payload: usize,
+    slots: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Child {
+    pub id: u8,
+    pub value: usize,
+    pub slot: usize,
+}
+
+#[inline(always)]
+fn bytes_at<const N: usize>(block: &[u8], at: usize) -> Option<&[u8; N]> {
+    let at = at as u32 as usize;
+    block.get(at..at + N)?.first_chunk()
+}
+
+#[inline(always)]
+fn key_length(head: u32) -> usize {
+    ((head >> 8) as u16).swap_bytes().into()
+}
+
+impl<'t> Container<'t> {
+    #[inline(always)]
+    pub(crate) fn of(block: &'t Encoded) -> Self {
+        match block.0.first_chunk() {
+            Some(places) if slot_inner(*places) == Head::SIZE => Self {
+                block: &block.0,
+                payload: slot_length(*places),
+                slots: Head::SIZE,
+            },
+            _ => Self::of_taken(block),
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn of_taken(block: &'t Encoded) -> Self {
+        Self::part(block, block.head())
+    }
+
+    pub(crate) fn part(block: &'t Encoded, head: Head) -> Self {
+        Self {
+            block: &block.0,
+            payload: head.start as usize,
+            slots: head.slots as usize,
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn inside(self, child: Child) -> Self {
+        Self {
+            block: self.block,
+            payload: child.value,
+            slots: child.slot + 8,
+        }
+    }
+
+    pub(crate) fn view(self, kind: Kind) -> TagView<'t, 't> {
+        self.sized_view(kind).unwrap_or(TagView {
+            kind,
+            payload: &[],
+            slots: &[],
+        })
+    }
+
+    fn sized_view(self, kind: Kind) -> Option<TagView<'t, 't>> {
+        let own = Child {
+            id: kind.id(),
+            value: self.payload,
+            slot: self.slots.checked_sub(8)?,
+        };
+        let next = self.after(own)?;
+        let slots = self.block.get(self.slots..next.slot.max(self.slots))?;
+        Some(TagView {
+            kind,
+            payload: self.block.get(self.payload..next.value)?,
+            slots: slots.as_chunks().0,
+        })
+    }
+
+    #[inline(always)]
+    pub(crate) fn find(self, key: &str) -> Option<Child> {
+        let child = self.find_bytes(key.as_bytes());
+        if child.is_some() {
+            return child;
+        }
+        find_rare(self.block, self.payload, self.slots, key)
+    }
+
+    #[inline(always)]
+    fn has_table(self) -> bool {
+        bytes_at(self.block, self.slots).is_some_and(|slot| is_table_head(*slot))
+    }
+
+    #[inline(always)]
+    fn find_bytes(self, key: &[u8]) -> Option<Child> {
+        if self.has_table() {
+            self.in_table(key)
+        } else {
+            self.in_order(key)
+        }
+    }
+
+    #[inline(always)]
+    fn child_at(self, entry: usize, slot: usize, key: &[u8]) -> Option<Child> {
+        let entry = entry as u32 as usize;
+        if key.len() > usize::from(u16::MAX) {
+            return None;
+        }
+        let value = entry + 3 + key.len();
+        let (&[id, high, low], stored) = self.block.get(entry..value)?.split_first_chunk()?;
+        let length = usize::from(u16::from_be_bytes([high, low]));
+        (length == key.len() && same_bytes(stored, key)).then_some(Child { id, value, slot })
+    }
+
+    #[inline(always)]
+    fn in_table(self, key: &[u8]) -> Option<Child> {
+        let want = key_tag(key);
+        let mut group = self.slots;
+        loop {
+            let tags = bytes_at::<8>(self.block, group)?;
+            if let Some(lane) = tags.iter().position(|tag| *tag == want) {
+                let child = self.in_lane(group, lane, key);
+                if child.is_some() {
+                    return child;
+                }
+                return in_table_from(self.block, self.payload, self.slots, key);
+            }
+            if tags.last() == Some(&VACANT) {
+                return None;
+            }
+            group += 8 * GROUP;
+        }
+    }
+
+    #[inline(always)]
+    fn in_lane(self, group: usize, lane: usize, key: &[u8]) -> Option<Child> {
+        let entry = *bytes_at(self.block, group + 8 + 8 * lane)?;
+        self.child_at(
+            self.payload + slot_length(entry),
+            self.slots + 8 * slot_inner(entry),
+            key,
+        )
+    }
+
+    #[inline(always)]
+    fn in_order(self, key: &[u8]) -> Option<Child> {
+        let Some(first) = key.first() else {
+            return in_order_from(self.block, self.payload, self.slots, key);
+        };
+        let want = u32::from((key.len() as u16).swap_bytes()) | u32::from(*first) << 16;
+        let (mut at, mut slot) = (self.payload, self.slots);
+        loop {
+            let head = u32::from_le_bytes(*bytes_at(self.block, at)?);
+            if head >> 8 == want {
+                if head as u8 == END_ID {
+                    return None;
+                }
+                let child = self.child_at(at, slot, key);
+                if child.is_some() {
+                    return child;
+                }
+                return in_order_from(self.block, at, slot, key);
+            }
+            let next = self.after_entry(head, at, slot)?;
+            (at, slot) = (next.value, next.slot);
+        }
+    }
+
+    #[inline(always)]
+    fn after_entry(self, head: u32, at: usize, slot: usize) -> Option<Child> {
+        let id = head as u8;
+        if head & 0xFF00 != 0 {
+            let value = at + 3 + key_length(head);
+            return self.after(Child { id, value, slot });
+        }
+        let value = at + 3 + usize::from((head >> 16) as u8);
+        if id == INT_ID {
+            let value = value + 4;
+            return Some(Child { id, value, slot });
+        }
+        if id == STRING_ID {
+            let [high, low] = *bytes_at(self.block, value)?;
+            if high == 0 {
+                let value = value + 2 + usize::from(low);
+                return Some(Child { id, value, slot });
+            }
+        }
+        self.after(Child { id, value, slot })
+    }
+
+    #[inline(always)]
+    pub(crate) fn after(self, child: Child) -> Option<Child> {
+        let Child { id, value, slot } = child;
+        let flat = |size: usize| {
+            let value = value + size;
+            Some(Child { id, value, slot })
+        };
+        if id == INT_ID {
+            return flat(4);
+        }
+        if id == STRING_ID {
+            return flat(2 + usize::from(u16::from_be_bytes(*bytes_at(self.block, value)?)));
+        }
+        if id == COMPOUND_ID {
+            return self.after_container(child);
+        }
+        let fixed = fixed(id);
+        if fixed != 0 {
+            return flat(fixed);
+        }
+        let count = |at| Some(u32::from_be_bytes(*bytes_at(self.block, at)?) as usize);
+        match id {
+            BYTE_ARRAY_ID => flat(4 + count(value)?),
+            INT_ARRAY_ID => flat(4 + 4 * count(value)?),
+            LONG_ARRAY_ID => flat(4 + 8 * count(value)?),
+            LIST_ID => self.after_list(child),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn after_container(self, child: Child) -> Option<Child> {
+        let own = *bytes_at(self.block, child.slot)?;
+        Some(Child {
+            id: child.id,
+            value: child.value + slot_length(own),
+            slot: child.slot + 8 + 8 * slot_inner(own),
+        })
+    }
+
+    #[inline(always)]
+    pub(crate) fn after_list(self, child: Child) -> Option<Child> {
+        let &[element, a, b, c, d] = bytes_at(self.block, child.value)?;
+        if element >= BYTE_ARRAY_ID {
+            return self.after_container(child);
+        }
+        let count = u32::from_be_bytes([a, b, c, d]) as usize;
+        Some(Child {
+            value: child.value + 5 + fixed(element) * count,
+            ..child
+        })
+    }
+
+    #[inline(always)]
+    pub(crate) fn take<const N: usize>(self, child: &mut Child) -> Option<[u8; N]> {
+        let bytes = *bytes_at(self.block, child.value)?;
+        child.value += N;
+        Some(bytes)
+    }
+
+    #[inline(always)]
+    pub(crate) fn take_text(self, child: &mut Child) -> Option<&'t [u8]> {
+        let length = u16::from_be_bytes(self.take(child)?);
+        self.take_slice(child, length.into())
+    }
+
+    #[inline(always)]
+    pub(crate) fn take_array(self, child: &mut Child, size: usize) -> Option<&'t [u8]> {
+        let count = u32::from_be_bytes(self.take(child)?) as usize;
+        self.take_slice(child, count * size)
+    }
+
+    #[inline(always)]
+    fn take_slice(self, child: &mut Child, length: usize) -> Option<&'t [u8]> {
+        let start = child.value;
+        child.value += length;
+        self.block.get(start..child.value)
+    }
+
+    #[inline]
+    pub(crate) fn list_length(self) -> usize {
+        bytes_at(self.block, self.payload + 1).map_or(0, |b| u32::from_be_bytes(*b) as usize)
+    }
+
+    #[inline(always)]
+    pub(crate) fn plain_element(self, index: usize) -> Option<Self> {
+        if bytes_at(self.block, self.payload)? != &[COMPOUND_ID] {
+            return None;
+        }
+        let head = *bytes_at(self.block, self.slots)?;
+        if !is_plain_table(head) || index >= slot_length(head) {
+            return None;
+        }
+        let entry = *bytes_at(self.block, self.slots + 8 + 8 * index)?;
+        Some(Self {
+            block: self.block,
+            payload: self.payload + slot_length(entry),
+            slots: self.slots + 8 + 8 * slot_inner(entry),
+        })
+    }
+
+    pub(crate) fn element(self, index: usize) -> Option<Child> {
+        let mut elements = self.elements();
+        if index >= elements.left {
+            return None;
+        }
+        let id = elements.next.id;
+        let fixed = fixed(id);
+        if fixed != 0 {
+            return Some(Child {
+                value: elements.next.value + fixed * index,
+                ..elements.next
+            });
+        }
+        if id == COMPOUND_ID && self.has_table() {
+            let entry = *bytes_at(self.block, self.slots + 8 + 8 * index)?;
+            return Some(self.unwrapped(Child {
+                id,
+                value: self.payload + slot_length(entry),
+                slot: self.slots + 8 * slot_inner(entry),
+            }));
+        }
+        for _ in 0..index {
+            elements.next = self.after(elements.next)?;
+        }
+        Some(self.unwrapped(elements.next))
+    }
+
+    #[inline(always)]
+    pub(crate) fn unwrapped(self, child: Child) -> Child {
+        if child.id == COMPOUND_ID
+            && let Some([BYTE_ID..=LONG_ARRAY_ID, 0, 0]) = bytes_at(self.block, child.value)
+        {
+            return self.wrapped(child);
+        }
+        child
+    }
+
+    #[inline(never)]
+    fn wrapped(self, child: Child) -> Child {
+        let mut members = self.inside(child).members();
+        let Some((_, value)) = members.head() else {
+            return child;
+        };
+        match self.after(value) {
+            Some(next) if bytes_at(self.block, next.value) == Some(&[END_ID]) => value,
+            _ => child,
+        }
+    }
+
+    #[inline]
+    fn first_slot(self, kind: Kind) -> usize {
+        let slots = self.block.get(self.slots..).unwrap_or_default().as_chunks();
+        self.slots + 8 * table_size(slots.0, kind)
+    }
+
+    #[inline]
+    pub(crate) fn members(self) -> Members<'t> {
+        Members {
+            container: self,
+            next: Child {
+                id: END_ID,
+                value: self.payload,
+                slot: self.first_slot(Kind::Compound),
+            },
+        }
+    }
+
+    #[inline]
+    pub(crate) fn elements(self) -> Elements<'t> {
+        let id = bytes_at(self.block, self.payload).map_or(END_ID, |[id]| *id);
+        let slot = if id >= BYTE_ARRAY_ID {
+            self.first_slot(Kind::List)
+        } else {
+            self.slots
+        };
+        Elements {
+            container: self,
+            left: self.list_length(),
+            next: Child {
+                id,
+                value: self.payload + 5,
+                slot,
+            },
+        }
+    }
+}
+
+#[inline(never)]
+fn find_rare(block: &[u8], payload: usize, slots: usize, key: &str) -> Option<Child> {
+    if !is_rare(key.as_bytes()) {
+        return None;
+    }
+    let container = Container {
+        block,
+        payload,
+        slots,
+    };
+    container.find_bytes(&wire_key(key))
+}
+
+#[inline(never)]
+fn in_table_from(block: &[u8], payload: usize, slots: usize, key: &[u8]) -> Option<Child> {
+    let container = Container {
+        block,
+        payload,
+        slots,
+    };
+    let want = key_tag(key);
+    let mut group = slots;
+    loop {
+        let tags = bytes_at::<8>(block, group)?;
+        let mut lanes = tags.iter().enumerate().filter(|(_, tag)| **tag == want);
+        let child = lanes.find_map(|(lane, _)| container.in_lane(group, lane, key));
+        if child.is_some() {
+            return child;
+        }
+        if tags.last() == Some(&VACANT) {
+            return None;
+        }
+        group += 8 * GROUP;
+    }
+}
+
+#[inline(never)]
+fn in_order_from(block: &[u8], payload: usize, slots: usize, key: &[u8]) -> Option<Child> {
+    let container = Container {
+        block,
+        payload,
+        slots,
+    };
+    let (mut at, mut slot) = (payload, slots);
+    loop {
+        let head = u32::from_le_bytes(*bytes_at(block, at)?);
+        if head as u8 == END_ID {
+            return None;
+        }
+        let child = container.child_at(at, slot, key);
+        if child.is_some() {
+            return child;
+        }
+        let next = container.after_entry(head, at, slot)?;
+        (at, slot) = (next.value, next.slot);
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct Members<'t> {
+    pub container: Container<'t>,
+    pub next: Child,
+}
+
+impl<'t> Members<'t> {
+    #[inline(always)]
+    pub(crate) fn head(&mut self) -> Option<(&'t [u8], Child)> {
+        let block = self.container.block;
+        let [id, high, low] = *bytes_at(block, self.next.value)?;
+        if id == END_ID {
+            return None;
+        }
+        let start = self.next.value + 3;
+        let value = start + text_length(high, low);
+        let slot = self.next.slot;
+        Some((block.get(start..value)?, Child { id, value, slot }))
+    }
+
+    #[inline]
+    pub(crate) fn count(mut self) -> usize {
+        let mut count = 0;
+        while let Some((_, child)) = self.head()
+            && let Some(next) = self.container.after(child)
+        {
+            self.next = next;
+            count += 1;
+        }
+        count
+    }
+}
+
+pub(crate) struct Elements<'t> {
+    pub container: Container<'t>,
+    pub left: usize,
+    pub next: Child,
 }

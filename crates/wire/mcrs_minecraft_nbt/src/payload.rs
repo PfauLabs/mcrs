@@ -5,11 +5,17 @@ use core::ops::Range;
 use crate::error::ReadError;
 use crate::kind::{COMPOUND_ID, END_ID, INT_ID, Kind, STRING_ID};
 
-pub(crate) const TABLE: u32 = 1 << 31;
 pub(crate) const RARE: u32 = 1 << 31;
-pub(crate) const FLAT: usize = 16;
 
 pub(crate) type Slot = [u8; 8];
+
+const TABLE: u64 = 1 << 63;
+const PLAIN: u64 = 1 << 32;
+const LEAST_ELEMENTS: u32 = 8;
+pub(crate) const GROUP: usize = 9;
+pub(crate) const VACANT: u8 = 0x80;
+const VACANT_LANES: u64 = u64::from_le_bytes([VACANT; 8]);
+const EMPTY_KEY: u8 = 0x81;
 
 #[inline(always)]
 pub(crate) fn slot(length: u32, inner: u32) -> Slot {
@@ -189,131 +195,297 @@ pub(crate) fn step<'a>(rest: &'a [u8], slots: &[Slot]) -> Option<(&'a [u8], usiz
 }
 
 #[inline(always)]
-pub(crate) fn table(slots: &[Slot]) -> Option<(&[Slot], &[Slot])> {
-    let size = u64::from_le_bytes(*slots.first()?) as u32;
-    if size & TABLE == 0 {
-        return None;
-    }
-    let (table, slots) = slots.split_at_checked((size & !TABLE) as usize)?;
-    Some((slots, table.get(1..)?))
+fn word(slot: Slot) -> u64 {
+    u64::from_le_bytes(slot)
 }
 
 #[inline(always)]
-pub(crate) fn split(slots: &[Slot]) -> (&[Slot], &[Slot]) {
-    match table(slots) {
-        Some(parts) => parts,
-        None => (slots, &[]),
+pub(crate) fn is_table_head(head: Slot) -> bool {
+    word(head) & TABLE != 0
+}
+
+#[inline(always)]
+pub(crate) fn has_table(slots: &[Slot]) -> bool {
+    slots.first().is_some_and(|head| is_table_head(*head))
+}
+
+#[inline(always)]
+pub(crate) fn is_plain_table(head: Slot) -> bool {
+    word(head) >> 32 == (TABLE | PLAIN) >> 32
+}
+
+#[inline]
+pub(crate) fn table_size(slots: &[Slot], kind: Kind) -> usize {
+    if !has_table(slots) {
+        return 0;
+    }
+    if kind == Kind::List {
+        return 1 + slots.first().map_or(0, |head| slot_length(*head));
+    }
+    let mut at = 0;
+    while let Some(tags) = slots.get(at) {
+        if tags.last() == Some(&VACANT) {
+            let vacant = (word(*tags) ^ VACANT_LANES).leading_zeros() / 8;
+            return at + GROUP - vacant as usize;
+        }
+        at += GROUP;
+    }
+    at
+}
+
+#[inline]
+pub(crate) fn bare(slots: &[Slot], kind: Kind) -> &[Slot] {
+    slots.get(table_size(slots, kind)..).unwrap_or_default()
+}
+
+#[inline(always)]
+pub(crate) fn key_tag(key: &[u8]) -> u8 {
+    match (key.first(), key.last()) {
+        (Some(first), Some(last)) => mixed_tag(*first, *last, key.len()),
+        _ => EMPTY_KEY,
     }
 }
 
 #[inline(always)]
-pub(crate) fn bare(slots: &[Slot]) -> &[Slot] {
-    let (bare, _) = split(slots);
-    bare
+fn mixed_tag(first: u8, last: u8, length: usize) -> u8 {
+    (2 * (usize::from(first) + 2 * usize::from(last) + length)) as u8 | EMPTY_KEY
 }
 
-#[derive(Clone)]
+#[inline(always)]
+fn tag_at(input: &[u8], entry: usize) -> u8 {
+    let Some(&[_, high, low, first]) = input.get(entry..).and_then(|b| b.first_chunk()) else {
+        return EMPTY_KEY;
+    };
+    let length = text_length(high, low);
+    match input.get(entry + 2 + length) {
+        Some(last) if length != 0 => mixed_tag(first, *last, length),
+        _ => EMPTY_KEY,
+    }
+}
+
+#[inline(always)]
+fn room(slots: &mut Vec<Slot>, first: usize, size: usize) -> &mut [Slot] {
+    let end = slots.len();
+    slots.resize(end + size, Slot::default());
+    let own = slots.get_mut(first..).unwrap_or_default();
+    shift(own.as_flattened_mut(), 0..(end - first) * 8, size * 8);
+    own.get_mut(..size).unwrap_or_default()
+}
+
+#[inline(always)]
+pub(crate) fn index_small(
+    input: &[u8],
+    start: usize,
+    count: usize,
+    slots: &mut Vec<Slot>,
+    first: usize,
+) {
+    let size = count + 1;
+    let own = slots.len() - first;
+    slots.extend_from_slice(&[Slot::default(); 8]);
+    slots.truncate(first + own + size);
+    let all = slots.get_mut(first..).unwrap_or_default();
+    for at in (0..own).rev() {
+        let slot = all.get(at).copied().unwrap_or_default();
+        if let Some(to) = all.get_mut(at + size) {
+            *to = slot;
+        }
+    }
+    let Some((head, all)) = all.split_first_mut() else {
+        return;
+    };
+    let mut tags = VACANT_LANES;
+    let (mut from, mut slot) = (start, count);
+    for lane in 0..count {
+        let Some(&[id, high, low, first]) = input.get(from..).and_then(|b| b.first_chunk()) else {
+            return;
+        };
+        let length = text_length(high, low);
+        let value = from + 3 + length;
+        let Some(&[last, high, low]) = input.get(value - 1..).and_then(|b| b.first_chunk()) else {
+            return;
+        };
+        let tag = if length == 0 {
+            EMPTY_KEY
+        } else {
+            mixed_tag(first, last, length)
+        };
+        tags ^= u64::from(tag ^ VACANT) << (8 * lane);
+        if let Some(entry) = all.get_mut(lane) {
+            *entry = self::slot((from - start) as u32, slot as u32 + 1);
+        }
+        let (size, inner) = if id == INT_ID {
+            (4, 0)
+        } else if id == STRING_ID {
+            (2 + text_length(high, low), 0)
+        } else if id == COMPOUND_ID {
+            let own = all.get(slot).copied().unwrap_or_default();
+            (slot_length(own), 1 + slot_inner(own))
+        } else {
+            let value = input.get(value..).unwrap_or_default();
+            let Some(sizes) = rare(id, value, all.get(slot..).unwrap_or_default()) else {
+                return;
+            };
+            sizes
+        };
+        from = value + size;
+        slot += inner;
+    }
+    *head = tags.to_le_bytes();
+}
+
+#[inline(always)]
+pub(crate) fn index_compound(
+    input: &[u8],
+    start: usize,
+    entries: &[u64],
+    slots: &mut Vec<Slot>,
+    first: usize,
+) {
+    let size = entries.len() + entries.len() / 8 + 1;
+    let base = word(slot(start as u32, first as u32)).wrapping_sub((size as u64) << 32);
+    let mut lanes = entries.chunks(8);
+    for group in room(slots, first, size).chunks_mut(GROUP) {
+        let Some((tags, group)) = group.split_first_mut() else {
+            return;
+        };
+        *tags = [VACANT; 8];
+        let entries = lanes.next().unwrap_or_default();
+        for ((to, entry), tag) in group.iter_mut().zip(entries).zip(tags) {
+            *to = entry.wrapping_sub(base).to_le_bytes();
+            *tag = tag_at(input, *entry as u32 as usize);
+        }
+    }
+}
+
+pub(crate) fn index_list(payload: &[u8], slots: &mut Vec<Slot>, first: usize, plain: bool) {
+    let Some(&[COMPOUND_ID, a, b, c, d]) = payload.first_chunk() else {
+        return;
+    };
+    let count = u32::from_be_bytes([a, b, c, d]);
+    if count < LEAST_ELEMENTS {
+        return;
+    }
+    let size = 1 + count as usize;
+    room(slots, first, size);
+    let Some((table, own)) = slots
+        .get_mut(first..)
+        .and_then(|slots| slots.split_at_mut_checked(size))
+    else {
+        return;
+    };
+    let Some((head, table)) = table.split_first_mut() else {
+        return;
+    };
+    *head = (TABLE | if plain { PLAIN } else { 0 } | u64::from(count)).to_le_bytes();
+    let (mut start, mut at) = (5, 0);
+    for entry in table {
+        *entry = slot(start as u32, (at + size) as u32);
+        let child = own.get(at).copied().unwrap_or_default();
+        start += slot_length(child);
+        at += 1 + slot_inner(child);
+    }
+}
+
+#[inline]
+pub(crate) fn indexed_element(slots: &[Slot], index: usize) -> Option<(usize, usize)> {
+    let entry = *slots.get(1 + index)?;
+    let slot = slot_inner(entry).checked_sub(table_size(slots, Kind::List))?;
+    Some((slot_length(entry), slot))
+}
+
+#[derive(Clone, Default)]
 pub(crate) struct Encoded(pub(crate) Box<[u8]>);
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Head {
     pub(crate) start: u32,
-    pub(crate) end: u32,
     pub(crate) slots: u32,
-    pub(crate) count: u32,
     pub(crate) levels: u32,
+    pub(crate) length: u32,
+    pub(crate) count: u32,
 }
 
 impl Head {
     pub(crate) const SIZE: usize = 20;
+    const SIZES: usize = Self::SIZE - 8;
 
     #[inline(always)]
-    fn bytes(self) -> [u8; Self::SIZE] {
-        let mut out = [0; Self::SIZE];
-        for (to, v) in out.as_chunks_mut::<4>().0.iter_mut().zip([
-            self.start,
-            self.end,
-            self.slots,
-            self.count,
-            self.levels,
-        ]) {
-            *to = v.to_le_bytes();
-        }
-        out
+    pub(crate) fn is_taken(self) -> bool {
+        self.slots != Self::SIZE as u32
     }
 }
 
-#[cold]
-#[inline(never)]
-fn moved(start: u32) -> usize {
-    start as usize
+const AFTER_SLOTS: Slot = [0; 8];
+
+#[inline(always)]
+fn put_slot(to: &mut [u8], at: usize, slot: Slot) {
+    if let Some(to) = to.get_mut(at..at + 8).and_then(<[u8]>::first_chunk_mut) {
+        *to = slot;
+    }
 }
 
 impl Encoded {
     #[inline]
     pub(crate) fn new(payload: &[u8], slots: &[Slot], levels: u32, slack: usize) -> Self {
-        let mut v = Vec::with_capacity(payload.len() + slots.len() * 8 + Head::SIZE + slack);
-        v.extend_from_slice(payload);
+        let start = Self::size(0, slots.len());
+        let mut v = Vec::with_capacity(start + payload.len() + slack);
+        v.extend_from_slice(&slot(start as u32, Head::SIZE as u32));
+        v.extend_from_slice(&levels.to_le_bytes());
+        v.extend_from_slice(&slot(payload.len() as u32, slots.len() as u32));
         v.extend_from_slice(slots.as_flattened());
+        v.extend_from_slice(&AFTER_SLOTS);
+        v.extend_from_slice(payload);
         if slack != 0 {
             v.resize(v.len() + slack, 0);
         }
-        v.extend_from_slice(
-            &Head {
-                start: 0,
-                end: payload.len() as u32,
-                slots: payload.len() as u32,
-                count: slots.len() as u32,
-                levels,
-            }
-            .bytes(),
-        );
         Self(v.into_boxed_slice())
     }
 
     #[inline(always)]
+    pub(crate) fn size(payload: usize, slots: usize) -> usize {
+        Head::SIZE + slots * 8 + AFTER_SLOTS.len() + payload
+    }
+
+    #[inline(always)]
     pub(crate) fn head(&self) -> Head {
-        let Some(b) = self.0.last_chunk::<{ Head::SIZE }>() else {
+        let Some(head) = self.0.first_chunk::<{ Head::SIZE }>() else {
             return Head::default();
         };
-        let pair = |at: usize| {
-            b.get(at..at + 8)
-                .and_then(|b| b.first_chunk::<8>())
-                .map_or(0, |b| u64::from_le_bytes(*b))
-        };
-        let (payload, slots) = (pair(0), pair(8));
-        let levels = b.last_chunk::<4>().map_or(0, |b| u32::from_le_bytes(*b));
+        let mut rest = head.as_slice();
+        let places = take_array(&mut rest).unwrap_or_default();
+        let levels = take_array(&mut rest).unwrap_or_default();
+        let sizes = take_array(&mut rest).unwrap_or_default();
         Head {
-            start: payload as u32,
-            end: (payload >> 32) as u32,
-            slots: slots as u32,
-            count: (slots >> 32) as u32,
-            levels,
+            start: slot_length(places) as u32,
+            slots: slot_inner(places) as u32,
+            levels: u32::from_le_bytes(levels),
+            length: slot_length(sizes) as u32,
+            count: slot_inner(sizes) as u32,
         }
     }
 
     #[inline(always)]
     pub(crate) fn set_head(&mut self, h: Head) {
-        if let Some(b) = self.0.last_chunk_mut::<{ Head::SIZE }>()
-            && let ([payload, slots], levels) = b.as_chunks_mut::<8>()
-            && let Some(levels) = levels.first_chunk_mut::<4>()
+        if let Some(head) = self.0.first_chunk_mut::<{ Head::SIZE }>()
+            && let Some((places, rest)) = head.split_first_chunk_mut()
+            && let Some((levels, rest)) = rest.split_first_chunk_mut()
+            && let Some(sizes) = rest.first_chunk_mut()
         {
-            *payload = slot(h.start, h.end);
-            *slots = slot(h.slots, h.count);
+            *places = slot(h.start, h.slots);
             *levels = h.levels.to_le_bytes();
+            *sizes = slot(h.length, h.count);
         }
     }
 
     #[inline(always)]
     pub(crate) fn parts(&self) -> (&[u8], &[Slot], u32) {
         let h = self.head();
-        let start = if h.start == 0 { 0 } else { moved(h.start) };
-        let slots = h.slots as usize;
+        let (start, slots) = (h.start as usize, h.slots as usize);
         let (Some(payload), Some(slots)) = (
-            self.0.get(start..h.end as usize),
+            self.0.get(start..start + h.length as usize),
             self.0.get(slots..slots + h.count as usize * 8),
         ) else {
-            moved(0);
             return (&[], &[], 0);
         };
         (payload, slots.as_chunks().0, h.levels)
@@ -321,44 +493,29 @@ impl Encoded {
 
     pub(crate) fn splice(&mut self, from: usize, to: usize, own: Range<usize>, entry: &[u8]) {
         let mut h = self.head();
-        let (_, all, _) = self.parts();
-        let bare_count = bare(all).len() as u32;
-        h.slots += (h.count - bare_count) * 8;
-        h.count = bare_count;
-        let (end, count) = ((h.end - h.start) as usize, h.count as usize - own.len());
-        let grown = end + entry.len() - (to - from);
-        let need = grown.max(end) + h.count as usize * 8 + Head::SIZE;
-        if need > self.0.len() {
-            let (payload, slots, _) = self.parts();
-            *self = Self::new(payload, bare(slots), h.levels, need + 64 - end);
+        let (payload, all, levels) = self.parts();
+        let bare = bare(all, Kind::Compound);
+        let count = bare.len() - own.len();
+        let grown = payload.len() + entry.len() - (to - from);
+        if h.start as usize + grown > self.0.len() {
+            *self = Self::new(payload, bare, levels, grown + 64 - payload.len());
             h = self.head();
+        } else {
+            h.slots += ((all.len() - bare.len()) * 8) as u32;
         }
         let v = &mut self.0;
-        let slots = h.slots as usize;
-        if h.start != 0 {
-            shift(v, h.start as usize..h.end as usize, 0);
-        }
-        if !own.is_empty() {
+        let (slots, start) = (h.slots as usize, h.start as usize);
+        if h.is_taken() || !own.is_empty() {
+            let kept = Head::SIZE + own.start * 8;
+            shift(v, slots..slots + own.start * 8, Head::SIZE);
             shift(
                 v,
-                slots + own.end * 8..slots + h.count as usize * 8,
-                slots + own.start * 8,
+                slots + own.end * 8..slots + (count + own.len()) * 8,
+                kept,
             );
+            put_slot(v, Head::SIZE + count * 8, AFTER_SLOTS);
         }
-        if grown >= end {
-            if let &[one] = v
-                .get(slots..slots + count * 8)
-                .unwrap_or_default()
-                .as_chunks::<8>()
-                .0
-            {
-                if let Some(to) = v.get_mut(grown..).and_then(|v| v.first_chunk_mut::<8>()) {
-                    *to = one;
-                }
-            } else if count != 0 {
-                shift(v, slots..slots + count * 8, grown);
-            }
-        }
+        let (from, to, end) = (start + from, start + to, start + h.length as usize);
         if to == end - 1 {
             if let Some(last) = v.get_mut(from + entry.len()) {
                 *last = END_ID;
@@ -366,61 +523,39 @@ impl Encoded {
         } else {
             shift(v, to..end, from + entry.len());
         }
-        if grown < end && count != 0 {
-            shift(v, slots..slots + count * 8, grown);
-        }
-        if let Some(b) = v.get_mut(from..from + entry.len()) {
-            copy(b, entry);
+        if let Some(place) = v.get_mut(from..from + entry.len()) {
+            copy(place, entry);
         }
         self.set_head(Head {
-            start: 0,
-            end: grown as u32,
-            slots: grown as u32,
+            start: h.start,
+            slots: Head::SIZE as u32,
+            levels,
+            length: grown as u32,
             count: count as u32,
-            levels: h.levels,
         });
     }
 
     #[inline]
     pub(crate) fn append(&mut self, kind: Kind, key: &[u8], number: (u64, usize)) -> bool {
         let h = self.head();
-        let end = h.end as usize;
-        let grown = end + 3 + key.len() + number.1;
-        if h.count > 1
-            || h.start != 0
-            || h.slots != h.end
-            || key.len() > 22
-            || grown + 16 + Head::SIZE > self.0.len()
-        {
+        if h.is_taken() || key.len() > 22 {
             return false;
         }
-        let slot = self
-            .0
-            .get(end..end + 8)
-            .and_then(|s| s.first_chunk::<8>())
-            .copied()
-            .unwrap_or_default();
-        if let Some(to) = self.0.get_mut(end - 1..grown + 16) {
-            if let [a, b, c, ..] = to {
-                (*a, *b, *c) = (kind.id(), 0, key.len() as u8);
-            }
-            copy_small(to, 3, key);
-            let at = 3 + key.len();
-            put_word(to, at, number);
-            if let Some((last, to)) = to
-                .get_mut(at + number.1..)
-                .and_then(<[u8]>::split_first_mut)
-                && let Some(to) = to.first_chunk_mut::<8>()
-            {
-                *last = END_ID;
-                *to = slot;
-            }
+        let added = 3 + key.len() + number.1;
+        let end = (h.start + h.length) as usize;
+        let Some(to) = self.0.get_mut(end - 1..end + added + 8) else {
+            return false;
+        };
+        if let [a, b, c, ..] = to {
+            (*a, *b, *c) = (kind.id(), 0, key.len() as u8);
         }
-        self.set_head(Head {
-            end: grown as u32,
-            slots: grown as u32,
-            ..h
-        });
+        copy_small(to, 3, key);
+        put_word(to, 3 + key.len(), number);
+        if let Some(last) = to.get_mut(added) {
+            *last = END_ID;
+        }
+        let length = h.length + added as u32;
+        put_slot(&mut self.0, Head::SIZES, slot(length, h.count));
         true
     }
 }

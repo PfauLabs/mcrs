@@ -7,14 +7,17 @@ use crate::kind::{
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
 use crate::payload::{
-    FLAT, RARE, Slot, TABLE, bare, fixed_size, shift, slot, slot_inner, slot_length, step,
-    take_array, take_string,
+    RARE, Slot, bare, fixed_size, index_compound, index_list, index_small, slot, slot_inner,
+    slot_length, step, take_array, take_string,
 };
 use crate::string::{StrRef, glance, is_rare};
 
 const INDEX_KEPT_BYTES: usize = 64 * 1024;
 
 const WIDE: u32 = 8;
+const NESTED: u32 = 3;
+const LARGE: usize = 256;
+const FEW_SLOTS: usize = 16;
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Facts {
@@ -539,93 +542,40 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
         matches!(self.input.get(start..), Some([_, 0, 0, ..]))
     }
 
+    #[inline(always)]
+    fn is_large(&self) -> bool {
+        let start = self.slots.get(self.slot).map_or(0, |s| slot_length(*s));
+        self.position() - start >= LARGE
+    }
+
     #[inline(never)]
     fn table(&mut self, compound: bool) {
-        let Some(&own) = self.slots.get(self.slot) else {
-            return;
-        };
+        let start = self.slots.get(self.slot).map_or(0, |s| slot_length(*s));
         let first = self.slot + 1;
-        let payload = self
-            .input
-            .get(slot_length(own)..self.position())
-            .unwrap_or_default();
-        let count = self.slots.len();
-        self.slots.push(Slot::default());
-        if compound {
-            let mut at = first;
-            let mut rest = payload;
-            let kept = self.marks.masks.len();
-            let mut lane = 0;
-            while let Some((key, size, own)) =
-                step(rest, self.slots.get(at..count).unwrap_or_default())
-            {
-                self.slots.push(slot(
-                    (payload.len() - rest.len()) as u32,
-                    (at - first) as u32,
-                ));
-                if lane == 0 {
-                    self.marks.masks.push(0);
-                }
-                if let Some(word) = self.marks.masks.last_mut() {
-                    *word |= key_tag(key) << lane;
-                }
-                lane = (lane + 16) % 64;
-                at += own;
-                rest = rest.get(size..).unwrap_or_default();
-            }
-            let masks = self.marks.masks.get(kept..).unwrap_or_default();
-            self.slots
-                .extend(masks.iter().map(|mask| mask.to_le_bytes()));
-            self.marks.masks.truncate(kept);
-        } else {
-            let elements = payload
-                .first_chunk::<5>()
-                .map_or(0, |&[_, a, b, c, d]| u32::from_be_bytes([a, b, c, d]))
-                as usize;
-            let mut offset = 5_u32;
-            if elements < WIDE as usize || payload.first() != Some(&COMPOUND_ID) {
-                self.slots.truncate(count);
-                return;
-            }
-            if elements == count - first {
-                self.slots.reserve(elements / FLAT + 2);
-                for from in (first..count).step_by(FLAT) {
-                    self.slots.push(slot(offset, 0));
-                    offset += self
-                        .slots
-                        .get(from..(from + FLAT).min(count))
-                        .unwrap_or_default()
-                        .iter()
-                        .fold(0, |n, s| n + slot_length(*s) as u32);
-                }
-            } else {
-                let mut at = first;
-                for _ in 0..elements {
-                    let Some(&child) = self.slots.get(at) else {
-                        self.slots.truncate(count);
-                        return;
-                    };
-                    self.slots.push(slot(offset, (at - first) as u32));
-                    offset += slot_length(child) as u32;
-                    at += 1 + slot_inner(child);
-                }
-            }
+        if !compound {
+            let payload = self.input.get(start..self.position()).unwrap_or_default();
+            index_list(payload, self.slots, first, !self.wrappers);
+            return;
         }
-        let size = self.slots.len() - count;
-        if let Some(head) = self.slots.get_mut(count) {
-            *head = slot(TABLE | size as u32, 0);
+        let keys = self.mask.count_ones();
+        if keys < WIDE && self.mask & SUSPECT == 0 && self.slots.len() - first <= FEW_SLOTS {
+            index_small(self.input, start, keys as usize, self.slots, first);
+            return;
         }
-        let kept = self.marks.masks.len();
-        let table = self.slots.get(count..).unwrap_or_default();
-        let words = table.iter().map(|slot| u64::from_le_bytes(*slot));
-        self.marks.masks.extend(words);
-        let own = self.slots.get_mut(first..).unwrap_or_default();
-        shift(own.as_flattened_mut(), 0..(count - first) * 8, size * 8);
-        let moved = self.marks.masks.get(kept..).unwrap_or_default();
-        for (to, word) in own.iter_mut().zip(moved) {
-            *to = word.to_le_bytes();
+        let entries = &mut self.marks.masks;
+        let kept = entries.len();
+        let (mut at, mut inside) = (start, first);
+        while let Some((_, size, inner)) = step(
+            self.input.get(at..).unwrap_or_default(),
+            self.slots.get(inside..).unwrap_or_default(),
+        ) {
+            entries.push(u64::from_le_bytes(slot(at as u32, inside as u32)));
+            at += size;
+            inside += inner;
         }
-        self.marks.masks.truncate(kept);
+        let entry = entries.get(kept..).unwrap_or_default();
+        index_compound(self.input, start, entry, self.slots, first);
+        entries.truncate(kept);
     }
 
     #[inline(always)]
@@ -637,10 +587,12 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
             if self.mask & EMPTY != 0 {
                 self.wrappers |= self.starts_with_empty_key();
             }
+            let inner = self.slots.len() - self.slot - 1;
             let wide = if compound {
-                self.mask.count_ones() >= WIDE
+                let keys = self.mask.count_ones();
+                keys >= WIDE || keys >= NESTED && inner != 0 && self.is_large()
             } else {
-                self.slots.len() - self.slot > WIDE as usize
+                inner >= WIDE as usize
             };
             if wide {
                 self.table(compound);
@@ -718,16 +670,11 @@ fn odd_text(text: &[u8]) -> Result<bool, ReadError> {
         .map_err(|_| ReadError::Text)
 }
 
-#[inline(always)]
-pub(crate) fn key_tag(key: &[u8]) -> u64 {
-    (key.len() as u64 & 0xFF) | (u64::from(key.last().copied().unwrap_or_default()) << 8)
-}
-
 #[cold]
 #[inline(never)]
 fn repeats(payload: &[u8], slots: &[Slot]) -> bool {
     let keys = || {
-        let (mut rest, mut slots) = (payload, bare(slots));
+        let (mut rest, mut slots) = (payload, bare(slots, Kind::Compound));
         core::iter::from_fn(move || {
             let (key, size, own) = step(rest, slots)?;
             rest = rest.get(size..)?;
