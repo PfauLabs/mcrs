@@ -11,7 +11,7 @@ use serde::de::{self, Deserialize, DeserializeSeed, Visitor};
 use serde::forward_to_deserialize_any;
 
 use crate::nbt_array::NBT_LIST_TAG;
-use crate::number::{Scalar, size, split_number};
+use crate::number::{NumberDeserializer, size, split_number};
 
 #[derive(Debug)]
 struct Dropped;
@@ -495,7 +495,7 @@ impl<'de, const ID: u8, const N: usize> de::SeqAccess<'de> for Nums<'de, ID, N> 
         };
         self.0 = rest;
         let number = split_number(&mut &head[..], ID).ok_or(Dropped)?;
-        seed.deserialize(Scalar::new(number)).map(Some)
+        seed.deserialize(NumberDeserializer::new(number)).map(Some)
     }
 
     #[inline(always)]
@@ -538,12 +538,12 @@ impl<const C: bool> De<'_, '_, C> {
     }
 
     #[inline(always)]
-    fn number(self) -> R<Scalar<Dropped>> {
+    fn number(self) -> R<NumberDeserializer<Dropped>> {
         let id = self.id;
         let cur = self.cur;
         let number = split_number(&mut cur.input, id).ok_or(Dropped)?;
         cur.bytes(size(id));
-        Ok(Scalar::new(number))
+        Ok(NumberDeserializer::new(number))
     }
 }
 
@@ -575,7 +575,7 @@ macro_rules! convert {
 fn converted<'de, V: Visitor<'de>, const C: bool>(
     value: De<'_, 'de, C>,
     visitor: V,
-    visit: impl FnOnce(Scalar<Dropped>, V) -> R<V::Value>,
+    visit: impl FnOnce(NumberDeserializer<Dropped>, V) -> R<V::Value>,
 ) -> R<V::Value> {
     let Some((number, rest)) = widened(value.cur.input, value.id) else {
         return value.other();
@@ -584,7 +584,7 @@ fn converted<'de, V: Visitor<'de>, const C: bool>(
     let cur = value.cur;
     cur.input = rest;
     cur.bytes(size(id));
-    visit(Scalar::new(number), visitor)
+    visit(NumberDeserializer::new(number), visitor)
 }
 
 #[cold]

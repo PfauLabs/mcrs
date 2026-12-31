@@ -37,11 +37,11 @@ pub(crate) fn split_number(input: &mut &[u8], id: u8) -> Option<Number> {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Scalar<E>(Number, PhantomData<E>);
+pub struct NumberDeserializer<E>(Number, PhantomData<E>);
 
-impl<E> Scalar<E> {
+impl<E> NumberDeserializer<E> {
     #[inline(always)]
-    pub(crate) fn new(number: Number) -> Self {
+    pub fn new(number: Number) -> Self {
         Self(number, PhantomData)
     }
 }
@@ -56,7 +56,7 @@ macro_rules! convert {
     )*};
 }
 
-impl<'de, E: de::Error> Deserializer<'de> for Scalar<E> {
+impl<'de, E: de::Error> Deserializer<'de> for NumberDeserializer<E> {
     type Error = E;
 
     convert! {

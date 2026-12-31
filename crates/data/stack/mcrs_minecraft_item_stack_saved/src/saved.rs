@@ -14,7 +14,7 @@ use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt_serde::NumberDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -169,7 +169,7 @@ pub fn write_saved_optional<L: NameIds + IdNames>(
 }
 
 pub fn read_slot(number: Number) -> Option<u8> {
-    strict(TagDeserializer(number)).ok()
+    strict(NumberDeserializer::<mcrs_minecraft_nbt::Error>::new(number)).ok()
 }
 
 pub fn read_saved_with_slot<L: NameIds>(

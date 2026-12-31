@@ -6,8 +6,10 @@ use serde::{Deserialize, forward_to_deserialize_any};
 
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{
-    Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number,
+    Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
 };
+
+use crate::number::NumberDeserializer;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -37,70 +39,11 @@ macro_rules! number_read {
     ($($name:ident),* $(,)?) => {$(
         fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
             match self.0.as_number() {
-                Some(number) => TagDeserializer(number).$name(visitor),
+                Some(number) => NumberDeserializer::new(number).$name(visitor),
                 None => self.deserialize_any(visitor),
             }
         }
     )*};
-}
-
-macro_rules! numeric_read {
-    ($($name:ident $visit:ident |$number:ident| $value:expr;)*) => {$(
-        fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-            let $number = self.0;
-            visitor.$visit($value)
-        }
-    )*};
-}
-
-impl<'de> de::Deserializer<'de> for TagDeserializer<Number> {
-    type Error = Error;
-
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self.0 {
-            Number::Byte(v) => visitor.visit_i8(v),
-            Number::Short(v) => visitor.visit_i16(v),
-            Number::Int(v) => visitor.visit_i32(v),
-            Number::Long(v) => visitor.visit_i64(v),
-            Number::Float(_) => visitor.visit_f32(self.0.to_f32()),
-            Number::Double(_) => visitor.visit_f64(self.0.to_f64()),
-        }
-    }
-
-    numeric_read! {
-        deserialize_bool visit_bool |number| number.to_bool();
-        deserialize_i8 visit_i8 |number| number.to_i32() as i8;
-        deserialize_i16 visit_i16 |number| number.to_i32() as i16;
-        deserialize_i32 visit_i32 |number| number.to_i32();
-        deserialize_i64 visit_i64 |number| number.to_i64();
-        deserialize_u8 visit_u8 |number| number.to_i32() as u8;
-        deserialize_u16 visit_u16 |number| number.to_i32() as u16;
-        deserialize_u32 visit_u32 |number| number.to_i32() as u32;
-        deserialize_u64 visit_u64 |number| number.to_i64() as u64;
-        deserialize_f32 visit_f32 |number| number.to_f32();
-        deserialize_f64 visit_f64 |number| number.to_f64();
-    }
-
-    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        visitor.visit_some(self)
-    }
-
-    fn deserialize_newtype_struct<V: Visitor<'de>>(
-        self,
-        _name: &'static str,
-        visitor: V,
-    ) -> Result<V::Value> {
-        visitor.visit_newtype_struct(self)
-    }
-
-    forward_to_deserialize_any! {
-        char str string bytes byte_buf unit unit_struct seq tuple tuple_struct map struct enum
-        identifier ignored_any
-    }
-
-    fn is_human_readable(&self) -> bool {
-        false
-    }
 }
 
 fn end_is_no_value() -> Error {
@@ -144,7 +87,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer {
                     .into_iter()
                     .map(|(key, tag)| (key, TagDeserializer(tag))),
             )),
-            other => TagDeserializer(other.as_number().ok_or_else(end_is_no_value)?)
+            other => NumberDeserializer::new(other.as_number().ok_or_else(end_is_no_value)?)
                 .deserialize_any(visitor),
         }
     }
@@ -319,7 +262,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<&'de NbtTag> {
                 visitor.visit_seq(SeqDeserializer::new(v.iter().map(TagDeserializer)))
             }
             NbtTag::Compound(v) => TagDeserializer(v).deserialize_any(visitor),
-            other => TagDeserializer(other.as_number().ok_or_else(end_is_no_value)?)
+            other => NumberDeserializer::new(other.as_number().ok_or_else(end_is_no_value)?)
                 .deserialize_any(visitor),
         }
     }

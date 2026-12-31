@@ -18,7 +18,7 @@ pub use error::{Error, WireBytesError};
 pub use nbt_array::{
     ArrayKind, ArrayVisitor, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array,
 };
-pub use number::{nbt_flag, whole};
+pub use number::{NumberDeserializer, nbt_flag, whole};
 pub use read::{
     DEFAULT_INFLATE_LIMIT, from_file, from_file_in_place, from_file_seed, from_gzip, from_network,
     from_network_in_place, from_network_seed, from_stream,

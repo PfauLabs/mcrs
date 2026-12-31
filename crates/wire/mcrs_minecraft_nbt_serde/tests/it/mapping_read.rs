@@ -521,7 +521,7 @@ fn an_array_in_place_of_an_enum_that_declares_more_than_the_input_is_an_error() 
     let bytes =
         hex("0a0000 0700046461746100 0e6d696e6563726166743a66756c6c030005616674657200 00000700");
     let error = from_file::<Stored<Status>>(&bytes).expect_err("a truncated array");
-    assert!(error.message.contains("invalid type"), "{error:?}");
+    assert_eq!(error.fault, Fault::Truncated, "{error:?}");
     assert!(from_file::<Tolerant>(&bytes).is_err());
 }
 

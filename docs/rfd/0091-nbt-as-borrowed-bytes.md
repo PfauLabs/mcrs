@@ -757,7 +757,7 @@ empty name (NBT-ROOT-003). The other names serve old protocols.
 
 ### serde
 
-The tree reader takes a `Tag`, a `&'de Tag`, a `&'de Compound` or a `Number`. From bytes, it gives a string with `visit_borrowed_str` and an array with
+The tree reader takes a `Tag`, a `&'de Tag` or a `&'de Compound`. `NumberDeserializer` reads one `Number`. From bytes, it gives a string with `visit_borrowed_str` and an array with
 `visit_borrowed_bytes`. A field of the type `&'de str` fails for a string that needs a decode, for example a
 string with an emoji. The documentation tells a user to write `Cow<'de, str>` with `#[serde(borrow)]`.
 
@@ -780,7 +780,7 @@ The first reader depends on these shapes. Each other shape was slower in a measu
   the index.
 
 **Numbers.** `Number` has the only conversion of a number (NBT-NUM-010). The two readers over bytes and the reader of
-a tree call `to_i32`, `to_i64`, `to_f32`, `to_f64` and `to_bool`. A field with a strict range checks it in its own type.
+a tree use `NumberDeserializer`, which calls `to_i32`, `to_i64`, `to_f32`, `to_f64` and `to_bool`. A field with a strict range checks it in its own type.
 
 **The budget of a read.** An unlimited budget has no count, and it stays unlimited. Each other budget has the exact
 charge. The reader compares it before a visitor gets a key, a string, an array or a list.
@@ -1149,7 +1149,7 @@ makes a view is `TagView::of`, and `same_value` is a function of `view`.
 | Files of `nbt_serde/src` | Content |
 |---|---|
 | `error` | the error of a read and the error of a write |
-| `number` | the read of one number, its conversion to the type that a visitor asks for, `nbt_flag` and `whole` |
+| `number` | the read of one number, `NumberDeserializer` with the conversion to the type that a visitor asks for, `nbt_flag` and `whole` |
 | `nbt_array` | the kinds of an array, and the names by which a type asks for an array or for the bytes of a list |
 | `single_pass` | the first reader, its error with no text and its skip |
 | `exact` | the exact reader |

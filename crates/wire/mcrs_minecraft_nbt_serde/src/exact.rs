@@ -13,7 +13,7 @@ use serde::forward_to_deserialize_any;
 
 use crate::error::Error;
 use crate::nbt_array::NBT_LIST_TAG;
-use crate::number::{Scalar, size, split_number};
+use crate::number::{NumberDeserializer, size, split_number};
 
 #[cold]
 #[inline(never)]
@@ -315,14 +315,14 @@ impl<'r, 'de> Value<'r, 'de> {
     }
 
     #[inline(always)]
-    fn scalar(self) -> Result<Scalar<Error>, Self> {
+    fn scalar(self) -> Result<NumberDeserializer<Error>, Self> {
         if !matches!(self.id, BYTE_ID..=DOUBLE_ID) {
             return Err(self);
         }
         let (reader, id) = self.claim();
         reader.bytes += size(id) as u64;
         match reader.number(id) {
-            Ok(number) => Ok(Scalar::new(number)),
+            Ok(number) => Ok(NumberDeserializer::new(number)),
             Err(_) => Err(Value { reader, id: END_ID }),
         }
     }
@@ -967,7 +967,7 @@ impl<'de, const ID: u8> de::SeqAccess<'de> for Scalars<'de, ID> {
         seed: T,
     ) -> Result<Option<T::Value>, Error> {
         match split_number(&mut self.rest, ID) {
-            Some(number) => seed.deserialize(Scalar::new(number)).map(Some),
+            Some(number) => seed.deserialize(NumberDeserializer::new(number)).map(Some),
             None => Ok(None),
         }
     }
