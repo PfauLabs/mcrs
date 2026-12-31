@@ -32,7 +32,7 @@ impl<'r, 'de, E: Refuse> Entries<'r, 'de, E> {
     }
 
     #[inline(always)]
-    fn key(&mut self) -> Result<Option<&'de [u8]>, E> {
+    fn key(&mut self) -> Result<Option<StrRef<'de>>, E> {
         loop {
             if self.ended {
                 return Ok(None);
@@ -56,7 +56,7 @@ impl<'r, 'de, E: Refuse> Entries<'r, 'de, E> {
     }
 
     #[cold]
-    fn replaced(&self, key: &[u8], at: usize) -> bool {
+    fn replaced(&self, key: StrRef<'_>, at: usize) -> bool {
         place_of(self.fields, key)
             .and_then(|field| self.last.get(field))
             .is_some_and(|&last| last != at)
@@ -76,8 +76,8 @@ impl<'r, 'de, E: Refuse> Entries<'r, 'de, E> {
     }
 }
 
-fn place_of(fields: &[&str], key: &[u8]) -> Option<usize> {
-    fields.iter().position(|&field| StrRef::new(key) == *field)
+fn place_of(fields: &[&str], key: StrRef<'_>) -> Option<usize> {
+    fields.iter().position(|&field| key == *field)
 }
 
 #[cold]
@@ -179,7 +179,7 @@ fn wrapped_entries<E: Refuse>(mut probe: Reader<'_, E>) -> Option<usize> {
         if id == END_ID {
             return (entries != 0).then_some(entries);
         }
-        if !probe.string().ok()?.is_empty() {
+        if !probe.string().ok()?.as_bytes().is_empty() {
             return None;
         }
         probe.skip(id).ok()?;
@@ -255,14 +255,14 @@ impl<'de, const ID: u8, E: Refuse> de::SeqAccess<'de> for Scalars<'de, ID, E> {
 }
 
 pub(crate) enum Variant<'r, 'de, E> {
-    Unit(&'de [u8], PhantomData<E>),
+    Unit(StrRef<'de>, PhantomData<E>),
     Array {
         variant: &'static str,
         payload: Payload<'de, E>,
     },
     Entry {
         reader: &'r mut Reader<'de, E>,
-        key: &'de [u8],
+        key: StrRef<'de>,
         id: u8,
     },
 }
@@ -320,7 +320,7 @@ fn same_key_entries<E: Refuse>(mut probe: Reader<'_, E>) -> usize {
             return entries.max(1);
         }
         let Ok(key) = probe.string() else { return 1 };
-        if *first.get_or_insert(key) != key || probe.skip(id).is_err() {
+        if first.get_or_insert(key).as_bytes() != key.as_bytes() || probe.skip(id).is_err() {
             return 1;
         }
         entries += 1;
@@ -333,11 +333,11 @@ impl<'de, E: Refuse> de::EnumAccess<'de> for Variant<'_, 'de, E> {
 
     fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> Result<(V::Value, Self), E> {
         let name = match &self {
-            Self::Unit(text, _) => seed.deserialize(Key(text, PhantomData))?,
+            Self::Unit(text, _) => seed.deserialize(Key(*text, PhantomData))?,
             Self::Array { variant, .. } => {
                 seed.deserialize(de::value::BorrowedStrDeserializer::new(variant))?
             }
-            Self::Entry { key, .. } => seed.deserialize(Key(key, PhantomData))?,
+            Self::Entry { key, .. } => seed.deserialize(Key(*key, PhantomData))?,
         };
         Ok((name, self))
     }

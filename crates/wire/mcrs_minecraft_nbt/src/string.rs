@@ -1,7 +1,8 @@
 use alloc::borrow::Cow;
 use alloc::string::String;
 
-use crate::error::MalformedString;
+use crate::error::{MalformedString, ReadError};
+use crate::payload::take_string;
 
 #[inline]
 pub(crate) fn ascii_str(bytes: &[u8]) -> Option<&str> {
@@ -18,8 +19,13 @@ pub struct StrRef<'a>(&'a [u8]);
 
 impl<'a> StrRef<'a> {
     #[inline]
-    pub fn new(bytes: &'a [u8]) -> Self {
+    pub(crate) fn new(bytes: &'a [u8]) -> Self {
         Self(bytes)
+    }
+
+    #[inline(always)]
+    pub fn read(input: &mut &'a [u8]) -> Result<Self, ReadError> {
+        take_string(input).map(Self).ok_or(ReadError::UnexpectedEnd)
     }
 
     #[inline]

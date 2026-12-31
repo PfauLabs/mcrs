@@ -121,9 +121,7 @@ pub(crate) fn root_kind(input: &mut &[u8]) -> Result<Kind, ReadError> {
 #[inline]
 pub(crate) fn file_name<'a>(input: &mut &'a [u8]) -> Result<StrRef<'a>, ReadError> {
     match root_kind(input)? {
-        Kind::Compound => take_string(input)
-            .map(StrRef::new)
-            .ok_or(ReadError::UnexpectedEnd),
+        Kind::Compound => StrRef::read(input),
         kind => Err(ReadError::RootKind(kind)),
     }
 }

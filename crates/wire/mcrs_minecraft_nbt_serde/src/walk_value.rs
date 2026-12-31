@@ -1,7 +1,7 @@
 use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
-    NBT_LONG_ARRAY_TAG, ReadError, SHORT_ID, STRING_ID,
+    NBT_LONG_ARRAY_TAG, ReadError, SHORT_ID, STRING_ID, StrRef,
 };
 use serde::de::{self, DeserializeSeed, Visitor};
 use serde::forward_to_deserialize_any;
@@ -488,7 +488,7 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Scalar<E> {
     }
 }
 
-pub(crate) struct Key<'de, E>(pub(crate) &'de [u8], pub(crate) PhantomData<E>);
+pub(crate) struct Key<'de, E>(pub(crate) StrRef<'de>, pub(crate) PhantomData<E>);
 
 impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
     type Error = E;
@@ -500,8 +500,9 @@ impl<'de, E: Refuse> de::Deserializer<'de> for Key<'de, E> {
 
     #[inline]
     fn deserialize_identifier<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
-        if self.0.is_ascii() {
-            visitor.visit_borrowed_bytes(self.0)
+        let key = self.0.as_bytes();
+        if key.is_ascii() {
+            visitor.visit_borrowed_bytes(key)
         } else {
             visit_text(self.0, visitor)
         }

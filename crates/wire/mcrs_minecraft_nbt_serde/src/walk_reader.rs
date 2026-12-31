@@ -160,9 +160,11 @@ impl<'de, E: Refuse> Reader<'de, E> {
     }
 
     #[inline(always)]
-    pub(crate) fn string(&mut self) -> Result<&'de [u8], E> {
-        let length = u16::from_be_bytes(self.take()?);
-        self.slice(usize::from(length))
+    pub(crate) fn string(&mut self) -> Result<StrRef<'de>, E> {
+        match StrRef::read(&mut self.input) {
+            Ok(text) => Ok(text),
+            Err(error) => Err(self.fail(error)),
+        }
     }
 
     #[inline(always)]
@@ -175,9 +177,9 @@ impl<'de, E: Refuse> Reader<'de, E> {
     }
 
     #[inline(always)]
-    pub(crate) fn text(&mut self) -> Result<&'de [u8], E> {
+    pub(crate) fn text(&mut self) -> Result<StrRef<'de>, E> {
         let text = self.string()?;
-        self.bytes += 2 * text.len() as u64;
+        self.bytes += 2 * text.as_bytes().len() as u64;
         Ok(text)
     }
 
@@ -289,10 +291,10 @@ impl<'de, E: Refuse> Reader<'de, E> {
 
 #[inline]
 pub(crate) fn visit_text<'de, V: de::Visitor<'de>, E: Refuse>(
-    text: &'de [u8],
+    text: StrRef<'de>,
     visitor: V,
 ) -> Result<V::Value, E> {
-    match StrRef::new(text).to_str() {
+    match text.to_str() {
         Ok(Cow::Borrowed(text)) => visitor.visit_borrowed_str(text),
         Ok(Cow::Owned(text)) => visitor.visit_string(text),
         Err(_) => Err(E::malformed_string()),
