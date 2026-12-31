@@ -431,15 +431,13 @@ macro_rules! tables {
                 pub fn decode$(<$tlt>)?(
                     id: i32,
                     r: &mut &$($tlt)? [u8],
-                ) -> crate::Result<$crate::table::Decoded<$enum $(<$tlt>)?>> {
+                ) -> Result<$crate::table::Decoded<$enum $(<$tlt>)?>, $crate::BodyError> {
                     $($(
                         if id == <rows::$ty as $crate::Packet>::ID {
                             return <rows::$ty as $crate::Decode>::decode(r)
                                 .map($enum::$ty)
                                 .map($crate::table::Decoded::Packet)
-                                .map_err(|error| {
-                                    error.with_context(concat!("decoding ", $name, " (", stringify!($table), ")"))
-                                });
+                                .map_err($crate::BodyError::of::<rows::$ty>);
                         }
                     )?)*
                     Ok(match usize::try_from(id).ok().and_then(|row| NAMES.get(row)) {
@@ -455,7 +453,7 @@ macro_rules! tables {
                     id: i32,
                     r: &mut &[u8],
                     visitor: &mut V,
-                ) -> crate::Result<$crate::table::Decoded<V::Output>> {
+                ) -> Result<$crate::table::Decoded<V::Output>, $crate::BodyError> {
                     use $crate::table::Decoded;
                     Ok(match decode(id, r)? {
                         Decoded::Packet(packet) => Decoded::Packet(match packet {
@@ -585,16 +583,14 @@ macro_rules! extend_packet_table {
                 pub fn decode<'a>(
                     id: i32,
                     r: &mut &'a [u8],
-                ) -> $crate::Result<$crate::table::Decoded<$enum<'a>>> {
+                ) -> Result<$crate::table::Decoded<$enum<'a>>, $crate::BodyError> {
                     use $crate::table::Decoded;
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
                             return <rows::$ty as $crate::Decode>::decode(r)
                                 .map($enum::$ty)
                                 .map(Decoded::Packet)
-                                .map_err(|error| {
-                                    error.with_context(concat!("decoding ", $name, " (", stringify!($table), ")"))
-                                });
+                                .map_err($crate::BodyError::of::<rows::$ty>);
                         }
                     )*
                     if is_absent(id) {
@@ -611,16 +607,14 @@ macro_rules! extend_packet_table {
                     id: i32,
                     r: &mut &[u8],
                     visitor: &mut V,
-                ) -> $crate::Result<$crate::table::Decoded<V::Output>> {
+                ) -> Result<$crate::table::Decoded<V::Output>, $crate::BodyError> {
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
                             return <rows::$ty as $crate::Decode>::decode(r)
                                 .map(|_| $crate::table::Decoded::Packet(
                                     visitor.row::<$crate::__table_row!(rows, $ty $(, $lt)?)>(),
                                 ))
-                                .map_err(|error| {
-                                    error.with_context(concat!("decoding ", $name, " (", stringify!($table), ")"))
-                                });
+                                .map_err($crate::BodyError::of::<rows::$ty>);
                         }
                     )*
                     if is_absent(id) {

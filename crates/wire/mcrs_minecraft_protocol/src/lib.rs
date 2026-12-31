@@ -47,5 +47,5 @@ pub use mcrs_minecraft_wire::{
     Bounded, Context, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
 };
 pub use packet::{ConnectionState, EncodedBody, Packet, PacketSide};
-pub use packet_error::PacketError;
+pub use packet_error::{BodyError, PacketError, RecordTooLong};
 pub use {bytes, mcrs_minecraft_nbt as nbt, mcrs_minecraft_wire as wire, uuid};

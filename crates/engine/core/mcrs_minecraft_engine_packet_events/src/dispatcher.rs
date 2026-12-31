@@ -246,6 +246,7 @@ const ENDS_STATE: [(PacketSide, ConnectionState, i32); 7] = [
 mod tests {
     use super::*;
     use crate::table_counts::DECODER_EXCEPTION;
+    use mcrs_minecraft_protocol::BodyError;
     use mcrs_minecraft_protocol::table::{Decoded, row_of};
 
     fn log(counts: &mut PacketDispatcher, id: i32, body: &[u8]) -> Option<String> {
@@ -293,18 +294,18 @@ mod tests {
         assert!(line.contains("1 bytes left over"), "{line}");
     }
 
-    fn two_nbt(
-        id: i32,
-        r: &mut &[u8],
-        _: &mut Triggers,
-    ) -> mcrs_minecraft_protocol::Result<Decoded<Trigger>> {
+    fn two_nbt(id: i32, r: &mut &[u8], _: &mut Triggers) -> Result<Decoded<Trigger>, BodyError> {
         use mcrs_minecraft_nbt::nbt_tag::NbtTag;
         use mcrs_minecraft_protocol::Decode;
         let first = NbtTag::decode(r);
         let second = NbtTag::decode(r);
         if id == 0 {
-            first?;
-            second?;
+            let named = |error| BodyError {
+                packet: "two_nbt",
+                error,
+            };
+            first.map_err(named)?;
+            second.map_err(named)?;
         }
         Ok(Decoded::NotImplemented("two_nbt"))
     }

@@ -2,7 +2,7 @@ use std::io;
 
 use mcrs_minecraft_login_rsa::RsaLoginError;
 use mcrs_minecraft_login_x25519::{AgreementError, KeyDecodeError};
-use mcrs_minecraft_protocol::PacketError;
+use mcrs_minecraft_protocol::{BodyError, PacketError};
 use mcrs_minecraft_text::Text;
 use thiserror::Error;
 
@@ -54,8 +54,8 @@ impl From<PacketError> for JoinError {
     }
 }
 
-impl From<mcrs_minecraft_protocol::Error> for JoinError {
-    fn from(error: mcrs_minecraft_protocol::Error) -> Self {
+impl From<BodyError> for JoinError {
+    fn from(error: BodyError) -> Self {
         Self::PacketIo(error.into())
     }
 }

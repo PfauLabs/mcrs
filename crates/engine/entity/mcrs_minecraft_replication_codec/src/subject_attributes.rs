@@ -2,7 +2,7 @@ use bytes::BytesMut;
 use mcrs_minecraft_attribute_key::AttributeBases;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
-use mcrs_minecraft_protocol::{Result, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
 
 use mcrs_minecraft_replication::AttributeState;
@@ -37,7 +37,7 @@ impl SubjectAttributes {
         }
     }
 
-    pub(crate) fn write_unsent(&self, id: VarInt, bytes: &mut BytesMut) -> Result<()> {
+    pub(crate) fn write_unsent(&self, id: VarInt, bytes: &mut BytesMut) -> Result<(), PacketError> {
         if self.unsent.is_empty() {
             return Ok(());
         }
@@ -48,11 +48,11 @@ impl SubjectAttributes {
         self.unsent.clear();
     }
 
-    pub(crate) fn write_spawn(&self, id: VarInt, bytes: &mut BytesMut) -> Result<()> {
+    pub(crate) fn write_spawn(&self, id: VarInt, bytes: &mut BytesMut) -> Result<(), PacketError> {
         self.write(id, |held| held.instance.is_some(), bytes)
     }
 
-    pub(crate) fn write_all(&self, id: VarInt, bytes: &mut BytesMut) -> Result<()> {
+    pub(crate) fn write_all(&self, id: VarInt, bytes: &mut BytesMut) -> Result<(), PacketError> {
         self.write(id, |_| true, bytes)
     }
 
@@ -61,7 +61,7 @@ impl SubjectAttributes {
         id: VarInt,
         keep: impl Fn(&AttributeState) -> bool,
         bytes: &mut BytesMut,
-    ) -> Result<()> {
+    ) -> Result<(), PacketError> {
         let Some(bases) = self.bases else {
             return Ok(());
         };

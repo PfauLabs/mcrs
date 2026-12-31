@@ -1,7 +1,7 @@
 use std::io;
 
-use mcrs_minecraft_protocol::PacketError;
 use mcrs_minecraft_protocol::frame::FrameError;
+use mcrs_minecraft_protocol::{BodyError, PacketError};
 use thiserror::Error;
 
 use crate::session_end::SendError;
@@ -27,8 +27,8 @@ pub enum PacketIoError {
     CipherWithoutKeys,
 }
 
-impl From<mcrs_minecraft_protocol::Error> for PacketIoError {
-    fn from(error: mcrs_minecraft_protocol::Error) -> Self {
+impl From<BodyError> for PacketIoError {
+    fn from(error: BodyError) -> Self {
         Self::Packet(error.into())
     }
 }

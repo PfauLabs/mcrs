@@ -5,14 +5,16 @@ use mcrs_minecraft_item_shape_codec::{list_tag_members, write_text};
 use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
+use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{
-    Bounded, Encode, EncodedBody, ErrorKind, Packet, RawBytes, VarInt, WritePacket,
+    BodyError, Bounded, Encode, EncodedBody, ErrorKind, Packet, PacketError, RawBytes, VarInt,
+    WritePacket,
 };
 use mcrs_minecraft_protocol_clientbound::chat::FilterMask;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommandSuggestions, ClientboundCustomPayload, ClientboundDisguisedChat,
-    ClientboundOpenScreen, ClientboundPlayerCombatKill, ClientboundSystemChatPacket,
-    PlayerChatBody,
+    ClientboundOpenScreen, ClientboundPlayerChat, ClientboundPlayerCombatKill,
+    ClientboundSystemChatPacket, PlayerChatBody,
 };
 use mcrs_minecraft_protocol_field::CommandSuggestion;
 use mcrs_minecraft_text::{RawText, Text};
@@ -96,52 +98,61 @@ impl Texts<'_> {
         payload: PacketPayload,
     ) -> Result<(), W::Error>
     where
-        W::Error: From<mcrs_minecraft_protocol::Error>,
+        W::Error: From<BodyError>,
     {
         let names = self.names;
         let [first, second, third] = &mut *self.scratch;
         match payload {
             PacketPayload::SystemChat { content, overlay } => {
                 sink.write_packet_fallible(&ClientboundSystemChatPacket {
-                    content: write_text(&content, names, first)?,
+                    content: write_text(&content, names, first)
+                        .map_err(BodyError::of::<ClientboundSystemChatPacket>)?,
                     overlay,
                 })
             }
             PacketPayload::DisguisedChat(line) => {
                 sink.write_packet_fallible(&ClientboundDisguisedChat {
-                    message: write_text(&line.message, names, first)?,
+                    message: write_text(&line.message, names, first)
+                        .map_err(BodyError::of::<ClientboundDisguisedChat>)?,
                     chat_type: line.chat_type,
-                    sender_name: write_text(&line.sender_name, names, second)?,
+                    sender_name: write_text(&line.sender_name, names, second)
+                        .map_err(BodyError::of::<ClientboundDisguisedChat>)?,
                     target_name: line
                         .target_name
                         .as_ref()
                         .map(|name| write_text(name, names, third))
-                        .transpose()?,
+                        .transpose()
+                        .map_err(BodyError::of::<ClientboundDisguisedChat>)?,
                 })
             }
             PacketPayload::PlayerCombatKill { player_id, message } => {
                 sink.write_packet_fallible(&ClientboundPlayerCombatKill {
                     player_id,
-                    message: written_or_empty(&message, names, first, second)?,
+                    message: written_or_empty(&message, names, first, second)
+                        .map_err(BodyError::of::<ClientboundPlayerCombatKill>)?,
                 })
             }
             PacketPayload::OpenScreen(screen) => {
                 sink.write_packet_fallible(&ClientboundOpenScreen {
                     container_id: screen.container_id,
                     menu_type: screen.menu_type,
-                    title: written_or_empty(&screen.title, names, first, second)?,
+                    title: written_or_empty(&screen.title, names, first, second)
+                        .map_err(BodyError::of::<ClientboundOpenScreen>)?,
                 })
             }
             PacketPayload::CommandSuggestions(list) => {
                 first.clear();
-                list.id.encode(&mut *first)?;
-                list.start.encode(&mut *first)?;
-                list.length.encode(&mut *first)?;
+                let named = BodyError::of::<ClientboundCommandSuggestions>;
+                list.id.encode(&mut *first).map_err(named)?;
+                list.start.encode(&mut *first).map_err(named)?;
+                list.length.encode(&mut *first).map_err(named)?;
                 VarInt(
                     i32::try_from(list.suggestions.len())
-                        .map_err(mcrs_minecraft_protocol::Error::other)?,
+                        .map_err(mcrs_minecraft_protocol::Error::other)
+                        .map_err(named)?,
                 )
-                .encode(&mut *first)?;
+                .encode(&mut *first)
+                .map_err(named)?;
                 for entry in &list.suggestions {
                     let tooltip = entry.tooltip.as_ref().and_then(|tooltip| {
                         write_text(tooltip, names, second)
@@ -152,7 +163,8 @@ impl Texts<'_> {
                         text: Cow::Borrowed(&entry.text),
                         tooltip,
                     }
-                    .encode(&mut *first)?;
+                    .encode(&mut *first)
+                    .map_err(named)?;
                 }
                 sink.write_packet_fallible(&EncodedBody::<ClientboundCommandSuggestions>::new(
                     first,
@@ -166,9 +178,10 @@ impl Texts<'_> {
         &mut self,
         chat: &UnsignedPlayerChat,
         out: &mut Vec<u8>,
-    ) -> mcrs_minecraft_protocol::Result<Bytes> {
+    ) -> Result<Bytes, BodyError> {
         let names = self.names;
         let [first, second, third] = &mut *self.scratch;
+        let named = BodyError::of::<ClientboundPlayerChat>;
         let body = PlayerChatBody {
             sender: chat.sender,
             index: VarInt(0),
@@ -181,18 +194,20 @@ impl Texts<'_> {
                 .unsigned_content
                 .as_ref()
                 .map(|content| write_text(content, names, first))
-                .transpose()?,
+                .transpose()
+                .map_err(named)?,
             filter: FilterMask::PassThrough,
             chat_type: chat.chat_type,
-            sender_name: write_text(&chat.sender_name, names, second)?,
+            sender_name: write_text(&chat.sender_name, names, second).map_err(named)?,
             target_name: chat
                 .target_name
                 .as_ref()
                 .map(|name| write_text(name, names, third))
-                .transpose()?,
+                .transpose()
+                .map_err(named)?,
         };
         out.clear();
-        body.encode(&mut *out)?;
+        body.encode(&mut *out).map_err(named)?;
         Ok(Bytes::copy_from_slice(out))
     }
 }
@@ -213,13 +228,23 @@ fn written_or_empty<'s>(
 pub(crate) struct PacketBuffer(pub(crate) Vec<u8>);
 
 impl WritePacket for PacketBuffer {
-    type Error = mcrs_minecraft_protocol::Error;
+    type Error = PacketError;
 
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> mcrs_minecraft_protocol::Result<()>
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), PacketError>
     where
         P: Encode + Packet,
     {
-        packet.encode_with_id(&mut self.0)
+        packet
+            .encode_with_id(&mut self.0)
+            .map_err(BodyError::of::<P>)?;
+        Ok(())
+    }
+}
+
+fn unnamed(message: &'static str) -> BodyError {
+    BodyError {
+        packet: "outbound payload",
+        error: mcrs_minecraft_protocol::Error::invalid(message),
     }
 }
 
@@ -228,7 +253,7 @@ pub(crate) fn write_payload<W: WritePacket>(
     data: PacketPayload,
 ) -> Result<(), W::Error>
 where
-    W::Error: From<mcrs_minecraft_protocol::Error>,
+    W::Error: From<BodyError>,
 {
     match data {
         PacketPayload::LightUpdate(p) => sink.write_packet_fallible(&*p),
@@ -239,8 +264,10 @@ where
         PacketPayload::LevelEvent(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockChangedAck(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockDestruction(p) => sink.write_packet_fallible(&p),
-        PacketPayload::Disconnect { .. } => Err(mcrs_minecraft_protocol::Error::invalid(
-            "a disconnect reached the encoder instead of its connection",
+        PacketPayload::Disconnect { .. } => Err(BodyError::of::<ClientboundDisconnect>(
+            mcrs_minecraft_protocol::Error::invalid(
+                "a disconnect reached the encoder instead of its connection",
+            ),
         )
         .into()),
         PacketPayload::SystemChat { .. }
@@ -248,10 +275,9 @@ where
         | PacketPayload::PlayerChat(_)
         | PacketPayload::PlayerCombatKill { .. }
         | PacketPayload::OpenScreen(_)
-        | PacketPayload::CommandSuggestions(_) => Err(mcrs_minecraft_protocol::Error::invalid(
-            "a typed text reached the encoder without its names",
-        )
-        .into()),
+        | PacketPayload::CommandSuggestions(_) => {
+            Err(unnamed("a typed text reached the encoder without its names").into())
+        }
         PacketPayload::ChunkUnload(p) => sink.write_packet_fallible(&p),
         PacketPayload::EntityPosSync(p) => sink.write_packet_fallible(&p),
         PacketPayload::GameEvent(p) => sink.write_packet_fallible(&p),
@@ -263,10 +289,9 @@ where
         | PacketPayload::Replication(_)
         | PacketPayload::Crowd(_)
         | PacketPayload::OwnEntityState(_)
-        | PacketPayload::Scenery { .. } => Err(mcrs_minecraft_protocol::Error::invalid(
-            "a serialized packet reached the encoder",
-        )
-        .into()),
+        | PacketPayload::Scenery { .. } => {
+            Err(unnamed("a serialized packet reached the encoder").into())
+        }
         PacketPayload::Ping(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchStart(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchFinished(p) => sink.write_packet_fallible(&p),
@@ -290,11 +315,11 @@ where
         PacketPayload::ContainerClose(p) => sink.write_packet_fallible(&p),
         PacketPayload::CustomPayload { channel, data } => {
             if data.len() > MAX_CLIENTBOUND_PAYLOAD {
-                return Err(mcrs_minecraft_protocol::Error::from(ErrorKind::TooLong {
+                let error = mcrs_minecraft_protocol::Error::from(ErrorKind::TooLong {
                     len: data.len(),
                     max: MAX_CLIENTBOUND_PAYLOAD,
-                })
-                .into());
+                });
+                return Err(BodyError::of::<ClientboundCustomPayload>(error).into());
             }
             sink.write_packet_fallible(&ClientboundCustomPayload(ClientboundPayload::Raw(
                 ClientboundRawPayload {

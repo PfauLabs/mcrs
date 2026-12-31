@@ -1,12 +1,11 @@
 use crate::received::{Trigger, Triggers};
 use mcrs_minecraft_protocol::table::{Decoded, Table};
-use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile, Packet, PacketSide};
+use mcrs_minecraft_protocol::{BodyError, ConnectionState, EndpointProfile, Packet, PacketSide};
 use mcrs_minecraft_text::Text;
 use std::fmt::Display;
 use tracing::trace;
 
-pub(crate) type Check =
-    fn(i32, &mut &[u8], &mut Triggers) -> mcrs_minecraft_protocol::Result<Decoded<Trigger>>;
+pub(crate) type Check = fn(i32, &mut &[u8], &mut Triggers) -> Result<Decoded<Trigger>, BodyError>;
 
 #[derive(Debug)]
 pub struct TableCounts {
@@ -79,7 +78,7 @@ impl TableCounts {
                     detail: format!("{}: {extra} bytes left over", self.name(id)),
                 })
             }
-            Err(error) => Err(self.undecodable(id, error)),
+            Err(body) => Err(self.undecodable(id, body.error)),
         }
     }
 

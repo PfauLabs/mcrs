@@ -37,7 +37,7 @@ use mcrs_minecraft_protocol::login::{ClientboundLoginFinished, LoginCompression,
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Context as _, Decode, Encode, PackedPacket, Packet,
+    BodyError, CompressionThreshold, ConnectionState, Decode, Encode, PackedPacket, Packet,
     PacketDecoder, PacketEncoder, PacketError, PacketSide, PacketUnpacker, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
@@ -458,17 +458,15 @@ impl<S> WritePacket for PacketIo<S> {
     }
 }
 
-pub(crate) fn decode_body<'a, P: Decode<'a> + Packet>(
-    body: &'a [u8],
-) -> mcrs_minecraft_protocol::Result<P> {
+pub(crate) fn decode_body<'a, P: Decode<'a> + Packet>(body: &'a [u8]) -> Result<P, BodyError> {
     decode_named(body, P::NAME)
 }
 
 pub(crate) fn decode_named<'a, T: Decode<'a>>(
     body: &'a [u8],
     packet: &'static str,
-) -> mcrs_minecraft_protocol::Result<T> {
-    mcrs_minecraft_protocol::wire::decode_whole(body).with_context(|| format!("reading {packet}"))
+) -> Result<T, BodyError> {
+    mcrs_minecraft_protocol::wire::decode_whole(body).map_err(|error| BodyError { packet, error })
 }
 
 struct FrameReader<T: FrameTransform> {
@@ -1581,7 +1579,7 @@ impl<T: FrameTransform> RawConnection<T> {
             let _ = switches.try_send(InboundSwitch::Fact(fact));
         }
         done.map_err(|error| match error.into() {
-            AppendError::Encode(error) => error.into(),
+            AppendError::Encode(error) => SendError::Encode(error),
             AppendError::Transform(fault) => self.end_by(EndReason::Transform(fault)),
         })
     }

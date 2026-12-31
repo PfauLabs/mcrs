@@ -137,7 +137,7 @@ pub(crate) fn encode_once(
     payload: PacketPayload,
     texts: &mut Texts<'_>,
     telemetry: &mut BridgeTelemetry,
-) -> mcrs_minecraft_protocol::Result<QueuedPacket> {
+) -> Result<QueuedPacket, mcrs_minecraft_protocol::PacketError> {
     let payload = match payload {
         PacketPayload::Disconnect { cause, reason } => {
             let [scratch, ..] = &mut *texts.scratch;

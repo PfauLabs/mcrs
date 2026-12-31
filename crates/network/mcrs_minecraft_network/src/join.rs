@@ -38,7 +38,7 @@ use mcrs_minecraft_protocol::login::{
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, PROTOCOL_26_2, Packet, VarInt, WritePacket,
+    BodyError, Bounded, CompressionThreshold, PROTOCOL_26_2, Packet, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, KeyForm, SwitchMode};
 use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocationBuf};
@@ -496,7 +496,10 @@ impl Configuration {
             return Ok(ConfigurationStep::Finished(std::mem::take(self)));
         } else if id == ClientboundDisconnect::ID {
             let disconnect = decode_body::<ClientboundDisconnect>(body)?;
-            return Ok(ConfigurationStep::Refused(disconnect.reason.to_text()?));
+            let reason = disconnect.reason.to_text();
+            return Ok(ConfigurationStep::Refused(
+                reason.map_err(BodyError::of::<ClientboundDisconnect>)?,
+            ));
         }
         Ok(ConfigurationStep::Pending)
     }

@@ -12,7 +12,8 @@ use crate::frame::{
     append_headed_frame,
 };
 use crate::{
-    CompressionThreshold, Decode, Encode, ErrorKind, Packet, PacketError, PacketUnpacker, VarInt,
+    BodyError, CompressionThreshold, Decode, Encode, Packet, PacketError, PacketUnpacker,
+    RecordTooLong, VarInt,
 };
 
 #[derive(Default)]
@@ -36,7 +37,8 @@ impl PacketEncoder {
         P: Packet + Encode,
     {
         let mut packet = Vec::new();
-        pkt.encode_with_id(&mut packet)?;
+        pkt.encode_with_id(&mut packet)
+            .map_err(BodyError::of::<P>)?;
         self.append_encoded(&packet, threshold)?;
         Ok(())
     }
@@ -119,15 +121,20 @@ pub trait WritePacket {
 
 pub const RECORD_LENGTH_BYTES: usize = size_of::<u32>();
 
-pub fn write_record<P: Packet + Encode>(records: &mut BytesMut, packet: &P) -> crate::Result<()> {
-    append_record(records, |records| packet.encode_with_id(records))
+pub fn write_record<P: Packet + Encode>(
+    records: &mut BytesMut,
+    packet: &P,
+) -> Result<(), PacketError> {
+    append_record(records, |records| {
+        Ok(packet.encode_with_id(records).map_err(BodyError::of::<P>)?)
+    })
 }
 
 pub fn write_headed_record(
     records: &mut BytesMut,
     head: &PacketHead,
     body: &[u8],
-) -> crate::Result<()> {
+) -> Result<(), RecordTooLong> {
     append_record(records, |records| {
         records.extend_from_slice(head.bytes());
         records.extend_from_slice(body);
@@ -135,20 +142,17 @@ pub fn write_headed_record(
     })
 }
 
-pub fn write_raw_record(records: &mut impl BufMut, packet: &[u8]) -> crate::Result<()> {
-    let length = u32::try_from(packet.len()).map_err(|_| ErrorKind::TooLong {
-        len: packet.len(),
-        max: u32::MAX as usize,
-    })?;
+pub fn write_raw_record(records: &mut impl BufMut, packet: &[u8]) -> Result<(), RecordTooLong> {
+    let length = u32::try_from(packet.len()).map_err(|_| RecordTooLong { len: packet.len() })?;
     records.put_u32(length);
     records.put_slice(packet);
     Ok(())
 }
 
-fn append_record(
+fn append_record<E: From<RecordTooLong>>(
     records: &mut BytesMut,
-    write: impl FnOnce(&mut BytesMut) -> crate::Result<()>,
-) -> crate::Result<()> {
+    write: impl FnOnce(&mut BytesMut) -> Result<(), E>,
+) -> Result<(), E> {
     let start = records.len();
     records.put_u32(0);
     if let Err(error) = write(records) {
@@ -158,11 +162,7 @@ fn append_record(
     let body = records.len() - start - RECORD_LENGTH_BYTES;
     let Ok(length) = u32::try_from(body) else {
         records.truncate(start);
-        return Err(ErrorKind::TooLong {
-            len: body,
-            max: u32::MAX as usize,
-        }
-        .into());
+        return Err(RecordTooLong { len: body }.into());
     };
     if let Some(prefix) = records.get_mut(start..start + RECORD_LENGTH_BYTES) {
         prefix.copy_from_slice(&length.to_be_bytes());

@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol::frame::{
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
-    RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
-    translate_records, write_headed_record, write_raw_record, write_record,
+    PacketError, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3,
+    record_packets, translate_records, write_headed_record, write_raw_record, write_record,
 };
 use tokio::io::AsyncWrite;
 use tokio::sync::oneshot;
@@ -90,7 +90,7 @@ const PARTS_KEPT_WHILE_IDLE: usize = 4;
 
 #[derive(Debug)]
 pub(crate) enum AppendError {
-    Encode(mcrs_minecraft_protocol::Error),
+    Encode(PacketError),
     Transform(TransformFault),
 }
 
@@ -193,7 +193,9 @@ impl<T: FrameTransform> FrameBuffers<T> {
     ) -> Result<(), AppendError> {
         let start = out.len();
         let written = match self.translation.outbound(transform, packet, subjects, out) {
-            Ok(Translated::Unchanged) => write_raw_record(out, packet).map_err(AppendError::Encode),
+            Ok(Translated::Unchanged) => {
+                write_raw_record(out, packet).map_err(|error| AppendError::Encode(error.into()))
+            }
             Ok(Translated::Written) => Ok(()),
             Err(fault) => Err(AppendError::Transform(fault)),
         };
@@ -320,7 +322,8 @@ impl<T: FrameTransform> WriterQueue<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<(), AppendError> {
         let start = self.records.len();
-        write_headed_record(&mut self.records, head, body).map_err(AppendError::Encode)?;
+        write_headed_record(&mut self.records, head, body)
+            .map_err(|error| AppendError::Encode(error.into()))?;
         self.translate_from(start, buffers)?;
         self.end_packet();
         Ok(())

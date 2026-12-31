@@ -17,7 +17,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
-use mcrs_minecraft_protocol::{Result, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundRemoveEntities,
 };
@@ -121,7 +121,7 @@ impl Subject {
 }
 
 impl EntityCodec {
-    fn delimiter(&mut self) -> Result<Bytes> {
+    fn delimiter(&mut self) -> Result<Bytes, PacketError> {
         if let Some(delimiter) = &self.delimiter {
             return Ok(delimiter.clone());
         }
@@ -455,7 +455,7 @@ impl EntityCodec {
         }
     }
 
-    fn spawn_bundle(&mut self, subject: EntityId) -> Result<Option<Bytes>> {
+    fn spawn_bundle(&mut self, subject: EntityId) -> Result<Option<Bytes>, PacketError> {
         let delimiter = self.delimiter()?;
         let Some(state) = self.subjects.get(&subject) else {
             return Ok(None);
@@ -598,7 +598,11 @@ fn unsent_of(unsent: &[UnsentEntries], subject: EntityId) -> &[UnsentEntries] {
     unsent.get(from..to).unwrap_or_default()
 }
 
-fn write_record_of(id: VarInt, entries: &EntryBytes, bytes: &mut BytesMut) -> Result<()> {
+fn write_record_of(
+    id: VarInt,
+    entries: &EntryBytes,
+    bytes: &mut BytesMut,
+) -> Result<(), PacketError> {
     match EntityDataRecord::of(id, entries) {
         Some(record) => write_record(bytes, &record),
         None => Ok(()),

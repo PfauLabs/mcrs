@@ -1,6 +1,6 @@
 use bytes::BytesMut;
 use glam::DVec3;
-use mcrs_minecraft_protocol::{Result, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundRotateHead, PositionPath, VecDelta,
 };
@@ -32,7 +32,7 @@ impl DeltaBase {
         pose: &Pose,
         resync: Resync,
         bytes: &mut BytesMut,
-    ) -> Result<()> {
+    ) -> Result<(), PacketError> {
         let next = Self::new(pose);
         let delta = position_delta::encode(self.position, next.position);
         let due = Due {
@@ -51,7 +51,12 @@ impl DeltaBase {
         Ok(())
     }
 
-    fn write_head(&self, id: VarInt, head_yaw: ByteAngle, bytes: &mut BytesMut) -> Result<()> {
+    fn write_head(
+        &self,
+        id: VarInt,
+        head_yaw: ByteAngle,
+        bytes: &mut BytesMut,
+    ) -> Result<(), PacketError> {
         if head_yaw == self.yaw {
             return Ok(());
         }
@@ -65,7 +70,7 @@ impl DeltaBase {
     }
 }
 
-fn write_sync(id: VarInt, pose: &Pose, bytes: &mut BytesMut) -> Result<()> {
+fn write_sync(id: VarInt, pose: &Pose, bytes: &mut BytesMut) -> Result<(), PacketError> {
     write_record(
         bytes,
         &ClientboundEntityPositionSync {
@@ -80,8 +85,8 @@ fn write_sync(id: VarInt, pose: &Pose, bytes: &mut BytesMut) -> Result<()> {
 
 pub(crate) fn all_or_nothing(
     bytes: &mut BytesMut,
-    write: impl FnOnce(&mut BytesMut) -> Result<()>,
-) -> Result<()> {
+    write: impl FnOnce(&mut BytesMut) -> Result<(), PacketError>,
+) -> Result<(), PacketError> {
     let start = bytes.len();
     let written = write(bytes);
     if written.is_err() {
@@ -107,7 +112,7 @@ mod tests {
         }
     }
 
-    fn sync(id: VarInt, x: f64) -> Result<Bytes> {
+    fn sync(id: VarInt, x: f64) -> Result<Bytes, PacketError> {
         record(&ClientboundEntityPositionSync {
             entity_id: id,
             position: PositionPath::Linear(DVec3::new(x, 64.0, 0.0)),
@@ -117,14 +122,14 @@ mod tests {
         })
     }
 
-    fn advance(base: &mut DeltaBase, pose: &Pose, resync: Resync) -> Result<Bytes> {
+    fn advance(base: &mut DeltaBase, pose: &Pose, resync: Resync) -> Result<Bytes, PacketError> {
         let mut bytes = BytesMut::new();
         base.advance(VarInt(3), pose, resync, &mut bytes)?;
         Ok(bytes.freeze())
     }
 
     #[test]
-    fn small_steps_are_relative_and_a_long_jump_is_absolute() -> Result<()> {
+    fn small_steps_are_relative_and_a_long_jump_is_absolute() -> Result<(), PacketError> {
         let mut base = DeltaBase::new(&at(0.0, 0.0));
 
         let walked = advance(&mut base, &at(0.5, 0.0), Resync::NotDue)?;
@@ -145,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn a_due_sync_is_absolute_even_for_a_small_step() -> Result<()> {
+    fn a_due_sync_is_absolute_even_for_a_small_step() -> Result<(), PacketError> {
         let mut base = DeltaBase::new(&at(0.0, 0.0));
 
         let moved = advance(&mut base, &at(0.5, 0.0), Resync::Due)?;
@@ -155,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn a_turn_sends_the_look_in_degrees_and_the_head() -> Result<()> {
+    fn a_turn_sends_the_look_in_degrees_and_the_head() -> Result<(), PacketError> {
         let mut base = DeltaBase::new(&at(0.0, 0.0));
         let angle = ByteAngle::from_degrees(90.0);
 
