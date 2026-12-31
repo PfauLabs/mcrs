@@ -35,7 +35,7 @@ fn decode_groups(input: &mut &[u8], width: u32) -> Result<u64> {
 }
 
 fn decode_many_groups(input: &mut &[u8], width: u32) -> Result<u64> {
-    let max = width.div_ceil(7);
+    let max = width / 7 + 1;
     let mut value = 0;
     let mut rest = *input;
     for shift in (0..max).map(|index| 7 * index) {
@@ -104,11 +104,7 @@ pub struct VarLong(pub i64);
 impl VarLong {
     const MAX_SIZE: usize = 10;
 
-    pub const fn written_size(self) -> usize {
-        group_count(self.0.cast_unsigned())
-    }
-
-    pub const fn to_bytes(self) -> VarBytes<{ Self::MAX_SIZE }> {
+    const fn to_bytes(self) -> VarBytes<{ Self::MAX_SIZE }> {
         encode_groups(self.0.cast_unsigned())
     }
 }

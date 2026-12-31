@@ -21,5 +21,4 @@ mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["resource"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-thiserror.workspace = true
 uuid = { workspace = true, features = ["serde"] }
