@@ -27,6 +27,7 @@ derive-where = { workspace = true, optional = true }
 bytes = ["dep:bytes"]
 resource = ["dep:mcrs_minecraft_resource", "dep:mcrs_minecraft_resource_id", "dep:derive-where"]
 voxel = ["dep:mcrs_voxel"]
+std = ["glam?/std", "mcrs_voxel?/std"]
 
 [dev-dependencies]
 mcrs_minecraft_wire = { path = ".", features = ["bytes", "glam", "resource", "serde", "uuid", "voxel"] }

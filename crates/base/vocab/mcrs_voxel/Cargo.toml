@@ -15,4 +15,5 @@ bevy_ecs = { workspace = true, optional = true }
 
 [features]
 default = []
+std = ["glam/std"]
 bevy = ["dep:bevy_ecs"]
