@@ -64,9 +64,9 @@ pub(crate) fn down(
         return Ok((0, BiomeTags::default()));
     };
     let attributes = root.remove(ATTRIBUTES);
-    let attributes = attributes.as_ref().and_then(NbtTag::as_compound);
+    let attributes = attributes.as_ref().and_then(|tag| tag.view().as_compound());
     let layers = Layers {
-        dimension: climate.and_then(|climate| climate.attributes.as_ref()),
+        dimension: climate.and_then(|climate| climate.attributes.as_ref().map(NbtCompound::view)),
         biome: attributes,
     };
     let mut fog = pack_rgb(layers.rgb(EnvironmentAttribute::VisualFogColor)?);

@@ -1618,7 +1618,7 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
                             matches!(
                                 TypedBlockEntity::from_compound(entity.saved()),
                                 Ok(TypedBlockEntity::MobSpawner { spawn_data: Some(data), .. })
-                                    if data.entity.get_string("id") == Some("minecraft:cave_spider")
+                                    if data.entity.get_str("id").as_deref() == Some("minecraft:cave_spider")
                             )
                         });
                         let rows = (stored.min_section_y..)

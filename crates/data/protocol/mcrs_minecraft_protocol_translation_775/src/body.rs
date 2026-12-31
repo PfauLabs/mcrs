@@ -105,7 +105,7 @@ fn difficulty(tag: &mut NbtTag) {
                 difficulty(child);
             }
         }
-        NbtTag::List(list) => list.iter_mut().for_each(difficulty),
+        NbtTag::List(list) => list.items_mut().iter_mut().for_each(difficulty),
         _ => {}
     }
 }

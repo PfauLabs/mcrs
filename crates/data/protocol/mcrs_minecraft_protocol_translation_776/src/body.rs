@@ -271,14 +271,14 @@ fn enchantment(tag: &mut NbtTag) {
                 }
             }
         }
-        NbtTag::List(list) => list.iter_mut().for_each(enchantment),
+        NbtTag::List(list) => list.items_mut().iter_mut().for_each(enchantment),
         _ => {}
     }
 }
 
 fn condition(tag: &mut NbtTag) {
     match tag {
-        NbtTag::List(list) => list.iter_mut().for_each(condition),
+        NbtTag::List(list) => list.items_mut().iter_mut().for_each(condition),
         NbtTag::Compound(compound) => {
             compound.rename_keys(|name, child| {
                 match name {
@@ -301,7 +301,7 @@ fn damage_source_tags(predicate: &mut NbtTag) {
     let Some(NbtTag::List(tags)) = predicate.get_mut("tags") else {
         return;
     };
-    for tag in tags {
+    for tag in tags.items_mut() {
         let NbtTag::Compound(tag) = tag else {
             continue;
         };
@@ -478,7 +478,7 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
         let Some(NbtTag::List(effects)) = fields.get_mut(list) else {
             continue;
         };
-        for effect in effects {
+        for effect in effects.items_mut() {
             let NbtTag::Compound(effect) = effect else {
                 continue;
             };
@@ -501,7 +501,7 @@ pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
     let mut stacks = NbtCompound::new();
     for (index, side) in SHERD_SIDES.iter().enumerate() {
         let id = match items.get(index) {
-            Some(NbtTag::String(id)) => id.clone(),
+            Some(TagRef::String(id)) => id.as_str().into_owned(),
             _ => BRICK.into(),
         };
         let mut stack = NbtCompound::new();

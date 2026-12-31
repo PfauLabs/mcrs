@@ -71,7 +71,7 @@ fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
         return Ok(0);
     }
     let listed = occupants.len();
-    occupants.retain(|occupant| {
+    occupants.items_mut().retain(|occupant| {
         matches!(occupant, NbtTag::Compound(occupant) if occupant
             .get_compound(ENTITY_DATA)
             .is_some_and(|entity| entity.get_str(ID).is_some()))

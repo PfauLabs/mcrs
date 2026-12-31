@@ -70,7 +70,7 @@ fn walk_tag<L: NameIds + IdNames>(tag: &mut NbtTag, names: &L) -> bool {
         NbtTag::Compound(compound) => walk_compound(compound, names),
         NbtTag::List(list) => {
             let mut replaced = false;
-            for item in list {
+            for item in list.items_mut() {
                 replaced |= walk_tag(item, names);
             }
             replaced

@@ -168,7 +168,7 @@ fn test_environment(tag: &mut NbtTag) {
                 test_environment(child);
             }
         }
-        NbtTag::List(list) => list.iter_mut().for_each(test_environment),
+        NbtTag::List(list) => list.items_mut().iter_mut().for_each(test_environment),
         _ => {}
     }
 }
@@ -220,7 +220,7 @@ fn attributes(tag: &mut NbtTag) -> u64 {
             }
             pruned
         }
-        NbtTag::List(list) => list.iter_mut().fold(0u64, |pruned, child| {
+        NbtTag::List(list) => list.items_mut().iter_mut().fold(0u64, |pruned, child| {
             pruned.saturating_add(attributes(child))
         }),
         _ => 0,

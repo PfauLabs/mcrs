@@ -2,7 +2,7 @@ use serde::de::DeserializeOwned;
 use std::hash::{BuildHasher, RandomState};
 
 use mcrs_minecraft_nbt::{Budget, EncodedTag, Kind, NetworkTag, ReadError, WriteError};
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_wire::Decode;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -58,30 +58,29 @@ fn read_fault(error: ReadError) -> Fault {
     }
 }
 
-pub(crate) fn from_crate(tag: &NbtTag) -> Tag {
+pub(crate) fn from_crate(tag: TagRef<'_>) -> Tag {
     match tag {
-        NbtTag::End => panic!("an End tag inside a value"),
-        NbtTag::Byte(v) => Tag::Byte(*v),
-        NbtTag::Short(v) => Tag::Short(*v),
-        NbtTag::Int(v) => Tag::Int(*v),
-        NbtTag::Long(v) => Tag::Long(*v),
-        NbtTag::Float(v) => Tag::Float(v.to_bits()),
-        NbtTag::Double(v) => Tag::Double(v.to_bits()),
-        NbtTag::ByteArray(v) => Tag::ByteArray(v.to_vec()),
-        NbtTag::String(v) => Tag::String(v.clone().into()),
-        NbtTag::List(v) => Tag::List(v.iter().map(from_crate).collect()),
-        NbtTag::Compound(v) => from_compound(v),
-        NbtTag::IntArray(v) => Tag::IntArray(v.iter().collect()),
-        NbtTag::LongArray(v) => Tag::LongArray(v.iter().collect()),
+        TagRef::End => panic!("an End tag inside a value"),
+        TagRef::Byte(v) => Tag::Byte(v),
+        TagRef::Short(v) => Tag::Short(v),
+        TagRef::Int(v) => Tag::Int(v),
+        TagRef::Long(v) => Tag::Long(v),
+        TagRef::Float(v) => Tag::Float(v.to_bits()),
+        TagRef::Double(v) => Tag::Double(v.to_bits()),
+        TagRef::ByteArray(v) => Tag::ByteArray(v.to_vec()),
+        TagRef::String(v) => Tag::String(v.as_str().into_owned()),
+        TagRef::List(v) => Tag::List(v.iter().map(from_crate).collect()),
+        TagRef::Compound(v) => from_compound(v),
+        TagRef::IntArray(v) => Tag::IntArray(v.iter().collect()),
+        TagRef::LongArray(v) => Tag::LongArray(v.iter().collect()),
     }
 }
 
-fn from_compound(compound: &NbtCompound) -> Tag {
+fn from_compound(compound: CompoundRef<'_>) -> Tag {
     Tag::Compound(
         compound
-            .child_tags
             .iter()
-            .map(|(key, value)| (key.clone().into(), from_crate(value)))
+            .map(|(key, value)| (key.as_str().into_owned(), from_crate(value)))
             .collect(),
     )
 }
@@ -121,7 +120,7 @@ pub(crate) fn read_network(input: &[u8]) -> Result<(Option<Tag>, usize), Fault> 
         .map(|tag| tag.tag().to_tag())
         .transpose()
         .map_err(|_| Fault::MalformedString)?;
-    Ok((tag.as_ref().map(from_crate), rest.len()))
+    Ok((tag.as_ref().map(|tag| from_crate(tag.view())), rest.len()))
 }
 
 pub(crate) fn reads_network_compound(mut input: &[u8]) -> bool {
@@ -137,7 +136,7 @@ pub(crate) fn read_file(input: &[u8]) -> Result<(Tag, usize), Fault> {
         },
     )?;
     let root = root.to_tag().map_err(|_| Fault::MalformedString)?;
-    Ok((from_crate(&root), rest.len()))
+    Ok((from_crate(root.view()), rest.len()))
 }
 
 pub(crate) fn write_network(tag: &Tag) -> Result<Vec<u8>, Fault> {
@@ -201,15 +200,15 @@ pub(crate) fn matches(tag: &Tag, pattern: &Tag) -> bool {
 pub(crate) fn merge(target: &Tag, source: &Tag) -> Tag {
     let mut merged = to_compound(target);
     merged.merge(&to_compound(source));
-    from_compound(&merged)
+    from_compound(merged.view())
 }
 
 pub(crate) fn float_from_code(value: f32) -> Tag {
-    from_crate(&NbtTag::from(value))
+    from_crate(NbtTag::from(value).view())
 }
 
 pub(crate) fn double_from_code(value: f64) -> Tag {
-    from_crate(&NbtTag::double(value))
+    from_crate(NbtTag::double(value).view())
 }
 
 pub(crate) fn positive_zero(mut bytes: &[u8]) -> Option<Vec<u8>> {

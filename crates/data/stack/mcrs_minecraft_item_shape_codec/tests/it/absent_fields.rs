@@ -393,7 +393,7 @@ fn without(value: &mut NbtTag, path: &[String], field: &str) -> bool {
     match value {
         NbtTag::List(list) if step == "[]" => {
             let mut done = false;
-            for value in list {
+            for value in list.items_mut() {
                 done |= without(value, rest, field);
             }
             done

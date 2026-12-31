@@ -663,7 +663,7 @@ fn a_saved_item_list_is_kept_as_written() {
 fn with_unknown_keys(tag: &mut NbtTag) {
     match tag {
         NbtTag::Compound(compound) => with_unknown_keys_in(compound),
-        NbtTag::List(entries) => entries.iter_mut().for_each(with_unknown_keys),
+        NbtTag::List(entries) => entries.items_mut().iter_mut().for_each(with_unknown_keys),
         _ => {}
     }
 }

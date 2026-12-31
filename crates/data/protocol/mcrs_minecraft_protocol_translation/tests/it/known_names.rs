@@ -403,7 +403,7 @@ fn canonical(tag: NbtTag) -> NbtTag {
                                 "minecraft:can_break" | "minecraft:can_place_on"
                             ) && list.len() == 1 =>
                         {
-                            list.remove(0)
+                            list.items_mut().remove(0)
                         }
                         other => other,
                     };
@@ -607,7 +607,7 @@ fn spoiled(mut tag: NbtTag, refusal: Refusal) -> NbtTag {
             .get_mut(name)
             .unwrap_or_else(|| panic!("{}: no {name}", refusal.name));
         if let NbtTag::List(list) = at {
-            at = &mut list[0];
+            at = &mut list.items_mut()[0];
         }
     }
     let NbtTag::Compound(map) = at else {

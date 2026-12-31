@@ -36,12 +36,12 @@ impl Climate {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Layers<'a> {
-    pub(crate) dimension: Option<&'a NbtCompound>,
-    pub(crate) biome: Option<&'a NbtCompound>,
+    pub(crate) dimension: Option<CompoundRef<'a>>,
+    pub(crate) biome: Option<CompoundRef<'a>>,
 }
 
 impl<'a> Layers<'a> {
-    fn maps(self) -> impl Iterator<Item = &'a NbtCompound> {
+    fn maps(self) -> impl Iterator<Item = CompoundRef<'a>> {
         [self.dimension, self.biome].into_iter().flatten()
     }
 

@@ -490,6 +490,7 @@ impl NbtRules {
     fn walk(&self, tag: &mut NbtTag, place: TextPlace, lost: &mut u64) {
         match tag {
             NbtTag::List(texts) => texts
+                .items_mut()
                 .iter_mut()
                 .for_each(|text| self.walk(text, place, lost)),
             NbtTag::Compound(text) => {
@@ -816,6 +817,7 @@ impl NbtRules {
         };
         Some(
             texts
+                .items_mut()
                 .iter_mut()
                 .map(|text| self.tree(Direction::Down, text))
                 .fold(0, u64::saturating_add),
@@ -839,6 +841,7 @@ impl NbtRules {
                 if name == WITH || name == EXTRA || holds_text(&TEXT_LISTS, name) =>
             {
                 return list
+                    .items_mut()
                     .iter_mut()
                     .filter(|child| !matches!(child, NbtTag::String(_)))
                     .map(|child| self.body_value(child, hint, at, compound))
@@ -874,7 +877,7 @@ impl NbtRules {
     ) -> u64 {
         match tag {
             NbtTag::Compound(inner) => compound(inner, at),
-            NbtTag::List(list) => self.body_list(list, hint, at, compound),
+            NbtTag::List(list) => self.body_list(list.items_mut(), hint, at, compound),
             NbtTag::String(key) => {
                 let degraded = match self.sounds() {
                     Some((rule, older))
@@ -1043,7 +1046,7 @@ impl NbtRules {
         let mut lost = 0u64;
         match tag {
             NbtTag::List(list) => {
-                for child in list {
+                for child in list.items_mut() {
                     lost = lost.saturating_add(self.up_forms(child));
                 }
             }
@@ -1182,7 +1185,9 @@ impl NbtRules {
         match body {
             NbtTag::Compound(element) => self.element(element, lost),
             NbtTag::List(elements) => {
-                elements.retain_mut(|element| self.dialog_body(element, lost));
+                elements
+                    .items_mut()
+                    .retain_mut(|element| self.dialog_body(element, lost));
                 true
             }
             _ => true,
@@ -1445,7 +1450,7 @@ fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {
     match tag {
         NbtTag::Compound(compound) => visit(compound),
         NbtTag::List(list) => {
-            for element in list {
+            for element in list.items_mut() {
                 if let NbtTag::Compound(compound) = element {
                     visit(compound);
                 }
@@ -1457,7 +1462,10 @@ fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {
 
 fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
     match tag {
-        NbtTag::List(texts) => texts.iter_mut().for_each(|text| each_text(text, visit)),
+        NbtTag::List(texts) => texts
+            .items_mut()
+            .iter_mut()
+            .for_each(|text| each_text(text, visit)),
         NbtTag::Compound(text) => {
             for (name, child) in text.iter_mut() {
                 if matches!(name, EXTRA | WITH | SEPARATOR | FALLBACK) {

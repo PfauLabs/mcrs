@@ -137,7 +137,7 @@ fn flowing_fluids(compound: &mut NbtCompound) {
     match compound.get_mut(FLUIDS) {
         Some(NbtTag::String(key)) => flow(key),
         Some(NbtTag::List(keys)) => {
-            for key in keys {
+            for key in keys.items_mut() {
                 if let NbtTag::String(key) = key {
                     flow(key);
                 }

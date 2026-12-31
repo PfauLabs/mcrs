@@ -81,7 +81,7 @@ fn each_network_case_of_the_fixture_reads_the_same_through_a_tag_and_a_view() {
         }
         let tree = read(&input).ok().and_then(|(tag, rest)| {
             let tree = match tag {
-                Some(tag) => Some(from_crate(&tag.tag().to_tag().ok()?)),
+                Some(tag) => Some(from_crate(tag.tag().to_tag().ok()?.view())),
                 None => None,
             };
             Some((tag, tree, rest))

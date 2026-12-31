@@ -323,8 +323,9 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
     ) -> Result<(), ShapeError> {
         let count = match tag {
             NbtTag::List(list) => {
-                list.retain(|element| self.holds_member(item, element.view(), sink));
-                for element in &mut *list {
+                list.items_mut()
+                    .retain(|element| self.holds_member(item, element.view(), sink));
+                for element in list.items_mut() {
                     self.value(item, element, sink)?;
                 }
                 list.len()
@@ -702,7 +703,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
             return Err(ShapeError::Malformed);
         };
         check(count_fits(slots.len(), 0, max))?;
-        for slot in slots {
+        for slot in slots.items_mut() {
             let map = compound(slot)?;
             let slot = number(map.get(SLOT).ok_or(ShapeError::Malformed)?)?
                 .int()
@@ -825,8 +826,10 @@ fn entry_set<S: SavedSink>(
             Ok(())
         }
         NbtTag::List(names) => {
-            names.retain(|name| sink.keeps(table, name.view()));
-            for name in names {
+            names
+                .items_mut()
+                .retain(|name| sink.keeps(table, name.view()));
+            for name in names.items_mut() {
                 entry(table, name, sink)?;
             }
             Ok(())

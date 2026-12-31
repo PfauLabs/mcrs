@@ -483,7 +483,7 @@ fn listed(value: &mut NbtTag) {
 
 fn compounds(value: &mut NbtTag) -> impl Iterator<Item = &mut NbtCompound> {
     let tags = match value {
-        NbtTag::List(tags) => tags.as_mut_slice(),
+        NbtTag::List(tags) => tags.items_mut().as_mut_slice(),
         tag => core::slice::from_mut(tag),
     };
     tags.iter_mut().filter_map(|tag| match tag {

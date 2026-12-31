@@ -35,7 +35,7 @@ pub(crate) fn down(key: &str, body: &mut NbtTag) -> Result<u64, TranslateError> 
     };
     let attributes = root.remove(ATTRIBUTES);
     let layers = Layers {
-        dimension: attributes.as_ref().and_then(NbtTag::as_compound),
+        dimension: attributes.as_ref().and_then(|tag| tag.view().as_compound()),
         biome: None,
     };
     let skybox = match root.get_str(SKYBOX) {

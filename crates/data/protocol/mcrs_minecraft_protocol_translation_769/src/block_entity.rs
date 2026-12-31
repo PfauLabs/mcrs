@@ -66,7 +66,7 @@ fn texts(block: &mut NbtCompound) -> u64 {
         };
         for messages in MESSAGES {
             if let Some(NbtTag::List(lines)) = side.get_mut(messages) {
-                for line in lines {
+                for line in lines.items_mut() {
                     lost = lost.saturating_add(body::json(line));
                 }
             }
@@ -82,7 +82,7 @@ fn spawns(block: &mut NbtCompound) -> u64 {
             NbtTag::Compound(data) if SPAWN_DATA.contains(&name) => spawn(data),
             NbtTag::Compound(config) if TRIAL_CONFIGS.contains(&name) => spawns(config),
             NbtTag::List(entries) if POTENTIALS.contains(&name) => {
-                entries.iter_mut().fold(0, |lost: u64, entry| {
+                entries.items_mut().iter_mut().fold(0, |lost: u64, entry| {
                     let NbtTag::Compound(entry) = entry else {
                         return lost;
                     };
@@ -124,7 +124,7 @@ fn spawned(entity: &mut NbtCompound) -> u64 {
         lost = lost.saturating_add(body::json(shown));
     }
     if let Some(NbtTag::List(passengers)) = entity.get_mut("Passengers") {
-        for passenger in passengers {
+        for passenger in passengers.items_mut() {
             if let NbtTag::Compound(passenger) = passenger {
                 lost = lost.saturating_add(spawned(passenger));
             }
