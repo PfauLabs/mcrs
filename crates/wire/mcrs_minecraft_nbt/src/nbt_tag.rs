@@ -983,11 +983,22 @@ fn list(input: &mut &[u8]) -> Result<Vec<NbtTag>, MalformedString> {
     };
     let length = usize::try_from(length).unwrap_or_default().min(input.len());
     let mut elements = Vec::with_capacity(length);
-    for _ in 0..length {
-        elements.push(match tree(input, kind)? {
-            NbtTag::Compound(compound) => unwrapped(compound),
-            value => value,
-        });
+    match kind {
+        Kind::List => {
+            for _ in 0..length {
+                elements.push(NbtTag::List(list(input)?));
+            }
+        }
+        Kind::Compound => {
+            for _ in 0..length {
+                elements.push(unwrapped(compound(input)?));
+            }
+        }
+        leaf_kind => {
+            for _ in 0..length {
+                elements.push(leaf(input, leaf_kind)?);
+            }
+        }
     }
     Ok(elements)
 }
