@@ -5,8 +5,8 @@ use crate::error::MalformedString;
 
 #[inline]
 pub(crate) fn ascii_str(bytes: &[u8]) -> Option<&str> {
-    if bytes.is_ascii() {
-        // SAFETY: is_ascii returned true for this slice, and each ASCII byte is valid UTF-8.
+    if ascii(bytes) {
+        // SAFETY: ascii returned true for this slice, and each ASCII byte is valid UTF-8.
         Some(unsafe { core::str::from_utf8_unchecked(bytes) })
     } else {
         None
@@ -164,5 +164,22 @@ fn continuation(rest: &mut &[u8]) -> Result<u16, MalformedString> {
         Ok(u16::from(byte & 0x3F))
     } else {
         Err(MalformedString)
+    }
+}
+
+#[inline]
+fn ascii(bytes: &[u8]) -> bool {
+    const HIGH: u64 = 0x8080_8080_8080_8080;
+    match (bytes.first_chunk::<8>(), bytes.last_chunk::<8>()) {
+        (Some(&head), Some(&tail)) if bytes.len() <= 16 => {
+            (u64::from_ne_bytes(head) | u64::from_ne_bytes(tail)) & HIGH == 0
+        }
+        (Some(_), _) => bytes.is_ascii(),
+        _ => match (bytes.first_chunk::<4>(), bytes.last_chunk::<4>()) {
+            (Some(&head), Some(&tail)) => {
+                u64::from(u32::from_ne_bytes(head) | u32::from_ne_bytes(tail)) & HIGH == 0
+            }
+            _ => bytes.iter().fold(0, |bits, &byte| bits | byte) < 0x80,
+        },
     }
 }

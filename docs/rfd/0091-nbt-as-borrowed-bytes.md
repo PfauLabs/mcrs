@@ -399,10 +399,13 @@ pub(crate) fn ascii_str(bytes: &[u8]) -> Option<&str>;
 
 These rules apply to it:
 
-- The function tests the same slice with `is_ascii` and gives `None` for other bytes. It is a safe function, and
-  no caller has a condition to keep.
+- The function tests the same slice with the function `ascii` of the same file and gives `None` for other bytes.
+  It is a safe function, and no caller has a condition to keep.
+- `ascii` tests a slice of at most 16 bytes with two loads that can overlap, and calls `is_ascii` for more bytes.
+  `is_ascii` alone costs a loop with one step for each byte of a short string. A test puts a byte of `80` at each
+  position of each length up to 40.
 - The block contains only the call of `from_utf8_unchecked`. Its comment is
-  `// SAFETY: is_ascii returned true for this slice, and each ASCII byte is valid UTF-8.`
+  `// SAFETY: ascii returned true for this slice, and each ASCII byte is valid UTF-8.`
 - Each conversion of bytes to text in the two crates calls `ascii_str` first. `StrRef::to_str`, the tree and
   `TagString::as_str` do this. The serde reader gets its text from `to_str`.
 - For `None`, the caller uses `from_utf8` or the decoder of this section. No stored flag and no earlier test

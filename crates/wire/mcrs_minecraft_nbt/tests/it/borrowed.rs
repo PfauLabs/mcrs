@@ -447,3 +447,21 @@ fn a_list_above_the_budget_puts_no_entry_in_the_index() {
     assert_eq!(allocations() - before, 0);
     assert_eq!(read, Err(ReadError::Budget));
 }
+
+#[test]
+fn a_byte_above_ascii_at_any_position_of_a_string_is_not_borrowed_as_text() {
+    for length in 0..=40u8 {
+        let mut bytes = vec![8, 0, length];
+        bytes.extend(std::iter::repeat_n(b'a', length.into()));
+        let (tag, _) = read(&bytes).unwrap();
+        let text = tag.unwrap().tag().as_str().unwrap().to_str();
+        assert!(matches!(text, Ok(Cow::Borrowed(_))), "{length}");
+        for at in 3..bytes.len() {
+            let mut bytes = bytes.clone();
+            bytes[at] = 0x80;
+            let (tag, _) = read(&bytes).unwrap();
+            let text = tag.unwrap().tag().as_str().unwrap().to_str();
+            assert!(text.is_err(), "{length} {at}");
+        }
+    }
+}
