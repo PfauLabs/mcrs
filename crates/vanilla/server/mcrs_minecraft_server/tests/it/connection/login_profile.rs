@@ -37,7 +37,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::{NbtCompound, Number};
+use mcrs_minecraft_nbt::{NbtCompound, TagRef};
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
@@ -806,17 +806,19 @@ fn finish_file_read(app: &mut App) {
 }
 
 fn spawned_health(app: &App, dim: Entity, session: PlayerSession) -> Option<f32> {
-    app.world()
+    let snapshot = app
+        .world()
         .resource::<DimInputs>()
         .control(dim)
         .iter()
         .find_map(|message| match message {
             ToDim::Spawn(spawn) if spawn.session == session => Some(&spawn.snapshot),
             _ => None,
-        })?
-        .get("Health")?
-        .as_number()
-        .map(Number::to_f32)
+        })?;
+    match snapshot.get("Health")? {
+        TagRef::Float(health) => Some(health),
+        _ => None,
+    }
 }
 
 #[test]

@@ -6,7 +6,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::{NbtTag, Number, TagRef};
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 use uuid::Uuid;
@@ -63,8 +63,11 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     assert_eq!(
         inventory
             .get_compound(2)
-            .and_then(|entry| entry.get("count")?.as_number())
-            .map(Number::to_i32),
+            .and_then(|entry| match entry.get("count")? {
+                TagRef::Int(count) => Some(count),
+                TagRef::Byte(count) => Some(count.into()),
+                _ => None,
+            }),
         Some(64)
     );
     let equipment = dat
