@@ -13,7 +13,7 @@ pub fn color_value<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
     ranged_value(d, i64::from(i32::MIN)..=i64::from(u32::MAX)).map(|v| v as i32)
 }
 
-fn ranged_value<'de, D: Deserializer<'de>>(
+pub(crate) fn ranged_value<'de, D: Deserializer<'de>>(
     d: D,
     range: RangeInclusive<i64>,
 ) -> Result<i64, D::Error> {
@@ -28,6 +28,14 @@ fn ranged_value<'de, D: Deserializer<'de>>(
         fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
             let (min, max) = (self.range.start(), self.range.end());
             write!(f, "an integer from {min} to {max}")
+        }
+
+        fn visit_i8<E: Error>(self, v: i8) -> Result<i64, E> {
+            let unsigned_byte = *self.range.start() == 0 && *self.range.end() == i64::from(u8::MAX);
+            if unsigned_byte {
+                return Ok(v.cast_unsigned().into());
+            }
+            self.visit_i64(v.into())
         }
 
         fn visit_i64<E: Error>(self, v: i64) -> Result<i64, E> {
