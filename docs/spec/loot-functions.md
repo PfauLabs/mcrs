@@ -75,7 +75,7 @@ Where a rule says f32, each operation of the formula gives an f32 value.
 
 ### 0.2 Provenance
 
-- `black_box_confirmed`: shown by a game-produced artefact. The artefact is the vanilla data pack.
+- `black_box_confirmed`: shown by a game-produced artefact of section 0.3.
 - `source_suggested_black_box_confirmed`: taken from the reference implementation, and consistent
   with such an artefact.
 - `source_suggested`: taken from the reference implementation, with no artefact. The
@@ -94,6 +94,9 @@ it compares the state of the generator after an evaluation. Each draw thus has a
 - The data pack of the client jar: `data/minecraft/loot_table/` and
   `data/minecraft/villager_trade/`. `crates/data/registry/mcrs_minecraft_client_jar` installs it.
   The data pack has no entry of the registry `minecraft:item_modifier`.
+
+- `docs/spec/fixtures/nbt-binary.json`: the results of the game for a removal by an NBT path and for
+  a set with an NBT path (experiment E1 of `nbt.md`).
 
 The vanilla data pack uses these 23 types: `apply_bonus`, `copy_components`, `copy_state`,
 `discard`, `enchant_randomly`, `enchant_with_levels`, `enchanted_count_increase`,
@@ -679,10 +682,13 @@ an entry that fails to decode. A path that is empty, that ends with `.`, or that
 node thus fails the decode. The rejection of these three forms is a `design` choice. Entry
 LOOT-MDV-001 records the reference.
 
+A user of the library can make a path with no node without a text. LOOT-MOD-048, LOOT-MOD-050,
+LOOT-MOD-051 and LOOT-MOD-061 state the result of such a path.
+
 **LOOT-MOD-048** (`source_suggested`, semantic, confidence medium). The selection of a path starts
 with one tag, the root. Each node replaces the current tags with the tags that it selects from each
 of them, in order. The result is the tags after the last node. When a node selects no tag, the
-selection is empty.
+selection is empty. A path with no node selects the root.
 
 | Node | Tags that it selects from one tag `t` |
 |------|----------------------------------------|
@@ -697,7 +703,7 @@ An index below 0 counts from the end: `-1` is the last element.
 
 An element of an array is a numeric tag of the element type of the array: byte, int or long. An
 array gives nothing to `[{p}]`. No node can write into an element that it selects from an array.
-Only a last node of LOOT-MOD-051 changes an array.
+Only the last node of a set (LOOT-MOD-051) or of a removal (LOOT-MOD-061) changes an array.
 
 **LOOT-MOD-049** (`source_suggested`, semantic, confidence medium). Two operations compare and join
 tags.
@@ -713,9 +719,10 @@ A tag `t` **matches** a pattern tag `p` when one of these is true:
   they have the same length and the same elements in the same order.
 
 Two numeric tags of different tag types do not match: `1b` does not match `1`, and `1.0f` does not
-match `1.0d`. Two floats, or two doubles, are equal when they have the same value, with two
-exceptions. Each NaN is equal to each NaN, and the bits of a NaN do not matter. `0.0` is not equal
-to `-0.0`. An SNBT pattern cannot hold NaN or `-0.0` (SNBT-VAL-004), but a target tag can.
+match `1.0d`. Two floats, or two doubles, are equal when they have the same value. Each NaN is equal
+to each NaN, and the bits of a NaN do not matter. An SNBT pattern cannot hold NaN (SNBT-VAL-004),
+but a target tag can. No pattern and no target tag holds `-0.0` (STK-SHP-083). NBT-EQ-001 of
+`nbt.md` states the equality of tags.
 
 This is the match of ARG-BLK-011 (`argument-block.md`). In a list match, the order of the elements
 does not matter. One element of `t` can match two or more elements of `p`. These examples show the
@@ -779,6 +786,10 @@ examples start with the compound `{}`:
 
 The paths `a[0].b` and `{z:1}.a` fail in the same way under "set", `append` and `merge`.
 
+A path with no node has no last node. "Get or create" with such a path fails and changes nothing. The
+provenance of this paragraph is `design`. Reason: the caller asks for a tag at a place that the path
+does not name.
+
 **LOOT-MOD-051** (`source_suggested`, semantic, confidence medium). The operation "set" of a path to
 a value does "get or create" for each node except the last node of the path. A node of these that
 gives no tag fails the operation, as LOOT-MOD-050 states. The last node then writes the value
@@ -817,6 +828,10 @@ A NaN gives 0. An infinity gives the bound of its sign.
 When the last node writes nothing, the operation does not fail. The tags that the nodes before it
 created stay, as LOOT-MOD-050 states. For example, "set" of `a[0]` in `{}` gives `{a:[]}`.
 
+A path with no node has no last node. "Set" with such a path fails and changes nothing, whatever the
+value is. It does not replace the root. The provenance of this paragraph is
+`source_suggested_black_box_confirmed`.
+
 The operation fails when the value is too deep. This test occurs before the first node, so a value
 that is too deep changes nothing. The **level** of a tag in the
 value is this:
@@ -830,6 +845,58 @@ The value is too deep when the number of nodes of the path plus the highest leve
 rejects 511. The value `{a:[1]}` has the highest level 2. This count is not the depth of
 SNBT-LIM-001: the level starts at 0, and a tag of each type has a level. Only "set" has this test.
 `append` and `merge` of LOOT-MOD-045 do not test the level.
+
+**LOOT-MOD-061** (`source_suggested_black_box_confirmed`, semantic, confidence high). The operation
+"remove" of a path does the selection of LOOT-MOD-048 for each node except the last node. It creates
+no tag. The last node then removes entries or elements from each tag `t` that this gives:
+
+| Last node | Removal |
+|-----------|---------|
+| `{p}` as the first node | none: the root stays |
+| `name` | the key `name`, when `t` is a compound that has it |
+| `name{p}` | the key `name`, when its value is a compound that matches `p` |
+| `[]` | each element, when `t` is a list or an array |
+| `[i]` | the element at the index `i`, when `t` is a list or an array and the index is in range |
+| `[{p}]` | each element that is a compound that matches `p`, when `t` is a list |
+
+The result of the operation is the number of entries and elements that it removed. These statements
+apply:
+
+- The elements that remain keep their order. An array keeps its kind.
+- A container that becomes empty stays: an empty list, an empty array or an empty compound.
+- A path that selects nothing removes nothing. The result is 0, and it is not an error. This is also
+  true when a node before the last node selects nothing.
+- A path with no node removes nothing. The result is 0, and the root does not change. The provenance
+  of this statement is `design`. Reason: a removal reports with its number that nothing changed.
+  Entry LOOT-MDV-001 records the reference.
+
+| Path | Tag | Result | Tag after the removal |
+|------|-----|--------|-----------------------|
+| `a` | `{a:1,b:2}` | 1 | `{b:2}` |
+| `c` | `{a:1,b:2}` | 0 | `{a:1,b:2}` |
+| `a.b` | `{a:{b:1}}` | 1 | `{a:{}}` |
+| `a.b` | `{a:1}` | 0 | `{a:1}` |
+| `a{b:1}` | `{a:{b:1,c:2}}` | 1 | `{}` |
+| `a{b:2}` | `{a:{b:1}}` | 0 | `{a:{b:1}}` |
+| `{a:1}` | `{a:1}` | 0 | `{a:1}` |
+| `{a:1}.a` | `{a:1,b:2}` | 1 | `{b:2}` |
+| `{a:2}.a` | `{a:1,b:2}` | 0 | `{a:1,b:2}` |
+| `a[]` | `{a:[1,2,3]}` | 3 | `{a:[]}` |
+| `a[]` | `{a:[I;1,2,3]}` | 3 | `{a:[I;]}` |
+| `a[]` | `{a:[]}` | 0 | `{a:[]}` |
+| `a[1]` | `{a:[1,2,3]}` | 1 | `{a:[1,3]}` |
+| `a[-1]` | `{a:[1,2,3]}` | 1 | `{a:[1,2]}` |
+| `a[3]`, `a[-4]` | `{a:[1,2,3]}` | 0 | `{a:[1,2,3]}` |
+| `a[0]` | `{a:[B;1b,2b]}` | 1 | `{a:[B;2b]}` |
+| `a[-1]` | `{a:[L;1L,2L]}` | 1 | `{a:[L;1L]}` |
+| `a[{b:1}]` | `{a:[{b:1},{b:2},{b:1,c:3},4]}` | 2 | `{a:[{b:2},4]}` |
+| `a[{b:1}]` | `{a:[I;1]}` | 0 | `{a:[I;1]}` |
+| `a[{}]` | `{a:[{b:1},4]}` | 1 | `{a:[4]}` |
+| `a[].b` | `{a:[{b:1},{b:2},{c:3}]}` | 2 | `{a:[{},{},{c:3}]}` |
+| `a[][0]` | `{a:[[1,2],[3],[]]}` | 2 | `{a:[[2],[],[]]}` |
+| `a[].b.c` | `{a:[{b:1},{d:{c:1}}]}` | 0 | `{a:[{b:1},{d:{c:1}}]}` |
+| `a[0].b` | `{a:[I;1]}` | 0 | `{a:[I;1]}` |
+| no node | `{a:1}` | 0 | `{a:1}` |
 
 ## 7. Nested modifiers and contents
 
@@ -1008,10 +1075,10 @@ each type (LOOT-MOD-009). A type that this table does not list takes no draw.
 
 **LOOT-MDV-001.**
 
-- **Rule**: LOOT-MOD-047.
+- **Rule**: LOOT-MOD-047, and LOOT-MOD-061 for a path with no node.
 - **Reference**: the read of a path stops at a space and accepts the text before it. The reference
   also accepts a `.` at the end, and an empty string as a path with no node. A path with no node
-  fails each time that a modifier uses it as `target`.
+  fails each time that a modifier uses it as `target`. A removal with a path with no node also fails.
 - **Visible to the client**: no. The path is a field of a data pack.
 
 **LOOT-MDV-002.**
