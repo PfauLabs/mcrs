@@ -5,7 +5,7 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::tag::{
-    Compound, CompoundRef, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
+    Compound, CompoundRef, ListRef, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
     NBT_LONG_ARRAY_TAG, Tag, TagRef,
 };
 
@@ -30,7 +30,7 @@ impl Serialize for TagRef<'_> {
                 serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_BYTE_ARRAY_TAG, v)
             }
             Self::String(v) => serializer.serialize_str(&v.as_str()),
-            Self::List(v) => serializer.collect_seq(v.iter()),
+            Self::List(v) => v.serialize(serializer),
             Self::Compound(v) => v.serialize(serializer),
             Self::IntArray(v) if plain_lists => serializer.collect_seq(v.iter()),
             Self::IntArray(v) => {
@@ -41,6 +41,12 @@ impl Serialize for TagRef<'_> {
                 serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_LONG_ARRAY_TAG, v)
             }
         }
+    }
+}
+
+impl Serialize for ListRef<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.iter())
     }
 }
 

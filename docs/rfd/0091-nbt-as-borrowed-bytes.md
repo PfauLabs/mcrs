@@ -1296,7 +1296,7 @@ row above its own row.
 | `view` | `TagView`, `Content`, `CompoundView`, `ListView`, `Entry`, the search of a key, `Compare` and `same_value` |
 | `writer` | `ValueWriter`, `Written`, `ListWriter`, `CompoundWriter`, `Key` and the root functions |
 | `wire` | the output of the writers, the checks of a length and of a level, and the conversions to the wire error |
-| `serde` | the impls of `Tag`, `TagRef`, `Compound` and `CompoundRef` |
+| `serde` | the impls of `Tag`, `TagRef`, `ListRef`, `Compound` and `CompoundRef` |
 | `lib` | `mod` lines and re-exports |
 
 Three directions prevent a cycle. `writer` imports `tag`, `encoded_tag` and `view`, and none of them imports

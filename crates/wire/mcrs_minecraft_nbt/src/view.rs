@@ -244,7 +244,15 @@ impl<'i, 'a> Iterator for Entries<'i, 'a> {
         let value = self.0.value(Kind::from_id(id)?)?;
         Some(Entry { key, value })
     }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let left = self.clone().count();
+        (left, Some(left))
+    }
 }
+
+impl ExactSizeIterator for Entries<'_, '_> {}
 
 #[derive(Clone, Copy, Debug)]
 pub struct ListView<'i, 'a>(TagView<'i, 'a>);
@@ -352,6 +360,16 @@ pub(crate) fn block_view(block: &Encoded, kind: Kind) -> TagView<'_, '_> {
 }
 
 impl<'i, 'a> TagView<'i, 'a> {
+    #[inline]
+    pub(crate) fn elements(self) -> Elements<'i, 'a> {
+        ListView(self).walk()
+    }
+
+    #[inline]
+    pub(crate) fn members(self) -> Entries<'i, 'a> {
+        CompoundView(self).walk()
+    }
+
     #[inline(always)]
     pub(crate) fn parts(self) -> (Kind, &'a [u8], &'i [Slot]) {
         (self.kind, self.payload, self.slots)

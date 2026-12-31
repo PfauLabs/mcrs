@@ -4,7 +4,7 @@ use alloc::string::String;
 use alloc::vec::{IntoIter, Vec};
 use core::fmt;
 use core::hash::{Hash, Hasher};
-use core::{iter, mem, slice};
+use core::{iter, mem};
 
 use mcrs_minecraft_wire::{Decode, Encode, Sink};
 
@@ -23,8 +23,8 @@ use crate::string::{
     short_place,
 };
 use crate::view::{
-    CompoundView, Content, Elements, Entries, ListView, TagView, block_view, canonical_lists,
-    container, found, is_wrapper, place_at, place_of, unwrapped, view_of, wire_key,
+    CompoundView, Content, ListView, TagView, block_view, canonical_lists, container, found,
+    is_wrapper, place_at, place_of, unwrapped, view_of, wire_key,
 };
 use crate::wire::{Output, SinkOutput, array, check_length, check_level, count};
 
@@ -711,11 +711,26 @@ impl List {
                 edits: Vec::new(),
             }));
         }
-        match &mut self.0 {
-            Items::Owned(v) => v.get_mut(index),
-            Items::Patched(p) => p.element_mut(index),
-            Items::Encoded(_) => None,
-        }
+        let patched = match &mut self.0 {
+            Items::Owned(v) => return v.get_mut(index),
+            Items::Patched(p) => p,
+            Items::Encoded(_) => return None,
+        };
+        let at = match patched.edit(index) {
+            Ok(at) => at,
+            Err(at) => {
+                let (place, element) = block_view(&patched.base, Kind::List).element(index)?;
+                let edit = Edit {
+                    index: index as u32,
+                    start: place.start as u32,
+                    end: place.end as u32,
+                    tag: roomy(unwrapped(element), lower(patched.base.head().levels)),
+                };
+                patched.edits.insert(at, edit);
+                at
+            }
+        };
+        patched.edits.get_mut(at).map(|e| &mut e.tag)
     }
 
     pub fn items_mut(&mut self) -> &mut Vec<Tag> {
@@ -770,24 +785,6 @@ impl Patched {
     fn edit(&self, index: usize) -> Result<usize, usize> {
         self.edits
             .binary_search_by(|e| (e.index as usize).cmp(&index))
-    }
-
-    fn element_mut(&mut self, index: usize) -> Option<&mut Tag> {
-        let at = match self.edit(index) {
-            Ok(at) => at,
-            Err(at) => {
-                let (place, element) = block_view(&self.base, Kind::List).element(index)?;
-                let edit = Edit {
-                    index: index as u32,
-                    start: place.start as u32,
-                    end: place.end as u32,
-                    tag: roomy(unwrapped(element), lower(self.base.head().levels)),
-                };
-                self.edits.insert(at, edit);
-                at
-            }
-        };
-        self.edits.get_mut(at).map(|e| &mut e.tag)
     }
 }
 
@@ -873,18 +870,17 @@ impl<'t> ListRef<'t> {
     #[inline]
     pub fn iter(self) -> impl ExactSizeIterator<Item = TagRef<'t>> {
         match self.0 {
-            ListForm::Encoded(v) => v
-                .as_list()
-                .map_or_else(ListIter::empty, |l| ListIter::Encoded(l.walk())),
-            ListForm::Owned(v) => ListIter::Owned(v.iter()),
+            ListForm::Encoded(v) => Either::Left(v.elements().map(encoded_ref)),
+            ListForm::Owned(v) => Either::Right(Either::Left(v.iter().map(Tag::view))),
             ListForm::Patched(p) => {
-                block_view(&p.base, Kind::List)
-                    .as_list()
-                    .map_or_else(ListIter::empty, |l| ListIter::Patched {
-                        base: l.walk(),
-                        index: 0,
-                        edits: &p.edits,
-                    })
+                let mut edits = p.edits.iter().peekable();
+                let base = block_view(&p.base, Kind::List).elements().enumerate();
+                Either::Right(Either::Right(base.map(move |(index, element)| {
+                    match edits.next_if(|e| e.index as usize == index) {
+                        Some(edit) => edit.tag.view(),
+                        None => encoded_ref(element),
+                    }
+                })))
             }
         }
     }
@@ -910,55 +906,35 @@ fn copy_of(v: TagView<'_, '_>) -> Encoded {
     Encoded::new(payload, slots, v.encoded().tree_levels(), 0)
 }
 
-enum ListIter<'t> {
-    Encoded(Elements<'t, 't>),
-    Owned(slice::Iter<'t, Tag>),
-    Patched {
-        base: Elements<'t, 't>,
-        index: u32,
-        edits: &'t [Edit],
-    },
+enum Either<L, R> {
+    Left(L),
+    Right(R),
 }
 
-impl ListIter<'_> {
-    fn empty() -> Self {
-        Self::Owned([].iter())
-    }
-}
-
-impl<'t> Iterator for ListIter<'t> {
-    type Item = TagRef<'t>;
+impl<L: Iterator, R: Iterator<Item = L::Item>> Iterator for Either<L, R> {
+    type Item = L::Item;
 
     #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         match self {
-            Self::Encoded(elements) => elements.next().map(encoded_ref),
-            Self::Owned(tags) => tags.next().map(Tag::view),
-            Self::Patched { base, index, edits } => {
-                let element = base.next()?;
-                let at = *index;
-                *index += 1;
-                match edits.split_first() {
-                    Some((edit, rest)) if edit.index == at => {
-                        *edits = rest;
-                        Some(edit.tag.view())
-                    }
-                    _ => Some(encoded_ref(element)),
-                }
-            }
+            Self::Left(left) => left.next(),
+            Self::Right(right) => right.next(),
         }
     }
 
     #[inline]
     fn size_hint(&self) -> (usize, Option<usize>) {
         match self {
-            Self::Encoded(elements) | Self::Patched { base: elements, .. } => elements.size_hint(),
-            Self::Owned(tags) => tags.size_hint(),
+            Self::Left(left) => left.size_hint(),
+            Self::Right(right) => right.size_hint(),
         }
     }
 }
 
-impl ExactSizeIterator for ListIter<'_> {}
+impl<L: ExactSizeIterator, R: ExactSizeIterator<Item = L::Item>> ExactSizeIterator
+    for Either<L, R>
+{
+}
 
 impl Default for Compound {
     fn default() -> Self {
@@ -1410,11 +1386,11 @@ impl<'t> CompoundRef<'t> {
     #[inline]
     pub fn iter(self) -> impl ExactSizeIterator<Item = (TextRef<'t>, TagRef<'t>)> {
         match self.0 {
-            CompoundForm::Encoded(v) => v.as_compound().map_or_else(
-                || CompoundIter::Owned([].iter()),
-                |c| CompoundIter::Encoded(c.walk()),
+            CompoundForm::Encoded(v) => Either::Left(
+                v.members()
+                    .map(|e| (TextRef::wire(e.key().as_bytes()), encoded_ref(e.value()))),
             ),
-            CompoundForm::Owned(v) => CompoundIter::Owned(v.iter()),
+            CompoundForm::Owned(v) => Either::Right(v.iter().map(|(k, t)| (k.into(), t.view()))),
         }
     }
 
@@ -1433,36 +1409,6 @@ impl<'t> CompoundRef<'t> {
         }
     }
 }
-
-enum CompoundIter<'t> {
-    Encoded(Entries<'t, 't>),
-    Owned(slice::Iter<'t, Node>),
-}
-
-impl<'t> Iterator for CompoundIter<'t> {
-    type Item = (TextRef<'t>, TagRef<'t>);
-
-    #[inline]
-    fn next(&mut self) -> Option<Self::Item> {
-        match self {
-            Self::Encoded(entries) => entries
-                .next()
-                .map(|e| (TextRef::wire(e.key().as_bytes()), encoded_ref(e.value()))),
-            Self::Owned(nodes) => nodes.next().map(|(k, t)| (k.into(), t.view())),
-        }
-    }
-
-    #[inline]
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        let left = match self {
-            Self::Encoded(entries) => entries.clone().count(),
-            Self::Owned(nodes) => nodes.len(),
-        };
-        (left, Some(left))
-    }
-}
-
-impl ExactSizeIterator for CompoundIter<'_> {}
 
 impl<'t> From<&'t Compound> for CompoundRef<'t> {
     fn from(compound: &'t Compound) -> Self {
