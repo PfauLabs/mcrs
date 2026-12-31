@@ -201,9 +201,7 @@ Issues and pull requests are welcome.
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
-[MIT license](LICENSE-MIT) at your option. Code adapted from
-[valence](https://github.com/valence-rs/valence) keeps its own
-[MIT notice](LICENSE-VALENCE-MIT).
+[MIT license](LICENSE-MIT) at your option.
 
 mcrs is not affiliated with Mojang or Microsoft. Minecraft is a trademark of
 Mojang Synergies AB.
