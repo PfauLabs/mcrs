@@ -4,7 +4,7 @@ use crate::check::{Index, Slot, pass};
 use crate::encoded_tag::{EncodedTag, NetworkTag, file_name, root_kind};
 use crate::error::ReadError;
 use crate::kind::Kind;
-use crate::payload::{has_entry, leaf_extent, list_head, take_array, take_string};
+use crate::payload::{Extent, extent, list_head, take_array, take_string};
 use crate::string::StrRef;
 
 #[derive(Clone, Copy, Debug)]
@@ -158,13 +158,14 @@ impl<'i, 'a> Children<'i, 'a> {
 
     #[inline]
     fn value(&mut self, kind: Kind) -> Option<TagView<'i, 'a>> {
-        let (length, slots) = if has_entry(kind, self.rest) {
-            let first = *self.slots.first()?;
-            let (own, after) = self.slots.split_at_checked(1 + first.inner())?;
-            self.slots = after;
-            (first.length(), own)
-        } else {
-            (leaf_extent(kind, self.rest)?, <&[Slot]>::default())
+        let (length, slots) = match extent(kind, self.rest)? {
+            Extent::Indexed => {
+                let first = *self.slots.first()?;
+                let (own, after) = self.slots.split_at_checked(1 + first.inner())?;
+                self.slots = after;
+                (first.length(), own)
+            }
+            Extent::Bytes(length) => (length, <&[Slot]>::default()),
         };
         Some(TagView {
             kind,
@@ -299,6 +300,9 @@ impl ExactSizeIterator for Elements<'_, '_> {}
 
 #[inline]
 fn wrapped_value<'i, 'a>(compound: CompoundRef<'i, 'a>) -> Option<TagView<'i, 'a>> {
+    if !matches!(compound.0.payload, [_, 0, 0, ..]) {
+        return None;
+    }
     let mut value = None;
     for entry in compound.entries() {
         if !entry.key.as_bytes().is_empty() {

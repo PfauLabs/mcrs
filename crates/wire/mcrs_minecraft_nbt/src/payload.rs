@@ -30,43 +30,40 @@ pub(crate) fn list_head(input: &mut &[u8]) -> Option<(u8, i32)> {
     Some((element, i32::from_be_bytes(take_array(input)?)))
 }
 
-#[inline]
-pub(crate) fn has_entry(kind: Kind, payload: &[u8]) -> bool {
-    match kind {
-        Kind::Compound => true,
-        Kind::List => {
-            let mut head = payload;
-            list_head(&mut head).is_some_and(|(element, length)| {
-                length != 0 && Kind::from_id(element).and_then(fixed_size).is_none()
-            })
-        }
-        _ => false,
-    }
+pub(crate) enum Extent {
+    Indexed,
+    Bytes(usize),
 }
 
 #[inline]
-pub(crate) fn leaf_extent(kind: Kind, payload: &[u8]) -> Option<usize> {
-    if let Some(size) = fixed_size(kind) {
-        return Some(size);
-    }
+pub(crate) fn extent(kind: Kind, payload: &[u8]) -> Option<Extent> {
     let mut head = payload;
     let elements = |head: &mut &[u8], size: usize| {
         let length = usize::try_from(i32::from_be_bytes(take_array(head)?)).ok()?;
         length.checked_mul(size)?.checked_add(4)
     };
-    match kind {
-        Kind::String => Some(2 + usize::from(u16::from_be_bytes(take_array(&mut head)?))),
-        Kind::ByteArray => elements(&mut head, 1),
-        Kind::IntArray => elements(&mut head, 4),
-        Kind::LongArray => elements(&mut head, 8),
+    let bytes = match kind {
+        Kind::Byte => 1,
+        Kind::Short => 2,
+        Kind::Int | Kind::Float => 4,
+        Kind::Long | Kind::Double => 8,
+        Kind::String => 2 + usize::from(u16::from_be_bytes(take_array(&mut head)?)),
+        Kind::ByteArray => elements(&mut head, 1)?,
+        Kind::IntArray => elements(&mut head, 4)?,
+        Kind::LongArray => elements(&mut head, 8)?,
         Kind::List => {
             let (element, length) = list_head(&mut head)?;
-            let size = Kind::from_id(element).and_then(fixed_size).unwrap_or(0);
+            let size = match Kind::from_id(element).and_then(fixed_size) {
+                Some(size) => size,
+                None if length == 0 => 0,
+                None => return Some(Extent::Indexed),
+            };
             usize::try_from(length)
                 .ok()?
                 .checked_mul(size)?
-                .checked_add(5)
+                .checked_add(5)?
         }
-        _ => None,
-    }
+        Kind::Compound => return Some(Extent::Indexed),
+    };
+    Some(Extent::Bytes(bytes))
 }

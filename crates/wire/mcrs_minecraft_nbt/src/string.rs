@@ -29,15 +29,10 @@ impl<'a> StrRef<'a> {
 
     #[inline]
     pub fn to_str(self) -> Result<Cow<'a, str>, MalformedString> {
-        if let Some(text) = ascii_str(self.0) {
-            return Ok(Cow::Borrowed(text));
+        match ascii_str(self.0) {
+            Some(text) => Ok(Cow::Borrowed(text)),
+            None => non_ascii(self.0),
         }
-        if has_no_four_byte_lead(self.0)
-            && let Ok(text) = core::str::from_utf8(self.0)
-        {
-            return Ok(Cow::Borrowed(text));
-        }
-        decode(self.0).map(Cow::Owned)
     }
 }
 
@@ -60,6 +55,15 @@ fn has_no_four_byte_lead(bytes: &[u8]) -> bool {
 }
 
 #[cold]
+fn non_ascii(bytes: &[u8]) -> Result<Cow<'_, str>, MalformedString> {
+    if has_no_four_byte_lead(bytes)
+        && let Ok(text) = core::str::from_utf8(bytes)
+    {
+        return Ok(Cow::Borrowed(text));
+    }
+    decode(bytes).map(Cow::Owned)
+}
+
 fn decode(bytes: &[u8]) -> Result<String, MalformedString> {
     let mut text = String::with_capacity(bytes.len());
     for character in (Characters { rest: bytes }) {
