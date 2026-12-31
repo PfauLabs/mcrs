@@ -2,7 +2,7 @@ use std::io::{self, Read};
 use std::marker::PhantomData;
 
 use flate2::read::GzDecoder;
-use mcrs_minecraft_nbt::{Budget, COMPOUND_ID, END_ID, Kind, ReadError};
+use mcrs_minecraft_nbt::{Budget, COMPOUND_ID, END_ID, ReadError};
 use serde::de::{Deserialize, DeserializeOwned, DeserializeSeed};
 
 use crate::error::{Dropped, Error, Refuse};
@@ -98,11 +98,10 @@ fn exact<'de, S: DeserializeSeed<'de>>(
     budget: &mut Budget,
 ) -> Result<S::Value, Error> {
     let mut reader = Reader::<Error>::new(input, *budget, true);
-    let value = read(root, seed, &mut reader);
+    let value = read(root, seed, &mut reader)?;
     if let Some(error) = reader.broken() {
         return Err(Error::read(error));
     }
-    let value = value?;
     if !reader.commit(input, budget) {
         return Err(Error::read(ReadError::Budget));
     }
@@ -121,8 +120,7 @@ fn read<'de, S: DeserializeSeed<'de>, E: Refuse>(
     }
     if let Root::File = root {
         if id != COMPOUND_ID {
-            let error = Kind::from_id(id).map_or(ReadError::UnknownKind(id), ReadError::RootKind);
-            return Err(reader.fail(error));
+            return Err(E::root_kind(id));
         }
         reader.string()?;
     }

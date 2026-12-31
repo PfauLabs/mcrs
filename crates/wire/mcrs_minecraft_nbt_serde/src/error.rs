@@ -44,6 +44,7 @@ impl std::error::Error for Error {}
 pub(crate) trait Refuse: de::Error {
     fn read(error: ReadError) -> Self;
     fn malformed_string() -> Self;
+    fn root_kind(id: u8) -> Self;
 
     #[cold]
     fn mismatch() -> Self {
@@ -70,7 +71,7 @@ impl Refuse for Error {
             ReadError::EndRoot => Cause::EndRoot,
             ReadError::RootKind(kind) => Cause::NoRootCompound(kind.id()),
             ReadError::NegativeLength(length) => Cause::NegativeLength(length),
-            ReadError::EndList(_) => Cause::SerdeError(error.to_string()),
+            ReadError::EndList(_) => Cause::SerdeError("a list cannot hold TAG_End".to_owned()),
             ReadError::TooDeep => Cause::TooDeep,
             ReadError::TooLarge => Cause::LargeLength(i32::MAX as usize),
             ReadError::Budget => Cause::QuotaExceeded,
@@ -80,6 +81,11 @@ impl Refuse for Error {
     #[cold]
     fn malformed_string() -> Self {
         Self(Box::new(Cause::Cesu8DecodingError))
+    }
+
+    #[cold]
+    fn root_kind(id: u8) -> Self {
+        Self(Box::new(Cause::NoRootCompound(id)))
     }
 }
 
@@ -110,6 +116,11 @@ impl Refuse for Dropped {
 
     #[inline]
     fn malformed_string() -> Self {
+        Self
+    }
+
+    #[inline]
+    fn root_kind(_: u8) -> Self {
         Self
     }
 
