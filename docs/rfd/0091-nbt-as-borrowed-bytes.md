@@ -50,6 +50,9 @@ not review the amendment yet.
 The owner then permitted one `unsafe` place in the two crates: the conversion of ASCII bytes to `str`. Section
 "Strings" gives the rule.
 
+The design must also keep each good property of the present code. Section "The conditions of each step" gives
+these properties as conditions that a step can measure.
+
 Nothing of this RFD is in the repository. A prototype outside it compiled the parts whose signatures were
 in doubt. Section "Evidence" says what it showed.
 
@@ -549,8 +552,29 @@ and the tree of today has 36869. The type cannot be changed in place. An edit re
 time. A search for each key is quadratic, and a client can send such a compound. The function
 `unite_repeated_keys` of the module `tag` takes a `Vec<(K, V)>`. It keeps the first place and the last
 value of each key in `n log n` compares. It is generic and public, because the JSON object of
-`mcrs_minecraft_data_value` has the same rule. It replaces `fold_duplicate_keys`. `Extend` joins the old and
-the new entries with it, so the keys stay unique.
+`mcrs_minecraft_data_value` has the same rule. It compares each pair for at most 16 entries and allocates nothing.
+Above that, it sorts one buffer of positions. When no key repeats, it returns the same `Vec`. It replaces
+`fold_duplicate_keys`. `Extend` joins the old and the new entries with it, so the keys stay unique.
+
+**The edits.** The field is private, so each edit of the entries needs a method. Three edits have no equal in
+`insert`, `remove`, `retain` and `iter_mut`:
+
+| Method | Cost | Callers |
+|---|---|---|
+| `rename_keys` | one scan for all entries; a rename is one assignment and keeps the place | the hops 769, 772 and 776, and the dialog of `item` |
+| `get_or_insert_with` | one scan; it makes the key and the value only for a new key | the create operation of `nbt_path` |
+| `shrink_to_fit` | the release of spare capacity | `block_entity`, for a compound that rests |
+
+`rename_keys` gives each key and value to a closure, and the closure returns a new key or nothing. A new key can
+repeat another key. The method then makes the keys unique one time at its end, with the function of the bulk build.
+It does this only when a key changed. No rename thus moves an entry, and the scan has the cost of the present loop.
+
+`clear` keeps the capacity. The two predicates that read an entity or a block entity again need it, and so does the
+player data of `engine_player_flow`. To take all entries, a caller uses `core::mem::take`, because `Compound`
+has a `Default` with no allocation. The hops 774 and 775 and the sign text of `block_entity` do this.
+
+`insert` finds the key before it makes a `TagString`, so a known key costs no allocation. `merge` uses a list of
+its own and no recursion. It does not clone a compound that it then merges.
 
 **Negative zero.** A float tag never holds `-0.0` (NBT-NUM-001), but the variants of `Tag` are public. The
 `From` impls for `f32` and `f64` give `+0.0`. A user can still write `Tag::Float(-0.0)`. Then `==` and `Hash`
@@ -629,36 +653,51 @@ all entries except one, and a lone surrogate in a key survives.
 
 **A failed write leaves no trace.** `element`, `entry`, `value`, `key` and the root functions each restore the
 state from before the call. The state is the length of the buffer, the open key, the count, the kind and the
-depth of the list, and the list of late wrappers. Thus a closure can ignore an error and continue, and the
+depth of the list, and the chain of records. Thus a closure can ignore an error and continue, and the
 result is the same as without the failed call. A caller gives no count and cannot forget an end byte.
 
 **Lists.** The kind of an element is known when its value opens, before its content. The writer uses this:
 
 1. The first element gives the list its kind. Each next element of that kind is written directly.
-2. The first element of another kind changes the kind of the list to Compound. The writer puts a record into a
-   side list: the position of the header, the old kind and the number of the elements before. It moves nothing.
+2. The first element of another kind changes the kind of the list to Compound. The writer puts a record into the
+   buffer at this place, before the element. It moves nothing.
 3. In a list of the kind Compound, an element that is not a Compound gets its wrapper bytes before its content.
 4. A wrapper-shaped compound shows its shape only at its end. The writer then moves that one element and adds
-   the wrapper. It also moves the records inside the element. This applies also in a list where each element is
-   a Compound (NBT-LIST-004).
-5. At the end of the root, the writer sorts the records by position. One pass then adds the wrappers of the
-   elements before each change. It runs only if a record exists.
+   the wrapper. It also adds 3 to each position of the chain that points into the element. This applies also
+   in a list where each element is a Compound (NBT-LIST-004).
+5. At the end of the root, one pass removes the records and adds the wrappers of the elements before each change.
+   It runs only if a record exists.
 
-**The records are outside the buffer.** A mark inside the buffer is not safe. A copied value can hold each
-byte in the kind of an empty List, for example `09 8a 00000000`, and the pass would take it for a mark. The
-pass finds a list only by its position, so no copied byte can imitate a record.
+**The records.** A record has 13 bytes: the position of the header of its list, the old kind, the number of the
+elements before, and the position of the next record. The records form a chain in the order of the headers. The
+root state holds only the first and the last position. Thus the writer allocates nothing for a mixed list, for each
+number of such lists and for each depth. A limit does not exist, so no list is above it.
 
-The side list is a `Vec` of the root call. It allocates nothing while it is empty. A list with one kind thus
-moves no bytes and allocates nothing, and a value with a mixed list costs one allocation or the growth of one.
+The order needs no sort. When a list opens, it notes the last record of the chain. All records before it have a
+header before the list. All records that come later are inside the list or after it. When the list changes its
+kind, it thus puts its record directly after the noted one. This is one step. A failed call takes its records out
+of the chain, and the end of the buffer moves back over them.
+
+A copied value can hold each byte sequence, also one that looks like a record. This has no effect. The pass finds a
+record only through the chain, and it never searches the bytes for one.
+
+**The last pass.** The chain gives the number of bytes that the wrappers need, which is 4 for each element before a
+change. The pass moves the content from the first changed list to the end of the buffer by this number. It then
+goes forward and writes each byte to its final place. The place of a write is never after the place of a read. The
+pass walks the elements before each change, and it copies the rest in blocks. The recursion is at most 512 levels.
+
+The buffer needs a capacity of the output and 13 bytes for each changed list. The first write can thus grow the
+buffer of the caller. A write into a warm buffer allocates nothing, for each value.
 
 The shape of a compound counts its entries before the merge of repeated keys. The rule is "one or more entries,
 all with the empty key". It is the same for entries of closures, for `copy`, and for a value that `encoded`
 copies.
 
 **The bound.** A mixed list inside a mixed list costs one pass in total and not one for each level. The
-prototype first moved the elements at once. A list of 400 KB inside 240 mixed lists then took 90 ms. With the
-pass at the root it takes about 1 ms, no more than with one level. Issue 12 of BungeeOxide is this defect. The
-pass needs space for a second copy of the tag at the end of the buffer.
+prototype first moved the elements at once. A list of 400 KB inside 240 mixed lists then took 90 ms. With one
+pass at the root it took about 1 ms, no more than with one level. Issue 12 of BungeeOxide is this defect. That
+prototype had the records in a list outside the buffer. The chain in the buffer is not measured yet, and step 6
+measures it.
 
 A wrapper-shaped compound inside a wrapper-shaped compound in lists still moves for each level. The bound is
 the depth times the bytes. No type of the workspace writes such a value. A tree can hold one, but its writer
@@ -669,7 +708,8 @@ adds the wrapper to it and checks the limit again. Thus 512 lists are valid, and
 kind in the last one give `WriteError::TooDeep`.
 
 **The cost.** The writer puts the kind, the length and the bytes of a key into the buffer in one step. A string
-of ASCII with no NUL is a copy. An open list or compound is a value on the stack, so it costs no allocation.
+with no NUL and no character above U+FFFF is one copy, also outside ASCII. Another text goes into the output with
+no temporary string. An open list or compound is a value on the stack, so it costs no allocation.
 The prototype wrote 4096 compounds through serde with 0 allocations. The code of today needs 36879.
 
 `EncodedTag::write` is one copy of the bytes. `ValueWriter::encoded` and `CompoundWriter::copy` are one pass and
@@ -677,6 +717,16 @@ one copy. The pass counts the levels of the value, because the writer refuses a 
 adds one. The levels could be in the index, but each entry then grows and each pass counts them. The simple form
 costs 1.8 µs more on a chunk of 168 KB, where the whole hop takes 5.8 µs. The way through a tree takes 70 µs. A
 hop that changes one entry copies the others and builds no tree.
+
+**The arrays.** The elements of an Int array and of a Long array change their byte order in blocks of 64 on the
+stack. One reservation comes first, and each block is one copy into the output. The compiler can use vector
+instructions for a block, and the form serves a `Vec` and a `Sink`. A read makes one `Vec` with the exact capacity
+from the slice of `BigEndian`. The code of today handles each element alone in both directions.
+
+**The size of the output.** A position in a record has 32 bits, and NBT-LIM-002 permits at most 2147483647 bytes.
+Each root function checks the length of its output one time, at its end. A longer output is `WriteError::TooLarge`.
+The addition of a record checks its position, because it comes before the end. The tree writer counts the bytes
+that it gives to a `Sink`.
 
 **The tree writer** is a plain walk over the tree. It knows each length and each list kind before it writes,
 so it moves nothing. It refuses a level above 512, because code can build such a tree. The walk gives its
@@ -694,7 +744,7 @@ empty name (NBT-ROOT-003). The other names serve old protocols.
 
 ### serde
 
-The reader takes a `TagView<'_, 'de>`, a `&'de Tag`, a `&'de Compound` or a `Number`. It is one type with an
+The reader takes a `TagView<'_, 'de>`, a `Tag`, a `&'de Tag`, a `&'de Compound` or a `Number`. It is one type with an
 enum for the source. From bytes, it gives a string with `visit_borrowed_str` and an array with
 `visit_borrowed_bytes`. A field of the type `&'de str` fails for a string that needs a decode, for example a
 string with an emoji. The documentation tells a user to write `Cow<'de, str>` with `#[serde(borrow)]`.
@@ -703,6 +753,17 @@ The structure check runs first over the whole input. The serde reader then trust
 check has one home, and an ignored field is one step in the index. A key that is a known field gives the static
 name of the field, so it needs no conversion to text. The functions that read bytes take the `Index` of the
 caller. A caller that reads many values keeps one index for all of them.
+
+**An owned tree.** `from_tag` takes a `Tag` by value, and `from_tag_ref` takes a reference. The reader by value
+moves the content out of the tree. A text of more than 22 bytes becomes a `String` with no allocation, and a Byte
+array moves also. A shorter text is in place in the `TagString`. It costs one allocation when the target is a
+`String`, by value and by reference. Four callers own their tree and use the reader by value: the jigsaw of
+`block_entity`, the persisted registry of `engine_shared`, the reader of `inventory_file` and the text writer of
+`item_shape_codec`. The callers that clone a tree only to read it use the reference.
+
+**The levels of a typed value.** `levels_of` writes the value into a buffer that the caller lends, and it counts
+the levels of the bytes. It allocates nothing when the buffer is warm. The writer refuses a level above 512, so a
+value that is too deep gives an error and no number.
 
 **The position.** A `Deserializer` over bytes holds one `TagView` and is passed by value. The access to a
 sequence or to a map holds the iterator of the view. The index gives the end of each value, so a nested reader
@@ -811,7 +872,7 @@ pub enum ReadError {
     UnexpectedEnd, UnknownKind(u8), EndRoot, RootKind(Kind), NegativeLength(i32), EndList(i32), TooDeep, TooLarge,
     Budget,
 }
-pub enum WriteError { TooLong { len: usize, max: usize }, TooDeep, KeyAndValue }
+pub enum WriteError { TooLong { len: usize, max: usize }, TooDeep, TooLarge, KeyAndValue }
 pub struct MalformedString;
 ```
 
@@ -952,8 +1013,12 @@ impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn contains_key(&self, key: &str) -> bool;
     pub fn get(&self, key: &str) -> Option<&Tag>;
     pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;
-    pub fn insert(&mut self, key: impl Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;
+    pub fn insert(&mut self, key: impl AsRef<str> + Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;
+    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag;
+    pub fn rename_keys(&mut self, rename: impl FnMut(&str, &mut Tag) -> Option<TagString>);
     pub fn remove(&mut self, key: &str) -> Option<Tag>;
+    pub fn clear(&mut self);
+    pub fn shrink_to_fit(&mut self);
     pub fn retain(&mut self, keep: impl FnMut(&str, &mut Tag) -> bool);
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &Tag)>;
     pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)>;
@@ -1003,14 +1068,16 @@ impl<'b> CompoundWriter<'b> {
 
 // mcrs_minecraft_nbt_serde
 pub const DEFAULT_INFLATE_LIMIT: usize;
-pub struct Deserializer<'i, 'de>; // From<TagView<'i, 'de>>, From<&'de Tag>, From<&'de Compound>, From<Number>
+pub struct Deserializer<'i, 'de>; // From<TagView<'i, 'de>>, From<Tag>, From<&'de Tag>, From<&'de Compound>, From<Number>
 pub fn from_view<'de, T: Deserialize<'de>>(tag: TagView<'_, 'de>) -> Result<T, Error>;
 pub fn from_file<'de, T: Deserialize<'de>>(input: &'de [u8], index: &mut Index) -> Result<T, Error>; // no budget: a file
-pub fn from_tag<'de, T: Deserialize<'de>>(tag: &'de Tag) -> Result<T, Error>;
+pub fn from_tag<T: DeserializeOwned>(tag: Tag) -> Result<T, Error>; // moves the strings
+pub fn from_tag_ref<'de, T: Deserialize<'de>>(tag: &'de Tag) -> Result<T, Error>;
 pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de Compound) -> Result<T, Error>;
 pub fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>;
 pub fn write_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; // the empty name
 pub fn to_tag<T: Serialize + ?Sized>(value: &T) -> Result<Tag, Error>;
+pub fn levels_of<T: Serialize + ?Sized>(value: &T, scratch: &mut Vec<u8>) -> Result<u32, Error>;
 pub fn to_compound<T: Serialize + ?Sized>(value: &T) -> Result<Compound, Error>;
 pub fn inflate(input: &[u8], limit: usize, out: &mut Vec<u8>) -> Result<(), Error>;
 pub fn write_gzip_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>;
@@ -1141,8 +1208,9 @@ that it replaces. The lint counts do not rise.
 | 3 | `EncodedTag`, `NetworkTag`, `Index` and `TagView`, `ascii_str`, with the attack of the deep walk as a benchmark input and a hop that changes one entry. The hops, `protocol_layout` and `text` use them. The callers of `Nbt` change | `WireNbt`, `WireString`, `split_wire_strings`, `Nbt` | yes |
 | 4 | `Number`, and the serde reader over a `TagView` with the rule for repeated fields. Each hot caller keeps one `Index`. `anvil`, `save`, the templates and `item_shape_codec` use it | the reader over `Read + Seek`, `read_wire`, `NumberTag`, the second `Number`, the read half of the gzip functions | yes |
 | 5 | The budget as an argument, the two borrowed packets with their queue, the marker `charge_nbt`, and each tree read through `EncodedTag::to_tag` | the low-level reader, the ambient budget, the default of `item_stack_wire`, the other `split_wire` functions, `positive_zero_in_place` | yes |
-| 6 | The writer and one serde writer, with a test that counts 0 allocations for each compound | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |
-| 7 | The methods of the compound in all 37 crates that edit | public `child_tags`, the `put` methods, the typed getters | yes |
+| 5a | The input `mixed` in the benchmark, with the numbers of the writer of today | nothing | yes |
+| 6 | The writer, one serde writer, `levels_of` and the check of the output length. The present test of a warm write stays unchanged and counts 0 allocations | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |
+| 7 | The methods of the compound in all 37 crates that edit, with `rename_keys`, `get_or_insert_with`, `clear` and `shrink_to_fit` | public `child_tags`, the `put` methods, the typed getters | yes |
 | 8 | A new tree with the new names in all crates, `TagString`, the bulk build, and the equality without order; no End in a tree | the old tree, `eq_unordered`, `fold_duplicate_keys`, `WriteAdaptor`, the id constants, three dependencies | yes |
 | 9 | The features, `no_std`, the README files and the pages of `docs-site` | nothing | yes |
 | 10 | The component quota in the two readers and the writer of `item_shape` and `item_shape_codec` | nothing | yes |
@@ -1170,6 +1238,9 @@ before it also applies.
 of 168 KB to `nbt_serde/benches/nbt.rs`. A function of the benchmark generates each of them, so no file of a game
 or of another project comes into the repository. The step measures the code of today again.
 
+**The mixed input.** Step 5a adds `mixed` before step 6 changes the writer. It has 1024 texts, and the `extra` of
+each one holds a string and a styled part. It also has one List of 4096 Ints and one String at its end.
+
 **The callers and the index.** A hop, the region reader of `anvil` and the client reader do not own an index. The
 worker or the system that runs them lends one. `RawText::to_text` and other cold calls make an index and drop it.
 A packet type never holds an index, so no packet changes for it.
@@ -1196,6 +1267,34 @@ public readers refuse and which components are equal. Steps 13 to 15 only add to
 follow in 0.6.x. They change public items of `anvil`, of `block_entity` and of the packet crates. Such a
 change needs a new 0.x version if that crate is published by then.
 
+### The conditions of each step
+
+A step passes only when its conditions are true. Its pull request reports each number. "Vectorised" means that the
+disassembly of the release build shows a vector instruction for the byte swap. The bytes of a stack frame come from
+the same disassembly. An allocation count uses a warm buffer. The rows do not repeat a rule of another section.
+
+| Step | Condition |
+|---|---|
+| 3 to 8 | A recursive function handles each leaf kind in a separate function. Its frame has at most 400 bytes for each level in a read of a tree and 128 in a write of a tree. For each other recursive function, the pull request states the bytes. |
+| 3 to 8 | `Tag::kind` is one load, with no jump table and no `unsafe`. |
+| 3 | A hop scans first. It builds a tree only when a rule marks the value. A field that no rule changes keeps its original bytes. |
+| 3 | A read of an Int array or a Long array makes one exact reservation and is vectorised. |
+| 3 | An owned string costs at most one allocation, also when it needs a decode. |
+| 3 | The test for a wrapper reads only the first key of an element when that key is not empty. |
+| 4 | A numeric array reaches the visitor as one slice. The packed longs of a section go into one boxed slice of the exact size, in one vectorised pass. The light bytes are copied one time. |
+| 4 | The text of a palette goes into one arena for each section, with no string for each name. This includes a text that needs a decode. |
+| 4 | An ignored field, a key and the name of an enum variant allocate nothing when section "Strings" borrows their text. |
+| 4 | The second read of a chunk, which reads only the version, runs only after an error. |
+| 5 | The change of `-0.0` allocates nothing. Bytes with no float are copied in one step for each run. |
+| 6 | A write of an Int array or a Long array makes one reservation and is vectorised. An array newtype of serde with a known length makes one reservation also. |
+| 6 | The depth check of a saved stack does not count the levels of a value under 960 bytes, which is too short for the limit. |
+| 6 | The writer of a text finds with one search of the bytes if it needs the form with a list. It does this before it builds a tree. |
+| 6 | `to_tag` uses one temporary buffer. |
+| 8 | `Tag` has at most 32 bytes. `heap_bytes` counts 0 for a text in place. |
+| 8 | A lookup of a key in a tree compares the length and the bytes, with no test for ASCII. A clone of an array is one copy. |
+| 8 | The check of an SNBT text builds no tree. The parser finds a repeated key before it makes a string for it. |
+| 11 | A selection of a path gives references and clones nothing. A create operation makes a tag only when it is absent. A node with a name costs one scan. |
+
 ## Evidence
 
 Each count uses `mcrs_test_alloc`. Each buffer of a caller is warm.
@@ -1208,7 +1307,11 @@ Each count uses `mcrs_test_alloc`. Each buffer of a caller is warm.
 | `CompoundRef::get` with a present key and an absent key | 0 |
 | serde read of a struct with borrowed fields | 0 |
 | `write_network` for a list with one kind | 0 |
-| `write_network` for a value with one mixed list | 1 |
+| `write_network` for a value with mixed lists and wrappers, for each number and depth of them | 0 |
+| `levels_of` a typed value | 0 |
+| `from_tag` by value, for a text of more than 22 bytes into a `String` | 0 |
+| `rename_keys` of a compound with at most 16 entries and short new keys | 0 |
+| `unite_repeated_keys` of at most 16 entries, and of more entries | 0, and 1 |
 | serde write of 4096 compounds with three fields | 0 |
 | `to_tag` of 4096 compounds with three fields and short strings | 4098 at most |
 | serde read of a struct with a repeated field, from bytes | 0 |
@@ -1232,7 +1335,8 @@ equal. The trees hold these values:
 
 - mixed lists inside mixed lists;
 - wrapper-shaped compounds, also with repeated empty keys, written and copied;
-- copied values, and copied empty Lists with the kind bytes `83`, `8a` and `FF`.
+- copied values, and copied empty Lists with the kind bytes `83`, `8a` and `FF`;
+- copied Byte arrays whose bytes are equal to a record of the same output.
 
 A test of the index puts an empty List before a container in the same compound. The bytes of the two cases are
 `09 00 00000000` and `09 ff 00000000`. The view of the container must give the same value as the tree.
@@ -1281,7 +1385,8 @@ The inputs are these:
 - `compounds`: a list of 4096 compounds with three fields, 188 KB;
 - `deep`: 512 levels, 2.6 KB;
 - `longs`: one array of 65536 numbers;
-- `unicode`: keys and strings outside ASCII, 20 KB.
+- `unicode`: keys and strings outside ASCII, 20 KB;
+- `mixed`: the mixed lists of step 5a.
 
 "Prototype" is throwaway code with no `unsafe`, measured with the pinned toolchain. "Target" is about 10 percent
 above it. "Best library" and "Today" come from the comparison, which used a nightly compiler of 2026-12-25,
@@ -1327,6 +1432,7 @@ these rows come from the estimate. They are provisional until the benchmark of s
 | serde write | terrain | `nbtx` 4.60 µs | 53.0 µs | 7.20 µs | 7.9 µs | 6 |
 | | chunk | `na_nbt` 0.43 µs | 7.75 µs | 0.94 µs | 1.05 µs | 6 |
 | | compounds | `na_nbt` 32.9 µs | 800 µs | 86.1 µs | 95 µs | 6 |
+| | mixed | not measured | step 5a | none | not above today, provisional | 6 |
 | Read a tree | terrain | `na_nbt` 16.3 µs | 49.1 µs | 19.4 µs | 21 µs | 8 |
 | | chunk | `na_nbt` 4.01 µs | 13.3 µs | 5.63 µs | 6.2 µs | 8 |
 | | compounds | `na_nbt` 164 µs | 857 µs | 273 µs | 300 µs | 8 |
@@ -1458,7 +1564,11 @@ Its walks and its written sizes agreed with those of the public libraries. It is
   needs a type that hides the packet. The marker is in the row that each new packet needs already.
 - **A separate serde writer.** It has the open states that serde needs, but it is a second copy of the rules
   for lists and wrappers.
-- **A mark for a mixed list in the buffer.** It saves the side list, but a copied empty List can imitate it.
+- **A mark for a mixed list in the buffer.** A pass that searches for it can take a copied empty List for a mark. The
+  chain of records has no search.
+- **A list of records outside the buffer.** It allocates for the first mixed list. A few records in the root state
+  move this cost to a larger number of lists, and the code then has two forms of storage. A list that the caller
+  lends adds an argument to each root function.
 - **A list that gets its wrappers at once.** Each level of mixed lists then moves the bytes again.
 - **A list that knows its kind before the first element.** The caller must then say if a list is mixed. serde
   cannot say it.
@@ -1498,7 +1608,7 @@ The second pass accepted this design and raised nine points. The author accepted
 
 | # | Point | Answer |
 |---|---|---|
-| 1 | A copied empty List can hold the mark of a pending list, and the output is then wrong. | The records are outside the buffer. |
+| 1 | A copied empty List can hold the mark of a pending list, and the output is then wrong. | The pass finds a record only through a chain of positions, and not by its bytes. |
 | 2 | An ignored error leaves the writer in a wrong state. | Each call restores its whole state. |
 | 3 | The shape of a wrapper is not exact for repeated keys. | One or more entries, all with the empty key, also for a copy. |
 | 4 | One name for the inherent method and the trait method can call itself with no end. | The inherent method is `charge_held_nbt`. |
@@ -1532,6 +1642,9 @@ These objections stand:
 - **The dispatcher walks a hostile packet to its end before the quota stops it.** The packet has at most
   8 388 608 bytes, and the walk is linear. The connection then closes, so a client pays one connection for
   one walk.
+- **A short text of an owned tree costs an allocation when it becomes a `String`.** The tree of today moves it. The
+  read of the tree saves more: `compounds` needs 4098 allocations in place of 36869. The two steps together need
+  about 8200 in place of 36870.
 - **The index adds a second lifetime and an argument to the API.** The price is visible at each caller that reads
   a field. It buys a linear walk inside a view.
 - **The design is behind `na_nbt` in most reads.** Section "The targets" gives the factors. The checks and the
