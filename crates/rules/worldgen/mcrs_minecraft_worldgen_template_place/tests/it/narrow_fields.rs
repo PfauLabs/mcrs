@@ -134,12 +134,17 @@ fn expected(result: &str) -> Read {
 
 #[test]
 fn a_saved_number_narrower_than_its_tag_reads_as_the_fixture_says() {
-    let mut groups: BTreeMap<String, Vec<Row>> = serde_json::from_str(FIXTURE).unwrap();
-    groups.remove("entity");
-    for (group, rows) in &groups {
-        for Row { key, tag, result } in rows {
+    let groups: BTreeMap<String, Vec<Row>> = serde_json::from_str(FIXTURE).unwrap();
+    for group in [
+        "section",
+        "block_tick",
+        "effect",
+        "template_entity",
+        "structure_piece",
+    ] {
+        for Row { key, tag, result } in &groups[group] {
             let held = parse_tag(tag).unwrap();
-            let read = match group.as_str() {
+            let read = match group {
                 "section" => section(held),
                 "block_tick" => block_tick(key, held),
                 "effect" => effect(key, held),

@@ -110,7 +110,6 @@ pub enum GeneratedKind {
         #[serde(rename = "LootTable")]
         loot_table: String,
         #[serde(rename = "LootTableSeed")]
-        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         loot_table_seed: i64,
     },
 }
