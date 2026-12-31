@@ -44,7 +44,10 @@ All features are off by default.
   `Decode` of `Tag`, `Compound` and `NetworkTag` uses no budget. To read untrusted
   bytes, call `NetworkTag::read` or `TagView::read` with a budget.
 - Size: a write of more than 2 GiB gives `WriteError::TooLarge`.
-- Strings: a string or a key has at most 65535 bytes of modified UTF-8.
+- Strings: a string or a key has at most 65535 bytes of modified UTF-8. A read that
+  keeps or decodes a text also refuses a text whose written form is longer.
+- `get(i)` of a list of strings, arrays or lists goes through the elements before
+  `i`. Use `iter` to read all elements.
 
 ## License
 

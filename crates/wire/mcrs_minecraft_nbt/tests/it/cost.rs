@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::{Budget, Compound, Index, Tag, WriteError};
+use mcrs_minecraft_nbt::{Budget, Compound, Index, Kind, Tag, WriteError};
 use mcrs_test_alloc::{allocations, process_totals};
 
 fn fields<const N: usize>(entries: [(&str, Tag); N]) -> Tag {
@@ -133,4 +133,25 @@ fn an_index_keeps_no_large_block_after_a_small_read() {
     };
     let large = 1 << 19;
     assert_eq!(held(&[large, large]) + 1, held(&[large, large, 8]));
+}
+
+#[test]
+fn a_list_with_many_edits_copies_no_more_elements() {
+    let list = Tag::List(vec![fields([("a", 1_i8.into())]); 100].into());
+    for reverse in [false, true] {
+        let mut tag = read(&list);
+        let list = tag.as_list_mut().unwrap();
+        let mut edit = |at: usize| {
+            let at = if reverse { 99 - at } else { at };
+            list.get_mut(at).map(|tag| tag.kind())
+        };
+        for at in 0..33 {
+            assert_eq!(edit(at), Some(Kind::Compound));
+        }
+        let before = allocations();
+        for at in 33..100 {
+            assert_eq!(edit(at), Some(Kind::Compound));
+        }
+        assert_eq!(allocations(), before, "reverse: {reverse}");
+    }
 }

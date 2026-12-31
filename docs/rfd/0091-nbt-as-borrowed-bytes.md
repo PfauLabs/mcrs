@@ -568,9 +568,10 @@ A container of a tree has one of two forms, and both forms are private:
 - **Owned.** A `Vec` holds one node for each entry or element.
 
 A read makes one encoded container. A write copies its bytes. An edit makes a container owned only when the change
-needs nodes, and a container inside it stays encoded. `List::get_mut` of an encoded list copies one element into a list of
-edits, which stays in the order of the elements. The list of edits holds at most 32 elements. The next `get_mut` of another
-element makes the list owned, so the time of many edits does not depend on their order. `Compound::new` and the collect of entries give the owned form.
+needs nodes, and a container inside it stays encoded. `List::get_mut` of an encoded list copies one element into a
+list of edits, which stays in the order of the elements. The list of edits holds at most 32 elements. The next
+`get_mut` of another element makes the list owned, so the time of many edits does not depend on their order.
+`Compound::new` and the collect of entries give the owned form.
 
 **The block.** A block is one `Box<[u8]>` with these parts:
 
@@ -603,11 +604,13 @@ one time for each read, and the owned tree is made in one pass.
 block from fresh memory, and the first write of each page is slow. Thus an `Index` keeps one spare block between two reads:
 
 - The first read of an `Index` makes no spare block, so a caller that reads one tree pays nothing.
-- From the second read, a compound with a payload of 4 KB to 1 MB takes the spare block, if its size is correct or
+- From the second read, a compound with a block of 4 KB to 1 MB takes the spare block, if its size is correct or
   at most one eighth too large. The read then allocates the spare block of the next read with the same size.
-- A smaller payload costs less than the exchange. A larger payload would keep too much memory in the `Index`.
+- A smaller block costs less than the exchange. A larger block would keep too much memory in the `Index`.
+- A read with a block outside these limits first frees a spare block above 64 KB.
 
-An `Index` thus holds the memory of at most one tree of this size. The caller frees it when it drops the `Index`.
+An `Index` thus holds the memory of at most one tree of this size. One smaller read, or the drop of the `Index`,
+frees it.
 
 **The tables.** A container can have a table in front of its slots. The first pass makes the table when it closes the
 container. A table copies no key.
@@ -617,6 +620,10 @@ container. A table copies no key.
 | a compound with about 8 entries or more | the tag table |
 | a compound with 3 to 7 entries, 256 bytes or more and a container inside it | the tag table, with one group |
 | a List of 8 compounds or more | the list table |
+
+A container with more than 256 inner slots for each of its entries has no table. A table moves the inner slots, so
+without this limit a read of nested containers costs the depth times the slots. A lookup in such a container goes
+through its few entries.
 
 The tag table has groups of 9 words. The first word of a group holds 8 tags of one byte, and the other 8 words hold one
 entry each. An entry is the place of the key in the payload and the place of its first slot. The tag of a key comes from
@@ -628,7 +635,9 @@ payload. The time grows with the number of groups. A client can send keys with e
 key, which is the time of a compound with no table.
 
 The list table has one word with the number of elements, and one entry for each element. `ListRef::get` reads one entry,
-so its time does not grow with the index. One bit of the first word says that no List of the read has a wrapper. Then
+so its time does not grow with the index. `get(i)` of a list of numbers also has a constant time. An encoded list of
+strings, arrays or lists has no table, so `get(i)` goes through the elements before `i`. A caller that needs all
+elements uses `iter`. One bit of the first word says that no List of the read has a wrapper. Then
 the element needs no test for a wrapper.
 
 The highest bit of the first word says that a container has a table. No slot has this bit, because a slot counts at most
@@ -676,15 +685,19 @@ path of three steps takes about 25 percent less time.
 |---|---|
 | `insert` of a number or a short text | stays encoded. A value of the same size goes in its place. A new entry goes to the free bytes. In each other case, the bytes after the entry move. |
 | `remove` | stays encoded, and the bytes after the entry move |
-| `insert` of another value, `get_mut`, `iter_mut`, `retain`, `rename_keys`, `get_or_insert_with` | becomes owned. A container inside it stays encoded. |
+| `insert` of another value, `get_mut`, `iter_mut`, `retain`, `rename_keys` | becomes owned. A container inside it stays encoded. |
 | `clear` | becomes the empty owned form |
 | `shrink_to_fit` | drops the free bytes |
 
 When a compound becomes owned and one child has more than half of its bytes, that child takes the block. It then copies
-nothing and allocates nothing for the child. In a block of at most 512 bytes, the first child takes the block, whatever
-its size. An `insert` into a taken block of at most 512 bytes makes the compound owned. The `Vec` of such a
-compound has room for 7 entries after an `insert` and for 4 entries after each other edit. `insert` moves at most 64 KB of bytes. Above that, the compound becomes
-owned.
+nothing and allocates nothing for the child. The compare uses the full block, so a small child does not keep a large
+block. In a block of at most 512 bytes, the first child takes the block, whatever its size. An `insert` into a taken
+block of at most 512 bytes makes the compound owned. The `Vec` of such a compound has room for 7 entries after an
+`insert` and for 4 entries after each other edit.
+
+`insert` and `remove` move at most 64 KB of bytes. Above that, the compound becomes owned. An `insert` with no free
+bytes makes a new block with free bytes of 64 bytes and one eighth of the payload. A compound with a payload above
+64 KB becomes owned in place of this copy. Thus many inserts copy the block only a few times.
 
 A List has one form more. `List::get_mut` makes one element a node and keeps the block for the others. The write
 then copies the bytes between the changed elements. `items_mut` makes each element a node. A caller uses it to add,
@@ -694,7 +707,7 @@ remove or sort elements.
 end. The place of the first key and the value of the last key stay. `merge` uses a list of its own and no recursion.
 
 **A bulk build.** A tree from serde, `FromIterator` and `Extend` get many entries at one time. A search for each key is
-quadratic, and a client can send such a compound. The function `unite_repeated_keys` of the module `check` takes a
+quadratic, and a client can send such a compound. The function `unite_repeated_keys` of the module `tag` takes a
 `Vec<(K, V)>`. It keeps the first place and the last value of each key in `n log n` compares. It is generic and public,
 because the JSON object of `mcrs_minecraft_data_value` has the same rule. It compares each pair for at most 16 entries
 and allocates nothing. Above that, it sorts one buffer of positions. When no key repeats, it returns the same `Vec`.
@@ -1070,7 +1083,7 @@ pub enum ReadError {
     UnexpectedEnd, UnknownKind(u8), EndRoot, RootKind(Kind), NegativeLength(i32), EndList(i32), TooDeep, TooLarge,
     Budget, Text,
 }
-pub enum WriteError { TooLong { len: usize, max: usize }, TooDeep, TooLarge, KeyAndValue, EndTag, Length }
+pub enum WriteError { TooLong { len: u32, max: u32 }, TooDeep, TooLarge, KeyAndValue, EndTag, Length }
 pub struct MalformedString;
 ```
 
@@ -1126,7 +1139,7 @@ ReadError>;     pub fn component_charge_fits(self, quota: u64) -> Result<bool, M
 visit_strings(self, visit: impl FnMut(StringPlace, StrRef<'a>));     pub fn write(self, out: &mut Vec<u8>); // the
 network form     pub fn write_canonical(self, out: &mut Vec<u8>);     }
 
-pub struct Index { /* private */ } // Default; at most 64 KB and one spare block stay after the next pass
+pub struct Index { /* private */ } // Default; at most 64 KB and one spare block of at most 1 MB stay after the next pass
 pub struct TagView<'i, 'a> { /* private */ }
 impl<'i, 'a> TagView<'i, 'a> { // each function is one pass
     pub fn read(
@@ -1236,7 +1249,6 @@ impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;
     pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)>;
     pub fn insert(&mut self, key: impl AsRef<str> + Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;
-    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag;
     pub fn remove(&mut self, key: &str) -> Option<Tag>;
     pub fn retain(&mut self, keep: impl FnMut(&str, &mut Tag) -> bool);
     pub fn rename_keys(&mut self, rename: impl FnMut(&str, &mut Tag) -> Option<TagString>);
@@ -1329,9 +1341,9 @@ row above its own row.
 |---|---|
 | `kind`, `error`, `number` | `Kind`; the three errors; `Number` with its two conversions, and the identity of a float |
 | `budget`, `string`, `big_endian` | `Budget`; `StrRef`, `TextRef`, `TagString`, `ascii_str`, the decoder and the encoder of a string; the slice of an Int array and of a Long array |
-| `payload` | `extent`, which gives the end of a payload and says if it has an entry, the skip of a payload, the slots with the form of their tables, the block of an encoded container, and the rule for the kind of a list and for a wrapper |
-| `check` | the first pass, `Index`, the two charges and `unite_repeated_keys` |
-| `tag` | `Tag`, `TagRef`, `List`, `Compound`, the edits, the equality, the hash and the walk that writes a tree |
+| `payload` | `extent`, which gives the end of a payload and says if it has an entry, the skip of a payload, the slots with the form of their tables, the block of an encoded container with the edits of its entries, and the rule for the kind of a list and for a wrapper |
+| `check` | the first pass, `Index` and the two charges |
+| `tag` | `Tag`, `TagRef`, `List`, `Compound`, `unite_repeated_keys`, the edits, the equality, the hash and the walk that writes a tree |
 | `encoded_tag` | `EncodedTag` and `NetworkTag` with all their methods, and `StringPlace` |
 | `view` | `TagView`, `Content`, `CompoundView`, `ListView`, `Entry`, a container in a block with the search of a key and of an element, `Compare` and `same_value` |
 | `writer` | `ValueWriter`, `Written`, `ListWriter`, `CompoundWriter`, `Key` and the root functions |
@@ -1973,7 +1985,7 @@ against the code and accepted all of them, with the corrections in the table.
 | 4 | A macro generates each impl of `Packet`, so a type cannot override `charge_nbt`. | A marker in the row of the packet table. |
 | 5 | The budget of `Decode` for a stack is not stated, and a default is hidden. | The table of section "The budget". No default is hidden. |
 | 6 | NBQ-CHG-002 and NBQ-REF-001 ask for the charge before the data. | The decode of the two packets borrows, so no memory comes before the charge. The section has the text for the specification. |
-| 7 | A build of a compound from many entries is quadratic. | `unite_repeated_keys` in `check`, also for `data_value`. |
+| 7 | A build of a compound from many entries is quadratic. | `unite_repeated_keys` in `tag`, also for `data_value`. |
 | 8 | A serde reader without a forward position pays the depth times the tags. | One reader behind `&mut`. The pass over the keys and the test for a wrapper stay. |
 | 9 | A list of compounds can also need wrappers, and a late wrapper adds a level. | Both are in section "The writer". |
 | 10 | The cost of nested mixed lists has no bound. | The design changed: one pass at the root in place of one for each level. |
