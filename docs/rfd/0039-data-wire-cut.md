@@ -568,7 +568,7 @@ The boundary changes these items of `nbt`.
 | Item | Change | Reason |
 |---|---|---|
 | The four array names of `nbt_array.rs` | move to `nbt_tag.rs`; the three crate-private names become public | the serde impl of the tag type and the two deserializers name them |
-| `BinaryReadGuard` | becomes public; `reading_binary` stays private | the two deserializers of `nbt_serde` hold the guard |
+| `BinaryReadGuard` | superseded by RFD 91: the guard and `reading_binary` are deleted | a tag read keeps the width of the format, so no deserializer holds a guard |
 | `read_root_kind`, `read_entry_kind`, `read_string_length` of the reader | become public | the stream deserializer reads a tag kind and a length |
 | `read_list_header` of `nbt_tag.rs` | becomes public | the stream deserializer reads the header of a list |
 | `read_array_length` of the reader | becomes public and takes the element kind | `value_charge` then stays private |
