@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag, unite_repeated_keys};
+use mcrs_minecraft_nbt::{Compound, Tag, unite_repeated_keys};
 use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
@@ -147,7 +147,7 @@ where
     Ok(value)
 }
 
-impl FreeNbt for NbtTag {
+impl FreeNbt for Tag {
     fn narrow(&mut self) {
         match self {
             Self::Long(value) => *self = narrowest_integer(*value),
@@ -159,7 +159,7 @@ impl FreeNbt for NbtTag {
     }
 }
 
-impl FreeNbt for NbtCompound {
+impl FreeNbt for Compound {
     fn narrow(&mut self) {
         for (_, value) in self.iter_mut() {
             value.narrow();
@@ -191,24 +191,24 @@ impl<K, T: FreeNbt> FreeNbt for BTreeMap<K, T> {
     }
 }
 
-fn narrowest_integer(value: i64) -> NbtTag {
+fn narrowest_integer(value: i64) -> Tag {
     if let Ok(value) = i8::try_from(value) {
-        NbtTag::Byte(value)
+        Tag::Byte(value)
     } else if let Ok(value) = i16::try_from(value) {
-        NbtTag::Short(value)
+        Tag::Short(value)
     } else if let Ok(value) = i32::try_from(value) {
-        NbtTag::Int(value)
+        Tag::Int(value)
     } else {
-        NbtTag::Long(value)
+        Tag::Long(value)
     }
 }
 
-fn narrowest_number(value: f64) -> NbtTag {
+fn narrowest_number(value: f64) -> Tag {
     if value.fract() == 0.0 && (-9223372036854775808.0..9223372036854775808.0).contains(&value) {
         narrowest_integer(value as i64)
     } else if f64::from(value as f32) == value {
-        NbtTag::float(value as f32)
+        Tag::float(value as f32)
     } else {
-        NbtTag::double(value)
+        Tag::double(value)
     }
 }

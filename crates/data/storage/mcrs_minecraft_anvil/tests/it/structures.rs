@@ -1,8 +1,8 @@
 use crate::fixture::{chunk_nbt, nbt_bytes};
 use crate::write;
 use mcrs_minecraft_anvil::{DroppedStructure, PaletteNames, parse_chunk, write_chunk};
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::{ListRef, TagRef};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::ColumnPos;
@@ -10,11 +10,11 @@ use mcrs_voxel::ColumnPos;
 #[test]
 fn a_start_with_only_its_pieces_reads_zero_counts_and_writes_every_key() {
     let mut root = chunk_nbt(3, -2, Vec::new());
-    let mut start = NbtCompound::new();
+    let mut start = Compound::new();
     start.insert("Children", vec![structure_piece("minecraft:btp")]);
-    let mut starts = NbtCompound::new();
+    let mut starts = Compound::new();
     starts.insert("minecraft:shipwreck", start);
-    let mut structures = NbtCompound::new();
+    let mut structures = Compound::new();
     structures.insert("starts", starts);
     root.insert("structures", structures);
     let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
@@ -23,7 +23,7 @@ fn a_start_with_only_its_pieces_reads_zero_counts_and_writes_every_key() {
     assert_eq!(kept.references, 0);
 
     let written = write_chunk(&chunk, -4, &blocks, &biomes).unwrap();
-    let saved: NbtCompound =
+    let saved: Compound =
         mcrs_minecraft_nbt_serde::from_file(&written, &mut mcrs_minecraft_nbt::Budget::unlimited())
             .unwrap();
     let start = saved
@@ -37,24 +37,24 @@ fn a_start_with_only_its_pieces_reads_zero_counts_and_writes_every_key() {
     assert_eq!(start.get_list("Children").map(ListRef::len), Some(1));
 }
 
-fn structure_start(chunk: ColumnPos, children: Option<Vec<NbtTag>>) -> NbtTag {
-    let mut start = NbtCompound::new();
+fn structure_start(chunk: ColumnPos, children: Option<Vec<Tag>>) -> Tag {
+    let mut start = Compound::new();
     start.insert("ChunkX", chunk.x);
     start.insert("ChunkZ", chunk.z);
     start.insert("references", 3);
     if let Some(children) = children {
         start.insert("Children", children);
     }
-    NbtTag::Compound(start)
+    Tag::Compound(start)
 }
 
-fn structure_piece(id: &str) -> NbtTag {
-    let mut piece = NbtCompound::new();
+fn structure_piece(id: &str) -> Tag {
+    let mut piece = Compound::new();
     piece.insert("id", id.to_string());
-    piece.insert("BB", NbtTag::from(vec![0, 1, 2, 3, 4, 5]));
+    piece.insert("BB", Tag::from(vec![0, 1, 2, 3, 4, 5]));
     piece.insert("O", -1);
     piece.insert("GD", 1);
-    NbtTag::Compound(piece)
+    Tag::Compound(piece)
 }
 
 fn packed_chunk(x: i32, z: i32) -> i64 {
@@ -63,8 +63,8 @@ fn packed_chunk(x: i32, z: i32) -> i64 {
 
 struct StructureCase {
     what: &'static str,
-    starts: Vec<(&'static str, NbtTag)>,
-    references: Vec<(&'static str, NbtTag)>,
+    starts: Vec<(&'static str, Tag)>,
+    references: Vec<(&'static str, Tag)>,
     kept_starts: &'static [&'static str],
     kept_references: &'static [(&'static str, &'static [(i32, i32)])],
     dropped: Vec<DroppedStructure>,
@@ -78,19 +78,19 @@ fn structure_cases() -> [StructureCase; 6] {
     use StructureCase as Case;
 
     let pos = STRUCTURE_CHUNK;
-    let packed = |x, z| NbtTag::from(vec![packed_chunk(x, z)]);
+    let packed = |x, z| Tag::from(vec![packed_chunk(x, z)]);
     let rl = |id: &str| ResourceLocationBuf::read(id).unwrap();
     let piece = || Some(vec![structure_piece("minecraft:btp")]);
-    let mut unreadable = NbtCompound::new();
+    let mut unreadable = Compound::new();
     unreadable.insert("id", "minecraft:btp".to_string());
-    let unreadable = NbtTag::Compound(unreadable);
+    let unreadable = Tag::Compound(unreadable);
     [
         Case {
             what: "a start and a reference the game wrote",
             starts: vec![("minecraft:shipwreck", structure_start(pos, piece()))],
             references: vec![(
                 "minecraft:shipwreck",
-                NbtTag::from(vec![packed_chunk(-6, 5), packed_chunk(2, -3)]),
+                Tag::from(vec![packed_chunk(-6, 5), packed_chunk(2, -3)]),
             )],
             kept_starts: &["minecraft:shipwreck"],
             kept_references: &[("minecraft:shipwreck", &[(-6, 5), (2, -3)])],
@@ -122,7 +122,7 @@ fn structure_cases() -> [StructureCase; 6] {
                 ("Not An Id", packed(2, -3)),
                 (
                     "minecraft:jungle_pyramid",
-                    NbtTag::LongArray(Vec::new().into()),
+                    Tag::LongArray(Vec::new().into()),
                 ),
             ],
             kept_starts: &["minecraft:desert_pyramid", "mymod:tower"],
@@ -138,7 +138,7 @@ fn structure_cases() -> [StructureCase; 6] {
             starts: Vec::new(),
             references: vec![(
                 "minecraft:ocean_ruin_cold",
-                NbtTag::from(vec![packed_chunk(11, -3), packed_chunk(10, 5)]),
+                Tag::from(vec![packed_chunk(11, -3), packed_chunk(10, 5)]),
             )],
             kept_starts: &[],
             kept_references: &[("minecraft:ocean_ruin_cold", &[(10, 5)])],
@@ -182,20 +182,20 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
     let pos = STRUCTURE_CHUNK;
     for case in structure_cases() {
         let what = case.what;
-        let mut structures = NbtCompound::new();
+        let mut structures = Compound::new();
         structures.insert(
             "starts",
             case.starts
                 .into_iter()
                 .map(|(k, v)| (k.to_string(), v))
-                .collect::<NbtCompound>(),
+                .collect::<Compound>(),
         );
         structures.insert(
             "References",
             case.references
                 .into_iter()
                 .map(|(k, v)| (k.to_string(), v))
-                .collect::<NbtCompound>(),
+                .collect::<Compound>(),
         );
         let mut root = chunk_nbt(pos.x, pos.z, Vec::new());
         root.insert("structures", structures.clone());

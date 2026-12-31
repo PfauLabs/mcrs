@@ -412,7 +412,7 @@ fn new_level(dir: &Path) -> LevelDat {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::NbtCompound;
+    use mcrs_minecraft_nbt::Compound;
     use mcrs_minecraft_nbt_serde::write_gzip_compound_tag_to_bytes;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_save::write_level_dat;
@@ -445,8 +445,8 @@ mod tests {
             .unwrap();
     }
 
-    fn level_with_data(dir: &Path, data: NbtCompound) {
-        let mut root = NbtCompound::new();
+    fn level_with_data(dir: &Path, data: Compound) {
+        let mut root = Compound::new();
         root.insert("Data", data);
         std::fs::write(
             dir.join("level.dat"),
@@ -457,14 +457,14 @@ mod tests {
 
     fn another_data_version(dir: &Path) {
         created(dir);
-        let mut data = NbtCompound::new();
+        let mut data = Compound::new();
         data.insert("DataVersion", 1);
         level_with_data(dir, data);
     }
 
     fn no_data_version(dir: &Path) {
         created(dir);
-        level_with_data(dir, NbtCompound::new());
+        level_with_data(dir, Compound::new());
     }
 
     fn a_damaged_level(dir: &Path) {
@@ -474,7 +474,7 @@ mod tests {
 
     fn a_backup_of_another_data_version(dir: &Path) {
         created(dir);
-        let mut data = NbtCompound::new();
+        let mut data = Compound::new();
         data.insert("DataVersion", 1);
         data.insert("KeyOfAnotherVersion", 1);
         level_with_data(dir, data);

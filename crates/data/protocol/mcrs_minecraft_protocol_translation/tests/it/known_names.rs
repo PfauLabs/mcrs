@@ -14,7 +14,7 @@ use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
@@ -83,11 +83,11 @@ fn has(client: i32, table: &str, key: &str) -> bool {
     native.is_empty() || registry(client, table).iter().any(|held| held == key)
 }
 
-fn lacking(component: &str, root: NodeId, value: &NbtTag) -> BTreeSet<i32> {
+fn lacking(component: &str, root: NodeId, value: &Tag) -> BTreeSet<i32> {
     let mut walked = value.clone();
     let named = named(root, &mut walked).unwrap_or_else(|| panic!("{component} walks: {value:?}"));
     let typed = match value {
-        NbtTag::Compound(map) => map.get_str("id"),
+        Tag::Compound(map) => map.get_str("id"),
         _ => None,
     };
     let typed_table = match component {
@@ -110,7 +110,7 @@ fn lacking(component: &str, root: NodeId, value: &NbtTag) -> BTreeSet<i32> {
                 .zip(typed.as_deref())
                 .is_some_and(|(table, id)| !has(client, &table.registry().to_string(), id));
             let predicate_lacked = predicates_of(value.view()).is_some_and(|predicates| {
-                matches!(predicates, NbtTag::Compound(map)
+                matches!(predicates, Tag::Compound(map)
                     if map.iter().any(|(kind, _)| !has(client, PREDICATE_TYPES, &kind.as_str())))
             });
             !has(client, COMPONENT_TYPES, component)
@@ -122,7 +122,7 @@ fn lacking(component: &str, root: NodeId, value: &NbtTag) -> BTreeSet<i32> {
         .collect()
 }
 
-fn sampled(path: String, component: &str, value: NbtTag) -> Sampled {
+fn sampled(path: String, component: &str, value: Tag) -> Sampled {
     let root = SHAPES
         .component_root(component_type(component))
         .expect("a component has a root");
@@ -161,7 +161,7 @@ static SAMPLES: LazyLock<Vec<Sampled>> = LazyLock::new(|| {
     all
 });
 
-fn saved_form(component: &str, value: &RawValue) -> Option<NbtTag> {
+fn saved_form(component: &str, value: &RawValue) -> Option<Tag> {
     let names = report_names().unwrap();
     let kind = component_type(component);
     let mut bytes = Vec::new();
@@ -310,9 +310,9 @@ fn wrapped(way: Way, case: &Case) -> Option<Case> {
         Way::Carried(_) => return None,
         Way::Hovered => Stack::of("minecraft:custom_name", hover_text(&case.stack)),
         Way::InBlockEntity => {
-            let items = NbtTag::from(vec![case.stack.nbt(Some(0))]);
+            let items = Tag::from(vec![case.stack.nbt(Some(0))]);
             let chest = compound(vec![
-                ("id", NbtTag::from("minecraft:chest".to_owned())),
+                ("id", Tag::from("minecraft:chest".to_owned())),
                 ("Items", items),
             ]);
             Stack::of("minecraft:block_entity_data", chest)
@@ -381,23 +381,23 @@ fn same_stack(way: Way, left: &[u8], right: &[u8]) -> bool {
     }
 }
 
-fn locked(mut stack: &[u8]) -> (Vec<i32>, Option<NbtTag>) {
+fn locked(mut stack: &[u8]) -> (Vec<i32>, Option<Tag>) {
     let header: Vec<i32> = (0..5)
         .map_while(|_| VarInt::decode(&mut stack).ok().map(|value| value.0))
         .collect();
-    let lock = NbtTag::decode(&mut stack).ok();
+    let lock = Tag::decode(&mut stack).ok();
     (header, lock.map(canonical))
 }
 
-fn canonical(tag: NbtTag) -> NbtTag {
+fn canonical(tag: Tag) -> Tag {
     match tag {
-        NbtTag::List(list) => NbtTag::List(list.into_iter().map(canonical).collect()),
-        NbtTag::Compound(map) => {
-            let mut entries: Vec<(String, NbtTag)> = map
+        Tag::List(list) => Tag::List(list.into_iter().map(canonical).collect()),
+        Tag::Compound(map) => {
+            let mut entries: Vec<(String, Tag)> = map
                 .into_iter()
                 .map(|(key, child)| {
                     let child = match canonical(child) {
-                        NbtTag::List(mut list)
+                        Tag::List(mut list)
                             if matches!(
                                 key.as_str(),
                                 "minecraft:can_break" | "minecraft:can_place_on"
@@ -593,24 +593,24 @@ const REFUSALS: [Refusal; 6] = [
     },
 ];
 
-fn json_tag(json: &str) -> NbtTag {
+fn json_tag(json: &str) -> Tag {
     free_nbt(&mut serde_json::Deserializer::from_str(json)).unwrap()
 }
 
-fn spoiled(mut tag: NbtTag, refusal: Refusal) -> NbtTag {
+fn spoiled(mut tag: Tag, refusal: Refusal) -> Tag {
     let mut at = &mut tag;
     for name in refusal.path {
-        let NbtTag::Compound(map) = at else {
+        let Tag::Compound(map) = at else {
             panic!("{}: no compound above {name}", refusal.name);
         };
         at = map
             .get_mut(name)
             .unwrap_or_else(|| panic!("{}: no {name}", refusal.name));
-        if let NbtTag::List(list) = at {
+        if let Tag::List(list) = at {
             at = &mut list.items_mut()[0];
         }
     }
-    let NbtTag::Compound(map) = at else {
+    let Tag::Compound(map) = at else {
         panic!("{}: no compound", refusal.name);
     };
     map.insert(refusal.key, json_tag(refusal.bad));
@@ -634,7 +634,7 @@ fn spoiled_stack(stack: &[u8], refusal: Refusal) -> Vec<u8> {
         .filter(|&start| stack[start] == 10)
         .find_map(|start| {
             let mut rest = &stack[start..];
-            let tag = NbtTag::decode(&mut rest).ok()?;
+            let tag = Tag::decode(&mut rest).ok()?;
             rest.is_empty().then_some((start, tag))
         })
         .unwrap();

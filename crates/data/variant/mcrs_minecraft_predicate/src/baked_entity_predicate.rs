@@ -3,7 +3,7 @@ use core::num::NonZeroU32;
 use fixedbitset::FixedBitSet;
 use glam::DVec3;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use mcrs_voxel::BlockPos;
@@ -29,7 +29,7 @@ pub struct BakedEntityPredicate {
     pub(crate) distance: Option<DistancePredicate>,
     pub(crate) movement: Option<MovementPredicate>,
     pub(crate) effects: Option<Box<[EffectTest]>>,
-    pub(crate) nbt: Option<NbtCompound>,
+    pub(crate) nbt: Option<Compound>,
     pub(crate) flags: Option<EntityFlagsPredicate>,
     pub(crate) living: LivingTest,
     pub(crate) equipment: Box<[BakedEquipmentTest]>,
@@ -134,7 +134,7 @@ impl BakedEntityPredicate {
         let world = context.world;
         let at = |predicate: &BakedLocationPredicate,
                   position: Option<DVec3>,
-                  block_entity: &mut NbtCompound| {
+                  block_entity: &mut Compound| {
             position.is_some_and(|position| {
                 predicate.matches(world, position, context.tables.smoke, block_entity)
             })

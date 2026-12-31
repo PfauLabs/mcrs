@@ -36,7 +36,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Compound, Tag, TagRef};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -380,7 +380,7 @@ fn an_inventory_crosses_a_dimension_change() {
     let player = server.player(anchor);
     let world = server.world_in(overworld);
     let mut given = PersistedSnapshot::new();
-    given.insert("Inventory", NbtTag::from(items.clone()));
+    given.insert("Inventory", Tag::from(items.clone()));
     let registry = world.remove_resource::<PersistedRegistry>().unwrap();
     registry.apply(world, player, &given).unwrap();
     world.insert_resource(registry);
@@ -398,7 +398,7 @@ fn an_inventory_crosses_a_dimension_change() {
         .resource::<PersistedRegistry>()
         .capture_file(world, arrived, CaptureCause::Autosave)
         .unwrap();
-    assert_eq!(saved.get("Inventory"), Some(NbtTag::from(items).view()));
+    assert_eq!(saved.get("Inventory"), Some(Tag::from(items).view()));
 }
 
 static CAPTURED: Mutex<Vec<(WorldId, CaptureCause)>> = Mutex::new(Vec::new());
@@ -427,7 +427,7 @@ fn record_cause(
     world: &World,
     _: Entity,
     cause: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     CAPTURED.lock().unwrap().push((world.id(), cause));
     Ok(None)
 }
@@ -687,8 +687,8 @@ fn at(x: i32) -> BlockPos {
     BlockPos::new(x, KEPT_Y, 3)
 }
 
-fn chest_entry(pos: Option<BlockPos>) -> NbtCompound {
-    let mut compound = NbtCompound::new();
+fn chest_entry(pos: Option<BlockPos>) -> Compound {
+    let mut compound = Compound::new();
     compound.insert("id", "minecraft:chest".to_owned());
     if let Some(pos) = pos {
         compound.insert("x", pos.x);
@@ -697,7 +697,7 @@ fn chest_entry(pos: Option<BlockPos>) -> NbtCompound {
     }
     let mut held = stack("minecraft:bread", 3);
     held.insert("Slot", 4_i8);
-    compound.insert("Items", vec![NbtTag::Compound(held)]);
+    compound.insert("Items", vec![Tag::Compound(held)]);
     compound
 }
 

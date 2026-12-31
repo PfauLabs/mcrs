@@ -5,7 +5,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
     IdNames, NameIds, NameTable, ShapeError, TextTape, shapes::SHAPES,
 };
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef, TagString};
+use mcrs_minecraft_nbt::{Compound, Tag, TagRef, TagString};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag, write_network};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
@@ -21,7 +21,7 @@ const ACTION: &str = "action";
 const CUSTOM: &str = "custom";
 const PAYLOAD: &str = "payload";
 
-pub fn list_tag_members<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) {
+pub fn list_tag_members<L: NameIds + IdNames>(compound: &mut Compound, names: &L) {
     if names.lists_tags() {
         walk_compound(compound, names);
     }
@@ -42,11 +42,11 @@ pub fn write_text<'s, I: TextSerde, L: NameIds + IdNames>(
     RawText::decode(&mut bytes)
 }
 
-fn listed_nbt<L: NameIds + IdNames>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
+fn listed_nbt<L: NameIds + IdNames>(mut bytes: &[u8], names: &L) -> Option<Tag> {
     if !may_list(bytes, names) {
         return None;
     }
-    let mut tag = NbtTag::decode(&mut bytes).ok()?;
+    let mut tag = Tag::decode(&mut bytes).ok()?;
     walk_tag(&mut tag, names).then_some(tag)
 }
 
@@ -65,10 +65,10 @@ fn may_list<L: IdNames>(bytes: &[u8], names: &L) -> bool {
     names.lists_tags() && bytes.contains(&TAG)
 }
 
-fn walk_tag<L: NameIds + IdNames>(tag: &mut NbtTag, names: &L) -> bool {
+fn walk_tag<L: NameIds + IdNames>(tag: &mut Tag, names: &L) -> bool {
     match tag {
-        NbtTag::Compound(compound) => walk_compound(compound, names),
-        NbtTag::List(list) => {
+        Tag::Compound(compound) => walk_compound(compound, names),
+        Tag::List(list) => {
             let mut replaced = false;
             for item in list.items_mut() {
                 replaced |= walk_tag(item, names);
@@ -79,14 +79,14 @@ fn walk_tag<L: NameIds + IdNames>(tag: &mut NbtTag, names: &L) -> bool {
     }
 }
 
-fn walk_compound<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) -> bool {
+fn walk_compound<L: NameIds + IdNames>(compound: &mut Compound, names: &L) -> bool {
     let item = matches!(compound.get(ID), Some(TagRef::String(_)));
     let custom = compound.get_str(ACTION).as_deref() == Some(CUSTOM);
     let mut replaced = false;
     for (key, child) in compound.iter_mut() {
         replaced |= match child {
             _ if custom && key == PAYLOAD => false,
-            NbtTag::Compound(components) if item && key == COMPONENTS => {
+            Tag::Compound(components) if item && key == COMPONENTS => {
                 list_components(components, names)
             }
             _ => walk_tag(child, names),
@@ -95,7 +95,7 @@ fn walk_compound<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) ->
     replaced
 }
 
-fn list_components<L: NameIds + IdNames>(components: &mut NbtCompound, names: &L) -> bool {
+fn list_components<L: NameIds + IdNames>(components: &mut Compound, names: &L) -> bool {
     let mut replaced = false;
     for (name, value) in components.iter_mut() {
         if holds_tag(value.view())
@@ -117,11 +117,7 @@ fn holds_tag(tag: TagRef<'_>) -> bool {
     }
 }
 
-fn listed_component<L: NameIds + IdNames>(
-    name: &str,
-    value: TagRef<'_>,
-    names: &L,
-) -> Option<NbtTag> {
+fn listed_component<L: NameIds + IdNames>(name: &str, value: TagRef<'_>, names: &L) -> Option<Tag> {
     let name = ResourceLocation::parse(name)?;
     let component = ComponentType(names.id(NameTable::DataComponentType, name)?);
     let root = SHAPES.component_root(component)?;
@@ -140,7 +136,7 @@ struct Listing<'a, L> {
 }
 
 impl<L: NameIds + IdNames> SavedSink for Listing<'_, L> {
-    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+    fn entry(&mut self, _: NameTable, _: &mut Tag) -> Result<(), ShapeError> {
         Ok(())
     }
 
@@ -148,27 +144,27 @@ impl<L: NameIds + IdNames> SavedSink for Listing<'_, L> {
         true
     }
 
-    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
+    fn stack(&mut self, _: Option<&str>, _: &mut Compound) {}
 
     fn component_key(&mut self, _: &str) -> Option<TagString> {
         None
     }
 
-    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+    fn predicate(&mut self, _: u16, _: &mut Tag) -> bool {
         true
     }
 
-    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+    fn component_predicate(&mut self, _: &str, _: &mut Tag) -> bool {
         true
     }
 
-    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+    fn component(&mut self, _: ComponentType, _: &mut Tag) -> Result<(), ShapeError> {
         Ok(())
     }
 
-    fn tag_set(&mut self, table: NameTable, set: &mut NbtTag) -> Result<(), ShapeError> {
+    fn tag_set(&mut self, table: NameTable, set: &mut Tag) -> Result<(), ShapeError> {
         let members = match set {
-            NbtTag::String(text) => text
+            Tag::String(text) => text
                 .strip_prefix(TAG_MARKER)
                 .and_then(ResourceLocation::parse)
                 .and_then(|name| self.names.tag_id(table, name))
@@ -180,17 +176,17 @@ impl<L: NameIds + IdNames> SavedSink for Listing<'_, L> {
         };
         let entry = |id: &u16| {
             let name = self.names.name(table, *id).ok_or(ShapeError::Malformed)?;
-            Ok(NbtTag::from(name.to_string()))
+            Ok(Tag::from(name.to_string()))
         };
         *set = match members {
             [only] => entry(only)?,
-            members => NbtTag::List(members.iter().map(entry).collect::<Result<_, _>>()?),
+            members => Tag::List(members.iter().map(entry).collect::<Result<_, _>>()?),
         };
         self.replaced = true;
         Ok(())
     }
 
-    fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut Tag, _: TextPlace) -> Result<(), ShapeError> {
         self.replaced |= walk_tag(text, self.names);
         Ok(())
     }

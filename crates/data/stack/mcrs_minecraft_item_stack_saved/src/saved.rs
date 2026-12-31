@@ -12,9 +12,9 @@ use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::CompoundRef;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt::TextRef;
 use mcrs_minecraft_nbt_serde::NumberDeserializer;
@@ -126,7 +126,7 @@ fn read_entries<L: NameIds>(
 pub fn write_saved<L: NameIds + IdNames>(
     stack: &ItemTemplate,
     names: &L,
-) -> Result<NbtCompound, SavedError> {
+) -> Result<Compound, SavedError> {
     let item = names
         .name(NameTable::Item, stack.kind.0)
         .ok_or(SavedError::UnnamedId(NameTable::Item))?;
@@ -135,15 +135,15 @@ pub fn write_saved<L: NameIds + IdNames>(
     }
     let count = stack.count.get();
     check_saved_depth(stack.patch(), names)?;
-    let mut saved = NbtCompound::new();
-    saved.insert(ID, NbtTag::from(item.to_string()));
-    saved.insert(COUNT, NbtTag::Int(i32::from(count)));
-    let mut patch = NbtCompound::new();
+    let mut saved = Compound::new();
+    saved.insert(ID, Tag::from(item.to_string()));
+    saved.insert(COUNT, Tag::Int(i32::from(count)));
+    let mut patch = Compound::new();
     for entry in stack.patch() {
         write_entry(entry, names, &mut patch)?;
     }
     if !patch.is_empty() {
-        saved.insert(COMPONENTS, NbtTag::Compound(patch));
+        saved.insert(COMPONENTS, Tag::Compound(patch));
     }
     Ok(saved)
 }
@@ -177,10 +177,10 @@ pub fn read_saved_optional<'a, L: NameIds>(
 pub fn write_saved_optional<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
-) -> Result<NbtCompound, SavedError> {
+) -> Result<Compound, SavedError> {
     match stack {
         Some(stack) => write_saved(stack, names),
-        None => Ok(NbtCompound::new()),
+        None => Ok(Compound::new()),
     }
 }
 
@@ -208,9 +208,9 @@ pub fn write_saved_with_slot<L: NameIds + IdNames>(
     slot: u8,
     stack: &ItemTemplate,
     names: &L,
-) -> Result<NbtCompound, SavedError> {
+) -> Result<Compound, SavedError> {
     let mut saved = write_saved(stack, names)?;
-    saved.insert(SLOT, NbtTag::Byte(slot.cast_signed()));
+    saved.insert(SLOT, Tag::Byte(slot.cast_signed()));
     Ok(saved)
 }
 
@@ -274,7 +274,7 @@ fn read_undecoded(name: ResourceLocation<'_>, value: TagRef<'_>) -> Result<Patch
 fn write_entry<L: NameIds + IdNames>(
     entry: &PatchEntry,
     names: &L,
-    patch: &mut NbtCompound,
+    patch: &mut Compound,
 ) -> Result<(), SavedError> {
     let (component, value) = match entry {
         PatchEntry::Unknown(value) => {
@@ -297,7 +297,7 @@ fn write_entry<L: NameIds + IdNames>(
     match value {
         None => {
             let key = format!("{REMOVAL_MARKER}{}", kind.location());
-            patch.insert(&key, NbtTag::Compound(NbtCompound::new()));
+            patch.insert(&key, Tag::Compound(Compound::new()));
         }
         Some(value) => {
             let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;

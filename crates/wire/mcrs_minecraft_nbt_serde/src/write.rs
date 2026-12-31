@@ -3,7 +3,7 @@ use std::io::Write;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use mcrs_minecraft_nbt::{Budget, EncodedTag, Error, Kind};
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_wire::Sink;
 use serde::Serialize;
 use serde::ser::Error as _;
@@ -113,14 +113,14 @@ pub fn levels_of<T: Serialize + ?Sized>(
     exact_writer::overwrite(value, scratch, Head::Network).map(|root| root.levels)
 }
 
-pub fn to_nbt_tag<T: Serialize + ?Sized>(value: &T) -> Result<NbtTag, mcrs_minecraft_nbt::Error> {
+pub fn to_nbt_tag<T: Serialize + ?Sized>(value: &T) -> Result<Tag, mcrs_minecraft_nbt::Error> {
     let mut bytes = Vec::new();
     write_network(value, &mut bytes).map_err(tree_error)?;
     let Some((&id, mut payload)) = bytes.split_first() else {
-        return Ok(NbtTag::End);
+        return Ok(Tag::End);
     };
     let Some(kind) = Kind::from_id(id) else {
-        return Ok(NbtTag::End);
+        return Ok(Tag::End);
     };
     EncodedTag::read_payload(&mut payload, kind, 0, &mut Budget::unlimited())
         .map_err(SerializeError::custom)
@@ -130,16 +130,16 @@ pub fn to_nbt_tag<T: Serialize + ?Sized>(value: &T) -> Result<NbtTag, mcrs_minec
 
 pub fn to_nbt_compound<T: Serialize + ?Sized>(
     value: &T,
-) -> Result<NbtCompound, mcrs_minecraft_nbt::Error> {
+) -> Result<Compound, mcrs_minecraft_nbt::Error> {
     match to_nbt_tag(value)? {
-        NbtTag::Compound(compound) => Ok(compound),
+        Tag::Compound(compound) => Ok(compound),
         other => Err(mcrs_minecraft_nbt::Error::NoRootCompound(
             other.get_type_id(),
         )),
     }
 }
 
-pub fn write_gzip_compound_tag_to_bytes(compound: &NbtCompound) -> Result<Vec<u8>, Error> {
+pub fn write_gzip_compound_tag_to_bytes(compound: &Compound) -> Result<Vec<u8>, Error> {
     let mut file = Vec::new();
     compound
         .write_file(&mut file, "")

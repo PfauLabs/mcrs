@@ -24,7 +24,7 @@ use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{
     IssueOwner, LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
@@ -657,7 +657,7 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     assert_eq!(random, expected);
     assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
 
-    let hover: NbtTag = serde_json::from_str(
+    let hover: Tag = serde_json::from_str(
         r#"{"text": "a", "hover_event": {"action": "show_item", "id": "minecraft:stick"}}"#,
     )
     .expect("a text parses");

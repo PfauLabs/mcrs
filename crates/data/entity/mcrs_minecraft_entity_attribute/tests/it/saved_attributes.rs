@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind, SavedAttribute,
     SavedAttributes, SavedModifier,
 };
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -47,7 +47,7 @@ fn instances(edits: &[(Attribute, InstanceEdit)]) -> AttributeInstances {
     instances
 }
 
-fn snbt(text: &str) -> NbtTag {
+fn snbt(text: &str) -> Tag {
     mcrs_minecraft_snbt::parse_tag(text).unwrap()
 }
 

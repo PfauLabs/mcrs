@@ -2,7 +2,7 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_fixtures::raw_text;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol::{ErrorKind, Result, VarInt};
@@ -135,7 +135,7 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
         packed_xz: 0,
         y: 0,
         kind: *BlockEntityType::ALL.last().unwrap(),
-        data: Cow::Owned(NbtCompound::default()),
+        data: Cow::Owned(Compound::default()),
     };
     refused_past_the_table(
         "block_entity_type",

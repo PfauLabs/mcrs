@@ -6,7 +6,7 @@ use mcrs_minecraft_command::{
     SpannedIdentifier, identifier_matches, read_identifier,
 };
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::{SnbtError, read_tag};
 
@@ -23,7 +23,7 @@ pub struct LootText<'a> {
 }
 
 impl LootText<'_> {
-    pub fn read(&self) -> Result<NbtTag, SnbtError> {
+    pub fn read(&self) -> Result<Tag, SnbtError> {
         read_tag(self.input, self.start).map(|(tag, _)| tag)
     }
 }

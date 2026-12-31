@@ -2,7 +2,7 @@ use alloc::string::ToString;
 
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -56,8 +56,8 @@ static CONVERSIONS: [ValueRule; 3] = [
     },
 ];
 
-fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Result<u64, Refused> {
-    let NbtTag::Compound(compound) = value else {
+fn sounds(hop: Direction, value: &mut Tag, defaults: &[(&str, &str)]) -> Result<u64, Refused> {
+    let Tag::Compound(compound) = value else {
         return Ok(0);
     };
     for &(field, default) in defaults {
@@ -81,8 +81,8 @@ fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Resu
     Ok(0)
 }
 
-fn empty_sound(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    let empty = matches!(value, NbtTag::String(sound) if same_key(EMPTY_SOUND, sound));
+fn empty_sound(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
+    let empty = matches!(value, Tag::String(sound) if same_key(EMPTY_SOUND, sound));
     if hop == Direction::Down || !empty {
         return Ok(0);
     }
@@ -108,18 +108,18 @@ const FLOWING_FLUIDS: [FluidFlow; 2] = [
     },
 ];
 
-fn fluid_predicate(hop: Direction, compound: &mut NbtCompound) -> u64 {
+fn fluid_predicate(hop: Direction, compound: &mut Compound) -> u64 {
     if hop == Direction::Down {
         flowing_fluids(compound);
     }
     0
 }
 
-fn flowing_fluids(compound: &mut NbtCompound) {
+fn flowing_fluids(compound: &mut Compound) {
     if !compound.contains_key(FLUIDS) {
         return;
     }
-    let Some(NbtTag::Compound(state)) = compound.get_mut("state") else {
+    let Some(Tag::Compound(state)) = compound.get_mut("state") else {
         return;
     };
     let still = match state.get_str("source").as_deref() {
@@ -135,10 +135,10 @@ fn flowing_fluids(compound: &mut NbtCompound) {
         return;
     }
     match compound.get_mut(FLUIDS) {
-        Some(NbtTag::String(key)) => flow(key),
-        Some(NbtTag::List(keys)) => {
+        Some(Tag::String(key)) => flow(key),
+        Some(Tag::List(keys)) => {
             for key in keys.items_mut() {
-                if let NbtTag::String(key) = key {
+                if let Tag::String(key) = key {
                     flow(key);
                 }
             }
@@ -153,6 +153,6 @@ fn flow(key: &mut mcrs_minecraft_protocol::nbt::TagString) {
     }
 }
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     NBT_RULES.saved_data(Direction::Down, tag)
 }

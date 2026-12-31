@@ -5,7 +5,7 @@ use mcrs_minecraft_environment_attribute::{AttributeValue, Music, default_value}
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_modifier::{end_fog_773, pack_rgb};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 use crate::climate::{ATTRIBUTES, Climate, Layers, rgb_value};
@@ -40,33 +40,33 @@ pub(crate) struct BiomeTags {
     pub(crate) underwater_music: bool,
 }
 
-fn music_entries(default: Option<&Music>) -> Result<Vec<NbtTag>, TranslateError> {
+fn music_entries(default: Option<&Music>) -> Result<Vec<Tag>, TranslateError> {
     let Some(default) = default else {
         return Ok(vec![]);
     };
-    let NbtTag::Compound(mut data) = tag(default)? else {
+    let Tag::Compound(mut data) = tag(default)? else {
         return Err(TranslateError::Unsupported);
     };
     if !data.contains_key(REPLACE_CURRENT_MUSIC) {
         data.insert(REPLACE_CURRENT_MUSIC, false);
     }
-    let mut entry = NbtCompound::new();
+    let mut entry = Compound::new();
     entry.insert(DATA, data);
     entry.insert(WEIGHT, 1);
-    Ok(vec![NbtTag::Compound(entry)])
+    Ok(vec![Tag::Compound(entry)])
 }
 
 pub(crate) fn down(
     climate: Option<&Climate>,
-    body: &mut NbtTag,
+    body: &mut Tag,
 ) -> Result<(u64, BiomeTags), TranslateError> {
-    let NbtTag::Compound(root) = body else {
+    let Tag::Compound(root) = body else {
         return Ok((0, BiomeTags::default()));
     };
     let attributes = root.remove(ATTRIBUTES);
     let attributes = attributes.as_ref().and_then(|tag| tag.view().as_compound());
     let layers = Layers {
-        dimension: climate.and_then(|climate| climate.attributes.as_ref().map(NbtCompound::view)),
+        dimension: climate.and_then(|climate| climate.attributes.as_ref().map(Compound::view)),
         biome: attributes,
     };
     let mut fog = pack_rgb(layers.rgb(EnvironmentAttribute::VisualFogColor)?);
@@ -86,13 +86,13 @@ pub(crate) fn down(
     };
     let mut effects = match root.get_compound(EFFECTS) {
         Some(effects) => effects.to_compound(),
-        None => NbtCompound::new(),
+        None => Compound::new(),
     };
     for (name, value) in effects.iter_mut() {
         if KEPT_COLORS.contains(&name)
             && let Some(rgb) = rgb_value(value.view())
         {
-            *value = NbtTag::Int(int(pack_rgb(rgb)));
+            *value = Tag::Int(int(pack_rgb(rgb)));
         }
     }
     effects.insert("fog_color", int(fog));
@@ -110,9 +110,9 @@ pub(crate) fn down(
         layers.value(EnvironmentAttribute::VisualAmbientParticles)?
         && let Some(first) = particles.first()
     {
-        let mut particle = NbtCompound::new();
+        let mut particle = Compound::new();
         particle.insert(OPTIONS, tag(&first.particle)?);
-        particle.insert(PROBABILITY, NbtTag::Float(first.probability));
+        particle.insert(PROBABILITY, Tag::Float(first.probability));
         effects.insert("particle", particle);
     }
     if let AttributeValue::AmbientSounds(sounds) =
@@ -146,7 +146,7 @@ pub(crate) fn down(
     Ok((u64::try_from(pruned).unwrap_or(u64::MAX), tags))
 }
 
-fn tag<T: serde::Serialize>(value: &T) -> Result<NbtTag, TranslateError> {
+fn tag<T: serde::Serialize>(value: &T) -> Result<Tag, TranslateError> {
     to_nbt_tag(value).map_err(|_| TranslateError::Unsupported)
 }
 

@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::{Budget, Error, NetworkTag, ReadError, WriteError};
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde as nbt_serde;
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, from_network_seed, from_tag, nbt_array,
@@ -14,8 +14,8 @@ use mcrs_minecraft_wire::Decode;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub(crate) type AnyTag = NbtTag;
-pub(crate) type AnyCompound = NbtCompound;
+pub(crate) type AnyTag = Tag;
+pub(crate) type AnyCompound = Compound;
 
 pub(crate) fn hex(text: &str) -> Vec<u8> {
     unhex(&text.split_whitespace().collect::<String>())

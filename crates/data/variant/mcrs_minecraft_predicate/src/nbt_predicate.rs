@@ -1,10 +1,10 @@
 use mcrs_minecraft_data_value::{DataKind, DataValue};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Debug, Default)]
-pub(crate) struct NbtPredicate(pub(crate) NbtCompound);
+pub(crate) struct NbtPredicate(pub(crate) Compound);
 
 impl PartialEq for NbtPredicate {
     fn eq(&self, other: &Self) -> bool {

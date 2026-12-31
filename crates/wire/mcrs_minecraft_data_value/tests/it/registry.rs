@@ -1,7 +1,7 @@
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_nbt_serde::{
     from_file, from_tag, nbt_int_array, nbt_long_array, to_nbt_compound, write_file,
 };
@@ -147,7 +147,7 @@ enum Wide {
         ints: Vec<i32>,
         #[serde(serialize_with = "nbt_long_array")]
         longs: Vec<i64>,
-        tags: NbtCompound,
+        tags: Compound,
     },
     Square,
     Hexagon,
@@ -155,22 +155,19 @@ enum Wide {
 
 #[test]
 fn a_registry_value_keeps_its_nbt_tag_types() {
-    let mut tags = NbtCompound::new();
+    let mut tags = Compound::new();
     tags.insert("byte", -3_i8);
     tags.insert("short", 300_i16);
     tags.insert("int", 70_000);
     tags.insert("long", 5_000_000_000_i64);
     tags.insert("float", 1.5_f32);
     tags.insert("double", 2.25);
-    tags.insert("string", NbtTag::String("text".into()));
-    tags.insert(
-        "bytes",
-        NbtTag::ByteArray(vec![1, 200, 3].into_boxed_slice()),
-    );
-    tags.insert("ints", NbtTag::from(vec![1, -2, 70_000]));
-    tags.insert("longs", NbtTag::from(vec![1_i64, -2, 5_000_000_000]));
-    tags.insert("list", vec![NbtTag::Int(1), NbtTag::Int(2)]);
-    let mut inner = NbtCompound::new();
+    tags.insert("string", Tag::String("text".into()));
+    tags.insert("bytes", Tag::ByteArray(vec![1, 200, 3].into_boxed_slice()));
+    tags.insert("ints", Tag::from(vec![1, -2, 70_000]));
+    tags.insert("longs", Tag::from(vec![1_i64, -2, 5_000_000_000]));
+    tags.insert("list", vec![Tag::Int(1), Tag::Int(2)]);
+    let mut inner = Compound::new();
     inner.insert("inner", 4_i16);
     tags.insert("compound", inner);
 
@@ -190,7 +187,7 @@ fn a_registry_value_keeps_its_nbt_tag_types() {
     assert_eq!(written.get_str("type").as_deref(), Some("minecraft:circle"));
     assert_eq!(written.get("int"), Some(TagRef::Int(70_000)));
 
-    let from_memory: Wide = from_tag(NbtTag::Compound(written.clone())).unwrap();
+    let from_memory: Wide = from_tag(Tag::Compound(written.clone())).unwrap();
     assert_eq!(from_memory, value);
     assert_eq!(to_nbt_compound(&from_memory).unwrap(), written);
 

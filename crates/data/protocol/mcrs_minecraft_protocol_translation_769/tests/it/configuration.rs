@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::configuration_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as newer;
 use mcrs_minecraft_protocol_translation_core::Phase;
@@ -16,7 +16,7 @@ fn location(key: &str) -> ResourceLocation<'_> {
     ResourceLocation::read(key).unwrap()
 }
 
-fn registry_data(registry: &str, id: &str, body: NbtTag) -> Vec<u8> {
+fn registry_data(registry: &str, id: &str, body: Tag) -> Vec<u8> {
     encoded(ClientboundRegistryData {
         registry: location(registry),
         entries: vec![Entry {
@@ -26,19 +26,19 @@ fn registry_data(registry: &str, id: &str, body: NbtTag) -> Vec<u8> {
     })
 }
 
-fn wolf(older_form: bool) -> NbtTag {
+fn wolf(older_form: bool) -> Tag {
     if !older_form {
         return tag(r#"{
             "assets": { "wild": "w", "tame": "t", "angry": "a" },
             "spawn_conditions": []
         }"#);
     }
-    let mut body = NbtCompound::new();
+    let mut body = Compound::new();
     body.insert("wild_texture", "w".to_string());
     body.insert("tame_texture", "t".to_string());
     body.insert("angry_texture", "a".to_string());
-    body.insert("biomes", NbtTag::List(Vec::new().into()));
-    NbtTag::Compound(body)
+    body.insert("biomes", Tag::List(Vec::new().into()));
+    Tag::Compound(body)
 }
 
 #[test]

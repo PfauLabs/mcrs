@@ -15,8 +15,8 @@ use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::{CompoundRef, TagRef};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
@@ -63,7 +63,7 @@ const WORLD_SEED: i64 = 0x5EED;
 struct DumpEntity {
     pos: [i32; 3],
     type_id: String,
-    nbt: NbtCompound,
+    nbt: Compound,
 }
 
 struct DumpPlacement {
@@ -263,8 +263,8 @@ fn id_of(entity: &TypedBlockEntity) -> String {
         .unwrap_or_else(|| "an unnamed block entity".to_owned())
 }
 
-pub(crate) fn canonical<'a>(compound: impl Into<CompoundRef<'a>>) -> NbtCompound {
-    let mut entries: Vec<(String, NbtTag)> = compound
+pub(crate) fn canonical<'a>(compound: impl Into<CompoundRef<'a>>) -> Compound {
+    let mut entries: Vec<(String, Tag)> = compound
         .into()
         .iter()
         .filter(|(_, value)| match value {
@@ -275,13 +275,13 @@ pub(crate) fn canonical<'a>(compound: impl Into<CompoundRef<'a>>) -> NbtCompound
         .map(|(key, value)| (key.to_string(), canonical_tag(value)))
         .collect();
     entries.sort_by(|a, b| a.0.cmp(&b.0));
-    NbtCompound::from_iter(entries)
+    Compound::from_iter(entries)
 }
 
-pub(crate) fn canonical_tag(tag: TagRef<'_>) -> NbtTag {
+pub(crate) fn canonical_tag(tag: TagRef<'_>) -> Tag {
     match tag {
-        TagRef::Compound(inner) => NbtTag::Compound(canonical(inner)),
-        TagRef::List(items) => NbtTag::List(items.iter().map(canonical_tag).collect()),
+        TagRef::Compound(inner) => Tag::Compound(canonical(inner)),
+        TagRef::List(items) => Tag::List(items.iter().map(canonical_tag).collect()),
         other => other.to_tag(),
     }
 }

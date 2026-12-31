@@ -2,7 +2,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_predicate::block_state::client_block_state;
 use mcrs_minecraft_nbt::Error;
-use mcrs_minecraft_nbt::{CompoundRef, NbtCompound, TagRef};
+use mcrs_minecraft_nbt::{Compound, CompoundRef, TagRef};
 use mcrs_minecraft_nbt_serde::{from_compound, from_tag_ref, to_nbt_compound};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
@@ -18,14 +18,14 @@ const BLOCK_STATE: &str = "blockState";
 #[derive(Clone, Debug, PartialEq)]
 pub enum SavedBlockEntity {
     Modelled(ModelledBlockEntity),
-    Kept(NbtCompound),
+    Kept(Compound),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModelledBlockEntity {
     kind: BlockEntityType,
-    saved: NbtCompound,
-    client: Option<Box<NbtCompound>>,
+    saved: Compound,
+    client: Option<Box<Compound>>,
 }
 
 #[derive(Debug)]
@@ -42,7 +42,7 @@ pub struct ColumnLoaded {
 
 impl SavedBlockEntity {
     pub fn read_placed(
-        mut compound: NbtCompound,
+        mut compound: Compound,
         kind: BlockEntityType,
         at: BlockPos,
         front: JigsawFront,
@@ -53,7 +53,7 @@ impl SavedBlockEntity {
     }
 
     pub fn read_in_column(
-        mut compound: NbtCompound,
+        mut compound: Compound,
         column: ColumnPos,
         block: impl FnOnce(BlockPos) -> Option<(BlockEntityType, JigsawFront)>,
     ) -> ColumnLoaded {
@@ -107,7 +107,7 @@ impl SavedBlockEntity {
         }
     }
 
-    pub fn saved(&self) -> &NbtCompound {
+    pub fn saved(&self) -> &Compound {
         match self {
             Self::Modelled(entry) => &entry.saved,
             Self::Kept(saved) => saved,
@@ -120,17 +120,17 @@ impl SavedBlockEntity {
         }
     }
 
-    fn unsent_mut(&mut self) -> &mut NbtCompound {
+    fn unsent_mut(&mut self) -> &mut Compound {
         match self {
             Self::Modelled(entry) => &mut entry.saved,
             Self::Kept(saved) => saved,
         }
     }
 
-    pub fn saved_with_components(&self) -> NbtCompound {
+    pub fn saved_with_components(&self) -> Compound {
         let mut data = self.saved().clone();
         if !data.contains_key("components") {
-            data.insert("components", NbtCompound::new());
+            data.insert("components", Compound::new());
         }
         data
     }
@@ -150,7 +150,7 @@ impl SavedBlockEntity {
 }
 
 impl ModelledBlockEntity {
-    fn new(kind: BlockEntityType, mut saved: NbtCompound) -> (Self, Option<&'static str>) {
+    fn new(kind: BlockEntityType, mut saved: Compound) -> (Self, Option<&'static str>) {
         saved.shrink_to_fit();
         let mut entry = Self {
             kind,
@@ -193,7 +193,7 @@ impl ModelledBlockEntity {
     }
 
     #[must_use]
-    pub fn client_data(&self, phase: TrialSpawnerPhase, blocks: &BlockDefinitions) -> NbtCompound {
+    pub fn client_data(&self, phase: TrialSpawnerPhase, blocks: &BlockDefinitions) -> Compound {
         let loaded = self.client.as_deref().unwrap_or(&self.saved);
         let mut data = sent_data(self.kind, loaded.view(), phase);
         if self.kind == BlockEntityType::Piston {
@@ -210,7 +210,7 @@ impl ModelledBlockEntity {
     }
 }
 
-fn read_as(kind: BlockEntityType, compound: NbtCompound, front: JigsawFront) -> Loaded {
+fn read_as(kind: BlockEntityType, compound: Compound, front: JigsawFront) -> Loaded {
     if !is_modelled(kind) {
         return kept(compound, None);
     }
@@ -234,14 +234,14 @@ fn read_as(kind: BlockEntityType, compound: NbtCompound, front: JigsawFront) -> 
     }
 }
 
-fn kept(compound: NbtCompound, reason: Option<&str>) -> Loaded {
+fn kept(compound: Compound, reason: Option<&str>) -> Loaded {
     Loaded {
         entity: SavedBlockEntity::Kept(compound),
         fault: reason.map(|reason| Error::SerdeError(reason.to_owned())),
     }
 }
 
-fn write_axes_as_ints(compound: &mut NbtCompound) {
+fn write_axes_as_ints(compound: &mut Compound) {
     for axis in AXES {
         let at = compound.get(axis).map(from_tag_ref::<i32>);
         if let Some(Ok(at)) = at {
@@ -250,7 +250,7 @@ fn write_axes_as_ints(compound: &mut NbtCompound) {
     }
 }
 
-fn put_position(compound: &mut NbtCompound, pos: BlockPos) {
+fn put_position(compound: &mut Compound, pos: BlockPos) {
     for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
         compound.insert(axis, at);
     }
@@ -262,7 +262,7 @@ fn wrap_into_column(pos: BlockPos, column: ColumnPos) -> BlockPos {
     BlockPos::new(within(column.x, pos.x), pos.y, within(column.z, pos.z))
 }
 
-fn put_loot_seed(saved: &mut NbtCompound, seed: i64) {
+fn put_loot_seed(saved: &mut Compound, seed: i64) {
     if seed != 0 {
         saved.insert("LootTableSeed", seed);
     } else {

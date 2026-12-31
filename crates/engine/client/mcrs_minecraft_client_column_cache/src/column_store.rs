@@ -333,7 +333,7 @@ column_volume!(ColumnStore);
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_nbt::NbtCompound;
+    use mcrs_minecraft_nbt::Compound;
     use std::borrow::Cow;
 
     use mcrs_minecraft_block_entity::SignUpdate;
@@ -753,12 +753,12 @@ mod tests {
         assert!(store.holds(pos));
     }
 
-    fn sign_compound(color: &str) -> mcrs_minecraft_nbt::NbtCompound {
-        let mut front = mcrs_minecraft_nbt::NbtCompound::new();
-        front.insert("messages", vec![mcrs_minecraft_nbt::NbtTag::from(""); 4]);
+    fn sign_compound(color: &str) -> mcrs_minecraft_nbt::Compound {
+        let mut front = mcrs_minecraft_nbt::Compound::new();
+        front.insert("messages", vec![mcrs_minecraft_nbt::Tag::from(""); 4]);
         front.insert("color", color.to_owned());
-        let mut compound = mcrs_minecraft_nbt::NbtCompound::new();
-        compound.insert("front_text", mcrs_minecraft_nbt::NbtTag::Compound(front));
+        let mut compound = mcrs_minecraft_nbt::Compound::new();
+        compound.insert("front_text", mcrs_minecraft_nbt::Tag::Compound(front));
         compound
     }
 
@@ -778,7 +778,7 @@ mod tests {
                 packed_xz: 0,
                 y: 0,
                 kind: BlockEntityType::Chest,
-                data: Cow::Owned(NbtCompound::default()),
+                data: Cow::Owned(Compound::default()),
             },
         ];
         let column = Column::unlit(EXTENT.min_section_y(), vec![air_column_section(0); 2])

@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
@@ -34,7 +34,7 @@ fn bytes(protocol: i32, parts: &[Part]) -> Vec<u8> {
             }
             Var(value) => value,
             Nbt(json) => {
-                let tag: NbtTag = serde_json::from_str(json).unwrap();
+                let tag: Tag = serde_json::from_str(json).unwrap();
                 tag.encode(&mut out).unwrap();
                 continue;
             }

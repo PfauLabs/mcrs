@@ -33,7 +33,7 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::PlaceWrite;
@@ -333,7 +333,7 @@ fn height_message(
         ("build.tooLow", *heights.start())
     };
     let text: Text =
-        Text::translate_args(key, vec![TranslateArg::Number(NbtTag::Int(limit))]).color(Color::RED);
+        Text::translate_args(key, vec![TranslateArg::Number(Tag::Int(limit))]).color(Color::RED);
     to(
         session,
         PacketPayload::SystemChat {

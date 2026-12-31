@@ -43,7 +43,7 @@ use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -345,8 +345,8 @@ fn operator_tree_and_commands(server: &mut PlayServer, op: Entity, joined: &[Pac
         red(Text::translate_args(
             "argument.integer.low",
             vec![
-                TranslateArg::Number(NbtTag::Int(1)),
-                TranslateArg::Number(NbtTag::Int(0))
+                TranslateArg::Number(Tag::Int(1)),
+                TranslateArg::Number(Tag::Int(0))
             ],
         )),
         "the minimum, then the value, as numbers"

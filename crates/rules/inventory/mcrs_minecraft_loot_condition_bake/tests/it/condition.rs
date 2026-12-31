@@ -20,8 +20,8 @@ use mcrs_minecraft_loot_condition::{
 };
 use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionProblem};
 use mcrs_minecraft_loot_condition_file::ConditionFile;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
@@ -331,9 +331,9 @@ fn loot_cnd_006_match_block_reads_the_block_entity() {
     let match_chest = condition(
         r#"{"type": "minecraft:match_block", "blocks": "minecraft:chest", "nbt": "{CustomName: \"x\"}"}"#,
     );
-    let mut named = NbtCompound::new();
+    let mut named = Compound::new();
     named.insert("CustomName", "x".to_owned());
-    let unnamed = NbtCompound::new();
+    let unnamed = Compound::new();
     let chest = default_state("minecraft:chest");
     let stone = default_state("minecraft:stone");
     let cases = [
@@ -346,7 +346,7 @@ fn loot_cnd_006_match_block_reads_the_block_entity() {
     for (state, block_entity, expected) in cases {
         let mut context = empty_context();
         context.block_state = state;
-        context.block_entity = block_entity.map(NbtCompound::view);
+        context.block_entity = block_entity.map(Compound::view);
         assert_eq!(
             passes(&match_chest, &context),
             expected,
@@ -688,40 +688,30 @@ fn loot_cnd_014_weather_check_compares_each_present_field() {
 #[test]
 fn loot_cnd_014_flags_decode_from_the_number_tags_of_nbt() {
     let cases = [
-        ("minecraft:weather_check", "raining", NbtTag::Byte(1), true),
-        (
-            "minecraft:weather_check",
-            "thundering",
-            NbtTag::Byte(0),
-            false,
-        ),
+        ("minecraft:weather_check", "raining", Tag::Byte(1), true),
+        ("minecraft:weather_check", "thundering", Tag::Byte(0), false),
         (
             "minecraft:enchantment_active_check",
             "active",
-            NbtTag::Byte(1),
+            Tag::Byte(1),
+            true,
+        ),
+        ("minecraft:weather_check", "raining", Tag::Float(2.5), true),
+        (
+            "minecraft:weather_check",
+            "raining",
+            Tag::Double(0.0001),
             true,
         ),
         (
             "minecraft:weather_check",
             "raining",
-            NbtTag::Float(2.5),
-            true,
-        ),
-        (
-            "minecraft:weather_check",
-            "raining",
-            NbtTag::Double(0.0001),
-            true,
-        ),
-        (
-            "minecraft:weather_check",
-            "raining",
-            NbtTag::Double(0.0),
+            Tag::Double(0.0),
             false,
         ),
     ];
     for (kind, field, value, expected) in cases {
-        let tag = NbtTag::Compound(NbtCompound::from_iter([
+        let tag = Tag::Compound(Compound::from_iter([
             ("type".to_owned(), kind.into()),
             (field.to_owned(), value),
         ]));
@@ -730,13 +720,13 @@ fn loot_cnd_014_flags_decode_from_the_number_tags_of_nbt() {
         let same = serde_json::from_str::<ConditionFile>(&json).ok();
         assert_eq!(decoded, same, "{tag:?}");
         assert!(decoded.is_some(), "{tag:?}");
-        let chance = NbtTag::Compound(NbtCompound::from_iter([
+        let chance = Tag::Compound(Compound::from_iter([
             ("type".to_owned(), "minecraft:conditional".into()),
             ("condition".to_owned(), tag),
-            ("on_true".to_owned(), NbtTag::Int(1)),
-            ("on_false".to_owned(), NbtTag::Int(0)),
+            ("on_true".to_owned(), Tag::Int(1)),
+            ("on_false".to_owned(), Tag::Int(0)),
         ]));
-        let nested = NbtTag::Compound(NbtCompound::from_iter([
+        let nested = Tag::Compound(Compound::from_iter([
             ("type".to_owned(), "minecraft:random_chance".into()),
             ("chance".to_owned(), chance),
         ]));
@@ -827,12 +817,12 @@ fn loot_cnd_019_environment_attribute_check_reads_by_position() {
     let zero = [(at, AttributeValue::Plain(PlainValue::Float(0.0)))];
     let lava_in_dimension = [(None, AttributeValue::Plain(PlainValue::Boolean(true)))];
     let ash = |probability: f32| {
-        let particle = NbtCompound::from_iter([("type".to_owned(), "minecraft:ash".into())]);
-        let entry = NbtCompound::from_iter([
+        let particle = Compound::from_iter([("type".to_owned(), "minecraft:ash".into())]);
+        let entry = Compound::from_iter([
             ("particle".to_owned(), particle.into()),
             ("probability".to_owned(), probability.into()),
         ]);
-        let list = NbtTag::from(vec![NbtTag::from(entry)]);
+        let list = Tag::from(vec![Tag::from(entry)]);
         let list = DataValue::deserialize(TagDeserializer(list.view())).expect("a list");
         let mut value = AttributeValue::read(AttributeType::AmbientParticles, list.as_ref())
             .expect("an ambient particle");

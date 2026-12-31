@@ -17,7 +17,7 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
@@ -54,7 +54,7 @@ fn main() -> anyhow::Result<()> {
     let table = item_names(Path::new(&definitions))?;
     let player_file = File::open(&player_path)
         .with_context(|| format!("{}", Path::new(&player_path).display()))?;
-    let player: NbtCompound = from_gzip(
+    let player: Compound = from_gzip(
         BufReader::new(player_file),
         DEFAULT_INFLATE_LIMIT,
         &mut Budget::unlimited(),

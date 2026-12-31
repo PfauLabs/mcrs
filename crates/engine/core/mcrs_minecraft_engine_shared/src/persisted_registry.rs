@@ -3,7 +3,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Compound, Tag, TagRef};
 use mcrs_minecraft_nbt_serde::from_tag_ref;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::PlayerDat;
@@ -28,13 +28,13 @@ pub enum CaptureCause {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PersistedSnapshot {
-    fields: BTreeMap<&'static str, NbtTag>,
+    fields: BTreeMap<&'static str, Tag>,
     unreadable: bool,
 }
 
 impl IntoIterator for PersistedSnapshot {
-    type Item = (&'static str, NbtTag);
-    type IntoIter = std::collections::btree_map::IntoIter<&'static str, NbtTag>;
+    type Item = (&'static str, Tag);
+    type IntoIter = std::collections::btree_map::IntoIter<&'static str, Tag>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.fields.into_iter()
@@ -66,8 +66,8 @@ impl PersistedSnapshot {
     }
 
     #[must_use]
-    pub fn into_compound(self) -> NbtCompound {
-        let mut root = NbtCompound::new();
+    pub fn into_compound(self) -> Compound {
+        let mut root = Compound::new();
         for (key, tag) in self {
             root.insert(key, tag);
         }
@@ -87,16 +87,16 @@ impl PersistedSnapshot {
         self.unreadable
     }
 
-    pub fn insert(&mut self, key: &'static str, tag: NbtTag) -> Option<NbtTag> {
+    pub fn insert(&mut self, key: &'static str, tag: Tag) -> Option<Tag> {
         self.fields.insert(key, tag)
     }
 
-    pub fn remove(&mut self, key: &str) -> Option<NbtTag> {
+    pub fn remove(&mut self, key: &str) -> Option<Tag> {
         self.fields.remove(key)
     }
 
     pub fn get(&self, key: &str) -> Option<TagRef<'_>> {
-        self.fields.get(key).map(NbtTag::view)
+        self.fields.get(key).map(Tag::view)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -127,12 +127,12 @@ impl PersistedSnapshot {
         self.put_tag(keys, tag)
     }
 
-    fn put_tag(&mut self, keys: &[&'static str], tag: NbtTag) -> Result<(), PersistedError> {
+    fn put_tag(&mut self, keys: &[&'static str], tag: Tag) -> Result<(), PersistedError> {
         match (keys, tag) {
             ([key], tag) => {
                 self.fields.insert(key, tag);
             }
-            (keys, NbtTag::Compound(compound)) => {
+            (keys, Tag::Compound(compound)) => {
                 for (name, tag) in compound {
                     let key = keys
                         .iter()
@@ -147,18 +147,18 @@ impl PersistedSnapshot {
         Ok(())
     }
 
-    fn joined(&self, keys: &[&'static str]) -> Option<NbtTag> {
+    fn joined(&self, keys: &[&'static str]) -> Option<Tag> {
         match keys {
             [] => None,
             [key] => self.fields.get(key).cloned(),
             keys => {
-                let mut compound = NbtCompound::new();
+                let mut compound = Compound::new();
                 for key in keys {
                     if let Some(tag) = self.fields.get(key) {
                         compound.insert(*key, tag.clone());
                     }
                 }
-                (!compound.is_empty()).then_some(NbtTag::Compound(compound))
+                (!compound.is_empty()).then_some(Tag::Compound(compound))
             }
         }
     }
@@ -171,10 +171,7 @@ pub fn decode_persisted<T: DeserializeOwned>(
     from_tag_ref(tag).map_err(|source| PersistedError::Decode { key, source })
 }
 
-pub fn encode_persisted<T: Serialize>(
-    key: &'static str,
-    value: &T,
-) -> Result<NbtTag, PersistedError> {
+pub fn encode_persisted<T: Serialize>(key: &'static str, value: &T) -> Result<Tag, PersistedError> {
     to_nbt_tag(value).map_err(|source| PersistedError::Encode { key, source })
 }
 
@@ -184,7 +181,7 @@ pub trait PersistedForm<T>: Serialize + DeserializeOwned {
     fn into_value(self) -> Result<T, String>;
 }
 
-type Capture = fn(&World, Entity, CaptureCause) -> Result<Option<NbtTag>, PersistedError>;
+type Capture = fn(&World, Entity, CaptureCause) -> Result<Option<Tag>, PersistedError>;
 type Apply = fn(&mut World, Entity, TagRef<'_>) -> Result<(), PersistedError>;
 
 #[derive(Clone, Copy)]
@@ -375,7 +372,7 @@ fn capture_component<T>(
     world: &World,
     entity: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError>
+) -> Result<Option<Tag>, PersistedError>
 where
     T: Component + Serialize,
 {
@@ -401,7 +398,7 @@ fn capture_form<T, F>(
     world: &World,
     entity: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError>
+) -> Result<Option<Tag>, PersistedError>
 where
     T: Component,
     F: PersistedForm<T>,
@@ -546,7 +543,7 @@ mod tests {
         let entity = world.spawn_empty().id();
         let registry = PersistedRegistry::default();
         let mut snapshot = PersistedSnapshot::new();
-        snapshot.insert("test:unknown", NbtTag::Int(1));
+        snapshot.insert("test:unknown", Tag::Int(1));
 
         let error = registry.apply(&mut world, entity, &snapshot).unwrap_err();
 

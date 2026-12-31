@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, write_player};
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, PlayerFlying};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_player_file_fixtures::load_player_file;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -34,7 +34,7 @@ fn vanilla_player() -> PlayerDat {
         ],
     );
     dat.root.insert("SelectedItemSlot", 8);
-    let mut equipment = NbtCompound::new();
+    let mut equipment = Compound::new();
     equipment.insert("offhand", stack("minecraft:shield", 1));
     equipment.insert("chest", stack("minecraft:iron_chestplate", 1));
     equipment.insert("saddle", stack("minecraft:saddle", 1));

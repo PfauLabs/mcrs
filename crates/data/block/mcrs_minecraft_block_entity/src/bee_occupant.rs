@@ -1,9 +1,9 @@
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BeeOccupant {
-    pub entity_data: NbtCompound,
+    pub entity_data: Compound,
     #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub ticks_in_hive: i32,
     #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -12,7 +12,7 @@ pub struct BeeOccupant {
 
 impl BeeOccupant {
     pub fn bee(ticks_in_hive: i32) -> Self {
-        let mut entity_data = NbtCompound::new();
+        let mut entity_data = Compound::new();
         entity_data.insert(
             "id",
             mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Bee

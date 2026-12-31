@@ -16,7 +16,7 @@ use mcrs_minecraft_item_shape::{
     EntryKey, EntrySet, Leaf, NameIds, ShapeError, Typed, ValueRef, ValueView,
 };
 use mcrs_minecraft_item_shape_codec::BlockPredicateFile;
-use mcrs_minecraft_nbt::{CompoundRef, NbtCompound};
+use mcrs_minecraft_nbt::{Compound, CompoundRef};
 use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Decode;
@@ -33,7 +33,7 @@ const RANGE_MAX: u8 = 1;
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedBlockPredicate {
     states: Option<StateMask>,
-    nbt: Option<NbtCompound>,
+    nbt: Option<Compound>,
     components: ComponentTest,
 }
 
@@ -128,7 +128,7 @@ impl BakedBlockPredicate {
         &self,
         world: &W,
         pos: BlockPos,
-        data: &mut NbtCompound,
+        data: &mut Compound,
     ) -> bool {
         if !world.is_loaded(pos) {
             return false;
@@ -210,7 +210,7 @@ pub fn bake_held_predicates<'a>(
 pub fn any_predicate_matches(
     predicates: impl IntoIterator<Item = impl Borrow<BakedBlockPredicate>>,
     state: BlockStateId,
-    block_entity: impl FnOnce() -> Option<NbtCompound>,
+    block_entity: impl FnOnce() -> Option<Compound>,
 ) -> bool {
     let mut read = Some(block_entity);
     let mut data = None;
@@ -221,7 +221,7 @@ pub fn any_predicate_matches(
         {
             data = read();
         }
-        predicate.matches_state(Some(state), data.as_ref().map(NbtCompound::view))
+        predicate.matches_state(Some(state), data.as_ref().map(Compound::view))
     })
 }
 
@@ -318,11 +318,11 @@ fn bound(value: ValueRef<'_>) -> Result<Option<String>, ShapeError> {
     }
 }
 
-fn compound(value: ValueRef<'_>) -> Result<NbtCompound, ShapeError> {
+fn compound(value: ValueRef<'_>) -> Result<Compound, ShapeError> {
     let ValueView::Nbt(mut bytes) = ValueView::of(value)? else {
         return Err(ShapeError::Malformed);
     };
-    NbtCompound::decode(&mut bytes).map_err(|_| ShapeError::Malformed)
+    Compound::decode(&mut bytes).map_err(|_| ShapeError::Malformed)
 }
 
 const DIRECTIONS: [&str; 6] = ["down", "up", "north", "south", "west", "east"];

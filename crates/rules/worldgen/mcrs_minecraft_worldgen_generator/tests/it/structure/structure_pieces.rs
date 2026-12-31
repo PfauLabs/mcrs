@@ -6,8 +6,8 @@ use crate::fault::{Checked, Fault};
 use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::{Budget, EncodedTag};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
@@ -37,20 +37,20 @@ pub(crate) struct DumpCase {
     pub dimension: String,
     pub structure: String,
     pub chunk: ColumnPos,
-    pub start: Option<(BoundingBox, Vec<NbtCompound>)>,
+    pub start: Option<(BoundingBox, Vec<Compound>)>,
 }
 
-pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> Checked<NbtCompound> {
+pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> Checked<Compound> {
     let len = r.get_u32_le() as usize;
     let bytes = r.copy_to_bytes(len);
     file_compound(&bytes).map_err(|e| Fault::new(format!("{label}: {e}")))
 }
 
-pub(crate) fn file_compound(mut bytes: &[u8]) -> Result<NbtCompound, String> {
+pub(crate) fn file_compound(mut bytes: &[u8]) -> Result<Compound, String> {
     let (_, root) = EncodedTag::read_file(&mut bytes, &mut Budget::unlimited())
         .map_err(|error| error.to_string())?;
     match root.to_tag().map_err(|error| error.to_string())? {
-        NbtTag::Compound(compound) => Ok(compound),
+        Tag::Compound(compound) => Ok(compound),
         other => Err(format!("not a compound: {other:?}")),
     }
 }
@@ -64,7 +64,7 @@ pub(crate) fn read_box(r: &mut impl Buf) -> BoundingBox {
     }
 }
 
-fn read_start(r: &mut bytes::Bytes, structure: &str) -> Checked<(BoundingBox, Vec<NbtCompound>)> {
+fn read_start(r: &mut bytes::Bytes, structure: &str) -> Checked<(BoundingBox, Vec<Compound>)> {
     let bounds = read_box(r);
     let count = r.get_u32_le();
     let mut pieces = Vec::new();
@@ -101,7 +101,7 @@ fn read_dump() -> Checked<Vec<DumpCase>> {
     Ok(cases)
 }
 
-pub(crate) fn comparable(piece: &NbtCompound) -> NbtCompound {
+pub(crate) fn comparable(piece: &Compound) -> Compound {
     let id = piece.get_str("id").unwrap_or_default();
     let dropped = PLACEMENT_FIXED_FIELDS
         .iter()

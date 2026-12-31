@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 
@@ -61,13 +61,13 @@ fn heightmaps(protocol: i32) -> Vec<u8> {
         let map = |kind, long: u64| [var(kind), var(1), words(&[long])].concat();
         return [var(3), map(1, 11), map(4, 44), map(5, 55)].concat();
     }
-    let mut maps = NbtCompound::new();
-    maps.insert("WORLD_SURFACE", NbtTag::from(vec![11_i64]));
-    maps.insert("MOTION_BLOCKING", NbtTag::from(vec![44_i64]));
-    encoded(NbtTag::Compound(maps))
+    let mut maps = Compound::new();
+    maps.insert("WORLD_SURFACE", Tag::from(vec![11_i64]));
+    maps.insert("MOTION_BLOCKING", Tag::from(vec![44_i64]));
+    encoded(Tag::Compound(maps))
 }
 
-fn block_entity(protocol: i32, kind: &str, nbt: NbtTag) -> Vec<u8> {
+fn block_entity(protocol: i32, kind: &str, nbt: Tag) -> Vec<u8> {
     [
         vec![0x12, 0, 5],
         var(id(protocol, "block_entity_type", kind)),
@@ -76,7 +76,7 @@ fn block_entity(protocol: i32, kind: &str, nbt: NbtTag) -> Vec<u8> {
     .concat()
 }
 
-fn sign(protocol: i32) -> NbtTag {
+fn sign(protocol: i32) -> Tag {
     tag(if protocol == NEWER {
         r#"{ "CustomName": "n", "front_text": { "messages": ["a", "b", "", ""] } }"#
     } else {
@@ -87,13 +87,13 @@ fn sign(protocol: i32) -> NbtTag {
     })
 }
 
-fn spawner(protocol: i32) -> NbtTag {
+fn spawner(protocol: i32) -> Tag {
     let data = |entity| {
-        let mut spawn = NbtCompound::new();
+        let mut spawn = Compound::new();
         spawn.insert("entity", entity);
-        let mut block = NbtCompound::new();
-        block.insert("SpawnData", NbtTag::Compound(spawn));
-        NbtTag::Compound(block)
+        let mut block = Compound::new();
+        block.insert("SpawnData", Tag::Compound(spawn));
+        Tag::Compound(block)
     };
     if protocol == NEWER {
         return data(tag(r#"{
@@ -105,15 +105,15 @@ fn spawner(protocol: i32) -> NbtTag {
             }
         }"#));
     }
-    let mut entity = NbtCompound::new();
+    let mut entity = Compound::new();
     entity.insert("CustomName", "\"p\"".to_string());
     entity.insert("id", "minecraft:pig".to_string());
     entity.insert(
         "HandItems",
         tag(r#"[{ "id": "minecraft:egg", "count": 1 }, {}]"#),
     );
-    entity.insert("Saddle", NbtTag::Byte(1));
-    data(NbtTag::Compound(entity))
+    entity.insert("Saddle", Tag::Byte(1));
+    data(Tag::Compound(entity))
 }
 
 fn level_chunk(protocol: i32, block: &str) -> Vec<u8> {
@@ -133,7 +133,7 @@ fn level_chunk(protocol: i32, block: &str) -> Vec<u8> {
 
 fn enter_level(run: &mut Run, height: i32) {
     let dimension = |height| {
-        let mut body = NbtCompound::new();
+        let mut body = Compound::new();
         body.insert("height", height);
         body
     };
@@ -177,7 +177,7 @@ fn a_saddle_in_a_spawner_is_lost_on_a_mob_with_no_saddle_form() {
 
 #[test]
 fn a_block_entity_update_gets_the_json_texts() {
-    let packet = |protocol, kind: &str, nbt: NbtTag| {
+    let packet = |protocol, kind: &str, nbt: Tag| {
         [
             vec![0; 8],
             var(id(protocol, "block_entity_type", kind)),
@@ -185,10 +185,7 @@ fn a_block_entity_update_gets_the_json_texts() {
         ]
         .concat()
     };
-    for (kind, body) in [
-        ("sign", sign as fn(i32) -> NbtTag),
-        ("mob_spawner", spawner),
-    ] {
+    for (kind, body) in [("sign", sign as fn(i32) -> Tag), ("mob_spawner", spawner)] {
         assert_eq!(
             Run::new().play(newer::BLOCK_ENTITY_DATA, &packet(NEWER, kind, body(NEWER))),
             [(older::BLOCK_ENTITY_DATA, packet(OLDER, kind, body(OLDER)))],

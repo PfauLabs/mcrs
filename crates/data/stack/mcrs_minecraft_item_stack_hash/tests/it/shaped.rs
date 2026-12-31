@@ -27,8 +27,8 @@ use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
@@ -76,8 +76,8 @@ pub(crate) fn component(name: &str) -> ComponentType {
     ComponentType(kind.id().number())
 }
 
-pub(crate) fn network_nbt(hex: &str) -> NbtTag {
-    NbtTag::decode(&mut &*unhex(hex)).expect("the sample holds network NBT")
+pub(crate) fn network_nbt(hex: &str) -> Tag {
+    Tag::decode(&mut &*unhex(hex)).expect("the sample holds network NBT")
 }
 
 pub(crate) fn stone() -> ItemTemplate {
@@ -96,7 +96,7 @@ pub(crate) fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemp
     stack
 }
 
-pub(crate) fn saved_value(stack: &ItemTemplate, name: &str) -> NbtTag {
+pub(crate) fn saved_value(stack: &ItemTemplate, name: &str) -> Tag {
     let saved = write_saved(stack, names()).expect("the stack has a saved form");
     let Some(TagRef::Compound(components)) = saved.get("components") else {
         panic!("{name} has a saved component");
@@ -144,8 +144,8 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
                 continue;
             };
             let json = serde_json::to_string(&saved).expect("the walk writes JSON");
-            let json: NbtTag = serde_json::from_str(&json).expect("the walk JSON parses");
-            let expected: NbtTag =
+            let json: Tag = serde_json::from_str(&json).expect("the walk JSON parses");
+            let expected: Tag =
                 serde_json::from_str(sample.json.as_deref().expect("a saved sample has JSON"))
                     .expect("the sample JSON parses");
             assert!(
@@ -181,12 +181,12 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
     assert!(shaped >= 74, "each of the 74 types has a sample: {shaped}");
 }
 
-fn saved_stack(name: &str, value: NbtTag) -> NbtCompound {
-    let mut components = NbtCompound::new();
+fn saved_stack(name: &str, value: Tag) -> Compound {
+    let mut components = Compound::new();
     components.insert(name, value);
-    let mut stack = NbtCompound::new();
-    stack.insert("id", NbtTag::String(STONE.into()));
-    stack.insert("components", NbtTag::Compound(components));
+    let mut stack = Compound::new();
+    stack.insert("id", Tag::String(STONE.into()));
+    stack.insert("components", Tag::Compound(components));
     stack
 }
 
@@ -205,7 +205,7 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                 continue;
             };
             let recorded = network_nbt(nbt);
-            let json: Option<NbtTag> = sample.saved_source.is_none().then(|| {
+            let json: Option<Tag> = sample.saved_source.is_none().then(|| {
                 free_nbt(&mut serde_json::Deserializer::from_str(json))
                     .expect("the sample JSON parses")
             });
@@ -236,14 +236,14 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
 #[test]
 fn a_saved_value_that_breaks_its_shape_is_an_error_of_its_type() {
     let name = "minecraft:damage_resistant";
-    let saved = saved_stack(name, NbtTag::Int(5));
+    let saved = saved_stack(name, Tag::Int(5));
     assert_eq!(
         read_saved(&saved, names()),
         Err(SavedError::BadShapedValue(component(name)))
     );
 }
 
-pub(crate) fn golden_sources() -> Vec<(String, String, NbtTag)> {
+pub(crate) fn golden_sources() -> Vec<(String, String, Tag)> {
     golden_cases(GoldenSet::All)
         .into_iter()
         .map(|golden| {
@@ -256,7 +256,7 @@ pub(crate) fn golden_sources() -> Vec<(String, String, NbtTag)> {
         .collect()
 }
 
-pub(crate) fn plain_sources() -> Vec<(String, String, NbtTag)> {
+pub(crate) fn plain_sources() -> Vec<(String, String, Tag)> {
     #[derive(Deserialize)]
     struct Plain {
         values: Vec<PlainValue>,

@@ -3,10 +3,10 @@ mod typed_block_entity;
 
 use mcrs_minecraft_block_entity::{JigsawFront, Loaded, SavedBlockEntity};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_voxel::ColumnPos;
 
-fn read_in_own_block(compound: NbtCompound) -> Loaded {
+fn read_in_own_block(compound: Compound) -> Loaded {
     let kind = compound
         .get_str("id")
         .and_then(|id| BlockEntityType::read(&id));

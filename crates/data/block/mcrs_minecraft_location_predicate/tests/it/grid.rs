@@ -4,7 +4,7 @@ use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_location_predicate::{LocationView, SmokeTable};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
@@ -29,7 +29,7 @@ pub struct Grid {
     pub biome: Option<Id<Biome>>,
     pub structures: Vec<Id<Structure>>,
     pub dimension: Option<Id<Dimension>>,
-    pub block_entity: Option<NbtCompound>,
+    pub block_entity: Option<Compound>,
 }
 
 impl LocationView for Grid {
@@ -79,7 +79,7 @@ impl LocationView for Grid {
         self.dimension
     }
 
-    fn block_entity_data(&self, pos: BlockPos, data: &mut NbtCompound) -> bool {
+    fn block_entity_data(&self, pos: BlockPos, data: &mut Compound) -> bool {
         match (&self.block_entity, self.is_loaded(pos)) {
             (Some(saved), true) => {
                 data.merge(saved);

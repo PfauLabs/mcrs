@@ -25,7 +25,7 @@ use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::*;
@@ -108,7 +108,7 @@ fn sword_stack(fixture: &Fixture, names: &RegistryNames<'_>) -> ItemTemplate {
     let mut name = Vec::new();
     read_saved_bytes(
         ComponentType(DataComponentType::CustomName.id().number()),
-        &NbtTag::String("named".into()),
+        &Tag::String("named".into()),
         names,
         &mut name,
     )
@@ -388,7 +388,7 @@ fn offers(f: &Fixture) -> Vec<MerchantOffer> {
     let mut x = Vec::new();
     read_saved_bytes(
         ComponentType(DataComponentType::CustomName.id().number()),
-        &NbtTag::String("x".into()),
+        &Tag::String("x".into()),
         &names,
         &mut x,
     )

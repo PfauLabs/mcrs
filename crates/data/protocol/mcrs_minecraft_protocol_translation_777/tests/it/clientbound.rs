@@ -2,7 +2,7 @@ use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::{WireItemCost, WireStack, WireTemplate};
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::advancement::{
@@ -876,35 +876,32 @@ fn award_stats_map_the_value_by_its_stat_type_and_drop_source_only_values() {
     assert_eq!(session.counters().degraded, 1);
 }
 
-fn nbt(tag: &NbtTag) -> Vec<u8> {
+fn nbt(tag: &Tag) -> Vec<u8> {
     let mut out = Vec::new();
     tag.encode(&mut out).unwrap();
     out
 }
 
-fn hovered(action: &str, fields: &[(&str, NbtTag)]) -> NbtTag {
-    let mut hover = NbtCompound::new();
+fn hovered(action: &str, fields: &[(&str, Tag)]) -> Tag {
+    let mut hover = Compound::new();
     hover.insert("action", action.to_string());
     for (name, field) in fields {
         hover.insert(*name, field.clone());
     }
-    let mut compound = NbtCompound::new();
+    let mut compound = Compound::new();
     compound.insert("text", "x".to_string());
-    compound.insert("hover_event", NbtTag::Compound(hover));
-    NbtTag::Compound(compound)
+    compound.insert("hover_event", Tag::Compound(hover));
+    Tag::Compound(compound)
 }
 
-fn entity(id: &str) -> NbtTag {
+fn entity(id: &str) -> Tag {
     hovered(
         "show_entity",
-        &[
-            ("id", NbtTag::from(id)),
-            ("uuid", NbtTag::from(vec![1, 2, 3, 4])),
-        ],
+        &[("id", Tag::from(id)), ("uuid", Tag::from(vec![1, 2, 3, 4]))],
     )
 }
 
-fn named(text: &NbtTag) -> Vec<u8> {
+fn named(text: &Tag) -> Vec<u8> {
     [
         var_int(7),
         vec![2],
@@ -916,19 +913,19 @@ fn named(text: &NbtTag) -> Vec<u8> {
     .concat()
 }
 
-fn screen(protocol: i32, text: &NbtTag) -> Vec<u8> {
+fn screen(protocol: i32, text: &Tag) -> Vec<u8> {
     let menu = id(protocol, "menu", "generic_9x1");
     [var_int(3), var_int(menu), nbt(text)].concat()
 }
 
-pub(crate) fn named_stack(protocol: i32, text: &NbtTag) -> Vec<u8> {
+pub(crate) fn named_stack(protocol: i32, text: &Tag) -> Vec<u8> {
     let item = id(protocol, "item", "stone");
     let name = id(protocol, "data_component_type", "custom_name");
     let head = [var_int(1), var_int(item), var_int(1), var_int(0)];
     [head.concat(), var_int(name), nbt(text)].concat()
 }
 
-fn book_stack(protocol: i32, page: &NbtTag) -> Vec<u8> {
+fn book_stack(protocol: i32, page: &Tag) -> Vec<u8> {
     let item = id(protocol, "item", "written_book");
     let book = id(protocol, "data_component_type", "written_book_content");
     let head = [var_int(1), var_int(item), var_int(1), var_int(0)];
@@ -943,8 +940,8 @@ fn book_stack(protocol: i32, page: &NbtTag) -> Vec<u8> {
     .concat()
 }
 
-fn team(suffix: &NbtTag) -> Vec<u8> {
-    let plain = nbt(&NbtTag::from("t"));
+fn team(suffix: &Tag) -> Vec<u8> {
+    let plain = nbt(&Tag::from("t"));
     let rules = [var_int(0), var_int(0), vec![0], vec![0], var_int(0)];
     [
         string("t"),
@@ -957,27 +954,27 @@ fn team(suffix: &NbtTag) -> Vec<u8> {
     .concat()
 }
 
-fn dialog(entity_id: &str, item_id: &str) -> NbtTag {
-    let mut stack = NbtCompound::new();
+fn dialog(entity_id: &str, item_id: &str) -> Tag {
+    let mut stack = Compound::new();
     stack.insert("id", item_id.to_string());
-    let mut element = NbtCompound::new();
+    let mut element = Compound::new();
     element.insert("type", "minecraft:item".to_string());
-    element.insert("item", NbtTag::Compound(stack));
-    let mut dialog = NbtCompound::new();
+    element.insert("item", Tag::Compound(stack));
+    let mut dialog = Compound::new();
     dialog.insert("type", "minecraft:notice".to_string());
     dialog.insert("title", entity(entity_id));
-    dialog.insert("body", NbtTag::from(vec![NbtTag::Compound(element)]));
-    NbtTag::Compound(dialog)
+    dialog.insert("body", Tag::from(vec![Tag::Compound(element)]));
+    Tag::Compound(dialog)
 }
 
-fn clicked(entity_id: &str, item_id: &str) -> NbtTag {
-    let mut click = NbtCompound::new();
+fn clicked(entity_id: &str, item_id: &str) -> Tag {
+    let mut click = Compound::new();
     click.insert("action", "show_dialog".to_string());
     click.insert("dialog", dialog(entity_id, item_id));
-    let mut text = NbtCompound::new();
+    let mut text = Compound::new();
     text.insert("text", "x".to_string());
-    text.insert("click_event", NbtTag::Compound(click));
-    NbtTag::Compound(text)
+    text.insert("click_event", Tag::Compound(click));
+    Tag::Compound(text)
 }
 
 fn player_entry() -> Vec<u8> {
@@ -1003,30 +1000,30 @@ fn player_entry() -> Vec<u8> {
     .concat()
 }
 
-pub(crate) fn show_item(id: &str, components: &[&str]) -> NbtTag {
-    let mut compound = NbtCompound::new();
+pub(crate) fn show_item(id: &str, components: &[&str]) -> Tag {
+    let mut compound = Compound::new();
     for key in components {
         let value = if *key == "minecraft:rarity" {
-            NbtTag::from("rare")
+            Tag::from("rare")
         } else {
-            NbtTag::Compound(NbtCompound::new())
+            Tag::Compound(Compound::new())
         };
         compound.insert(*key, value);
     }
     shown_item(id, compound)
 }
 
-fn shown_item(id: &str, components: NbtCompound) -> NbtTag {
+fn shown_item(id: &str, components: Compound) -> Tag {
     hovered(
         "show_item",
         &[
-            ("id", NbtTag::from(id)),
-            ("components", NbtTag::Compound(components)),
+            ("id", Tag::from(id)),
+            ("components", Tag::Compound(components)),
         ],
     )
 }
 
-fn chat(text: &NbtTag) -> Vec<u8> {
+fn chat(text: &Tag) -> Vec<u8> {
     [nbt(text), vec![0]].concat()
 }
 
@@ -1064,7 +1061,7 @@ fn layout_rows() -> [LayoutRow; 7] {
         var_int(2),
         var_int(0),
         var_int(1),
-        nbt(&NbtTag::from("t")),
+        nbt(&Tag::from("t")),
         string("chat.type.text.narrate"),
         var_int(0),
     ]
@@ -1123,8 +1120,8 @@ fn layout_rows() -> [LayoutRow; 7] {
             source::DISGUISED_CHAT,
             target::DISGUISED_CHAT,
             both(
-                &[nbt(&NbtTag::from("t")), inline_chat],
-                &[nbt(&NbtTag::from("t")), vec![0]],
+                &[nbt(&Tag::from("t")), inline_chat],
+                &[nbt(&Tag::from("t")), vec![0]],
             ),
         ),
         (
@@ -1156,7 +1153,7 @@ fn status_rows() -> [LayoutRow; 8] {
     ]
     .concat();
     let score = [string("b"), string("o"), var_int(300)].concat();
-    let plain = nbt(&NbtTag::from("t"));
+    let plain = nbt(&Tag::from("t"));
     [
         (
             configured,
@@ -1287,8 +1284,8 @@ fn hover_rows() -> [HoverRow; 10] {
     let rarity = ["minecraft:rarity"];
     let dispense = ["minecraft:dispense_behavior", "minecraft:rarity"];
     let kept = chat(&show_item("minecraft:stone", &rarity));
-    let mut invalid = NbtCompound::new();
-    invalid.insert("minecraft:rarity", NbtTag::Compound(NbtCompound::new()));
+    let mut invalid = Compound::new();
+    invalid.insert("minecraft:rarity", Tag::Compound(Compound::new()));
     [
         (
             game,

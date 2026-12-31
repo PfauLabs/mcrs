@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -27,7 +27,7 @@ pub struct RegistryEntry<'a> {
     pub registry: &'a str,
     pub index: usize,
     pub id: &'a ResourceLocation<'a>,
-    pub tag: &'a mut NbtTag,
+    pub tag: &'a mut Tag,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

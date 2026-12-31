@@ -11,9 +11,9 @@ use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::CompoundRef;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -52,7 +52,6 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Single;
-use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::shapes::ENTITY_COMPONENTS_ROOT;
@@ -225,20 +224,24 @@ enum Key {
 
 #[derive(Clone, Copy)]
 struct Choosing {
-    tag: Option<Tag>,
+    tag: Option<mcrs_minecraft_item_shape::Tag>,
     chosen: Option<usize>,
 }
 
 impl Choosing {
     fn key(self) -> Option<&'static str> {
         match self.tag {
-            Some(Tag::Word { key, .. } | Tag::Entry { key, .. }) => Some(key),
-            Some(Tag::Bool) | None => None,
+            Some(
+                mcrs_minecraft_item_shape::Tag::Word { key, .. }
+                | mcrs_minecraft_item_shape::Tag::Entry { key, .. },
+            ) => Some(key),
+            Some(mcrs_minecraft_item_shape::Tag::Bool) | None => None,
         }
     }
 
     fn buffers(self) -> bool {
-        matches!(self.tag, Some(Tag::Entry { .. })) && self.chosen.is_none()
+        matches!(self.tag, Some(mcrs_minecraft_item_shape::Tag::Entry { .. }))
+            && self.chosen.is_none()
     }
 }
 
@@ -584,7 +587,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                 self.finish_record(fields, scratch, out)
             }
             Shape::Choice {
-                tag: Tag::Bool,
+                tag: mcrs_minecraft_item_shape::Tag::Bool,
                 order,
                 cases,
             } => self.scalar_choice(*order, cases, scalar, out),
@@ -792,7 +795,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                 self.finish_record(fields, scratch, out).map_err(fail)
             }
             Shape::Choice {
-                tag: Tag::Bool,
+                tag: mcrs_minecraft_item_shape::Tag::Bool,
                 order,
                 cases,
             } => {
@@ -1001,9 +1004,9 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         while let Some(name) = map.next_key::<String>()? {
             keys = keys.saturating_add(1);
             for value in map.next_value::<Vec<String>>()? {
-                let mut element = NbtCompound::new();
-                element.insert(key_name, NbtTag::from(name.clone()));
-                element.insert(value_name, NbtTag::from(value));
+                let mut element = Compound::new();
+                element.insert(key_name, Tag::from(name.clone()));
+                element.insert(value_name, Tag::from(value));
                 self.seed(item, out)
                     .deserialize(TagDeserializer(element.view()))
                     .map_err(de::Error::custom)?;
@@ -1091,23 +1094,27 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         }
     }
 
-    fn tag_index(self, tag: Option<Tag>, name: &str) -> Result<usize, ShapeError> {
+    fn tag_index(
+        self,
+        tag: Option<mcrs_minecraft_item_shape::Tag>,
+        name: &str,
+    ) -> Result<usize, ShapeError> {
         match tag {
-            Some(Tag::Word { words, .. }) => words
+            Some(mcrs_minecraft_item_shape::Tag::Word { words, .. }) => words
                 .iter()
                 .position(|word| *word == name)
                 .ok_or(self.bad()),
-            Some(Tag::Entry { registry, .. }) => {
+            Some(mcrs_minecraft_item_shape::Tag::Entry { registry, .. }) => {
                 usize::try_from(self.entry_id(registry, name)?).map_err(|_| self.bad())
             }
-            Some(Tag::Bool) | None => Err(self.bad()),
+            Some(mcrs_minecraft_item_shape::Tag::Bool) | None => Err(self.bad()),
         }
     }
 
     fn fields<'de, A: MapAccess<'de>>(
         self,
         cases: Cases<'t>,
-        tag: Option<Tag>,
+        tag: Option<mcrs_minecraft_item_shape::Tag>,
         map: &mut A,
         out: &mut Vec<u8>,
     ) -> Result<Fields, A::Error> {
@@ -1187,7 +1194,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     fn buffered<E: de::Error>(
         self,
         cases: Cases<'t>,
-        tag: Option<Tag>,
+        tag: Option<mcrs_minecraft_item_shape::Tag>,
         rest: Vec<(String, DataValue)>,
         read: &mut Fields,
         out: &mut Vec<u8>,
@@ -1361,7 +1368,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
 
     fn choice<'de, A: MapAccess<'de>>(
         self,
-        tag: Tag,
+        tag: mcrs_minecraft_item_shape::Tag,
         order: Option<&'t [u8]>,
         nodes: &'t [NodeId],
         mut map: A,
@@ -1370,15 +1377,17 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let cases = Cases::Choice {
             cases: nodes,
             order: match tag {
-                Tag::Bool => order,
-                Tag::Word { .. } | Tag::Entry { .. } => None,
+                mcrs_minecraft_item_shape::Tag::Bool => order,
+                mcrs_minecraft_item_shape::Tag::Word { .. }
+                | mcrs_minecraft_item_shape::Tag::Entry { .. } => None,
             },
         };
         let read = self.fields(cases, Some(tag), &mut map, out)?;
         let scratch = read.scratch..out.len();
         let chosen = match tag {
-            Tag::Bool => self.bool_case(cases, scratch.clone(), out),
-            Tag::Word { .. } | Tag::Entry { .. } => {
+            mcrs_minecraft_item_shape::Tag::Bool => self.bool_case(cases, scratch.clone(), out),
+            mcrs_minecraft_item_shape::Tag::Word { .. }
+            | mcrs_minecraft_item_shape::Tag::Entry { .. } => {
                 self.tagged_case(cases, read.tag, scratch.clone(), out)
             }
         };
@@ -1500,46 +1509,42 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         self.prefix(start, count, out).map_err(fail)
     }
 
-    fn encode(self, tag: &NbtTag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
+    fn encode(self, tag: &Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         tag.encode(&mut *out).map_err(|_| self.bad())
     }
 
-    fn nbt(self, form: NbtForm, tag: NbtTag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
+    fn nbt(self, form: NbtForm, tag: Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         match (form, tag) {
             (NbtForm::Network, tag) => self.encode(&tag, out),
-            (NbtForm::Snbt, NbtTag::String(text)) => {
+            (NbtForm::Snbt, Tag::String(text)) => {
                 let tag = mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?;
                 self.encode(&tag, out)
             }
-            (NbtForm::Snbt, tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
+            (NbtForm::Snbt, tag @ Tag::Compound(_)) => self.encode(&tag, out),
             (NbtForm::Snbt, _) => Err(self.bad()),
-            (NbtForm::Compound, tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
-            (NbtForm::Compound, NbtTag::String(text)) => {
-                match mcrs_minecraft_snbt::parse_tag(&text) {
-                    Ok(tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
-                    _ => Err(self.bad()),
-                }
-            }
+            (NbtForm::Compound, tag @ Tag::Compound(_)) => self.encode(&tag, out),
+            (NbtForm::Compound, Tag::String(text)) => match mcrs_minecraft_snbt::parse_tag(&text) {
+                Ok(tag @ Tag::Compound(_)) => self.encode(&tag, out),
+                _ => Err(self.bad()),
+            },
             (NbtForm::Compound, _) => Err(self.bad()),
         }
     }
 
-    fn typed_nbt(self, table: NameTable, tag: NbtTag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
+    fn typed_nbt(self, table: NameTable, tag: Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         let tag = match tag {
-            NbtTag::String(text) => {
-                mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?
-            }
+            Tag::String(text) => mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?,
             tag => tag,
         };
-        let NbtTag::Compound(mut compound) = tag else {
+        let Tag::Compound(mut compound) = tag else {
             return Err(self.bad());
         };
         let id = compound.remove(ID).ok_or(self.bad())?;
-        let NbtTag::String(id) = id else {
+        let Tag::String(id) = id else {
             return Err(self.bad());
         };
         self.var_int(self.entry_id(table, &id)?, out)?;
-        self.encode(&NbtTag::Compound(compound), out)
+        self.encode(&Tag::Compound(compound), out)
     }
 
     fn item(self, text: &str) -> Result<i32, ShapeError> {
@@ -1733,7 +1738,7 @@ fn channel(value: f32) -> u32 {
 
 #[derive(Deserialize)]
 #[serde(transparent)]
-struct FreeTag(#[serde(deserialize_with = "free_nbt")] NbtTag);
+struct FreeTag(#[serde(deserialize_with = "free_nbt")] Tag);
 
 struct NodeSeed<'t, 'o, L> {
     reader: SavedReader<'t, L>,

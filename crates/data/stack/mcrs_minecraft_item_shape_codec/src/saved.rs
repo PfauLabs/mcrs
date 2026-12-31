@@ -3,7 +3,7 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
@@ -30,7 +30,6 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Single;
-use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Write;
@@ -582,7 +581,7 @@ impl<'a, L: NameIds + IdNames> Value<'a, L> {
             Shape::TypedNbt(table) => {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;
                 let name = walk.name(*table, id).map_err(S::Error::custom)?;
-                let Ok(NbtTag::Compound(compound)) = nbt(input) else {
+                let Ok(Tag::Compound(compound)) = nbt(input) else {
                     return Err(S::Error::custom(walk.bad()));
                 };
                 let mut map = serializer.serialize_map(None)?;
@@ -770,28 +769,35 @@ impl<'a, L: NameIds + IdNames> Value<'a, L> {
 
     fn choice<S: Serializer>(
         &self,
-        tag: Tag,
+        tag: mcrs_minecraft_item_shape::Tag,
         cases: &[NodeId],
         input: &mut &'a [u8],
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         let walk = self.walk;
         let index = match tag {
-            Tag::Bool => usize::from(walk.boolean(input).map_err(S::Error::custom)?),
-            Tag::Entry { .. } | Tag::Word { .. } => walk.count(input).map_err(S::Error::custom)?,
+            mcrs_minecraft_item_shape::Tag::Bool => {
+                usize::from(walk.boolean(input).map_err(S::Error::custom)?)
+            }
+            mcrs_minecraft_item_shape::Tag::Entry { .. }
+            | mcrs_minecraft_item_shape::Tag::Word { .. } => {
+                walk.count(input).map_err(S::Error::custom)?
+            }
         };
         let case = *cases
             .get(index)
             .ok_or_else(|| S::Error::custom(walk.bad()))?;
         let (key, name) = match tag {
-            Tag::Bool => return self.rest(case, input).serialize(serializer),
-            Tag::Word { key, words } => {
+            mcrs_minecraft_item_shape::Tag::Bool => {
+                return self.rest(case, input).serialize(serializer);
+            }
+            mcrs_minecraft_item_shape::Tag::Word { key, words } => {
                 let word = words
                     .get(index)
                     .ok_or_else(|| S::Error::custom(walk.bad()))?;
                 (key, CaseName::Word(word))
             }
-            Tag::Entry { key, registry } => {
+            mcrs_minecraft_item_shape::Tag::Entry { key, registry } => {
                 let id = i32::try_from(index).map_err(|_| S::Error::custom(walk.bad()))?;
                 (
                     key,
@@ -917,6 +923,6 @@ impl Serialize for EmptyMap {
     }
 }
 
-fn nbt(mut bytes: &[u8]) -> Result<NbtTag, &'static str> {
-    NbtTag::decode(&mut bytes).map_err(|_| NO_SAVED_FORM)
+fn nbt(mut bytes: &[u8]) -> Result<Tag, &'static str> {
+    Tag::decode(&mut bytes).map_err(|_| NO_SAVED_FORM)
 }

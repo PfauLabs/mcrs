@@ -1,7 +1,7 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
@@ -221,8 +221,8 @@ pub(crate) fn transfer(
     Ok(Handled::Done)
 }
 
-fn fill_sounds(tag: &mut NbtTag, form: &SoundForm) {
-    let NbtTag::Compound(root) = tag else {
+fn fill_sounds(tag: &mut Tag, form: &SoundForm) {
+    let Tag::Compound(root) = tag else {
         return;
     };
     if form.groups.is_empty() {
@@ -231,15 +231,15 @@ fn fill_sounds(tag: &mut NbtTag, form: &SoundForm) {
     }
     for group in form.groups {
         if !root.contains_key(group) {
-            root.insert(*group, NbtCompound::new());
+            root.insert(*group, Compound::new());
         }
-        if let Some(NbtTag::Compound(compound)) = root.get_mut(group) {
+        if let Some(Tag::Compound(compound)) = root.get_mut(group) {
             fill_fields(compound, form.fields);
         }
     }
 }
 
-fn fill_fields(compound: &mut NbtCompound, fields: &[&str]) {
+fn fill_fields(compound: &mut Compound, fields: &[&str]) {
     for field in fields {
         if !compound.contains_key(field) {
             compound.insert(*field, EMPTY_SOUND.to_string());

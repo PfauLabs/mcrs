@@ -15,8 +15,8 @@ use mcrs_minecraft_item_stack_fixtures::GoldenCase;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::Names;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
@@ -56,13 +56,13 @@ pub(crate) fn component(component: DataComponentType) -> ComponentType {
     ComponentType(component.id().number())
 }
 
-pub(crate) fn saved_value(component: DataComponentType, saved: &NbtTag) -> Vec<u8> {
+pub(crate) fn saved_value(component: DataComponentType, saved: &Tag) -> Vec<u8> {
     saved_value_named(component, saved, &Names)
 }
 
 pub(crate) fn saved_value_named(
     component: DataComponentType,
-    saved: &NbtTag,
+    saved: &Tag,
     names: &impl NameIds,
 ) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -72,7 +72,7 @@ pub(crate) fn saved_value_named(
     bytes
 }
 
-pub(crate) fn opaque(component: DataComponentType, saved: &NbtTag) -> OpaqueComponent {
+pub(crate) fn opaque(component: DataComponentType, saved: &Tag) -> OpaqueComponent {
     OpaqueComponent {
         type_id: component.id().number(),
         value: saved_value(component, saved),
@@ -82,7 +82,7 @@ pub(crate) fn opaque(component: DataComponentType, saved: &NbtTag) -> OpaqueComp
 pub(crate) fn with_saved(
     template: ItemTemplate,
     component: DataComponentType,
-    saved: &NbtTag,
+    saved: &Tag,
 ) -> ItemTemplate {
     with_saved_named(template, component, saved, &Names)
 }
@@ -90,7 +90,7 @@ pub(crate) fn with_saved(
 pub(crate) fn with_saved_named(
     mut template: ItemTemplate,
     component: DataComponentType,
-    saved: &NbtTag,
+    saved: &Tag,
     names: &impl NameIds,
 ) -> ItemTemplate {
     template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
@@ -106,14 +106,14 @@ pub(crate) fn without(mut template: ItemTemplate, component: DataComponentType) 
 }
 
 pub(crate) fn with_damage(template: ItemTemplate, damage: i32) -> ItemTemplate {
-    with_saved(template, DataComponentType::Damage, &NbtTag::Int(damage))
+    with_saved(template, DataComponentType::Damage, &Tag::Int(damage))
 }
 
 pub(crate) fn with_unbreakable(template: ItemTemplate) -> ItemTemplate {
     with_saved(
         template,
         DataComponentType::Unbreakable,
-        &NbtTag::Compound(NbtCompound::default()),
+        &Tag::Compound(Compound::default()),
     )
 }
 

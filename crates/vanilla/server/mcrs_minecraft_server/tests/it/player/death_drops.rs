@@ -23,8 +23,8 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -81,8 +81,8 @@ struct Case {
     dropped_at_removal: &'static [StackValue],
 }
 
-fn stack(item: Item, count: u8) -> NbtCompound {
-    let mut stack = NbtCompound::new();
+fn stack(item: Item, count: u8) -> Compound {
+    let mut stack = Compound::new();
     stack.insert("id", item.as_static_str().to_owned());
     stack.insert("count", i32::from(count));
     stack
@@ -93,17 +93,17 @@ fn file(case: &Case) -> PlayerDat {
     main.insert("Slot", 3_i8);
     let mut helmet = stack(HELMET.item, HELMET.count);
     if let Some(enchantment) = case.helmet_enchantment {
-        let mut levels = NbtCompound::new();
+        let mut levels = Compound::new();
         levels.insert(enchantment, 1);
-        let mut components = NbtCompound::new();
+        let mut components = Compound::new();
         components.insert("minecraft:enchantments", levels);
         helmet.insert("components", components);
     }
-    let mut equipment = NbtCompound::new();
+    let mut equipment = Compound::new();
     equipment.insert("head", helmet);
     equipment.insert("offhand", stack(TORCH.item, TORCH.count));
     let mut dat = PlayerDat::default();
-    dat.root.insert("Inventory", vec![NbtTag::Compound(main)]);
+    dat.root.insert("Inventory", vec![Tag::Compound(main)]);
     dat.root.insert("equipment", equipment);
     dat.root.insert("playerGameType", case.game_type);
     dat

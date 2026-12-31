@@ -4,7 +4,7 @@ use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_dimension::{Effects773, Skybox, natural_773, vanilla_flags_773};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_modifier::cloud_height_773;
-use mcrs_minecraft_protocol::nbt::{NbtTag, TagRef};
+use mcrs_minecraft_protocol::nbt::{Tag, TagRef};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 use crate::climate::{ATTRIBUTES, Layers, SKYBOX};
@@ -29,8 +29,8 @@ pub(crate) const READ: [EnvironmentAttribute; 6] = [
     EnvironmentAttribute::VisualCloudHeight,
 ];
 
-pub(crate) fn down(key: &str, body: &mut NbtTag) -> Result<u64, TranslateError> {
-    let NbtTag::Compound(root) = body else {
+pub(crate) fn down(key: &str, body: &mut Tag) -> Result<u64, TranslateError> {
+    let Tag::Compound(root) = body else {
         return Ok(0);
     };
     let attributes = root.remove(ATTRIBUTES);

@@ -1,14 +1,14 @@
 use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TrialSpawnerPhase};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_test_alloc::allocations;
 use mcrs_voxel::BlockPos;
 
 use crate::read_in_own_block;
 
-fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
-    let mut compound = NbtCompound::new();
+fn saved(tags: &[(&str, Tag)]) -> Compound {
+    let mut compound = Compound::new();
     compound.insert("id", "minecraft:test".to_owned());
     for name in ["x", "y", "z"] {
         compound.insert(name, 1);
@@ -19,39 +19,39 @@ fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
     compound
 }
 
-fn expected(tags: &[(&str, NbtTag)]) -> NbtCompound {
-    let mut compound = NbtCompound::new();
+fn expected(tags: &[(&str, Tag)]) -> Compound {
+    let mut compound = Compound::new();
     for (name, tag) in tags {
         compound.insert(*name, tag.clone());
     }
     compound
 }
 
-fn text(value: &str) -> NbtTag {
-    NbtTag::String(value.into())
+fn text(value: &str) -> Tag {
+    Tag::String(value.into())
 }
 
-fn byte(value: i8) -> NbtTag {
-    NbtTag::Byte(value)
+fn byte(value: i8) -> Tag {
+    Tag::Byte(value)
 }
 
-fn blank_sign_text() -> NbtTag {
-    let mut side = NbtCompound::new();
+fn blank_sign_text() -> Tag {
+    let mut side = Compound::new();
     side.insert("has_glowing_text", 0_i8);
     side.insert("color", "black".to_owned());
     side.insert("messages", vec![text(""); 4]);
-    NbtTag::Compound(side)
+    Tag::Compound(side)
 }
 
-fn jigsaw(name: &str, joint: &str) -> NbtCompound {
+fn jigsaw(name: &str, joint: &str) -> Compound {
     expected(&[
         ("name", text(name)),
         ("target", text("minecraft:empty")),
         ("pool", text("minecraft:empty")),
         ("final_state", text("minecraft:air")),
         ("joint", text(joint)),
-        ("placement_priority", NbtTag::Int(0)),
-        ("selection_priority", NbtTag::Int(0)),
+        ("placement_priority", Tag::Int(0)),
+        ("selection_priority", Tag::Int(0)),
     ])
 }
 
@@ -60,11 +60,11 @@ struct Case {
     kind: BlockEntityType,
     front: JigsawFront,
     phase: TrialSpawnerPhase,
-    input: NbtCompound,
-    want: NbtCompound,
+    input: Compound,
+    want: Compound,
 }
 
-fn case(name: &'static str, kind: BlockEntityType, input: NbtCompound, want: NbtCompound) -> Case {
+fn case(name: &'static str, kind: BlockEntityType, input: Compound, want: Compound) -> Case {
     Case {
         name,
         kind,
@@ -92,7 +92,7 @@ fn check(cases: Vec<Case>) {
     }
 }
 
-fn loaded(input: NbtCompound, case: &str) -> SavedBlockEntity {
+fn loaded(input: Compound, case: &str) -> SavedBlockEntity {
     let read = read_in_own_block(input);
     assert!(read.fault.is_none(), "{case}: {:?}", read.fault);
     read.entity
@@ -108,13 +108,13 @@ fn a_spawner_sends_its_timers_and_the_trial_spawner_its_next_spawn_time() {
         saved(&[
             ("normal_config", text("minecraft:trial_chamber/basic")),
             ("ominous_config", text("minecraft:trial_chamber/ominous")),
-            ("target_cooldown_length", NbtTag::Int(36000)),
-            ("cooldown_ends_at", NbtTag::Long(9)),
+            ("target_cooldown_length", Tag::Int(36000)),
+            ("cooldown_ends_at", Tag::Long(9)),
             ("spawn_data", spawn_data.clone()),
         ]),
         expected(&[
             ("spawn_data", spawn_data),
-            ("next_mob_spawns_at", NbtTag::Long(0)),
+            ("next_mob_spawns_at", Tag::Long(0)),
         ]),
     );
     active.phase = TrialSpawnerPhase::Active;
@@ -123,24 +123,24 @@ fn a_spawner_sends_its_timers_and_the_trial_spawner_its_next_spawn_time() {
         case(
             "trial spawner in another state sends no next spawn time",
             TrialSpawner,
-            saved(&[("next_mob_spawns_at", NbtTag::Long(77))]),
+            saved(&[("next_mob_spawns_at", Tag::Long(77))]),
             expected(&[]),
         ),
         case(
             "a spawner keeps its timers and not its potentials",
             MobSpawner,
             saved(&[
-                ("Delay", NbtTag::Short(20)),
-                ("SpawnPotentials", NbtTag::List(Vec::new().into())),
+                ("Delay", Tag::Short(20)),
+                ("SpawnPotentials", Tag::List(Vec::new().into())),
             ]),
             expected(&[
-                ("Delay", NbtTag::Short(20)),
-                ("MinSpawnDelay", NbtTag::Short(200)),
-                ("MaxSpawnDelay", NbtTag::Short(800)),
-                ("SpawnCount", NbtTag::Short(4)),
-                ("MaxNearbyEntities", NbtTag::Short(6)),
-                ("RequiredPlayerRange", NbtTag::Short(16)),
-                ("SpawnRange", NbtTag::Short(4)),
+                ("Delay", Tag::Short(20)),
+                ("MinSpawnDelay", Tag::Short(200)),
+                ("MaxSpawnDelay", Tag::Short(800)),
+                ("SpawnCount", Tag::Short(4)),
+                ("MaxNearbyEntities", Tag::Short(6)),
+                ("RequiredPlayerRange", Tag::Short(16)),
+                ("SpawnRange", Tag::Short(4)),
             ]),
         ),
         case(
@@ -149,38 +149,38 @@ fn a_spawner_sends_its_timers_and_the_trial_spawner_its_next_spawn_time() {
             saved(&[
                 ("Delay", text("x")),
                 ("SpawnCount", byte(7)),
-                ("MinSpawnDelay", NbtTag::Int(300)),
-                ("MaxSpawnDelay", NbtTag::Short(900)),
-                ("MaxNearbyEntities", NbtTag::Short(6)),
-                ("RequiredPlayerRange", NbtTag::Short(16)),
-                ("SpawnRange", NbtTag::Short(4)),
+                ("MinSpawnDelay", Tag::Int(300)),
+                ("MaxSpawnDelay", Tag::Short(900)),
+                ("MaxNearbyEntities", Tag::Short(6)),
+                ("RequiredPlayerRange", Tag::Short(16)),
+                ("SpawnRange", Tag::Short(4)),
             ]),
             expected(&[
-                ("Delay", NbtTag::Short(20)),
-                ("MinSpawnDelay", NbtTag::Short(300)),
-                ("MaxSpawnDelay", NbtTag::Short(900)),
-                ("SpawnCount", NbtTag::Short(7)),
-                ("MaxNearbyEntities", NbtTag::Short(6)),
-                ("RequiredPlayerRange", NbtTag::Short(16)),
-                ("SpawnRange", NbtTag::Short(4)),
+                ("Delay", Tag::Short(20)),
+                ("MinSpawnDelay", Tag::Short(300)),
+                ("MaxSpawnDelay", Tag::Short(900)),
+                ("SpawnCount", Tag::Short(7)),
+                ("MaxNearbyEntities", Tag::Short(6)),
+                ("RequiredPlayerRange", Tag::Short(16)),
+                ("SpawnRange", Tag::Short(4)),
             ]),
         ),
         case(
             "a spawner rounds a fraction down and limits it to the load width of the key",
             MobSpawner,
             saved(&[
-                ("Delay", NbtTag::Double(40000.7)),
-                ("MinSpawnDelay", NbtTag::Float(40000.7)),
-                ("SpawnRange", NbtTag::Float(-2.5)),
+                ("Delay", Tag::Double(40000.7)),
+                ("MinSpawnDelay", Tag::Float(40000.7)),
+                ("SpawnRange", Tag::Float(-2.5)),
             ]),
             expected(&[
-                ("Delay", NbtTag::Short(32767)),
-                ("MinSpawnDelay", NbtTag::Short(-25536)),
-                ("MaxSpawnDelay", NbtTag::Short(800)),
-                ("SpawnCount", NbtTag::Short(4)),
-                ("MaxNearbyEntities", NbtTag::Short(6)),
-                ("RequiredPlayerRange", NbtTag::Short(16)),
-                ("SpawnRange", NbtTag::Short(-3)),
+                ("Delay", Tag::Short(32767)),
+                ("MinSpawnDelay", Tag::Short(-25536)),
+                ("MaxSpawnDelay", Tag::Short(800)),
+                ("SpawnCount", Tag::Short(4)),
+                ("MaxNearbyEntities", Tag::Short(6)),
+                ("RequiredPlayerRange", Tag::Short(16)),
+                ("SpawnRange", Tag::Short(-3)),
             ]),
         ),
     ]);
@@ -203,9 +203,9 @@ fn a_sign_sends_its_texts_and_the_op_flag_only_when_true() {
             "a sign replaces a text of the wrong type and a side without messages",
             BlockEntityType::Sign,
             saved(&[
-                ("front_text", NbtTag::Compound(saved(&[]))),
+                ("front_text", Tag::Compound(saved(&[]))),
                 ("back_text", text("oops")),
-                ("is_waxed", NbtTag::Int(1)),
+                ("is_waxed", Tag::Int(1)),
             ]),
             expected(&[
                 ("front_text", blank_sign_text()),
@@ -231,7 +231,7 @@ fn a_jigsaw_repairs_what_it_loads() {
         case(
             "a jigsaw with a horizontal front keeps a saved joint",
             Jigsaw,
-            saved(&[("joint", text("rollable")), ("pool", NbtTag::Int(1))]),
+            saved(&[("joint", text("rollable")), ("pool", Tag::Int(1))]),
             jigsaw("minecraft:empty", "rollable"),
         ),
     ]);
@@ -412,7 +412,7 @@ const OTHER_TYPES: &[(&str, BlockEntityType, &str, &str)] = &[
 fn the_other_types_send_their_own_keys_and_no_others() {
     let cases = OTHER_TYPES.iter().map(|&(name, kind, input, want)| {
         let compound = |text: &str| match parse(&filled(text)) {
-            Some(NbtTag::Compound(compound)) => compound,
+            Some(Tag::Compound(compound)) => compound,
             _ => panic!("{name}"),
         };
         let mut input = compound(input);
@@ -426,9 +426,9 @@ fn the_other_types_send_their_own_keys_and_no_others() {
 
 #[test]
 fn a_full_chest_costs_the_chunk_packet_no_allocation() {
-    let mut item = NbtCompound::new();
+    let mut item = Compound::new();
     item.insert("id", "minecraft:bread".to_owned());
-    let mut chest = saved(&[("Items", NbtTag::from(vec![NbtTag::Compound(item); 27]))]);
+    let mut chest = saved(&[("Items", Tag::from(vec![Tag::Compound(item); 27]))]);
     chest.insert("id", "minecraft:chest".to_owned());
     let entry = loaded(chest, "a full chest");
     let entry = entry.modelled().expect("a full chest");
@@ -436,10 +436,10 @@ fn a_full_chest_costs_the_chunk_packet_no_allocation() {
     let before = allocations();
     let sent = entry.client_data(TrialSpawnerPhase::Other, blocks);
     assert_eq!(allocations() - before, 0);
-    assert_eq!(sent, NbtCompound::new());
+    assert_eq!(sent, Compound::new());
 }
 
-fn parse(text: &str) -> Option<NbtTag> {
+fn parse(text: &str) -> Option<Tag> {
     mcrs_minecraft_snbt::parse_tag(text).ok()
 }
 
@@ -642,7 +642,7 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
 #[test]
 fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
     for &(case, saved, want) in UNKNOWN_KEYS {
-        let Some(NbtTag::Compound(mut input)) = parse(&filled(saved)) else {
+        let Some(Tag::Compound(mut input)) = parse(&filled(saved)) else {
             panic!("{case}");
         };
         for axis in ["x", "y", "z"] {
@@ -661,7 +661,7 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
             .expect(case)
             .client_data(TrialSpawnerPhase::Other, corpus());
         let want = parse(&filled(want)).expect(case);
-        let sent = NbtTag::Compound(sent);
+        let sent = Tag::Compound(sent);
         assert!(sent.eq_unordered(&want), "{case}: {sent:?} != {want:?}");
     }
 }
@@ -678,7 +678,7 @@ const NORMAL: &[&str] = &[
 #[test]
 fn normal_data_keeps_no_second_form() {
     for &text in NORMAL {
-        let Some(NbtTag::Compound(mut input)) = parse(text) else {
+        let Some(Tag::Compound(mut input)) = parse(text) else {
             panic!("{text}");
         };
         for axis in ["x", "y", "z"] {
@@ -835,7 +835,7 @@ const UNMODELLED: &[&str] = &[
 #[test]
 fn a_type_that_is_not_modelled_is_saved_as_it_was() {
     for &saved in UNMODELLED {
-        let Some(NbtTag::Compound(mut input)) = parse(saved) else {
+        let Some(Tag::Compound(mut input)) = parse(saved) else {
             panic!("{saved}");
         };
         for axis in ["x", "y", "z"] {
@@ -849,7 +849,7 @@ fn a_type_that_is_not_modelled_is_saved_as_it_was() {
 #[test]
 fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
     for &(saved, want) in INVALID_VALUES {
-        let Some(NbtTag::Compound(mut input)) = parse(&filled(saved)) else {
+        let Some(Tag::Compound(mut input)) = parse(&filled(saved)) else {
             panic!("{saved}");
         };
         for axis in ["x", "y", "z"] {
@@ -870,7 +870,7 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
             .expect(saved)
             .client_data(TrialSpawnerPhase::Other, corpus());
         let want = parse(&filled(want)).expect(want);
-        let sent = NbtTag::Compound(sent);
+        let sent = Tag::Compound(sent);
         assert!(sent.eq_unordered(&want), "{saved}: {sent:?} != {want:?}");
     }
 }

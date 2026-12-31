@@ -15,7 +15,7 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_player_holders::InventoryActionKind;
 use mcrs_minecraft_player_holders::PickBlockRequest;
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
@@ -93,7 +93,7 @@ pub(crate) fn pick_block(
         table: &item_table,
         registries: &registries,
     };
-    let stack = match names.stack(item, state, entity.as_ref().map(NbtCompound::view), copy) {
+    let stack = match names.stack(item, state, entity.as_ref().map(Compound::view), copy) {
         Ok(stack) => stack,
         Err(error) => {
             tracing::warn!("a picked block did not make an item stack: {error}");

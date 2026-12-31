@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::{Decode, EncodedBody, EndpointProfile};
 use mcrs_minecraft_protocol_translation::{
     PreparedConfiguration, PreparedConfigurationBuilder, Transform, UpdateTags,
@@ -123,12 +123,12 @@ fn a_pack_and_the_user_keep_more_tags() {
         registry: rl!("minecraft:enchantment"),
         entries: vec![Entry {
             id: rl!("t:pack"),
-            data: Some(std::borrow::Cow::Owned(NbtTag::Compound(
-                NbtCompound::from_iter([(
+            data: Some(std::borrow::Cow::Owned(Tag::Compound(Compound::from_iter(
+                [(
                     "supported_items".to_owned(),
-                    NbtTag::from("#minecraft:by_entry".to_owned()),
-                )]),
-            ))),
+                    Tag::from("#minecraft:by_entry".to_owned()),
+                )],
+            )))),
         }],
     };
     let mut prepared = PreparedConfigurationBuilder::new(THRESHOLD)

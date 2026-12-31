@@ -8,7 +8,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::Prototype;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_test_alloc::allocations;
 
 use crate::common::opaque;
@@ -17,10 +17,7 @@ use crate::common::without;
 
 static TABLE: LazyLock<[Prototype; 2]> = LazyLock::new(|| {
     [
-        Prototype::new(Box::new([opaque(
-            DataComponentType::Damage,
-            &NbtTag::Int(0),
-        )])),
+        Prototype::new(Box::new([opaque(DataComponentType::Damage, &Tag::Int(0))])),
         Prototype::new(Box::new([])),
     ]
 });

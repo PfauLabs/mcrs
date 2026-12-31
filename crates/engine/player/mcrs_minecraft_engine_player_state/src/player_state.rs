@@ -10,7 +10,7 @@ use core::cell::Cell;
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_value::FrozenTicks;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_text::Text;
 use serde::de::{DeserializeOwned, Error as _, Visitor};
@@ -92,11 +92,11 @@ impl<'de, const N: usize> Deserialize<'de> for Ints<N> {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
-pub struct EntitySave(NbtCompound);
+pub struct EntitySave(Compound);
 
 impl<'de> Deserialize<'de> for EntitySave {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let compound = NbtCompound::deserialize(deserializer)?;
+        let compound = Compound::deserialize(deserializer)?;
         if compound.get_str("id").is_none() {
             return Err(D::Error::custom(
                 "an entity save compound has no string `id`",
@@ -315,8 +315,8 @@ pub struct CarriedFileState {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub tags: Vec<String>,
-    #[serde(skip_serializing_if = "NbtCompound::is_empty")]
-    pub data: NbtCompound,
+    #[serde(skip_serializing_if = "Compound::is_empty")]
+    pub data: Compound,
     #[serde(rename = "Passengers", skip_serializing_if = "Vec::is_empty")]
     pub passengers: Vec<EntitySave>,
     #[serde(rename = "Team", skip_serializing)]

@@ -10,7 +10,7 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceEdit};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
@@ -172,7 +172,7 @@ fn access_attribute(
                 vec![
                     TranslateArg::Text(attribute_name),
                     TranslateArg::Text(name),
-                    TranslateArg::Number(NbtTag::Double(shown)),
+                    TranslateArg::Number(Tag::Double(shown)),
                 ],
             ),
             Feedback::Source,

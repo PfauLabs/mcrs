@@ -22,8 +22,8 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
@@ -83,8 +83,8 @@ impl<V> PaletteLookup<V> for NoPalette {
     }
 }
 
-fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
-    let mut root = NbtCompound::new();
+fn saved_column(block_entities: Vec<Compound>) -> mcrs_minecraft_anvil::Chunk {
+    let mut root = Compound::new();
     root.insert("DataVersion", VERSION.world_version);
     root.insert("xPos", 2);
     root.insert("zPos", -1);
@@ -94,7 +94,7 @@ fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk
         "block_entities",
         block_entities
             .into_iter()
-            .map(NbtTag::Compound)
+            .map(Tag::Compound)
             .collect::<Vec<_>>(),
     );
     let mut file = Vec::new();
@@ -103,8 +103,8 @@ fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk
     parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true).expect("the saved column parses")
 }
 
-fn positioned(id: &str) -> NbtCompound {
-    let mut compound = NbtCompound::new();
+fn positioned(id: &str) -> Compound {
+    let mut compound = Compound::new();
     compound.insert("id", id.to_string());
     compound.insert("x", 35);
     compound.insert("y", 71);
@@ -129,7 +129,7 @@ fn a_broken_known_kind_is_an_error() {
     broken.insert("bees", "not a list".to_string());
     assert!(saved_block_entities(&saved_column(vec![broken])).is_err());
 
-    let mut no_coordinates = NbtCompound::new();
+    let mut no_coordinates = Compound::new();
     no_coordinates.insert("id", "minecraft:beehive".to_string());
     assert_eq!(
         saved_column(vec![no_coordinates.clone()]).block_entities,
@@ -283,9 +283,9 @@ fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
             saved.insert("id", id.to_owned());
         }
         saved.insert("LootTable", "minecraft:chests/simple_dungeon".to_owned());
-        let mut stack = NbtCompound::new();
+        let mut stack = Compound::new();
         stack.insert("id", "minecraft:bread".to_owned());
-        saved.insert("Items", vec![NbtTag::Compound(stack)]);
+        saved.insert("Items", vec![Tag::Compound(stack)]);
         SavedBlockEntity::Kept(saved)
     };
 
@@ -293,7 +293,7 @@ fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
         packed_xz: 0x32,
         y: 71,
         kind: BlockEntityType::Chest,
-        data: Cow::Owned(NbtCompound::new()),
+        data: Cow::Owned(Compound::new()),
     };
     for (id, block, expected) in [
         (
@@ -377,7 +377,7 @@ fn a_saved_occupant_names_the_entity_it_holds() {
         };
         assert_eq!(
             entity_data.get("id"),
-            Some(NbtTag::from("minecraft:bee".to_owned()).view())
+            Some(Tag::from("minecraft:bee".to_owned()).view())
         );
     }
 }
@@ -385,7 +385,7 @@ fn a_saved_occupant_names_the_entity_it_holds() {
 #[derive(Clone, Debug, PartialEq)]
 enum Sent {
     Block(u16),
-    Data(NbtCompound),
+    Data(Compound),
 }
 
 #[test]
@@ -401,7 +401,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
     let stone = default_state(&mut server, "minecraft:stone");
     breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
 
-    let mut spawns = NbtCompound::new();
+    let mut spawns = Compound::new();
     spawns.insert("next_mob_spawns_at", 0_i64);
     let everyone = ColumnAudience::Everyone;
     let newcomers = ColumnAudience::Newcomers;
@@ -422,7 +422,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
             waiting,
             clients,
             everyone,
-            Some(NbtCompound::new()),
+            Some(Compound::new()),
         ),
         (SPAWNER, waiting, active, silent, newcomers, Some(spawns)),
         (SPAWNER, active, stone, clients, everyone, None),

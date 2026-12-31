@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_resource::rl;
 use mcrs_voxel::BlockPos;
@@ -42,14 +42,14 @@ fn container(loot: Option<&str>) -> ContainerData {
     }
 }
 
-fn lock() -> NbtTag {
-    let mut lock = NbtCompound::new();
+fn lock() -> Tag {
+    let mut lock = Compound::new();
     lock.insert("items", "minecraft:tripwire_hook".to_owned());
-    NbtTag::Compound(lock)
+    Tag::Compound(lock)
 }
 
-fn bread() -> NbtCompound {
-    let mut item = NbtCompound::new();
+fn bread() -> Compound {
+    let mut item = Compound::new();
     item.insert("Slot", 4_i8);
     item.insert("id", "minecraft:bread".to_owned());
     item.insert("count", 2);
@@ -89,9 +89,9 @@ fn sign_text(text: &str) -> SignText {
 )]
 fn one_of_each() -> Vec<TypedBlockEntity> {
     use TypedBlockEntity::*;
-    let mut sherds = NbtCompound::new();
+    let mut sherds = Compound::new();
     sherds.insert("back", "minecraft:brick".to_owned());
-    let mut profile = NbtCompound::new();
+    let mut profile = Compound::new();
     profile.insert("name", "Steve".to_owned());
     vec![
         Beehive {
@@ -244,7 +244,7 @@ fn one_of_each() -> Vec<TypedBlockEntity> {
             x: 1,
             y: -2,
             z: 3,
-            profile: Some(NbtTag::Compound(profile)),
+            profile: Some(Tag::Compound(profile)),
             note_block_sound: None,
             custom_name: None,
             components: None,
@@ -262,7 +262,7 @@ fn one_of_each() -> Vec<TypedBlockEntity> {
             x: 1,
             y: -2,
             z: 3,
-            normal_config: Some(NbtTag::from("minecraft:trial_chamber/breeze".to_owned())),
+            normal_config: Some(Tag::from("minecraft:trial_chamber/breeze".to_owned())),
             ominous_config: None,
             target_cooldown_length: None,
             required_player_range: None,
@@ -280,8 +280,8 @@ fn one_of_each() -> Vec<TypedBlockEntity> {
             y: -2,
             z: 3,
             config: VaultConfig::default(),
-            shared_data: NbtCompound::new(),
-            server_data: NbtCompound::new(),
+            shared_data: Compound::new(),
+            server_data: Compound::new(),
             components: None,
         },
         EndGateway(EndGatewayData {
@@ -295,7 +295,7 @@ fn one_of_each() -> Vec<TypedBlockEntity> {
     ]
 }
 
-fn at_pos(compound: &NbtCompound) -> NbtCompound {
+fn at_pos(compound: &Compound) -> Compound {
     let mut placed = compound.clone();
     for (axis, value) in ["x", "y", "z"].into_iter().zip([POS.x, POS.y, POS.z]) {
         placed.insert(axis, value);
@@ -303,7 +303,7 @@ fn at_pos(compound: &NbtCompound) -> NbtCompound {
     placed
 }
 
-fn decoded(compound: NbtCompound) -> Option<TypedBlockEntity> {
+fn decoded(compound: Compound) -> Option<TypedBlockEntity> {
     let read = read_in_own_block(compound);
     if read.fault.is_some() {
         return None;
@@ -341,9 +341,9 @@ fn an_end_gateway_writes_its_exit_portal_as_an_int_array_and_defaults_its_age() 
     let written = to_nbt_compound(&TypedBlockEntity::EndGateway(gateway)).unwrap();
     assert_eq!(
         written.get("exit_portal"),
-        Some(NbtTag::from(vec![5, 6, 7]).view())
+        Some(Tag::from(vec![5, 6, 7]).view())
     );
-    let mut compound = NbtCompound::new();
+    let mut compound = Compound::new();
     compound.insert("id", "minecraft:end_gateway".to_owned());
     for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
         compound.insert(axis, value);
@@ -356,7 +356,7 @@ fn an_end_gateway_writes_its_exit_portal_as_an_int_array_and_defaults_its_age() 
 
 #[test]
 fn a_sign_without_texts_reads_them_as_blank() {
-    let mut compound = NbtCompound::new();
+    let mut compound = Compound::new();
     compound.insert("id", "minecraft:sign".to_owned());
     for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
         compound.insert(axis, value);
@@ -434,10 +434,10 @@ fn items_are_saved_even_when_empty_unless_a_loot_table_stands_for_them() {
 
 #[test]
 fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
-    let mut components = NbtCompound::new();
-    components.insert("ints", NbtTag::from(vec![1, 2]));
-    components.insert("longs", NbtTag::from(vec![3_i64]));
-    components.insert("bytes", NbtTag::ByteArray(vec![4u8].into()));
+    let mut components = Compound::new();
+    components.insert("ints", Tag::from(vec![1, 2]));
+    components.insert("longs", Tag::from(vec![3_i64]));
+    components.insert("bytes", Tag::ByteArray(vec![4u8].into()));
     let hopper = HopperData {
         container: ContainerData {
             components: Some(components),
@@ -445,7 +445,7 @@ fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
         },
         transfer_cooldown: 3,
     };
-    let saved = NbtTag::Compound(to_nbt_compound(&hopper).unwrap());
+    let saved = Tag::Compound(to_nbt_compound(&hopper).unwrap());
     let loaded: HopperData = from_tag(saved).unwrap();
     let loaded_components = loaded.container.components.as_ref().unwrap();
     assert!(
@@ -466,7 +466,7 @@ fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
 
 #[test]
 fn foreign_ids_are_not_entities_and_only_containers_want_a_seed() {
-    let mut nbt = NbtCompound::new();
+    let mut nbt = Compound::new();
     nbt.insert("id", "example:unknown".to_owned());
     assert!(read_in_own_block(nbt).entity.is_opaque());
     assert!(is_loot_container(BlockEntityType::Chest));
@@ -476,7 +476,7 @@ fn foreign_ids_are_not_entities_and_only_containers_want_a_seed() {
 
 #[test]
 fn short_timers_load_as_ints_and_save_as_ints() {
-    let mut nbt = NbtCompound::new();
+    let mut nbt = Compound::new();
     nbt.insert("id", "minecraft:furnace".to_owned());
     nbt.insert("cooking_time_spent", 12_i16);
     nbt.insert("lit_total_time", 3_i8);
@@ -496,11 +496,11 @@ fn short_timers_load_as_ints_and_save_as_ints() {
 
 #[test]
 fn text_collapses_a_bare_literal_and_keeps_a_styled_one() {
-    let mut literal = NbtCompound::new();
+    let mut literal = Compound::new();
     literal.insert("text", "a".to_owned());
     let mut styled = literal.clone();
     styled.insert("color", "red".to_owned());
-    let mut nbt = NbtCompound::new();
+    let mut nbt = Compound::new();
     nbt.insert("id", "minecraft:banner".to_owned());
     nbt.insert("CustomName", literal);
     let banner = decoded(at_pos(&nbt)).unwrap();
@@ -508,7 +508,7 @@ fn text_collapses_a_bare_literal_and_keeps_a_styled_one() {
         panic!("a banner");
     };
     assert_eq!(custom_name, &Some(Text::Plain("a".to_owned())));
-    let mut nbt = NbtCompound::new();
+    let mut nbt = Compound::new();
     nbt.insert("id", "minecraft:banner".to_owned());
     nbt.insert("CustomName", styled.clone());
     let banner = decoded(at_pos(&nbt)).unwrap();
@@ -517,18 +517,18 @@ fn text_collapses_a_bare_literal_and_keeps_a_styled_one() {
     };
     assert_eq!(
         custom_name,
-        &Some(Text::Rich(NbtTag::Compound(styled.clone())))
+        &Some(Text::Rich(Tag::Compound(styled.clone())))
     );
     assert_eq!(
         to_nbt_compound(&banner).unwrap().get("CustomName"),
-        Some(NbtTag::Compound(styled).view())
+        Some(Tag::Compound(styled).view())
     );
 }
 
 #[test]
 fn defaults_fill_what_a_template_omits() {
     let load = |id: &str| {
-        let mut nbt = NbtCompound::new();
+        let mut nbt = Compound::new();
         nbt.insert("id", id.to_owned());
         decoded(at_pos(&nbt)).unwrap()
     };
@@ -572,7 +572,7 @@ fn defaults_fill_what_a_template_omits() {
     );
     assert_eq!(
         saved.get("shared_data"),
-        Some(NbtTag::Compound(NbtCompound::new()).view())
+        Some(Tag::Compound(Compound::new()).view())
     );
     let TypedBlockEntity::Hopper(hopper) = load("minecraft:hopper") else {
         panic!("a hopper");
@@ -621,10 +621,10 @@ fn a_sign_drops_filtered_messages_equal_to_its_messages() {
     assert_eq!(back_text, back);
 }
 
-fn fresh_listener() -> NbtCompound {
-    let mut selector = NbtCompound::new();
+fn fresh_listener() -> Compound {
+    let mut selector = Compound::new();
     selector.insert("tick", -1_i64);
-    let mut listener = NbtCompound::new();
+    let mut listener = Compound::new();
     listener.insert("selector", selector);
     listener.insert("event_delay", 0);
     listener
@@ -632,13 +632,13 @@ fn fresh_listener() -> NbtCompound {
 
 #[test]
 fn a_saved_item_list_is_kept_as_written() {
-    let mut item = NbtCompound::new();
+    let mut item = Compound::new();
     item.insert("Slot", 7_i8);
     item.insert("id", "minecraft:bread".to_owned());
     item.insert("count", 100);
     item.insert("unknown", "kept".to_owned());
-    let items = NbtTag::from(vec![NbtTag::Compound(item)]);
-    let mut chest = NbtCompound::new();
+    let items = Tag::from(vec![Tag::Compound(item)]);
+    let mut chest = Compound::new();
     chest.insert("id", "minecraft:chest".to_owned());
     for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
         chest.insert(axis, value);
@@ -647,7 +647,7 @@ fn a_saved_item_list_is_kept_as_written() {
     let read = TypedBlockEntity::from_compound(&chest).unwrap();
     let written = to_nbt_compound(&read).unwrap();
     let only_items = |tag: Option<TagRef<'_>>| {
-        let mut compound = NbtCompound::new();
+        let mut compound = Compound::new();
         compound.insert("Items", tag.unwrap().to_tag());
         let mut network = Vec::new();
         compound.write_network(&mut network).unwrap();
@@ -660,22 +660,22 @@ fn a_saved_item_list_is_kept_as_written() {
     );
 }
 
-fn with_unknown_keys(tag: &mut NbtTag) {
+fn with_unknown_keys(tag: &mut Tag) {
     match tag {
-        NbtTag::Compound(compound) => with_unknown_keys_in(compound),
-        NbtTag::List(entries) => entries.items_mut().iter_mut().for_each(with_unknown_keys),
+        Tag::Compound(compound) => with_unknown_keys_in(compound),
+        Tag::List(entries) => entries.items_mut().iter_mut().for_each(with_unknown_keys),
         _ => {}
     }
 }
 
-fn with_unknown_keys_in(compound: &mut NbtCompound) {
+fn with_unknown_keys_in(compound: &mut Compound) {
     for (_, child) in compound.iter_mut() {
         with_unknown_keys(child);
     }
     compound.insert("unmodelled", 7);
 }
 
-fn assert_same(actual: &NbtCompound, expected: &NbtCompound, id: &str) {
+fn assert_same(actual: &Compound, expected: &Compound, id: &str) {
     assert!(
         actual.eq_unordered(expected),
         "{id}: {actual:?} != {expected:?}"
@@ -705,13 +705,13 @@ fn unknown_keys_of_every_typed_kind_survive_load_save_and_a_move() {
 fn a_position_of_any_number_type_is_stored_as_ints() {
     for id in ["minecraft:chest", "example:unknown"] {
         for x in [
-            NbtTag::Byte(7),
-            NbtTag::Short(7),
-            NbtTag::Int(7),
-            NbtTag::Long(7),
-            NbtTag::Double(7.5),
+            Tag::Byte(7),
+            Tag::Short(7),
+            Tag::Int(7),
+            Tag::Long(7),
+            Tag::Double(7.5),
         ] {
-            let mut input = NbtCompound::new();
+            let mut input = Compound::new();
             input.insert("id", id.to_owned());
             input.insert("x", x.clone());
             input.insert("y", -2_i16);
@@ -761,7 +761,7 @@ fn a_container_holds_a_loot_table_or_stacks_and_never_both() {
     ];
     for (id, keys, decodes) in cases {
         let mut input = match mcrs_minecraft_snbt::parse_tag(keys) {
-            Ok(NbtTag::Compound(input)) => input,
+            Ok(Tag::Compound(input)) => input,
             other => panic!("{keys}: {other:?}"),
         };
         input.insert("id", id.to_owned());
@@ -773,11 +773,11 @@ fn a_container_holds_a_loot_table_or_stacks_and_never_both() {
 #[test]
 fn a_stack_that_does_not_decode_leaves_its_block_entity_in_the_world() {
     let stack = |slot: i8, count: i32| {
-        let mut item = NbtCompound::new();
+        let mut item = Compound::new();
         item.insert("Slot", slot);
         item.insert("id", "minecraft:bread".to_owned());
         item.insert("count", count);
-        NbtTag::Compound(item)
+        Tag::Compound(item)
     };
     for kind in [
         BlockEntityType::Chest,
@@ -788,7 +788,7 @@ fn a_stack_that_does_not_decode_leaves_its_block_entity_in_the_world() {
         BlockEntityType::BrushableBlock,
     ] {
         for count in [0, 100, -1] {
-            let mut compound = NbtCompound::new();
+            let mut compound = Compound::new();
             compound.insert("id", kind.as_static_str().to_owned());
             for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
                 compound.insert(axis, value);
@@ -810,7 +810,7 @@ fn a_stack_that_does_not_decode_leaves_its_block_entity_in_the_world() {
             let mut saved = loaded.entity.saved().clone();
             saved.retain(|key, _| compound.contains_key(key));
             assert!(
-                NbtTag::Compound(saved).eq_unordered(&NbtTag::Compound(compound)),
+                Tag::Compound(saved).eq_unordered(&Tag::Compound(compound)),
                 "{kind:?} {count}"
             );
         }

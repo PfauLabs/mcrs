@@ -5,9 +5,9 @@ use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::CompoundRef;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::{from_compound, from_tag, nbt_flag, nbt_int_array};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
@@ -57,7 +57,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Barrel(ContainerData),
     Dispenser(ContainerData),
@@ -79,7 +79,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         total_brew_time: i32,
         #[serde(rename = "Items", default)]
-        items: Vec<NbtCompound>,
+        items: Vec<Compound>,
         #[serde(rename = "Fuel", default)]
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         fuel: i32,
@@ -95,9 +95,9 @@ pub enum TypedBlockEntity {
         )]
         custom_name: Option<Text>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        lock: Option<NbtTag>,
+        lock: Option<Tag>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Campfire {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -107,7 +107,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(rename = "Items", default)]
-        items: Vec<NbtCompound>,
+        items: Vec<Compound>,
         #[serde(rename = "CookingTimes", default, serialize_with = "nbt_int_array")]
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         cooking_times: [i32; CAMPFIRE_SLOTS],
@@ -119,7 +119,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         cooking_total_times: [i32; CAMPFIRE_SLOTS],
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Comparator {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -132,7 +132,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         output_signal: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Bell {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -142,7 +142,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     CopperGolemStatue {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -152,7 +152,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Lectern {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -168,7 +168,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         page: Option<i32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Jigsaw {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -194,7 +194,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         selection_priority: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     CreakingHeart {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -206,7 +206,7 @@ pub enum TypedBlockEntity {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         creaking: Option<Uuid>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     DecoratedPot {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -216,7 +216,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        sherds: Option<NbtCompound>,
+        sherds: Option<Compound>,
         #[serde(rename = "LootTable", default, skip_serializing_if = "Option::is_none")]
         loot_table: Option<String>,
         #[serde(rename = "LootTableSeed", default, skip_serializing_if = "is_default")]
@@ -226,7 +226,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "stack_that_decodes")]
         item: Option<SavedItem>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     BrushableBlock {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -244,7 +244,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "stack_that_decodes")]
         item: Option<SavedItem>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Banner {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -262,7 +262,7 @@ pub enum TypedBlockEntity {
         )]
         custom_name: Option<Text>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Sign {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -284,7 +284,7 @@ pub enum TypedBlockEntity {
         )]
         allow_op_features: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Skull {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -294,13 +294,13 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        profile: Option<NbtTag>,
+        profile: Option<Tag>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note_block_sound: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         custom_name: Option<Text>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     SculkSensor {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -313,9 +313,9 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         last_vibration_frequency: i32,
         #[serde(default = "fresh_listener")]
-        listener: NbtCompound,
+        listener: Compound,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     MobSpawner {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -353,7 +353,7 @@ pub enum TypedBlockEntity {
         #[serde(rename = "SpawnPotentials", default)]
         spawn_potentials: Vec<Weighted<SpawnData>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     TrialSpawner {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -363,9 +363,9 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        normal_config: Option<NbtTag>,
+        normal_config: Option<Tag>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        ominous_config: Option<NbtTag>,
+        ominous_config: Option<Tag>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         target_cooldown_length: Option<i32>,
@@ -390,7 +390,7 @@ pub enum TypedBlockEntity {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ejecting_loot_table: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     Vault {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -402,11 +402,11 @@ pub enum TypedBlockEntity {
         #[serde(default)]
         config: VaultConfig,
         #[serde(default)]
-        shared_data: NbtCompound,
+        shared_data: Compound,
         #[serde(default)]
-        server_data: NbtCompound,
+        server_data: Compound,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        components: Option<NbtCompound>,
+        components: Option<Compound>,
     },
     EndGateway(EndGatewayData),
 }
@@ -414,7 +414,7 @@ pub enum TypedBlockEntity {
 fn stack_that_decodes<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<SavedItem>, D::Error> {
-    let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+    let tag = <Tag as Deserialize>::deserialize(deserializer)?;
     Ok(from_tag(tag).ok())
 }
 
@@ -430,10 +430,10 @@ fn fuel_total() -> i32 {
     20
 }
 
-pub(crate) fn fresh_listener() -> NbtCompound {
-    let mut selector = NbtCompound::new();
+pub(crate) fn fresh_listener() -> Compound {
+    let mut selector = Compound::new();
     selector.insert("tick", -1_i64);
-    let mut listener = NbtCompound::new();
+    let mut listener = Compound::new();
     listener.insert("selector", selector);
     listener.insert("event_delay", 0);
     listener
@@ -518,7 +518,7 @@ impl TypedBlockEntity {
     }
 
     pub fn mob_spawner(pos: BlockPos, entity_id: &str) -> Self {
-        let mut entity = NbtCompound::new();
+        let mut entity = Compound::new();
         entity.insert("id", entity_id.to_owned());
         TypedBlockEntity::MobSpawner {
             x: pos.x,
@@ -550,11 +550,11 @@ pub struct BannerLayer {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SpawnData {
-    pub entity: NbtCompound,
+    pub entity: Compound,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub custom_spawn_rules: Option<NbtCompound>,
+    pub custom_spawn_rules: Option<Compound>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub equipment: Option<NbtCompound>,
+    pub equipment: Option<Compound>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use mcrs_minecraft_datapack::{JsonError, read_json};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::{Registered, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::{Resolve, ResolveError};
 use serde::Serialize;
@@ -37,16 +37,13 @@ fn decode<T: Resolve<Named: DeserializeOwned + 'static>>(
     T::resolve(named, registries)
 }
 
-fn encode<T: Resolve<Named: Serialize>>(
-    value: &T,
-    registries: &Registries,
-) -> Result<NbtTag, String> {
+fn encode<T: Resolve<Named: Serialize>>(value: &T, registries: &Registries) -> Result<Tag, String> {
     let named = value.name(registries).map_err(|error| error.to_string())?;
     mcrs_minecraft_nbt_serde::to_nbt_tag(&named).map_err(|error| error.to_string())
 }
 
 struct Network<V> {
-    encode: fn(&V, &Registries) -> Result<NbtTag, String>,
+    encode: fn(&V, &Registries) -> Result<Tag, String>,
     decode: fn(Source<'_>, &Registries) -> Result<V, ResolveError>,
 }
 
@@ -138,12 +135,7 @@ impl<V: DataRegistryValue> Codec for DataDeclaration<V> {
         }
     }
 
-    fn encode(
-        &self,
-        registry: &Erased,
-        at: usize,
-        registries: &Registries,
-    ) -> Result<NbtTag, String> {
+    fn encode(&self, registry: &Erased, at: usize, registries: &Registries) -> Result<Tag, String> {
         let value = (registry.downcast_ref::<Registry<V>>())
             .and_then(|registry| registry.values().get(at))
             .ok_or("the entry is absent")?;

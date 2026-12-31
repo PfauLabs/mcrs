@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -39,7 +39,7 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, Opt
         panic!("{line}: a translated answer: {reply:?}");
     };
     let number = with.iter().find_map(|argument| match argument {
-        TranslateArg::Number(NbtTag::Double(number)) => Some(*number),
+        TranslateArg::Number(Tag::Double(number)) => Some(*number),
         _ => None,
     });
     (translate.to_string(), number)
@@ -158,7 +158,7 @@ fn get_reads_a_base_that_a_command_of_the_same_tick_set(server: &mut PlayServer,
             translate, with, ..
         } if translate.as_ref() == "commands.attribute.value.get.success" => {
             with.iter().find_map(|argument| match argument {
-                TranslateArg::Number(NbtTag::Double(number)) => Some(*number),
+                TranslateArg::Number(Tag::Double(number)) => Some(*number),
                 _ => None,
             })
         }

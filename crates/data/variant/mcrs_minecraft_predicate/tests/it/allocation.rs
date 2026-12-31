@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_predicate::{ActiveEffect, EntityPredicate, PredicateScratch};
 use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::{
@@ -86,7 +86,7 @@ fn a_match_that_reads_no_block_entity_data_allocates_nothing_after_warm_up() {
     };
     let at = DVec3::new(0.5, 64.5, 0.5);
     let smoke = smoke();
-    let mut block_entity = NbtCompound::default();
+    let mut block_entity = Compound::default();
     assert!(
         predicate.matches(&world, at, smoke, &mut block_entity),
         "the world meets each test"

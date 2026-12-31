@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::PROTOCOL_26_2;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
-use mcrs_minecraft_protocol::nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, Tag, TagRef};
 
 use mcrs_minecraft_protocol_translation_rules::{
     BLOCK_STATE_FIELDS, FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place,
@@ -165,7 +165,7 @@ pub(crate) struct Removed {
     pub(crate) pruned: u64,
 }
 
-pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
+pub(crate) fn down(registry: &str, body: &mut Tag) -> Removed {
     let mut removed = Removed {
         degraded: 0,
         pruned: drop_source_only_attributes(NBT_RULES.layouts, body)
@@ -184,10 +184,10 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
     removed
 }
 
-fn take_string(compound: &mut NbtCompound, name: &str) -> Option<String> {
+fn take_string(compound: &mut Compound, name: &str) -> Option<String> {
     compound.get_str(name)?;
     match compound.remove(name) {
-        Some(NbtTag::String(value)) => Some(value.into()),
+        Some(Tag::String(value)) => Some(value.into()),
         _ => None,
     }
 }
@@ -197,8 +197,8 @@ pub(crate) fn asset_name(palette: &str) -> &str {
     path.rsplit_once('/').map_or(path, |(_, name)| name)
 }
 
-fn trim_material(body: &mut NbtTag) {
-    let NbtTag::Compound(root) = body else {
+fn trim_material(body: &mut Tag) {
+    let Tag::Compound(root) = body else {
         return;
     };
     let Some(palette) = take_string(root, PALETTE_ID) else {
@@ -206,7 +206,7 @@ fn trim_material(body: &mut NbtTag) {
     };
     let name = asset_name(&palette).to_string();
     if DARKER_TRIM_ASSETS.contains(&name.as_str()) {
-        let mut overrides = NbtCompound::new();
+        let mut overrides = Compound::new();
         overrides.insert(
             alloc::format!("minecraft:{name}"),
             alloc::format!("{name}_darker"),
@@ -216,8 +216,8 @@ fn trim_material(body: &mut NbtTag) {
     root.insert(ASSET_NAME, name);
 }
 
-fn trim_material_up(body: &mut NbtTag) {
-    let NbtTag::Compound(root) = body else {
+fn trim_material_up(body: &mut Tag) {
+    let Tag::Compound(root) = body else {
         return;
     };
     let Some(asset) = take_string(root, ASSET_NAME) else {
@@ -227,12 +227,12 @@ fn trim_material_up(body: &mut NbtTag) {
     root.insert(PALETTE_ID, alloc::format!("{TRIM_PALETTE_PREFIX}{asset}"));
 }
 
-fn instrument(body: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(root) = body else {
+fn instrument(body: &mut Tag) -> u64 {
+    let Tag::Compound(root) = body else {
         return 0;
     };
     match root.get_mut("use_duration") {
-        Some(NbtTag::Float(duration)) if *duration <= 0.0 => {
+        Some(Tag::Float(duration)) if *duration <= 0.0 => {
             *duration = MIN_USE_DURATION;
             1
         }
@@ -240,15 +240,15 @@ fn instrument(body: &mut NbtTag) -> u64 {
     }
 }
 
-fn biome(body: &mut NbtTag) {
-    let NbtTag::Compound(root) = body else {
+fn biome(body: &mut Tag) {
+    let Tag::Compound(root) = body else {
         return;
     };
-    let Some(NbtTag::Compound(attributes)) = root.get_mut("attributes") else {
+    let Some(Tag::Compound(attributes)) = root.get_mut("attributes") else {
         return;
     };
     for (_, value) in attributes.iter_mut() {
-        let NbtTag::Compound(modifier) = value else {
+        let Tag::Compound(modifier) = value else {
             continue;
         };
         if modifier.get_str("modifier").as_deref() != Some("append") {
@@ -260,9 +260,9 @@ fn biome(body: &mut NbtTag) {
     }
 }
 
-fn enchantment(tag: &mut NbtTag) {
+fn enchantment(tag: &mut Tag) {
     match tag {
-        NbtTag::Compound(compound) => {
+        Tag::Compound(compound) => {
             for (name, child) in compound.iter_mut() {
                 match name {
                     "requirements" => condition(child),
@@ -271,15 +271,15 @@ fn enchantment(tag: &mut NbtTag) {
                 }
             }
         }
-        NbtTag::List(list) => list.items_mut().iter_mut().for_each(enchantment),
+        Tag::List(list) => list.items_mut().iter_mut().for_each(enchantment),
         _ => {}
     }
 }
 
-fn condition(tag: &mut NbtTag) {
+fn condition(tag: &mut Tag) {
     match tag {
-        NbtTag::List(list) => list.items_mut().iter_mut().for_each(condition),
-        NbtTag::Compound(compound) => {
+        Tag::List(list) => list.items_mut().iter_mut().for_each(condition),
+        Tag::Compound(compound) => {
             compound.rename_keys(|name, child| {
                 match name {
                     "type" => return Some("condition".into()),
@@ -294,18 +294,18 @@ fn condition(tag: &mut NbtTag) {
     }
 }
 
-fn damage_source_tags(predicate: &mut NbtTag) {
-    let NbtTag::Compound(predicate) = predicate else {
+fn damage_source_tags(predicate: &mut Tag) {
+    let Tag::Compound(predicate) = predicate else {
         return;
     };
-    let Some(NbtTag::List(tags)) = predicate.get_mut("tags") else {
+    let Some(Tag::List(tags)) = predicate.get_mut("tags") else {
         return;
     };
     for tag in tags.items_mut() {
-        let NbtTag::Compound(tag) = tag else {
+        let Tag::Compound(tag) = tag else {
             continue;
         };
-        if let Some(NbtTag::String(id)) = tag.get_mut("id")
+        if let Some(Tag::String(id)) = tag.get_mut("id")
             && let Some(bare) = id.strip_prefix('#')
         {
             *id = bare.into();
@@ -313,46 +313,46 @@ fn damage_source_tags(predicate: &mut NbtTag) {
     }
 }
 
-fn state_provider(tag: &mut NbtTag) {
+fn state_provider(tag: &mut Tag) {
     let state = match tag {
-        NbtTag::Compound(compound) if !compound.contains_key("type") => {
-            block_state(core::mem::replace(compound, NbtCompound::new()))
+        Tag::Compound(compound) if !compound.contains_key("type") => {
+            block_state(core::mem::replace(compound, Compound::new()))
         }
         _ => air_state(),
     };
-    let mut provider = NbtCompound::new();
+    let mut provider = Compound::new();
     provider.insert("type", SIMPLE_STATE_PROVIDER.to_string());
     provider.insert("state", state);
-    *tag = NbtTag::Compound(provider);
+    *tag = Tag::Compound(provider);
 }
 
-fn air_state() -> NbtCompound {
-    let mut state = NbtCompound::new();
+fn air_state() -> Compound {
+    let mut state = Compound::new();
     state.insert("Name", AIR.to_string());
     state
 }
 
-pub(crate) fn block_state(mut source: NbtCompound) -> NbtCompound {
+pub(crate) fn block_state(mut source: Compound) -> Compound {
     if source.contains_key("Name") {
         return source;
     }
-    let mut state = NbtCompound::new();
+    let mut state = Compound::new();
     let name = match source.remove("id") {
-        Some(NbtTag::String(name)) => name,
+        Some(Tag::String(name)) => name,
         _ => AIR.into(),
     };
     state.insert("Name", name);
-    if let Some(properties @ NbtTag::Compound(_)) = source.remove("properties") {
+    if let Some(properties @ Tag::Compound(_)) = source.remove("properties") {
         state.insert("Properties", properties);
     }
     state
 }
 
-fn poplar_leaves(hop: Direction, compound: &mut NbtCompound) -> u64 {
+fn poplar_leaves(hop: Direction, compound: &mut Compound) -> u64 {
     if hop == Direction::Up {
         return 0;
     }
-    let Some(NbtTag::String(key)) = compound.get_mut("type") else {
+    let Some(Tag::String(key)) = compound.get_mut("type") else {
         return 0;
     };
     let Some(leaves) = POPLAR_LEAVES.iter().find(|leaves| key == leaves.key) else {
@@ -363,7 +363,7 @@ fn poplar_leaves(hop: Direction, compound: &mut NbtCompound) -> u64 {
     0
 }
 
-fn sherd_field(hop: Direction, compound: &mut NbtCompound) -> u64 {
+fn sherd_field(hop: Direction, compound: &mut Compound) -> u64 {
     let Some(tag) = compound.get_mut(SHERDS) else {
         return 0;
     };
@@ -376,7 +376,7 @@ fn sherd_field(hop: Direction, compound: &mut NbtCompound) -> u64 {
     }
 }
 
-fn state_fields(hop: Direction, compound: &mut NbtCompound) -> u64 {
+fn state_fields(hop: Direction, compound: &mut Compound) -> u64 {
     for (name, child) in compound.iter_mut() {
         if BLOCK_STATE_FIELDS.contains(&name) {
             match hop {
@@ -388,9 +388,9 @@ fn state_fields(hop: Direction, compound: &mut NbtCompound) -> u64 {
     0
 }
 
-pub(crate) fn map_decorations(root: &mut NbtCompound) {
+pub(crate) fn map_decorations(root: &mut Compound) {
     for (_, child) in root.iter_mut() {
-        let NbtTag::Compound(decoration) = child else {
+        let Tag::Compound(decoration) = child else {
             continue;
         };
         if ["x", "z", "rotation"]
@@ -399,7 +399,7 @@ pub(crate) fn map_decorations(root: &mut NbtCompound) {
         {
             continue;
         }
-        if let Some(NbtTag::String(key)) = decoration.get_mut("type") {
+        if let Some(Tag::String(key)) = decoration.get_mut("type") {
             let row = KeySubstitute::rows(&KEY_SUBSTITUTES, key)
                 .iter()
                 .find(|row| row.registry == MAP_DECORATION_TYPE);
@@ -410,16 +410,16 @@ pub(crate) fn map_decorations(root: &mut NbtCompound) {
     }
 }
 
-fn potion_predicate(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused> {
+fn potion_predicate(hop: Direction, predicate: &mut Tag) -> Result<u64, Refused> {
     if hop == Direction::Up {
-        if matches!(predicate, NbtTag::String(_) | NbtTag::List(_)) {
-            let mut fields = NbtCompound::new();
-            fields.insert(POTIONS, core::mem::replace(predicate, NbtTag::Byte(0)));
-            *predicate = NbtTag::Compound(fields);
+        if matches!(predicate, Tag::String(_) | Tag::List(_)) {
+            let mut fields = Compound::new();
+            fields.insert(POTIONS, core::mem::replace(predicate, Tag::Byte(0)));
+            *predicate = Tag::Compound(fields);
         }
         return Ok(0);
     }
-    let NbtTag::Compound(fields) = predicate else {
+    let Tag::Compound(fields) = predicate else {
         return Ok(0);
     };
     let effects = fields.contains_key(EFFECTS);
@@ -428,10 +428,10 @@ fn potion_predicate(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refus
     Ok(u64::from(effects))
 }
 
-fn pot_decorations(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+fn pot_decorations(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
     Ok(match (hop, &*value) {
-        (Direction::Down, NbtTag::Compound(_)) => sherds(value),
-        (Direction::Up, NbtTag::List(_)) => {
+        (Direction::Down, Tag::Compound(_)) => sherds(value),
+        (Direction::Up, Tag::List(_)) => {
             sherd_stacks(value);
             0
         }
@@ -439,16 +439,16 @@ fn pot_decorations(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     })
 }
 
-fn trim(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+fn trim(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
     match value {
-        NbtTag::Compound(trim) => trim
+        Tag::Compound(trim) => trim
             .get_mut(MATERIAL)
             .map_or(Ok(0), |material| provided_material(hop, material)),
         _ => Ok(0),
     }
 }
 
-fn provided_material(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+fn provided_material(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
     match hop {
         Direction::Down => trim_material(value),
         Direction::Up => trim_material_up(value),
@@ -456,18 +456,18 @@ fn provided_material(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused>
     Ok(0)
 }
 
-fn direct_instrument(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+fn direct_instrument(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
     if hop == Direction::Up {
         return Ok(0);
     }
-    let damaged = matches!(value, NbtTag::Compound(fields) if fields
+    let damaged = matches!(value, Tag::Compound(fields) if fields
         .get(DURABILITY_DAMAGE)
         .is_some_and(|damage| !matches!(damage, TagRef::Int(0))));
     Ok(instrument(value).saturating_add(u64::from(damaged)))
 }
 
-fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    let NbtTag::Compound(fields) = value else {
+fn consume_effects(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
+    let Tag::Compound(fields) = value else {
         return Ok(0);
     };
     if hop == Direction::Up {
@@ -475,17 +475,17 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     }
     let mut lost = 0u64;
     for list in EFFECT_LISTS {
-        let Some(NbtTag::List(effects)) = fields.get_mut(list) else {
+        let Some(Tag::List(effects)) = fields.get_mut(list) else {
             continue;
         };
         for effect in effects.items_mut() {
-            let NbtTag::Compound(effect) = effect else {
+            let Tag::Compound(effect) = effect else {
                 continue;
             };
             if effect
                 .get_str("type")
                 .is_some_and(|kind| same_key(TELEPORT, &kind))
-                && effect.remove(DIRECTIONAL_PARTICLES) == Some(NbtTag::Byte(0))
+                && effect.remove(DIRECTIONAL_PARTICLES) == Some(Tag::Byte(0))
             {
                 lost = lost.saturating_add(1);
             }
@@ -494,43 +494,43 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     Ok(lost)
 }
 
-pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
-    let NbtTag::List(items) = tag else {
+pub(crate) fn sherd_stacks(tag: &mut Tag) {
+    let Tag::List(items) = tag else {
         return;
     };
-    let mut stacks = NbtCompound::new();
+    let mut stacks = Compound::new();
     for (index, side) in SHERD_SIDES.iter().enumerate() {
         let id = match items.get(index) {
             Some(TagRef::String(id)) => id.as_str().into_owned(),
             _ => BRICK.into(),
         };
-        let mut stack = NbtCompound::new();
+        let mut stack = Compound::new();
         stack.insert("id", id);
         stacks.insert(*side, stack);
     }
-    *tag = NbtTag::Compound(stacks);
+    *tag = Tag::Compound(stacks);
 }
 
-pub(crate) fn sherds(tag: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(stacks) = tag else {
+pub(crate) fn sherds(tag: &mut Tag) -> u64 {
+    let Tag::Compound(stacks) = tag else {
         return 0;
     };
     let lost = SHERD_SIDES
         .iter()
         .filter(|side| matches!(stacks.get(side), Some(TagRef::Compound(stack)) if !is_one_plain_item(stack)))
         .count();
-    let items: Vec<NbtTag> = SHERD_SIDES
+    let items: Vec<Tag> = SHERD_SIDES
         .iter()
         .map(|side| match stacks.get(side) {
-            Some(TagRef::String(id)) => NbtTag::String(id.into()),
+            Some(TagRef::String(id)) => Tag::String(id.into()),
             Some(TagRef::Compound(stack)) => match stack.get("id") {
-                Some(TagRef::String(id)) => NbtTag::String(id.into()),
-                _ => NbtTag::from(BRICK.to_string()),
+                Some(TagRef::String(id)) => Tag::String(id.into()),
+                _ => Tag::from(BRICK.to_string()),
             },
-            _ => NbtTag::from(BRICK.to_string()),
+            _ => Tag::from(BRICK.to_string()),
         })
         .collect();
-    *tag = NbtTag::from(items);
+    *tag = Tag::from(items);
     u64::try_from(lost).unwrap_or(u64::MAX)
 }
 
@@ -539,8 +539,8 @@ fn is_one_plain_item(stack: CompoundRef<'_>) -> bool {
         && !matches!(stack.get(COMPONENTS), Some(TagRef::Compound(components)) if !components.is_empty())
 }
 
-fn state_up(tag: &mut NbtTag) {
-    let NbtTag::Compound(compound) = tag else {
+fn state_up(tag: &mut Tag) {
+    let Tag::Compound(compound) = tag else {
         return;
     };
     compound.rename_keys(|name, _| match name {
@@ -550,15 +550,15 @@ fn state_up(tag: &mut NbtTag) {
     });
 }
 
-fn state(tag: &mut NbtTag) {
+fn state(tag: &mut Tag) {
     match tag {
-        NbtTag::String(name) => {
-            let mut state = NbtCompound::new();
+        Tag::String(name) => {
+            let mut state = Compound::new();
             state.insert("Name", core::mem::take(name));
-            *tag = NbtTag::Compound(state);
+            *tag = Tag::Compound(state);
         }
-        NbtTag::Compound(compound) => {
-            *compound = block_state(core::mem::replace(compound, NbtCompound::new()));
+        Tag::Compound(compound) => {
+            *compound = block_state(core::mem::replace(compound, Compound::new()));
         }
         _ => {}
     }

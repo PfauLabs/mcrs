@@ -1,7 +1,7 @@
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 
 use crate::{ContainerData, Text};
 
@@ -29,13 +29,13 @@ struct HopperFields {
     #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     loot_table_seed: i64,
     #[serde(rename = "Items", default)]
-    items: Vec<NbtCompound>,
+    items: Vec<Compound>,
     #[serde(rename = "CustomName", default)]
     custom_name: Option<Text>,
     #[serde(default)]
-    lock: Option<NbtTag>,
+    lock: Option<Tag>,
     #[serde(default)]
-    components: Option<NbtCompound>,
+    components: Option<Compound>,
     #[serde(rename = "TransferCooldown", default = "minus_one")]
     #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     transfer_cooldown: i32,

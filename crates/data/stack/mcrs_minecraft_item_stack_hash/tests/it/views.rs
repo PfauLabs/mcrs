@@ -10,8 +10,8 @@ use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 
 use crate::common::component;
 use crate::common::opaque;
@@ -26,8 +26,8 @@ fn stone() -> ItemStack {
 #[test]
 fn the_views_read_the_patch_before_the_prototype() {
     let table = [Prototype::new(Box::new([
-        opaque(DataComponentType::MaxDamage, &NbtTag::Int(250)),
-        opaque(DataComponentType::Damage, &NbtTag::Int(0)),
+        opaque(DataComponentType::MaxDamage, &Tag::Int(250)),
+        opaque(DataComponentType::Damage, &Tag::Int(0)),
     ]))];
     let prototype_only = stone();
     let view = StackWithTable::new(&prototype_only, &table[..]);
@@ -38,7 +38,7 @@ fn the_views_read_the_patch_before_the_prototype() {
     let template = with_unbreakable(with_saved(
         with_damage(prototype_only.into_template(), 7),
         DataComponentType::MaxDamage,
-        &NbtTag::Int(1561),
+        &Tag::Int(1561),
     ));
     let patched = ItemStack::normalize(template, &table[..]);
     let view = StackWithTable::new(&patched, &table[..]);
@@ -74,7 +74,7 @@ fn an_unbreakable_view_reads_a_unit_and_no_other_value() {
         Holds::<Unbreakable>::get(&StackWithTable::new(&unit, &table[..])),
         Some(Unbreakable)
     );
-    let saved = NbtTag::Compound(NbtCompound::default());
+    let saved = Tag::Compound(Compound::default());
     assert_eq!(
         Holds::<Damage>::get(&StackWithTable::new(
             &ItemStack::normalize(
@@ -94,10 +94,7 @@ fn an_unbreakable_view_reads_a_unit_and_no_other_value() {
 #[test]
 fn stk_pat_004_a_removal_of_a_byte_type_without_a_prototype_value_is_dropped() {
     let table = [
-        Prototype::new(Box::new([opaque(
-            DataComponentType::Damage,
-            &NbtTag::Int(0),
-        )])),
+        Prototype::new(Box::new([opaque(DataComponentType::Damage, &Tag::Int(0))])),
         Prototype::new(Box::new([])),
     ];
     let removal = |kind: u16| {

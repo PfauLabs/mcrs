@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
@@ -32,7 +32,7 @@ pub struct FurnaceData {
     #[serde(default = "one_f32")]
     pub speed_multiplier: f32,
     #[serde(rename = "Items", default)]
-    pub items: Vec<NbtCompound>,
+    pub items: Vec<Compound>,
     #[serde(
         rename = "RecipesUsed",
         default,
@@ -47,7 +47,7 @@ pub struct FurnaceData {
     )]
     pub custom_name: Option<Text>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lock: Option<NbtTag>,
+    pub lock: Option<Tag>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub components: Option<NbtCompound>,
+    pub components: Option<Compound>,
 }

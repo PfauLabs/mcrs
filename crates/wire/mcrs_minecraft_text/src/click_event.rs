@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_codec::cut_int_value;
 use mcrs_minecraft_data_value::{data_value, free_nbt};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::wire_as_named;
@@ -52,7 +52,7 @@ pub enum ClickEvent<I: TextTypes = ItemHover> {
             deserialize_with = "free_nbt",
             skip_serializing_if = "Option::is_none"
         )]
-        payload: Option<NbtTag>,
+        payload: Option<Tag>,
     },
 }
 

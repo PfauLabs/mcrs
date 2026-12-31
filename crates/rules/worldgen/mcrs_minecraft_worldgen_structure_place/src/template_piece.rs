@@ -183,7 +183,7 @@ pub fn paint_igloo<W: WorldGenVolume>(
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Rotation;
-    use mcrs_minecraft_nbt::NbtCompound;
+    use mcrs_minecraft_nbt::Compound;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, StateCount};
     use mcrs_minecraft_worldgen_feature::template::{
@@ -197,7 +197,7 @@ mod tests {
     const TRAPPED_CHEST: VoxelId = VoxelId(2);
     const BARREL: VoxelId = VoxelId(3);
 
-    fn template_of_one_container(state: VoxelId, compound: Option<NbtCompound>) -> FrozenTemplate {
+    fn template_of_one_container(state: VoxelId, compound: Option<Compound>) -> FrozenTemplate {
         let block = FrozenBlock { pos: [0; 3], state };
         let palette = match compound {
             Some(compound) => {
@@ -282,13 +282,13 @@ mod tests {
         let table = mcrs_minecraft_loot::loot_table_keys::CHESTS_IGLOO_CHEST.to_string();
         let mut stream = WorldgenRandom::new(7);
         let [first, second, third] = std::array::from_fn(|_| stream.next_java_long());
-        let empty = NbtCompound::new;
+        let empty = Compound::new;
         let undecodable = || {
-            let mut nbt = NbtCompound::new();
+            let mut nbt = Compound::new();
             nbt.insert("Items", "x".to_owned());
             nbt
         };
-        let holding = |nbt: &mut NbtCompound, seed: i64| {
+        let holding = |nbt: &mut Compound, seed: i64| {
             nbt.retain(|key, _| key != "Items");
             nbt.insert("LootTable", table.clone());
             nbt.insert("LootTableSeed", seed);
@@ -324,7 +324,7 @@ mod tests {
             let placed =
                 |nbt| SavedBlockEntity::read_placed(nbt, kind, at, JigsawFront::default()).entity;
             let mut expected =
-                compound.map_or_else(NbtCompound::new, |nbt| placed(nbt).saved().clone());
+                compound.map_or_else(Compound::new, |nbt| placed(nbt).saved().clone());
             if let Some(seed) = seed {
                 holding(&mut expected, seed);
             }

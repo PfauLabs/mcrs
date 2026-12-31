@@ -17,7 +17,7 @@ use mcrs_minecraft_instrument::InstrumentValue;
 use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::ResolvedDialog;
 use mcrs_minecraft_item_shape_codec::{Action, DialogBody, Input};
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_registries::{
     ClientPacks, Declaration, Diagnostic, IdSet, Registries, Resolve, Resolver, Stage,
 };
@@ -513,7 +513,7 @@ fn assert_samples_round_trip(
     }
 }
 
-fn synced_named<T: Resolve>(json: &str) -> mcrs_minecraft_nbt::NbtCompound
+fn synced_named<T: Resolve>(json: &str) -> mcrs_minecraft_nbt::Compound
 where
     T::Named: serde::de::DeserializeOwned + serde::Serialize,
 {
@@ -832,9 +832,9 @@ fn dialog_values_are_synced_with_the_tags_the_game_writes() {
             "pause":false,"after_action":"none","columns":3}"#,
     );
     for (field, tag) in [
-        ("columns", NbtTag::Int(3)),
-        ("pause", NbtTag::Byte(0)),
-        ("after_action", NbtTag::from("none".to_owned())),
+        ("columns", Tag::Int(3)),
+        ("pause", Tag::Byte(0)),
+        ("after_action", Tag::from("none".to_owned())),
     ] {
         assert_eq!(dialog.get(field), Some(tag.view()), "{field}");
     }
@@ -851,7 +851,7 @@ fn dialog_values_are_synced_with_the_tags_the_game_writes() {
     assert_eq!(click.get("page"), Some(TagRef::Int(2)));
     assert_eq!(
         click.get("type"),
-        Some(NbtTag::from("minecraft:change_page").view())
+        Some(Tag::from("minecraft:change_page").view())
     );
     let TagRef::List(inputs) = dialog.get("inputs").expect("the inputs are a list") else {
         panic!("the inputs are not a list");

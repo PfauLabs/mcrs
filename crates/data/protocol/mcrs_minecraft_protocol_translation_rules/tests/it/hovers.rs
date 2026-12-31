@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, KeySubstitute, NbtRules};
@@ -17,11 +17,11 @@ static KEYS: [KeySubstitute; 2] = [
     },
 ];
 
-fn keep(_: Direction, _: Option<&str>, _: &mut NbtCompound) -> u64 {
+fn keep(_: Direction, _: Option<&str>, _: &mut Compound) -> u64 {
     0
 }
 
-fn remove_components(_: Direction, _: Option<&str>, components: &mut NbtCompound) -> u64 {
+fn remove_components(_: Direction, _: Option<&str>, components: &mut Compound) -> u64 {
     if components.is_empty() {
         return 0;
     }
@@ -29,7 +29,7 @@ fn remove_components(_: Direction, _: Option<&str>, components: &mut NbtCompound
     2
 }
 
-fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRules {
+fn hovers(stack: fn(Direction, Option<&str>, &mut Compound) -> u64) -> NbtRules {
     NbtRules {
         layouts: LayoutPair::above(PROTOCOL_1_21_4),
         keys: &KEYS,
@@ -42,25 +42,25 @@ fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRul
     }
 }
 
-fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
-    let mut compound = NbtCompound::new();
+fn compound(fields: Vec<(&str, Tag)>) -> Tag {
+    let mut compound = Compound::new();
     for (name, value) in fields {
         compound.insert(name, value);
     }
-    NbtTag::Compound(compound)
+    Tag::Compound(compound)
 }
 
-fn string(value: &str) -> NbtTag {
-    NbtTag::from(value.to_string())
+fn string(value: &str) -> Tag {
+    Tag::from(value.to_string())
 }
 
-fn hover(action: &str, fields: Vec<(&str, NbtTag)>) -> NbtTag {
+fn hover(action: &str, fields: Vec<(&str, Tag)>) -> Tag {
     let mut all = vec![("action", string(action))];
     all.extend(fields);
     compound(vec![("text", string("t")), ("hover_event", compound(all))])
 }
 
-fn show_item(id: &str, components: &[&str]) -> NbtTag {
+fn show_item(id: &str, components: &[&str]) -> Tag {
     let components = components
         .iter()
         .map(|key| (*key, compound(vec![])))
@@ -71,11 +71,11 @@ fn show_item(id: &str, components: &[&str]) -> NbtTag {
     )
 }
 
-fn show_entity(id: &str) -> NbtTag {
+fn show_entity(id: &str) -> Tag {
     hover("show_entity", vec![("id", string(id))])
 }
 
-fn show_text(inner: NbtTag) -> NbtTag {
+fn show_text(inner: Tag) -> Tag {
     hover("show_text", vec![("value", inner)])
 }
 
@@ -149,19 +149,19 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
             hovers(keep),
             compound(vec![(
                 "extra",
-                NbtTag::from(vec![show_entity("minecraft:new_mob")]),
+                Tag::from(vec![show_entity("minecraft:new_mob")]),
             )]),
             compound(vec![(
                 "extra",
-                NbtTag::from(vec![show_entity("minecraft:old_mob")]),
+                Tag::from(vec![show_entity("minecraft:old_mob")]),
             )]),
             0,
         ),
         (
             "a list of texts",
             hovers(keep),
-            NbtTag::from(vec![show_entity("minecraft:new_mob"), string("plain")]),
-            NbtTag::from(vec![show_entity("minecraft:old_mob"), string("plain")]),
+            Tag::from(vec![show_entity("minecraft:new_mob"), string("plain")]),
+            Tag::from(vec![show_entity("minecraft:old_mob"), string("plain")]),
             0,
         ),
     ];
@@ -189,7 +189,7 @@ fn a_text_with_nothing_to_map_stays_as_it_is() {
         ),
         (
             "a list of plain texts",
-            NbtTag::from(vec![string("a"), string("b")]),
+            Tag::from(vec![string("a"), string("b")]),
         ),
     ];
     for (name, text) in table {

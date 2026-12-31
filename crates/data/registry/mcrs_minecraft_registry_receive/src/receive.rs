@@ -1,5 +1,5 @@
 use mcrs_minecraft_datapack::{ReadError, entry_path};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::{HashMap, HashSet};
 
@@ -12,10 +12,7 @@ pub type ReceivedTags = Vec<(ResourceLocationBuf, Vec<(ResourceLocationBuf, Vec<
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Received {
-    pub registries: Vec<(
-        ResourceLocationBuf,
-        Vec<(ResourceLocationBuf, Option<NbtTag>)>,
-    )>,
+    pub registries: Vec<(ResourceLocationBuf, Vec<(ResourceLocationBuf, Option<Tag>)>)>,
     pub tags: ReceivedTags,
 }
 
@@ -47,7 +44,7 @@ impl Received {
     }
 }
 
-type Sent<'a> = &'a [(ResourceLocationBuf, Option<NbtTag>)];
+type Sent<'a> = &'a [(ResourceLocationBuf, Option<Tag>)];
 
 struct Receiver<'a, K> {
     sent: HashMap<&'a ResourceLocationBuf, Sent<'a>>,

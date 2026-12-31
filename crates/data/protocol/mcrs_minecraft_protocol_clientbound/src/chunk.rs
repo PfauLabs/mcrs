@@ -5,8 +5,8 @@ use mcrs_minecraft_chunk::{
     ContainerError, PalettedContainer, SectionEntry, SectionKind, VoxelId, decode_container,
     direct_bits, encode_container,
 };
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::END_ID;
-use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_protocol::{
     Decode as DecodeTrait, Encode as EncodeTrait, Error, ErrorKind, Result, VarInt, VarLong,
 };
@@ -207,7 +207,7 @@ pub struct ChunkDataBlockEntity<'a> {
     pub packed_xz: i8,
     pub y: i16,
     pub kind: BlockEntityType,
-    pub data: Cow<'a, NbtCompound>,
+    pub data: Cow<'a, Compound>,
 }
 
 impl EncodeTrait for ChunkDataBlockEntity<'_> {
@@ -231,9 +231,9 @@ impl<'a> DecodeTrait<'a> for ChunkDataBlockEntity<'a> {
         let data = match r.split_first() {
             Some((&END_ID, rest)) => {
                 *r = rest;
-                NbtCompound::new()
+                Compound::new()
             }
-            _ => NbtCompound::decode(r)?,
+            _ => Compound::decode(r)?,
         };
         Ok(Self {
             packed_xz,

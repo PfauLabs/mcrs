@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape_codec::{ItemPredicateFile, Saved, SavedSeed};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, read_saved_template, write_saved};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag, TagRef};
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use serde::Deserialize;
@@ -26,36 +26,36 @@ struct Family {
     failures: Vec<String>,
 }
 
-fn json_tree(json: &str) -> Result<NbtTag, String> {
+fn json_tree(json: &str) -> Result<Tag, String> {
     serde_json::from_str(json).map_err(|error| error.to_string())
 }
 
-fn as_json(tree: &NbtTag) -> Result<NbtTag, String> {
+fn as_json(tree: &Tag) -> Result<Tag, String> {
     json_tree(&serde_json::to_string(tree).map_err(|error| error.to_string())?)
 }
 
-fn with_count(template: &NbtTag) -> NbtTag {
+fn with_count(template: &Tag) -> Tag {
     let mut saved = match template {
-        NbtTag::String(id) => {
-            let mut saved = NbtCompound::new();
-            saved.insert("id", NbtTag::from(id.clone()));
+        Tag::String(id) => {
+            let mut saved = Compound::new();
+            saved.insert("id", Tag::from(id.clone()));
             saved
         }
-        NbtTag::Compound(saved) => saved.clone(),
+        Tag::Compound(saved) => saved.clone(),
         other => return other.clone(),
     };
     if !saved.contains_key("count") {
-        saved.insert("count", NbtTag::Int(1));
+        saved.insert("count", Tag::Int(1));
     }
-    NbtTag::Compound(saved)
+    Tag::Compound(saved)
 }
 
 fn names(items: &ItemTable) -> RegistryNames<'_> {
     RegistryNames::new(test_registries(), items)
 }
 
-fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
-    let NbtTag::Compound(saved) = source else {
+fn patch_round_trip(source: &Tag, items: &ItemTable) -> Result<Tag, String> {
+    let Tag::Compound(saved) = source else {
         return Err("the patch is not an object".to_owned());
     };
     let names = names(items);
@@ -72,10 +72,10 @@ fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String
     let written = write_saved(&carrier, &names).map_err(|error| format!("{error:?}"))?;
     Ok(written
         .get("components")
-        .map_or_else(|| NbtTag::Compound(NbtCompound::new()), TagRef::to_tag))
+        .map_or_else(|| Tag::Compound(Compound::new()), TagRef::to_tag))
 }
 
-fn predicate_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
+fn predicate_round_trip(source: &Tag, items: &ItemTable) -> Result<Tag, String> {
     let names = names(items);
     let file = ItemPredicateFile::deserialize(TagDeserializer(source.view()))
         .map_err(|error| error.to_string())?;
@@ -91,11 +91,11 @@ fn predicate_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, St
     json_tree(&serde_json::to_string(&saved).map_err(|error| error.to_string())?)
 }
 
-fn template_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
+fn template_round_trip(source: &Tag, items: &ItemTable) -> Result<Tag, String> {
     let names = names(items);
     let template = read_saved_template(source, &names).map_err(|error| format!("{error:?}"))?;
     write_saved(&template, &names)
-        .map(NbtTag::Compound)
+        .map(Tag::Compound)
         .map_err(|error| format!("{error:?}"))
 }
 
@@ -142,7 +142,7 @@ fn run(name: &str, visit: impl Fn(&mut Family, &str, CompoundRef<'_>)) -> Vec<St
     for file in vanilla_files(name, ".json").unwrap() {
         let text = String::from_utf8(vanilla_file(&file).unwrap()).unwrap();
         let root = json_tree(&text).unwrap_or_else(|e| panic!("{file}: {e}"));
-        let NbtTag::Compound(root) = root else {
+        let Tag::Compound(root) = root else {
             panic!("{file}: the root is not an object");
         };
         family.files += 1;

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_worldgen_builtin as builtin;
@@ -33,7 +33,7 @@ impl Differences {
     }
 }
 
-type TemplateCells = BTreeMap<[i32; 3], (PaletteState, Option<NbtCompound>)>;
+type TemplateCells = BTreeMap<[i32; 3], (PaletteState, Option<Compound>)>;
 
 fn template_cells(template: &Template) -> Option<TemplateCells> {
     let palette = template.palette.as_ref()?;

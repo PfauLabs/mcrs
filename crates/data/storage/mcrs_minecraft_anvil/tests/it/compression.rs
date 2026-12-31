@@ -3,7 +3,7 @@ use crate::fixture::{
     read_one, read_region_record, section,
 };
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_region_file::{RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 
@@ -13,9 +13,9 @@ fn every_compression_id_round_trips() {
     let root = chunk_nbt(
         0,
         0,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             0,
-            container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
+            container(vec![Tag::Compound(block("minecraft:stone"))], None),
         ))],
     );
     for version in [GZIP, ZLIB, NONE, LZ4] {

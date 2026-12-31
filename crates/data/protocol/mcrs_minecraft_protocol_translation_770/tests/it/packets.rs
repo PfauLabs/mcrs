@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as configuration_target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as configuration_source;
@@ -89,16 +89,16 @@ impl Link {
     }
 }
 
-fn compound<const N: usize>(entries: [(&str, NbtTag); N]) -> NbtTag {
-    let mut compound = NbtCompound::new();
+fn compound<const N: usize>(entries: [(&str, Tag); N]) -> Tag {
+    let mut compound = Compound::new();
     for (name, value) in entries {
         compound.insert(name, value);
     }
-    NbtTag::Compound(compound)
+    Tag::Compound(compound)
 }
 
-fn string(value: &str) -> NbtTag {
-    NbtTag::from(value.to_owned())
+fn string(value: &str) -> Tag {
+    Tag::from(value.to_owned())
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn the_dialog_registry_is_not_sent_and_a_song_holds_its_new_sound_directly() {
     assert_eq!(link.counters().pruned, 1);
 }
 
-fn clicked_text(click: Option<&str>) -> NbtTag {
+fn clicked_text(click: Option<&str>) -> Tag {
     match click {
         Some(action) => compound([
             ("click_event", compound([("action", string(action))])),
@@ -182,20 +182,20 @@ fn clicked_text(click: Option<&str>) -> NbtTag {
 
 #[test]
 fn each_text_field_of_a_block_entity_loses_a_click_that_the_older_client_lacks() {
-    fn list(text: NbtTag) -> NbtTag {
-        NbtTag::from(vec![text])
+    fn list(text: Tag) -> Tag {
+        Tag::from(vec![text])
     }
-    fn side(side: &str, field: &str, text: NbtTag) -> NbtTag {
+    fn side(side: &str, field: &str, text: Tag) -> Tag {
         compound([(side, compound([(field, list(text))]))])
     }
-    fn spawned(data: &str, field: &str, text: NbtTag) -> NbtTag {
+    fn spawned(data: &str, field: &str, text: Tag) -> Tag {
         compound([(data, compound([("entity", compound([(field, text)]))]))])
     }
-    fn ridden(data: &str, field: &str, text: NbtTag) -> NbtTag {
+    fn ridden(data: &str, field: &str, text: Tag) -> Tag {
         let passengers = list(compound([(field, text)]));
         spawned(data, "Passengers", passengers)
     }
-    type Field = fn(NbtTag) -> NbtTag;
+    type Field = fn(Tag) -> Tag;
     let rows: [(&str, Field); 18] = [
         ("sign", |text| side("front_text", "messages", text)),
         ("sign", |text| side("back_text", "filtered_messages", text)),
@@ -249,7 +249,7 @@ fn each_text_field_of_a_block_entity_loses_a_click_that_the_older_client_lacks()
 
 #[test]
 fn a_text_of_a_registry_loses_a_click_that_the_older_client_lacks() {
-    let entry = |registry: &str, element: NbtTag| {
+    let entry = |registry: &str, element: Tag| {
         [
             encoded(format!("minecraft:{registry}").as_str()),
             var(1),
@@ -498,7 +498,7 @@ fn a_painting_keeps_its_variant_at_the_index_before() {
         var(1),
         encoded("mcrs:a"),
         encoded(Some(string("title"))),
-        encoded(None::<NbtTag>),
+        encoded(None::<Tag>),
     ]
     .concat();
     for variant in [registered, inline] {

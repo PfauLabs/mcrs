@@ -59,7 +59,7 @@ pub(crate) fn received_tags(update: Vec<RegistryTags<'_>>) -> ReceivedTags {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_protocol::configuration::Entry;
     use mcrs_minecraft_protocol::configuration::TagGroup;
     use mcrs_minecraft_protocol::{Encode, VarInt};
@@ -77,7 +77,7 @@ mod tests {
         ResourceLocationBuf::read(text).unwrap()
     }
 
-    fn probe(size: i32) -> NbtTag {
+    fn probe(size: i32) -> Tag {
         mcrs_minecraft_nbt_serde::to_nbt_tag(&Probe { size }).unwrap()
     }
 

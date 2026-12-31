@@ -6,10 +6,10 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
     Bare, EmptyStack, FieldDefault, NameIds, NameTable, NodeId, SHAPES_769, SHAPES_770, SHAPES_771,
     SHAPES_772, SHAPES_773, SHAPES_774, SHAPES_775, SHAPES_776, SHAPES_777, Shape, ShapeError,
-    ShapeTable, Tag,
+    ShapeTable,
 };
 use mcrs_minecraft_item_shape_codec::{SavedSink, TextPlace, walk_components, walk_saved};
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -87,7 +87,7 @@ impl NameIds for Names {
 struct Strict;
 
 impl SavedSink for Strict {
-    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+    fn entry(&mut self, _: NameTable, _: &mut Tag) -> Result<(), ShapeError> {
         Ok(())
     }
 
@@ -95,29 +95,27 @@ impl SavedSink for Strict {
         true
     }
 
-    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
+    fn stack(&mut self, _: Option<&str>, _: &mut Compound) {}
 
     fn component_key(&mut self, _: &str) -> Option<mcrs_minecraft_nbt::TagString> {
         None
     }
 
-    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+    fn predicate(&mut self, _: u16, _: &mut Tag) -> bool {
         true
     }
 
-    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+    fn component_predicate(&mut self, _: &str, _: &mut Tag) -> bool {
         true
     }
 
-    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+    fn component(&mut self, _: ComponentType, _: &mut Tag) -> Result<(), ShapeError> {
         Ok(())
     }
 
-    fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut Tag, _: TextPlace) -> Result<(), ShapeError> {
         match text {
-            NbtTag::Compound(map)
-                if !map.contains_key("text") && !map.contains_key("translate") =>
-            {
+            Tag::Compound(map) if !map.contains_key("text") && !map.contains_key("translate") => {
                 Err(ShapeError::Malformed)
             }
             _ => Ok(()),
@@ -133,12 +131,12 @@ fn the_default_components_of_every_item_pass_the_walk_of_their_release_unchanged
             continue;
         }
         let names = Names::of(protocol);
-        let items: BTreeMap<String, NbtTag> = asset(&format!(
+        let items: BTreeMap<String, Tag> = asset(&format!(
             "assets/mcrs/protocol_translation/{protocol}/item_defaults.json"
         ));
         assert!(!items.is_empty());
         for (item, components) in items {
-            let NbtTag::Compound(components) = components else {
+            let Tag::Compound(components) = components else {
                 panic!("the components of {item} are a map");
             };
             let mut walked = components.clone();
@@ -247,7 +245,7 @@ impl Builder<'_> {
         }
     }
 
-    fn entry(&self, table: NameTable) -> NbtTag {
+    fn entry(&self, table: NameTable) -> Tag {
         let registry = table.registry().to_string();
         let name = match table {
             NameTable::Item => "minecraft:stone",
@@ -257,43 +255,43 @@ impl Builder<'_> {
                 .first()
                 .map_or("minecraft:a", String::as_str),
         };
-        NbtTag::String(name.into())
+        Tag::String(name.into())
     }
 
-    fn build(&self, node: NodeId, path: &[String]) -> NbtTag {
+    fn build(&self, node: NodeId, path: &[String]) -> Tag {
         let (step, rest) = match path.split_first() {
             Some((step, rest)) => (Some(step.as_str()), rest),
             None => (None, path),
         };
         match *self.table.node(node).expect("the node exists") {
             Shape::Unit | Shape::KeyedMap { .. } => compound([]),
-            Shape::Bool | Shape::Byte(_) => NbtTag::Byte(0),
-            Shape::Int { min, max, .. } => NbtTag::Int(1.clamp(min, max)),
-            Shape::FixedInt(_) | Shape::Bounds(_) => NbtTag::Int(1),
-            Shape::Long => NbtTag::Long(1),
-            Shape::Float(range) => NbtTag::Float(if range.contains(1.0) { 1.0 } else { 0.5 }),
-            Shape::Double => NbtTag::Double(1.0),
-            Shape::String { .. } | Shape::Text => NbtTag::String("a".into()),
-            Shape::Name => NbtTag::String("minecraft:a".into()),
-            Shape::TagName => NbtTag::String("#minecraft:a".into()),
+            Shape::Bool | Shape::Byte(_) => Tag::Byte(0),
+            Shape::Int { min, max, .. } => Tag::Int(1.clamp(min, max)),
+            Shape::FixedInt(_) | Shape::Bounds(_) => Tag::Int(1),
+            Shape::Long => Tag::Long(1),
+            Shape::Float(range) => Tag::Float(if range.contains(1.0) { 1.0 } else { 0.5 }),
+            Shape::Double => Tag::Double(1.0),
+            Shape::String { .. } | Shape::Text => Tag::String("a".into()),
+            Shape::Name => Tag::String("minecraft:a".into()),
+            Shape::TagName => Tag::String("#minecraft:a".into()),
             Shape::Entry(table) | Shape::EntrySet(table) => self.entry(table),
-            Shape::Word(words) => NbtTag::String(words[0].name.into()),
+            Shape::Word(words) => Tag::String(words[0].name.into()),
             Shape::Nbt(_) | Shape::TypedNbt(_) => {
-                compound([("id", NbtTag::String("minecraft:pig".into()))])
+                compound([("id", Tag::String("minecraft:pig".into()))])
             }
-            Shape::Position => NbtTag::from(vec![NbtTag::Int(0); 3]),
+            Shape::Position => Tag::from(vec![Tag::Int(0); 3]),
             Shape::List { item, .. } => match self.table.node(item) {
                 Some(Shape::WireStack(EmptyStack::Allowed)) => self.slot(),
-                _ => NbtTag::from(vec![self.build(item, rest)]),
+                _ => Tag::from(vec![self.build(item, rest)]),
             },
             Shape::Set { item } | Shape::Multimap { item, .. } => {
-                NbtTag::from(vec![self.build(item, rest)])
+                Tag::from(vec![self.build(item, rest)])
             }
             Shape::Repeat { item, count, .. } => {
-                NbtTag::from(vec![self.build(item, rest); count as usize])
+                Tag::from(vec![self.build(item, rest); count as usize])
             }
             Shape::Map { key, value } => {
-                let NbtTag::String(key) = self.build(key, &[]) else {
+                let Tag::String(key) = self.build(key, &[]) else {
                     panic!("a key is a string");
                 };
                 compound([(key.as_str(), self.build(value, rest))])
@@ -306,7 +304,7 @@ impl Builder<'_> {
             },
             Shape::Choice { tag, cases, .. } => self.choice(tag, cases, path),
             Shape::Record { fields, .. } => {
-                NbtTag::Compound(NbtCompound::from_iter(fields.iter().filter_map(|field| {
+                Tag::Compound(Compound::from_iter(fields.iter().filter_map(|field| {
                     let on_path = step == Some(field.name);
                     let required = field.default == FieldDefault::Absent
                         && !matches!(self.table.node(field.shape), Some(Shape::Optional(_)));
@@ -323,24 +321,31 @@ impl Builder<'_> {
         }
     }
 
-    fn choice(&self, tag: Tag, cases: &[NodeId], path: &[String]) -> NbtTag {
+    fn choice(
+        &self,
+        tag: mcrs_minecraft_item_shape::Tag,
+        cases: &[NodeId],
+        path: &[String],
+    ) -> Tag {
         let (step, rest) = match path.split_first() {
             Some((step, rest)) => (Some(step.as_str()), rest),
             None => (None, path),
         };
         match tag {
-            Tag::Bool => match step.and_then(|step| step.parse::<usize>().ok()) {
-                Some(at) => self.build(cases[at], rest),
-                None => self.build(cases[0], path),
-            },
-            Tag::Word { key, words } => {
+            mcrs_minecraft_item_shape::Tag::Bool => {
+                match step.and_then(|step| step.parse::<usize>().ok()) {
+                    Some(at) => self.build(cases[at], rest),
+                    None => self.build(cases[0], path),
+                }
+            }
+            mcrs_minecraft_item_shape::Tag::Word { key, words } => {
                 let at = words
                     .iter()
                     .position(|word| Some(*word) == step)
                     .unwrap_or(0);
                 self.tagged(key, words[at], cases[at], rest)
             }
-            Tag::Entry { key, registry } => {
+            mcrs_minecraft_item_shape::Tag::Entry { key, registry } => {
                 let list = self.names.list(&registry.registry().to_string());
                 let at = list
                     .iter()
@@ -351,39 +356,39 @@ impl Builder<'_> {
         }
     }
 
-    fn tagged(&self, key: &str, word: &str, case: NodeId, path: &[String]) -> NbtTag {
+    fn tagged(&self, key: &str, word: &str, case: NodeId, path: &[String]) -> Tag {
         let mut map = match self.build(case, path) {
-            NbtTag::Compound(map) => map,
-            _ => NbtCompound::default(),
+            Tag::Compound(map) => map,
+            _ => Compound::default(),
         };
-        map.insert(key, NbtTag::String(word.into()));
-        NbtTag::Compound(map)
+        map.insert(key, Tag::String(word.into()));
+        Tag::Compound(map)
     }
 
-    fn stack(&self) -> NbtTag {
+    fn stack(&self) -> Tag {
         compound([("id", self.entry(NameTable::Item))])
     }
 
-    fn slot(&self) -> NbtTag {
-        NbtTag::from(vec![compound([
-            ("slot", NbtTag::Int(0)),
+    fn slot(&self) -> Tag {
+        Tag::from(vec![compound([
+            ("slot", Tag::Int(0)),
             ("item", self.stack()),
         ])])
     }
 
-    fn walks(&self, root: NodeId, mut value: NbtTag) -> bool {
+    fn walks(&self, root: NodeId, mut value: Tag) -> bool {
         let sent = value.clone();
         walk_saved(self.table, root, &mut value, self.names, &mut Strict).is_ok() && value == sent
     }
 }
 
-fn compound<const N: usize>(entries: [(&str, NbtTag); N]) -> NbtTag {
-    NbtTag::Compound(NbtCompound::from_iter(entries))
+fn compound<const N: usize>(entries: [(&str, Tag); N]) -> Tag {
+    Tag::Compound(Compound::from_iter(entries))
 }
 
-fn without(value: &mut NbtTag, path: &[String], field: &str) -> bool {
+fn without(value: &mut Tag, path: &[String], field: &str) -> bool {
     let Some((step, rest)) = path.split_first() else {
-        let NbtTag::Compound(map) = value else {
+        let Tag::Compound(map) = value else {
             return false;
         };
         let before = map.len();
@@ -391,14 +396,14 @@ fn without(value: &mut NbtTag, path: &[String], field: &str) -> bool {
         return map.len() != before;
     };
     match value {
-        NbtTag::List(list) if step == "[]" => {
+        Tag::List(list) if step == "[]" => {
             let mut done = false;
             for value in list.items_mut() {
                 done |= without(value, rest, field);
             }
             done
         }
-        NbtTag::Compound(map) => {
+        Tag::Compound(map) => {
             if map.contains_key(step) {
                 return map
                     .get_mut(step)
@@ -512,7 +517,7 @@ fn every_row_of_the_absent_fields_walks_as_the_game_reads_it() {
 }
 
 impl Builder<'_> {
-    fn kind(&self, kind: &str) -> (NodeId, NbtTag, Option<&'static str>) {
+    fn kind(&self, kind: &str) -> (NodeId, Tag, Option<&'static str>) {
         let found = (0..u16::MAX)
             .map(NodeId)
             .take_while(|node| self.table.node(*node).is_some())
@@ -526,7 +531,8 @@ impl Builder<'_> {
                         | (
                             "tag",
                             Some(Shape::Choice {
-                                tag: Tag::Word { .. } | Tag::Entry { .. },
+                                tag: mcrs_minecraft_item_shape::Tag::Word { .. }
+                                    | mcrs_minecraft_item_shape::Tag::Entry { .. },
                                 ..
                             })
                         )
@@ -551,16 +557,18 @@ impl Builder<'_> {
         let value = match kind {
             "stack" => compound([
                 ("id", self.entry(NameTable::Item)),
-                ("count", NbtTag::Int(1)),
+                ("count", Tag::Int(1)),
                 ("components", compound([])),
             ]),
             "slots" => self.slot(),
-            "bounds" => compound([("min", NbtTag::Int(1)), ("max", NbtTag::Int(2))]),
+            "bounds" => compound([("min", Tag::Int(1)), ("max", Tag::Int(2))]),
             _ => self.build(node, &[]),
         };
         let key = match self.table.node(node) {
             Some(Shape::Choice {
-                tag: Tag::Word { key, .. } | Tag::Entry { key, .. },
+                tag:
+                    mcrs_minecraft_item_shape::Tag::Word { key, .. }
+                    | mcrs_minecraft_item_shape::Tag::Entry { key, .. },
                 ..
             }) => Some(*key),
             _ => None,

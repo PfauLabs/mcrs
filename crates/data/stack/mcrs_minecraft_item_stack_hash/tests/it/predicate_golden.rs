@@ -1,7 +1,7 @@
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_stack_hash::HashScratch;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use serde::Deserialize;
 
 use crate::plain_golden::hash_of;
@@ -26,7 +26,7 @@ const UNSETTLED: [(&str, &str); 2] = [
 struct Case {
     kind: String,
     input: String,
-    json: NbtTag,
+    json: Tag,
     hash: i32,
     wire: String,
     ordered: bool,
@@ -40,7 +40,7 @@ fn value(component: ComponentType, json: &str) -> Vec<u8> {
     read_json(component, json).unwrap_or_else(|error| panic!("{json}: {error}"))
 }
 
-fn tree(json: &str) -> NbtTag {
+fn tree(json: &str) -> Tag {
     serde_json::from_str(json).expect("the walk writes JSON")
 }
 

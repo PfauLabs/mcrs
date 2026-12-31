@@ -6,11 +6,11 @@ mod check;
 mod encoded_tag;
 mod error;
 mod kind;
-mod nbt_tag;
 mod number;
 mod payload;
 mod put;
 mod string;
+mod tag;
 mod view;
 mod wire;
 mod writer;
@@ -24,12 +24,11 @@ pub use kind::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID, Kind,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
-pub use nbt_tag::{
-    CompoundRef, List, ListRef, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
-    NBT_LONG_ARRAY_TAG, NbtCompound, NbtTag, TagRef, deepest, double_identity, float_identity,
-    unite_repeated_keys,
-};
 pub use number::Number;
 pub use string::{StrRef, TagString, TextRef};
+pub use tag::{
+    Compound, CompoundRef, List, ListRef, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
+    NBT_LONG_ARRAY_TAG, Tag, TagRef, deepest, double_identity, float_identity, unite_repeated_keys,
+};
 pub use view::{CompoundView, Content, Entry, ListView, TagView};
 pub use writer::{Done, Held, LARGEST_NUMBER, ListHead, Writer, is_plain_pair};

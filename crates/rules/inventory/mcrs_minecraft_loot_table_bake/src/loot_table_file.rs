@@ -8,7 +8,7 @@ use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
 use mcrs_minecraft_loot_condition_file::{
     ConditionFile, EntityTarget, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
@@ -296,7 +296,7 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_banner_pattern", alias = "set_banner_pattern")]
     SetBannerPattern {
         #[serde(deserialize_with = "free_nbt")]
-        patterns: NbtTag,
+        patterns: Tag,
         append: bool,
     },
     #[serde(rename = "minecraft:set_potion", alias = "set_potion")]

@@ -15,7 +15,7 @@ use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_shape_codec::read_wire;
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_wire::{Decode, Encode};
@@ -55,7 +55,7 @@ fn from_json(kind: &str, json: &str) -> Option<Result<Vec<u8>, String>> {
 
 fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
     let bytes = unhex(nbt);
-    let tag = NbtTag::decode(&mut &bytes[..]).expect("the sample is network NBT");
+    let tag = Tag::decode(&mut &bytes[..]).expect("the sample is network NBT");
     saved_read(kind, TagDeserializer(tag.view()))
 }
 
@@ -77,7 +77,7 @@ fn wire_read_bytes(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
     Ok(value)
 }
 
-fn saved_tree(kind: &str, value: &[u8]) -> Option<NbtTag> {
+fn saved_tree(kind: &str, value: &[u8]) -> Option<Tag> {
     let saved = Saved::new(SHAPES, component(kind), value, report_names().unwrap())?;
     to_nbt_tag(&saved).ok()
 }
@@ -279,7 +279,7 @@ fn assert_accepted(cases: &[(RootId, impl AsRef<str>, bool)]) {
     for (root, json, accepted) in cases {
         let json = json.as_ref();
         let from_json = root_read(*root, &mut serde_json::Deserializer::from_str(json));
-        let tag: NbtTag = free_nbt(&mut serde_json::Deserializer::from_str(json)).expect(json);
+        let tag: Tag = free_nbt(&mut serde_json::Deserializer::from_str(json)).expect(json);
         let from_tag = root_read(*root, TagDeserializer(tag.view()));
         assert_eq!(from_json.is_some(), *accepted, "{json}");
         assert_eq!(from_tag, from_json, "{json}");

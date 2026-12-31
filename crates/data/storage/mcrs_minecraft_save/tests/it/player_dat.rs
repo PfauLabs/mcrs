@@ -5,8 +5,8 @@ use std::sync::LazyLock;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 use uuid::Uuid;
@@ -108,14 +108,14 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     )
     .unwrap();
 
-    let read = |bytes: &[u8]| -> NbtCompound {
+    let read = |bytes: &[u8]| -> Compound {
         from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited()).unwrap()
     };
     let original = read(&VANILLA);
     let ours = read(&rewritten);
     assert_eq!(
-        sorted(NbtTag::Compound(original.clone())),
-        sorted(NbtTag::Compound(ours.clone()))
+        sorted(Tag::Compound(original.clone())),
+        sorted(Tag::Compound(ours.clone()))
     );
 
     let again = read_player_dat(&world, other).unwrap().unwrap();

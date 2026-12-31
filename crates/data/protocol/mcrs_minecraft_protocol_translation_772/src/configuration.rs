@@ -1,7 +1,7 @@
 use alloc::string::{String, ToString};
 use mcrs_minecraft_protocol_translation_core::Direction;
 
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as target;
 
@@ -58,25 +58,25 @@ fn code_of_conduct(
     Ok(())
 }
 
-fn rules_dialog(text: String) -> NbtCompound {
-    let mut message = NbtCompound::new();
+fn rules_dialog(text: String) -> Compound {
+    let mut message = Compound::new();
     message.insert(TYPE, PLAIN_MESSAGE.to_string());
     message.insert(CONTENTS, text);
-    let mut dialog = NbtCompound::new();
+    let mut dialog = Compound::new();
     dialog.insert(TYPE, CONFIRMATION.to_string());
     dialog.insert(TITLE, RULES_TITLE.to_string());
-    dialog.insert(BODY, NbtTag::Compound(message));
+    dialog.insert(BODY, Tag::Compound(message));
     dialog.insert(CAN_CLOSE_WITH_ESCAPE, false);
     dialog.insert(YES, button(ACCEPT_LABEL, ACCEPT));
     dialog.insert(NO, button(DECLINE_LABEL, DECLINE));
     dialog
 }
 
-fn button(label: &str, id: &str) -> NbtCompound {
-    let mut action = NbtCompound::new();
+fn button(label: &str, id: &str) -> Compound {
+    let mut action = Compound::new();
     action.insert(TYPE, CUSTOM.to_string());
     action.insert(ID, id.to_string());
-    let mut button = NbtCompound::new();
+    let mut button = Compound::new();
     button.insert(LABEL, label.to_string());
     button.insert(ACTION, action);
     button

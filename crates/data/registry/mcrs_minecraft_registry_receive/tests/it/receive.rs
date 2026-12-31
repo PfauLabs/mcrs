@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use mcrs_minecraft_datapack::ReadError;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registries::{
     Declaration, Diagnostic, Diagnostics, Registries, RegistriesBuilder, Stage,
 };
@@ -9,7 +9,7 @@ use mcrs_minecraft_registry_receive::{Received, receive};
 
 use crate::support::{Damage, damage, names, report_errors, rl, synced_damage, tag, value};
 
-fn compound(message_id: &str) -> NbtTag {
+fn compound(message_id: &str) -> Tag {
     mcrs_minecraft_nbt_serde::to_nbt_tag(&Damage {
         message_id: message_id.to_owned(),
         exhaustion: 0.5,

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
 use mcrs_minecraft_snbt::parse_tag;
@@ -27,11 +27,11 @@ fn read(relative: &str) -> String {
 }
 
 struct Golden {
-    registries: BTreeMap<String, BTreeMap<String, NbtTag>>,
+    registries: BTreeMap<String, BTreeMap<String, Tag>>,
 }
 
 fn golden() -> Golden {
-    let mut registries: BTreeMap<String, BTreeMap<String, NbtTag>> = BTreeMap::new();
+    let mut registries: BTreeMap<String, BTreeMap<String, Tag>> = BTreeMap::new();
     for line in fixture("registry_values").text().lines() {
         let mut fields = line.splitn(3, ' ');
         let registry = fields.next().unwrap();
@@ -143,7 +143,7 @@ fn walk(ours: TagRef<'_>, game: TagRef<'_>) -> Vec<Difference> {
 const SECTION_UNTYPED_COPIES: &str = "[registries whose untyped copies are replaced]";
 const SECTION_OTHERS: &str = "[other compared registries]";
 
-fn vanilla_entries(registry: &str) -> Option<BTreeMap<String, NbtTag>> {
+fn vanilla_entries(registry: &str) -> Option<BTreeMap<String, Tag>> {
     let sent = |packs| {
         sent_by(test_registries(), packs)
             .registries
@@ -172,8 +172,8 @@ fn render(registry: &str, entry: &str, difference: &Difference) -> String {
 
 fn compare_registry(
     registry: &str,
-    ours: &BTreeMap<String, NbtTag>,
-    game: &BTreeMap<String, NbtTag>,
+    ours: &BTreeMap<String, Tag>,
+    game: &BTreeMap<String, Tag>,
 ) -> BTreeSet<String> {
     let entries: BTreeSet<&String> = ours.keys().chain(game.keys()).collect();
     let mut lines = BTreeSet::new();
@@ -187,8 +187,8 @@ fn compare_registry(
             (ours, game) => {
                 lines.insert(format!(
                     "{registry} entry {entry} ours={} game={}",
-                    kind(ours.map(NbtTag::view)),
-                    kind(game.map(NbtTag::view))
+                    kind(ours.map(Tag::view)),
+                    kind(game.map(Tag::view))
                 ));
             }
         }

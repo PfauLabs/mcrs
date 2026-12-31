@@ -17,8 +17,8 @@ use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
@@ -274,7 +274,7 @@ fn the_map_decorations_of_a_map_prototype_hash_as_the_empty_map() {
     let stack = with_saved(
         stack(STONE, 1),
         DataComponentType::MapDecorations,
-        &NbtTag::Compound(NbtCompound::default()),
+        &Tag::Compound(Compound::default()),
     );
     let hashed = hashed(Some(&stack)).expect("the stack is not empty");
     assert_eq!(
@@ -351,7 +351,7 @@ fn the_click_that_the_game_wrote_holds_the_hashes_of_the_stack() {
     let named = with_saved(
         without_name,
         DataComponentType::CustomName,
-        &NbtTag::String("named".into()),
+        &Tag::String("named".into()),
     );
     assert_eq!(
         matches_hashed(Some(sword), Some(&named), &Names, &mut scratch),
@@ -374,7 +374,7 @@ fn a_hashed_stack_matches_a_stack_by_the_rule_of_the_specification() {
     let named = with_saved(
         held.clone(),
         DataComponentType::CustomName,
-        &NbtTag::String("named".into()),
+        &Tag::String("named".into()),
     );
     let named_claim = hashed(Some(&named));
     let air_claim = |count: i32| {

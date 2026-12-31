@@ -1,6 +1,5 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tag {
@@ -19,24 +18,26 @@ pub enum Tag {
 pub type Fields = &'static [(&'static str, Tag)];
 
 impl Tag {
-    pub fn to_nbt(&self) -> NbtTag {
+    pub fn to_nbt(&self) -> mcrs_minecraft_nbt::Tag {
         match *self {
-            Tag::Byte(value) => NbtTag::Byte(value),
-            Tag::Short(value) => NbtTag::Short(value),
-            Tag::Int(value) => NbtTag::Int(value),
-            Tag::Long(value) => NbtTag::Long(value),
-            Tag::Float(value) => NbtTag::Float(value),
-            Tag::Double(value) => NbtTag::Double(value),
-            Tag::String(value) => NbtTag::from(value.to_owned()),
-            Tag::List(items) => NbtTag::List(items.iter().map(Tag::to_nbt).collect()),
-            Tag::Compound(fields) => NbtTag::Compound(compound(fields)),
-            Tag::IntArray(ints) => NbtTag::from(ints.to_vec()),
+            Tag::Byte(value) => mcrs_minecraft_nbt::Tag::Byte(value),
+            Tag::Short(value) => mcrs_minecraft_nbt::Tag::Short(value),
+            Tag::Int(value) => mcrs_minecraft_nbt::Tag::Int(value),
+            Tag::Long(value) => mcrs_minecraft_nbt::Tag::Long(value),
+            Tag::Float(value) => mcrs_minecraft_nbt::Tag::Float(value),
+            Tag::Double(value) => mcrs_minecraft_nbt::Tag::Double(value),
+            Tag::String(value) => mcrs_minecraft_nbt::Tag::from(value.to_owned()),
+            Tag::List(items) => {
+                mcrs_minecraft_nbt::Tag::List(items.iter().map(Tag::to_nbt).collect())
+            }
+            Tag::Compound(fields) => mcrs_minecraft_nbt::Tag::Compound(compound(fields)),
+            Tag::IntArray(ints) => mcrs_minecraft_nbt::Tag::from(ints.to_vec()),
         }
     }
 }
 
-pub fn compound(fields: &[(&str, Tag)]) -> NbtCompound {
-    NbtCompound::from_iter(
+pub fn compound(fields: &[(&str, Tag)]) -> Compound {
+    Compound::from_iter(
         fields
             .iter()
             .map(|(name, tag)| ((*name).to_owned(), tag.to_nbt())),
@@ -50,7 +51,7 @@ fn bucket(name: &str, buckets: u32) -> u32 {
     (hash ^ (hash >> 16)) & (buckets - 1)
 }
 
-pub fn layered(layers: &[Fields]) -> NbtCompound {
+pub fn layered(layers: &[Fields]) -> Compound {
     let mut fields: Vec<(&str, Tag)> = Vec::new();
     for (name, tag) in layers.iter().copied().flatten() {
         match fields.iter_mut().find(|(known, _)| known == name) {
@@ -73,15 +74,16 @@ pub(super) enum BlockData {
         final_state: String,
         aligned: bool,
     },
-    Fixed(NbtCompound),
+    Fixed(Compound),
 }
 
-fn texts(fields: &[(&str, &str)]) -> NbtCompound {
-    NbtCompound::from_iter(
-        fields
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), NbtTag::from((*value).to_owned()))),
-    )
+fn texts(fields: &[(&str, &str)]) -> Compound {
+    Compound::from_iter(fields.iter().map(|(name, value)| {
+        (
+            (*name).to_owned(),
+            mcrs_minecraft_nbt::Tag::from((*value).to_owned()),
+        )
+    }))
 }
 
 pub(super) fn chest(loot_table: &str) -> BlockData {
@@ -92,7 +94,7 @@ pub(super) fn chest(loot_table: &str) -> BlockData {
 }
 
 impl BlockData {
-    pub(super) fn to_nbt(&self, vertical: bool) -> NbtCompound {
+    pub(super) fn to_nbt(&self, vertical: bool) -> Compound {
         match self {
             BlockData::Fixed(nbt) => nbt.clone(),
             BlockData::Jigsaw {

@@ -13,7 +13,7 @@ use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use serde::Deserialize;
@@ -84,7 +84,7 @@ pub(crate) fn read_golden_input(
     component: ComponentType,
     kind: &str,
     input: &str,
-    saved: &NbtTag,
+    saved: &Tag,
 ) -> Result<Vec<u8>, String> {
     let read = read_json(component, input);
     if !NOT_READ_FROM_A_DATA_PACK.contains(&(kind, input)) {
@@ -251,7 +251,7 @@ pub(crate) fn wire_matches(kind: &str, ours: &[u8], vanilla: &[u8]) -> bool {
     }
 }
 
-fn network_nbt_of(bytes: &[u8]) -> NbtTag {
+fn network_nbt_of(bytes: &[u8]) -> Tag {
     network_nbt(
         &bytes
             .iter()
@@ -260,7 +260,7 @@ fn network_nbt_of(bytes: &[u8]) -> NbtTag {
     )
 }
 
-pub(crate) fn json(text: &str) -> NbtTag {
+pub(crate) fn json(text: &str) -> Tag {
     free_nbt(&mut serde_json::Deserializer::from_str(text)).expect("the text is JSON")
 }
 
@@ -456,15 +456,15 @@ fn rejected_inputs_are_rejected() {
 #[test]
 fn records_read_a_list_no_better_than_vanilla_does() {
     for (kind, tag) in [
-        ("enchantable", NbtTag::from(vec![NbtTag::Int(7)])),
-        ("enchantable", NbtTag::Int(7)),
-        ("villager_food", NbtTag::from(vec![NbtTag::Int(7)])),
-        ("attack_animation", NbtTag::List(vec![].into())),
+        ("enchantable", Tag::from(vec![Tag::Int(7)])),
+        ("enchantable", Tag::Int(7)),
+        ("villager_food", Tag::from(vec![Tag::Int(7)])),
+        ("attack_animation", Tag::List(vec![].into())),
         (
             "attack_animation",
-            NbtTag::from(vec![NbtTag::String("stab".into()), NbtTag::Int(10)]),
+            Tag::from(vec![Tag::String("stab".into()), Tag::Int(10)]),
         ),
-        ("interact_animation", NbtTag::Int(6)),
+        ("interact_animation", Tag::Int(6)),
     ] {
         assert!(
             read_saved_value(type_of(kind), TagDeserializer(tag.clone())).is_err(),

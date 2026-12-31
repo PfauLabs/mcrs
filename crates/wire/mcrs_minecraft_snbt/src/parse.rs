@@ -1,20 +1,20 @@
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 
 use crate::build::{Tags, Validate};
 use crate::error::{SnbtError, SnbtErrorKind};
 use crate::reader::{Reader, Shape};
 
-pub fn read_tag(input: &str, start: usize) -> Result<(NbtTag, usize), SnbtError> {
+pub fn read_tag(input: &str, start: usize) -> Result<(Tag, usize), SnbtError> {
     let mut reader = Reader::new(input, start, Tags);
     let (tag, _) = reader.read()?;
     Ok((tag, reader.position()))
 }
 
-pub fn read_compound(input: &str, start: usize) -> Result<(NbtCompound, usize), SnbtError> {
+pub fn read_compound(input: &str, start: usize) -> Result<(Compound, usize), SnbtError> {
     let mut reader = Reader::new(input, start, Tags);
     match reader.read()? {
-        (NbtTag::Compound(compound), _) => Ok((compound, reader.position())),
+        (Tag::Compound(compound), _) => Ok((compound, reader.position())),
         _ => Err(expected_compound(reader.position())),
     }
 }
@@ -34,7 +34,7 @@ fn expected_compound(position: usize) -> SnbtError {
     }
 }
 
-fn full_text(input: &str) -> Result<(NbtTag, usize), SnbtError> {
+fn full_text(input: &str) -> Result<(Tag, usize), SnbtError> {
     let mut reader = Reader::new(input, 0, Tags);
     let (tag, _) = reader.read()?;
     let end = reader.position();
@@ -48,13 +48,13 @@ fn full_text(input: &str) -> Result<(NbtTag, usize), SnbtError> {
     Ok((tag, end))
 }
 
-pub fn parse_tag(input: &str) -> Result<NbtTag, SnbtError> {
+pub fn parse_tag(input: &str) -> Result<Tag, SnbtError> {
     full_text(input).map(|(tag, _)| tag)
 }
 
-pub fn parse_compound(input: &str) -> Result<NbtCompound, SnbtError> {
+pub fn parse_compound(input: &str) -> Result<Compound, SnbtError> {
     match full_text(input)? {
-        (NbtTag::Compound(compound), _) => Ok(compound),
+        (Tag::Compound(compound), _) => Ok(compound),
         (_, end) => Err(expected_compound(end)),
     }
 }

@@ -2,7 +2,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::str::FromStr;
 
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_snbt::read_compound;
 
 use crate::nbt_path::NbtPath;
@@ -170,7 +170,7 @@ impl Parser<'_> {
             .map_err(|_| NbtPathError::IndexOutOfRange { position: start })
     }
 
-    fn pattern(&mut self) -> Result<NbtCompound, NbtPathError> {
+    fn pattern(&mut self) -> Result<Compound, NbtPathError> {
         let (pattern, end) =
             read_compound(self.text, self.position).map_err(NbtPathError::Pattern)?;
         self.position = end;

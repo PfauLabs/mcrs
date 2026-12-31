@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_mob_effect::{
 };
 use mcrs_minecraft_mob_effect::{Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRemoveMobEffect, ClientboundUpdateMobEffect,
@@ -48,7 +48,7 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, Vec
     let numbers = with
         .iter()
         .filter_map(|argument| match argument {
-            TranslateArg::Number(NbtTag::Int(number)) => Some(*number),
+            TranslateArg::Number(Tag::Int(number)) => Some(*number),
             _ => None,
         })
         .collect();

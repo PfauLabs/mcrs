@@ -80,21 +80,21 @@ impl Decode<'_> for VillagerData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::NbtCompound;
-    use mcrs_minecraft_nbt::NbtTag;
+    use mcrs_minecraft_nbt::Compound;
+    use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_nbt::TagRef;
     use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 
-    fn compound(fields: &[(&str, NbtTag)]) -> NbtTag {
-        let mut compound = NbtCompound::default();
+    fn compound(fields: &[(&str, Tag)]) -> Tag {
+        let mut compound = Compound::default();
         for (name, tag) in fields {
             compound.insert(*name, tag.clone());
         }
-        NbtTag::Compound(compound)
+        Tag::Compound(compound)
     }
 
-    fn text(value: &str) -> NbtTag {
-        NbtTag::from(value.to_owned())
+    fn text(value: &str) -> Tag {
+        Tag::from(value.to_owned())
     }
 
     #[test]
@@ -102,13 +102,13 @@ mod tests {
         use VillagerProfession::{Librarian, None as Unemployed};
         use VillagerType::{Plains, Snow};
 
-        let cases: [(&str, NbtTag, Result<VillagerData, ()>); 9] = [
+        let cases: [(&str, Tag, Result<VillagerData, ()>); 9] = [
             (
                 "all three fields",
                 compound(&[
                     ("type", text("minecraft:snow")),
                     ("profession", text("minecraft:librarian")),
-                    ("level", NbtTag::Int(3)),
+                    ("level", Tag::Int(3)),
                 ]),
                 Ok(VillagerData::new(Snow, Librarian, 3)),
             ),
@@ -121,13 +121,13 @@ mod tests {
                 "no type",
                 compound(&[
                     ("profession", text("minecraft:librarian")),
-                    ("level", NbtTag::Int(2)),
+                    ("level", Tag::Int(2)),
                 ]),
                 Ok(VillagerData::new(Plains, Librarian, 2)),
             ),
             (
                 "no profession",
-                compound(&[("type", text("minecraft:snow")), ("level", NbtTag::Int(2))]),
+                compound(&[("type", text("minecraft:snow")), ("level", Tag::Int(2))]),
                 Ok(VillagerData::new(Snow, Unemployed, 2)),
             ),
             (
@@ -140,12 +140,12 @@ mod tests {
             ),
             (
                 "a level below the first is raised to it",
-                compound(&[("level", NbtTag::Int(-4))]),
+                compound(&[("level", Tag::Int(-4))]),
                 Ok(VillagerData::new(Plains, Unemployed, 1)),
             ),
             (
                 "a level above the last is kept",
-                compound(&[("level", NbtTag::Int(9))]),
+                compound(&[("level", Tag::Int(9))]),
                 Ok(VillagerData::new(Plains, Unemployed, 9)),
             ),
             (
@@ -166,7 +166,7 @@ mod tests {
             if let Ok(data) = read {
                 let written = to_nbt_tag(&data).unwrap();
                 assert_eq!(from_tag::<VillagerData>(written.clone()).unwrap(), data);
-                let NbtTag::Compound(written) = written else {
+                let Tag::Compound(written) = written else {
                     panic!("{label}: villager data is a compound");
                 };
                 assert_eq!(

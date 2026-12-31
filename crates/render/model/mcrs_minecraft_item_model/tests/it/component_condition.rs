@@ -14,7 +14,7 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_item_table::bake;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registry_fixtures::{RegistryLookup, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
@@ -126,7 +126,7 @@ struct Experiment {
 struct ExperimentStack {
     name: String,
     item: String,
-    patch: NbtTag,
+    patch: Tag,
 }
 
 #[derive(Deserialize)]
@@ -141,7 +141,7 @@ struct ExperimentCondition {
 #[derive(Deserialize)]
 struct ConditionFields {
     predicate: Option<String>,
-    value: Option<NbtTag>,
+    value: Option<Tag>,
 }
 
 impl ConditionFields {
@@ -216,7 +216,7 @@ fn experiment() -> Experiment {
 }
 
 fn stack(entry: &ExperimentStack) -> ItemStack {
-    let saved: NbtTag = serde_json::from_str(&format!(
+    let saved: Tag = serde_json::from_str(&format!(
         r#"{{"id": "{}", "count": 1, "components": {}}}"#,
         entry.item,
         serde_json::to_string(&entry.patch).unwrap()

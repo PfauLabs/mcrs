@@ -2,7 +2,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag, TagRef};
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BlockStateId;
 use serde::{Deserialize, Serialize};
@@ -115,7 +115,7 @@ pub fn try_resolve_state(blocks: &BlockDefinitions, state: &BlockState) -> Optio
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClientBlockState {
-    pub tag: NbtTag,
+    pub tag: Tag,
     pub unread: bool,
 }
 
@@ -135,7 +135,7 @@ pub fn client_block_state(
     };
     let Some(block) = name.and_then(|name| blocks.block(&name)) else {
         return ClientBlockState {
-            tag: NbtTag::from(Block::Air.as_static_str()),
+            tag: Tag::from(Block::Air.as_static_str()),
             unread: saved.is_some(),
         };
     };
@@ -152,17 +152,17 @@ pub fn client_block_state(
         unread |= stated.is_none();
         state = stated.unwrap_or(state);
     }
-    let id = NbtTag::from(block.identifier.as_str());
+    let id = Tag::from(block.identifier.as_str());
     let tag = match blocks.properties_of(state.number()) {
         Some((_, properties)) if !properties.is_empty() => {
-            let mut values = NbtCompound::new();
+            let mut values = Compound::new();
             for (property, value) in properties {
                 values.insert(&property, value);
             }
-            let mut stated = NbtCompound::new();
+            let mut stated = Compound::new();
             stated.insert("id", id);
             stated.insert("properties", values);
-            NbtTag::Compound(stated)
+            Tag::Compound(stated)
         }
         _ => id,
     };

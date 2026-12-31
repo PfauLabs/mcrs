@@ -14,8 +14,8 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 
 pub use crate::fixture::*;
 
@@ -31,18 +31,18 @@ pub fn app() -> App {
     app
 }
 
-pub fn equippable(slot: &str) -> NbtCompound {
-    let mut saved = NbtCompound::new();
-    saved.insert("slot", NbtTag::from(slot.to_owned()));
+pub fn equippable(slot: &str) -> Compound {
+    let mut saved = Compound::new();
+    saved.insert("slot", Tag::from(slot.to_owned()));
     saved
 }
 
-pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameIds) -> ItemStack {
+pub fn wearing(stack: ItemStack, equippable: &Compound, names: &impl NameIds) -> ItemStack {
     let component = <Equippable<'static> as Typed>::TYPE;
     let mut bytes = Vec::new();
     read_saved_bytes(
         component,
-        &NbtTag::Compound(equippable.clone()),
+        &Tag::Compound(equippable.clone()),
         names,
         &mut bytes,
     )

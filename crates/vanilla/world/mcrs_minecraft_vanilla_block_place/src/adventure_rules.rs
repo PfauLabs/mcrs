@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_section::{BlockEntities, SectionIndex};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_location_predicate::{CanPlaceOn, any_predicate_matches, bake_held_predicates};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
@@ -47,11 +47,7 @@ impl AdventureRules<'_, '_> {
         )
     }
 
-    pub(crate) fn saved_block_entity(
-        &self,
-        dimension: Entity,
-        pos: BlockPos,
-    ) -> Option<NbtCompound> {
+    pub(crate) fn saved_block_entity(&self, dimension: Entity, pos: BlockPos) -> Option<Compound> {
         let section = self
             .sections
             .get(dimension)

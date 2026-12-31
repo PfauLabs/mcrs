@@ -5,7 +5,7 @@ use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, BedRule774, fold_bed_rule_774, fold_layers,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_protocol::nbt::{CompoundRef, NbtCompound, TagRef};
+use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, TagRef};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 pub(crate) const ATTRIBUTES: &str = "attributes";
@@ -14,7 +14,7 @@ const UNTRANSLATABLE: TranslateError = TranslateError::Unsupported;
 
 pub(crate) struct Climate {
     pub(crate) key: String,
-    pub(crate) attributes: Option<NbtCompound>,
+    pub(crate) attributes: Option<Compound>,
     pub(crate) end_sky: bool,
 }
 

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_mob_effect::ActiveEffects;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::{from_tag, write_file};
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
@@ -33,21 +33,21 @@ impl<V> PaletteLookup<V> for NoBlocks {
     }
 }
 
-fn compound(entries: impl IntoIterator<Item = (&'static str, NbtTag)>) -> NbtCompound {
+fn compound(entries: impl IntoIterator<Item = (&'static str, Tag)>) -> Compound {
     entries
         .into_iter()
         .map(|(key, value)| (key.to_owned(), value))
         .collect()
 }
 
-fn list(entry: NbtCompound) -> NbtTag {
-    NbtTag::from(vec![NbtTag::Compound(entry)])
+fn list(entry: Compound) -> Tag {
+    Tag::from(vec![Tag::Compound(entry)])
 }
 
-fn column(key: &'static str, entry: NbtCompound) -> Chunk {
+fn column(key: &'static str, entry: Compound) -> Chunk {
     let column = compound([
-        ("DataVersion", NbtTag::Int(VERSION.world_version)),
-        ("status", NbtTag::String("minecraft:full".into())),
+        ("DataVersion", Tag::Int(VERSION.world_version)),
+        ("status", Tag::String("minecraft:full".into())),
         (key, list(entry)),
     ]);
     let mut bytes = Vec::new();
@@ -55,7 +55,7 @@ fn column(key: &'static str, entry: NbtCompound) -> Chunk {
     parse_chunk(&bytes, &mut NoBlocks, &mut NoBlocks, |_| true).unwrap()
 }
 
-fn section(tag: NbtTag) -> Read {
+fn section(tag: Tag) -> Read {
     let y = column("sections", compound([("Y", tag)])).sections[0].y;
     if (4..=6).contains(&y) {
         Read::Number(y.into())
@@ -64,14 +64,14 @@ fn section(tag: NbtTag) -> Read {
     }
 }
 
-fn block_tick(key: &str, tag: NbtTag) -> Read {
+fn block_tick(key: &str, tag: Tag) -> Read {
     let mut tick = compound([
-        ("i", NbtTag::String("minecraft:stone".into())),
-        ("x", NbtTag::Int(0)),
-        ("y", NbtTag::Int(0)),
-        ("z", NbtTag::Int(0)),
-        ("t", NbtTag::Int(0)),
-        ("p", NbtTag::Int(0)),
+        ("i", Tag::String("minecraft:stone".into())),
+        ("x", Tag::Int(0)),
+        ("y", Tag::Int(0)),
+        ("z", Tag::Int(0)),
+        ("t", Tag::Int(0)),
+        ("p", Tag::Int(0)),
     ]);
     tick.retain(|name, _| name != key);
     tick.insert(key, tag);
@@ -84,8 +84,8 @@ fn block_tick(key: &str, tag: NbtTag) -> Read {
     })
 }
 
-fn effect(key: &str, tag: NbtTag) -> Read {
-    let mut saved = compound([("id", NbtTag::String("minecraft:speed".into()))]);
+fn effect(key: &str, tag: Tag) -> Read {
+    let mut saved = compound([("id", Tag::String("minecraft:speed".into()))]);
     saved.insert(key, tag);
     let effects: ActiveEffects = from_tag(list(saved)).unwrap();
     let level = &effects.iter().next().unwrap().level;
@@ -96,14 +96,14 @@ fn effect(key: &str, tag: NbtTag) -> Read {
     })
 }
 
-fn facing(tag: NbtTag) -> Read {
-    let item = compound([("id", NbtTag::String("minecraft:elytra".into()))]);
+fn facing(tag: Tag) -> Read {
+    let item = compound([("id", Tag::String("minecraft:elytra".into()))]);
     let frame = compound([
-        ("id", NbtTag::String("minecraft:item_frame".into())),
-        ("Pos", NbtTag::from(vec![NbtTag::Double(0.0); 3])),
-        ("Rotation", NbtTag::from(vec![NbtTag::Float(0.0); 2])),
-        ("UUID", NbtTag::from(vec![0; 4])),
-        ("Item", NbtTag::Compound(item)),
+        ("id", Tag::String("minecraft:item_frame".into())),
+        ("Pos", Tag::from(vec![Tag::Double(0.0); 3])),
+        ("Rotation", Tag::from(vec![Tag::Float(0.0); 2])),
+        ("UUID", Tag::from(vec![0; 4])),
+        ("Item", Tag::Compound(item)),
         ("Facing", tag),
     ]);
     match GeneratedEntity::from_compound(&frame).unwrap().kind {
@@ -112,13 +112,13 @@ fn facing(tag: NbtTag) -> Read {
     }
 }
 
-fn direction(tag: NbtTag) -> Read {
+fn direction(tag: Tag) -> Read {
     let piece = compound([
-        ("id", NbtTag::String("minecraft:mscrossing".into())),
-        ("BB", NbtTag::from(vec![0, 1, 2, 3, 4, 5])),
+        ("id", Tag::String("minecraft:mscrossing".into())),
+        ("BB", Tag::from(vec![0, 1, 2, 3, 4, 5])),
         ("D", tag),
     ]);
-    match from_tag(NbtTag::Compound(piece)).unwrap() {
+    match from_tag(Tag::Compound(piece)).unwrap() {
         SavedPiece::MineshaftCrossing { direction, .. } => Read::Number(direction.into()),
         piece => panic!("not a crossing: {piece:?}"),
     }

@@ -2,7 +2,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_translation_core::{Frame, HolderId, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Position;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -64,7 +64,7 @@ fn record_holders(
 }
 
 fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
-    let NbtTag::Compound(body) = entry.tag else {
+    let Tag::Compound(body) = entry.tag else {
         return Ok(());
     };
     let path = entry.id.path();
@@ -85,14 +85,14 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
     Ok(())
 }
 
-fn biome(body: &mut NbtCompound) {
-    if let Some(NbtTag::Compound(effects)) = body.get_mut("effects") {
+fn biome(body: &mut Compound) {
+    if let Some(Tag::Compound(effects)) = body.get_mut("effects") {
         effects.retain(|name, _| name != "dry_foliage_color");
     }
 }
 
-fn wolf_variant(body: &mut NbtCompound) {
-    let mut out = NbtCompound::new();
+fn wolf_variant(body: &mut Compound) {
+    let mut out = Compound::new();
     if let Some(assets) = body.get_compound("assets") {
         for (asset, texture) in WOLF_TEXTURES {
             if let Some(value) = assets.get(asset) {
@@ -100,6 +100,6 @@ fn wolf_variant(body: &mut NbtCompound) {
             }
         }
     }
-    out.insert("biomes", NbtTag::List(Vec::new().into()));
+    out.insert("biomes", Tag::List(Vec::new().into()));
     *body = out;
 }

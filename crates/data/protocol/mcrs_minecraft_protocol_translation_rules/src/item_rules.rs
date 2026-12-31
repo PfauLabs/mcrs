@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameIds, NameTable, Roots, Shape, ShapeTable};
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag, TagRef};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -94,7 +94,7 @@ fn default_counted(layouts: Option<LayoutPair>, item: &str, key: &str) -> bool {
 pub(crate) fn components_down(
     layouts: Option<LayoutPair>,
     item: &str,
-    components: &mut NbtCompound,
+    components: &mut Compound,
 ) -> u64 {
     let mut dropped = 0u64;
     components.retain(|key, _| {
@@ -108,7 +108,7 @@ pub(crate) fn components_down(
     dropped
 }
 
-pub fn drop_source_only_effects(layouts: Option<LayoutPair>, body: &mut NbtTag) -> u64 {
+pub fn drop_source_only_effects(layouts: Option<LayoutPair>, body: &mut Tag) -> u64 {
     let component =
         |name: &str| source_only_in(layouts, KeyTable::EnchantmentEffectComponentType, name);
     drop_effects(body, component, |field, value| match field {
@@ -120,11 +120,11 @@ pub fn drop_source_only_effects(layouts: Option<LayoutPair>, body: &mut NbtTag) 
     })
 }
 
-pub fn drop_source_only_attributes(layouts: Option<LayoutPair>, body: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(root) = body else {
+pub fn drop_source_only_attributes(layouts: Option<LayoutPair>, body: &mut Tag) -> u64 {
+    let Tag::Compound(root) = body else {
         return 0;
     };
-    let Some(NbtTag::Compound(attributes)) = root.get_mut(ATTRIBUTES) else {
+    let Some(Tag::Compound(attributes)) = root.get_mut(ATTRIBUTES) else {
         return 0;
     };
     retain_entries(attributes, |name, _| {
@@ -132,18 +132,14 @@ pub fn drop_source_only_attributes(layouts: Option<LayoutPair>, body: &mut NbtTa
     })
 }
 
-pub fn drop_source_only_tracks(
-    layouts: Option<LayoutPair>,
-    registry: &str,
-    body: &mut NbtTag,
-) -> u64 {
-    let NbtTag::Compound(root) = body else {
+pub fn drop_source_only_tracks(layouts: Option<LayoutPair>, registry: &str, body: &mut Tag) -> u64 {
+    let Tag::Compound(root) = body else {
         return 0;
     };
     if registry != TIMELINE {
         return 0;
     }
-    let Some(NbtTag::Compound(tracks)) = root.get_mut(TRACKS) else {
+    let Some(Tag::Compound(tracks)) = root.get_mut(TRACKS) else {
         return 0;
     };
     retain_entries(tracks, |name, _| {
@@ -152,14 +148,14 @@ pub fn drop_source_only_tracks(
 }
 
 pub fn drop_effects(
-    body: &mut NbtTag,
+    body: &mut Tag,
     component: impl Fn(&str) -> bool,
     source_only: impl Fn(&str, &str) -> bool,
 ) -> u64 {
-    let NbtTag::Compound(root) = body else {
+    let Tag::Compound(root) = body else {
         return 0;
     };
-    let Some(NbtTag::Compound(effects)) = root.get_mut(EFFECTS) else {
+    let Some(Tag::Compound(effects)) = root.get_mut(EFFECTS) else {
         return 0;
     };
     let mut removed = 0u64;
@@ -168,7 +164,7 @@ pub fn drop_effects(
             removed = removed.saturating_add(1);
             return false;
         }
-        if let NbtTag::List(parts) = value {
+        if let Tag::List(parts) = value {
             let lost = retain_counted(parts.items_mut(), |part| {
                 !names_any(part.view(), &source_only)
             });

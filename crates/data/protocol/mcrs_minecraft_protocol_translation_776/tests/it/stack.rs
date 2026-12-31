@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker};
@@ -285,7 +285,7 @@ fn pot_decorations_change_between_a_list_of_items_and_four_optional_stacks() {
 #[test]
 fn sherds_of_block_entity_data_go_up_as_four_present_id_only_sides() {
     let sherd = "minecraft:angler_pottery_sherd";
-    let side = |id: &str| NbtTag::Compound(nbt_of(vec![("id", string(id))]));
+    let side = |id: &str| Tag::Compound(nbt_of(vec![("id", string(id))]));
     let brick = || side("minecraft:brick");
     let pot = |protocol| {
         id(
@@ -294,7 +294,7 @@ fn sherds_of_block_entity_data_go_up_as_four_present_id_only_sides() {
             "minecraft:decorated_pot",
         )
     };
-    let value = |protocol, data: NbtCompound| [var(pot(protocol)), nbt_bytes(&data)].concat();
+    let value = |protocol, data: Compound| [var(pot(protocol)), nbt_bytes(&data)].concat();
     let apple = |protocol| item(protocol, "minecraft:apple");
     let table = [
         (
@@ -304,10 +304,10 @@ fn sherds_of_block_entity_data_go_up_as_four_present_id_only_sides() {
         (vec![], vec![brick(), brick(), brick(), brick()]),
     ];
     for (listed, sides) in table {
-        let old = nbt_of(vec![("sherds", NbtTag::from(listed))]);
+        let old = nbt_of(vec![("sherds", Tag::from(listed))]);
         let new = nbt_of(vec![(
             "sherds",
-            NbtTag::Compound(nbt_of(
+            Tag::Compound(nbt_of(
                 ["back", "left", "right", "front"]
                     .into_iter()
                     .zip(sides)
@@ -701,18 +701,18 @@ fn each_value_that_the_down_hop_loses_inside_a_component_is_counted() {
     }
 }
 
-fn nbt_of(fields: Vec<(&str, NbtTag)>) -> NbtCompound {
-    NbtCompound::from_iter(fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)))
+fn nbt_of(fields: Vec<(&str, Tag)>) -> Compound {
+    Compound::from_iter(fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)))
 }
 
-fn nbt_bytes(compound: &NbtCompound) -> Vec<u8> {
+fn nbt_bytes(compound: &Compound) -> Vec<u8> {
     let mut out = Vec::new();
     compound.encode(&mut out).unwrap();
     out
 }
 
-fn string(text: &str) -> NbtTag {
-    NbtTag::from(text.to_owned())
+fn string(text: &str) -> Tag {
+    Tag::from(text.to_owned())
 }
 
 #[test]
@@ -856,12 +856,12 @@ fn a_map_decoration_of_a_new_structure_becomes_a_red_marker() {
         let mut fields = vec![("type", string(kind))];
         if with_position {
             fields.extend([
-                ("x", NbtTag::Double(1.0)),
-                ("z", NbtTag::Double(2.0)),
-                ("rotation", NbtTag::Float(0.0)),
+                ("x", Tag::Double(1.0)),
+                ("z", Tag::Double(2.0)),
+                ("rotation", Tag::Float(0.0)),
             ]);
         }
-        NbtTag::Compound(nbt_of(fields))
+        Tag::Compound(nbt_of(fields))
     };
     let value = |kinds: [(&str, bool); 3]| {
         let fields = kinds
@@ -899,21 +899,21 @@ fn a_map_decoration_of_a_new_structure_becomes_a_red_marker() {
 
 #[test]
 fn a_decorated_pot_stack_gets_the_sherd_list_and_the_block_state_form() {
-    let sherd = NbtTag::Compound(nbt_of(vec![(
+    let sherd = Tag::Compound(nbt_of(vec![(
         "id",
         string("minecraft:angler_pottery_sherd"),
     )]));
-    let state = NbtTag::Compound(nbt_of(vec![
+    let state = Tag::Compound(nbt_of(vec![
         ("id", string("minecraft:oak_stairs")),
         (
             "properties",
-            NbtTag::Compound(nbt_of(vec![("facing", string("east"))])),
+            Tag::Compound(nbt_of(vec![("facing", string("east"))])),
         ),
     ]));
     let data = nbt_of(vec![
         (
             "sherds",
-            NbtTag::Compound(nbt_of(vec![("back", sherd.clone())])),
+            Tag::Compound(nbt_of(vec![("back", sherd.clone())])),
         ),
         ("block_state", state),
     ]);
@@ -924,12 +924,12 @@ fn a_decorated_pot_stack_gets_the_sherd_list_and_the_block_state_form() {
             "minecraft:decorated_pot",
         )
     };
-    let value = |protocol, data: &NbtCompound| [var(pot(protocol)), nbt_bytes(data)].concat();
+    let value = |protocol, data: &Compound| [var(pot(protocol)), nbt_bytes(data)].concat();
     let brick = || string("minecraft:brick");
     let expected = nbt_of(vec![
         (
             "sherds",
-            NbtTag::from(vec![
+            Tag::from(vec![
                 string("minecraft:angler_pottery_sherd"),
                 brick(),
                 brick(),
@@ -938,11 +938,11 @@ fn a_decorated_pot_stack_gets_the_sherd_list_and_the_block_state_form() {
         ),
         (
             "block_state",
-            NbtTag::Compound(nbt_of(vec![
+            Tag::Compound(nbt_of(vec![
                 ("Name", string("minecraft:oak_stairs")),
                 (
                     "Properties",
-                    NbtTag::Compound(nbt_of(vec![("facing", string("east"))])),
+                    Tag::Compound(nbt_of(vec![("facing", string("east"))])),
                 ),
             ])),
         ),
@@ -968,7 +968,7 @@ fn a_decorated_pot_stack_gets_the_sherd_list_and_the_block_state_form() {
     );
 }
 
-fn typed(protocol: i32, entity: &str, fields: Vec<(&str, NbtTag)>) -> Vec<u8> {
+fn typed(protocol: i32, entity: &str, fields: Vec<(&str, Tag)>) -> Vec<u8> {
     [
         var(id(protocol, "minecraft:entity_type", entity)),
         nbt_bytes(&nbt_of(fields)),
@@ -976,33 +976,33 @@ fn typed(protocol: i32, entity: &str, fields: Vec<(&str, NbtTag)>) -> Vec<u8> {
     .concat()
 }
 
-fn block_state(id: &str, facing: &str) -> NbtTag {
-    NbtTag::Compound(nbt_of(vec![
+fn block_state(id: &str, facing: &str) -> Tag {
+    Tag::Compound(nbt_of(vec![
         ("id", string(id)),
         (
             "properties",
-            NbtTag::Compound(nbt_of(vec![("facing", string(facing))])),
+            Tag::Compound(nbt_of(vec![("facing", string(facing))])),
         ),
     ]))
 }
 
-fn old_block_state(name: &str, facing: &str) -> NbtTag {
-    NbtTag::Compound(nbt_of(vec![
+fn old_block_state(name: &str, facing: &str) -> Tag {
+    Tag::Compound(nbt_of(vec![
         ("Name", string(name)),
         (
             "Properties",
-            NbtTag::Compound(nbt_of(vec![("facing", string(facing))])),
+            Tag::Compound(nbt_of(vec![("facing", string(facing))])),
         ),
     ]))
 }
 
 #[test]
 fn the_entity_data_of_a_stack_gets_the_block_state_form_and_the_substitute_entity_type() {
-    let snow = NbtTag::Compound(nbt_of(vec![
+    let snow = Tag::Compound(nbt_of(vec![
         ("Name", string("minecraft:snow")),
         (
             "Properties",
-            NbtTag::Compound(nbt_of(vec![("layers", string("3"))])),
+            Tag::Compound(nbt_of(vec![("layers", string("3"))])),
         ),
     ]));
     let cases = [
@@ -1065,7 +1065,7 @@ fn the_entity_data_of_a_stack_gets_the_block_state_form_and_the_substitute_entit
 #[test]
 fn a_bucket_entity_stays_in_both_directions() {
     let bucket = |fields| nbt_bytes(&nbt_of(fields));
-    let age = || ("Age", NbtTag::Int(5));
+    let age = || ("Age", Tag::Int(5));
     let apple = |protocol| item(protocol, "minecraft:apple");
     let new_form = bucket(vec![
         age(),
@@ -1088,7 +1088,7 @@ fn a_bucket_entity_stays_in_both_directions() {
     };
     assert_eq!(down(&of(777, &new_form)), of(776, &new_form));
     assert_eq!(up(&of(776, &old_form)), of(777, &old_form));
-    let plain = bucket(vec![age(), ("Health", NbtTag::Float(3.0))]);
+    let plain = bucket(vec![age(), ("Health", Tag::Float(3.0))]);
     assert_eq!(down(&of(777, &plain)), of(776, &plain));
 }
 
@@ -1386,11 +1386,11 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
 
 #[test]
 fn a_map_color_in_nbt_is_removed_going_up_and_each_one_is_counted() {
-    let compound = |fields: Vec<(&str, NbtTag)>| NbtTag::Compound(nbt_of(fields));
+    let compound = |fields: Vec<(&str, Tag)>| Tag::Compound(nbt_of(fields));
     let components = |colored: bool, removed: bool| {
-        let mut fields = vec![("minecraft:max_stack_size", NbtTag::Int(16))];
+        let mut fields = vec![("minecraft:max_stack_size", Tag::Int(16))];
         if colored {
-            fields.push(("minecraft:map_color", NbtTag::Int(1)));
+            fields.push(("minecraft:map_color", Tag::Int(1)));
         }
         if removed {
             fields.push(("!minecraft:map_color", compound(vec![])));
@@ -1402,7 +1402,7 @@ fn a_map_color_in_nbt_is_removed_going_up_and_each_one_is_counted() {
             "items",
             compound(vec![(
                 "contains",
-                NbtTag::from(vec![compound(vec![(
+                Tag::from(vec![compound(vec![(
                     "components",
                     components(colored, false),
                 )])]),
@@ -1436,8 +1436,8 @@ fn a_map_color_in_nbt_is_removed_going_up_and_each_one_is_counted() {
         (DataComponentType::CustomName, hover(true), hover(false), 2),
     ];
     for (kind, source, target, counted) in table {
-        let of = |protocol, kind, value: NbtTag| {
-            let NbtTag::Compound(value) = value else {
+        let of = |protocol, kind, value: Tag| {
+            let Tag::Compound(value) = value else {
                 panic!("a compound");
             };
             stack_of(apple(protocol), &[(kind, nbt_bytes(&value))], &[])

@@ -1,18 +1,18 @@
 use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Tag, TagRef};
 
 use crate::golden::GOLDEN;
 use mcrs_minecraft_snbt::*;
 
-fn hex(tag: &NbtTag) -> String {
+fn hex(tag: &Tag) -> String {
     let mut bytes = Vec::new();
     mcrs_minecraft_nbt_serde::encode_wire(tag, &mut bytes).unwrap();
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn decode(mut bytes: &[u8]) -> NbtTag {
+fn decode(mut bytes: &[u8]) -> Tag {
     mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut Budget::unlimited()).unwrap()
 }
 
@@ -73,7 +73,7 @@ fn formats_numbers_like_java() {
 #[test]
 fn json_numbers_are_typed_like_json_ops() {
     for case in &GOLDEN.json_typing {
-        let tag: NbtTag = free_nbt(&mut serde_json::Deserializer::from_str(&case.json)).unwrap();
+        let tag: Tag = free_nbt(&mut serde_json::Deserializer::from_str(&case.json)).unwrap();
         assert_eq!(write(&tag), case.tag, "{}", case.json);
     }
 }
@@ -127,7 +127,7 @@ fn the_text_form_spaces_entries_and_folds_deep_and_long_values() {
 
 fn assert_validation_agrees(input: &str) {
     match read_tag(input, 0) {
-        Ok((NbtTag::Compound(_), end)) => {
+        Ok((Tag::Compound(_), end)) => {
             assert_eq!(check_compound(input, 0), Ok(end), "validation of {input:?}");
         }
         Ok(_) => assert!(check_compound(input, 0).is_err(), "validation of {input:?}"),
@@ -442,7 +442,7 @@ fn a_tag_deeper_than_512_levels_is_rejected_at_the_opening_of_level_513() {
     }
     assert_eq!(
         read_tag(&calls(512), 0).map(|(tag, _)| tag),
-        Ok(NbtTag::Byte(1))
+        Ok(Tag::Byte(1))
     );
 }
 

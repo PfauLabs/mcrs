@@ -40,8 +40,8 @@ use mcrs_minecraft_item_stack_wire::strip_lengths;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_item_stack_wire::write_wire_not_empty;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
@@ -148,13 +148,13 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
     vec![
         (
             "max_stack_size",
-            with_saved(stone(), DataComponentType::MaxStackSize, &NbtTag::Int(16)),
+            with_saved(stone(), DataComponentType::MaxStackSize, &Tag::Int(16)),
             "01",
             "10",
         ),
         (
             "max_damage",
-            with_saved(stone(), DataComponentType::MaxDamage, &NbtTag::Int(1561)),
+            with_saved(stone(), DataComponentType::MaxDamage, &Tag::Int(1561)),
             "02",
             "990c",
         ),
@@ -165,7 +165,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             with_saved(
                 stone(),
                 DataComponentType::ItemModel,
-                &NbtTag::String("minecraft:stone".into()),
+                &Tag::String("minecraft:stone".into()),
             ),
             "0a",
             "0f 6d696e6563726166743a73746f6e65",
@@ -175,7 +175,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             with_saved(
                 stone(),
                 DataComponentType::Rarity,
-                &NbtTag::String("epic".into()),
+                &Tag::String("epic".into()),
             ),
             "0c",
             "03",
@@ -195,7 +195,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
         ("tooltip_display", tooltip(stone()), "12", "01 01 02 03 01"),
         (
             "repair_cost",
-            with_saved(stone(), DataComponentType::RepairCost, &NbtTag::Int(3)),
+            with_saved(stone(), DataComponentType::RepairCost, &Tag::Int(3)),
             "13",
             "03",
         ),
@@ -500,7 +500,7 @@ fn an_item_template_on_the_wire_is_the_item_then_the_count_then_the_patch() {
     }
 }
 
-pub(super) fn saved(snbt: &str) -> NbtCompound {
+pub(super) fn saved(snbt: &str) -> Compound {
     parse_compound(snbt).expect("the test input is valid SNBT")
 }
 
@@ -601,7 +601,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
     }
 
     let mut entity_data = Vec::new();
-    NbtTag::Compound(saved("{x:1}"))
+    Tag::Compound(saved("{x:1}"))
         .write(&mut entity_data)
         .expect("the compound has a network form");
     let saved_only = stack(STONE, 1).with_entry(PatchEntry::Unknown(UndecodedValue {
@@ -616,11 +616,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         let written = write_wire(Some(&stack), &IndexedNames, &mut Vec::new());
         assert_eq!(written, Err(expected.clone()), "{expected:?}");
     }
-    let repaired = with_saved(
-        stack(STONE, 1),
-        DataComponentType::RepairCost,
-        &NbtTag::Int(1),
-    );
+    let repaired = with_saved(stack(STONE, 1), DataComponentType::RepairCost, &Tag::Int(1));
     assert_eq!(
         write_wire(Some(&repaired), &ItemsOnly, &mut Vec::new()),
         Ok(())
@@ -718,7 +714,7 @@ fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: us
     }
     let tree = |bytes: &[u8]| {
         let mut rest = bytes;
-        let tag = NbtTag::decode(&mut rest).expect("the component is one NBT value");
+        let tag = Tag::decode(&mut rest).expect("the component is one NBT value");
         assert!(
             rest.is_empty(),
             "{kind}: the component has no bytes after its NBT value"
@@ -792,11 +788,11 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
             header.len() + length.len(),
         );
 
-        let tag = NbtTag::decode(&mut &*unhex(nbt)).expect("the golden holds one NBT value");
-        let mut patch = NbtCompound::new();
+        let tag = Tag::decode(&mut &*unhex(nbt)).expect("the golden holds one NBT value");
+        let mut patch = Compound::new();
         patch.insert(format!("minecraft:{}", value.kind), tag);
         let mut saved = saved(r#"{id:"minecraft:stone"}"#);
-        saved.insert("components", NbtTag::Compound(patch));
+        saved.insert("components", Tag::Compound(patch));
         let from_saved =
             read_saved(&saved, &IndexedNames).expect("the game saved a valid component");
         if value.kind == "lodestone_tracker" && read != Some(from_saved.clone()) {
@@ -997,7 +993,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
  {
     let golden = fixture("item_registry_refs").text();
     let mut is_equippable = false;
-    let mut nbt: Option<NbtTag> = None;
+    let mut nbt: Option<Tag> = None;
     let mut checked = 0;
     for line in golden.lines() {
         if let Some(sample) = line.strip_prefix("sample minecraft:") {
@@ -1007,7 +1003,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             continue;
         } else if let Some(bytes) = line.strip_prefix("  nbt ") {
             let bytes = unhex(bytes);
-            nbt = Some(NbtTag::decode(&mut &*bytes).expect("the golden holds one NBT value"));
+            nbt = Some(Tag::decode(&mut &*bytes).expect("the golden holds one NBT value"));
         } else if let Some(component) = line.strip_prefix("  wire ") {
             let nbt = nbt
                 .take()
@@ -1016,10 +1012,10 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             let read = read_all(&bare, read_wire).expect("the game wrote it");
             assert_eq!(hex(&wire(read.as_ref())), hex(&bare), "{component}");
 
-            let mut patch = NbtCompound::new();
+            let mut patch = Compound::new();
             patch.insert("minecraft:equippable", nbt);
             let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-            stone.insert("components", NbtTag::Compound(patch.clone()));
+            stone.insert("components", Tag::Compound(patch.clone()));
             let from_saved =
                 read_saved(&stone, &IndexedNames).expect("the game saved a valid component");
             assert_eq!(read, Some(from_saved.clone()), "{component}");
@@ -1029,7 +1025,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             assert!(
                 written
                     .get("components")
-                    .is_some_and(|written| NbtTag::Compound(patch).eq_unordered(written)),
+                    .is_some_and(|written| Tag::Compound(patch).eq_unordered(written)),
                 "{component}"
             );
             checked += 1;
@@ -1059,16 +1055,15 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
     for golden in golden_cases(GoldenSet::Changed) {
         let case = golden.case;
         let kind = golden.kind;
-        let nbt =
-            NbtTag::decode(&mut &*unhex(&golden.nbt)).expect("the golden holds one NBT value");
+        let nbt = Tag::decode(&mut &*unhex(&golden.nbt)).expect("the golden holds one NBT value");
         let bare = with_one_component(kind, &golden.wire);
         let read = read_all(&bare, read_wire).expect("the game wrote it");
         assert_eq!(hex(&wire(read.as_ref())), hex(&bare), "{case}");
 
-        let mut patch = NbtCompound::new();
+        let mut patch = Compound::new();
         patch.insert(format!("minecraft:{kind}"), nbt);
         let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-        stone.insert("components", NbtTag::Compound(patch.clone()));
+        stone.insert("components", Tag::Compound(patch.clone()));
         let from_saved =
             read_saved(&stone, &IndexedNames).expect("the game saved a valid component");
         assert_eq!(read, Some(from_saved.clone()), "{case}");
@@ -1078,7 +1073,7 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
         assert!(
             written
                 .get("components")
-                .is_some_and(|written| NbtTag::Compound(patch).eq_unordered(written)),
+                .is_some_and(|written| Tag::Compound(patch).eq_unordered(written)),
             "{case}"
         );
     }
@@ -1239,7 +1234,7 @@ fn a_named_colour_equals_its_rgb_value_and_keeps_its_spelling() {
             panic!("the name is a map");
         };
         let color = name.get("color");
-        assert_eq!(color, Some(NbtTag::String(spelling.into()).view()));
+        assert_eq!(color, Some(Tag::String(spelling.into()).view()));
 
         let from_saved = read_saved(&written, &IndexedNames).expect("the written form reads");
         let from_wire = read_all(&wire(Some(stack)), read_wire)
@@ -1433,7 +1428,7 @@ fn a_length_prefixed_frame_checks_the_range_of_a_decoded_value_only() {
             Ok(Some(with_saved(
                 stack(STONE, 1),
                 DataComponentType::MaxDamage,
-                &NbtTag::Int(5),
+                &Tag::Int(5),
             ))),
         ),
         (unhex("01 00 00 00"), Ok(None)),
@@ -1536,7 +1531,7 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
         .get("minecraft:block_state")
         .expect("the block state is saved");
     assert!(
-        NbtTag::Compound(saved(r#"{a:"2"}"#)).eq_unordered(state),
+        Tag::Compound(saved(r#"{a:"2"}"#)).eq_unordered(state),
         "{state:?}"
     );
 }

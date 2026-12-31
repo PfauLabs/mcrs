@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 
-use mcrs_minecraft_protocol::nbt::NbtCompound;
+use mcrs_minecraft_protocol::nbt::Compound;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, TranslateError};
@@ -44,7 +44,7 @@ pub(crate) fn bed_data(
         &[],
         |e| {
             let here = e.here();
-            e.insert(&here, &(position, bed, NbtCompound::new()))
+            e.insert(&here, &(position, bed, Compound::new()))
         },
     )
 }

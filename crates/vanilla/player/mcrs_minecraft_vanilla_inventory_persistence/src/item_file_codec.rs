@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::SlotStack;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Tag, TagRef};
 
 use crate::EnderItems;
 use crate::player_file_codec::decode_error;
@@ -55,7 +55,7 @@ fn capture_ender_items(
     world: &World,
     holder: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let Some(items) = world.get::<EnderItems>(holder) else {
         return Ok(None);
     };
@@ -69,11 +69,11 @@ fn capture_ender_items(
                 slotted.stack.as_template(),
                 &names,
             )
-            .map(NbtTag::Compound)
+            .map(Tag::Compound)
             .map_err(|error| encode_error(ENDER_ITEMS, error))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(NbtTag::from(list)))
+    Ok(Some(Tag::from(list)))
 }
 
 fn apply_ender_items(

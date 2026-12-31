@@ -285,7 +285,7 @@ fn a_file_without_a_dimension_keeps_its_position_when_the_spawn_dimension_is_clo
     use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
     use mcrs_minecraft_engine_shared::SavedSpawn;
     use mcrs_minecraft_motion_state::Rotation;
-    use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+    use mcrs_minecraft_nbt::{Compound, Tag};
     use mcrs_minecraft_save::{PlayerDat, RespawnData, write_player_dat};
 
     #[derive(Resource, Default)]
@@ -328,11 +328,11 @@ fn a_file_without_a_dimension_keeps_its_position_when_the_spawn_dimension_is_clo
     let at = DVec3::new(10.5, 70.0, -3.5);
     write_player_dat(&save, uuid, &{
         let data_version = PlayerDat::default().data_version;
-        let mut dat = PlayerDat::new(data_version, NbtCompound::new());
+        let mut dat = PlayerDat::new(data_version, Compound::new());
         dat.root
-            .insert("Pos", at.to_array().map(NbtTag::Double).to_vec());
+            .insert("Pos", at.to_array().map(Tag::Double).to_vec());
         dat.root
-            .insert("Rotation", [90.0, 10.0].map(NbtTag::Float).to_vec());
+            .insert("Rotation", [90.0, 10.0].map(Tag::Float).to_vec());
         dat
     })
     .unwrap();

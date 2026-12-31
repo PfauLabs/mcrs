@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt::{Budget, NetworkTag};
 
@@ -14,7 +14,7 @@ pub(crate) fn encode(tag: TagRef<'_>) -> Result<Box<[u8]>, SavedError> {
     Ok(bytes.into_boxed_slice())
 }
 
-pub(crate) fn decode(mut bytes: &[u8]) -> Result<NbtTag, SavedError> {
+pub(crate) fn decode(mut bytes: &[u8]) -> Result<Tag, SavedError> {
     let tag = NetworkTag::read(&mut bytes, &mut Budget::unlimited())
         .map_err(|_| SavedError::BadUndecodedBytes)?;
     if !bytes.is_empty() {

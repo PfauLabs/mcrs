@@ -9,7 +9,7 @@ use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::{NbtCompound, TagRef};
+use mcrs_minecraft_nbt::{Compound, TagRef};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -61,7 +61,7 @@ const MAGIC: &[u8; 8] = b"MCSTRGE0";
 
 struct DumpEntity {
     type_id: String,
-    nbt: NbtCompound,
+    nbt: Compound,
 }
 
 struct DumpChunk {
@@ -70,7 +70,7 @@ struct DumpChunk {
     count: u32,
     hash: u64,
     full: Option<Vec<([i32; 3], u32)>>,
-    block_entities: Vec<([i32; 3], String, NbtCompound)>,
+    block_entities: Vec<([i32; 3], String, Compound)>,
     entities: Vec<DumpEntity>,
     rng: [i64; 2],
 }
@@ -445,7 +445,7 @@ fn by_position(entities: &[TypedBlockEntity]) -> Vec<TypedBlockEntity> {
     settled
 }
 
-fn arrivals(entity: &GeneratedEntity, out: &mut Vec<NbtCompound>) -> Checked {
+fn arrivals(entity: &GeneratedEntity, out: &mut Vec<Compound>) -> Checked {
     let mut compound = to_nbt_compound(entity)?;
     let shulker = compound.get_str("id").as_deref() == Some("minecraft:shulker");
     compound
@@ -457,8 +457,8 @@ fn arrivals(entity: &GeneratedEntity, out: &mut Vec<NbtCompound>) -> Checked {
     Ok(())
 }
 
-fn projected(expected: &NbtCompound, ours: &NbtCompound) -> NbtCompound {
-    let mut out = NbtCompound::new();
+fn projected(expected: &Compound, ours: &Compound) -> Compound {
+    let mut out = Compound::new();
     for (key, _) in ours.iter() {
         let key = key.as_str();
         if let Some(value) = expected.get(&key) {
@@ -543,8 +543,8 @@ fn keys_the_level_generator_draws(id: &str) -> &'static [&'static str] {
     }
 }
 
-fn defined_by_the_game(entities: Vec<(String, NbtCompound)>) -> Vec<(String, NbtCompound)> {
-    let mut kept: Vec<(String, NbtCompound)> = Vec::new();
+fn defined_by_the_game(entities: Vec<(String, Compound)>) -> Vec<(String, Compound)> {
+    let mut kept: Vec<(String, Compound)> = Vec::new();
     for (id, mut nbt) in entities {
         if matches!(
             id.as_str(),
@@ -565,7 +565,7 @@ fn defined_by_the_game(entities: Vec<(String, NbtCompound)>) -> Vec<(String, Nbt
     kept
 }
 
-fn oversized_allay_group(entities: &[(String, NbtCompound)]) -> Option<String> {
+fn oversized_allay_group(entities: &[(String, Compound)]) -> Option<String> {
     entities
         .chunk_by(|(last, held), (id, nbt)| last == id && held.get("Pos") == nbt.get("Pos"))
         .filter_map(|group| Some((group.first()?, group.len())))
@@ -650,11 +650,7 @@ struct MobSetup<'a> {
 }
 
 impl MobSetup<'_> {
-    fn replayed(
-        &self,
-        expected: &[DumpEntity],
-        mut rng: WorldgenRandom,
-    ) -> Checked<Vec<NbtCompound>> {
+    fn replayed(&self, expected: &[DumpEntity], mut rng: WorldgenRandom) -> Checked<Vec<Compound>> {
         let mut out = Vec::new();
         let mut group = None;
         for entity in expected {

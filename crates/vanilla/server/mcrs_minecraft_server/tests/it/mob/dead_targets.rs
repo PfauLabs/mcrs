@@ -3,7 +3,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -238,7 +238,7 @@ const CASES: [Case; 14] = [
                 vec![
                     TranslateArg::Text(Text::translate("attribute.name.max_health", vec![])),
                     TranslateArg::Text(player_display_name("Dead", DEAD)),
-                    TranslateArg::Number(NbtTag::Double(20.0)),
+                    TranslateArg::Number(Tag::Double(20.0)),
                 ],
             )
         },

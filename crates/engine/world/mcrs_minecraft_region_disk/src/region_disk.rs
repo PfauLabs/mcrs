@@ -757,7 +757,7 @@ mod tests {
     }
 
     fn a_default_state_is_written_as_a_bare_id_and_any_other_with_all_its_properties() {
-        use mcrs_minecraft_nbt::NbtCompound;
+        use mcrs_minecraft_nbt::Compound;
         use mcrs_minecraft_nbt::TagRef;
 
         let dir = temp_dir("palette_shape");
@@ -796,7 +796,7 @@ mod tests {
         let region = mcrs_minecraft_region_file::RegionFile::open(dir.join("r.0.0.mca")).unwrap();
         let bytes = region.read_nbt(at).unwrap().unwrap();
         let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
-        let root: NbtCompound = mcrs_minecraft_nbt_serde::from_file(&bytes, budget).unwrap();
+        let root: Compound = mcrs_minecraft_nbt_serde::from_file(&bytes, budget).unwrap();
         let sections = root.get_list("sections").unwrap();
         let section = sections.get_compound(0).unwrap();
         let palette = section
@@ -825,19 +825,19 @@ mod tests {
 
     fn full_chunk_with_maps(keys: &[&str]) -> Chunk {
         use mcrs_minecraft_core::VERSION;
-        use mcrs_minecraft_nbt::NbtCompound;
-        use mcrs_minecraft_nbt::NbtTag;
+        use mcrs_minecraft_nbt::Compound;
+        use mcrs_minecraft_nbt::Tag;
 
-        let mut root = NbtCompound::new();
+        let mut root = Compound::new();
         root.insert("DataVersion", VERSION.world_version);
         root.insert("xPos", 0);
         root.insert("zPos", 0);
         root.insert("status", "minecraft:full".to_owned());
-        let mut heightmaps = NbtCompound::new();
+        let mut heightmaps = Compound::new();
         for key in keys {
             heightmaps.insert(
                 *key,
-                NbtTag::from(vec![
+                Tag::from(vec![
                     0_i64;
                     ColumnHeights::new(
                         core::num::NonZeroU32::new(16).unwrap(),
@@ -877,14 +877,14 @@ mod tests {
 
     fn unknown_block_entities_and_structures_round_trip() {
         use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, StructureStart};
-        use mcrs_minecraft_nbt::NbtCompound;
+        use mcrs_minecraft_nbt::Compound;
         use mcrs_minecraft_resource::ResourceLocationBuf;
         use mcrs_minecraft_scheduled_tick::TickUrgency;
         use std::collections::BTreeSet;
 
         let dir = temp_dir("extras");
         let _ = std::fs::remove_dir_all(&dir);
-        let mut raw = NbtCompound::new();
+        let mut raw = Compound::new();
         raw.insert("id", "test:unknown".to_owned());
         raw.insert("x", 1);
         raw.insert("y", 2);
@@ -980,24 +980,24 @@ mod tests {
 
     #[test]
     fn a_block_entity_that_does_not_decode_is_written_again_as_it_was_saved() {
-        use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+        use mcrs_minecraft_nbt::{Compound, Tag};
 
-        let mut raw = NbtCompound::new();
+        let mut raw = Compound::new();
         raw.insert("id", "minecraft:mob_spawner".to_owned());
         raw.insert("x", 1);
         raw.insert("y", 2);
         raw.insert("z", 3);
         raw.insert("SpawnData", 1);
-        let mut chest = NbtCompound::new();
+        let mut chest = Compound::new();
         chest.insert("id", "minecraft:chest".to_owned());
         chest.insert("x", 2);
         chest.insert("y", 2);
         chest.insert("z", 3);
         chest.insert("LootTable", "minecraft:chests/simple_dungeon".to_owned());
-        let mut stack = NbtCompound::new();
+        let mut stack = Compound::new();
         stack.insert("id", "minecraft:bread".to_owned());
-        chest.insert("Items", vec![NbtTag::Compound(stack)]);
-        let mut nameless = NbtCompound::new();
+        chest.insert("Items", vec![Tag::Compound(stack)]);
+        let mut nameless = Compound::new();
         nameless.insert("id", 7);
         nameless.insert("x", "east".to_owned());
         let placed = |compound, kind, at| {
@@ -1034,7 +1034,7 @@ mod tests {
     #[test]
     fn a_column_loads_each_block_entity_by_its_position_and_the_block_there() {
         let entry = |kind: Option<BlockEntityType>, [x, y, z]: [i32; 3], table: &str| {
-            let mut compound = mcrs_minecraft_nbt::NbtCompound::new();
+            let mut compound = mcrs_minecraft_nbt::Compound::new();
             compound.insert("x", x);
             compound.insert("y", y);
             compound.insert("z", z);
@@ -1197,13 +1197,13 @@ mod tests {
     }
 
     fn a_column_of_another_version_is_quarantined() {
-        use mcrs_minecraft_nbt::NbtCompound;
+        use mcrs_minecraft_nbt::Compound;
         use mcrs_minecraft_region_file::RegionFile;
 
         let dir = temp_dir("old_version");
         let _ = std::fs::remove_dir_all(&dir);
         let pos = ColumnPos::new(0, 0);
-        let mut root = NbtCompound::new();
+        let mut root = Compound::new();
         root.insert("DataVersion", 1);
         root.insert("xPos", 0);
         root.insert("zPos", 0);
@@ -1268,7 +1268,7 @@ mod tests {
     }
 
     fn a_bad_column_does_not_hide_its_neighbour() {
-        use mcrs_minecraft_nbt::NbtCompound;
+        use mcrs_minecraft_nbt::Compound;
 
         let dir = temp_dir("bad_column");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1278,7 +1278,7 @@ mod tests {
         write(&mut disk, bad, versioned(Block::Stone, ChunkStatus::Full)).unwrap();
         write(&mut disk, good, versioned(Block::Dirt, ChunkStatus::Full)).unwrap();
         let path = dir.join("region/r.0.0.mca");
-        let mut root = NbtCompound::new();
+        let mut root = Compound::new();
         root.insert("DataVersion", 1);
         let mut file = Vec::new();
         root.write_file(&mut file, "").unwrap();

@@ -4,9 +4,9 @@ use crate::budget::Budget;
 use crate::check::{Found, pass};
 use crate::error::{MAX_DEPTH, MalformedString, ReadError};
 use crate::kind::{END_ID, Kind};
-use crate::nbt_tag::{NbtTag, tree};
 use crate::payload::{root_kind, take_string};
 use crate::string::StrRef;
+use crate::tag::{Tag, tree};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NetworkTag<'a> {
@@ -237,7 +237,7 @@ impl<'a> EncodedTag<'a> {
     }
 
     #[inline]
-    pub fn to_tag(self) -> Result<NbtTag, MalformedString> {
+    pub fn to_tag(self) -> Result<Tag, MalformedString> {
         tree(&mut { self.payload }, self.kind)
     }
 }

@@ -1,12 +1,12 @@
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_save::{LEVEL_FORMAT_VERSION, WorldSummary, read_saves};
 
-fn listed(file: &str, data: NbtCompound) -> Vec<WorldSummary> {
+fn listed(file: &str, data: Compound) -> Vec<WorldSummary> {
     let saves = std::env::temp_dir().join(format!("mcrs-world-list-{}", uuid::Uuid::new_v4()));
     let world = saves.join("world");
     std::fs::create_dir_all(&world).unwrap();
-    let mut root = NbtCompound::new();
+    let mut root = Compound::new();
     root.insert("Data", data);
     std::fs::write(
         world.join(file),
@@ -20,7 +20,7 @@ fn listed(file: &str, data: NbtCompound) -> Vec<WorldSummary> {
 
 #[test]
 fn an_unknown_game_type_lists_as_survival() {
-    let mut data = NbtCompound::new();
+    let mut data = Compound::new();
     data.insert("version", LEVEL_FORMAT_VERSION);
     data.insert("GameType", 7);
     let worlds = listed("level.dat", data);
@@ -30,7 +30,7 @@ fn an_unknown_game_type_lists_as_survival() {
 
 #[test]
 fn a_folder_with_only_the_backup_lists_as_unreadable() {
-    let mut data = NbtCompound::new();
+    let mut data = Compound::new();
     data.insert("version", LEVEL_FORMAT_VERSION);
     data.insert("LevelName", "Backup".to_owned());
     let worlds = listed("level.dat_old", data);

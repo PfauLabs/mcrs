@@ -1,7 +1,7 @@
 use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::CompoundRef;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_text::{ItemHover, Style, Text as Component, field_name};
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::Text;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(from = "NbtTag")]
+#[serde(from = "Tag")]
 pub struct SignText {
     pub messages: Box<[Text; 4]>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -30,10 +30,10 @@ impl Default for SignText {
     }
 }
 
-impl From<NbtTag> for SignText {
-    fn from(tag: NbtTag) -> Self {
+impl From<Tag> for SignText {
+    fn from(tag: Tag) -> Self {
         match tag {
-            NbtTag::Compound(side) => Self::read(side.view()),
+            Tag::Compound(side) => Self::read(side.view()),
             _ => Self::default(),
         }
     }
@@ -65,19 +65,19 @@ impl SignText {
         }
     }
 
-    pub(crate) fn repaired(tag: NbtTag) -> Option<NbtTag> {
-        let NbtTag::Compound(ref held) = tag else {
+    pub(crate) fn repaired(tag: Tag) -> Option<Tag> {
+        let Tag::Compound(ref held) = tag else {
             return None;
         };
         let messages = first_readable(held.get("messages"))?;
         let read = Self::with_messages(held.view(), messages);
         let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&read).ok()?;
-        let NbtTag::Compound(mut side) = tag else {
+        let Tag::Compound(mut side) = tag else {
             return None;
         };
         side.remove("filtered_messages");
         side.extend(loaded);
-        Some(NbtTag::Compound(side))
+        Some(Tag::Compound(side))
     }
 }
 
@@ -117,29 +117,29 @@ fn is_component(tag: TagRef<'_>) -> bool {
     matches!(tag, TagRef::String(_)) || component(tag).is_some()
 }
 
-pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
+pub(crate) fn readable(tag: Tag) -> Option<Tag> {
     if is_component(tag.view()) {
         return Some(tag);
     }
-    let NbtTag::Compound(map) = tag else {
+    let Tag::Compound(map) = tag else {
         return None;
     };
-    let map: NbtCompound = map
+    let map: Compound = map
         .into_iter()
         .filter_map(|(key, value)| readable_field(key, value))
         .collect();
-    Some(NbtTag::Compound(map)).filter(|tag| is_component(tag.view()))
+    Some(Tag::Compound(map)).filter(|tag| is_component(tag.view()))
 }
 
-fn readable_field(key: TagString, value: NbtTag) -> Option<(TagString, NbtTag)> {
+fn readable_field(key: TagString, value: Tag) -> Option<(TagString, Tag)> {
     if key == field_name::EXTRA {
-        let NbtTag::List(children) = value else {
+        let Tag::List(children) = value else {
             return None;
         };
         let children: Vec<_> = children.into_iter().filter_map(readable).collect();
-        return (!children.is_empty()).then_some((key, NbtTag::from(children)));
+        return (!children.is_empty()).then_some((key, Tag::from(children)));
     }
-    let mut alone = NbtCompound::new();
+    let mut alone = Compound::new();
     alone.insert(&key, value.clone());
     let mut shown = mcrs_minecraft_nbt_serde::from_compound::<Style<ItemHover>>(&alone).is_ok();
     if key == field_name::CLICK_EVENT || key == field_name::HOVER_EVENT {
@@ -229,13 +229,13 @@ impl SignTexts {
 mod tests {
     use super::*;
 
-    fn red_front() -> NbtCompound {
-        let mut front = NbtCompound::new();
-        front.insert("messages", vec![NbtTag::from("a".to_owned()); 4]);
+    fn red_front() -> Compound {
+        let mut front = Compound::new();
+        front.insert("messages", vec![Tag::from("a".to_owned()); 4]);
         front.insert("color", "red".to_owned());
         front.insert("has_glowing_text", 1_i8);
-        let mut compound = NbtCompound::new();
-        compound.insert("front_text", NbtTag::Compound(front));
+        let mut compound = Compound::new();
+        compound.insert("front_text", Tag::Compound(front));
         compound
     }
 
@@ -260,7 +260,7 @@ mod tests {
         let merged = update.applied_to(stored.clone());
         assert_eq!(merged.front_text.color, DyeColor::Red);
         assert_eq!(merged.back_text, stored.back_text);
-        let empty = SignUpdate::from_compound(&NbtCompound::new()).unwrap();
+        let empty = SignUpdate::from_compound(&Compound::new()).unwrap();
         assert_eq!(empty.applied_to(stored.clone()), stored);
     }
 
@@ -425,7 +425,7 @@ mod tests {
             .map(|(name, value)| format!("{name}:{value}"))
             .collect();
         let text = format!("{{front_text:{{{}}}}}", fields.join(","));
-        let NbtTag::Compound(sign) = mcrs_minecraft_snbt::parse_tag(&text).unwrap() else {
+        let Tag::Compound(sign) = mcrs_minecraft_snbt::parse_tag(&text).unwrap() else {
             panic!("{text} is not a compound");
         };
         SignTexts::from_compound(&sign)

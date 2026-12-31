@@ -5,7 +5,7 @@ use anyhow::Context;
 use anyhow::bail;
 use mcrs_minecraft_fixtures::free_port;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_probe_trace::Host;
 use mcrs_minecraft_probe_trace::PlayerBan;
@@ -132,7 +132,7 @@ impl Host for VanillaHost {
         Ok(serde_json::from_str(&text)?)
     }
 
-    fn read_player_file(&mut self, player: &str) -> anyhow::Result<NbtCompound> {
+    fn read_player_file(&mut self, player: &str) -> anyhow::Result<Compound> {
         let path = self
             .directory
             .join(PLAYER_DATA)

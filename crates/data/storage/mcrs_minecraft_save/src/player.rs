@@ -4,8 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
@@ -15,11 +15,11 @@ use crate::level::{SaveError, check_data_version};
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerDat {
     pub data_version: i32,
-    pub root: NbtCompound,
+    pub root: Compound,
 }
 
 impl PlayerDat {
-    pub fn new(data_version: i32, root: NbtCompound) -> Self {
+    pub fn new(data_version: i32, root: Compound) -> Self {
         Self { data_version, root }
     }
 
@@ -56,22 +56,15 @@ impl PlayerDat {
 
 impl Default for PlayerDat {
     fn default() -> Self {
-        let mut root = NbtCompound::new();
+        let mut root = Compound::new();
         root.insert(
             POS,
-            NbtTag::from(vec![
-                NbtTag::Double(0.0),
-                NbtTag::Double(0.0),
-                NbtTag::Double(0.0),
-            ]),
+            Tag::from(vec![Tag::Double(0.0), Tag::Double(0.0), Tag::Double(0.0)]),
         );
-        root.insert(
-            ROTATION,
-            NbtTag::from(vec![NbtTag::Float(0.0), NbtTag::Float(0.0)]),
-        );
+        root.insert(ROTATION, Tag::from(vec![Tag::Float(0.0), Tag::Float(0.0)]));
         root.insert(
             DIMENSION,
-            NbtTag::from(
+            Tag::from(
                 mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD
                     .to_buf()
                     .to_string(),
@@ -96,7 +89,7 @@ impl Serialize for PlayerDat {
             #[serde(rename = "DataVersion")]
             data_version: i32,
             #[serde(flatten)]
-            root: &'a NbtCompound,
+            root: &'a Compound,
         }
 
         Dat {
@@ -120,12 +113,12 @@ impl<'de> Deserialize<'de> for PlayerDat {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<PlayerDat, A::Error> {
                 let mut data_version = None;
-                let mut root = NbtCompound::new();
+                let mut root = Compound::new();
                 while let Some(key) = map.next_key::<String>()? {
                     if key == DATA_VERSION {
                         data_version = Some(map.next_value()?);
                     } else {
-                        let tag: NbtTag = map.next_value()?;
+                        let tag: Tag = map.next_value()?;
                         root.insert(&key, tag);
                     }
                 }

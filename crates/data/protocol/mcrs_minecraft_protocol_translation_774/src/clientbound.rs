@@ -6,7 +6,7 @@ use mcrs_minecraft_text::field_name::EXTRA;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
@@ -145,11 +145,11 @@ pub(crate) fn low_disk_space(
         return Err(MALFORMED);
     }
     let part = |key: &str, value: &str| {
-        let mut part = NbtCompound::new();
+        let mut part = Compound::new();
         part.insert(key, value.to_string());
-        NbtTag::Compound(part)
+        Tag::Compound(part)
     };
-    let mut content = NbtCompound::new();
+    let mut content = Compound::new();
     content.insert(TEXT, alloc::string::String::new());
     content.insert(
         EXTRA,
@@ -161,7 +161,7 @@ pub(crate) fn low_disk_space(
     );
     out.edit(target::SYSTEM_CHAT, &[], |e| {
         let here = e.here();
-        e.insert(&here, &(NbtTag::Compound(content), false))
+        e.insert(&here, &(Tag::Compound(content), false))
     })?;
     session.count_emulation();
     Ok(Handled::Done)

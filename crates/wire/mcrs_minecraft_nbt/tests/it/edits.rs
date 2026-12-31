@@ -1,27 +1,27 @@
-use mcrs_minecraft_nbt::{Kind, NbtCompound, NbtTag, TagRef, unite_repeated_keys};
+use mcrs_minecraft_nbt::{Compound, Kind, Tag, TagRef, unite_repeated_keys};
 use mcrs_minecraft_wire::Decode;
 
-fn numbers(entries: &[(&str, i32)]) -> NbtCompound {
+fn numbers(entries: &[(&str, i32)]) -> Compound {
     entries
         .iter()
-        .map(|&(key, value)| (key, NbtTag::Int(value)))
+        .map(|&(key, value)| (key, Tag::Int(value)))
         .collect()
 }
 
-fn entries(compound: &NbtCompound) -> Vec<(String, NbtTag)> {
+fn entries(compound: &Compound) -> Vec<(String, Tag)> {
     compound
         .iter()
         .map(|(key, tag)| (key.to_string(), tag.to_tag()))
         .collect()
 }
 
-fn read(bytes: &[u8]) -> NbtTag {
-    NbtTag::decode(&mut { bytes }).unwrap()
+fn read(bytes: &[u8]) -> Tag {
+    Tag::decode(&mut { bytes }).unwrap()
 }
 
 #[test]
 fn each_edit_of_a_compound_gives_the_entries_and_their_order() {
-    type Edit = fn(&mut NbtCompound) -> Option<NbtTag>;
+    type Edit = fn(&mut Compound) -> Option<Tag>;
     type Expected = (Option<i32>, &'static [(&'static str, i32)]);
     let cases: &[(&str, Edit, Expected)] = &[
         (
@@ -63,7 +63,7 @@ fn each_edit_of_a_compound_gives_the_entries_and_their_order() {
             "retain edits the values that it keeps",
             |tag| {
                 tag.retain(|key, value| {
-                    *value = NbtTag::Int(5);
+                    *value = Tag::Int(5);
                     !key.is_empty()
                 });
                 None
@@ -109,7 +109,7 @@ fn each_edit_of_a_compound_gives_the_entries_and_their_order() {
     ];
     for (name, edit, (result, expected)) in cases {
         let mut tag = numbers(&[("a", 1), ("", 2), ("c", 3)]);
-        assert_eq!(edit(&mut tag), result.map(NbtTag::Int), "{name}");
+        assert_eq!(edit(&mut tag), result.map(Tag::Int), "{name}");
         assert_eq!(entries(&tag), entries(&numbers(expected)), "{name}");
     }
 }
@@ -117,7 +117,7 @@ fn each_edit_of_a_compound_gives_the_entries_and_their_order() {
 #[test]
 fn a_repeated_key_keeps_its_first_place_and_its_last_value() {
     let input = b"\x0a\x01\0\x01a\x01\x01\0\0\x02\x01\0\x01b\x03\x01\0\x01a\x04\x01\0\0\x05\0";
-    let NbtTag::Compound(tag) = read(input) else {
+    let Tag::Compound(tag) = read(input) else {
         panic!("a compound");
     };
     let expected = [("a", 4_i8), ("", 5), ("b", 3)].map(|(key, value)| (key.into(), value.into()));
@@ -132,8 +132,8 @@ fn a_repeated_key_keeps_its_first_place_and_its_last_value() {
 
 #[test]
 fn a_mixed_list_writes_wrappers_and_reads_the_elements_back() {
-    let wrapper = NbtTag::Compound(numbers(&[("", 1)]));
-    let compound = NbtTag::Compound(numbers(&[("a", 1)]));
+    let wrapper = Tag::Compound(numbers(&[("", 1)]));
+    let compound = Tag::Compound(numbers(&[("a", 1)]));
     let cases = [
         (vec![], None),
         (vec![1_i8.into(), 2_i8.into()], Some(Kind::Byte)),
@@ -142,7 +142,7 @@ fn a_mixed_list_writes_wrappers_and_reads_the_elements_back() {
         (vec![compound, wrapper], Some(Kind::Compound)),
     ];
     for (items, element) in cases {
-        let list = NbtTag::from(items.clone());
+        let list = Tag::from(items.clone());
         let mut bytes = Vec::new();
         list.write(&mut bytes).unwrap();
         assert_eq!(bytes.get(1).copied().and_then(Kind::from_id), element);
@@ -166,7 +166,7 @@ fn the_order_of_the_keys_does_not_change_a_comparison_of_values() {
     ];
     for (other, same) in cases {
         assert_eq!(forward.eq_unordered(&other), same, "{other:?}");
-        let nested = |tag: &NbtCompound| NbtTag::from(vec![NbtTag::from(tag.clone())]);
+        let nested = |tag: &Compound| Tag::from(vec![Tag::from(tag.clone())]);
         assert_eq!(nested(&forward).eq_unordered(&nested(&other)), same);
     }
 }

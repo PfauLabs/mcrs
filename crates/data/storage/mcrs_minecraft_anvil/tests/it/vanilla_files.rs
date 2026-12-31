@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, NoiseBiomes};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_voxel::ColumnPos;
 
 use crate::write::{Named, assert_same_chunk, root};
@@ -176,7 +176,7 @@ fn a_chunk_with_retrogen_loads_its_record() {
     );
 }
 
-fn keys(compound: &NbtCompound) -> Vec<Cow<'_, str>> {
+fn keys(compound: &Compound) -> Vec<Cow<'_, str>> {
     let mut keys: Vec<Cow<'_, str>> = compound.iter().map(|(key, _)| key.as_str()).collect();
     keys.sort_unstable();
     keys

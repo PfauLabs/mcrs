@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -40,7 +40,7 @@ static CONVERSIONS: [ValueRule; 2] = [
     },
 ];
 
-pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
+pub(crate) fn registry(registry: &str, body: &mut Tag) -> u64 {
     let lost = NBT_RULES.body(Direction::Down, body);
     if registry != ENCHANTMENT {
         return lost;
@@ -48,19 +48,19 @@ pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
     lost.saturating_add(drop_source_only_effects(NBT_RULES.layouts, body))
 }
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     NBT_RULES.saved_data(Direction::Down, tag)
 }
 
-fn attribute_predicate(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused> {
+fn attribute_predicate(hop: Direction, predicate: &mut Tag) -> Result<u64, Refused> {
     if hop == Direction::Down && names_source_only_attribute(NBT_RULES.layouts, predicate.view()) {
         return Err(Refused);
     }
     Ok(0)
 }
 
-fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Result<u64, Refused> {
-    let NbtTag::Compound(equippable) = equippable else {
+fn shearing_sound(hop: Direction, equippable: &mut Tag) -> Result<u64, Refused> {
+    let Tag::Compound(equippable) = equippable else {
         return Ok(0);
     };
     let Some(sound) = equippable.get_mut(SHEARING_SOUND) else {

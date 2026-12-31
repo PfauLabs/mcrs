@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 use core::mem;
 
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 
 use crate::node::Node;
 use crate::selected_tag::SelectedTag;
@@ -58,16 +58,16 @@ impl NbtPath {
 
     pub fn get_or_create<'t, 'n>(
         &self,
-        root: &'t mut NbtTag,
+        root: &'t mut Tag,
         new_tag: impl Into<TagRef<'n>>,
-        out: &mut Vec<&'t mut NbtTag>,
+        out: &mut Vec<&'t mut Tag>,
     ) -> Result<(), NbtPathOperationError> {
         get_or_create(&self.nodes, SliceEnd::AtLastNode, root, new_tag.into(), out)
     }
 
     pub fn set<'v>(
         &self,
-        root: &mut NbtTag,
+        root: &mut Tag,
         value: impl Into<TagRef<'v>>,
     ) -> Result<(), NbtPathOperationError> {
         let value = value.into();
@@ -77,7 +77,7 @@ impl NbtPath {
         if level_at_least(value, DEPTH_LIMIT.saturating_sub(self.nodes.len())) {
             return Err(NbtPathOperationError::TooDeep);
         }
-        let mut parents: Vec<&mut NbtTag> = Vec::new();
+        let mut parents: Vec<&mut Tag> = Vec::new();
         if middle.is_empty() {
             parents.push(root);
         } else {
@@ -106,13 +106,13 @@ enum SliceEnd {
 fn get_or_create<'t>(
     nodes: &[Node],
     end: SliceEnd,
-    root: &'t mut NbtTag,
+    root: &'t mut Tag,
     new_tag: TagRef<'_>,
-    out: &mut Vec<&'t mut NbtTag>,
+    out: &mut Vec<&'t mut Tag>,
 ) -> Result<(), NbtPathOperationError> {
-    let mut current: Vec<&'t mut NbtTag> = Vec::new();
+    let mut current: Vec<&'t mut Tag> = Vec::new();
     current.push(root);
-    let mut next: Vec<&'t mut NbtTag> = Vec::new();
+    let mut next: Vec<&'t mut Tag> = Vec::new();
     let mut nodes = nodes.iter().peekable();
     while let Some(node) = nodes.next() {
         let following = nodes.peek().copied();
@@ -136,11 +136,11 @@ fn get_or_create<'t>(
     Ok(())
 }
 
-fn new_tag_before(node: &Node) -> NbtTag {
+fn new_tag_before(node: &Node) -> Tag {
     if node.is_index() {
-        NbtTag::List(Vec::new().into())
+        Tag::List(Vec::new().into())
     } else {
-        NbtTag::Compound(NbtCompound::new())
+        Tag::Compound(Compound::new())
     }
 }
 

@@ -6,7 +6,7 @@ use std::hash::Hash;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{PalettedContainer, RemapError, SectionKind, SectionNibbles, VoxelId};
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::{ArrayKind, ArrayVisitor, List};
 use serde::de::{self, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -40,7 +40,7 @@ pub struct Chunk {
     pub inhabited_time: i64,
     pub last_update: i64,
     pub heightmaps: Heightmaps,
-    pub block_entities: Vec<NbtCompound>,
+    pub block_entities: Vec<Compound>,
     pub retrogen: Option<RetroGen>,
     pub post_processing: Vec<Vec<i16>>,
     pub upgrade_data: UpgradeData,
@@ -167,7 +167,7 @@ pub(crate) struct RawChunk<'a, P> {
     #[serde(borrow, default)]
     pub(crate) sections: Vec<RawSection<'a, P>>,
     #[serde(default)]
-    pub(crate) block_entities: Vec<NbtCompound>,
+    pub(crate) block_entities: Vec<Compound>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) entities: Option<NoEntities>,
     #[serde(rename = "Heightmaps", default)]

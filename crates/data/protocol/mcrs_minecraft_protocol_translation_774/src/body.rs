@@ -5,7 +5,7 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -34,7 +34,7 @@ static CONVERSIONS: [ValueRule; 1] = [ValueRule {
     convert: removed,
 }];
 
-fn removed(_: Direction, _: &mut NbtTag) -> Result<u64, Refused> {
+fn removed(_: Direction, _: &mut Tag) -> Result<u64, Refused> {
     Err(Refused)
 }
 
@@ -112,14 +112,14 @@ pub(crate) struct BodyChanges {
     pub(crate) pruned: u64,
 }
 
-pub(crate) fn down(registry: &str, body: &mut NbtTag) -> BodyChanges {
+pub(crate) fn down(registry: &str, body: &mut Tag) -> BodyChanges {
     if registry == WOLF_SOUND_VARIANT {
         wolf_sounds(body);
     }
     if registry == TEST_ENVIRONMENT {
         test_environment(body);
     }
-    if let (Some(row), NbtTag::Compound(root)) = (
+    if let (Some(row), Tag::Compound(root)) = (
         ASSET_ROWS.iter().find(|row| row.registry == registry),
         &mut *body,
     ) {
@@ -133,14 +133,14 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> BodyChanges {
     }
 }
 
-fn wolf_sounds(body: &mut NbtTag) {
-    let NbtTag::Compound(root) = body else {
+fn wolf_sounds(body: &mut Tag) {
+    let Tag::Compound(root) = body else {
         return;
     };
     let fields = core::mem::take(root);
     for (name, value) in fields {
         match (name.as_str(), value) {
-            (ADULT_SOUNDS, NbtTag::Compound(adult)) => {
+            (ADULT_SOUNDS, Tag::Compound(adult)) => {
                 root.extend(adult.into_iter().filter(|(sound, _)| sound != STEP_SOUND));
             }
             (BABY_SOUNDS, _) => {}
@@ -151,31 +151,31 @@ fn wolf_sounds(body: &mut NbtTag) {
     }
 }
 
-fn test_environment(tag: &mut NbtTag) {
+fn test_environment(tag: &mut Tag) {
     match tag {
-        NbtTag::Compound(compound)
+        Tag::Compound(compound)
             if compound
                 .get_str(TYPE)
                 .is_some_and(|kind| source_only_test_environment(&kind)) =>
         {
-            let mut all_of = NbtCompound::new();
+            let mut all_of = Compound::new();
             all_of.insert(TYPE, ALL_OF.to_string());
-            all_of.insert(DEFINITIONS, NbtTag::List(Vec::new().into()));
+            all_of.insert(DEFINITIONS, Tag::List(Vec::new().into()));
             *compound = all_of;
         }
-        NbtTag::Compound(compound) => {
+        Tag::Compound(compound) => {
             for (_, child) in compound.iter_mut() {
                 test_environment(child);
             }
         }
-        NbtTag::List(list) => list.items_mut().iter_mut().for_each(test_environment),
+        Tag::List(list) => list.items_mut().iter_mut().for_each(test_environment),
         _ => {}
     }
 }
 
-fn asset_id(row: &AssetRow, root: &mut NbtCompound) {
+fn asset_id(row: &AssetRow, root: &mut Compound) {
     for (name, value) in root.iter_mut() {
-        let NbtTag::String(asset) = value else {
+        let Tag::String(asset) = value else {
             continue;
         };
         if name != ASSET_ID {
@@ -205,12 +205,12 @@ fn mapped_asset(row: &AssetRow, asset: &str) -> Option<String> {
     }
 }
 
-fn attributes(tag: &mut NbtTag) -> u64 {
+fn attributes(tag: &mut Tag) -> u64 {
     match tag {
-        NbtTag::Compound(compound) => {
+        Tag::Compound(compound) => {
             let mut pruned = 0u64;
             for (name, child) in compound.iter_mut() {
-                if let NbtTag::Compound(map) = child
+                if let Tag::Compound(map) = child
                     && name == ATTRIBUTES
                 {
                     pruned = pruned
@@ -220,14 +220,14 @@ fn attributes(tag: &mut NbtTag) -> u64 {
             }
             pruned
         }
-        NbtTag::List(list) => list.items_mut().iter_mut().fold(0u64, |pruned, child| {
+        Tag::List(list) => list.items_mut().iter_mut().fold(0u64, |pruned, child| {
             pruned.saturating_add(attributes(child))
         }),
         _ => 0,
     }
 }
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     NBT_RULES.saved_data(Direction::Down, tag)
 }
 

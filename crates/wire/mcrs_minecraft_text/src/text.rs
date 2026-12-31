@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use mcrs_minecraft_codec::{ArgbInt, CutIntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, wire_as_named};
@@ -367,7 +367,7 @@ impl<I: TextSerde> Encode for Text<I> {
 
 impl<I: TextSerde> Decode<'_> for Text<I> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        let value = DataValue::from(NbtTag::decode(r)?);
+        let value = DataValue::from(Tag::decode(r)?);
         Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::from)
     }
 }
@@ -747,25 +747,25 @@ impl<I: TextTypes> Default for TextContent<I> {
 #[derive(Clone, PartialEq, Debug)]
 pub enum TranslateArg<I: TextTypes = ItemHover> {
     Bool(bool),
-    Number(NbtTag),
+    Number(Tag),
     Text(Text<I>),
 }
 
 impl<I: TextTypes> From<i32> for TranslateArg<I> {
     fn from(value: i32) -> Self {
-        TranslateArg::Number(NbtTag::Int(value))
+        TranslateArg::Number(Tag::Int(value))
     }
 }
 
 impl<I: TextTypes> From<i64> for TranslateArg<I> {
     fn from(value: i64) -> Self {
-        TranslateArg::Number(NbtTag::Long(value))
+        TranslateArg::Number(Tag::Long(value))
     }
 }
 
 impl<I: TextTypes> From<f32> for TranslateArg<I> {
     fn from(value: f32) -> Self {
-        TranslateArg::Number(NbtTag::Float(value))
+        TranslateArg::Number(Tag::Float(value))
     }
 }
 

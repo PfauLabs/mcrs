@@ -1,7 +1,7 @@
 use core::fmt;
 use mcrs_command_reader::StringValue;
 use mcrs_command_syntax::{ErrorKind, LibraryError, Span, StringSpan, SyntaxError};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::SnbtError;
 use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
@@ -58,7 +58,7 @@ pub fn identifier_string(input: &str, span: Span) -> String {
         .map_or_else(|| text.to_owned(), |id| id.to_string())
 }
 
-fn bound(key: &'static str, limit: NbtTag, value: NbtTag) -> Text {
+fn bound(key: &'static str, limit: Tag, value: Tag) -> Text {
     Text::translate_args(
         key,
         vec![TranslateArg::Number(limit), TranslateArg::Number(value)],
@@ -74,38 +74,26 @@ fn library_text(input: &str, error: LibraryError) -> Text {
         UnknownCommand,
     };
     match error {
-        DoubleTooLow { value, min } => bound(
-            "argument.double.low",
-            NbtTag::Double(min),
-            NbtTag::Double(value),
-        ),
-        DoubleTooHigh { value, max } => bound(
-            "argument.double.big",
-            NbtTag::Double(max),
-            NbtTag::Double(value),
-        ),
-        FloatTooLow { value, min } => bound(
-            "argument.float.low",
-            NbtTag::Float(min),
-            NbtTag::Float(value),
-        ),
-        FloatTooHigh { value, max } => bound(
-            "argument.float.big",
-            NbtTag::Float(max),
-            NbtTag::Float(value),
-        ),
+        DoubleTooLow { value, min } => {
+            bound("argument.double.low", Tag::Double(min), Tag::Double(value))
+        }
+        DoubleTooHigh { value, max } => {
+            bound("argument.double.big", Tag::Double(max), Tag::Double(value))
+        }
+        FloatTooLow { value, min } => {
+            bound("argument.float.low", Tag::Float(min), Tag::Float(value))
+        }
+        FloatTooHigh { value, max } => {
+            bound("argument.float.big", Tag::Float(max), Tag::Float(value))
+        }
         IntegerTooLow { value, min } => {
-            bound("argument.integer.low", NbtTag::Int(min), NbtTag::Int(value))
+            bound("argument.integer.low", Tag::Int(min), Tag::Int(value))
         }
         IntegerTooHigh { value, max } => {
-            bound("argument.integer.big", NbtTag::Int(max), NbtTag::Int(value))
+            bound("argument.integer.big", Tag::Int(max), Tag::Int(value))
         }
-        LongTooLow { value, min } => {
-            bound("argument.long.low", NbtTag::Long(min), NbtTag::Long(value))
-        }
-        LongTooHigh { value, max } => {
-            bound("argument.long.big", NbtTag::Long(max), NbtTag::Long(value))
-        }
+        LongTooLow { value, min } => bound("argument.long.low", Tag::Long(min), Tag::Long(value)),
+        LongTooHigh { value, max } => bound("argument.long.big", Tag::Long(max), Tag::Long(value)),
         ExpectedEndOfQuote => Text::translate("parsing.quote.expected.end", vec![]),
         InvalidEscape(c) => {
             Text::translate("parsing.quote.escape", vec![c.to_string().into_text()])

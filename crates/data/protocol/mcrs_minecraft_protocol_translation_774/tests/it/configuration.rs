@@ -3,7 +3,7 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_translation_core::Phase;
@@ -45,7 +45,7 @@ fn configuration_records() -> Vec<(i32, Vec<u8>)> {
 
 struct Decoded {
     registry: String,
-    entries: Vec<(String, Option<NbtTag>)>,
+    entries: Vec<(String, Option<Tag>)>,
 }
 
 fn decoded(body: &[u8]) -> Decoded {
@@ -95,7 +95,7 @@ fn a_26_1_configuration_loses_only_the_source_only_registries() {
     assert_eq!(session.counters().dropped, 0);
 }
 
-fn body_down(registry: &'static str, source: &str) -> NbtTag {
+fn body_down(registry: &'static str, source: &str) -> Tag {
     let mut session = Session::new();
     let packet = ClientboundRegistryData {
         registry: ResourceLocation::new_static(registry).unwrap(),

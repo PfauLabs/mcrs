@@ -4,7 +4,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_location_predicate::{BlockHost, LocationView};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{
     ActiveEffect, BakedEntityPredicate, EntityPredicate, EntityView, PredicateIssue,
@@ -84,7 +84,7 @@ fn each_sub_predicate_adds_its_test_pred_ent_005_to_022() {
         ambient: false,
         visible: true,
     };
-    let mut saved = NbtCompound::new();
+    let mut saved = Compound::new();
     saved.insert("CustomName", "Bob".to_owned());
     let skeleton = Mob {
         entity_type: Some(registry_id("minecraft:entity_type", "minecraft:skeleton")),

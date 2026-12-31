@@ -10,7 +10,7 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_item_shape_codec::{read_wire, write_wire};
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{Decode, Encode};
@@ -79,7 +79,7 @@ fn same_wire(kind: &str, written: &[u8], expected: &[u8]) -> bool {
     if !saved_nbt(kind) {
         return written == expected;
     }
-    let tree = |bytes: &[u8]| NbtTag::decode(&mut &bytes[..]).ok();
+    let tree = |bytes: &[u8]| Tag::decode(&mut &bytes[..]).ok();
     matches!((tree(written), tree(expected)), (Some(left), Some(right)) if left.eq_unordered(&right))
 }
 

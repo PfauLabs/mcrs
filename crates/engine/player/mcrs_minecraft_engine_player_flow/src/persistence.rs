@@ -22,7 +22,7 @@ use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
@@ -182,7 +182,7 @@ fn capture_pose(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let Some(transform) = world.get::<Transform>(player) else {
         return Ok(None);
     };
@@ -216,7 +216,7 @@ fn capture_frozen(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     world
         .get::<FrozenTicks>(player)
         .filter(|frozen| **frozen != FrozenTicks::default())
@@ -237,7 +237,7 @@ fn capture_carried_state(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     if world.get::<PlayerFood>(player).is_none() {
         return Ok(None);
     }
@@ -268,7 +268,7 @@ fn capture_uuid(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let Some(profile) = world.get::<GameProfile>(player) else {
         return Ok(None);
     };
@@ -300,7 +300,7 @@ fn capture_health(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let Some(health) = world.get::<Health>(player).map(Health::state) else {
         return Ok(None);
     };
@@ -419,7 +419,7 @@ fn capture_abilities(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let (Some(mode), Some(flying)) = (
         world.get::<PlayerGameMode>(player),
         world.get::<PlayerFlying>(player),
@@ -465,11 +465,11 @@ fn capture_dimension(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     Ok(world
         .get::<InDimension>(player)
         .and_then(|dim| world.get::<ResourceKeyBuf<Dimension>>(dim.0))
-        .map(|key| NbtTag::from(key.to_string())))
+        .map(|key| Tag::from(key.to_string())))
 }
 
 #[derive(Resource, Default)]
@@ -1118,12 +1118,12 @@ pub(crate) mod tests {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
         dat.root.clear();
-        let mut abilities = mcrs_minecraft_nbt::NbtCompound::new();
+        let mut abilities = mcrs_minecraft_nbt::Compound::new();
         abilities.insert("mayfly", 1_i8);
         abilities.insert("flySpeed", 0.2_f32);
         abilities.insert("walkSpeed", 0.3_f32);
-        dat.root.insert("abilities", NbtTag::Compound(abilities));
-        dat.root.insert("playerGameType", NbtTag::Int(0));
+        dat.root.insert("abilities", Tag::Compound(abilities));
+        dat.root.insert("playerGameType", Tag::Int(0));
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
 
         let mut app = persistence_test_app(&dir);
@@ -1152,10 +1152,10 @@ pub(crate) mod tests {
         assert_eq!(
             written(&mut app),
             (
-                Some(NbtTag::Byte(0)),
-                Some(NbtTag::Byte(0)),
-                Some(NbtTag::Float(0.2)),
-                Some(NbtTag::Float(0.3))
+                Some(Tag::Byte(0)),
+                Some(Tag::Byte(0)),
+                Some(Tag::Float(0.2)),
+                Some(Tag::Float(0.3))
             )
         );
 
@@ -1165,10 +1165,10 @@ pub(crate) mod tests {
         assert_eq!(
             written(&mut app),
             (
-                Some(NbtTag::Byte(1)),
-                Some(NbtTag::Byte(1)),
-                Some(NbtTag::Float(0.2)),
-                Some(NbtTag::Float(0.3))
+                Some(Tag::Byte(1)),
+                Some(Tag::Byte(1)),
+                Some(Tag::Float(0.2)),
+                Some(Tag::Float(0.3))
             )
         );
         let _ = std::fs::remove_dir_all(dir);
@@ -1225,7 +1225,7 @@ pub(crate) mod tests {
 
             write_player(app.world_mut(), player, CaptureCause::Autosave);
             let unchanged = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
-            assert_eq!(unchanged.get(key), Some(NbtTag::from("value").view()));
+            assert_eq!(unchanged.get(key), Some(Tag::from("value").view()));
             let _ = std::fs::remove_dir_all(dir);
         }
     }
@@ -1546,7 +1546,7 @@ pub(crate) mod tests {
     fn join_applies_the_host_parsed_snapshot_without_rereading_the_file() {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
-        dat.root.insert("TestMarker", NbtTag::Int(7));
+        dat.root.insert("TestMarker", Tag::Int(7));
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
         let mut app = persistence_test_app(&dir);
         let path = player_dat_path(&dir, test_profile().id);
@@ -1574,11 +1574,11 @@ pub(crate) mod tests {
     fn a_joining_player_gets_the_limited_pose_of_its_file() {
         use bevy_math::DVec3;
 
-        fn doubles(values: &[f64]) -> NbtTag {
-            NbtTag::List(values.iter().copied().map(NbtTag::Double).collect())
+        fn doubles(values: &[f64]) -> Tag {
+            Tag::List(values.iter().copied().map(Tag::Double).collect())
         }
-        fn floats(values: &[f32]) -> NbtTag {
-            NbtTag::List(values.iter().copied().map(NbtTag::Float).collect())
+        fn floats(values: &[f32]) -> Tag {
+            Tag::List(values.iter().copied().map(Tag::Float).collect())
         }
 
         let at = |x, y, z| Some(DVec3::new(x, y, z));
@@ -1596,13 +1596,13 @@ pub(crate) mod tests {
             ),
             (doubles(&[1.0, 2.0, 3.0, 4.0]), Ok(at(1.0, 2.0, 3.0))),
             (doubles(&[1.0, 2.0]), Ok(None)),
-            (NbtTag::from("here".to_owned()), Ok(None)),
+            (Tag::from("here".to_owned()), Ok(None)),
             (
-                NbtTag::from(vec![
-                    NbtTag::from("a".to_owned()),
-                    NbtTag::Int(1),
-                    NbtTag::Byte(2),
-                    NbtTag::Long(3),
+                Tag::from(vec![
+                    Tag::from("a".to_owned()),
+                    Tag::Int(1),
+                    Tag::Byte(2),
+                    Tag::Long(3),
                 ]),
                 Ok(at(1.0, 2.0, 3.0)),
             ),

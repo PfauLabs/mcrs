@@ -5,7 +5,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Axis, Direction};
 use mcrs_minecraft_core::{Mirror, Rotation};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_numeric::remap_clamped;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed, shuffled};
@@ -76,7 +76,7 @@ impl AppendLoot {
     }
 }
 
-pub fn put_loot_table(compound: &mut NbtCompound, table: String, seed: i64) {
+pub fn put_loot_table(compound: &mut Compound, table: String, seed: i64) {
     compound.retain(|key, _| !["Items", "item", "LootTableSeed"].contains(&key));
     compound.insert("LootTable", table);
     if seed != 0 {
@@ -884,7 +884,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_block_entity::{JigsawFront, TrialSpawnerPhase, TypedBlockEntity};
     use mcrs_minecraft_core::VERSION;
-    use mcrs_minecraft_nbt::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_nbt::TagRef;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_registry_fixtures::corpus;
@@ -1020,13 +1020,13 @@ mod tests {
         FrozenPalette::new(blocks, [])
     }
 
-    fn with_nbt(pos: [u16; 3], state: VoxelId, id: &str) -> (FrozenBlock, NbtCompound) {
-        let mut nbt = NbtCompound::default();
+    fn with_nbt(pos: [u16; 3], state: VoxelId, id: &str) -> (FrozenBlock, Compound) {
+        let mut nbt = Compound::default();
         nbt.insert("id", id.to_owned());
         (block(pos, state), nbt)
     }
 
-    fn saved((block, compound): (FrozenBlock, NbtCompound)) -> (FrozenBlock, FrozenBlockEntity) {
+    fn saved((block, compound): (FrozenBlock, Compound)) -> (FrozenBlock, FrozenBlockEntity) {
         let entity = FrozenBlockEntity {
             compound,
             front: JigsawFront::default(),
@@ -1264,35 +1264,35 @@ mod tests {
 
     #[test]
     fn a_block_entity_that_is_not_read_is_frozen_and_placed_with_every_key() {
-        let compound = |id: &str, entries: &[(&str, NbtTag)]| {
-            let mut nbt = NbtCompound::default();
+        let compound = |id: &str, entries: &[(&str, Tag)]| {
+            let mut nbt = Compound::default();
             nbt.insert("id", id.to_owned());
             for (key, tag) in entries {
                 nbt.insert(*key, tag.clone());
             }
             nbt
         };
-        let table = || NbtTag::from("minecraft:chests/simple_dungeon".to_owned());
-        let mut stack = NbtCompound::default();
+        let table = || Tag::from("minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = Compound::default();
         stack.insert("id", "minecraft:bread".to_owned());
         let compounds = [
             compound(
                 "minecraft:chest",
-                &[("Items", NbtTag::Int(3)), ("unmodelled", NbtTag::Int(7))],
+                &[("Items", Tag::Int(3)), ("unmodelled", Tag::Int(7))],
             ),
             compound(
                 "minecraft:shulker_box",
                 &[
                     ("LootTable", table()),
-                    ("LootTableSeed", NbtTag::Long(1)),
-                    ("unmodelled", NbtTag::Int(7)),
+                    ("LootTableSeed", Tag::Long(1)),
+                    ("unmodelled", Tag::Int(7)),
                 ],
             ),
             compound(
                 "minecraft:chest",
                 &[
                     ("LootTable", table()),
-                    ("Items", NbtTag::from(vec![NbtTag::Compound(stack)])),
+                    ("Items", Tag::from(vec![Tag::Compound(stack)])),
                 ],
             ),
         ];
@@ -1333,7 +1333,7 @@ mod tests {
         );
 
         let mut draws = WorldgenRandom::new(7);
-        let expected: Vec<NbtCompound> = (4..)
+        let expected: Vec<Compound> = (4..)
             .zip(compounds)
             .map(|(x, mut nbt)| {
                 let seed = draws.next_java_long();
@@ -1346,7 +1346,7 @@ mod tests {
                 nbt
             })
             .collect();
-        let placed: Vec<NbtCompound> = region
+        let placed: Vec<Compound> = region
             .block_entities
             .iter()
             .map(|entity| entity.saved().clone())
@@ -1356,7 +1356,7 @@ mod tests {
 
     #[test]
     fn a_placed_block_entity_keeps_the_keys_that_its_type_does_not_model() {
-        let mut components = NbtCompound::default();
+        let mut components = Compound::default();
         components.insert("unmodelled", 3);
         let (chest, mut nbt) = with_nbt([2, 1, 2], CHEST, "minecraft:chest");
         nbt.insert("LootTable", "minecraft:chests/simple_dungeon".to_owned());
@@ -1387,22 +1387,22 @@ mod tests {
         );
     }
 
-    fn compound_of(build: impl FnOnce(&mut NbtCompound)) -> NbtCompound {
-        let mut nbt = NbtCompound::default();
+    fn compound_of(build: impl FnOnce(&mut Compound)) -> Compound {
+        let mut nbt = Compound::default();
         build(&mut nbt);
         nbt
     }
 
-    fn table_of(nbt: &mut NbtCompound) {
+    fn table_of(nbt: &mut Compound) {
         nbt.insert("LootTable", "minecraft:chests/simple_dungeon".to_owned());
     }
 
-    fn stacks_of(nbt: &mut NbtCompound) {
+    fn stacks_of(nbt: &mut Compound) {
         let stack = compound_of(|stack| {
             stack.insert("id", "minecraft:stone".to_owned());
             stack.insert("count", 7);
         });
-        nbt.insert("Items", NbtTag::from(vec![NbtTag::Compound(stack)]));
+        nbt.insert("Items", Tag::from(vec![Tag::Compound(stack)]));
     }
 
     #[test]
@@ -1419,8 +1419,8 @@ mod tests {
         };
         let at = |draw: usize| Some(drawn[draw]);
         let middles = [
-            (CHEST, Some(NbtCompound::default()), None),
-            (CHEST, Some(NbtCompound::default()), None),
+            (CHEST, Some(Compound::default()), None),
+            (CHEST, Some(Compound::default()), None),
             (CHEST, None, None),
             (
                 CHEST,
@@ -1567,7 +1567,7 @@ mod tests {
         };
         let dungeon = "minecraft:chests/simple_dungeon";
         let city = "minecraft:chests/end_city_treasure";
-        let placed: Vec<&NbtCompound> = region
+        let placed: Vec<&Compound> = region
             .block_entities
             .iter()
             .map(SavedBlockEntity::saved)
@@ -1663,43 +1663,43 @@ mod tests {
 
     #[test]
     fn a_loot_table_takes_the_stacks_out_of_a_compound_and_keeps_the_other_keys() {
-        let mut bread = NbtCompound::new();
+        let mut bread = Compound::new();
         bread.insert("id", "minecraft:bread".to_owned());
         bread.insert("count", 1);
         let cases = [
             (
                 BlockEntityType::Chest,
                 "Items",
-                NbtTag::List(Vec::new().into()),
+                Tag::List(Vec::new().into()),
             ),
             (
                 BlockEntityType::Hopper,
                 "Items",
-                NbtTag::List(Vec::new().into()),
+                Tag::List(Vec::new().into()),
             ),
             (
                 BlockEntityType::ShulkerBox,
                 "Items",
-                NbtTag::List(Vec::new().into()),
+                Tag::List(Vec::new().into()),
             ),
             (
                 BlockEntityType::DecoratedPot,
                 "item",
-                NbtTag::Compound(bread.clone()),
+                Tag::Compound(bread.clone()),
             ),
             (
                 BlockEntityType::BrushableBlock,
                 "item",
-                NbtTag::Compound(bread),
+                Tag::Compound(bread),
             ),
         ];
         for (kind, key, stacks) in cases {
-            let mut compound = NbtCompound::new();
+            let mut compound = Compound::new();
             compound.insert("unmodelled", 7);
             compound.insert("LootTable", "example:old".to_owned());
             compound.insert("LootTableSeed", 5_i64);
             compound.insert(key, stacks);
-            let mut expected = NbtCompound::new();
+            let mut expected = Compound::new();
             expected.insert("unmodelled", 7);
             expected.insert("LootTable", "example:table".to_owned());
 

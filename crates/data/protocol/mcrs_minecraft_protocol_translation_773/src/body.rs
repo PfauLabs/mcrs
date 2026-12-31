@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -20,19 +20,19 @@ const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
 
-fn animation(consumable: &mut NbtTag) {
+fn animation(consumable: &mut Tag) {
     rename_animation(consumable, &SPEAR_ANIMATIONS, SPEAR);
 }
 
-fn animation_up(consumable: &mut NbtTag) {
+fn animation_up(consumable: &mut Tag) {
     rename_animation(consumable, &[SPEAR], TRIDENT);
 }
 
-fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) {
-    let NbtTag::Compound(consumable) = consumable else {
+fn rename_animation(consumable: &mut Tag, names: &[&str], renamed: &str) {
+    let Tag::Compound(consumable) = consumable else {
         return;
     };
-    let Some(NbtTag::String(name)) = consumable.get_mut(ANIMATION) else {
+    let Some(Tag::String(name)) = consumable.get_mut(ANIMATION) else {
         return;
     };
     if names.contains(&name.as_str()) {
@@ -60,11 +60,11 @@ static CONVERSIONS: [ValueRule; 1] = [ValueRule {
     convert: consumable,
 }];
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     NBT_RULES.saved_data(Direction::Down, tag)
 }
 
-fn consumable(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+fn consumable(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
     match hop {
         Direction::Down => animation(value),
         Direction::Up => animation_up(value),

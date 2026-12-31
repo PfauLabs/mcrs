@@ -9,7 +9,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::{Lookup, NoLookup, Source, SpannedIdentifier, read_identifier};
 use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::{check_compound, read_compound};
 use mcrs_voxel::BlockStateId;
@@ -34,7 +34,7 @@ impl<'a> BlockPredicate<'a> {
     }
 
     #[must_use]
-    pub fn test_data(&self, saved: impl FnOnce() -> Option<NbtCompound>) -> bool {
+    pub fn test_data(&self, saved: impl FnOnce() -> Option<Compound>) -> bool {
         let Some(start) = self.data else {
             return true;
         };

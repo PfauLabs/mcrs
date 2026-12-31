@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_structure_piece::piece::{
     DoorTag, GridTag, MonumentBuildingTag, MonumentChildTag, MonumentRoomTag, RegistryId,
@@ -63,7 +63,7 @@ impl<'a> WantedElement<'a> {
                         for compound in compounds {
                             parsed.push(
                                 mcrs_minecraft_nbt_serde::from_tag::<StructureProcessor>(
-                                    NbtTag::Compound(compound.clone()),
+                                    Tag::Compound(compound.clone()),
                                 )
                                 .map_err(|error| E::custom(format!("`processors`: {error}")))?,
                             );

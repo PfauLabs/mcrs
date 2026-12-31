@@ -32,8 +32,8 @@ use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -108,15 +108,14 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
 
 fn file(inventory: &[Placed]) -> PlayerDat {
     let entries = inventory.iter().map(|placed| {
-        let mut stack = NbtCompound::new();
+        let mut stack = Compound::new();
         stack.insert("id", placed.item.as_static_str().to_owned());
         stack.insert("count", i32::from(placed.count));
         stack.insert("Slot", i8::try_from(placed.slot).unwrap());
-        NbtTag::Compound(stack)
+        Tag::Compound(stack)
     });
     let mut dat = PlayerDat::default();
-    dat.root
-        .insert("Inventory", NbtTag::List(entries.collect()));
+    dat.root.insert("Inventory", Tag::List(entries.collect()));
     dat
 }
 

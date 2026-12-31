@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Formatter};
 
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Compound, Tag, TagRef};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -14,12 +14,12 @@ pub fn text_to_json<'t>(text: impl Into<TagRef<'t>>) -> Result<String, serde_jso
 }
 
 #[must_use]
-pub fn json_to_text(json: &str) -> Option<NbtTag> {
+pub fn json_to_text(json: &str) -> Option<Tag> {
     let Parsed(tag) = serde_json::from_str(json).ok()?;
     Some(tag)
 }
 
-struct Parsed(NbtTag);
+struct Parsed(Tag);
 
 impl<'de> Deserialize<'de> for Parsed {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -30,51 +30,51 @@ impl<'de> Deserialize<'de> for Parsed {
 struct TagVisitor;
 
 impl<'de> Visitor<'de> for TagVisitor {
-    type Value = NbtTag;
+    type Value = Tag;
 
     fn expecting(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter.write_str("a JSON value other than null")
     }
 
-    fn visit_bool<E>(self, flag: bool) -> Result<NbtTag, E> {
-        Ok(NbtTag::Byte(i8::from(flag)))
+    fn visit_bool<E>(self, flag: bool) -> Result<Tag, E> {
+        Ok(Tag::Byte(i8::from(flag)))
     }
 
-    fn visit_i64<E>(self, int: i64) -> Result<NbtTag, E> {
-        Ok(i32::try_from(int).map_or(NbtTag::Long(int), NbtTag::Int))
+    fn visit_i64<E>(self, int: i64) -> Result<Tag, E> {
+        Ok(i32::try_from(int).map_or(Tag::Long(int), Tag::Int))
     }
 
-    fn visit_u64<E: de::Error>(self, int: u64) -> Result<NbtTag, E> {
+    fn visit_u64<E: de::Error>(self, int: u64) -> Result<Tag, E> {
         match i64::try_from(int) {
             Ok(int) => self.visit_i64(int),
             Err(_) => self.visit_f64(int as f64),
         }
     }
 
-    fn visit_f64<E>(self, double: f64) -> Result<NbtTag, E> {
-        Ok(NbtTag::Double(double))
+    fn visit_f64<E>(self, double: f64) -> Result<Tag, E> {
+        Ok(Tag::Double(double))
     }
 
-    fn visit_str<E>(self, text: &str) -> Result<NbtTag, E> {
-        Ok(NbtTag::from(text.to_string()))
+    fn visit_str<E>(self, text: &str) -> Result<Tag, E> {
+        Ok(Tag::from(text.to_string()))
     }
 
-    fn visit_seq<A: SeqAccess<'de>>(self, mut values: A) -> Result<NbtTag, A::Error> {
+    fn visit_seq<A: SeqAccess<'de>>(self, mut values: A) -> Result<Tag, A::Error> {
         let mut list = Vec::new();
         while let Some(Parsed(tag)) = values.next_element()? {
             list.push(tag);
         }
-        Ok(NbtTag::from(list))
+        Ok(Tag::from(list))
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<NbtTag, A::Error> {
-        let mut sorted = BTreeMap::<String, NbtTag>::new();
+    fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<Tag, A::Error> {
+        let mut sorted = BTreeMap::<String, Tag>::new();
         while let Some((name, field)) = fields.next_entry()? {
             if let Some(Parsed(tag)) = field {
                 sorted.insert(name, tag);
             }
         }
-        Ok(NbtTag::Compound(NbtCompound::from_iter(sorted)))
+        Ok(Tag::Compound(Compound::from_iter(sorted)))
     }
 }
 

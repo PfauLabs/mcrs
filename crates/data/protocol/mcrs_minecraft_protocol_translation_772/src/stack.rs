@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_protocol::nbt::{Budget, CompoundRef, NetworkTag};
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
@@ -102,11 +102,11 @@ fn special(core: &StackSplice<'_, '_, '_>, component: ComponentType) -> Option<S
     }
 }
 
-fn compound(span: &[u8]) -> Option<NbtCompound> {
+fn compound(span: &[u8]) -> Option<Compound> {
     if span.first() != Some(&NBT_COMPOUND) {
         return None;
     }
-    NbtCompound::decode(&mut &*span).ok()
+    Compound::decode(&mut &*span).ok()
 }
 
 fn type_id(compound: CompoundRef<'_>, keys: &[&str]) -> Option<i32> {
@@ -166,7 +166,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         keys: &[&str],
         input: &mut &'a [u8],
         nbt_level: u32,
-    ) -> Result<NbtCompound, ShapeError> {
+    ) -> Result<Compound, ShapeError> {
         let id = self.var_int(input)?;
         let key = usize::try_from(id)
             .ok()
@@ -319,12 +319,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     }
 }
 
-fn older_forms(compound: NbtCompound, lost: &mut u64) -> NbtCompound {
-    let mut tag = NbtTag::Compound(compound);
+fn older_forms(compound: Compound, lost: &mut u64) -> Compound {
+    let mut tag = Tag::Compound(compound);
     *lost = lost.saturating_add(NBT_RULES.tree(Direction::Up, &mut tag));
     match tag {
-        NbtTag::Compound(compound) => compound,
-        _ => NbtCompound::new(),
+        Tag::Compound(compound) => compound,
+        _ => Compound::new(),
     }
 }
 

@@ -20,7 +20,7 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong, wire::reserved_vec};
@@ -71,7 +71,7 @@ pub struct ClientboundBlockDestruction {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClientboundBlockEntityData {
     pub pos: BlockPos,
-    pub data: Option<(BlockEntityType, NbtCompound)>,
+    pub data: Option<(BlockEntityType, Compound)>,
 }
 
 impl Decode<'_> for ClientboundBlockEntityData {
@@ -79,7 +79,7 @@ impl Decode<'_> for ClientboundBlockEntityData {
         let pos = BlockPos::decode(r)?;
         let mut body = std::mem::take(r);
         let data = BlockEntityType::decode(&mut body).ok().and_then(|kind| {
-            let data = NbtCompound::decode(&mut body).ok()?;
+            let data = Compound::decode(&mut body).ok()?;
             body.is_empty().then_some((kind, data))
         });
         Ok(Self { pos, data })

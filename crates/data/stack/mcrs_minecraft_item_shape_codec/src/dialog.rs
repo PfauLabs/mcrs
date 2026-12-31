@@ -14,8 +14,8 @@ use mcrs_minecraft_data_value::{
 };
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
 use mcrs_minecraft_item_component_key::registry_keys;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::ResolveError;
@@ -212,7 +212,7 @@ impl<'de> Deserialize<'de> for Description {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(transparent)]
-pub struct BodyItem<C = NbtCompound> {
+pub struct BodyItem<C = Compound> {
     pub stack: ItemHover,
     components: PhantomData<C>,
 }
@@ -240,7 +240,7 @@ where
             return Ok(held(ItemHover {
                 id: value.read()?,
                 count: 1,
-                components: NbtCompound::new(),
+                components: Compound::new(),
             }));
         }
         if value.as_ref().kind() != DataKind::Map {
@@ -252,7 +252,7 @@ where
                 components.as_ref().read::<C, D::Error>()?;
                 components.as_ref().read_free_nbt()?
             }
-            None => NbtCompound::new(),
+            None => Compound::new(),
         };
         Ok(held(ItemHover {
             id: template.id,
@@ -264,7 +264,7 @@ where
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(bound(serialize = "C: Serialize", deserialize = "C: Deserialize<'de>"))]
-pub struct ItemBody<C = NbtCompound> {
+pub struct ItemBody<C = Compound> {
     pub item: BodyItem<C>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<Description>,
@@ -288,7 +288,7 @@ pub struct ItemBody<C = NbtCompound> {
 
 #[data_value(registry = mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType)]
 #[derive(Debug, Clone, PartialEq)]
-pub enum DialogBody<C = NbtCompound> {
+pub enum DialogBody<C = Compound> {
     Item(ItemBody<C>),
     PlainMessage(PlainMessage),
 }
@@ -564,7 +564,7 @@ pub enum DynamicAction {
             deserialize_with = "free_nbt",
             skip_serializing_if = "Option::is_none"
         )]
-        additions: Option<NbtCompound>,
+        additions: Option<Compound>,
     },
 }
 
@@ -583,11 +583,11 @@ impl Serialize for Action {
                 let name = written
                     .remove(field_name::ACTION)
                     .ok_or_else(|| S::Error::custom("a click event writes no action"))?;
-                let NbtTag::String(name) = name else {
+                let Tag::String(name) = name else {
                     return Err(S::Error::custom("a click event writes a non-string action"));
                 };
-                let kind = NbtTag::from(format!("minecraft:{name}"));
-                let written: NbtCompound = core::iter::once((field_name::TYPE.into(), kind))
+                let kind = Tag::from(format!("minecraft:{name}"));
+                let written: Compound = core::iter::once((field_name::TYPE.into(), kind))
                     .chain(written)
                     .collect();
                 written.serialize(s)
@@ -670,7 +670,7 @@ macro_rules! dialog_type {
                 deserialize = "C: Deserialize<'de>"
             )
         )]
-        pub struct $name<C = NbtCompound> {
+        pub struct $name<C = Compound> {
             pub title: Text,
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub external_title: Option<Text>,
@@ -755,7 +755,7 @@ dialog_type!(DialogList {
 
 #[data_value(registry = mcrs_minecraft_item_component_key::dialog_type_keys::DialogType)]
 #[derive(Debug, Clone, PartialEq)]
-pub enum Dialog<C = NbtCompound> {
+pub enum Dialog<C = Compound> {
     Notice(Notice<C>),
     Confirmation(Confirmation<C>),
     MultiAction(MultiAction<C>),

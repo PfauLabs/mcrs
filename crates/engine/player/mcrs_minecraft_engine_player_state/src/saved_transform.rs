@@ -3,7 +3,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_engine_shared::PersistedForm;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_nbt::Number;
-use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 const MAX_LOADED_XZ: f64 = 30_000_512.0;
@@ -47,7 +47,7 @@ impl SavedTransform {
 fn saved_numbers<'de, D: Deserializer<'de>, const N: usize>(
     deserializer: D,
 ) -> Result<Option<[f64; N]>, D::Error> {
-    let NbtTag::List(entries) = <NbtTag as Deserialize>::deserialize(deserializer)? else {
+    let Tag::List(entries) = <Tag as Deserialize>::deserialize(deserializer)? else {
         return Ok(None);
     };
     let mut numbers = entries

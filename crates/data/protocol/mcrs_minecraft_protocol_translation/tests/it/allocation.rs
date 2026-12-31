@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::table::row_of;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
@@ -115,20 +115,20 @@ fn chat_with_a_player_hover() -> Vec<u8> {
 }
 
 fn cursor_with_nbt() -> Vec<u8> {
-    let string = |value: &str| NbtTag::from(value.to_owned());
+    let string = |value: &str| Tag::from(value.to_owned());
     let item = compound(vec![
-        ("Slot", NbtTag::Byte(0)),
+        ("Slot", Tag::Byte(0)),
         ("id", string("minecraft:stone")),
-        ("count", NbtTag::Int(1)),
+        ("count", Tag::Int(1)),
     ]);
-    let chest = compound(vec![("Items", NbtTag::from(vec![item]))]);
+    let chest = compound(vec![("Items", Tag::from(vec![item]))]);
     let entity = compound(vec![
-        ("NoAI", NbtTag::Byte(1)),
-        ("Health", NbtTag::Float(10.0)),
-        ("Tags", NbtTag::from(vec![string("a"), string("b")])),
+        ("NoAI", Tag::Byte(1)),
+        ("Health", Tag::Float(10.0)),
+        ("Tags", Tag::from(vec![string("a"), string("b")])),
     ]);
     let component = |name| var_int(registry_id(778, "minecraft:data_component_type", name));
-    let data = |tag: &NbtTag| {
+    let data = |tag: &Tag| {
         let mut bytes = Vec::new();
         tag.encode(&mut bytes).unwrap();
         bytes

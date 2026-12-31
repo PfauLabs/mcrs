@@ -11,9 +11,9 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_shared::CaptureCause;
 use mcrs_minecraft_engine_shared::PersistedError;
 use mcrs_minecraft_engine_shared::PersistedRegistry;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::CompoundRef;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
@@ -176,11 +176,11 @@ fn report(
     invocation: &Invocation,
     output: &mut CommandOutput,
     holder: Holder,
-    data: NbtCompound,
+    data: Compound,
     path: Option<NbtPathValue>,
     scale: Option<f64>,
 ) -> CommandResult {
-    let data = NbtTag::Compound(data);
+    let data = Tag::Compound(data);
     let Some(path) = path else {
         output.success(invocation, holder.query(data.view()), Feedback::Source);
         return Ok(1);
@@ -240,7 +240,7 @@ impl Holder {
     }
 }
 
-fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFailure> {
+fn player_data(world: &World, player: Entity) -> Result<Compound, CommandFailure> {
     let mut data = world
         .get_resource::<PersistedRegistry>()
         .ok_or(PersistedError::NoRegistry)
@@ -256,7 +256,7 @@ fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFail
     Ok(data)
 }
 
-fn selected_item(data: CompoundRef<'_>) -> Option<NbtCompound> {
+fn selected_item(data: CompoundRef<'_>) -> Option<Compound> {
     let Some(TagRef::Int(slot)) = data.get("SelectedItemSlot") else {
         return None;
     };
@@ -270,21 +270,21 @@ fn selected_item(data: CompoundRef<'_>) -> Option<NbtCompound> {
     Some(item)
 }
 
-fn snapshot_data(view: EntitySnapshot<'_>) -> NbtCompound {
+fn snapshot_data(view: EntitySnapshot<'_>) -> Compound {
     let position = view.position();
     let look = view.look();
-    let mut data = NbtCompound::new();
+    let mut data = Compound::new();
     data.insert(
         "Pos",
         vec![
-            NbtTag::Double(position.x),
-            NbtTag::Double(position.y),
-            NbtTag::Double(position.z),
+            Tag::Double(position.x),
+            Tag::Double(position.y),
+            Tag::Double(position.z),
         ],
     );
     data.insert(
         "Rotation",
-        vec![NbtTag::Float(look.yaw), NbtTag::Float(look.pitch)],
+        vec![Tag::Float(look.yaw), Tag::Float(look.pitch)],
     );
     if let Some(health) = view.health {
         data.insert("Health", health.health);
@@ -292,7 +292,7 @@ fn snapshot_data(view: EntitySnapshot<'_>) -> NbtCompound {
     data
 }
 
-fn single_value(data: TagRef<'_>, path: &NbtPathValue) -> Result<NbtTag, CommandFailure> {
+fn single_value(data: TagRef<'_>, path: &NbtPathValue) -> Result<Tag, CommandFailure> {
     let mut selected = Vec::new();
     path.path
         .try_select(data, &mut selected)

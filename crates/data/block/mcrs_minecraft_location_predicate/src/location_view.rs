@@ -1,6 +1,6 @@
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_key::registry_keys::Structure;
@@ -41,7 +41,7 @@ pub trait LocationView {
         None
     }
 
-    fn block_entity_data(&self, _pos: BlockPos, _data: &mut NbtCompound) -> bool {
+    fn block_entity_data(&self, _pos: BlockPos, _data: &mut Compound) -> bool {
         false
     }
 }

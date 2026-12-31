@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_voxel::BlockPos;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
@@ -19,13 +19,13 @@ pub struct ContainerData {
     #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub loot_table_seed: i64,
     #[serde(rename = "Items", default)]
-    pub items: Vec<NbtCompound>,
+    pub items: Vec<Compound>,
     #[serde(rename = "CustomName", default)]
     pub custom_name: Option<Text>,
     #[serde(default)]
-    pub lock: Option<NbtTag>,
+    pub lock: Option<Tag>,
     #[serde(default)]
-    pub components: Option<NbtCompound>,
+    pub components: Option<Compound>,
 }
 
 impl ContainerData {

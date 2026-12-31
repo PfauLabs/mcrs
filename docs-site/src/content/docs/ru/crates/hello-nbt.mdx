@@ -36,7 +36,7 @@ mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518b
 Положите этот код в `src/main.rs`:
 
 ```rust
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_snbt::{parse_compound, write};
 
 fn main() {
@@ -51,7 +51,7 @@ fn main() {
     println!("{error}");
 
     // Writing gives the text the game would write.
-    println!("{}", write(&NbtTag::Compound(compound)));
+    println!("{}", write(&Tag::Compound(compound)));
 }
 ```
 
@@ -62,7 +62,7 @@ fn main() {
 | `parse_compound` | Читает текст, в котором один compound и больше ничего |
 | `parse_tag` | Читает текст, в котором один любой тег и больше ничего |
 | `read_tag`, `read_compound` | Начинают с позиции в более длинном тексте и сообщают, где остановились. Это нужно парсеру команд |
-| `NbtCompound` | Дает типизированные методы `get_*` и `put_*`, например `get_string`, `get_int` и `get_compound` |
+| `Compound` | Дает типизированные методы `get_*` и `put_*`, например `get_string`, `get_int` и `get_compound` |
 | `SnbtError` | Содержит `kind` и байтовую `position` |
 | `write` | Печатает тег так же, как игра, поэтому `1.` превращается в `1.0d`, а список печатается в компактной форме |
 

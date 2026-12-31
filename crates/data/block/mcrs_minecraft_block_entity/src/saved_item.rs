@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use serde::{Deserialize, Serialize};
 
 pub fn one() -> i32 {
@@ -11,5 +11,5 @@ pub struct SavedItem {
     #[serde(default = "one", deserialize_with = "mcrs_minecraft_item::saved_count")]
     pub count: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub components: Option<NbtCompound>,
+    pub components: Option<Compound>,
 }

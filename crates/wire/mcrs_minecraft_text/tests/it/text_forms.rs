@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::{encode_wire, to_nbt_tag};
 use mcrs_minecraft_text::{
     Color, IntoText, NamedColor, RgbColor, ScoreboardValueContent, Text, TextContent,
@@ -11,15 +11,15 @@ fn coloured(text: &'static str, color: Color) -> Text {
     value
 }
 
-fn map(entries: &[(&str, &str)]) -> NbtTag {
-    let compound: NbtCompound = entries
+fn map(entries: &[(&str, &str)]) -> Tag {
+    let compound: Compound = entries
         .iter()
-        .map(|&(key, value)| (key.to_owned(), NbtTag::from(value.to_owned())))
+        .map(|&(key, value)| (key.to_owned(), Tag::from(value.to_owned())))
         .collect();
-    NbtTag::Compound(compound)
+    Tag::Compound(compound)
 }
 
-fn from_wire(tag: &NbtTag) -> Text {
+fn from_wire(tag: &Tag) -> Text {
     let mut bytes = Vec::new();
     encode_wire(tag, &mut bytes).unwrap();
     Text::decode(&mut &bytes[..]).unwrap()

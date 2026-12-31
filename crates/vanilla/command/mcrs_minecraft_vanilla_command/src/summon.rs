@@ -33,10 +33,10 @@ use mcrs_minecraft_item_tooltip::default_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_nbt::BigEndian;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::ListRef;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::Number;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
@@ -218,7 +218,7 @@ impl<'a> Summoned<'a> {
         }
     }
 
-    fn read_key(&mut self, key: &str, tag: NbtTag) -> Option<()> {
+    fn read_key(&mut self, key: &str, tag: Tag) -> Option<()> {
         match (key, tag) {
             ("Rotation", tag) => self.transform.rotation = rotation(tag.view()),
             ("Motion", tag) => {
@@ -233,11 +233,11 @@ impl<'a> Summoned<'a> {
                     self.entity.insert(CustomName(Some(name)));
                 }
             }
-            ("Tags", NbtTag::List(tags)) => {
+            ("Tags", Tag::List(tags)) => {
                 let tags = tags
                     .into_iter()
                     .filter_map(|tag| match tag {
-                        NbtTag::String(tag) => Some(tag.into()),
+                        Tag::String(tag) => Some(tag.into()),
                         _ => None,
                     })
                     .collect();
@@ -251,7 +251,7 @@ impl<'a> Summoned<'a> {
 
     fn read_mob(
         &mut self,
-        compound: NbtCompound,
+        compound: Compound,
         entity_type: EntityType,
         registries: Option<&Registries>,
     ) -> Option<()> {
@@ -262,7 +262,7 @@ impl<'a> Summoned<'a> {
                 ("NoAI", tag) => {
                     self.entity.insert(NoAi(boolean(tag.view())));
                 }
-                ("DeathLootTable", NbtTag::String(table)) => {
+                ("DeathLootTable", Tag::String(table)) => {
                     if let Some(table) = ResourceLocation::parse(&table) {
                         let tables = registries?.entries::<LootTable>()?;
                         loot.table = tables
@@ -294,7 +294,7 @@ impl<'a> Summoned<'a> {
 
     fn read_item(
         &mut self,
-        compound: NbtCompound,
+        compound: Compound,
         table: &ItemTable,
         registries: &Registries,
     ) -> Option<()> {
@@ -303,7 +303,7 @@ impl<'a> Summoned<'a> {
         let mut values = ItemEntity::default();
         for (key, tag) in compound {
             match (key.as_str(), tag) {
-                ("Item", NbtTag::Compound(saved)) => {
+                ("Item", Tag::Compound(saved)) => {
                     stack = Some(ItemStack::normalize(
                         read_saved(&saved, &names).ok()?,
                         table,
@@ -312,12 +312,12 @@ impl<'a> Summoned<'a> {
                 ("Age", tag) => set_short(&mut values.age, tag.view()),
                 ("PickupDelay", tag) => set_short(&mut values.pickup_delay, tag.view()),
                 ("Health", tag) => set_short(&mut values.health, tag.view()),
-                ("Owner", NbtTag::IntArray(words)) => {
+                ("Owner", Tag::IntArray(words)) => {
                     if let Some(owner) = uuid_of(words.view()) {
                         self.entity.insert(Owner(owner));
                     }
                 }
-                ("Thrower", NbtTag::IntArray(words)) => {
+                ("Thrower", Tag::IntArray(words)) => {
                     if let Some(thrower) = uuid_of(words.view()) {
                         self.entity.insert(Thrower(thrower));
                     }
@@ -335,11 +335,7 @@ impl<'a> Summoned<'a> {
         Some(())
     }
 
-    fn read_falling_block(
-        &mut self,
-        compound: NbtCompound,
-        blocks: &BlockDefinitions,
-    ) -> Option<()> {
+    fn read_falling_block(&mut self, compound: Compound, blocks: &BlockDefinitions) -> Option<()> {
         let mut fall = Fall {
             carried: blocks.default_state_of(Block::Sand.id()),
             item_drop: ItemDrop::Allowed,

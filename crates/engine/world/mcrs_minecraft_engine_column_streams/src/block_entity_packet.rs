@@ -7,7 +7,7 @@ use mcrs_minecraft_block_entity::{
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_item_shape::{IdNames, NameIds, NoNames};
 use mcrs_minecraft_item_shape_codec::list_tag_members;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkDataBlockEntity;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEntityData;
 use mcrs_voxel::BlockStateId;
@@ -24,7 +24,7 @@ pub fn packet_entry(
             let kind = entry.kind();
             (kind, data_for_client(entry, kind, state, blocks, names))
         }
-        SavedBlockEntity::Kept(_) => (blocks.0.state(state).block_entity?, NbtCompound::new()),
+        SavedBlockEntity::Kept(_) => (blocks.0.state(state).block_entity?, Compound::new()),
     };
     Some(ChunkDataBlockEntity {
         packed_xz: (((pos.x & 15) << 4) | (pos.z & 15)) as i8,
@@ -57,7 +57,7 @@ fn data_for_client(
     state: BlockStateId,
     blocks: &Blocks,
     names: Option<&(impl NameIds + IdNames)>,
-) -> NbtCompound {
+) -> Compound {
     let phase = match kind {
         BlockEntityType::TrialSpawner => trial_spawner_phase(state, blocks),
         _ => TrialSpawnerPhase::Other,

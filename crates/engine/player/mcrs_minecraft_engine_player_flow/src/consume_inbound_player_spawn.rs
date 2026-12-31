@@ -240,7 +240,7 @@ mod tests {
     use mcrs_minecraft_engine_player_state::GameModePlugin;
     use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_engine_shared::PersistedRegistry;
-    use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+    use mcrs_minecraft_nbt::{Compound, Tag};
     use mcrs_minecraft_player_file_fixtures::test_profile;
     use mcrs_minecraft_resource_id::Id;
     use mcrs_minecraft_save::PlayerDat;
@@ -323,14 +323,14 @@ mod tests {
     }
 
     fn snapshot(case: &Case, registry: &PersistedRegistry) -> PersistedSnapshot {
-        let mut abilities = NbtCompound::new();
+        let mut abilities = Compound::new();
         abilities.insert("flying", i8::from(case.saved_flying));
         abilities.insert("flySpeed", case.saved_fly_speed);
         abilities.insert("walkSpeed", 0.3_f32);
         let mut dat = PlayerDat::default();
-        dat.root.insert("abilities", NbtTag::Compound(abilities));
+        dat.root.insert("abilities", Tag::Compound(abilities));
         dat.root
-            .insert("playerGameType", NbtTag::Int(case.saved_mode.id()));
+            .insert("playerGameType", Tag::Int(case.saved_mode.id()));
         if case.unreadable_uuid {
             dat.root.insert("UUID", "not four ints".to_owned());
         }

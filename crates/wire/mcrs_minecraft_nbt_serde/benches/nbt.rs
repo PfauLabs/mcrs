@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::{Budget, Content, Index, NetworkTag, TagRef, TagView};
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
@@ -456,8 +456,8 @@ fn split(bytes: &[u8]) -> Option<usize> {
     )
 }
 
-fn tree(mut bytes: &[u8]) -> Option<NbtTag> {
-    NbtTag::decode(&mut bytes).ok()
+fn tree(mut bytes: &[u8]) -> Option<Tag> {
+    Tag::decode(&mut bytes).ok()
 }
 
 fn text_bytes(tag: TagRef<'_>) -> usize {
@@ -476,7 +476,7 @@ fn walk(bytes: &[u8]) -> Option<usize> {
     Some(text_bytes(tree(bytes)?.view()))
 }
 
-fn write_tree(tag: &NbtTag, output: &mut Vec<u8>) -> Option<usize> {
+fn write_tree(tag: &Tag, output: &mut Vec<u8>) -> Option<usize> {
     output.clear();
     tag.encode(output).ok()?;
     Some(output.len())
@@ -531,11 +531,11 @@ fn hop(bytes: &[u8], path: [&str; 2], output: &mut Vec<u8>) -> Option<usize> {
     if !marked {
         return None;
     }
-    let NbtTag::Compound(mut root) = tag.tag().to_tag().ok()? else {
+    let Tag::Compound(mut root) = tag.tag().to_tag().ok()? else {
         return None;
     };
     root.get_mut(outer)?.as_compound_mut()?.insert(inner, 0);
-    write_tree(&NbtTag::Compound(root), output)
+    write_tree(&Tag::Compound(root), output)
 }
 
 fn bench_borrowed(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &[u8]) {
@@ -591,7 +591,7 @@ where
     T: Serialize + DeserializeOwned,
 {
     let bytes = written(value).unwrap_or_default();
-    let tag = tree(&bytes).unwrap_or(NbtTag::End);
+    let tag = tree(&bytes).unwrap_or(Tag::End);
     let mut output = Vec::with_capacity(bytes.len());
     assert!(to_nbt_tag(value).is_ok_and(|held| held == tag));
     assert!(split(&bytes) == Some(bytes.len()));

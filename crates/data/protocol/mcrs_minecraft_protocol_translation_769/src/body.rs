@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
-use mcrs_minecraft_protocol::nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, Tag, TagRef};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -44,16 +44,12 @@ pub(crate) static NBT_RULES: NbtRules = NbtRules {
     ..NbtRules::EMPTY
 };
 
-fn from_json(text: &mut NbtTag) -> u64 {
-    let NbtTag::String(json) = text else {
+fn from_json(text: &mut Tag) -> u64 {
+    let Tag::String(json) = text else {
         return 0;
     };
-    let parsed = json_to_text(json).filter(|tag| {
-        matches!(
-            tag,
-            NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)
-        )
-    });
+    let parsed = json_to_text(json)
+        .filter(|tag| matches!(tag, Tag::String(_) | Tag::Compound(_) | Tag::List(_)));
     let Some(parsed) = parsed else {
         return 1;
     };
@@ -62,11 +58,11 @@ fn from_json(text: &mut NbtTag) -> u64 {
     NBT_RULES.tree(Direction::Up, text)
 }
 
-pub(crate) fn json(text: &mut NbtTag) -> u64 {
+pub(crate) fn json(text: &mut Tag) -> u64 {
     NBT_RULES.json(text).unwrap_or(1)
 }
 
-pub(crate) fn compound(compound: &mut NbtCompound, position: Position) -> u64 {
+pub(crate) fn compound(compound: &mut Compound, position: Position) -> u64 {
     if is_stack(compound.view()) {
         return stack(compound);
     }
@@ -103,7 +99,7 @@ fn is_stack(compound: CompoundRef<'_>) -> bool {
         })
 }
 
-pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {
+pub(crate) fn stack(stack: &mut Compound) -> u64 {
     NBT_RULES
         .stack(Direction::Down, stack)
         .unwrap_or_else(|Refused| {

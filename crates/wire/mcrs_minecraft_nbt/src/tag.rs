@@ -25,7 +25,7 @@ pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
 
 #[derive(Clone, Debug)]
 #[repr(u8)]
-pub enum NbtTag {
+pub enum Tag {
     End = END_ID,
     Byte(i8) = BYTE_ID,
     Short(i16) = SHORT_ID,
@@ -36,7 +36,7 @@ pub enum NbtTag {
     ByteArray(Box<[u8]>) = BYTE_ARRAY_ID,
     String(TagString) = STRING_ID,
     List(List) = LIST_ID,
-    Compound(NbtCompound) = COMPOUND_ID,
+    Compound(Compound) = COMPOUND_ID,
     IntArray(IntArray) = INT_ARRAY_ID,
     LongArray(LongArray) = LONG_ARRAY_ID,
 }
@@ -59,36 +59,36 @@ pub fn double_identity(value: f64) -> u64 {
     }
 }
 
-impl PartialEq for NbtTag {
+impl PartialEq for Tag {
     fn eq(&self, other: &Self) -> bool {
         self.view() == other.view()
     }
 }
 
-impl Eq for NbtTag {}
+impl Eq for Tag {}
 
-impl Hash for NbtTag {
+impl Hash for Tag {
     fn hash<H: Hasher>(&self, state: &mut H) {
         mem::discriminant(self).hash(state);
         match self {
-            NbtTag::End => {}
-            NbtTag::Byte(value) => value.hash(state),
-            NbtTag::Short(value) => value.hash(state),
-            NbtTag::Int(value) => value.hash(state),
-            NbtTag::Long(value) => value.hash(state),
-            NbtTag::Float(value) => float_identity(*value).hash(state),
-            NbtTag::Double(value) => double_identity(*value).hash(state),
-            NbtTag::ByteArray(value) => value.hash(state),
-            NbtTag::String(value) => value.hash(state),
-            NbtTag::List(value) => value.hash(state),
-            NbtTag::Compound(value) => value.hash(state),
-            NbtTag::IntArray(value) => value.hash(state),
-            NbtTag::LongArray(value) => value.hash(state),
+            Tag::End => {}
+            Tag::Byte(value) => value.hash(state),
+            Tag::Short(value) => value.hash(state),
+            Tag::Int(value) => value.hash(state),
+            Tag::Long(value) => value.hash(state),
+            Tag::Float(value) => float_identity(*value).hash(state),
+            Tag::Double(value) => double_identity(*value).hash(state),
+            Tag::ByteArray(value) => value.hash(state),
+            Tag::String(value) => value.hash(state),
+            Tag::List(value) => value.hash(state),
+            Tag::Compound(value) => value.hash(state),
+            Tag::IntArray(value) => value.hash(state),
+            Tag::LongArray(value) => value.hash(state),
         }
     }
 }
 
-impl NbtTag {
+impl Tag {
     #[must_use]
     pub fn eq_unordered<'a>(&self, other: impl Into<TagRef<'a>>) -> bool {
         match (self, other.into()) {
@@ -129,30 +129,28 @@ impl NbtTag {
 
     #[must_use]
     pub fn float(value: f32) -> Self {
-        NbtTag::Float(if value == 0.0 { 0.0 } else { value })
+        Tag::Float(if value == 0.0 { 0.0 } else { value })
     }
 
     #[must_use]
     pub fn double(value: f64) -> Self {
-        NbtTag::Double(if value == 0.0 { 0.0 } else { value })
+        Tag::Double(if value == 0.0 { 0.0 } else { value })
     }
 
     #[must_use]
     pub fn depth(&self, budget: u32) -> u32 {
         match self {
-            NbtTag::Compound(compound) => compound.depth(budget),
-            NbtTag::List(list) => Self::list_depth(&list.items, budget),
+            Tag::Compound(compound) => compound.depth(budget),
+            Tag::List(list) => Self::list_depth(&list.items, budget),
             _ => 0,
         }
     }
 
     pub fn matches(&self, actual: TagRef<'_>) -> bool {
         match (self, actual) {
-            (NbtTag::Compound(expected), TagRef::Compound(actual)) => expected.matches(actual),
-            (NbtTag::List(expected), TagRef::List(actual)) if expected.is_empty() => {
-                actual.is_empty()
-            }
-            (NbtTag::List(expected), TagRef::List(actual)) => {
+            (Tag::Compound(expected), TagRef::Compound(actual)) => expected.matches(actual),
+            (Tag::List(expected), TagRef::List(actual)) if expected.is_empty() => actual.is_empty(),
+            (Tag::List(expected), TagRef::List(actual)) => {
                 actual.len() >= expected.len()
                     && expected
                         .items
@@ -168,7 +166,7 @@ impl NbtTag {
     }
 
     pub const fn get_type_id(&self) -> u8 {
-        // SAFETY: `NbtTag` is `repr(u8)`, so its first byte is the discriminant.
+        // SAFETY: `Tag` is `repr(u8)`, so its first byte is the discriminant.
         unsafe { *(self as *const Self as *const u8) }
     }
 
@@ -233,14 +231,14 @@ impl NbtTag {
     }
 
     #[must_use]
-    pub fn as_compound(&self) -> Option<&NbtCompound> {
+    pub fn as_compound(&self) -> Option<&Compound> {
         match self {
             Self::Compound(value) => Some(value),
             _ => None,
         }
     }
 
-    pub fn as_compound_mut(&mut self) -> Option<&mut NbtCompound> {
+    pub fn as_compound_mut(&mut self) -> Option<&mut Compound> {
         match self {
             Self::Compound(value) => Some(value),
             _ => None,
@@ -355,21 +353,21 @@ impl<'t> TagRef<'t> {
     }
 
     #[must_use]
-    pub fn to_tag(self) -> NbtTag {
+    pub fn to_tag(self) -> Tag {
         match self {
-            Self::End => NbtTag::End,
-            Self::Byte(value) => NbtTag::Byte(value),
-            Self::Short(value) => NbtTag::Short(value),
-            Self::Int(value) => NbtTag::Int(value),
-            Self::Long(value) => NbtTag::Long(value),
-            Self::Float(value) => NbtTag::Float(value),
-            Self::Double(value) => NbtTag::Double(value),
-            Self::ByteArray(value) => NbtTag::ByteArray(value.into()),
-            Self::String(value) => NbtTag::String(value.into()),
-            Self::List(value) => NbtTag::List(value.to_list()),
-            Self::Compound(value) => NbtTag::Compound(value.to_compound()),
-            Self::IntArray(value) => NbtTag::IntArray(value.into()),
-            Self::LongArray(value) => NbtTag::LongArray(value.into()),
+            Self::End => Tag::End,
+            Self::Byte(value) => Tag::Byte(value),
+            Self::Short(value) => Tag::Short(value),
+            Self::Int(value) => Tag::Int(value),
+            Self::Long(value) => Tag::Long(value),
+            Self::Float(value) => Tag::Float(value),
+            Self::Double(value) => Tag::Double(value),
+            Self::ByteArray(value) => Tag::ByteArray(value.into()),
+            Self::String(value) => Tag::String(value.into()),
+            Self::List(value) => Tag::List(value.to_list()),
+            Self::Compound(value) => Tag::Compound(value.to_compound()),
+            Self::IntArray(value) => Tag::IntArray(value.into()),
+            Self::LongArray(value) => Tag::LongArray(value.into()),
         }
     }
 }
@@ -382,15 +380,15 @@ impl TagRef<'_> {
     }
 }
 
-impl<'t> From<&'t NbtTag> for TagRef<'t> {
-    fn from(tag: &'t NbtTag) -> Self {
+impl<'t> From<&'t Tag> for TagRef<'t> {
+    fn from(tag: &'t Tag) -> Self {
         tag.view()
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct List {
-    items: Vec<NbtTag>,
+    items: Vec<Tag>,
 }
 
 impl List {
@@ -423,35 +421,35 @@ impl List {
         self.view().iter()
     }
 
-    pub fn get_mut(&mut self, index: usize) -> Option<&mut NbtTag> {
+    pub fn get_mut(&mut self, index: usize) -> Option<&mut Tag> {
         self.items.get_mut(index)
     }
 
-    pub fn items_mut(&mut self) -> &mut Vec<NbtTag> {
+    pub fn items_mut(&mut self) -> &mut Vec<Tag> {
         &mut self.items
     }
 
     #[must_use]
-    pub fn into_items(self) -> Vec<NbtTag> {
+    pub fn into_items(self) -> Vec<Tag> {
         self.items
     }
 }
 
-impl From<Vec<NbtTag>> for List {
-    fn from(items: Vec<NbtTag>) -> Self {
+impl From<Vec<Tag>> for List {
+    fn from(items: Vec<Tag>) -> Self {
         Self { items }
     }
 }
 
-impl FromIterator<NbtTag> for List {
-    fn from_iter<T: IntoIterator<Item = NbtTag>>(items: T) -> Self {
+impl FromIterator<Tag> for List {
+    fn from_iter<T: IntoIterator<Item = Tag>>(items: T) -> Self {
         Vec::from_iter(items).into()
     }
 }
 
 impl IntoIterator for List {
-    type Item = NbtTag;
-    type IntoIter = IntoIter<NbtTag>;
+    type Item = Tag;
+    type IntoIter = IntoIter<Tag>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.items.into_iter()
@@ -474,7 +472,7 @@ impl<'t> ListRef<'t> {
 
     #[must_use]
     pub fn get(self, index: usize) -> Option<TagRef<'t>> {
-        self.0.items.get(index).map(NbtTag::view)
+        self.0.items.get(index).map(Tag::view)
     }
 
     #[must_use]
@@ -483,7 +481,7 @@ impl<'t> ListRef<'t> {
     }
 
     pub fn iter(self) -> impl ExactSizeIterator<Item = TagRef<'t>> {
-        self.0.items.iter().map(NbtTag::view)
+        self.0.items.iter().map(Tag::view)
     }
 
     #[must_use]
@@ -492,13 +490,13 @@ impl<'t> ListRef<'t> {
     }
 }
 
-impl NbtTag {
-    fn is_wrapped_list_element(element_type: u8, element: &NbtTag) -> bool {
+impl Tag {
+    fn is_wrapped_list_element(element_type: u8, element: &Tag) -> bool {
         element_type == COMPOUND_ID
-            && !matches!(element, NbtTag::Compound(compound) if !compound.is_wrapper())
+            && !matches!(element, Tag::Compound(compound) if !compound.is_wrapper())
     }
 
-    fn list_element_id(list: &[NbtTag]) -> Option<u8> {
+    fn list_element_id(list: &[Tag]) -> Option<u8> {
         let mut element_type = END_ID;
         for tag in list {
             let id = tag.get_type_id();
@@ -514,7 +512,7 @@ impl NbtTag {
         Some(element_type)
     }
 
-    fn list_depth(list: &[NbtTag], budget: u32) -> u32 {
+    fn list_depth(list: &[Tag], budget: u32) -> u32 {
         let Some(budget) = budget.checked_sub(1) else {
             return 1;
         };
@@ -534,17 +532,17 @@ pub fn deepest(levels: impl IntoIterator<Item = u32>) -> u32 {
     levels.into_iter().max().unwrap_or(0).saturating_add(1)
 }
 
-impl From<&str> for NbtTag {
+impl From<&str> for Tag {
     fn from(value: &str) -> Self {
-        NbtTag::String(value.into())
+        Tag::String(value.into())
     }
 }
 
 macro_rules! tag_from {
     ($($source:ty => $variant:ident),* $(,)?) => {$(
-        impl From<$source> for NbtTag {
+        impl From<$source> for Tag {
             fn from(value: $source) -> Self {
-                NbtTag::$variant(value.into())
+                Tag::$variant(value.into())
             }
         }
     )*};
@@ -559,9 +557,9 @@ tag_from! {
     &String => String,
     TagString => String,
     TextRef<'_> => String,
-    Vec<NbtTag> => List,
+    Vec<Tag> => List,
     List => List,
-    NbtCompound => Compound,
+    Compound => Compound,
     Box<[u8]> => ByteArray,
     Vec<i32> => IntArray,
     IntArray => IntArray,
@@ -569,114 +567,112 @@ tag_from! {
     LongArray => LongArray,
 }
 
-impl From<Number> for NbtTag {
+impl From<Number> for Tag {
     fn from(value: Number) -> Self {
         match value {
-            Number::Byte(value) => NbtTag::Byte(value),
-            Number::Short(value) => NbtTag::Short(value),
-            Number::Int(value) => NbtTag::Int(value),
-            Number::Long(value) => NbtTag::Long(value),
-            Number::Float(value) => NbtTag::float(value),
-            Number::Double(value) => NbtTag::double(value),
+            Number::Byte(value) => Tag::Byte(value),
+            Number::Short(value) => Tag::Short(value),
+            Number::Int(value) => Tag::Int(value),
+            Number::Long(value) => Tag::Long(value),
+            Number::Float(value) => Tag::float(value),
+            Number::Double(value) => Tag::double(value),
         }
     }
 }
 
-impl From<f32> for NbtTag {
+impl From<f32> for Tag {
     fn from(value: f32) -> Self {
-        NbtTag::float(value)
+        Tag::float(value)
     }
 }
 
-impl From<f64> for NbtTag {
+impl From<f64> for Tag {
     fn from(value: f64) -> Self {
-        NbtTag::double(value)
+        Tag::double(value)
     }
 }
 
-impl From<bool> for NbtTag {
+impl From<bool> for Tag {
     fn from(value: bool) -> Self {
-        NbtTag::Byte(i8::from(value))
+        Tag::Byte(i8::from(value))
     }
 }
 
-impl Serialize for NbtTag {
+impl Serialize for Tag {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let plain_lists = serializer.is_human_readable();
         match self {
-            NbtTag::End => serializer.serialize_unit(),
-            NbtTag::Byte(v) => serializer.serialize_i8(*v),
-            NbtTag::Short(v) => serializer.serialize_i16(*v),
-            NbtTag::Int(v) => serializer.serialize_i32(*v),
-            NbtTag::Long(v) => serializer.serialize_i64(*v),
-            NbtTag::Float(v) => serializer.serialize_f32(*v),
-            NbtTag::Double(v) => serializer.serialize_f64(*v),
-            NbtTag::ByteArray(v) if plain_lists => {
-                serializer.collect_seq(v.iter().map(|b| *b as i8))
-            }
-            NbtTag::ByteArray(v) => {
+            Tag::End => serializer.serialize_unit(),
+            Tag::Byte(v) => serializer.serialize_i8(*v),
+            Tag::Short(v) => serializer.serialize_i16(*v),
+            Tag::Int(v) => serializer.serialize_i32(*v),
+            Tag::Long(v) => serializer.serialize_i64(*v),
+            Tag::Float(v) => serializer.serialize_f32(*v),
+            Tag::Double(v) => serializer.serialize_f64(*v),
+            Tag::ByteArray(v) if plain_lists => serializer.collect_seq(v.iter().map(|b| *b as i8)),
+            Tag::ByteArray(v) => {
                 serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_BYTE_ARRAY_TAG, v)
             }
-            NbtTag::String(v) => serializer.serialize_str(v),
-            NbtTag::List(v) => serializer.collect_seq(&v.items),
-            NbtTag::Compound(v) => v.serialize(serializer),
-            NbtTag::IntArray(v) if plain_lists => serializer.collect_seq(v.iter()),
-            NbtTag::IntArray(v) => {
+            Tag::String(v) => serializer.serialize_str(v),
+            Tag::List(v) => serializer.collect_seq(&v.items),
+            Tag::Compound(v) => v.serialize(serializer),
+            Tag::IntArray(v) if plain_lists => serializer.collect_seq(v.iter()),
+            Tag::IntArray(v) => {
                 serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_INT_ARRAY_TAG, v)
             }
-            NbtTag::LongArray(v) if plain_lists => serializer.collect_seq(v.iter()),
-            NbtTag::LongArray(v) => {
+            Tag::LongArray(v) if plain_lists => serializer.collect_seq(v.iter()),
+            Tag::LongArray(v) => {
                 serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_LONG_ARRAY_TAG, v)
             }
         }
     }
 }
 
-impl<'de> Deserialize<'de> for NbtTag {
+impl<'de> Deserialize<'de> for Tag {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct NbtTagVisitor;
+        struct TagVisitor;
 
-        impl<'de> serde::de::Visitor<'de> for NbtTagVisitor {
-            type Value = NbtTag;
+        impl<'de> serde::de::Visitor<'de> for TagVisitor {
+            type Value = Tag;
 
             fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
                 formatter.write_str("an NBT tag")
             }
 
             fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E> {
-                Ok(NbtTag::Byte(i8::from(v)))
+                Ok(Tag::Byte(i8::from(v)))
             }
 
             fn visit_i8<E>(self, v: i8) -> Result<Self::Value, E> {
-                Ok(NbtTag::Byte(v))
+                Ok(Tag::Byte(v))
             }
 
             fn visit_i16<E>(self, v: i16) -> Result<Self::Value, E> {
-                Ok(NbtTag::Short(v))
+                Ok(Tag::Short(v))
             }
 
             fn visit_i32<E>(self, v: i32) -> Result<Self::Value, E> {
-                Ok(NbtTag::Int(v))
+                Ok(Tag::Int(v))
             }
 
             fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
-                Ok(NbtTag::Long(v))
+                Ok(Tag::Long(v))
             }
 
             fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
-                Ok(i64::try_from(v).map_or_else(|_| NbtTag::double(v as f64), NbtTag::Long))
+                Ok(i64::try_from(v).map_or_else(|_| Tag::double(v as f64), Tag::Long))
             }
 
             fn visit_f32<E>(self, v: f32) -> Result<Self::Value, E> {
-                Ok(NbtTag::float(v))
+                Ok(Tag::float(v))
             }
 
             fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
-                Ok(NbtTag::double(v))
+                Ok(Tag::double(v))
             }
 
             fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                Ok(NbtTag::from(v))
+                Ok(Tag::from(v))
             }
 
             fn visit_seq<A: serde::de::SeqAccess<'de>>(
@@ -684,14 +680,14 @@ impl<'de> Deserialize<'de> for NbtTag {
                 seq: A,
             ) -> Result<Self::Value, A::Error> {
                 let items = serde::de::value::SeqAccessDeserializer::new(seq);
-                Ok(NbtTag::from(Vec::<NbtTag>::deserialize(items)?))
+                Ok(Tag::from(Vec::<Tag>::deserialize(items)?))
             }
 
             fn visit_map<A: serde::de::MapAccess<'de>>(
                 self,
                 map: A,
             ) -> Result<Self::Value, A::Error> {
-                Ok(NbtTag::Compound(NbtCompound::deserialize(
+                Ok(Tag::Compound(Compound::deserialize(
                     serde::de::value::MapAccessDeserializer::new(map),
                 )?))
             }
@@ -710,11 +706,11 @@ impl<'de> Deserialize<'de> for NbtTag {
                 use serde::de::VariantAccess;
                 let (variant, access): (String, _) = data.variant()?;
                 match variant.as_str() {
-                    NBT_BYTE_ARRAY_TAG => Ok(NbtTag::ByteArray(
+                    NBT_BYTE_ARRAY_TAG => Ok(Tag::ByteArray(
                         access.newtype_variant::<Vec<u8>>()?.into_boxed_slice(),
                     )),
-                    NBT_INT_ARRAY_TAG => Ok(NbtTag::from(access.newtype_variant::<Vec<i32>>()?)),
-                    NBT_LONG_ARRAY_TAG => Ok(NbtTag::from(access.newtype_variant::<Vec<i64>>()?)),
+                    NBT_INT_ARRAY_TAG => Ok(Tag::from(access.newtype_variant::<Vec<i32>>()?)),
+                    NBT_LONG_ARRAY_TAG => Ok(Tag::from(access.newtype_variant::<Vec<i64>>()?)),
                     other => Err(serde::de::Error::unknown_variant(
                         other,
                         &[NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG],
@@ -723,16 +719,16 @@ impl<'de> Deserialize<'de> for NbtTag {
             }
         }
 
-        deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, NbtTagVisitor)
+        deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, TagVisitor)
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct NbtCompound {
-    child_tags: Vec<(TagString, NbtTag)>,
+pub struct Compound {
+    child_tags: Vec<(TagString, Tag)>,
 }
 
-impl NbtCompound {
+impl Compound {
     pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError> {
         write_compound(self, out, None)
     }
@@ -741,8 +737,8 @@ impl NbtCompound {
         write_compound(self, out, Some(name))
     }
 
-    pub const fn new() -> NbtCompound {
-        NbtCompound {
+    pub const fn new() -> Compound {
+        Compound {
             child_tags: Vec::new(),
         }
     }
@@ -787,8 +783,8 @@ impl NbtCompound {
         })
     }
 
-    pub fn merge(&mut self, source: &NbtCompound) {
-        let mut pending: Vec<(&mut NbtCompound, &NbtCompound)> = vec![(self, source)];
+    pub fn merge(&mut self, source: &Compound) {
+        let mut pending: Vec<(&mut Compound, &Compound)> = vec![(self, source)];
         while let Some((target, source)) = pending.pop() {
             for (key, value) in &source.child_tags {
                 let existing = target
@@ -796,18 +792,18 @@ impl NbtCompound {
                     .iter_mut()
                     .find(|(existing_key, _)| existing_key == key);
                 let copy = match value {
-                    NbtTag::Compound(_) => NbtTag::Compound(NbtCompound::new()),
+                    Tag::Compound(_) => Tag::Compound(Compound::new()),
                     _ => value.clone(),
                 };
                 match existing {
-                    Some((_, NbtTag::Compound(_))) if matches!(value, NbtTag::Compound(_)) => {}
+                    Some((_, Tag::Compound(_))) if matches!(value, Tag::Compound(_)) => {}
                     Some((_, existing)) => *existing = copy,
                     None => target.child_tags.push((key.clone(), copy)),
                 }
             }
             for (key, value) in &mut target.child_tags {
-                if let NbtTag::Compound(target_value) = value
-                    && let Some(NbtTag::Compound(source_value)) = source.find(key)
+                if let Tag::Compound(target_value) = value
+                    && let Some(Tag::Compound(source_value)) = source.find(key)
                 {
                     pending.push((target_value, source_value));
                 }
@@ -858,14 +854,14 @@ impl NbtCompound {
         self.view().iter()
     }
 
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut NbtTag> {
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag> {
         self.child_tags
             .iter_mut()
             .find(|(name, _)| name == key)
             .map(|(_, tag)| tag)
     }
 
-    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut NbtTag)> {
+    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)> {
         self.child_tags
             .iter_mut()
             .map(|(key, tag)| (key.as_str(), tag))
@@ -874,8 +870,8 @@ impl NbtCompound {
     pub fn insert(
         &mut self,
         key: impl AsRef<str> + Into<TagString>,
-        value: impl Into<NbtTag>,
-    ) -> Option<NbtTag> {
+        value: impl Into<Tag>,
+    ) -> Option<Tag> {
         let value = value.into();
         if let Some(held) = self.get_mut(key.as_ref()) {
             return Some(mem::replace(held, value));
@@ -884,7 +880,7 @@ impl NbtCompound {
         None
     }
 
-    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> NbtTag) -> &mut NbtTag {
+    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag {
         let entries = &mut self.child_tags;
         let (index, entry) = match entries.iter().position(|(name, _)| name == key) {
             Some(index) => (index, entries.remove(index)),
@@ -893,16 +889,16 @@ impl NbtCompound {
         &mut entries.insert_mut(index, entry).1
     }
 
-    pub fn remove(&mut self, key: &str) -> Option<NbtTag> {
+    pub fn remove(&mut self, key: &str) -> Option<Tag> {
         let index = self.child_tags.iter().position(|(name, _)| name == key)?;
         Some(self.child_tags.remove(index).1)
     }
 
-    pub fn retain(&mut self, mut keep: impl FnMut(&str, &mut NbtTag) -> bool) {
+    pub fn retain(&mut self, mut keep: impl FnMut(&str, &mut Tag) -> bool) {
         self.child_tags.retain_mut(|(key, tag)| keep(key, tag));
     }
 
-    pub fn rename_keys(&mut self, mut rename: impl FnMut(&str, &mut NbtTag) -> Option<TagString>) {
+    pub fn rename_keys(&mut self, mut rename: impl FnMut(&str, &mut Tag) -> Option<TagString>) {
         let mut renamed = false;
         for (key, tag) in &mut self.child_tags {
             if let Some(name) = rename(key, tag) {
@@ -929,7 +925,7 @@ impl NbtCompound {
     }
 
     #[inline]
-    fn find(&self, name: &str) -> Option<&NbtTag> {
+    fn find(&self, name: &str) -> Option<&Tag> {
         self.child_tags
             .iter()
             .find(|(key, _)| key == name)
@@ -938,7 +934,7 @@ impl NbtCompound {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CompoundRef<'t>(&'t NbtCompound);
+pub struct CompoundRef<'t>(&'t Compound);
 
 impl<'t> CompoundRef<'t> {
     #[must_use]
@@ -958,7 +954,7 @@ impl<'t> CompoundRef<'t> {
 
     #[must_use]
     pub fn get(self, key: &str) -> Option<TagRef<'t>> {
-        self.0.find(key).map(NbtTag::view)
+        self.0.find(key).map(Tag::view)
     }
 
     #[must_use]
@@ -989,50 +985,50 @@ impl<'t> CompoundRef<'t> {
     }
 
     #[must_use]
-    pub fn to_compound(self) -> NbtCompound {
+    pub fn to_compound(self) -> Compound {
         self.0.clone()
     }
 }
 
-impl<'t> From<&'t NbtCompound> for CompoundRef<'t> {
-    fn from(compound: &'t NbtCompound) -> Self {
+impl<'t> From<&'t Compound> for CompoundRef<'t> {
+    fn from(compound: &'t Compound) -> Self {
         compound.view()
     }
 }
 
-impl<K: Into<TagString>> FromIterator<(K, NbtTag)> for NbtCompound {
-    fn from_iter<T: IntoIterator<Item = (K, NbtTag)>>(entries: T) -> Self {
+impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound {
+    fn from_iter<T: IntoIterator<Item = (K, Tag)>>(entries: T) -> Self {
         let entries = entries.into_iter().map(|(key, tag)| (key.into(), tag));
-        NbtCompound {
+        Compound {
             child_tags: unite_repeated_keys(entries.collect()),
         }
     }
 }
 
-impl IntoIterator for NbtCompound {
-    type Item = (TagString, NbtTag);
-    type IntoIter = IntoIter<(TagString, NbtTag)>;
+impl IntoIterator for Compound {
+    type Item = (TagString, Tag);
+    type IntoIter = IntoIter<(TagString, Tag)>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.child_tags.into_iter()
     }
 }
 
-impl<K: Into<TagString>> Extend<(K, NbtTag)> for NbtCompound {
-    fn extend<T: IntoIterator<Item = (K, NbtTag)>>(&mut self, entries: T) {
+impl<K: Into<TagString>> Extend<(K, Tag)> for Compound {
+    fn extend<T: IntoIterator<Item = (K, Tag)>>(&mut self, entries: T) {
         self.child_tags
             .extend(entries.into_iter().map(|(key, tag)| (key.into(), tag)));
         self.child_tags = unite_repeated_keys(mem::take(&mut self.child_tags));
     }
 }
 
-impl AsRef<NbtCompound> for NbtCompound {
-    fn as_ref(&self) -> &NbtCompound {
+impl AsRef<Compound> for Compound {
+    fn as_ref(&self) -> &Compound {
         self
     }
 }
 
-impl Serialize for NbtCompound {
+impl Serialize for Compound {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
         let mut map = serializer.serialize_map(Some(self.child_tags.len()))?;
@@ -1043,12 +1039,12 @@ impl Serialize for NbtCompound {
     }
 }
 
-impl<'de> Deserialize<'de> for NbtCompound {
+impl<'de> Deserialize<'de> for Compound {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct CompoundVisitor;
 
         impl<'de> serde::de::Visitor<'de> for CompoundVisitor {
-            type Value = NbtCompound;
+            type Value = Compound;
 
             fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
                 formatter.write_str("an NBT compound")
@@ -1062,7 +1058,7 @@ impl<'de> Deserialize<'de> for NbtCompound {
                 while let Some((key, tag)) = map.next_entry::<String, _>()? {
                     child_tags.push((key.into(), tag));
                 }
-                Ok(NbtCompound {
+                Ok(Compound {
                     child_tags: unite_repeated_keys(child_tags),
                 })
             }
@@ -1072,7 +1068,7 @@ impl<'de> Deserialize<'de> for NbtCompound {
     }
 }
 
-impl Encode for NbtCompound {
+impl Encode for Compound {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         out.put(&[COMPOUND_ID]);
         tree_compound(&mut SinkOutput(out), self, 1)?;
@@ -1080,7 +1076,7 @@ impl Encode for NbtCompound {
     }
 }
 
-impl Encode for NbtTag {
+impl Encode for Tag {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         Ok(tree_tag(&mut SinkOutput(out), self)?)
     }
@@ -1144,7 +1140,7 @@ pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)> {
 }
 
 fn write_compound(
-    compound: &NbtCompound,
+    compound: &Compound,
     out: &mut Vec<u8>,
     name: Option<&str>,
 ) -> Result<(), WriteError> {
@@ -1156,7 +1152,7 @@ fn write_compound(
     check_length(out, start, result)
 }
 
-fn tree_tag(out: &mut impl Output, tag: &NbtTag) -> Result<(), WriteError> {
+fn tree_tag(out: &mut impl Output, tag: &Tag) -> Result<(), WriteError> {
     let kind = tag.get_type_id();
     out.put_bytes(&[kind]);
     if kind != END_ID {
@@ -1179,12 +1175,12 @@ fn ref_tag(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
 #[inline(always)]
 pub(crate) fn tree_payload(
     out: &mut impl Output,
-    tag: &NbtTag,
+    tag: &Tag,
     level: u32,
 ) -> Result<u32, WriteError> {
     match tag {
-        NbtTag::List(list) => tree_list(out, &list.items, level + 1),
-        NbtTag::Compound(compound) => tree_compound(out, compound, level + 1),
+        Tag::List(list) => tree_list(out, &list.items, level + 1),
+        Tag::Compound(compound) => tree_compound(out, compound, level + 1),
         leaf => {
             tree_leaf(out, leaf.view())?;
             Ok(0)
@@ -1221,16 +1217,16 @@ fn put_elements<const N: usize>(out: &mut impl Output, values: BigEndian<'_, N>)
     out.put_bytes(bytes);
 }
 
-fn tree_list(out: &mut impl Output, list: &[NbtTag], level: u32) -> Result<u32, WriteError> {
+fn tree_list(out: &mut impl Output, list: &[Tag], level: u32) -> Result<u32, WriteError> {
     check_level(level)?;
-    let Some(kind) = NbtTag::list_element_id(list) else {
+    let Some(kind) = Tag::list_element_id(list) else {
         return Err(WriteError::EndTag);
     };
     let [a, b, c, d] = (list.len() as u32).to_be_bytes();
     out.put_bytes(&[kind, a, b, c, d]);
     let mut levels = 0;
     for element in list {
-        let child = if NbtTag::is_wrapped_list_element(kind, element) {
+        let child = if Tag::is_wrapped_list_element(kind, element) {
             check_level(level + 1)?;
             out.put_bytes(&[element.get_type_id(), 0, 0]);
             let child = tree_payload(out, element, level + 1)?;
@@ -1246,7 +1242,7 @@ fn tree_list(out: &mut impl Output, list: &[NbtTag], level: u32) -> Result<u32, 
 
 fn tree_compound(
     out: &mut impl Output,
-    compound: &NbtCompound,
+    compound: &Compound,
     level: u32,
 ) -> Result<u32, WriteError> {
     check_level(level)?;
@@ -1265,10 +1261,10 @@ fn tree_compound(
     Ok(levels + 1)
 }
 
-impl Decode<'_> for NbtCompound {
+impl Decode<'_> for Compound {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         let mut rest = *r;
-        let NbtTag::Compound(compound) = NbtTag::decode(&mut rest)? else {
+        let Tag::Compound(compound) = Tag::decode(&mut rest)? else {
             return Err(crate::Error::NoRootCompound(r.first().copied().unwrap_or(END_ID)).into());
         };
         *r = rest;
@@ -1276,7 +1272,7 @@ impl Decode<'_> for NbtCompound {
     }
 }
 
-impl Decode<'_> for NbtTag {
+impl Decode<'_> for Tag {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         if let Some((&END_ID, rest)) = r.split_first() {
             *r = rest;
@@ -1307,27 +1303,27 @@ fn text(input: &mut &[u8]) -> Result<String, MalformedString> {
     Ok(StrRef::new(bytes).to_str()?.into_owned())
 }
 
-pub(crate) fn tree(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
+pub(crate) fn tree(input: &mut &[u8], kind: Kind) -> Result<Tag, MalformedString> {
     match kind {
-        Kind::List => list(input).map(NbtTag::from),
-        Kind::Compound => compound(input).map(NbtTag::Compound),
+        Kind::List => list(input).map(Tag::from),
+        Kind::Compound => compound(input).map(Tag::Compound),
         leaf_kind => leaf(input, leaf_kind),
     }
 }
 
 #[inline(never)]
-fn leaf(input: &mut &[u8], kind: Kind) -> Result<NbtTag, MalformedString> {
+fn leaf(input: &mut &[u8], kind: Kind) -> Result<Tag, MalformedString> {
     Ok(match kind {
-        Kind::Byte => NbtTag::Byte(i8::from_be_bytes(number(input))),
-        Kind::Short => NbtTag::Short(i16::from_be_bytes(number(input))),
-        Kind::Int => NbtTag::Int(i32::from_be_bytes(number(input))),
-        Kind::Long => NbtTag::Long(i64::from_be_bytes(number(input))),
-        Kind::Float => NbtTag::float(f32::from_be_bytes(number(input))),
-        Kind::Double => NbtTag::double(f64::from_be_bytes(number(input))),
-        Kind::ByteArray => NbtTag::ByteArray(elements(input, 1).into()),
-        Kind::String => NbtTag::from(text(input)?),
-        Kind::IntArray => NbtTag::IntArray(BigEndian::new(elements(input, 4)).into()),
-        Kind::LongArray => NbtTag::LongArray(BigEndian::new(elements(input, 8)).into()),
+        Kind::Byte => Tag::Byte(i8::from_be_bytes(number(input))),
+        Kind::Short => Tag::Short(i16::from_be_bytes(number(input))),
+        Kind::Int => Tag::Int(i32::from_be_bytes(number(input))),
+        Kind::Long => Tag::Long(i64::from_be_bytes(number(input))),
+        Kind::Float => Tag::float(f32::from_be_bytes(number(input))),
+        Kind::Double => Tag::double(f64::from_be_bytes(number(input))),
+        Kind::ByteArray => Tag::ByteArray(elements(input, 1).into()),
+        Kind::String => Tag::from(text(input)?),
+        Kind::IntArray => Tag::IntArray(BigEndian::new(elements(input, 4)).into()),
+        Kind::LongArray => Tag::LongArray(BigEndian::new(elements(input, 8)).into()),
         Kind::List | Kind::Compound => return tree(input, kind),
     })
 }
@@ -1338,7 +1334,7 @@ fn elements<'a>(input: &mut &'a [u8], size: usize) -> &'a [u8] {
     input.split_off(..length).unwrap_or_default()
 }
 
-fn list(input: &mut &[u8]) -> Result<Vec<NbtTag>, MalformedString> {
+fn list(input: &mut &[u8]) -> Result<Vec<Tag>, MalformedString> {
     let (element, length) = list_head(input).unwrap_or_default();
     let Some(kind) = Kind::from_id(element) else {
         return Ok(Vec::new());
@@ -1348,7 +1344,7 @@ fn list(input: &mut &[u8]) -> Result<Vec<NbtTag>, MalformedString> {
     match kind {
         Kind::List => {
             for _ in 0..length {
-                elements.push(NbtTag::from(list(input)?));
+                elements.push(Tag::from(list(input)?));
             }
         }
         Kind::Compound => {
@@ -1365,23 +1361,23 @@ fn list(input: &mut &[u8]) -> Result<Vec<NbtTag>, MalformedString> {
     Ok(elements)
 }
 
-fn unwrapped(mut compound: NbtCompound) -> NbtTag {
+fn unwrapped(mut compound: Compound) -> Tag {
     if let [(key, _)] = compound.child_tags.as_slice()
         && key.is_empty()
         && let Some((_, value)) = compound.child_tags.pop()
     {
         return value;
     }
-    NbtTag::Compound(compound)
+    Tag::Compound(compound)
 }
 
-fn compound(input: &mut &[u8]) -> Result<NbtCompound, MalformedString> {
+fn compound(input: &mut &[u8]) -> Result<Compound, MalformedString> {
     let mut entries = Vec::new();
     while let Some(kind) = take_array(input).and_then(|[id]| Kind::from_id(id)) {
         let key = text(input)?;
         entries.push((key.into(), tree(input, kind)?));
     }
-    let mut compound = NbtCompound::new();
+    let mut compound = Compound::new();
     compound.child_tags = unite_repeated_keys(entries);
     Ok(compound)
 }

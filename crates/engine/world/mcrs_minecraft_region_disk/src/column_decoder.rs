@@ -13,7 +13,7 @@ use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_region_file::{RecordRead, RegionError, RegionErrorKind, StoredRecord};
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
@@ -178,7 +178,7 @@ pub(crate) fn stored(
 fn load_block_entities(
     column: &mut StoredColumn,
     pos: ColumnPos,
-    compounds: Vec<NbtCompound>,
+    compounds: Vec<Compound>,
     blocks: &Blocks,
 ) {
     let mut valid = BTreeMap::new();

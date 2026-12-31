@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, check_dialog};
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
     FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames,
@@ -12,7 +12,7 @@ use crate::resolved_item::ResolverNames;
 use crate::{ItemValue, canonical_component};
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ResolvedDialog(pub NbtCompound);
+pub struct ResolvedDialog(pub Compound);
 
 impl RegistryValue for ResolvedDialog {
     type Registry = registry_keys::Dialog;
@@ -55,7 +55,7 @@ impl TextMap<ItemHover, ItemHover> for Canonical {
         let Inline(held) = dialog else {
             return Ok(dialog.clone());
         };
-        let Ok(mut nested) = from_tag::<Dialog>(NbtTag::Compound(held.clone())) else {
+        let Ok(mut nested) = from_tag::<Dialog>(Tag::Compound(held.clone())) else {
             return Ok(dialog.clone());
         };
         nested.map_texts(&Canonical, |item| Canonical.item(item))?;
@@ -74,7 +74,7 @@ impl Resolve for ResolvedDialog {
     }
 
     fn name<C: Namer + Resolver>(&self, _: &C) -> Result<Self::Named, ResolveError> {
-        from_tag(NbtTag::Compound(self.0.clone())).map_err(not_a_dialog)
+        from_tag(Tag::Compound(self.0.clone())).map_err(not_a_dialog)
     }
 }
 

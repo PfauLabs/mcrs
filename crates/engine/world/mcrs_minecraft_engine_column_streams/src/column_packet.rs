@@ -205,7 +205,7 @@ mod tests {
     };
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
-    use mcrs_minecraft_nbt::NbtCompound;
+    use mcrs_minecraft_nbt::Compound;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
@@ -380,8 +380,7 @@ mod tests {
         let sign = |x: i32| {
             let at = BlockPos::new(x, 0, 0);
             let front = JigsawFront::default();
-            SavedBlockEntity::read_placed(NbtCompound::new(), BlockEntityType::Sign, at, front)
-                .entity
+            SavedBlockEntity::read_placed(Compound::new(), BlockEntityType::Sign, at, front).entity
         };
         let kept = |x| {
             let mut compound = sign(x).saved().clone();

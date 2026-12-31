@@ -12,8 +12,8 @@ use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_potion::potion_keys::Potion;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -96,7 +96,7 @@ impl<L: NameIds> GroupStacks<'_, L> {
             .collect();
         paintings.sort_by_key(|painting| (painting.area, painting.width));
         for painting in paintings {
-            self.push(NbtTag::String(painting.name.as_str().into()));
+            self.push(Tag::String(painting.name.as_str().into()));
         }
     }
 
@@ -112,7 +112,7 @@ impl<L: NameIds> GroupStacks<'_, L> {
         };
         for id in tags.members(goat_horns) {
             if let Some(name) = entries.name(id) {
-                self.push(NbtTag::String(name.as_str().into()));
+                self.push(Tag::String(name.as_str().into()));
             }
         }
     }
@@ -121,7 +121,7 @@ impl<L: NameIds> GroupStacks<'_, L> {
         for potion in Potion::ALL {
             self.push(compound(
                 String::from("potion"),
-                NbtTag::String(potion.as_static_str().into()),
+                Tag::String(potion.as_static_str().into()),
             ));
         }
     }
@@ -137,18 +137,15 @@ impl<L: NameIds> GroupStacks<'_, L> {
                 Levels::Each => 1,
             };
             for level in first..=max_level {
-                self.push(compound(name.to_string(), NbtTag::Int(level)));
+                self.push(compound(name.to_string(), Tag::Int(level)));
             }
         }
     }
 
-    fn push(&mut self, value: NbtTag) {
+    fn push(&mut self, value: Tag) {
         let component: ResourceLocation<'_> = self.group.component();
-        let saved = NbtCompound::from_iter([
-            (
-                String::from("id"),
-                NbtTag::from(self.group.item().to_string()),
-            ),
+        let saved = Compound::from_iter([
+            (String::from("id"), Tag::from(self.group.item().to_string())),
             (
                 String::from("components"),
                 compound(component.to_string(), value),
@@ -160,6 +157,6 @@ impl<L: NameIds> GroupStacks<'_, L> {
     }
 }
 
-fn compound(key: String, value: NbtTag) -> NbtTag {
-    NbtTag::Compound(NbtCompound::from_iter([(key, value)]))
+fn compound(key: String, value: Tag) -> Tag {
+    Tag::Compound(Compound::from_iter([(key, value)]))
 }

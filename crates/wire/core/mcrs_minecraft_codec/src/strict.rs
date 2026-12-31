@@ -116,28 +116,21 @@ impl<'de, T: StrictInts<'de> + Copy + Default, const N: usize> StrictInts<'de> f
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_nbt::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_nbt_serde::from_tag;
 
     use super::*;
 
-    fn read<T: for<'de> StrictInts<'de>>(tag: &NbtTag) -> Option<T> {
+    fn read<T: for<'de> StrictInts<'de>>(tag: &Tag) -> Option<T> {
         from_tag::<Strict<T>>(tag.clone()).ok().map(|value| value.0)
     }
 
     #[test]
     fn a_strict_integer_refuses_a_number_out_of_its_type() {
         let tags = [
+            (Tag::Byte(-1), Some(-1), Some(255), Some(-1), None, Some(-1)),
             (
-                NbtTag::Byte(-1),
-                Some(-1),
-                Some(255),
-                Some(-1),
-                None,
-                Some(-1),
-            ),
-            (
-                NbtTag::Int(200),
+                Tag::Int(200),
                 None,
                 Some(200),
                 Some(200),
@@ -145,23 +138,23 @@ mod tests {
                 Some(200),
             ),
             (
-                NbtTag::Int(40_000),
+                Tag::Int(40_000),
                 None,
                 None,
                 None,
                 Some(40_000),
                 Some(40_000),
             ),
-            (NbtTag::Long(1 << 32), None, None, None, None, Some(1 << 32)),
+            (Tag::Long(1 << 32), None, None, None, None, Some(1 << 32)),
             (
-                NbtTag::Double(5.7),
+                Tag::Double(5.7),
                 Some(5),
                 Some(5),
                 Some(5),
                 Some(5),
                 Some(5),
             ),
-            (NbtTag::Double(1.0e30), None, None, None, None, None),
+            (Tag::Double(1.0e30), None, None, None, None, None),
         ];
         for (tag, byte, unsigned_byte, short, unsigned_int, long) in tags {
             assert_eq!(read::<i8>(&tag), byte, "{tag:?}");

@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use crate::driver::down;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::{Decode, Encode, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
@@ -119,7 +119,7 @@ fn each_removed_value_of_a_component_in_a_body_is_counted_and_a_removed_type_is_
     }
 }
 
-fn registry_down(registry: &'static str, source: &str) -> (NbtTag, u64) {
+fn registry_down(registry: &'static str, source: &str) -> (Tag, u64) {
     let schema = |protocol| Schema::of(protocol).unwrap();
     let hop = HopContext::new(schema(776), schema(775)).unwrap();
     let mut state = SessionState::new(Settings::default());

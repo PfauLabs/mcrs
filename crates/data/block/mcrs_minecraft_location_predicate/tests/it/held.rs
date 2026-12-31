@@ -4,7 +4,7 @@ use mcrs_minecraft_item_shape::{Typed, ValueRef};
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_location_predicate::{CanPlaceOn, any_predicate_matches, bake_held_predicates};
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_registry_fixtures::{block_state, test_corpus, test_registries};
 use mcrs_voxel::BlockStateId;
 
@@ -20,7 +20,7 @@ fn bytes(snbt: &str) -> Vec<u8> {
     out
 }
 
-fn compound(snbt: &str) -> NbtCompound {
+fn compound(snbt: &str) -> Compound {
     mcrs_minecraft_snbt::parse_compound(snbt).unwrap_or_else(|error| panic!("{snbt}: {error}"))
 }
 

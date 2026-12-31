@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{Error as _, MapAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -24,7 +24,7 @@ impl Format {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Node {
     Json(Json),
-    Nbt(NbtTag),
+    Nbt(Tag),
 }
 
 impl Node {
@@ -50,18 +50,18 @@ impl Node {
         let map = MapAccessDeserializer::new(map);
         Ok(match format {
             Format::Json => Self::Json(Json::deserialize(map)?),
-            Format::Nbt => Self::Nbt(NbtTag::Compound(NbtCompound::deserialize(map)?)),
+            Format::Nbt => Self::Nbt(Tag::Compound(Compound::deserialize(map)?)),
         })
     }
 
     fn is_null(&self) -> bool {
-        matches!(self, Self::Json(Json::Null) | Self::Nbt(NbtTag::End))
+        matches!(self, Self::Json(Json::Null) | Self::Nbt(Tag::End))
     }
 
     pub(crate) fn take(&mut self, key: &str) -> Option<Self> {
         match self {
             Self::Json(Json::Map(entries)) => take_entry(entries, key).map(Self::Json),
-            Self::Nbt(NbtTag::Compound(compound)) => compound.remove(key).map(Self::Nbt),
+            Self::Nbt(Tag::Compound(compound)) => compound.remove(key).map(Self::Nbt),
             _ => None,
         }
     }
@@ -71,7 +71,7 @@ impl Node {
         let (key, text) = (key.to_owned(), text.to_owned());
         match self {
             Self::Json(Json::Map(entries)) => entries.push((key, Json::String(text))),
-            Self::Nbt(NbtTag::Compound(compound)) => {
+            Self::Nbt(Tag::Compound(compound)) => {
                 compound.insert(key, text);
             }
             _ => {}
