@@ -709,7 +709,8 @@ each list and each compound (NBT-DEP-001). Thus a chain of children uses 2 level
 
 **TXT-NBT-006** (`source_suggested`, wire). The text sets no limit on the length of a string. NBT
 does: NBT-STR-005 and NBT-STR-006 of `nbt.md` limit a String tag to 65535 bytes, and a writer gives
-an error for a longer string. JSON has no such limit.
+an error for a longer string. JSON has no such limit. A text in a component of a stack has the limit in each
+form (STK-SHP-075 of `item-stack.md`).
 
 **TXT-NBT-007** (`source_suggested`, semantic). A saved form that is not a valid text is a decode
 error in the wire form. The reader gives no text. A text that has no saved form is an error of

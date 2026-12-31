@@ -458,10 +458,23 @@ The same rule applies to two double values. Equality does not use the numeric co
 IEEE 754. Thus each NaN is equal to each other NaN, with each payload and each sign. Thus `0.0`
 and `-0.0` are not equal. This rule applies to STK-PAT-004, STK-PAT-006, STK-EQ-001 and STK-EQ-004.
 
-**STK-EQ-006** (`source_suggested`, semantic). In free NBT (STK-TYP-004), two numbers of different
+**STK-EQ-006** (`source_suggested_black_box_confirmed`, semantic). In free NBT (STK-TYP-004), two numbers of different
 tag kinds are not equal. For example, `{a:1}` and `{a:1b}` are not equal. Two float tags or two
-double tags are equal as STK-EQ-005 states. A field with a known number kind is different: its
+double tags are equal as NBT-EQ-001 (`nbt.md`) states. A field with a known number kind is different: its
 reader gives one number kind, and equality compares the values after the decode.
+
+A tag never holds `-0.0` (NBT-NUM-001). Each source of a tag gives `+0.0`: the bytes of a save or of a
+packet, SNBT, JSON and a command. Thus the two zeros differ only in a value that is not a tag:
+
+| Left | Right | Equal |
+|------|-------|-------|
+| `custom_data` from the bytes of `-0.0` | `custom_data={v:0.0d}` or `custom_data={v:-0.0d}` of a command | yes |
+| `custom_data={v:-0.0d}` of a command | `custom_data={v:0.0d}` of a command | yes |
+| `custom_model_data={floats:[-0.0f]}` of a command | the same component with `0.0f` | yes: the reader gets the tag `0.0f` |
+| a float field of a component from JSON or from the wire form, with `-0.0` | the same component with `0.0` | no (STK-EQ-005) |
+
+The last row has the label `source_suggested`. A save in NBT makes its two values equal (STK-SHP-083).
+Experiment E49 confirms the other rows.
 
 ## 6. Formats
 
@@ -2646,7 +2659,7 @@ NBT-LIST-004. For example, `{mixed:[1b,"a",{}]}` has the hash 767856123. The wir
 network NBT of the compound, with the limits of STK-SHP-004.
 
 Equality: two values are equal when their trees are equal, with the tag kinds. Thus `1b` and `1`
-are not equal. Float tags and Double tags are equal as STK-EQ-005 states. Prototypes: no prototype
+are not equal. Float tags and Double tags are equal as STK-EQ-006 states. Prototypes: no prototype
 has this component.
 
 `minecraft:bucket_entity_data` has the same shape as `minecraft:custom_data`. Each statement of
@@ -3546,11 +3559,21 @@ of such a string is a String tag. A String tag holds at most 65535 bytes of modi
 (`nbt.md`, NBT-STR-005). The limit is a number of bytes, not of code units. One UTF-16
 code unit takes 1 to 3 bytes. These statements apply to such a string in a component of a stack:
 
-1. The wire form and the saved form in NBT cannot hold a longer string, because the length of a
-   String tag is an unsigned 16-bit number.
-2. The reader of the saved form in JSON refuses a value with a longer string. This is deviation
-   D17.
-3. A writer must not write a longer string.
+1. The wire form and the bytes of the saved form in NBT cannot hold a longer string, because the
+   length of a String tag is an unsigned 16-bit number.
+2. The reader of the saved form refuses a value whose wire form has a longer string. This applies to
+   JSON, to NBT and to the tree of a command. This is deviation D17.
+3. A writer must not write a longer string. It gives an error, and it does not shorten the string.
+
+The limit applies to the string that the writer of the wire form writes, not to the input. The predicate
+`minecraft:custom_data` shows the difference. Its saved form can be a compound, and its writer writes the
+whole compound as one string of SNBT (REG-FLD-602). A compound with three strings of 30000 letters `x` is
+valid NBT. Its SNBT has 90016 bytes, so the reader of the saved form refuses the component. The same
+applies to each component that holds such a predicate, for example `minecraft:can_break`,
+`minecraft:can_place_on` and `minecraft:lock`.
+
+A saved stack with such a component is a stack that does not decode. D23 and SAVE-CHUNK-001
+(`persistence.md`) state the result for a player file and for a block entity.
 
 For example, a key of `minecraft:map_decorations` with 21846 code units `U+30A2` has 65538 bytes,
 and the reader of the saved form refuses it. TXT-NBT-006 applies outside a stack, for example to a
@@ -4163,12 +4186,16 @@ row is `source_suggested`.
     form applies the limits 32767, 32767 and 64.
   - each string with the wire form String (32767) and without a `max` in the shape file
     (STK-SHP-074).
-  - in JSON, each string of a network NBT (STK-SHP-075).
+  - each string of a network NBT (STK-SHP-075), from JSON, from a command and as the SNBT of a
+    predicate `minecraft:custom_data`.
   - each network NBT with a charge larger than the quota (STK-SHP-076).
 
   Thus a value above a limit is a valid saved form. For a value of the first three kinds, the
   reference writer of the wire form gives an error. For a string of a network NBT, the reference
-  writer of the saved form in NBT also gives an error. For a network NBT above the quota, the
+  writer of the wire form gives an error, and the connection of the player closes. The save
+  succeeds, but the file has the empty string in place of the long string (NBT-DEV-003 of `nbt.md`). The next
+  load of a custom name is then empty. The next load of a predicate `minecraft:custom_data` drops the
+  predicate, so a `minecraft:can_break` accepts more blocks than before. E49 confirms these results. For a network NBT above the quota, the
   reference writer of the wire form writes it, and the reference reader of the wire form gives a
   decode error.
 - **mcrs**: the reader of the saved form of a stack refuses each value above a limit. Thus the
@@ -5272,3 +5299,31 @@ Results:
   give the same kind of error.
 - The amplifier and `flight_duration` give the low 8 bits: 300 gives `44b`, and 256 gives 0. The
   writer omits the value 0.
+
+**E49.** Rules: STK-EQ-006, STK-SHP-075 and D17.
+
+Start the server with the scripts of `tools/vanilla-server/experiments/`. Each stack is a stick in slot 0 of a
+chest.
+
+1. Put sticks with `custom_data={v:-0.0d,f:-0.0f}`, `custom_data={v:0.0d,f:0.0f}` and
+   `custom_model_data={floats:[-0.0f]}` into chests with `item replace`. Compare each with the other zero with
+   `execute if items block`.
+2. Put a stick with a `custom_name` of 70000 letters `x` into a chest. Put a stick with a `can_break`
+   into a second chest. Its predicate `minecraft:custom_data` has three strings of 30000 letters `x`.
+3. Join with `bot.py`. Copy a stick of step 2 to the hotbar with `item replace entity … from block`.
+4. Stop the server and read the column. Write the bytes of `-0.0` into the `custom_data` of a stick.
+   Write the `can_break` of step 2 into a chest, with the predicate as a compound.
+5. Start the server. Repeat the compare of step 1 for the changed stick. Read each chest with
+   `data get block`. Repeat step 3 for the changed chest.
+
+Results:
+
+- Each compare of the two zeros passes, also after the read of the bytes `-0.0`.
+- The commands of step 2 succeed, and `data get block` shows the full values.
+- In step 3, the server logs an encode error for the packet of the slot: 70000 bytes for the name and 90016
+  bytes for the predicate. The player gets a disconnect with `disconnect.genericReason`. With three
+  strings of 10 letters, the player stays.
+- The column has the empty string for the name and for the predicate. After the load, the name is empty
+  and `can_break` has no predicate.
+- The chest of step 4 loads with the full predicate. Its stick also closes the connection, and the next
+  save has the empty string.

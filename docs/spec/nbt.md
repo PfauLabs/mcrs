@@ -460,7 +460,11 @@ equal when they have the same kind and the same value:
 - Two arrays are equal when they have the same kind, the same length and the same elements.
 - Two Strings are equal when they have the same text form.
 - Two Floats, or two Doubles, are equal when they have the same number. Each NaN is equal to each
-  NaN.
+  NaN. The zeros `0.0` and `-0.0` are equal, because a tag never holds `-0.0` (NBT-NUM-001).
+
+This rule applies to a tag of free NBT in an item stack, for example in `custom_data` (STK-EQ-006 of
+`item-stack.md`). It does not apply to a float field of a component. Such a field is not a tag, and
+STK-EQ-005 states that its two zeros are not equal.
 
 An array is never equal to a List. Two empty Lists are always equal, because an empty List has no
 kind. These network NBT show the rule:
