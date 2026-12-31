@@ -77,7 +77,6 @@ measured. The counts are from `grep` over `crates/` and `tools/`, so they are ne
 These parts have no user, and the work deletes them:
 
 - the codec of `BTreeMap`, and the codecs of the tuples of zero and one element;
-- the bulk encoders of `bool` and `i8`, and the decoder of a borrowed `i8` slice, with their `unsafe`;
 - `Bounded::map_into`, and `VarLong::MAX_SIZE` as a public item;
 - the attribute `packet`, after the derive reads the discriminant.
 
@@ -111,6 +110,10 @@ pub trait Encode {
 
 pub trait Decode<'a>: Sized {
     fn decode(input: &mut &'a [u8]) -> Result<Self>;
+
+    fn decode_items(len: usize, input: &mut &'a [u8]) -> Result<Vec<Self>>;
+
+    fn decode_array<const N: usize>(input: &mut &'a [u8]) -> Result<[Self; N]>;
 }
 
 pub fn decode_whole<'a, T: Decode<'a>>(body: &'a [u8]) -> Result<T>;
@@ -121,8 +124,11 @@ pub fn decode_whole<'a, T: Decode<'a>>(body: &'a [u8]) -> Result<T>;
 - **An encoder can fail**, because a text can exceed its limit and a position can exceed its bits.
 - **`&mut S` does not implement `Sink`.** An encoder gives `out` to each field without a new `&mut`.
   Thus one sink type gives one copy of the code, and a recursive value compiles without `dyn`.
-- **`encode_items` writes elements without a count.** The default writes each element. Only `u8`
-  replaces it, with one `put`.
+- **`encode_items` writes elements without a count.** The default writes each element. `u8`, `i8`
+  and `bool` replace it, with one `put`.
+- **`decode_items` and `decode_array` read elements without a count.** The default reads each element.
+  `u8` replaces `decode_items` with one copy. Each number replaces `decode_array`: it checks the
+  length one time and then converts the bytes.
 - **The input stays a borrowed slice.** The editor of RFD 62 compares slices to find the bytes of a
   field. The NBT crate splits the same slices.
 
@@ -449,10 +455,10 @@ number, and one value then has fewer forms.
 - **`Option<T>`.** A `bool`, then the value if the `bool` is `true`.
 - **`&T`, `Box<T>`, `Cow<T>`.** The value itself. A decoded `Cow` is owned.
 - **Tuples of two to four elements.** Each element in order.
-- **`[T; N]`.** The elements without a count. The decoder needs `T: Default`. It makes the array
-  with `core::array::from_fn(|_| T::default())` and then decodes into each element. Thus it needs no
-  `Copy` and no `unsafe`. `&'a [u8; N]` borrows from the input.
-- **`Vec<T>`, `Box<[T]>`, `[T]`.** A VarInt count, then the elements. `&'a [u8]` borrows.
+- **`[T; N]`.** The elements without a count. The decoder needs no `Default` and no `Copy`. It writes
+  each element one time into an `ArrayVec`, which drops the decoded elements after an error. `&'a [u8; N]`
+  borrows from the input.
+- **`Vec<T>`, `Box<[T]>`, `[T]`.** A VarInt count, then the elements. `&'a [u8]` and `&'a [i8]` borrow.
 - **`str`, `String`, `Box<str>`.** A VarInt byte count, then UTF-8. The limit is 32767 units.
 
 Two checks run before the decoder reads the content of a sequence or a text:
@@ -580,6 +586,15 @@ macro and needs `std`, but its expansion names only `::core` and the wire crate.
 |---|---|
 | `bytes` (new) | `Sink` for `BytesMut` |
 | `glam`, `uuid`, `serde`, `voxel`, `resource` | as today |
+| `std` (new) | `glam/std`, also for the voxel crate |
+
+The voxel crate has the feature `std` too. It enables `glam/std`, which gives the hardware
+instructions for functions such as `floor`. Without it, `glam` computes them in software. The server
+and the client enable it. A crate for a target without `std` does not.
+
+The wire crate has two private dependencies for the codecs of slices and arrays. `bytemuck` gives the
+bytes of a `bool` or `i8` slice. `arrayvec` holds an array until it is complete. Both build without
+`std`. Thus the wire crate needs no `unsafe` of its own.
 
 The dependencies change with them, in step 7:
 
@@ -886,7 +901,7 @@ one, and the text above has the answer.
    and a check of the crate alone.
 8. **Two copies of the VarInt write were not named.** Section "VarInt and VarLong" names all four places.
 9. **The writers of the chunk containers use the old sink.** Step 5 changes them and deletes their error.
-10. **An array of defaults can ask for `Copy`.** `core::array::from_fn` does not.
+10. **An array decoder can ask for `Default` or `Copy`.** `ArrayVec` needs neither.
 11. **Some codec errors come from a `String`.** Two validators get a static reason, and an unknown
     registry id becomes `UnknownTag`. The trait `Validate` does not change, because JSON needs its text.
 12. **The lists of the deleted tests differed.** Both name the same three files, and one helper reads the
