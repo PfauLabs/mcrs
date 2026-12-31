@@ -92,6 +92,7 @@ impl<'r, 'de, E: Refuse> Value<'r, 'de, E> {
             };
             let payload = reader.slice(length)?;
             reader.bytes += length as u64;
+            reader.within_budget()?;
             reader.leave();
             return match element {
                 BYTE_ID => visitor.visit_seq(Scalars::<BYTE_ID, E>::new(payload)),

@@ -6,7 +6,7 @@ use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
-use mcrs_minecraft_nbt::{Error, NbtBudget, split_wire, with_nbt_budget};
+use mcrs_minecraft_nbt::{Budget, Error, NbtBudget, split_wire, with_nbt_budget};
 use mcrs_minecraft_nbt_serde::nbt_compress::{
     from_gzip_bytes, read_gzip_compound_tag, to_gzip_bytes_vec, write_gzip_compound_tag_to_bytes,
 };
@@ -208,6 +208,21 @@ pub(crate) fn within_budget<R>(
 pub(crate) fn within_default_budget<R>(read: impl FnOnce() -> R) -> Result<R, OverBudget> {
     let budget = NbtBudget::default();
     within_budget(budget.bytes, budget.tags, read)
+}
+
+pub(crate) fn walks_within<T: DeserializeOwned>(
+    bytes: u64,
+    tags: u64,
+    mut input: &[u8],
+) -> Result<bool, OverBudget> {
+    let mut budget = Budget { bytes, tags };
+    match mcrs_minecraft_nbt_serde::from_network::<T>(&mut input, &mut budget) {
+        Ok(_) => Ok(true),
+        Err(error) => match error.into_error() {
+            Error::QuotaExceeded => Err(OverBudget),
+            _ => Ok(false),
+        },
+    }
 }
 
 pub(crate) fn keeps(mut bytes: &[u8]) -> bool {

@@ -44,8 +44,8 @@ impl<'r, 'de, E: Refuse> Entries<'r, 'de, E> {
                 self.ended = true;
                 return Ok(None);
             }
-            let key = self.reader.text()?;
             self.reader.tags += 1;
+            let key = self.reader.text()?;
             if !self.last.is_empty() && self.replaced(key, at) {
                 self.reader.skip(id)?;
                 continue;

@@ -180,6 +180,7 @@ impl<'de, E: Refuse> Reader<'de, E> {
     pub(crate) fn text(&mut self) -> Result<StrRef<'de>, E> {
         let text = self.string()?;
         self.bytes += 2 * text.as_bytes().len() as u64;
+        self.within_budget()?;
         Ok(text)
     }
 
@@ -191,6 +192,7 @@ impl<'de, E: Refuse> Reader<'de, E> {
         };
         let payload = self.slice(length)?;
         self.bytes += length as u64;
+        self.within_budget()?;
         Ok(payload)
     }
 
