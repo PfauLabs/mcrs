@@ -39,12 +39,7 @@ pub(crate) fn relight(
     }
     let mut columns: HashSet<ColumnPos> = HashSet::new();
     for check in &checks {
-        let at = ColumnPos::from(check.pos);
-        for dz in -1..=1 {
-            for dx in -1..=1 {
-                columns.insert(ColumnPos::new(at.x + dx, at.z + dz));
-            }
-        }
+        columns.extend(ColumnPos::from(check.pos).square(1));
     }
     columns.retain(|&column| store.holds(column) && !store.is_unlit_arrival(column));
 
@@ -121,16 +116,13 @@ pub(crate) fn light_arrived(
         let (mut world, section_ys) = engine_world(registry, extent, sky);
         let mut ring: HashSet<ColumnPos> = HashSet::new();
         for column in &group {
-            for dz in -1..=1 {
-                for dx in -1..=1 {
-                    let around = ColumnPos::new(column.x + dx, column.z + dz);
-                    if !group.contains(&around)
-                        && !queued.contains(&around)
-                        && !store.is_unlit_arrival(around)
-                        && store.holds(around)
-                    {
-                        ring.insert(around);
-                    }
+            for around in column.square(1) {
+                if !group.contains(&around)
+                    && !queued.contains(&around)
+                    && !store.is_unlit_arrival(around)
+                    && store.holds(around)
+                {
+                    ring.insert(around);
                 }
             }
         }

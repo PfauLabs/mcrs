@@ -11,8 +11,7 @@ use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks, LoadReport};
 use mcrs_minecraft_client_connection::{
-    ClientNetworkSystems, ConnectionEnd, ConnectionEnded, RegistriesReceived,
-    close_connection_later, finish_configuration,
+    ClientNetworkSystems, ConnectionEnded, RegistriesReceived, finish_configuration, refuse_packet,
 };
 use mcrs_minecraft_datapack::{DirectoryPacks, PackSource, read_vanilla};
 use mcrs_minecraft_engine_item::ItemPlugin;
@@ -257,13 +256,11 @@ fn load_server_registries(
     let configuration = match LastConfiguration::next(previous, &event.configuration) {
         Ok(configuration) => configuration,
         Err(error) => {
-            close_connection_later(
+            refuse_packet(
                 commands.reborrow(),
                 event.entity,
-                ConnectionEnd::PacketError {
-                    packet: ClientboundRegistryData::NAME,
-                    cause: format!("{error:#}"),
-                },
+                ClientboundRegistryData::NAME,
+                format!("{error:#}"),
             );
             return;
         }
@@ -281,13 +278,11 @@ fn load_server_registries(
             commands.entity(event.entity).insert(configuration);
             finish_configuration(commands.reborrow(), event.entity);
         }
-        Err(error) => close_connection_later(
+        Err(error) => refuse_packet(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::PacketError {
-                packet: ClientboundFinishConfiguration::NAME,
-                cause: error.to_string(),
-            },
+            ClientboundFinishConfiguration::NAME,
+            error.to_string(),
         ),
     }
 }
@@ -305,13 +300,11 @@ fn replace_server_tags(
         return;
     };
     let Ok(mut last) = connections.get_mut(event.entity) else {
-        close_connection_later(
+        refuse_packet(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::PacketError {
-                packet: ClientboundUpdateTags::NAME,
-                cause: "the server sent tags before its registries".to_owned(),
-            },
+            ClientboundUpdateTags::NAME,
+            "the server sent tags before its registries".to_owned(),
         );
         return;
     };
@@ -326,13 +319,11 @@ fn replace_server_tags(
         )
     });
     if let Err(error) = installed {
-        close_connection_later(
+        refuse_packet(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::PacketError {
-                packet: ClientboundUpdateTags::NAME,
-                cause: error.to_string(),
-            },
+            ClientboundUpdateTags::NAME,
+            error.to_string(),
         );
     }
 }

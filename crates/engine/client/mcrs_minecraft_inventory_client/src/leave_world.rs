@@ -23,7 +23,7 @@ pub(crate) fn leave_world<R: Row>(
     if menus.open().is_some() && !shows_inventory_menu(menus) {
         leave_container_menu(viewer, player_holders, &holders, commands.reborrow());
     }
-    if let Some(menu) = menus.iter().next() {
+    if let Some(menu) = menus.first() {
         commands.entity(menu).remove::<RemoteMenu>();
     }
 }

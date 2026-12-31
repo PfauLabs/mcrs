@@ -15,7 +15,7 @@ pub(crate) fn holds_vanilla(directory: &str) -> bool {
     pack.list(directory).is_ok()
 }
 
-pub fn assets_dir() -> PathBuf {
+pub(crate) fn assets_dir() -> PathBuf {
     workspace_root()
         .unwrap_or_else(|| panic!("the working directory lies inside the workspace"))
         .join("assets")

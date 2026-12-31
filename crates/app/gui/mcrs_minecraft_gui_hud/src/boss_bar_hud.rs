@@ -13,7 +13,8 @@ use mcrs_minecraft_gui_scene::{
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
 
-use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
+use crate::hud_visibility::hud_blocked;
+use mcrs_minecraft_client_session::HudVisibility;
 
 const BAR_SIZE: IVec2 = IVec2::new(182, 5);
 const FIRST_BAR_TOP: i32 = 12;
@@ -125,7 +126,7 @@ fn draw_boss_bars(
     mut layer: Single<&mut GuiLayer, With<BossBarLayer>>,
 ) {
     let mut out = layer.redraw();
-    if hud_hidden(hud.as_deref()) || !hides_hud.is_empty() {
+    if hud_blocked(hud.as_deref(), &hides_hud) {
         return;
     }
     order.clear();

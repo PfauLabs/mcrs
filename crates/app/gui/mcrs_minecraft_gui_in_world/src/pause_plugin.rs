@@ -16,17 +16,13 @@ use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
-use mcrs_minecraft_gui_menu::lay_out_widget_screen;
+use mcrs_minecraft_gui_menu::add_widget_screen;
 use mcrs_minecraft_gui_menu::{CursorGrab, grab};
-use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
 use mcrs_minecraft_gui_options::OptionsScreen;
-use mcrs_minecraft_gui_scene::{
-    DebugChord, DebugChordPlugin, DebugChordSystems, GuiPhase, GuiPointerSystems,
-};
+use mcrs_minecraft_gui_scene::{DebugChord, DebugChordPlugin, DebugChordSystems};
 use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::close_top_screen;
-use mcrs_minecraft_gui_screen::despawn_without_entry;
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
@@ -45,34 +41,16 @@ impl Plugin for PausePlugin {
         if !app.is_plugin_added::<DebugChordPlugin>() {
             app.add_plugins(DebugChordPlugin);
         }
+        add_widget_screen::<PauseScreen>(app);
+        add_widget_screen::<PauseOverlay>(app);
         app.add_message::<WindowFocused>()
             .init_resource::<FocusLossSince>()
-            .add_observer(despawn_without_entry::<PauseScreen>)
-            .add_observer(despawn_without_entry::<PauseOverlay>)
             .add_systems(
                 PreUpdate,
-                (
-                    (
-                        lay_out_widget_screen::<PauseScreen>.run_if(lays_out::<PauseScreen>()),
-                        lay_out_widget_screen::<PauseOverlay>.run_if(lays_out::<PauseOverlay>()),
-                    )
-                        .after(GuiPointerSystems)
-                        .before(MenuInputSystems),
-                    (follow_pause_screen, follow_pause_overlay)
-                        .run_if(on_message::<MenuEvent>)
-                        .after(MenuInputSystems)
-                        .after(DebugChordSystems::Track),
-                ),
-            )
-            .add_systems(
-                PostUpdate,
-                (
-                    lay_out_widget_screen::<PauseScreen>
-                        .run_if(spawned_without_menu::<PauseScreen>()),
-                    lay_out_widget_screen::<PauseOverlay>
-                        .run_if(spawned_without_menu::<PauseOverlay>()),
-                )
-                    .before(GuiPhase::Draw),
+                (follow_pause_screen, follow_pause_overlay)
+                    .run_if(on_message::<MenuEvent>)
+                    .after(MenuInputSystems)
+                    .after(DebugChordSystems::Track),
             )
             .add_systems(
                 Update,

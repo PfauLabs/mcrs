@@ -43,10 +43,8 @@ use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item::inventory::slots;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
@@ -58,6 +56,7 @@ use crate::click_request_id::ClickPurpose;
 use crate::click_request_id::ClickSource;
 use crate::outbox::Outbox;
 use crate::outbox::Outgoing;
+use crate::predict_click::unchanged;
 
 const ENTRIES: u16 = 46;
 const HOTBAR_KEYS: u8 = 9;
@@ -245,19 +244,16 @@ fn plan_creative(
     let Ok((layout, parts)) = menus.get(menu) else {
         return CreativePlan::Refused;
     };
-    let occupant = |slot: SlotRef| {
-        (holders.get(slot.holder).ok()).and_then(|slots| slots.get(usize::from(slot.index)))
-    };
     for entry in 0..ENTRIES {
         let slot = layout.entry(entry).and_then(|entry| parts.slot(entry));
-        let stack = (slot.and_then(occupant)).and_then(|stack| stacks.to_value(stack));
+        let stack =
+            (slot.and_then(|slot| slot.stack(&holders))).and_then(|stack| stacks.to_value(stack));
         scratch.entries.push(EntryBefore { slot, stack });
     }
-    let cursor_slot = SlotRef {
-        holder: player_holders.cursor,
-        index: 0,
-    };
-    let cursor = occupant(cursor_slot).and_then(|stack| stacks.to_value(stack));
+    let cursor_slot = player_holders.cursor_slot();
+    let cursor = cursor_slot
+        .stack(&holders)
+        .and_then(|stack| stacks.to_value(stack));
     let click = creative.click;
     let shown = creative.area.shown_entries();
     let plan = match (creative.area, click.clicked) {
@@ -351,8 +347,7 @@ fn note_request(
 }
 
 fn held_at(holders: &Query<&Slots>, stacks: &mut Stacks, slot: SlotRef) -> Option<ItemStack> {
-    let stack =
-        (holders.get(slot.holder).ok()).and_then(|slots| slots.get(usize::from(slot.index)))?;
+    let stack = slot.stack(holders)?;
     stacks.to_value(stack)
 }
 
@@ -388,7 +383,8 @@ fn plan_grid(
     if shown.is_some_and(slot_locked) {
         return;
     }
-    let full = |stack: &ItemStack| with_count(stack, capacity(table, stack));
+    let full =
+        |stack: &ItemStack| with_count(stack, StackWithTable::new(stack, table).max_stack_size());
     match click.kind {
         ClickKind::Swap => {
             let entry = match click.button {
@@ -419,7 +415,7 @@ fn plan_grid(
                 let count = if click.button == LEFT_BUTTON {
                     1
                 } else {
-                    capacity(table, shown)
+                    StackWithTable::new(shown, table).max_stack_size()
                 };
                 scratch.drops.extend(with_count(shown, count));
             }
@@ -449,7 +445,7 @@ fn grid_cursor(
     match (cursor, shown) {
         (Some(cursor), Some(shown)) if cursor.same_components(shown) => {
             let count = cursor.count().get();
-            let max = capacity(table, cursor);
+            let max = StackWithTable::new(cursor, table).max_stack_size();
             if left && quick_move {
                 with_count(cursor, max)
             } else if left && count < max {
@@ -462,7 +458,7 @@ fn grid_cursor(
         }
         (None, Some(shown)) => {
             let count = if quick_move {
-                capacity(table, shown)
+                StackWithTable::new(shown, table).max_stack_size()
             } else {
                 1
             };
@@ -488,11 +484,6 @@ fn slot_locked(stack: &ItemStack) -> bool {
         matches!(entry, PatchEntry::Unknown(value)
             if value.name.namespace() == SLOT_LOCK_NAMESPACE && value.name.path() == SLOT_LOCK_PATH)
     })
-}
-
-fn capacity(table: &ItemTable, stack: &ItemStack) -> u8 {
-    let max: Option<MaxStackSize> = Holds::get(&StackWithTable::new(stack, table));
-    MaxStackSize::capacity(max)
 }
 
 fn with_count(stack: &ItemStack, count: u8) -> Option<ItemStack> {
@@ -528,14 +519,8 @@ fn send_creative(
         let Some(slot) = before.slot else {
             continue;
         };
-        let after =
-            (holders.get(slot.holder).ok()).and_then(|slots| slots.get(usize::from(slot.index)));
-        let unchanged = match (before.stack.as_ref(), after) {
-            (None, None) => true,
-            (Some(value), Some(stack)) => stacks.equals_value(stack, value),
-            (None, Some(_)) | (Some(_), None) => false,
-        };
-        if unchanged {
+        let after = slot.stack(&holders);
+        if unchanged(&mut stacks, before.stack.as_ref(), after) {
             continue;
         }
         let value = after.and_then(|stack| stacks.to_value(stack));

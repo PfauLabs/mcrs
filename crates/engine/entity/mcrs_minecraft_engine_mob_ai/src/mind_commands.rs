@@ -84,6 +84,10 @@ pub(crate) fn calm_mob(mut mob: EntityWorldMut, cause: TargetCause) {
 
 pub(crate) fn drop_grudge(mut mob: EntityWorldMut, cause: TargetCause) {
     mob.remove::<HurtBy>();
+    drop_target(&mut mob, cause);
+}
+
+fn drop_target(mob: &mut EntityWorldMut, cause: TargetCause) {
     let request = AttackTargetRequest {
         mob: mob.id(),
         target: None,
@@ -187,12 +191,6 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
     ))
     .insert_if_new(Navigation::default());
     if replaces {
-        let request = AttackTargetRequest {
-            mob: mob.id(),
-            target: None,
-            expected: ExpectedTarget::Any,
-            cause: TargetCause::Mind,
-        };
-        mob.world_scope(|world| request.apply(world));
+        drop_target(mob, TargetCause::Mind);
     }
 }

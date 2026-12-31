@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::EntryKey;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::StackRef;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::Values;
@@ -7,6 +8,7 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::PatchEntry;
 
 use mcrs_minecraft_item_stack::ItemStack;
@@ -80,6 +82,11 @@ impl<'a, P: Prototypes + ?Sized> StackWithTable<'a, P> {
     #[must_use]
     pub fn count(&self) -> u32 {
         u32::from(self.count.get())
+    }
+
+    #[must_use]
+    pub fn max_stack_size(&self) -> u8 {
+        MaxStackSize::capacity(Holds::get(self))
     }
 }
 

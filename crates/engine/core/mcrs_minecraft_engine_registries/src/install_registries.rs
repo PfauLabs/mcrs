@@ -29,15 +29,22 @@ pub fn install_registries(
 }
 
 pub fn copy_registries(host: &World, dimension: &mut World) {
-    copy::<CurrentRegistries>(host, dimension);
-    copy::<Blocks>(host, dimension);
-    copy::<Items>(host, dimension);
-    copy::<ItemTable>(host, dimension);
-    copy::<Baked<Tables>>(host, dimension);
+    copy_resource::<CurrentRegistries>(host, dimension);
+    copy_resource::<Blocks>(host, dimension);
+    copy_resource::<Items>(host, dimension);
+    copy_resource::<ItemTable>(host, dimension);
+    copy_resource::<Baked<Tables>>(host, dimension);
 }
 
-fn copy<R: Resource + Clone>(host: &World, dimension: &mut World) {
+pub fn copy_resource<R: Resource + Clone>(host: &World, dimension: &mut World) {
     if let Some(resource) = host.get_resource::<R>() {
         dimension.insert_resource(resource.clone());
     }
+}
+
+pub fn copy_resource_or_default<R: Resource + Clone + Default>(
+    host: &World,
+    dimension: &mut World,
+) {
+    dimension.insert_resource(host.get_resource::<R>().cloned().unwrap_or_default());
 }

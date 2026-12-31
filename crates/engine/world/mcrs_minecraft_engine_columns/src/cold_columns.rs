@@ -71,13 +71,6 @@ type SectionMarks = (
     &'static SectionEdits,
 );
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Origin {
-    Unchanged,
-    Kept,
-    Generated,
-}
-
 fn cooled(
     coverage: &mut MessageReader<ColumnCoverage>,
     loading: &ColumnLoading,
@@ -95,22 +88,6 @@ fn cooled(
     );
     out.sort_unstable();
     out.dedup();
-}
-
-pub(crate) fn report_cold_columns(
-    mut coverage: MessageReader<ColumnCoverage>,
-    loading: Option<Single<&ColumnLoading>>,
-    mut store: ResMut<ColumnStoreLink>,
-    mut columns: Local<Vec<ColumnPos>>,
-) {
-    let Some(loading) = loading else {
-        coverage.clear();
-        return;
-    };
-    cooled(&mut coverage, &loading, &mut columns);
-    for &column in &*columns {
-        store.check_written(column);
-    }
 }
 
 pub(crate) fn write_cold_columns(
@@ -132,6 +109,7 @@ pub(crate) fn write_cold_columns(
     let (loading, index) = dims.into_inner();
     cooled(&mut coverage, loading, &mut cold);
     for &column in &*cold {
+        store.check_written(column);
         let Some(slot) = index.get(&column) else {
             continue;
         };
@@ -142,12 +120,8 @@ pub(crate) fn write_cold_columns(
             continue;
         };
         let taken = scheduled.take_column(column, rows, now);
-        let Some(origin) = origin(column_sections, &marks) else {
+        if !taken.changed && is_unchanged(column_sections, &marks) {
             continue;
-        };
-        match origin {
-            Origin::Unchanged if !taken.changed => continue,
-            Origin::Unchanged | Origin::Generated | Origin::Kept => {}
         }
         if let Some(stored) = snapshots.take(slot.entity) {
             store.put(column, restamp(stored, taken, now));
@@ -194,7 +168,7 @@ pub(crate) fn save_loaded_columns(
                     !has_unsaved(column_sections, &marks.as_readonly())
                 }
                 SaveRequest::All | SaveRequest::Last => {
-                    origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
+                    is_unchanged(column_sections, &marks.as_readonly())
                 }
             };
             if unchanged && !copied.changed {
@@ -227,28 +201,12 @@ fn has_unsaved(column: &ColumnSections, marks: &Query<SectionMarks>) -> bool {
     })
 }
 
-fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin> {
-    let mut any_taken = false;
-    let mut all_taken = true;
-    let mut any_changed = false;
-    for lookup in column.iter() {
-        let SectionLookup::Loaded(section) = lookup else {
-            return None;
-        };
-        let (stage, taken, edits) = marks.get(section).ok()?;
-        if *stage != SectionStage::Loaded {
-            return None;
-        }
-        any_taken |= taken;
-        all_taken &= taken;
-        any_changed |= *edits == SectionEdits::Unsaved;
-    }
-    Some(if all_taken && !any_changed {
-        Origin::Unchanged
-    } else if any_taken || any_changed {
-        Origin::Kept
-    } else {
-        Origin::Generated
+fn is_unchanged(column: &ColumnSections, marks: &Query<SectionMarks>) -> bool {
+    column.iter().all(|lookup| {
+        matches!(lookup, SectionLookup::Loaded(section)
+        if marks.get(section).is_ok_and(|(stage, taken, edits)| {
+            *stage == SectionStage::Loaded && taken && *edits == SectionEdits::Saved
+        }))
     })
 }
 

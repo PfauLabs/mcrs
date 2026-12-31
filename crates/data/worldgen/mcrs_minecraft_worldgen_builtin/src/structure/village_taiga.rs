@@ -63,7 +63,7 @@ fn campfire(c: &mut Canvas, at: [i32; 3], facing: Direction, smoke: Smoke) {
 
 fn log_roof(c: &mut Canvas, gable: Gable) {
     let log = if gable.ridge == X { &K.log_x } else { &K.log_z };
-    c.stepped_gable(gable, log, None, Some(log));
+    c.stepped_gable(gable, log, Some(log));
 }
 
 fn gable_end(c: &mut Canvas, block: &Cell, gable: Gable, at: i32) {
@@ -1159,7 +1159,7 @@ fn temple_1(c: &mut Canvas) {
     c.boxes(&S.cobble, &[([1, 1, 4], [6, 3, 4]), ([1, 1, 5], [1, 3, 7])]);
     c.boxes(&S.cobble, &[([1, 1, 8], [7, 3, 8]), ([7, 1, 7], [7, 4, 7])]);
     let vault = Gable::new(X, [5, 7], [1, 6], 4, 2);
-    c.stepped_gable(vault, &S.cobble, None, Some(&S.cobble));
+    c.stepped_gable(vault, &S.cobble, Some(&S.cobble));
     c.place(&S.cobble, 1, 4, 6);
     c.door(SPRUCE_DOOR, [6, 1, 8], North, Hinge::Right);
     for x in [2, 4] {

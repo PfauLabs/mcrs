@@ -17,13 +17,14 @@ use crate::own_players::{OwnPlayers, report_own_players};
 use crate::resolve_dimension::NewDimensionFile;
 use crate::start_list::StartListUpdate;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_core::{Baked, WorldDifficulty};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_block::{BlockRequestPlugin, DimensionBlockRules};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, ShutdownRequest, SpawnChosen,
 };
@@ -33,8 +34,8 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter, HasSkyLight,
-    HasWeather, LevelEntropy, SearchTop, WorldSave, WorldSource,
+    DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter, GameRules,
+    HasSkyLight, HasWeather, LevelEntropy, SearchTop, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_dimensions::{
     DimensionError, DimensionOrders, DimensionStorage, GeneratorType, GeneratorTypes,
@@ -42,13 +43,19 @@ use mcrs_minecraft_engine_dimensions::{
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
+use mcrs_minecraft_engine_registries::{copy_registries, copy_resource, copy_resource_or_default};
 use mcrs_minecraft_engine_section::ColumnLifecycleSet;
-use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn};
-use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_shared::{
+    DefaultGameMode, DefaultOpLevel, DimInboxDrain, InboundPlayerSpawn, OpList, SavedSpawn,
+    SpawnOverride, WorldHost,
+};
+use mcrs_minecraft_engine_tick::{TickPace, TickSet};
 use mcrs_minecraft_engine_world::{
     DimensionBuild, DimensionBuilders, DimensionBundle, DimensionPlugin, DimensionSeed,
     WorldPlacement, run_schedules_on_one_thread,
 };
+use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
+use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::RandomTickTable;
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
@@ -219,7 +226,7 @@ fn start_sub_app(host: &mut World, facts: &DimensionFacts) -> SubApp {
     {
         sub_app.insert_resource(codecs.close_and_copy());
     }
-    mcrs_minecraft_engine_registries::copy_registries(host, sub_app.world_mut());
+    copy_registries(host, sub_app.world_mut());
     sub_app.init_resource::<EntityIdCounter>();
     if host.contains_resource::<ColumnTraceSender>() {
         sub_app.init_resource::<ColumnTraceLog>();
@@ -380,74 +387,25 @@ fn unknown_dimension_type(request: &DimSpawnRequest) -> DimensionError {
 }
 
 fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
-    let default_op_level = host
-        .get_resource::<mcrs_minecraft_engine_shared::DefaultOpLevel>()
-        .copied()
-        .unwrap_or_default();
-    sub_app.insert_resource(default_op_level);
-    let default_game_mode = host
-        .get_resource::<mcrs_minecraft_engine_shared::DefaultGameMode>()
-        .copied()
-        .unwrap_or_default();
-    sub_app.insert_resource(default_game_mode);
-    if let Some(predicates) = host.get_resource::<BlockHeightmapPredicates>() {
-        sub_app.insert_resource(predicates.clone());
-    }
-    if let Some(save) = host.get_resource::<WorldSave>() {
-        sub_app.insert_resource(save.clone());
-    }
-    if let Some(spawn) = host.get_resource::<mcrs_minecraft_engine_shared::SpawnOverride>() {
-        sub_app.insert_resource(*spawn);
-    }
-    if let Some(spawn) = host.get_resource::<mcrs_minecraft_engine_shared::SavedSpawn>() {
-        sub_app.insert_resource(spawn.clone());
-    }
-    sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_environment::WorldClocks>()
-            .cloned()
-            .unwrap_or_default(),
-    );
-    sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_environment::AdvanceTime>()
-            .copied()
-            .unwrap_or_default(),
-    );
-    if let Some(difficulty) = host.get_resource::<mcrs_minecraft_core::WorldDifficulty>() {
-        sub_app.insert_resource(*difficulty);
-    }
-    if let Some(owner) = host.get_resource::<mcrs_minecraft_engine_shared::WorldHost>() {
-        sub_app.insert_resource(owner.clone());
-    }
-    sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_bus::GameTime>()
-            .copied()
-            .unwrap_or_default(),
-    );
-    sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_shared::OpList>()
-            .cloned()
-            .unwrap_or_default(),
-    );
-    sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_access::Whitelist>()
-            .cloned()
-            .unwrap_or_default(),
-    );
-    sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_access::BanList>()
-            .cloned()
-            .unwrap_or_default(),
-    );
-    sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_dimension::GameRules>()
-            .cloned()
-            .unwrap_or_default(),
-    );
-    if let Some(keys) = host.get_resource::<mcrs_minecraft_profile_key::ServicesKeys>() {
-        sub_app.insert_resource(keys.clone());
-    }
-    if let Some(pace) = host.get_resource::<mcrs_minecraft_engine_tick::TickPace>() {
-        sub_app.insert_resource(pace.state());
+    let world = sub_app.world_mut();
+    copy_resource_or_default::<DefaultOpLevel>(host, world);
+    copy_resource_or_default::<DefaultGameMode>(host, world);
+    copy_resource::<BlockHeightmapPredicates>(host, world);
+    copy_resource::<WorldSave>(host, world);
+    copy_resource::<SpawnOverride>(host, world);
+    copy_resource::<SavedSpawn>(host, world);
+    copy_resource_or_default::<WorldClocks>(host, world);
+    copy_resource_or_default::<AdvanceTime>(host, world);
+    copy_resource::<WorldDifficulty>(host, world);
+    copy_resource::<WorldHost>(host, world);
+    copy_resource_or_default::<GameTime>(host, world);
+    copy_resource_or_default::<OpList>(host, world);
+    copy_resource_or_default::<Whitelist>(host, world);
+    copy_resource_or_default::<BanList>(host, world);
+    copy_resource_or_default::<GameRules>(host, world);
+    copy_resource::<ServicesKeys>(host, world);
+    if let Some(pace) = host.get_resource::<TickPace>() {
+        world.insert_resource(pace.state());
     }
 }
 

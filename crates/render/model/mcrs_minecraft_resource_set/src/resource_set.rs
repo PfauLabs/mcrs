@@ -10,12 +10,14 @@ use bevy::tasks::futures_lite::StreamExt;
 
 use crate::block_entity_error::BlockEntityError;
 use crate::block_entity_model::{BlockEntityModels, DATA_DIRECTORY, GEOMETRY_DIRECTORY};
+use crate::vanilla_source::fill;
 use mcrs_minecraft_block::definition::CORPUS_DIRECTORY;
 use mcrs_minecraft_client_jar::is_resource;
 use mcrs_minecraft_datapack::PackDiagnostic;
 use mcrs_minecraft_resource_pack::{PackContents, PackError, PackFiles, StackedFiles};
 
 const PACK_METADATA: &str = "pack.mcmeta";
+const OWN_TEXTURES: &str = "mcrs/textures";
 const BLOCK_ENTITY_DIRECTORIES: [&str; 3] = [DATA_DIRECTORY, GEOMETRY_DIRECTORY, CORPUS_DIRECTORY];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,10 +88,6 @@ impl ResourceSet {
         base: Dir,
         packs: Vec<ResourcePack>,
     ) -> Result<LoadedResourceSet, PackLoadError> {
-        let StackedPacks {
-            stacked,
-            empty_packs,
-        } = stack_packs(base, packs).await?;
         let own =
             assets
                 .get_source(AssetSourceId::Default)
@@ -97,6 +95,14 @@ impl ResourceSet {
                     source: "default".to_owned(),
                     reason: error.to_string(),
                 })?;
+        fill(
+            &base,
+            read_tree(own.reader(), OWN_TEXTURES, |_| true).await?,
+        );
+        let StackedPacks {
+            stacked,
+            empty_packs,
+        } = stack_packs(base, packs).await?;
         let mut layer = HashMap::new();
         for directory in BLOCK_ENTITY_DIRECTORIES {
             layer.extend(read_tree(own.reader(), directory, |_| true).await?);

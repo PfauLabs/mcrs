@@ -91,7 +91,7 @@ fn skip_meta_value(meta: &ParseNestedMeta) -> Result<()> {
 fn bound_serde(input: &mut DeriveInput) -> Result<()> {
     let mode = mode_param(&input.generics)?;
     if !has_serde_bound(&input.attrs)? {
-        let bound = serde_bound(&input.data, &[&mode]);
+        let bound = serde_bound(&input.data, &mode);
         let after_derives = input
             .attrs
             .iter()
@@ -133,10 +133,10 @@ fn insert_attr(attrs: &mut Vec<Attribute>, at: usize, attr: Attribute) {
     attrs.extend(rest);
 }
 
-fn serde_bound(data: &Data, params: &[&Ident]) -> Attribute {
+fn serde_bound(data: &Data, mode: &Ident) -> Attribute {
     let mut types: Vec<String> = Vec::new();
     for field in all_fields(data) {
-        if mentions_any(&field.ty, params) {
+        if mentions(&field.ty, mode) {
             let ty = field.ty.to_token_stream().to_string();
             if !types.contains(&ty) {
                 types.push(ty);
@@ -189,21 +189,18 @@ fn mode_param(generics: &syn::Generics) -> Result<Ident> {
 }
 
 struct Mentions<'a> {
-    params: &'a [&'a Ident],
+    mode: &'a Ident,
     found: bool,
 }
 
 impl Visit<'_> for Mentions<'_> {
     fn visit_ident(&mut self, ident: &Ident) {
-        self.found |= self.params.contains(&ident);
+        self.found |= self.mode == ident;
     }
 }
 
-fn mentions_any(ty: &Type, params: &[&Ident]) -> bool {
-    let mut visit = Mentions {
-        params,
-        found: false,
-    };
+fn mentions(ty: &Type, mode: &Ident) -> bool {
+    let mut visit = Mentions { mode, found: false };
     visit.visit_type(ty);
     visit.found
 }
@@ -288,7 +285,7 @@ fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> 
     for (at, field) in fields.iter().enumerate() {
         let binding = format_ident!("__field{at}");
         let label = label(field, at)?;
-        let (to_resolved, to_named) = if mentions_any(&field.ty, &[mode]) {
+        let (to_resolved, to_named) = if mentions(&field.ty, mode) {
             let ty = substitute(&field.ty, mode, resolved_mode);
             (
                 quote!(<#ty as #krate::#trait_name>::#to_resolved_fn(#binding, ctx).map_err(|e| e.at(#label))?),

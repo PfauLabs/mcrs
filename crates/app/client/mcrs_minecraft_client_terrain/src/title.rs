@@ -1,11 +1,9 @@
-use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
-use bevy::render::render_resource::{
-    Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
-};
+use bevy::render::render_resource::{TextureViewDescriptor, TextureViewDimension};
 use bevy::render::renderer::RenderDevice;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
+use mcrs_minecraft_render::layered_image;
 use mcrs_minecraft_render::texture_side;
 use mcrs_minecraft_render_panorama::{CUBE_FACES, PanoramaImages, PanoramaPlugin};
 use mcrs_minecraft_resource_pack::{PackError, PackFiles, RgbaImage};
@@ -89,7 +87,7 @@ fn decode(files: &PackFiles, limit: u32) -> Decoded {
     } = read(OVERLAY);
     Decoded {
         cube,
-        overlay: image((width, height), 1, rgba),
+        overlay: layered_image((width, height), 1, rgba, ImageSampler::linear()),
         errors,
     }
 }
@@ -111,28 +109,12 @@ fn cube(faces: [RgbaImage; 6]) -> Image {
         .filter_map(|&face| faces.get(face))
         .flat_map(|face| face.rgba.iter().copied())
         .collect();
-    let mut cube = image((side, side), 6, data);
+    let mut cube = layered_image((side, side), 6, data, ImageSampler::linear());
     cube.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::Cube),
         ..default()
     });
     cube
-}
-
-fn image((width, height): (u32, u32), layers: u32, data: Vec<u8>) -> Image {
-    let mut image = Image::new(
-        Extent3d {
-            width,
-            height,
-            depth_or_array_layers: layers,
-        },
-        TextureDimension::D2,
-        data,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    image.sampler = ImageSampler::linear();
-    image
 }
 
 #[cfg(test)]

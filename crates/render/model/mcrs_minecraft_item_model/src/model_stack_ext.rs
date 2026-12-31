@@ -22,7 +22,7 @@ pub trait ModelStackExt {
 
     fn has_non_default(&self, kind: DataComponentType) -> bool;
 
-    fn max_stack_size(&self) -> f32;
+    fn raw_max_stack_size(&self) -> f32;
 
     fn max_damage(&self) -> i32;
 
@@ -55,7 +55,7 @@ impl ModelStackExt for TableView<'_> {
         }
     }
 
-    fn max_stack_size(&self) -> f32 {
+    fn raw_max_stack_size(&self) -> f32 {
         let max: Option<MaxStackSize> = mcrs_minecraft_item_shape::Holds::get(self);
         max.map_or(1.0, |max| max.0 as f32)
     }
@@ -99,7 +99,7 @@ impl ModelStackExt for TableView<'_> {
                 } else if has_bees(&child) {
                     1.0
                 } else {
-                    1.0 / child.max_stack_size()
+                    1.0 / child.raw_max_stack_size()
                 };
                 child.count() as f32 * weight
             })

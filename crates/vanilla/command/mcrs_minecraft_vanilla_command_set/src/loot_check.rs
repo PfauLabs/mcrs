@@ -3,10 +3,10 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command::{LootCheck, LootDefinition, LootFault, LootKind};
 use mcrs_minecraft_command_argument_vanilla::LootValue;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot_condition::{LootContext, LootWorld};
+use mcrs_minecraft_loot_condition::{ConditionEvaluation, LootContext, LootInputs, LootWorld};
 use mcrs_minecraft_loot_condition_bake::LootRegistriesMissing;
 use mcrs_minecraft_loot_condition_file::ConditionFile;
-use mcrs_minecraft_loot_table::{BakedLoot, PredicateRef};
+use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_loot_table_bake::{LootProbe, LootRejection, LootTableFile, ModifierFile};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -52,27 +52,26 @@ impl LootChecker<'_> {
         world: &W,
         random: &mut R,
     ) -> Result<bool, LootFault> {
-        let mut scratch = PredicateScratch::default();
-        let tested = match value {
+        let baked;
+        let condition = match value {
             LootValue::Named(name) => {
                 let id = LootRegistriesMissing::require::<ConditionFile>(self.registries)
                     .map_err(|_| NOT_FOUND)?
                     .by_name(name)
                     .ok_or(NOT_FOUND)?;
-                self.loot.tables.test_predicate(
-                    &self.loot.named,
-                    PredicateRef::Named(id),
-                    context,
-                    world,
-                    random,
-                    &mut scratch,
-                )
+                &self
+                    .loot
+                    .named
+                    .predicates
+                    .get(id.index())
+                    .ok_or(NOT_FOUND)?
+                    .node
             }
             LootValue::Inline(text) => {
                 let tag = text.read().map_err(|_| NOT_DECODED)?;
                 let file: ConditionFile = decode(&tag)?;
                 let names = LootProbe::item_names(&self.loot.named, self.registries);
-                let baked = LootProbe::new(
+                baked = LootProbe::new(
                     &self.loot.tables,
                     &self.loot.named,
                     self.definitions,
@@ -81,17 +80,16 @@ impl LootChecker<'_> {
                 )
                 .bake_predicate(&file, ContextKeySet::CommandPredicate)
                 .map_err(fault)?;
-                self.loot.tables.test_predicate(
-                    &self.loot.named,
-                    PredicateRef::Baked(&baked),
-                    context,
-                    world,
-                    random,
-                    &mut scratch,
-                )
+                &baked
             }
         };
-        tested.ok_or(NOT_FOUND)
+        let inputs = LootInputs {
+            named: &self.loot.named,
+            context,
+            world,
+        };
+        let mut scratch = PredicateScratch::default();
+        Ok(ConditionEvaluation::new(inputs, random, &mut scratch).test(condition))
     }
 
     fn named(

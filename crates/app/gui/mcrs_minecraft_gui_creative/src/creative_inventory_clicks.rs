@@ -238,7 +238,7 @@ fn click_in_creative_menu(
     let clicks = world_and_outputs.p0().1;
     let grid = clicks.grid();
     let hover = match grid {
-        Some(grid) => creative_hover(grid.hit(size.width, size.height, gui_pointer.point())),
+        Some(grid) => creative_hover(grid.hit(size, gui_pointer.point())),
         None => Hover::Menu(Clicked::Outside),
     };
     let mut searches = grid.is_some_and(CreativeGrid::searches);

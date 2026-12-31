@@ -69,9 +69,7 @@ fn on_entity_event(
     mut permission: Query<&mut PermissionLevel, With<LocalPlayer>>,
 ) {
     if let Some(packet) = event.packet()
-        && connections
-            .get(event.entity)
-            .is_ok_and(|joined| joined.player_id == packet.entity_id)
+        && JoinedGame::is_own_player(&connections, event.entity, packet.entity_id)
         && let Some(level) = PermissionLevel::from_entity_event(packet.entity_status)
         && let Ok(mut permission) = permission.single_mut()
     {

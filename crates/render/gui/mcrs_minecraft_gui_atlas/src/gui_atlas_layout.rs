@@ -1,5 +1,5 @@
 use crate::gui_sprite_id::GuiSpriteId;
-use crate::gui_texture_id::GuiTextureId;
+use crate::gui_texture_id::{GuiTextureId, TitleArt};
 use crate::sprite::GuiSprite;
 use crate::stitch_request::background_region;
 use bevy::math::{IRect, IVec2, Rect, Vec2};
@@ -15,6 +15,7 @@ pub struct GuiAtlasLayout {
     pub(crate) regions: HashMap<&'static str, IRect>,
     pub(crate) sprites: [GuiSprite; GuiSpriteId::ALL.len()],
     pub(crate) textures: [IRect; GuiTextureId::ALL.len()],
+    pub(crate) title_art: TitleArt,
     pub(crate) missing: GuiSprite,
     pub(crate) page_origins: Vec<(usize, IVec2)>,
     pub(crate) missing_glyph: IRect,
@@ -42,6 +43,11 @@ impl GuiAtlasLayout {
             .get(id as usize)
             .copied()
             .unwrap_or(self.missing)
+    }
+
+    #[must_use]
+    pub fn title_art(&self) -> TitleArt {
+        self.title_art
     }
 
     #[must_use]

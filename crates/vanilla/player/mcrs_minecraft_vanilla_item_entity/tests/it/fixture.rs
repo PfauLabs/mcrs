@@ -16,8 +16,8 @@ use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -27,11 +27,16 @@ use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::load_section;
 use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
+use mcrs_minecraft_engine_session::Owner as PlayerOwner;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -42,10 +47,9 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_vanilla_item_entity::Collect;
-use mcrs_minecraft_vanilla_item_entity::ItemCollector;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_vanilla_item_entity::PickedUp;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
@@ -143,27 +147,26 @@ pub fn launch_stack(world: &mut World, stack: ItemStack, launch: Launch) -> Enti
     stack
 }
 
-pub fn collector(world: &mut World, feet: DVec3, mode: Collect) -> Entity {
+pub fn collector(world: &mut World, feet: DVec3, mode: GameMode) -> Entity {
     world
         .spawn((
+            Player,
+            PlayerOwner(PlayerSession(0)),
+            EntityUuid::from_u128(PLAYER),
+            Transform::from_translation(feet),
+            Pose::Standing,
+            PlayerGameMode(mode),
             Slots::new(41),
             Selected(0),
-            ItemCollector {
-                id: PLAYER_ID,
-                uuid: PLAYER,
-                bounds: Aabb::of_entity(feet, 0.6, 1.8),
-                vehicle: None,
-                mode,
-            },
         ))
         .id()
 }
 
 pub fn move_collector(world: &mut World, collector: Entity, feet: DVec3) {
     world
-        .get_mut::<ItemCollector>(collector)
+        .get_mut::<Transform>(collector)
         .expect("a collector")
-        .bounds = Aabb::of_entity(feet, 0.6, 1.8);
+        .translation = feet;
 }
 
 pub fn items(world: &mut World) -> Vec<(Entity, DVec3, u8, ItemEntity)> {

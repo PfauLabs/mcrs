@@ -8,14 +8,13 @@ use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 
 use crate::controls_screen::ControlsScreen;
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
-use crate::option_sub_screen::{self, OptionList, option_sub_screen};
+use crate::option_sub_screen::{OptionList, option_sub_screen};
 use crate::option_toggle::OptionToggle;
-use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::WidgetTooltip;
 use mcrs_minecraft_gui_menu::{option_caption, widgets_of};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
-use mcrs_minecraft_gui_scene::WHITE;
 
 pub(crate) const FOV_EFFECTS: WidgetId = WidgetId(3);
 pub(crate) const CONTROLS: WidgetId = WidgetId(4);
@@ -84,10 +83,7 @@ fn tooltips(language: &ClientLanguage) -> Vec<WidgetTooltip> {
         ),
     ]
     .into_iter()
-    .map(|(widget, key)| WidgetTooltip {
-        widget,
-        text: vec![Span::new(language.get(key), WHITE)],
-    })
+    .map(|(widget, key)| WidgetTooltip::translated(widget, language, key))
     .collect()
 }
 
@@ -110,7 +106,6 @@ fn fov_effects_caption(language: &ClientLanguage, scale: f32) -> String {
 }
 
 impl OptionScreen for AccessibilitySettingsScreen {
-    const DONE: WidgetId = option_sub_screen::DONE;
     const TOGGLES: &'static [OptionToggle] = &TOGGLES;
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {

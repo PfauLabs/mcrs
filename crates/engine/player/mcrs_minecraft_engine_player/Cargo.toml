@@ -51,9 +51,7 @@ mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect_key.workspace = true
 bevy_time.workspace = true
-mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item.workspace = true
 mcrs_minecraft_profile.workspace = true
 
 [features]

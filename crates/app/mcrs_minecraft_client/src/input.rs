@@ -298,7 +298,7 @@ fn track_cursor_focus(
 
 #[cfg(not(target_family = "wasm"))]
 fn toggle_fullscreen(keys: Res<ButtonInput<KeyCode>>, mut options: ResMut<ClientOptions>) {
-    if keys.just_pressed(KeyCode::F11) && !keys.pressed(DEBUG_MODIFIER) {
+    if !keys.pressed(DEBUG_MODIFIER) {
         options.fullscreen = !options.fullscreen;
     }
 }

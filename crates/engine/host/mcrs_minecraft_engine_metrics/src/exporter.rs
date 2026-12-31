@@ -9,7 +9,7 @@ use bevy_ecs::system::{Local, Res, ResMut};
 use mcrs_metrics::Page;
 use tokio::sync::watch;
 
-use crate::endpoint;
+use crate::endpoint::{self, Snapshot};
 
 const SNAPSHOT_PERIOD: Duration = Duration::from_secs(1);
 
@@ -20,7 +20,7 @@ pub struct CollectMetrics;
 struct SnapshotSet;
 
 #[derive(Resource)]
-struct Snapshots(watch::Sender<String>);
+struct Snapshots(watch::Sender<Snapshot>);
 
 pub struct MetricsExporterPlugin {
     pub address: SocketAddr,
@@ -55,7 +55,10 @@ impl Plugin for MetricsExporterPlugin {
     }
 
     fn finish(&self, app: &mut App) {
-        let (snapshots, published) = watch::channel(String::new());
+        let (snapshots, published) = watch::channel(Snapshot {
+            text: String::new(),
+            taken: Instant::now(),
+        });
         match endpoint::start(self.address, published) {
             Ok(address) => {
                 tracing::info!("metrics are at http://{address}/metrics");
@@ -80,5 +83,8 @@ fn snapshot_due(mut taken: Local<Option<Instant>>) -> bool {
 }
 
 fn publish_snapshot(snapshots: Res<Snapshots>, mut page: ResMut<Page>) {
-    snapshots.0.send_modify(|text| page.finish_into(text));
+    snapshots.0.send_modify(|snapshot| {
+        page.finish_into(&mut snapshot.text);
+        snapshot.taken = Instant::now();
+    });
 }

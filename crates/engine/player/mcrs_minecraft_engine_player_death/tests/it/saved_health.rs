@@ -5,11 +5,11 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{Dying, Health, HealthRequest, InitialHealth, spawn_health};
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
-use mcrs_minecraft_engine_player_flow::{PlayerPersistencePlugin, load_player, write_player};
+use mcrs_minecraft_engine_player_flow::{PlayerPersistencePlugin, write_player};
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_player_file_fixtures::temp_world_dir;
+use mcrs_minecraft_player_file_fixtures::{load_player_file, temp_world_dir};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
@@ -42,7 +42,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
         .world_mut()
         .spawn((Player, profile, Transform::default()))
         .id();
-    load_player(app.world_mut(), player);
+    load_player_file(app.world_mut(), player, &dir, id);
 
     assert_eq!(
         health(&mut app, player),
@@ -75,7 +75,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
         .world_mut()
         .spawn((Player, newcomer, Transform::default()))
         .id();
-    load_player(app.world_mut(), newcomer);
+    load_player_file(app.world_mut(), newcomer, &dir, Uuid::from_u128(0x8));
     assert_eq!(
         health(&mut app, newcomer),
         Some((20.0, true)),
@@ -110,7 +110,7 @@ fn a_saved_health_outside_the_valid_range_loads_as_the_maximum_health() {
             .world_mut()
             .spawn((Player, profile, Transform::default()))
             .id();
-        load_player(app.world_mut(), player);
+        load_player_file(app.world_mut(), player, &dir, id);
         assert_eq!(
             health(&mut app, player),
             Some((20.0, true)),
@@ -142,7 +142,7 @@ fn a_dead_saved_player_loads_dying_and_its_death_time_counts_on() {
         .world_mut()
         .spawn((Player, profile, Transform::default()))
         .id();
-    load_player(app.world_mut(), player);
+    load_player_file(app.world_mut(), player, &dir, id);
 
     assert_eq!(health(&mut app, player), Some((0.0, false)));
     let death_time = app

@@ -54,13 +54,10 @@ fn update_ui_needed(
     mut needed: ResMut<UiNeeded>,
 ) {
     let now = debug_view_shown(&overlay, map.as_deref(), levels.as_deref());
-    let next = UiNeeded {
+    *needed = UiNeeded {
         now,
         before: needed.now,
     };
-    if (next.now, next.before) != (needed.now, needed.before) {
-        *needed = next;
-    }
 }
 
 #[derive(Resource)]
@@ -259,13 +256,9 @@ pub enum DebugScreenColumn {
 
 pub fn spawn(mut commands: Commands) {
     for column in [DebugScreenColumn::Left, DebugScreenColumn::Right] {
-        let (left, right) = match column {
-            DebugScreenColumn::Left => (Val::Px(MARGIN), Val::Auto),
-            DebugScreenColumn::Right => (Val::Auto, Val::Px(MARGIN)),
-        };
-        let justify = match column {
-            DebugScreenColumn::Left => Justify::Left,
-            DebugScreenColumn::Right => Justify::Right,
+        let (left, right, justify) = match column {
+            DebugScreenColumn::Left => (Val::Px(MARGIN), Val::Auto, Justify::Left),
+            DebugScreenColumn::Right => (Val::Auto, Val::Px(MARGIN), Justify::Right),
         };
         commands.spawn((
             column,

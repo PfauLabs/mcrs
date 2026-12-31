@@ -62,7 +62,7 @@ use mcrs_minecraft_core::Direction::{East, North, South, West};
 use mcrs_minecraft_core::{Axis, Direction};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_blueprint::{
-    BlueprintError, Canvas, Cell, Fields, GROUND, Gable, Tag, Turn, VOID, block, corner_stairs,
+    BlueprintError, Canvas, Cell, Fields, GROUND, Gable, Tag, VOID, block, corner_stairs,
     fence_joined, log, settled, stairs, wall_joined,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;

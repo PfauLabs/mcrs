@@ -5,10 +5,7 @@ use crate::column_ticket::{ColumnCoverage, ColumnTicket, ColumnTicketSet};
 use crate::hot_ticket::{raise_hot_ticket, release_hot_ticket};
 use crate::load_centres::{LoadCentres, collect_load_centres, load_centres_stale};
 use crate::pending_spawn::PendingSpawn;
-use crate::simulation::{
-    SimulationDistance, raise_simulation_ticket, release_simulation_ticket,
-    track_held_simulation_areas,
-};
+use crate::simulation::{SimulationDistance, raise_simulation_ticket, release_simulation_ticket};
 use crate::trace::{self, ColumnStage, ColumnTraceLog};
 use bevy_app::{App, FixedUpdate, Plugin, PostUpdate};
 use bevy_ecs::prelude::*;
@@ -66,19 +63,14 @@ impl Plugin for TicketPlugin {
         app.add_systems(
             FixedUpdate,
             (
-                track_held_simulation_areas
-                    .in_set(ChunkSpawnSet)
-                    .before_ignore_deferred(SectionEntitySet),
-                (
-                    release_sections
-                        .run_if(release_pending)
-                        .after_ignore_deferred(ColumnCoolSet),
-                    despawn_chunks.run_if(on_message::<SectionStageChanged>.or_else(any_condemned)),
-                    spawn_chunks.run_if(spawns_pending),
-                )
-                    .chain_ignore_deferred()
-                    .in_set(SectionEntitySet),
-            ),
+                release_sections
+                    .run_if(release_pending)
+                    .after_ignore_deferred(ColumnCoolSet),
+                despawn_chunks.run_if(on_message::<SectionStageChanged>.or_else(any_condemned)),
+                spawn_chunks.run_if(spawns_pending),
+            )
+                .chain_ignore_deferred()
+                .in_set(SectionEntitySet),
         );
     }
 }

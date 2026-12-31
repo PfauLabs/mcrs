@@ -23,7 +23,6 @@ use mcrs_minecraft_inventory_transaction::Planned;
 use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Damage;
-use mcrs_minecraft_item_stack::MaxStackSize;
 
 const CAPACITY: usize = MenuLayout::MAX_LEN as usize + 42;
 
@@ -232,8 +231,7 @@ fn planned(
     let kind = stacks.kind(entity)?;
     let count = stacks.count(entity)?;
     let view = stacks.view(entity)?;
-    let max: Option<MaxStackSize> = mcrs_minecraft_item_shape::Holds::get(&view);
-    let max = MaxStackSize::capacity(max);
+    let max = view.max_stack_size();
     let damage: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
     let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
         Stacking::Alone

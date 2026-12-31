@@ -74,7 +74,7 @@ pub(crate) fn index_visual_shapes(blocks: Res<Blocks>, mut shapes: ResMut<Visual
 
 #[derive(SystemParam)]
 pub(crate) struct ThirdPerson<'w> {
-    mode: Option<Res<'w, CameraMode>>,
+    mode: Res<'w, CameraMode>,
     blocks: Option<Res<'w, Blocks>>,
     store: Option<Res<'w, ColumnStore>>,
     shapes: Res<'w, VisualShapes>,
@@ -82,7 +82,7 @@ pub(crate) struct ThirdPerson<'w> {
 
 impl ThirdPerson<'_> {
     pub(crate) fn mode(&self) -> CameraMode {
-        self.mode.as_deref().copied().unwrap_or_default()
+        *self.mode
     }
 
     pub(crate) fn distance(

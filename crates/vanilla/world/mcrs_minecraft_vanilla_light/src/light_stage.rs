@@ -2,9 +2,11 @@ use rustc_hash::FxHashMap;
 
 use bevy_tasks::{AsyncComputeTaskPool, Task, TaskPool};
 use mcrs_engine_link::{InFlight, Stage, Step, TaskOutcome};
+use mcrs_minecraft_chunk::{BlockLight, SkyLight};
+use mcrs_minecraft_engine_columns::{ColumnLight, LitSection};
 use mcrs_minecraft_engine_session::min_column_distance;
 use mcrs_minecraft_light_engine::{
-    epoch::{LightUpdate, PublishedLight, SectionLight},
+    epoch::{LightUpdate, PublishedLight},
     field_area::FieldArea,
     level::SECTION_WIDTH,
     queue::{DEFAULT_PRIORITY, LightQueue, Priority},
@@ -13,7 +15,7 @@ use mcrs_minecraft_light_engine::{
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
 use crate::light_budget::LightBudget;
-use crate::light_stage_io::{LightInput, LightOutput, LitColumn};
+use crate::light_stage_io::{LightInput, LightOutput};
 use crate::pending_edits::PendingEdits;
 
 pub const COLUMNS_PER_ROUND: usize = 1024;
@@ -228,9 +230,8 @@ impl LightStage {
 
     fn take_settled(&mut self) -> Vec<ColumnPos> {
         let mut awaiting = std::mem::take(&mut self.awaiting);
-        let owed = self.owed();
         let mut settled = Vec::new();
-        awaiting.retain(|&column, settle| match owed.answer(column, settle) {
+        awaiting.retain(|&column, settle| match self.answer(column, settle) {
             Answer::Wait => true,
             Answer::Lit => {
                 settled.push(column);
@@ -242,20 +243,20 @@ impl LightStage {
         settled
     }
 
-    fn take_lit(&mut self) -> Vec<LitColumn> {
+    fn take_lit(&mut self) -> Vec<ColumnLight> {
         let settled = self.take_settled();
         let bounds = self.world.bounds();
         settled
             .into_iter()
-            .map(|column| LitColumn {
+            .map(|column| ColumnLight {
                 column,
                 sections: (bounds.min_section_y..=bounds.max_section_y)
                     .filter_map(|y| {
                         let pos = SectionPos::new(column.x, y, column.z);
-                        self.world.section(pos).map(|section| SectionLight {
-                            pos,
-                            block_light: Some(section.block_light.clone()),
-                            sky_light: Some(section.sky_light.clone()),
+                        self.world.section(pos).map(|section| LitSection {
+                            y,
+                            block_light: BlockLight(section.block_light.clone()),
+                            sky_light: SkyLight(section.sky_light.clone()),
                         })
                     })
                     .collect(),
@@ -263,30 +264,6 @@ impl LightStage {
             .collect()
     }
 
-    fn owed(&self) -> Owed<'_> {
-        Owed {
-            world: &self.world,
-            pending: &self.pending,
-            queue: &self.queue,
-            epochs: &self.epochs,
-            dispatched: self.dispatched,
-        }
-    }
-}
-
-fn centre_priority(column: ColumnPos, centres: &[ColumnPos]) -> Priority {
-    min_column_distance(&column, centres).clamp(0, i32::from(Priority::MAX)) as Priority
-}
-
-struct Owed<'a> {
-    world: &'a LightWorld,
-    pending: &'a PendingEdits,
-    queue: &'a LightQueue,
-    epochs: &'a InFlight<Epoch, Task<()>>,
-    dispatched: u64,
-}
-
-impl Owed<'_> {
     fn answer(&self, column: ColumnPos, settle: &mut Settle) -> Answer {
         if !self.holds(column) {
             return Answer::Drop;
@@ -349,6 +326,10 @@ impl Owed<'_> {
             ),
         })
     }
+}
+
+fn centre_priority(column: ColumnPos, centres: &[ColumnPos]) -> Priority {
+    min_column_distance(&column, centres).clamp(0, i32::from(Priority::MAX)) as Priority
 }
 
 #[cfg(test)]

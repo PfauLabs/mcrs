@@ -54,6 +54,15 @@ impl GuiRect {
             && y < top + i64::from(self.height)
     }
 
+    #[must_use]
+    pub const fn offset(self, by: GuiPoint) -> Self {
+        Self {
+            x: self.x.saturating_add(by.x),
+            y: self.y.saturating_add(by.y),
+            ..self
+        }
+    }
+
     pub fn shifted_up(self, shift: i32) -> Self {
         Self {
             y: self.y.saturating_sub(shift),

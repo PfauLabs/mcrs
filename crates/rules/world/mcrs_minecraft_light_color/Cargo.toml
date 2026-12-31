@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_light_color"
-description = "Light colours of block states and the light a held item emits"
+description = "Light colours of block states"
 version.workspace = true
 edition.workspace = true
 
@@ -14,14 +14,11 @@ workspace = true
 [dependencies]
 mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_chunk.workspace = true
-mcrs_minecraft_item.workspace = true
-mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_light_engine.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_volume.workspace = true
@@ -41,7 +38,6 @@ glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_voxel_shape.workspace = true
 proptest = "1.11.0"
 serde_json.workspace = true
-mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_fixtures.workspace = true

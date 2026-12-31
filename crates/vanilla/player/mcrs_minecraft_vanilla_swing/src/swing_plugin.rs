@@ -11,10 +11,8 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{ServerboundPlayerAction, ServerboundPunch};
-use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
 
 use crate::AttackAnimation;
 use mcrs_minecraft_item_equipment::PiercingWeapon;
@@ -48,31 +46,6 @@ fn on_player_action(
     }
 }
 
-fn protocol_kind(kind: SwingKind) -> SwingAnimationKind {
-    match kind {
-        SwingKind::None => SwingAnimationKind::None,
-        SwingKind::Whack => SwingAnimationKind::Whack,
-        SwingKind::Stab => SwingAnimationKind::Stab,
-    }
-}
-
-fn swing_for_animation(
-    player: Entity,
-    source: SwingSource,
-    animation: Option<SwingAnimation>,
-) -> SwingPlayer {
-    match animation {
-        Some(animation) => SwingPlayer::new(
-            player,
-            source,
-            Hand::Main,
-            protocol_kind(animation.kind),
-            animation.duration.max(0),
-        ),
-        None => SwingPlayer::default_main(player, source),
-    }
-}
-
 type LoadedPlayers<'w, 's> = Query<
     'w,
     's,
@@ -89,18 +62,19 @@ struct MainHands<'w, 's> {
 impl MainHands<'_, '_> {
     fn swing(&self, player: Entity, source: SwingSource) -> Option<SwingPlayer> {
         let (slots, selected) = self.players.get(player).ok()?;
-        let slot = selected.map_or(0, |selected| selected.0);
+        let selected = selected.copied().unwrap_or_default();
         let view = slots
-            .and_then(|slots| slots.get(usize::from(slot)))
+            .and_then(|slots| slots.selected(selected))
             .and_then(|stack| self.stacks.view(stack));
         if source == SwingSource::Stab {
             let _: PiercingWeapon = view.as_ref()?.get()?;
         }
         let animation: Option<AttackAnimation> = view.and_then(|view| view.get());
-        Some(swing_for_animation(
+        Some(SwingPlayer::animated(
             player,
             source,
-            animation.map(|animation| animation.0),
+            Hand::Main,
+            animation.map(|animation| animation.0).unwrap_or_default(),
         ))
     }
 }

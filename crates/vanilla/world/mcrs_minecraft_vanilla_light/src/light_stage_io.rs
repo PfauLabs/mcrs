@@ -1,8 +1,6 @@
 use crate::light_budget::LightBudget;
-use mcrs_minecraft_light_engine::{
-    epoch::{PublishedLight, SectionLight},
-    world::Edit,
-};
+use mcrs_minecraft_engine_columns::ColumnLight;
+use mcrs_minecraft_light_engine::{epoch::PublishedLight, world::Edit};
 use mcrs_voxel::ColumnPos;
 
 pub(crate) enum LightInput {
@@ -15,10 +13,5 @@ pub(crate) enum LightInput {
 pub(crate) enum LightOutput {
     Relit(Vec<PublishedLight>),
     Settled(Vec<ColumnPos>),
-    Lit(Vec<LitColumn>),
-}
-
-pub(crate) struct LitColumn {
-    pub(crate) column: ColumnPos,
-    pub(crate) sections: Vec<SectionLight>,
+    Lit(Vec<ColumnLight>),
 }

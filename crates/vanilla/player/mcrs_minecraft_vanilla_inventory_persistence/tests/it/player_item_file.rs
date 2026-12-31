@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_health::HurtTimerCountPlugin;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
-use mcrs_minecraft_engine_player_flow::load_player;
 use mcrs_minecraft_engine_player_flow::write_player;
 use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerFileState, PlayerFood};
 use mcrs_minecraft_engine_shared::{
@@ -24,7 +23,7 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
+use mcrs_minecraft_player_file_fixtures::{load_player_file, temp_world_dir, test_profile};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
@@ -357,7 +356,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
 
     let mut app = app(&dir);
     let player = spawn_player(&mut app);
-    load_player(app.world_mut(), player);
+    load_player_file(app.world_mut(), player, &dir, test_profile().id);
     let world = app.world();
     assert!(world.get::<UnreadablePlayerDat>(player).is_none());
     assert_eq!(world.get::<CarriedFileState>(player).unwrap().score, 12);
@@ -383,7 +382,7 @@ fn a_key_that_the_layout_does_not_list_fails_the_load() {
 
     let mut app = app(&dir);
     let player = spawn_player(&mut app);
-    load_player(app.world_mut(), player);
+    load_player_file(app.world_mut(), player, &dir, test_profile().id);
 
     assert!(app.world().get::<UnreadablePlayerDat>(player).is_some());
     let _ = std::fs::remove_dir_all(dir);
@@ -398,7 +397,7 @@ fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
     let mut app = app(&dir);
     let player = spawn_player(&mut app);
     let arrival = *app.world().get::<Transform>(player).unwrap();
-    load_player(app.world_mut(), player);
+    load_player_file(app.world_mut(), player, &dir, test_profile().id);
 
     let world = app.world();
     assert!(world.get::<UnreadablePlayerDat>(player).is_none());
@@ -419,7 +418,7 @@ fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
 
     let mut app = app(&dir);
     let player = spawn_player(&mut app);
-    load_player(app.world_mut(), player);
+    load_player_file(app.world_mut(), player, &dir, test_profile().id);
     assert_eq!(
         app.world()
             .get::<CarriedFileState>(player)

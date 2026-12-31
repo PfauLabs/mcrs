@@ -8,12 +8,12 @@ use bevy_math::DVec3;
 use bevy_tasks::{AsyncComputeTaskPool, TaskPool};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, SessionConnection};
-use mcrs_minecraft_engine_cells::{ClosedDoor, DimSubAppHandle, WorldSpawnDimension};
+use mcrs_minecraft_engine_cells::{ClosedDoor, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login, LoginRefusal};
 use mcrs_minecraft_engine_connection::{ServerSideConnection, TickWake, WakingTask};
 use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave};
-use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
+use mcrs_minecraft_engine_player_flow::{PersistedSnapshotExt, snapshot_of_player_file};
 use mcrs_minecraft_engine_player_state::{
     ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, PlayerAppearance,
 };
@@ -26,7 +26,7 @@ use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_save::{PlayerDat, SaveError, player_dat_path, read_player_dat};
+use mcrs_minecraft_save::{PlayerDat, SaveError, read_player_dat};
 use mcrs_minecraft_text::Text;
 use std::mem;
 use std::task::Poll;
@@ -51,25 +51,14 @@ impl JoinSources<'_> {
         let Some(save) = self.save.as_ref() else {
             return SavedPlayer::default();
         };
-        match file {
-            Ok(None) => SavedPlayer::default(),
-            Ok(Some(dat)) => {
-                let path = player_dat_path(&save.0, profile.id);
-                let dimension = dat.dimension();
-                let snapshot = PersistedSnapshot::from_dat(dat, &self.registry, &path)
-                    .unwrap_or_else(|err| {
-                        tracing::error!("player data not loaded, never saving it: {err}");
-                        PersistedSnapshot::unreadable()
-                    });
-                SavedPlayer {
-                    dimension,
-                    snapshot,
-                }
-            }
-            Err(err) => {
-                tracing::error!(uuid = %profile.id, "player data unreadable, joining empty and never saved: {err}");
-                SavedPlayer::unreadable()
-            }
+        let dimension = file
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref)
+            .and_then(PlayerDat::dimension);
+        SavedPlayer {
+            dimension,
+            snapshot: snapshot_of_player_file(file, &save.0, profile.id, &self.registry),
         }
     }
 
@@ -268,7 +257,6 @@ pub(crate) fn place_joins(
         (With<DimSubAppHandle>, Without<ClosedDoor>),
     >,
     closed_doors: Query<(), With<ClosedDoor>>,
-    world_spawn: WorldSpawnDimension,
     running: Res<RunningDimensions>,
     mut dim_inputs: ResMut<DimInputs>,
 ) {
@@ -278,6 +266,7 @@ pub(crate) fn place_joins(
             .find(|(_, live)| *live == key)
             .map(|(label, _)| label)
     };
+    let world_spawn = running.world_spawn().map(|dimension| dimension.label);
     for (&Session(session), profile, mut request, mut placement) in &mut sessions {
         let left = match placement.place() {
             Place::Unplaced => None,
@@ -286,13 +275,13 @@ pub(crate) fn place_joins(
         };
         let asked = match &request.destination {
             Destination::Saved(key) => live(key),
-            Destination::WorldSpawn => world_spawn.label(),
+            Destination::WorldSpawn => world_spawn,
             Destination::FirstDimension => running.iter().next().and_then(|first| live(&first.key)),
         };
         let (dim, pose, closed) = if let Some(dim) = asked {
             (dim, request.pose, None)
         } else {
-            let Some(dim) = world_spawn.label() else {
+            let Some(dim) = world_spawn else {
                 continue;
             };
             let closed = match &request.destination {

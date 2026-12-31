@@ -21,7 +21,7 @@ use smallvec::SmallVec;
 use crate::latency_turns::LatencyTurns;
 use crate::tab_fill::{Fill, SortedRow, shows};
 use crate::tab_nodes::{ListId, TabNodes, TabWorld};
-use crate::tab_player::{NewTabPlayer, RowState, TabPlayer, player_of};
+use crate::tab_player::{NewTabPlayer, RowState, TabPlayer, place_of, player_of};
 use crate::tab_rows::{Rows, frame_packet, push};
 use crate::tab_texts::{Frame, TabTexts};
 
@@ -149,10 +149,6 @@ impl TabLists {
         self.changed || !self.measured.is_empty()
     }
 
-    fn holds(&self, session: PlayerSession) -> bool {
-        self.find(session).is_some()
-    }
-
     pub fn join(
         &mut self,
         joiners: impl Iterator<Item = NewTabPlayer>,
@@ -163,7 +159,7 @@ impl TabLists {
     ) {
         let mut entered = mem::take(&mut self.work.entered);
         for joiner in joiners {
-            if self.holds(joiner.report.session) {
+            if self.find(joiner.report.session).is_some() {
                 continue;
             }
             self.leave(joiner.uuid);
@@ -242,10 +238,7 @@ impl TabLists {
     }
 
     pub fn leave(&mut self, uuid: Uuid) {
-        let Ok(at) = self
-            .players
-            .binary_search_by(|player| player.uuid.cmp(&uuid))
-        else {
+        let Some(at) = place_of(&self.players, uuid) else {
             return;
         };
         let Some(left) = self.players.get_mut(at).filter(|player| !player.left) else {
@@ -418,10 +411,7 @@ impl TabLists {
     pub fn measure(&mut self, latency: &impl Fn(Entity) -> i32) {
         let exact = self.players.len() <= MAX_EXACT_LATENCIES;
         for uuid in self.turns.advance() {
-            let at = self
-                .players
-                .binary_search_by(|player| player.uuid.cmp(&uuid));
-            let player = at.ok().and_then(|at| self.players.get_mut(at));
+            let player = place_of(&self.players, uuid).and_then(|at| self.players.get_mut(at));
             let Some(player) = player else { continue };
             let latency = latency(player.connection);
             let shown = player.shown_latency;
@@ -434,10 +424,7 @@ impl TabLists {
     }
 
     fn find(&self, session: PlayerSession) -> Option<usize> {
-        let uuid = self.sessions.get(&session)?;
-        self.players
-            .binary_search_by(|player| player.uuid.cmp(uuid))
-            .ok()
+        place_of(&self.players, *self.sessions.get(&session)?)
     }
 
     fn mark(&mut self, player: usize, through: impl Fn(TabSource) -> bool) {
@@ -507,10 +494,9 @@ impl TabLists {
         self.work.diff.compute(&nothing, &nothing);
         let mut shared: SmallVec<[(ListId, Range<usize>); 2]> = SmallVec::new();
         for &joiner in joiners {
-            let joiner = self
-                .players
-                .binary_search_by(|player| player.uuid.cmp(&joiner));
-            let Ok(joiner) = joiner else { continue };
+            let Some(joiner) = place_of(&self.players, joiner) else {
+                continue;
+            };
             let Some(list) = self.players.get(joiner).and_then(|player| player.list) else {
                 continue;
             };
@@ -790,7 +776,7 @@ fn place_names(players: &mut [TabPlayer], name_order: impl Iterator<Item = Uuid>
     }
     let mut next = 0_usize;
     for uuid in name_order {
-        if let Ok(at) = players.binary_search_by_key(&uuid, |player| player.uuid)
+        if let Some(at) = place_of(players, uuid)
             && let Some(player) = players.get_mut(at)
         {
             player.name_place = next;

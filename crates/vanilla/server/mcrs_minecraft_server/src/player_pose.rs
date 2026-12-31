@@ -16,7 +16,6 @@ use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_player_state::player_scale;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_shared::PlayerFlying;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_value::ShiftKey;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Transform;
@@ -92,12 +91,9 @@ fn select_player_poses(
                 let inputs = PoseInputs {
                     current: pose,
                     entity: QueryEntity {
-                        key: EntityUuid::default(),
                         position: transform.translation,
-                        fall_distance: 0.0,
                         shift,
-                        powder_snow_solid: false,
-                        walks_on_powder_snow: false,
+                        ..QueryEntity::default()
                     },
                     scale: player_scale(attributes),
                     sleeping: false,

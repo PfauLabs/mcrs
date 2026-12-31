@@ -8,7 +8,7 @@ use mcrs_minecraft_widget_kernel::WidgetId;
 
 use crate::mouse_settings_screen::MouseSettingsScreen;
 use crate::option_screen::{OptionLayout, OptionScreen};
-use crate::option_sub_screen::{self, OptionList, option_sub_screen};
+use crate::option_sub_screen::{OptionList, option_sub_screen};
 use crate::option_toggle::OptionToggle;
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::Menu;
@@ -60,7 +60,6 @@ pub(crate) fn controls_screen(
 }
 
 impl OptionScreen for ControlsScreen {
-    const DONE: WidgetId = option_sub_screen::DONE;
     const TOGGLES: &'static [OptionToggle] = &TOGGLES;
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {

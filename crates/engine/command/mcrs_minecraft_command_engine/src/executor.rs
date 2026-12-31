@@ -177,31 +177,25 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
             return Ok(());
         }
         let invocation = self.invocation(stage, source);
-        let modified = self.call(*modifier, &invocation);
-        let modified = match modified {
+        let result = match self.call(*modifier, &invocation) {
             Ok(Called::Waits(wait)) => {
                 self.defer(ResumeWhen::Loaded(wait), stage, source);
                 return Ok(());
             }
-            Ok(Called::Ended(modified)) => Ok(modified),
-            Err(failure) => Err(failure),
-        };
-        let mut outbox = self.world.get_resource_mut::<CommandOutbox>();
-        let result = match modified {
-            Ok(Modified::None) => Ok(()),
-            Ok(Modified::One(source)) => {
+            Ok(Called::Ended(Modified::None)) => Ok(()),
+            Ok(Called::Ended(Modified::One(source))) => {
                 out.push(source);
                 Ok(())
             }
-            Ok(Modified::Forked) => {
-                if let Some(outbox) = outbox.as_mut() {
+            Ok(Called::Ended(Modified::Forked)) => {
+                if let Some(mut outbox) = self.world.get_resource_mut::<CommandOutbox>() {
                     out.append(&mut outbox.forked);
                 }
                 Ok(())
             }
             Err(failure) => Err(failure),
         };
-        if let Some(mut outbox) = outbox {
+        if let Some(mut outbox) = self.world.get_resource_mut::<CommandOutbox>() {
             outbox.forked.clear();
         }
         result

@@ -97,11 +97,6 @@ pub struct SetLevel {
 
 impl ModifierOp {
     pub fn reads(&self) -> ContextParams {
-        fn providers<'a>(providers: impl Iterator<Item = &'a IntProvider>) -> ContextParams {
-            providers.fold(ContextParams::EMPTY, |reads, provider| {
-                reads.union(provider.reads())
-            })
-        }
         match self {
             ModifierOp::Unresolved
             | ModifierOp::Pending
@@ -113,7 +108,9 @@ impl ModifierOp {
             ModifierOp::SetCount { count, .. } => count.reads(),
             ModifierOp::SetDamage { damage, .. } => damage.reads(),
             ModifierOp::ExplosionDecay => ContextParams::of(&[ContextParam::ExplosionRadius]),
-            ModifierOp::Limit { min, max } => providers([min, max].into_iter().flatten()),
+            ModifierOp::Limit { min, max } => {
+                ContextParams::union_all([min, max].into_iter().flatten().map(IntProvider::reads))
+            }
             ModifierOp::OreDrops(_)
             | ModifierOp::UniformBonus { .. }
             | ModifierOp::BinomialBonus { .. } => ContextParams::of(&[ContextParam::Tool]),
@@ -121,13 +118,11 @@ impl ModifierOp {
                 ContextParams::of(&[ContextParam::AttackingEntity]).union(increase.count.reads())
             }
             ModifierOp::EnchantRandomly { .. } => ContextParams::EMPTY,
-            ModifierOp::SetAttributes { elements, .. } => elements
-                .iter()
-                .fold(ContextParams::EMPTY, |reads, element| {
-                    reads.union(element.amount.reads())
-                }),
+            ModifierOp::SetAttributes { elements, .. } => {
+                ContextParams::union_all(elements.iter().map(|element| element.amount.reads()))
+            }
             ModifierOp::SetEnchantments { levels, .. } => {
-                providers(levels.iter().map(|level| &level.level))
+                ContextParams::union_all(levels.iter().map(|level| level.level.reads()))
             }
         }
     }

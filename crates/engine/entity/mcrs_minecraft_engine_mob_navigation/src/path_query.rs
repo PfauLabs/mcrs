@@ -23,8 +23,7 @@ use mcrs_minecraft_path::Path;
 use crate::MobBlocks;
 use crate::PathBudget;
 use crate::mob_blocks::lets_update_path;
-use crate::navigate_mobs::TargetParts;
-use crate::path_targets::PathTargets;
+use crate::path_targets::TargetParts;
 use crate::search_paths::Fighter;
 use crate::search_paths::SearchBuffers;
 use crate::search_paths::SearchPass;
@@ -78,11 +77,6 @@ pub(crate) fn answer_path_queries(
         blocks: &view,
         table: &tables.collision,
     };
-    let targets = PathTargets {
-        index: &targets.index,
-        positions: &targets.positions,
-        blocks,
-    };
     for (entity, query, mut asked) in &mut queries {
         let since = *asked.0.get_or_insert(tick);
         let senses = mobs.get(query.mob).ok();
@@ -94,7 +88,7 @@ pub(crate) fn answer_path_queries(
                 if !blocks.is_loaded_at(facts.state.position) || !can_update {
                     continue;
                 }
-                targets.locate(query.order.target).map(|target| {
+                targets.locate(&blocks, query.order.target).map(|target| {
                     let request = SearchRequest { target, since };
                     QueuedSearch::new(query.mob, &facts, request, &query.order)
                 })
@@ -113,7 +107,7 @@ pub(crate) fn answer_path_queries(
     let pass = SearchPass {
         difficulty: difficulty.difficulty(),
         tick,
-        blocks: &view,
+        blocks,
         tables: &tables,
         tracing: Tracing::Off,
     };
@@ -131,7 +125,7 @@ pub(crate) fn answer_path_queries(
                 let Ok(facts) = senses.facts() else {
                     continue;
                 };
-                pass.find(&blocks, &facts, fighter.health(), &search, &mut buffers)
+                pass.find(&facts, fighter.health(), &search, &mut buffers)
                     .then(|| buffers.path.clone())
                     .ok_or(PathFailure::NoWay)
             }

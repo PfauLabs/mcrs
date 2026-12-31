@@ -5,6 +5,7 @@ use bevy_ecs::query::Changed;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
@@ -13,6 +14,18 @@ use crate::sent_selected::SentSelected;
 use mcrs_minecraft_inventory_player::HOTBAR;
 use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_player_holders::HeldSlotResend;
+
+pub(crate) fn held_slot_packet(
+    session: PlayerSession,
+    selected: &Selected,
+) -> OutboundPlayerPacket {
+    to(
+        session,
+        PacketPayload::SetHeldSlot(ClientboundSetHeldSlot {
+            slot: VarInt(i32::from(selected.0)),
+        }),
+    )
+}
 
 pub(crate) fn note_client_selection(
     mut inputs: MessageReader<InventoryInput>,
@@ -39,12 +52,7 @@ pub(crate) fn sync_held_slot(
         if !sent.set_if_neq(SentSelected(selected.0)) {
             continue;
         }
-        packets.write(to(
-            session,
-            PacketPayload::SetHeldSlot(ClientboundSetHeldSlot {
-                slot: VarInt(i32::from(selected.0)),
-            }),
-        ));
+        packets.write(held_slot_packet(session, selected));
     }
 }
 
@@ -58,11 +66,6 @@ pub(crate) fn resend_held_slot(
             continue;
         };
         sent.set_if_neq(SentSelected(selected.0));
-        packets.write(to(
-            session,
-            PacketPayload::SetHeldSlot(ClientboundSetHeldSlot {
-                slot: VarInt(i32::from(selected.0)),
-            }),
-        ));
+        packets.write(held_slot_packet(session, selected));
     }
 }

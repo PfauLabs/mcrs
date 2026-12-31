@@ -15,7 +15,7 @@ use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_replication::Recipients;
-use mcrs_minecraft_swing::{SwingModifiers, SwingTracker};
+use mcrs_minecraft_swing::{SwingAnimation, SwingKind, SwingModifiers, SwingTracker};
 
 const DEFAULT_DURATION: i32 = 6;
 
@@ -71,6 +71,21 @@ impl SwingPlayer {
             animation,
             duration,
         }
+    }
+
+    #[must_use]
+    pub fn animated(
+        player: Entity,
+        source: SwingSource,
+        hand: Hand,
+        animation: SwingAnimation,
+    ) -> Self {
+        let kind = match animation.kind {
+            SwingKind::None => SwingAnimationKind::None,
+            SwingKind::Whack => SwingAnimationKind::Whack,
+            SwingKind::Stab => SwingAnimationKind::Stab,
+        };
+        Self::new(player, source, hand, kind, animation.duration.max(0))
     }
 
     #[must_use]

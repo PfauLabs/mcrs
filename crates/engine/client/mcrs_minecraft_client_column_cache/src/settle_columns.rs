@@ -3,7 +3,7 @@ use bevy::ecs::message::MessageWriter;
 use bevy::ecs::prelude::{Commands, Entity, Local, Res, ResMut, Single, With};
 use bevy::tasks::futures::check_ready;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_connection::{ConnectionEnd, PlayConnection, close_connection_later};
+use mcrs_minecraft_client_connection::{PlayConnection, refuse_packet};
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_protocol::{Packet, WritePacket};
@@ -90,14 +90,7 @@ fn refuse(
     error: &RefusedChunk,
 ) {
     if let Some(entity) = connection {
-        close_connection_later(
-            commands,
-            entity,
-            ConnectionEnd::PacketError {
-                packet,
-                cause: error.to_string(),
-            },
-        );
+        refuse_packet(commands, entity, packet, error.to_string());
     }
 }
 

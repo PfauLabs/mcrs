@@ -11,6 +11,8 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid;
 use mcrs_minecraft_text::Text;
 
+use crate::ban::reason_text;
+
 #[derive(SystemParam)]
 pub(crate) struct OnlinePlayers<'w, 's> {
     connections: Query<
@@ -83,11 +85,10 @@ impl JoinCheck<'_> {
 }
 
 fn banned_reason(entry: &BanEntry) -> Text {
-    let reason = match &entry.reason {
-        Some(reason) => Text::text(reason.clone()),
-        None => Text::translate("multiplayer.disconnect.banned.reason.default", Vec::new()),
-    };
-    let mut text = Text::translate("multiplayer.disconnect.banned.reason", vec![reason]);
+    let mut text = Text::translate(
+        "multiplayer.disconnect.banned.reason",
+        vec![reason_text(entry.reason.as_deref())],
+    );
     if let Some(expiration) = entry.expiration_text() {
         text.extra.push(Text::translate(
             "multiplayer.disconnect.banned.expiration",

@@ -3,20 +3,18 @@ use bevy::time::Real;
 use mcrs_minecraft_client_local_world::{CreateWorld, ReadWorldList, WorldStoreFailed, WorldTypes};
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_widget::{
-    GuiInput, Overflow, TooltipDelay, Widget, WidgetKind, WidgetValue, Widgets,
+    GuiInput, TooltipDelay, Widget, WidgetKind, WidgetValue, Widgets,
 };
 use mcrs_minecraft_edit_box::{EditBox, EditBoxHint, LengthUnit};
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
-use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
-use mcrs_minecraft_gui_layout::{
-    Child, Grid, GridChild, LayoutCell, Padding, Stack, text_line_extent,
-};
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
+use mcrs_minecraft_gui_layout::{Child, Grid, GridChild, LayoutCell, Stack, text_line_extent};
 use mcrs_minecraft_gui_menu::{
     Menu, MenuEvent, MenuEventKind, MenuSeparators, WidgetHint, WidgetTooltip, option_caption,
     widgets_of,
 };
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
-use mcrs_minecraft_gui_scene::{GuiPointer, GuiSize, WHITE, gui_clock};
+use mcrs_minecraft_gui_scene::{GuiPointer, GuiSize, gui_clock};
 use mcrs_minecraft_gui_screen::{
     BackdropInset, EscapeRule, ScreenEntry, ScreenReplace, TopScreen, WorldShown,
 };
@@ -97,16 +95,6 @@ const GAME_ROW: GuiExtent = GuiExtent::new(210, 20);
 const HALF_ROW: GuiExtent = GuiExtent::new(150, 20);
 const SEED_BOX: GuiExtent = GuiExtent::new(308, 20);
 const SWITCHES: GuiExtent = GuiExtent::new(310, 48);
-
-const ACROSS: LayoutCell = LayoutCell {
-    padding: Padding {
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-    },
-    alignment: Alignment { x: 0.5, y: 0.0 },
-};
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct NewWorldForm {
@@ -237,10 +225,7 @@ pub(crate) fn create_world_menu(
         preset.map(|preset| format!("generator.{}.{}", preset.namespace(), preset.path()));
     let type_value = type_key.as_deref().map_or("", |key| language.get(key));
     let text = |id, rect, caption: &str| {
-        let kind = WidgetKind::Text {
-            max_width: None,
-            overflow: Overflow::Cut,
-        };
+        let kind = WidgetKind::LABEL;
         Widget::new(id, rect, caption.to_owned(), kind)
     };
     let edit_box = |id, rect, text: Option<&str>| {
@@ -300,10 +285,7 @@ pub(crate) fn create_world_menu(
     }
     let amplified = preset.is_some_and(|preset| *preset == AMPLIFIED);
     let mut menu = menu_of(screen, input, widgets)?;
-    let tooltip = |widget, key: &str| WidgetTooltip {
-        widget,
-        text: vec![Span::new(language.get(key), WHITE)],
-    };
+    let tooltip = |widget, key: &str| WidgetTooltip::translated(widget, language, key);
     menu.tooltips = vec![tooltip(GAME_MODE, &format!("{mode_key}.info"))];
     if amplified {
         menu.tooltips
@@ -320,11 +302,7 @@ pub(crate) fn create_world_menu(
 }
 
 fn menu_of(screen: GuiExtent, input: GuiInput, widgets: [Widget; 9]) -> Option<Menu> {
-    let mut list = Widgets::new(screen, input);
-    for widget in widgets {
-        list.push(widget).ok()?;
-    }
-    let mut menu = Menu::new(list);
+    let mut menu = Menu::new(widgets_of(screen, input, widgets)?);
     menu.separators = Some(MenuSeparators {
         header_height: None,
         footer_height: FOOTER_LINE,
@@ -351,11 +329,11 @@ fn layout(screen: GuiExtent, name_label: GuiExtent, seed_label: GuiExtent) -> Op
         column_span,
     };
     let game = [
-        cell(name_column.size(), ACROSS, 0, 0, 1),
-        cell(GAME_ROW, ACROSS, 1, 0, 1),
-        cell(GAME_ROW, ACROSS, 2, 0, 1),
-        cell(GAME_ROW, ACROSS, 3, 0, 1),
-        cell(GAME_ROW, ACROSS, 4, 0, 1),
+        cell(name_column.size(), LayoutCell::TOP_CENTER, 0, 0, 1),
+        cell(GAME_ROW, LayoutCell::TOP_CENTER, 1, 0, 1),
+        cell(GAME_ROW, LayoutCell::TOP_CENTER, 2, 0, 1),
+        cell(GAME_ROW, LayoutCell::TOP_CENTER, 3, 0, 1),
+        cell(GAME_ROW, LayoutCell::TOP_CENTER, 4, 0, 1),
     ];
     let game = Grid {
         row_gap: ROW_GAP,
@@ -509,8 +487,7 @@ pub(crate) fn lay_out_create_world(
         (
             Entity,
             Option<&mut Menu>,
-            Has<TopScreen>,
-            Option<Ref<TopScreen>>,
+            Ref<TopScreen>,
             Option<&BackdropInset>,
         ),
         With<CreateWorldScreen>,
@@ -523,12 +500,8 @@ pub(crate) fn lay_out_create_world(
     mut events: Local<Vec<WidgetEvent>>,
 ) {
     let extent = GuiExtent::new(size.width, size.height);
-    for (screen, menu, is_top, top, inset) in &mut screens {
-        if !is_top {
-            continue;
-        }
-        let returned = top.is_some_and(|top| top.is_added())
-            && menu.as_ref().is_none_or(|menu| !menu.is_added());
+    for (screen, menu, top, inset) in &mut screens {
+        let returned = top.is_added() && menu.as_ref().is_none_or(|menu| !menu.is_added());
         let input = menu.as_ref().map_or_else(
             || GuiInput::new(pointer.point()),
             |menu| menu.widgets.input(),

@@ -908,7 +908,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 | `player_holders` | the new method `PlayerHolders::cursor_slot` | `inventory_server`, `inventory_server_sync` |
 | `inventory_server_sync` | `InventorySyncPlugin`; `InventoryServerSet` stays public | `server` |
 | `inventory_server_decode` | `InventoryDecodePlugin` | `server` |
-| `vanilla_inventory` | `from_holders`, `close_inventory_menu`, `apply_close_moves`, `close_place`, `hand_launch`, `eye_height_of`, `Place` with `Place::OPEN`, `Carried`, `CloseMove` | `vanilla_inventory_persistence` |
+| `vanilla_inventory` | `from_holders`, `close_inventory_menu`, `apply_close_moves`, `close_place`, `hand_launch`, `launch_from_player`, `Place` with `Place::OPEN`, `Carried`, `CloseMove` | `vanilla_inventory_persistence` |
 
 Step 8 also removes public items of `engine_player`: `flush_player_saves`,
 `PlayerSaveQueue::gated` and the three fixture functions of the feature `test-support`.

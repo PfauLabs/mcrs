@@ -1,8 +1,7 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::Component;
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
-use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
-use mcrs_minecraft_gui_layout::text_line_extent;
+use mcrs_minecraft_client_widget::Widget;
+use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_widget_kernel::WidgetId;
 
 use mcrs_minecraft_font::ClientLanguage;
@@ -13,7 +12,7 @@ use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
-use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu::{WidgetScreen, centred_line};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 const TEXT: WidgetId = WidgetId(0);
@@ -34,22 +33,13 @@ pub(crate) fn level_loading_screen(
     language: &ClientLanguage,
     font: &Font,
 ) -> Widget {
-    let text = language.get("multiplayer.downloadingTerrain");
-    let size = text_line_extent(font.str_width(text), None);
-    let at = GuiRect::new(
-        screen.width / 2 - size.width / 2,
-        screen.height / 2 - TEXT_ABOVE_CENTRE,
-        size.width,
-        size.height,
-    );
-    Widget::new(
+    let text = language.get("multiplayer.downloadingTerrain").to_owned();
+    centred_line(
         TEXT,
-        at,
-        text.to_owned(),
-        WidgetKind::Text {
-            max_width: None,
-            overflow: Overflow::Cut,
-        },
+        screen.height / 2 - TEXT_ABOVE_CENTRE,
+        text,
+        screen,
+        font,
     )
 }
 

@@ -217,9 +217,7 @@ fn holds_busy_entity(world: &World) -> bool {
 
 fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     world.insert_resource(input.measure);
-    if let Some(request) = input.save {
-        world.insert_resource(request);
-    }
+    insert_sent(world, input.save);
     if let Some(mut time) = world.get_resource_mut::<GameTime>() {
         time.set_if_neq(input.game_time);
     }
@@ -231,48 +229,24 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
         None => world.insert_resource(input.pause),
     }
     world.insert_resource(input.birth_clock);
-    if let Some(clocks) = input.clocks {
-        world.insert_resource(clocks);
-    }
+    insert_sent(world, input.clocks);
     match world.get_resource_mut::<AdvanceTime>() {
         Some(mut advance_time) => {
             advance_time.set_if_neq(input.advance_time);
         }
         None => world.insert_resource(input.advance_time),
     }
-    if let Some(weather) = input.weather {
-        world.insert_resource(weather);
-    }
-    if let Some(difficulty) = input.difficulty {
-        world.insert_resource(difficulty);
-    }
-    if let Some(ops) = input.ops {
-        world.insert_resource(ops);
-    }
-    if let Some(whitelist) = input.whitelist {
-        world.insert_resource(whitelist);
-    }
-    if let Some(bans) = input.bans {
-        world.insert_resource(bans);
-    }
-    if let Some(game_rules) = input.game_rules {
-        world.insert_resource(game_rules);
-    }
-    if let Some(tick_state) = input.tick_state {
-        world.insert_resource(tick_state);
-    }
-    if let Some(tick_timing) = input.tick_timing {
-        world.insert_resource(tick_timing);
-    }
-    if let Some(dimensions) = input.dimensions {
-        world.insert_resource(dimensions);
-    }
-    if let Some(saved_spawn) = input.saved_spawn {
-        world.insert_resource(saved_spawn);
-    }
-    if let Some(services_keys) = input.services_keys {
-        world.insert_resource(services_keys);
-    }
+    insert_sent(world, input.weather);
+    insert_sent(world, input.difficulty);
+    insert_sent(world, input.ops);
+    insert_sent(world, input.whitelist);
+    insert_sent(world, input.bans);
+    insert_sent(world, input.game_rules);
+    insert_sent(world, input.tick_state);
+    insert_sent(world, input.tick_timing);
+    insert_sent(world, input.dimensions);
+    insert_sent(world, input.saved_spawn);
+    insert_sent(world, input.services_keys);
     if let Some(foreign) = world.get_resource_mut::<ForeignPlayers>() {
         foreign
             .map_unchanged(|foreign| &mut foreign.0)
@@ -303,9 +277,7 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(ask) = input.choose_spawn {
         ask_first_spawn(world, ask);
     }
-    if let Some(spawn) = input.evict_to {
-        world.insert_resource(spawn);
-    }
+    insert_sent(world, input.evict_to);
 }
 
 pub(crate) fn evict_players(
@@ -321,6 +293,12 @@ pub(crate) fn evict_players(
                 arrival: Arrival::at_world_spawn(spawn.transform),
             });
         }
+    }
+}
+
+fn insert_sent<R: Resource>(world: &mut World, sent: Option<R>) {
+    if let Some(resource) = sent {
+        world.insert_resource(resource);
     }
 }
 

@@ -119,14 +119,10 @@ impl EntityReplication {
         backlog: Backlog,
     ) {
         let viewer = ViewerId(session.0);
-        self.send_input(link, viewer, PlayerInput::Backlog { viewer, backlog });
-    }
-
-    fn send_input(&self, link: &mut Link<MuxerStage>, viewer: ViewerId, input: PlayerInput) {
         if let Some(watch) = self.viewers.get(&viewer) {
             link.send(MuxerCall::Entities(MuxerInput::Codec {
                 world: watch.world,
-                input,
+                input: PlayerInput::Backlog { viewer, backlog },
             }));
         }
     }

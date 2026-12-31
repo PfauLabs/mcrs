@@ -14,6 +14,7 @@ use mcrs_minecraft_container_gesture::Modifiers;
 use mcrs_minecraft_edit_box::Anchor;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_container::gesture_input::GestureInput;
+use mcrs_minecraft_gui_container::hover::GridStacks;
 use mcrs_minecraft_gui_container::hover::Hover;
 
 use crate::creative_grid::creative_part;
@@ -84,7 +85,11 @@ pub(crate) fn swaps_from_search(
         return false;
     };
     if let Some(CreativeHit::GridSlot(slot)) = creative_part(hover)
-        && frame.grid.and_then(|grid| grid.stack(slot)).is_none()
+        && frame
+            .grid
+            .as_ref()
+            .and_then(|grid| grid.stack(slot))
+            .is_none()
     {
         return false;
     }

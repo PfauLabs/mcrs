@@ -50,7 +50,7 @@ fn hop_medians(
     traces.snapshot(samples);
     let mut line = String::from("Hops p50 ms:");
     let mut meshed = 0;
-    for stage in ColumnStage::ALL.into_iter().skip(1) {
+    for stage in ColumnStage::ALL {
         hops.clear();
         hops.extend(
             samples

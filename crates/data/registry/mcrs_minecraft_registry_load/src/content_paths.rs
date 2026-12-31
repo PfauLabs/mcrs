@@ -8,14 +8,12 @@ pub(crate) struct Owner<'d, 'p> {
     pub(crate) below: &'p str,
 }
 
-#[derive(Clone)]
-pub struct ContentPaths<'d> {
+pub(crate) struct ContentPaths<'d> {
     directories: HashMap<&'d str, &'d Declaration>,
 }
 
 impl<'d> ContentPaths<'d> {
-    #[must_use]
-    pub fn new(declarations: &'d [Declaration]) -> Self {
+    pub(crate) fn new(declarations: &'d [Declaration]) -> Self {
         let directories = declarations
             .iter()
             .map(|declaration| (declaration.key().path(), declaration))
@@ -23,8 +21,7 @@ impl<'d> ContentPaths<'d> {
         Self { directories }
     }
 
-    #[must_use]
-    pub fn needs(&self, relative: &str) -> bool {
+    pub(crate) fn needs(&self, relative: &str) -> bool {
         self.owner(relative)
             .is_some_and(|owner| owner.tag || owner.declaration.content() == Content::Data)
     }

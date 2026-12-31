@@ -1,3 +1,23 @@
+use mcrs_minecraft_resource_pack::StackFile;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleArt {
+    Mcrs,
+    Game,
+}
+
+impl TitleArt {
+    pub(crate) fn of(pack: &ResourceSet) -> Self {
+        let logo = format!("minecraft/{}", GuiTextureId::TitleLogo.name());
+        if pack.files().stack(&logo).iter().all(StackFile::is_base) {
+            Self::Mcrs
+        } else {
+            Self::Game
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GuiTextureId {
     MenuBackground,
@@ -31,6 +51,18 @@ impl GuiTextureId {
         Self::TitleEdition,
         Self::UnknownServer,
     ];
+
+    pub(crate) fn path(self, title: TitleArt) -> String {
+        match (self, title) {
+            (Self::TitleLogo | Self::TitleMinceraft, TitleArt::Mcrs) => {
+                "mcrs/textures/gui/title/logo.png".to_owned()
+            }
+            (Self::TitleEdition, TitleArt::Mcrs) => {
+                "mcrs/textures/gui/title/edition.png".to_owned()
+            }
+            _ => format!("minecraft/{}", self.name()),
+        }
+    }
 
     #[must_use]
     pub const fn name(self) -> &'static str {

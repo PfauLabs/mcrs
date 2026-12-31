@@ -25,14 +25,7 @@ const UNTRACED: Color = Color::srgba(0.16, 0.16, 0.18, 0.9);
 
 fn stage_color(stage: ColumnStage) -> Color {
     match stage {
-        ColumnStage::Ticketed => Color::srgb(0.75, 0.15, 0.15),
         ColumnStage::Spawned => Color::srgb(0.85, 0.35, 0.10),
-        ColumnStage::Queued => Color::srgb(0.90, 0.55, 0.10),
-        ColumnStage::Generating => Color::srgb(0.92, 0.80, 0.15),
-        ColumnStage::Filled => Color::srgb(0.95, 0.90, 0.35),
-        ColumnStage::Ran => Color::srgb(0.80, 0.88, 0.25),
-        ColumnStage::Merged => Color::srgb(0.70, 0.84, 0.22),
-        ColumnStage::Loaded => Color::srgb(0.60, 0.80, 0.20),
         ColumnStage::Ready => Color::srgb(0.20, 0.75, 0.35),
         ColumnStage::Sent => Color::srgb(0.15, 0.70, 0.75),
         ColumnStage::Received => Color::srgb(0.25, 0.45, 0.90),
@@ -103,10 +96,8 @@ impl Plugin for ChunkMapPlugin {
     }
 }
 
-fn toggle(keys: Res<ButtonInput<KeyCode>>, mut map: ResMut<ChunkMap>) {
-    if keys.just_pressed(KeyCode::F6) {
-        map.visible = !map.visible;
-    }
+fn toggle(mut map: ResMut<ChunkMap>) {
+    map.visible = !map.visible;
 }
 
 fn spawn(mut commands: Commands) {
@@ -232,7 +223,7 @@ fn render(
         if let Some(count) = counts.get_mut(sample.stage as usize) {
             *count += 1;
         }
-        if let Some(after) = sample.sent_after {
+        if let Some(&Some(after)) = sample.reached.get(ColumnStage::Sent as usize) {
             sent.push(after);
         }
         let dx = sample.pos.x - centre.x;

@@ -80,10 +80,6 @@ impl MenuScreenKind {
             error!("the creative inventory does not require its screen entry: {error}");
         }
     }
-
-    pub(crate) fn on_any_menu(self) -> impl FnMut(MenuScreens) -> bool + Clone {
-        move |screens: MenuScreens| screens.any(self)
-    }
 }
 
 fn kind_of(creative: bool) -> MenuScreenKind {
@@ -132,15 +128,6 @@ impl MenuScreens<'_, '_> {
 
     pub fn swaps(&self, screen: Entity) -> bool {
         matches!(self.screens.get(screen), Ok((_, true, true, _)))
-    }
-
-    fn any(&self, kind: MenuScreenKind) -> bool {
-        self.screens
-            .iter()
-            .any(|(_, container, creative, _)| match kind {
-                MenuScreenKind::Container => container,
-                MenuScreenKind::Creative => creative,
-            })
     }
 
     pub fn contains(&self, screen: Entity) -> bool {

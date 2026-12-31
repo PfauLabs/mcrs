@@ -69,10 +69,7 @@ pub(crate) fn on_set_entity_data(
     let Some(packet) = event.packet() else {
         return;
     };
-    if !connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == packet.entity_id.0)
-    {
+    if !JoinedGame::is_own_player(&connections, event.entity, packet.entity_id.0) {
         return;
     }
     let Ok((entity, mut packets)) = player.single_mut() else {
@@ -126,24 +123,11 @@ pub(crate) fn on_damage_event(
     let Some(packet) = event.packet() else {
         return;
     };
-    if connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == packet.entity_id.0)
+    if JoinedGame::is_own_player(&connections, event.entity, packet.entity_id.0)
         && let Ok(entity) = player.single()
     {
         requests.write(HealthRequest::damage_event(entity));
     }
-}
-
-fn new_local_player(
-    entity: Entity,
-    mut food_level: Mut<FoodLevel>,
-    mut packets: Mut<HealthPackets>,
-    requests: &mut MessageWriter<HealthRequest>,
-) {
-    packets.set_if_neq(HealthPackets::Awaited);
-    food_level.set_if_neq(NEW_PLAYER_FOOD);
-    requests.write(HealthRequest::reset(entity, NEW_PLAYER_HEALTH));
 }
 
 pub(crate) fn on_local_player_spawned(
@@ -155,12 +139,12 @@ pub(crate) fn on_local_player_spawned(
     let Ok((mut food_level, mut packets)) = player.get_mut(event.entity) else {
         return;
     };
+    packets.set_if_neq(HealthPackets::Awaited);
+    food_level.set_if_neq(NEW_PLAYER_FOOD);
     if event.spawn.kept().entity_data() {
-        packets.set_if_neq(HealthPackets::Awaited);
-        food_level.set_if_neq(NEW_PLAYER_FOOD);
         requests.write(HealthRequest::set_damage_cooldown(event.entity, 0));
     } else {
-        new_local_player(event.entity, food_level, packets, &mut requests);
+        requests.write(HealthRequest::reset(event.entity, NEW_PLAYER_HEALTH));
         commands.entity(event.entity).try_insert(Air::default());
     }
 }

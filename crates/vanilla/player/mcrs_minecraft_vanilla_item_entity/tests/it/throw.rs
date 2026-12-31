@@ -1,11 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
-use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockPos;
@@ -27,7 +27,7 @@ fn ien_spn_mrg_pck_a_thrown_stack_lands_merges_with_a_near_stack_and_is_picked_u
     let mut app = app();
     let world = app.world_mut();
     let feet = DVec3::new(0.5, FLOOR, 0.5);
-    let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), Collect::Survival);
+    let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), GameMode::Survival);
     launch(
         world,
         STONE,

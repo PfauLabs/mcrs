@@ -5,12 +5,10 @@ use crate::table::{Evaluation, Table};
 use core::fmt;
 use mcrs_minecraft_block::definition::LootId;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_loot::registry_keys::{LootCondition, LootTable, NamedItemModifier};
+use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
-    Condition, ConditionEvaluation, ContextParam, ContextParams, LootContext, LootInputs,
-    LootWorld, NamedEntries,
+    ContextParam, ContextParams, LootContext, LootInputs, LootWorld,
 };
-use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource_id::Id;
@@ -63,27 +61,6 @@ impl LootTables {
             .copied()
     }
 
-    pub fn test_predicate<E: Copy, W: LootWorld<E>, R: Random>(
-        &self,
-        named: &NamedEntries,
-        predicate: PredicateRef<'_>,
-        context: &LootContext<'_, E>,
-        world: &W,
-        random: &mut R,
-        scratch: &mut PredicateScratch,
-    ) -> Option<bool> {
-        let condition = match predicate {
-            PredicateRef::Named(id) => &named.predicates.get(id.index())?.node,
-            PredicateRef::Baked(condition) => condition,
-        };
-        let inputs = LootInputs {
-            named,
-            context,
-            world,
-        };
-        Some(ConditionEvaluation::new(inputs, random, scratch).test(condition))
-    }
-
     #[must_use]
     pub fn block_table(&self, loot: LootId) -> Option<Id<LootTable>> {
         self.by_block.get(usize::from(loot.0)).copied().flatten()
@@ -106,12 +83,10 @@ impl LootTables {
         check(inputs.context)?;
         let evaluation = Evaluation {
             tables: &self.tables,
-            named: inputs.named,
-            context: inputs.context,
-            world: inputs.world,
+            inputs,
             rules: &self.rules,
         };
-        evaluation.root(baked, random, scratch, stacks);
+        evaluation.table(baked, None, random, scratch, stacks);
         Ok(())
     }
 
@@ -164,9 +139,3 @@ impl fmt::Display for RollError {
 }
 
 impl core::error::Error for RollError {}
-
-#[derive(Clone, Copy, Debug)]
-pub enum PredicateRef<'a> {
-    Named(Id<LootCondition>),
-    Baked(&'a Condition),
-}

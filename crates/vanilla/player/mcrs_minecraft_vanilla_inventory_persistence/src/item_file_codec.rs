@@ -14,7 +14,6 @@ use crate::EnderItems;
 use crate::player_file_codec::decode_error;
 use crate::player_file_codec::encode_error;
 use crate::player_file_codec::registry_names;
-use crate::saved_stack;
 
 const ENDER_SLOTS: u8 = 27;
 
@@ -32,18 +31,22 @@ pub(crate) fn register_ender_items(app: &mut App) -> Result<(), PersistedRegistr
 fn slot_stacks(
     tag: &NbtTag,
     names: &RegistryNames<'_>,
-    key: &'static str,
 ) -> Result<Vec<SlotStack<ItemStack>>, PersistedError> {
     let NbtTag::List(entries) = tag else {
-        return Err(decode_error(key, "expected a list of slot stacks"));
+        return Err(decode_error(ENDER_ITEMS, "expected a list of slot stacks"));
     };
     entries
         .iter()
         .map(|entry| {
             let NbtTag::Compound(compound) = entry else {
-                return Err(decode_error(key, "expected a slot stack compound"));
+                return Err(decode_error(ENDER_ITEMS, "expected a slot stack compound"));
             };
-            saved_stack::from_saved_with_slot(key, compound, names)
+            let slotted = mcrs_minecraft_item_stack_saved::read_saved_with_slot(compound, names)
+                .map_err(|error| decode_error(ENDER_ITEMS, error))?;
+            Ok(SlotStack {
+                slot: slotted.slot,
+                stack: ItemStack::normalize(slotted.stack, names),
+            })
         })
         .collect()
 }
@@ -61,8 +64,13 @@ fn capture_ender_items(
         .0
         .iter()
         .map(|slotted| {
-            saved_stack::to_saved_with_slot(ENDER_ITEMS, slotted.slot, &slotted.stack, &names)
-                .map(NbtTag::Compound)
+            mcrs_minecraft_item_stack_saved::write_saved_with_slot(
+                slotted.slot,
+                slotted.stack.as_template(),
+                &names,
+            )
+            .map(NbtTag::Compound)
+            .map_err(|error| encode_error(ENDER_ITEMS, error))
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Some(NbtTag::List(list)))
@@ -74,7 +82,7 @@ fn apply_ender_items(
     tag: &NbtTag,
 ) -> Result<(), PersistedError> {
     let names = registry_names(world).map_err(|missing| decode_error(ENDER_ITEMS, missing))?;
-    let mut items = slot_stacks(tag, &names, ENDER_ITEMS)?;
+    let mut items = slot_stacks(tag, &names)?;
     items.retain(|slotted| slotted.slot < ENDER_SLOTS);
     world
         .get_entity_mut(holder)

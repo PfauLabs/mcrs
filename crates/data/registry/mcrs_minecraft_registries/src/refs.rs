@@ -11,7 +11,6 @@ use mcrs_minecraft_wire::{
 use serde::de::{self, Deserialize, Deserializer, SeqAccess};
 use serde::ser::{Serialize, SerializeSeq, Serializer};
 
-use crate::static_key::StaticEntry;
 use crate::tags::Tags;
 
 pub trait Inline: Clone + fmt::Debug + PartialEq + Send + Sync + 'static {}
@@ -23,8 +22,6 @@ pub trait Refs: Inline + Copy + Eq {
     type Set<R: Registered>: Inline;
     type Nbt: Refs<Nbt = Self::Nbt>;
     type Value<T: Checked>: Inline;
-
-    fn id_of<R: StaticEntry>(entry: R) -> Self::Id<R>;
 }
 
 pub trait Checked: Inline + Resolve<Named: Inline> + FromWire<Wire: Inline> {}
@@ -42,10 +39,6 @@ impl Refs for Named {
     type Set<R: Registered> = KeySet<R>;
     type Nbt = Named;
     type Value<T: Checked> = T::Named;
-
-    fn id_of<R: StaticEntry>(entry: R) -> ResourceKeyBuf<R> {
-        ResourceKeyBuf::from_location(entry.location().to_buf())
-    }
 }
 
 impl Refs for Resolved {
@@ -53,10 +46,6 @@ impl Refs for Resolved {
     type Set<R: Registered> = IdSet<R>;
     type Nbt = Resolved;
     type Value<T: Checked> = T;
-
-    fn id_of<R: StaticEntry>(entry: R) -> Id<R> {
-        entry.id()
-    }
 }
 
 #[derive_where(Clone, Default, PartialEq, Eq, Hash)]
@@ -122,12 +111,6 @@ impl<'de, R> ReadHeld<'de> for KeySet<R> {
 pub enum Ref<M: Refs, R: Registered, V> {
     Id(M::Id<R>),
     Inline(Arc<V>),
-}
-
-impl<M: Refs, R: StaticEntry, V> Ref<M, R, V> {
-    pub fn of(entry: R) -> Self {
-        Ref::Id(M::id_of(entry))
-    }
 }
 
 impl<R: Registered, V: Serialize> Serialize for Ref<Named, R, V> {
@@ -285,10 +268,6 @@ impl Refs for Wire {
     type Set<R: Registered> = WireSet<R>;
     type Nbt = Named;
     type Value<T: Checked> = T::Wire;
-
-    fn id_of<R: StaticEntry>(entry: R) -> WireId<R> {
-        entry.id().into()
-    }
 }
 
 #[derive_where(Clone, PartialEq, Eq, Debug)]

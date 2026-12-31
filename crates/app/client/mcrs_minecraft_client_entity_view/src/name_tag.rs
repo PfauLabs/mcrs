@@ -15,7 +15,7 @@ use mcrs_minecraft_entity_visual_frame::EntityLight;
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
-use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear};
+use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear, push_triangles};
 use crate::player_skins::ProfileSkins;
 
 pub const SCALE: f32 = 0.025;
@@ -355,15 +355,7 @@ fn push_piece(
         color: piece.rgba,
         light: piece.light,
     };
-    let [corner_0, corner_1, corner_2, corner_3] = piece.corners;
-    let [uv_0, uv_1, uv_2, uv_3] = uv;
-    let [a, b, c, d] = [
-        vertex(corner_0, uv_0),
-        vertex(corner_1, uv_1),
-        vertex(corner_2, uv_2),
-        vertex(corner_3, uv_3),
-    ];
-    out.extend([a, b, c, a, c, d]);
+    push_triangles(piece.corners, uv, vertex, out);
 }
 
 #[cfg(test)]

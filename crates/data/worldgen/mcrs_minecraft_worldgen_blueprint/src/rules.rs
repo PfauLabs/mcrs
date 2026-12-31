@@ -1,5 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fmt;
+use std::collections::{BTreeMap, HashMap};
 
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
@@ -7,27 +6,16 @@ use mcrs_minecraft_worldgen_feature::template::{PaletteState, PaletteStateError}
 
 pub type Pos = (i32, i32, i32);
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum BlueprintError {
+    #[error("block state `{text}`: {reason}")]
     State {
         text: String,
         reason: PaletteStateError,
     },
+    #[error("a block is painted outside the box at {0:?}")]
     Outside(Pos),
 }
-
-impl fmt::Display for BlueprintError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            BlueprintError::State { text, reason } => write!(f, "block state `{text}`: {reason}"),
-            BlueprintError::Outside(pos) => {
-                write!(f, "a block is painted outside the box at {pos:?}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for BlueprintError {}
 
 pub fn state(text: &str) -> Result<PaletteState, BlueprintError> {
     text.parse::<PaletteState>()
@@ -458,21 +446,6 @@ pub fn partner(state: &PaletteState, pos: Pos) -> Option<(i32, Pos, PaletteState
         return Some((order, toward(pos, towards), with(state, "part", "head")));
     }
     None
-}
-
-pub fn pad_void(world: &World, size: Pos, height: i32) -> HashSet<Pos> {
-    let mut out = HashSet::new();
-    for x in 0..size.0 {
-        for z in 0..size.2 {
-            for y in (0..height).rev() {
-                let over = (x, y + 1, z);
-                if world.get(&over).is_none_or(is_air) || out.contains(&over) {
-                    out.insert((x, y, z));
-                }
-            }
-        }
-    }
-    out
 }
 
 fn is_thin_snow(state: &PaletteState) -> bool {

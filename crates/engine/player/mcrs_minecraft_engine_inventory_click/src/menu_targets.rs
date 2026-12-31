@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 
 use crate::MenuTargetView;
+use crate::click_menu::ClickMenu;
 use crate::click_slots::ClickSlots;
 
 #[derive(SystemParam)]
@@ -53,12 +54,12 @@ impl MenuTargets<'_, '_> {
             &self.holders,
             &mut self.stacks,
         );
-        Some(MenuTargetView {
+        Some(MenuTargetView(ClickMenu {
             layout,
             parts,
             buttons: *buttons,
             shown,
             slots,
-        })
+        }))
     }
 }

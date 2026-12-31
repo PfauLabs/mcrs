@@ -27,8 +27,8 @@ mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
-mcrs_minecraft_item_stack_wire.workspace = true
-mcrs_minecraft_engine_packet_events.workspace = true
+mcrs_minecraft_item_stack_wire = { workspace = true, optional = true }
+mcrs_minecraft_engine_packet_events = { workspace = true, optional = true }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load.workspace = true
@@ -60,10 +60,12 @@ telemetry-tracy = ["mcrs_minecraft_server/telemetry-tracy"]
 test-support = [
     "dep:mcrs_minecraft_engine_connection",
     "dep:mcrs_minecraft_engine_item",
+    "dep:mcrs_minecraft_engine_packet_events",
     "dep:mcrs_minecraft_engine_slots",
     "dep:mcrs_minecraft_game_mode",
     "dep:mcrs_minecraft_item_registries",
     "dep:mcrs_minecraft_item_stack",
+    "dep:mcrs_minecraft_item_stack_wire",
     "dep:mcrs_minecraft_item_table",
     "dep:mcrs_minecraft_player_holders",
     "dep:mcrs_minecraft_protocol_clientbound",

@@ -4,9 +4,9 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_location_predicate::LocationView;
-use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
+use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
 use mcrs_minecraft_resource_id::Id;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::baked_entity_predicate::BakedEntityPredicate;
 use crate::entity_predicate::EntityPredicate;
@@ -29,66 +29,24 @@ impl<E: PartialEq> DamageSource<E> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Resolve, Serialize)]
-#[serde(bound(serialize = "DamageTagPredicate<M>: Serialize, EntityPredicate<M>: Serialize"))]
+#[registry_value]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct DamageSourcePredicate<M: Refs = Resolved> {
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     tags: Vec<DamageTagPredicate<M>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     direct_entity: Option<EntityPredicate<M>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     source_entity: Option<EntityPredicate<M>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     is_direct: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Resolve, Serialize)]
-#[serde(bound(serialize = "M::Set<DamageType>: Serialize"))]
+#[registry_value]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub(crate) struct DamageTagPredicate<M: Refs = Resolved> {
     id: M::Set<DamageType>,
     expected: bool,
-}
-
-impl<'de> Deserialize<'de> for DamageSourcePredicate<Named> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        struct Repr {
-            #[serde(default)]
-            tags: Vec<DamageTagPredicate<Named>>,
-            #[serde(default)]
-            direct_entity: Option<EntityPredicate<Named>>,
-            #[serde(default)]
-            source_entity: Option<EntityPredicate<Named>>,
-            #[serde(default)]
-            is_direct: Option<bool>,
-        }
-
-        let Repr {
-            tags,
-            direct_entity,
-            source_entity,
-            is_direct,
-        } = Repr::deserialize(d)?;
-        Ok(DamageSourcePredicate {
-            tags,
-            direct_entity,
-            source_entity,
-            is_direct,
-        })
-    }
-}
-
-impl<'de> Deserialize<'de> for DamageTagPredicate<Named> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        struct Repr {
-            id: <Named as Refs>::Set<DamageType>,
-            expected: bool,
-        }
-
-        let Repr { id, expected } = Repr::deserialize(d)?;
-        Ok(DamageTagPredicate { id, expected })
-    }
 }
 
 impl DamageSourcePredicate {

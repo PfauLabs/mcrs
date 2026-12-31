@@ -41,7 +41,6 @@ pub struct Loader {
     scratches: Vec<Scratch>,
     buckets: [DrawBucket; DrawKind::COUNT],
     owners: Vec<[i32; 3]>,
-    slots: usize,
     free_slots: Vec<u32>,
     slots_used: u32,
     dirty: bool,
@@ -81,7 +80,6 @@ impl Loader {
             scratches: Vec::new(),
             buckets: std::array::from_fn(|_| DrawBucket::new()),
             owners: vec![[0; 3]; budget.sections],
-            slots: budget.sections,
             free_slots: Vec::new(),
             slots_used: 0,
             dirty: false,
@@ -147,7 +145,7 @@ impl Loader {
     pub(crate) fn reanchor(&mut self, eye: Vec3, focus: &StreamFocus) {
         if eye.distance(self.anchor) > HYSTERESIS {
             self.anchor = eye;
-            self.requeue_deferred(focus);
+            self.sections.requeue_deferred(focus.section());
         }
     }
 
@@ -200,27 +198,21 @@ impl Loader {
         self.meshing.push((at, slot, spawn(scratch)));
     }
 
-    fn surrounded(&self, pos: ColumnPos, store: &ColumnStore) -> bool {
-        (-1..=1).all(|dz| (-1..=1).all(|dx| store.holds(ColumnPos::new(pos.x + dx, pos.z + dz))))
-    }
-
     fn meshable(&self, at: [i32; 3], store: &ColumnStore) -> bool {
         !self.sections.is_meshing(at)
             && store
                 .stored_blocks(SectionPos::new(at[0], at[1], at[2]))
                 .is_some()
-            && self.surrounded(ColumnPos::new(at[0], at[2]), store)
+            && surrounded(ColumnPos::new(at[0], at[2]), store)
     }
 
     pub fn meshed_around(&self, store: &ColumnStore, center: ColumnPos, radius: i32) -> bool {
         let Some(extent) = store.extent() else {
             return false;
         };
-        let sections = i32::try_from(extent.sections().get()).unwrap_or(i32::MAX);
-        let heights = extent.min_section_y()..extent.min_section_y().saturating_add(sections);
         center.square(radius).all(|column| {
             store.holds(column)
-                && heights.clone().all(|y| {
+                && extent.section_ys().all(|y| {
                     let at = [column.x, y, column.z];
                     self.sections.work(at) == Work::Idle
                         && (self.sections.resident(at).is_some()
@@ -236,13 +228,10 @@ impl Loader {
         let Some(extent) = store.extent() else {
             return false;
         };
-        let sections = i32::try_from(extent.sections().get()).unwrap_or(i32::MAX);
-        if !(extent.min_section_y()..extent.min_section_y().saturating_add(sections))
-            .contains(&at[1])
-        {
+        if !extent.contains_section_y(at[1]) {
             return true;
         }
-        if !self.surrounded(ColumnPos::new(at[0], at[2]), store) {
+        if !surrounded(ColumnPos::new(at[0], at[2]), store) {
             return false;
         }
         self.sections.resident(at).is_some()
@@ -270,8 +259,8 @@ impl Loader {
             return;
         };
         for column in pos.square(1) {
-            for step in 0..extent.sections().get() {
-                let at = [column.x, extent.min_section_y() + step as i32, column.z];
+            for y in extent.section_ys() {
+                let at = [column.x, y, column.z];
                 if self.sections.resident(at).is_some() || self.sections.is_meshing(at) {
                     self.stale.insert(at);
                 } else if self.meshable(at, store) {
@@ -328,10 +317,6 @@ impl Loader {
             self.enqueue(at, focus);
         }
         true
-    }
-
-    fn requeue_deferred(&mut self, focus: &StreamFocus) {
-        self.sections.requeue_deferred(focus.section());
     }
 
     pub(crate) fn take_wanted(
@@ -395,7 +380,7 @@ impl Loader {
         if let Some(slot) = self.free_slots.pop() {
             return Some(slot);
         }
-        ((self.slots_used as usize) < self.slots).then(|| {
+        ((self.slots_used as usize) < self.owners.len()).then(|| {
             self.slots_used += 1;
             self.slots_used - 1
         })
@@ -411,8 +396,7 @@ impl Loader {
         if held.slot != NO_SLOT {
             self.doom(&held);
             for (bucket, &(first, count)) in self.buckets.iter_mut().zip(&held.groups) {
-                kill(bucket, first, count);
-                bucket.touched.push((first, first + count));
+                bucket.kill(first, count);
             }
             self.free_slots.push(held.slot);
         }
@@ -720,8 +704,7 @@ impl Loader {
         let mut replaced = std::mem::take(&mut self.replaced);
         for held in replaced.drain(..) {
             for (bucket, &(first, count)) in self.buckets.iter_mut().zip(&held.groups) {
-                kill(bucket, first, count);
-                bucket.touched.push((first, first + count));
+                bucket.kill(first, count);
             }
             self.free_room(&held);
             self.free_slots.push(held.slot);
@@ -807,7 +790,7 @@ impl Loader {
             for held in &mut self.replaced {
                 if let Some(range) = held.groups.get_mut(index) {
                     let (first, count) = std::mem::take(range);
-                    kill(bucket, first, count);
+                    bucket.kill(first, count);
                 }
             }
             self.pack_bucket(index, focus);
@@ -890,21 +873,26 @@ impl DrawBucket {
         let offset = (self.block.offset + first as usize) * size_of::<Group>();
         runs.push((offset as u64, records.to_vec()));
     }
-}
 
-fn kill(bucket: &mut DrawBucket, first: u32, count: u32) {
-    if let Some(groups) = bucket
-        .groups
-        .get_mut(first as usize..first as usize + count as usize)
-    {
-        for group in groups {
-            group.quad_count = 0;
+    fn kill(&mut self, first: u32, count: u32) {
+        if let Some(groups) = self
+            .groups
+            .get_mut(first as usize..first as usize + count as usize)
+        {
+            for group in groups {
+                group.quad_count = 0;
+            }
         }
+        self.touched.push((first, first + count));
     }
 }
 
 const RUN_GAP: u32 = 64;
 const MIN_BLOCK: usize = 256;
+
+fn surrounded(pos: ColumnPos, store: &ColumnStore) -> bool {
+    pos.square(1).all(|column| store.holds(column))
+}
 
 fn blended(index: usize) -> bool {
     DrawKind::from_index(index).is_some_and(DrawKind::translucent)

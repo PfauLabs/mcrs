@@ -198,9 +198,7 @@ pub(crate) fn on_set_entity_data(
     let Some(packet) = event.packet() else {
         return;
     };
-    let own = connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == packet.entity_id.0);
+    let own = JoinedGame::is_own_player(&connections, event.entity, packet.entity_id.0);
     if !own {
         return;
     }

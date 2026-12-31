@@ -37,23 +37,12 @@ pub(crate) fn on_update_attributes(
     let Some(packet) = event.packet() else {
         return;
     };
-    let own = connections
-        .get(event.entity)
-        .is_ok_and(|joined| joined.player_id == packet.entity_id.0);
+    let own = JoinedGame::is_own_player(&connections, event.entity, packet.entity_id.0);
     if !own {
         return;
     }
     let Ok(player) = player.single() else {
         return;
     };
-    for edit in AttributeEdit::replacements(player, &packet.attributes) {
-        match edit {
-            Ok(edit) => {
-                commands.trigger(edit);
-            }
-            Err(error) => {
-                warn!(%error, "the server sent an attribute entry that the client skips");
-            }
-        }
-    }
+    AttributeEdit::trigger_replacements(player, &packet.attributes, &mut commands);
 }

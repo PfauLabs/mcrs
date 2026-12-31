@@ -21,7 +21,7 @@ pub struct SignBlock {
     pub angle: f32,
 }
 
-pub fn family_and_mount(path: &str) -> Option<(SignFamily, SignMount)> {
+fn family_and_mount(path: &str) -> Option<(SignFamily, SignMount)> {
     if path.ends_with("_wall_hanging_sign") {
         Some((SignFamily::Hanging, SignMount::Wall))
     } else if path.ends_with("_hanging_sign") {

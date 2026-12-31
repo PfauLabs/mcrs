@@ -1,4 +1,3 @@
-use bevy_ecs::entity::Entity;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_anvil::StoredColumn;
@@ -23,14 +22,6 @@ pub enum WantKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColumnWant {
-    pub column: ColumnPos,
-    pub pin: GenerationPin,
-    pub kind: WantKind,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GenerationAsk {
-    pub label: Entity,
     pub column: ColumnPos,
     pub pin: GenerationPin,
     pub kind: WantKind,

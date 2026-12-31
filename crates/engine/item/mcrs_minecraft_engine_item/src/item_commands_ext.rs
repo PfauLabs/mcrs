@@ -15,13 +15,7 @@ pub trait ItemCommandsExt {
 
 impl ItemCommandsExt for Commands<'_, '_> {
     fn spawn_item(&mut self, kind: Kind) -> EntityCommands<'_> {
-        let mut entity = self.spawn_empty();
-        if let Some(one) = Count::new(1) {
-            entity.queue_silenced(move |entity: EntityWorldMut| {
-                spawn_stack(entity, ItemStack::new(kind, one));
-            });
-        }
-        entity
+        self.spawn_stack(ItemStack::new(kind, Count::ONE))
     }
 
     fn spawn_stack(&mut self, value: ItemStack) -> EntityCommands<'_> {

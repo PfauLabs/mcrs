@@ -11,9 +11,9 @@ doctest = false
 workspace = true
 
 [dependencies]
-glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
+thiserror.workspace = true

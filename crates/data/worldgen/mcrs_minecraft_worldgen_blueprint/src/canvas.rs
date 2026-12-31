@@ -1,19 +1,16 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::RangeInclusive;
 
-use glam::IVec3;
-use mcrs_minecraft_core::{Axis, Direction, Mirror, Rotation, VERSION};
+use mcrs_minecraft_core::{Axis, Direction, VERSION};
 use mcrs_minecraft_worldgen_feature::template::{
-    PaletteState, Template, TemplateBlock, TemplateEntity, transform, zero_position_with_transform,
+    PaletteState, Template, TemplateBlock, TemplateEntity,
 };
 
 use crate::cell::{self, Cell, block, settled, stairs};
 use crate::data::{BlockData, Fields, Tag, chest, compound, layered};
 use crate::machines::Furnace;
 use crate::parts::{Coords, Hinge, Patch, Slopes, top_stairs};
-use crate::rules::{self, BlueprintError, Pos, Settle, World, state};
-use crate::turn::Turn;
+use crate::rules::{self, BlueprintError, Pos, Settle, World};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -32,8 +29,6 @@ enum Alignment {
 pub struct Canvas {
     size: Pos,
     world: HashMap<Pos, Cell>,
-    pad_void: Option<i32>,
-    kept: Vec<([i32; 3], [i32; 3], PaletteState)>,
     snow: Vec<String>,
     bare: Vec<([i32; 3], [i32; 3])>,
     block_data: HashMap<Pos, BlockData>,
@@ -68,16 +63,6 @@ fn boxed(min: [i32; 3], max: [i32; 3]) -> impl Iterator<Item = Pos> {
     })
 }
 
-fn moved(pos: Pos, turn: Turn, shift: [i32; 3]) -> Pos {
-    let at = transform(
-        IVec3::new(pos.0, pos.1, pos.2),
-        turn.mirror,
-        turn.rotation,
-        IVec3::ZERO,
-    );
-    (at.x + shift[0], at.y + shift[1], at.z + shift[2])
-}
-
 impl Canvas {
     pub fn new(size: [i32; 3]) -> Self {
         let air = Cell::Exact(rules::block(Block::Air.location()));
@@ -87,8 +72,6 @@ impl Canvas {
             world: boxed([0; 3], [x - 1, y - 1, z - 1])
                 .map(|pos| (pos, air.clone()))
                 .collect(),
-            pad_void: None,
-            kept: Vec::new(),
             snow: Vec::new(),
             bare: Vec::new(),
             block_data: HashMap::new(),
@@ -127,16 +110,6 @@ impl Canvas {
 
     pub fn void(&mut self, min: [i32; 3], max: [i32; 3]) {
         self.solid(&Cell::Void, min, max);
-    }
-
-    pub fn columns(&mut self, layers: &[&Cell], min: [i32; 2], max: [i32; 2]) {
-        for x in min[0]..=max[0] {
-            for z in min[1]..=max[1] {
-                for (y, layer) in layers.iter().enumerate() {
-                    self.put((x, y as i32, z), (*layer).clone());
-                }
-            }
-        }
     }
 
     pub fn walls(&mut self, wall: &Cell, post: &Cell, min: [i32; 3], max: [i32; 3]) {
@@ -192,8 +165,7 @@ impl Canvas {
         }
     }
 
-    fn gable(&mut self, gable: &Gable, low: &Cell, high: &Cell, inside: [Option<&Cell>; 2]) {
-        let [lining, top] = inside;
+    pub fn stepped_gable(&mut self, gable: Gable, block: &Cell, top: Option<&Cell>) {
         let at = |u: i32, y: i32, r: i32| {
             if gable.ridge == Axis::Z {
                 (u, y, r)
@@ -213,110 +185,9 @@ impl Canvas {
                     }
                     continue;
                 }
-                self.put(at(a, y, r), low.clone());
-                self.put(at(b, y, r), high.clone());
-                if let Some(lining) = lining
-                    && a + 1 < b
-                {
-                    self.put(at(a + 1, y, r), lining.clone());
-                    self.put(at(b - 1, y, r), lining.clone());
-                }
+                self.put(at(a, y, r), block.clone());
+                self.put(at(b, y, r), block.clone());
             }
-        }
-    }
-
-    pub fn stepped_gable(
-        &mut self,
-        gable: Gable,
-        block: &Cell,
-        lining: Option<&Cell>,
-        top: Option<&Cell>,
-    ) {
-        self.gable(&gable, block, block, [lining, top]);
-    }
-
-    pub fn mirrored(&mut self, block: &Cell, axis: Axis, min: [i32; 3], max: [i32; 3], to: i32) {
-        let mirror = if axis == Axis::X {
-            Mirror::FrontBack
-        } else {
-            Mirror::LeftRight
-        };
-        let other = block.turned(Turn::new(mirror, Rotation::None));
-        let [min_x, min_y, min_z] = min;
-        let shift = match axis {
-            Axis::X => [to - min_x, 0, 0],
-            Axis::Y => [0, to - min_y, 0],
-            Axis::Z => [0, 0, to - min_z],
-        };
-        self.solid(block, min, max);
-        for (x, y, z) in boxed(min, max) {
-            self.put((x + shift[0], y + shift[1], z + shift[2]), other.clone());
-        }
-    }
-
-    fn copied(&mut self, cells: Vec<(Pos, Cell)>, turn: Turn, shift: [i32; 3]) {
-        for (pos, cell) in cells {
-            let to = moved(pos, turn, shift);
-            if let Some(slot) = self.world.get_mut(&to) {
-                *slot = cell.turned(turn);
-            }
-        }
-    }
-
-    pub fn copy(&mut self, min: [i32; 3], max: [i32; 3], turn: Turn, shift: [i32; 3]) {
-        let cells = boxed(min, max)
-            .filter_map(|pos| Some((pos, self.world.get(&pos)?.clone())))
-            .filter(|(_, cell)| *cell != Cell::Void)
-            .collect();
-        self.copied(cells, turn, shift);
-    }
-
-    pub fn variant_of(&mut self, size: [i32; 3], turn: Turn, paint: impl FnOnce(&mut Canvas)) {
-        let mut original = Canvas::new(size);
-        paint(&mut original);
-        if let Some(fault) = original.fault.take() {
-            self.fail(fault);
-        }
-        let corner =
-            zero_position_with_transform(IVec3::ZERO, turn.mirror, turn.rotation, size[0], size[2]);
-        for cell in self.world.values_mut() {
-            *cell = Cell::Void;
-        }
-        self.copied(
-            original.world.into_iter().collect(),
-            turn,
-            [corner.x, corner.y, corner.z],
-        );
-    }
-
-    pub fn rename(&mut self, from: &str, to: &str) {
-        let to = match ResourceLocationBuf::read(to) {
-            Ok(to) => to,
-            Err(reason) => {
-                self.fail(BlueprintError::State {
-                    text: to.to_owned(),
-                    reason: reason.into(),
-                });
-                return;
-            }
-        };
-        for cell in self.world.values_mut() {
-            if let Cell::Exact(state) | Cell::Settled(state) = cell
-                && state.id.as_str() == from
-            {
-                state.id = to.clone();
-            }
-        }
-    }
-
-    pub fn pad_void(&mut self, height: i32) {
-        self.pad_void = Some(height);
-    }
-
-    pub fn keep(&mut self, block_state: &str, min: [i32; 3], max: [i32; 3]) {
-        match state(block_state) {
-            Ok(state) => self.kept.push((min, max, state)),
-            Err(fault) => self.fail(fault),
         }
     }
 
@@ -414,18 +285,6 @@ impl Canvas {
             {
                 world.insert(to, state);
                 settled.remove(&to);
-            }
-        }
-        if let Some(height) = self.pad_void {
-            for cell in rules::pad_void(&world, self.size, height) {
-                world.remove(&cell);
-                settled.remove(&cell);
-            }
-        }
-        for (min, max, state) in &self.kept {
-            for cell in boxed(*min, *max) {
-                world.insert(cell, state.clone());
-                settled.remove(&cell);
             }
         }
         if !self.snow.is_empty() {

@@ -6,10 +6,10 @@ use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotAccess;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
-use mcrs_minecraft_vanilla_item_entity::Collect;
-use mcrs_minecraft_vanilla_item_entity::ItemCollector;
 use mcrs_minecraft_vanilla_item_entity::Owner;
 use mcrs_minecraft_vanilla_item_entity::pickup_box;
 use mcrs_minecraft_vanilla_item_launch::Form;
@@ -41,7 +41,7 @@ fn at(position: DVec3) -> Launch {
     }
 }
 
-fn crowded(mode: Collect) -> (App, Entity) {
+fn crowded(mode: GameMode) -> (App, Entity) {
     let mut app = app();
     let world = app.world_mut();
     let player = collector(world, FEET, mode);
@@ -53,7 +53,7 @@ fn crowded(mode: Collect) -> (App, Entity) {
 
 #[test]
 fn ien_pck_005_the_items_without_room_stay_in_the_item_entity() {
-    let (mut app, player) = crowded(Collect::Survival);
+    let (mut app, player) = crowded(GameMode::Survival);
     fill_slot(app.world_mut(), player, 35, STONE, 60);
     launch(app.world_mut(), STONE, 10, at(FEET));
 
@@ -71,7 +71,7 @@ fn ien_pck_005_the_items_without_room_stay_in_the_item_entity() {
 
 #[test]
 fn ien_pck_006_a_creative_collector_destroys_what_finds_no_room() {
-    let (mut app, player) = crowded(Collect::Creative);
+    let (mut app, player) = crowded(GameMode::Creative);
     fill_slot(app.world_mut(), player, 35, DIRT, 64);
     launch(app.world_mut(), STONE, 10, at(FEET));
 
@@ -137,12 +137,9 @@ fn ien_mrg_006_an_item_entity_takes_part_in_one_merge_in_a_tick() {
 fn ien_pck_007_of_two_collectors_in_reach_the_lower_uuid_takes_the_item() {
     let mut app = app();
     let world = app.world_mut();
-    let higher = collector(world, FEET, Collect::Survival);
-    let lower = collector(world, FEET + DVec3::new(0.5, 0.0, 0.0), Collect::Survival);
-    world
-        .get_mut::<ItemCollector>(lower)
-        .expect("a collector")
-        .uuid = 3;
+    let higher = collector(world, FEET, GameMode::Survival);
+    let lower = collector(world, FEET + DVec3::new(0.5, 0.0, 0.0), GameMode::Survival);
+    world.entity_mut(lower).insert(EntityUuid::from_u128(3));
     launch(world, STONE, 10, at(FEET));
 
     run(&mut app, 1);
@@ -160,7 +157,7 @@ fn ien_pck_007_of_two_collectors_in_reach_the_lower_uuid_takes_the_item() {
 fn inv_ins_003_a_pickup_skips_each_slot_that_refuses_the_stack() {
     let mut app = app();
     let world = app.world_mut();
-    let player = collector(world, FEET, Collect::Survival);
+    let player = collector(world, FEET, GameMode::Survival);
     fill_slot(world, player, 3, STONE, 10);
     let open = SlotAccess {
         limit: 99,
@@ -192,7 +189,7 @@ fn inv_ins_003_a_pickup_skips_each_slot_that_refuses_the_stack() {
 #[test]
 fn ien_pck_001_standing_player_pickup_reach_bounds() {
     let feet = DVec3::new(0.5, -60.0, 0.5);
-    let reach = pickup_box(Aabb::of_entity(feet, 0.6, 1.8), None);
+    let reach = pickup_box(Aabb::of_entity(feet, 0.6, 1.8));
     let cases = [
         (DVec3::new(1.40, 0.0, 0.0), true),
         (DVec3::new(1.45, 0.0, 0.0), false),
@@ -204,15 +201,6 @@ fn ien_pck_001_standing_player_pickup_reach_bounds() {
         let item = Aabb::of_entity(feet + offset, 0.25, 0.25);
         assert_eq!(reach.intersects(&item), reached, "offset {offset}");
     }
-}
-
-#[test]
-fn ien_pck_001_a_passenger_reaches_around_its_vehicle_with_no_vertical_growth() {
-    let player = Aabb::of_entity(DVec3::new(0.0, 1.0, 0.0), 0.6, 1.8);
-    let vehicle = Aabb::of_entity(DVec3::new(3.0, 0.0, 0.0), 1.4, 0.5);
-    let reach = pickup_box(player, Some(vehicle));
-    assert_eq!(reach.max.x, vehicle.max.x + 1.0);
-    assert_eq!([reach.min.y, reach.max.y], [vehicle.min.y, player.max.y]);
 }
 
 #[test]

@@ -35,7 +35,7 @@ pub(crate) fn drop_held_at_removal(
     for (dying, holders, transform, shape, uuid) in &players {
         if dying.state().removes_corpse_now() {
             drop_held(
-                holders,
+                &[holders.cursor, holders.craft_grid],
                 transform,
                 &shape,
                 uuid,
@@ -82,12 +82,13 @@ fn drop_held_of_dead(
     commands: Commands<'_, '_>,
 ) {
     if let Ok((_, holders, transform, shape, uuid)) = players.get(player) {
-        drop_held(holders, transform, &shape, uuid, holder_slots, commands);
+        let emptied = [holders.cursor, holders.craft_grid];
+        drop_held(&emptied, transform, &shape, uuid, holder_slots, commands);
     }
 }
 
-fn drop_held(
-    holders: &PlayerHolders,
+pub(crate) fn drop_held(
+    holders: &[Entity],
     transform: &Transform,
     shape: &PlayerShapeItem,
     uuid: Option<&EntityUuid>,
@@ -100,7 +101,7 @@ fn drop_held(
         uuid.map_or(0, EntityUuid::as_u128),
         Cause::MenuRest,
     );
-    for holder in [holders.cursor, holders.craft_grid] {
+    for &holder in holders {
         let Ok(slots) = holder_slots.get(holder) else {
             continue;
         };

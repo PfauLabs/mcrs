@@ -13,7 +13,9 @@ use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
-use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, lightmap_levels, linear};
+use crate::glyph_page::{
+    GlyphPage, TextAssets, ensure_loaded, lightmap_levels, linear, push_triangles,
+};
 use mcrs_minecraft_client_camera::PlayerCamera;
 
 pub struct SignTextPlugin;
@@ -57,15 +59,7 @@ fn push_quad(quad: &SignQuad, cell: [i32; 3], page: &mut GlyphPage, out: &mut Ve
         color,
         light,
     };
-    let [corner_0, corner_1, corner_2, corner_3] = quad.corners;
-    let [uv_0, uv_1, uv_2, uv_3] = corners;
-    let [a, b, c, d] = [
-        vertex(corner_0, uv_0),
-        vertex(corner_1, uv_1),
-        vertex(corner_2, uv_2),
-        vertex(corner_3, uv_3),
-    ];
-    out.extend([a, b, c, a, c, d]);
+    push_triangles(quad.corners, corners, vertex, out);
 }
 
 fn build_sign(

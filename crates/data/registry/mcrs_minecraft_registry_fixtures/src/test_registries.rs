@@ -165,28 +165,12 @@ pub fn assets() -> Option<PathBuf> {
     workspace_root().map(|root| root.join("assets"))
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ReadNamedError {
-    Parse(serde_json::Error),
-    Resolve(ResolveError),
-}
-
-impl std::fmt::Display for ReadNamedError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Parse(error) => error.fmt(f),
-            Self::Resolve(error) => error.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for ReadNamedError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Parse(error) => Some(error),
-            Self::Resolve(error) => Some(error),
-        }
-    }
+    #[error("{0}")]
+    Parse(#[source] serde_json::Error),
+    #[error("{0}")]
+    Resolve(#[source] ResolveError),
 }
 
 pub fn read_named<T: Resolve>(set: &Registries, json: &str) -> Result<T, ReadNamedError>

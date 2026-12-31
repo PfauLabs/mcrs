@@ -3,10 +3,9 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_local_world::WorldList;
 use mcrs_minecraft_client_widget::{Widget, WidgetKind, Widgets};
-use mcrs_minecraft_save::WorldSummary;
 
 use crate::select_world_screen::{
-    DELETE, LIST, PLAY, SelectWorldScreen, search_query, shown_worlds,
+    DELETE, LIST, PLAY, SelectWorldScreen, search_query, selected_row, shown_worlds,
 };
 use crate::world_entry::{DOTS_FRAME_MS, LocalOffset, loading_entry, world_entry};
 use mcrs_minecraft_font::{ClientLanguage, Font};
@@ -66,7 +65,7 @@ pub(crate) fn project_world_rows(
         } else {
             menu.widgets.set_rows(LIST, shown.worlds.len());
             let entries = shown.worlds.iter().enumerate();
-            let list = ready(&worlds);
+            let list = worlds.worlds();
             for (row, world) in entries.filter_map(|(row, &index)| Some((row, list.get(index)?))) {
                 let entry = world_entry(LIST, row, world, &language, &font, offset.0);
                 menu.rows.push(entry);
@@ -96,10 +95,9 @@ pub(crate) fn project_world_rows(
             menu.rows.push(entry);
         }
     }
-    let world = list_rows(&menu.widgets)
-        .and_then(|(_, selected)| selected)
+    let world = selected_row(&menu.widgets)
         .and_then(|row| shown.worlds.get(row))
-        .and_then(|&index| ready(&worlds).get(index));
+        .and_then(|&index| worlds.worlds().get(index));
     let play = world.is_some_and(|world| !world.is_disabled());
     for (id, active) in [(PLAY, play), (DELETE, world.is_some())] {
         if menu
@@ -117,13 +115,6 @@ fn list_rows(widgets: &Widgets) -> Option<(usize, Option<usize>)> {
     match widgets.get(LIST).map(Widget::kind) {
         Some(WidgetKind::SelectionList(list)) => Some((list.rows(), list.selected())),
         _ => None,
-    }
-}
-
-fn ready(worlds: &WorldList) -> &[WorldSummary] {
-    match worlds {
-        WorldList::Ready(list) => list,
-        WorldList::Reading | WorldList::Unavailable(_) => &[],
     }
 }
 

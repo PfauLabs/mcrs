@@ -1,5 +1,5 @@
 use crate::ask::TextForm;
-use crate::handlers::{DefinitionStore, HandlerDefinitions, HandlerKey, NewHandler};
+use crate::handlers::{DefinitionStore, HandlerDefinitions, NewHandler};
 use bevy_ecs::resource::Resource;
 use mcrs_command_graph::{BuildError, GraphBuilder, NodeId, NodeKind};
 use mcrs_minecraft_command::{PermissionCheck, WireArgument};
@@ -80,7 +80,6 @@ struct Promise {
 pub struct CommandTreeBuilder<S: CommandSet> {
     builder: Builder<S>,
     definitions: DefinitionStore,
-    next: u16,
     owners: Vec<Caller>,
     aliases: Vec<Alias>,
     promises: Vec<Promise>,
@@ -94,7 +93,6 @@ impl<S: CommandSet> Default for CommandTreeBuilder<S> {
         Self {
             builder: GraphBuilder::new(),
             definitions: DefinitionStore::default(),
-            next: 0,
             owners: vec![Location::caller()],
             aliases: Vec::new(),
             promises: Vec::new(),
@@ -152,12 +150,13 @@ impl<S: CommandSet> CommandTreeBuilder<S> {
     }
 
     pub(crate) fn new_handler(&mut self, node: NodeId, caller: Caller) -> Option<NewHandler<'_>> {
-        let key = HandlerKey(self.next);
-        let Some(next) = self.next.checked_add(1) else {
+        let key = u16::try_from(self.definitions.by_key.len())
+            .ok()
+            .filter(|key| *key < u16::MAX);
+        let Some(key) = key else {
             self.fault(TreeFault::TooManyHandlers, node, caller);
             return None;
         };
-        self.next = next;
         Some(NewHandler {
             key,
             definitions: &mut self.definitions,

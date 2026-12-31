@@ -21,7 +21,8 @@ impl Menus {
         self.0.iter().copied()
     }
 
-    pub(crate) fn first(&self) -> Option<Entity> {
+    #[must_use]
+    pub fn first(&self) -> Option<Entity> {
         self.0.first().copied()
     }
 }

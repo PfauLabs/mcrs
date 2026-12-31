@@ -1,5 +1,6 @@
 use bevy::math::{IRect, IVec2};
 use mcrs_minecraft_chat_client::{ChatScreen, Hint, LIST_ROWS};
+use mcrs_minecraft_command_argument_vanilla::CommandSyntaxError;
 use mcrs_minecraft_item::ItemHoverMap;
 
 use crate::chat_view::{GRAY, RED};
@@ -117,7 +118,7 @@ pub(super) fn hint_lines(
 ) {
     let hints = screen.hints();
     let width = |hint: &Hint| match hint {
-        Hint::Error(_) => font.width(&error_spans(screen.hinted_input(), hint, language)),
+        Hint::Error(error) => font.width(&error_spans(screen.hinted_input(), error, language)),
         Hint::Usage(range) => font.str_width(screen.usage_text(range.clone())),
         Hint::Restriction(key) => font.str_width(language.get(key)),
     };
@@ -135,11 +136,11 @@ pub(super) fn hint_lines(
         });
         let at = IVec2::new(x, top + 2);
         match hint {
-            Hint::Error(_) => {
+            Hint::Error(error) => {
                 draw_text(
                     font,
                     at,
-                    &error_spans(screen.hinted_input(), hint, language),
+                    &error_spans(screen.hinted_input(), error, language),
                     Shadow::Drawn,
                     out,
                 );
@@ -170,10 +171,7 @@ pub(super) fn hint_lines(
     }
 }
 
-fn error_spans(input: &str, hint: &Hint, language: &ClientLanguage) -> Vec<Span> {
-    let Hint::Error(error) = hint else {
-        return Vec::new();
-    };
+fn error_spans(input: &str, error: &CommandSyntaxError, language: &ClientLanguage) -> Vec<Span> {
     let Ok(line) = mcrs_minecraft_command::parse_error_line(input, error).map(&ItemHoverMap) else {
         return Vec::new();
     };

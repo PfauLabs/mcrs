@@ -1,12 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_widget::{IconForm, TooltipDelay, Widget, WidgetKind};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_menu::{WidgetIcon, WidgetTooltip};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
-use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
@@ -141,13 +140,7 @@ pub(crate) const ACCESSIBILITY_ICON: WidgetIcon = WidgetIcon {
 };
 
 pub(crate) fn accessibility_tooltip(language: &ClientLanguage) -> WidgetTooltip {
-    WidgetTooltip {
-        widget: ACCESSIBILITY,
-        text: vec![Span::new(
-            language.get("options.accessibility.tooltip"),
-            WHITE,
-        )],
-    }
+    WidgetTooltip::translated(ACCESSIBILITY, language, "options.accessibility.tooltip")
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -455,11 +455,11 @@ fn shipped_block_tags_load_as_the_reported_set() {
     let (registries, diagnostics) = packs.load(declarations).unwrap();
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 
-    let ids: Vec<Id<Block>> = registries
-        .entries::<Block>()
-        .unwrap()
+    let blocks = registries.entries::<Block>().unwrap();
+    let ids: Vec<Id<Block>> = blocks
+        .names()
         .iter()
-        .map(|(id, _)| id)
+        .map(|name| blocks.by_name(name).unwrap())
         .collect();
     let tags = registries.tags::<Block>().unwrap();
 

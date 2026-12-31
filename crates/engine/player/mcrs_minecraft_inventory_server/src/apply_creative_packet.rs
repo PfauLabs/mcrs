@@ -1,4 +1,3 @@
-use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::InRef;
@@ -9,8 +8,6 @@ use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 
@@ -41,7 +38,7 @@ pub(crate) fn apply_creative_packet(
     let Ok((player_menus, game_mode, drops)) = players.get_mut(player) else {
         return;
     };
-    let Some(first) = player_menus.iter().next() else {
+    let Some(first) = player_menus.first() else {
         return;
     };
     let Ok((layout, parts)) = menus.get(first) else {
@@ -51,8 +48,7 @@ pub(crate) fn apply_creative_packet(
     let stack = stack.as_ref();
     let creative = game_mode.is_some_and(|game_mode| game_mode.0 == GameMode::Creative);
     let fits = stack.is_none_or(|stack| {
-        let max: Option<MaxStackSize> = Holds::get(&StackWithTable::new(stack, &*table));
-        stack.count().get() <= MaxStackSize::capacity(max)
+        stack.count().get() <= StackWithTable::new(stack, &*table).max_stack_size()
     });
     let entry = u16::try_from(slot)
         .ok()
@@ -68,11 +64,11 @@ pub(crate) fn apply_creative_packet(
             dropped
         };
         if dropped && let Some(stack) = stack {
-            request_action(
-                commands.reborrow(),
+            PlayerInventoryAction {
                 player,
-                InventoryActionKind::CreativeDrop(stack.clone()),
-            );
+                kind: InventoryActionKind::CreativeDrop(stack.clone()),
+            }
+            .request(commands.reborrow());
         }
         return;
     }
@@ -80,19 +76,13 @@ pub(crate) fn apply_creative_packet(
         && fits
         && let Some(target) = entry
     {
-        request_action(
-            commands.reborrow(),
+        PlayerInventoryAction {
             player,
-            InventoryActionKind::CreativeSet {
+            kind: InventoryActionKind::CreativeSet {
                 slot: target,
                 stack: stack.cloned(),
             },
-        );
+        }
+        .request(commands.reborrow());
     }
-}
-
-fn request_action(mut commands: Commands, player: Entity, kind: InventoryActionKind) {
-    let action = PlayerInventoryAction { player, kind };
-    commands.write_message(action.clone());
-    commands.trigger(action);
 }
