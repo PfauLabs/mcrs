@@ -62,8 +62,8 @@ impl<'a> NetworkTag<'a> {
         let mut rest = start;
         let kind = root_kind(&mut rest)?;
         let payload = rest;
-        pass::<false>(
-            &mut rest,
+        let (rest, _) = pass::<false>(
+            payload,
             kind,
             0,
             &mut Budget::unlimited(),
@@ -152,8 +152,7 @@ impl<'a> EncodedTag<'a> {
         level: u32,
         budget: &mut Budget,
     ) -> Result<Self, ReadError> {
-        let mut rest = *input;
-        pass::<false>(&mut rest, kind, level, budget, &mut Vec::new(), |_| {})?;
+        let (rest, _) = pass::<false>(input, kind, level, budget, &mut Vec::new(), |_| {})?;
         let payload = input
             .split_off(..input.len() - rest.len())
             .ok_or(ReadError::UnexpectedEnd)?;
@@ -201,8 +200,9 @@ impl<'a> EncodedTag<'a> {
     }
 
     fn walk(self, budget: &mut Budget, visit: impl FnMut(Found<'a>)) -> Result<u32, ReadError> {
-        let mut rest = self.payload;
-        pass::<false>(&mut rest, self.kind, 0, budget, &mut Vec::new(), visit)
+        let slots = &mut Vec::new();
+        let (_, levels) = pass::<false>(self.payload, self.kind, 0, budget, slots, visit)?;
+        Ok(levels)
     }
 
     pub fn levels(self) -> u32 {

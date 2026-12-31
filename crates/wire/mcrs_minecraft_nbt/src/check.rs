@@ -6,7 +6,7 @@ use crate::kind::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID, Kind,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
-use crate::payload::{fixed_size, take_array, take_string};
+use crate::payload::fixed_size;
 
 const INDEX_KEPT_BYTES: usize = 64 * 1024;
 
@@ -87,13 +87,13 @@ struct Pass<'s, V, const INDEXED: bool> {
 
 #[inline]
 pub(crate) fn pass<'a, const INDEXED: bool>(
-    input: &mut &'a [u8],
+    input: &'a [u8],
     kind: Kind,
     level: u32,
     budget: &mut Budget,
     slots: &mut Vec<Slot>,
     visit: impl FnMut(Found<'a>),
-) -> Result<u32, ReadError> {
+) -> Result<(&'a [u8], u32), ReadError> {
     let mut pass = Pass::<_, INDEXED> {
         bytes: 0,
         tags: 1,
@@ -102,7 +102,7 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
         slots,
         visit,
     };
-    pass.value(input, kind.id(), level)?;
+    let rest = pass.value(input, kind.id(), level)?;
     let (Some(bytes), Some(tags)) = (
         budget.bytes.checked_sub(pass.bytes),
         budget.tags.checked_sub(pass.tags),
@@ -110,24 +110,30 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
         return Err(ReadError::Budget);
     };
     *budget = Budget { bytes, tags };
-    Ok(pass.deepest - level)
+    Ok((rest, pass.deepest - level))
 }
 
 #[inline]
-fn byte(input: &mut &[u8]) -> Result<u8, ReadError> {
-    let [byte] = take_array(input).ok_or(ReadError::UnexpectedEnd)?;
-    Ok(byte)
+fn byte(input: &[u8]) -> Result<(u8, &[u8]), ReadError> {
+    let (&byte, rest) = input.split_first().ok_or(ReadError::UnexpectedEnd)?;
+    Ok((byte, rest))
 }
 
 #[inline]
-fn length(input: &mut &[u8]) -> Result<usize, ReadError> {
-    let length = i32::from_be_bytes(take_array(input).ok_or(ReadError::UnexpectedEnd)?);
-    usize::try_from(length).map_err(|_| ReadError::NegativeLength(length))
+fn length(input: &[u8]) -> Result<(usize, &[u8]), ReadError> {
+    let (&head, rest) = input.split_first_chunk().ok_or(ReadError::UnexpectedEnd)?;
+    let length = i32::from_be_bytes(head);
+    match usize::try_from(length) {
+        Ok(length) => Ok((length, rest)),
+        Err(_) => Err(ReadError::NegativeLength(length)),
+    }
 }
 
 #[inline]
-fn string<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], ReadError> {
-    take_string(input).ok_or(ReadError::UnexpectedEnd)
+fn string(input: &[u8]) -> Result<(&[u8], &[u8]), ReadError> {
+    let (&head, rest) = input.split_first_chunk().ok_or(ReadError::UnexpectedEnd)?;
+    rest.split_at_checked(usize::from(u16::from_be_bytes(head)))
+        .ok_or(ReadError::UnexpectedEnd)
 }
 
 #[inline]
@@ -140,7 +146,7 @@ fn container_length(length: usize) -> Result<u32, ReadError> {
 
 impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
     #[inline(always)]
-    fn value(&mut self, input: &mut &'a [u8], id: u8, level: u32) -> Result<(), ReadError> {
+    fn value(&mut self, input: &'a [u8], id: u8, level: u32) -> Result<&'a [u8], ReadError> {
         match id {
             BYTE_ID => self.scalar(input, 1),
             SHORT_ID => self.scalar(input, 2),
@@ -158,10 +164,10 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             INT_ARRAY_ID => self.array(input, 4),
             LONG_ARRAY_ID => self.array(input, 8),
             STRING_ID => {
-                let text = string(input)?;
+                let (text, rest) = string(input)?;
                 self.bytes += 2 * text.len() as u64;
                 (self.visit)(Found::Value(text));
-                Ok(())
+                Ok(rest)
             }
             LIST_ID => self.list(input, level),
             COMPOUND_ID => self.compound(input, level),
@@ -179,17 +185,16 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
     }
 
     #[inline]
-    fn scalar(&mut self, input: &mut &'a [u8], size: usize) -> Result<(), ReadError> {
-        input.split_off(..size).ok_or(ReadError::UnexpectedEnd)?;
+    fn scalar(&mut self, input: &'a [u8], size: usize) -> Result<&'a [u8], ReadError> {
+        let rest = input.get(size..).ok_or(ReadError::UnexpectedEnd)?;
         self.bytes += size as u64;
-        Ok(())
+        Ok(rest)
     }
 
     #[inline]
-    fn array(&mut self, input: &mut &'a [u8], size: usize) -> Result<(), ReadError> {
-        let total = length(input)?
-            .checked_mul(size)
-            .ok_or(ReadError::UnexpectedEnd)?;
+    fn array(&mut self, input: &'a [u8], size: usize) -> Result<&'a [u8], ReadError> {
+        let (count, input) = length(input)?;
+        let total = count.checked_mul(size).ok_or(ReadError::UnexpectedEnd)?;
         self.scalar(input, total)
     }
 
@@ -230,14 +235,14 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
     }
 
     #[inline(never)]
-    fn list(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ReadError> {
+    fn list(&mut self, input: &'a [u8], level: u32) -> Result<&'a [u8], ReadError> {
         let level = self.enter(level)?;
         let before = input.len();
-        let id = byte(input)?;
-        let count = length(input)?;
+        let (id, input) = byte(input)?;
+        let (count, mut input) = length(input)?;
         self.bytes += 5;
         if count == 0 {
-            return Ok(());
+            return Ok(input);
         }
         if id == END_ID {
             return Err(ReadError::EndList(i32::try_from(count).unwrap_or(i32::MAX)));
@@ -248,7 +253,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             if matches!(kind, Kind::Float | Kind::Double) {
                 self.floats(input, kind, count);
             }
-            self.scalar(input, total)?;
+            input = self.scalar(input, total)?;
             container_length(before - input.len())?;
             self.tags += count as u64;
         } else {
@@ -258,7 +263,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             self.tags += count as u64;
             let slot = self.open()?;
             for _ in 0..count {
-                self.value(input, id, level)?;
+                input = self.value(input, id, level)?;
             }
             self.close(
                 slot,
@@ -267,23 +272,24 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             );
         }
         self.bytes += 4 * count as u64;
-        Ok(())
+        Ok(input)
     }
 
     #[inline(never)]
-    fn compound(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ReadError> {
+    fn compound(&mut self, mut input: &'a [u8], level: u32) -> Result<&'a [u8], ReadError> {
         let level = self.enter(level)?;
         let before = input.len();
         let slot = self.open()?;
         let mut places = 0u128;
         let mut keys = Keys::Distinct;
         loop {
-            let id = byte(input)?;
+            let (id, rest) = byte(input)?;
+            input = rest;
             self.bytes += 1;
             if id == END_ID {
                 break;
             }
-            let Ok(key) = string(input) else {
+            let Ok((key, rest)) = string(input) else {
                 return Err(without_key(id));
             };
             self.bytes += 2 * key.len() as u64;
@@ -296,10 +302,10 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
                 places |= place;
             }
             (self.visit)(Found::Key(key));
-            self.value(input, id, level)?;
+            input = self.value(rest, id, level)?;
         }
         self.close(slot, container_length(before - input.len())?, keys);
-        Ok(())
+        Ok(input)
     }
 }
 
