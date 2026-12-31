@@ -8,6 +8,7 @@ use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::{from_file_seed, to_nbt_compound, write_file};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
@@ -139,32 +140,37 @@ fn a_jigsaw_piece_round_trips_through_nbt_as_the_reference_writes_it() {
     }
 
     let tag = to_nbt_compound(&context.nbt(&piece(1, Projection::Rigid))).unwrap();
-    assert_eq!(tag.get_string("id"), Some("minecraft:jigsaw"));
+    assert_eq!(tag.get_str("id").as_deref(), Some("minecraft:jigsaw"));
     assert_eq!(
-        tag.node("BB"),
-        Some(&NbtTag::from(vec![-25, 63, 1030, -17, 90, 1041]))
+        tag.get("BB"),
+        Some(NbtTag::from(vec![-25, 63, 1030, -17, 90, 1041]).view())
     );
-    assert_eq!(tag.get_int("O"), Some(-1));
-    assert_eq!(tag.get_int("GD"), Some(0));
-    assert_eq!(tag.get_int("PosX"), Some(-17));
-    assert_eq!(tag.get_int("ground_level_delta"), Some(1));
-    assert_eq!(tag.get_string("rotation"), Some("CLOCKWISE_90"));
-    assert!(tag.get_string("liquid_settings").is_none());
-    let element = tag.node_compound("pool_element").unwrap();
+    assert_eq!(tag.get("O"), Some(TagRef::Int(-1)));
+    assert_eq!(tag.get("GD"), Some(TagRef::Int(0)));
+    assert_eq!(tag.get("PosX"), Some(TagRef::Int(-17)));
+    assert_eq!(tag.get("ground_level_delta"), Some(TagRef::Int(1)));
+    assert_eq!(tag.get_str("rotation").as_deref(), Some("CLOCKWISE_90"));
+    assert!(tag.get_str("liquid_settings").as_deref().is_none());
+    let element = tag.get_compound("pool_element").unwrap();
     assert_eq!(
-        element.get_string("element_type"),
+        element.get_str("element_type").as_deref(),
         Some("minecraft:legacy_single_pool_element")
     );
     assert_eq!(
-        element.get_string("location"),
+        element.get_str("location").as_deref(),
         Some("minecraft:village/plains/houses/house_1")
     );
-    assert_eq!(element.get_string("processors"), Some("minecraft:empty"));
-    assert_eq!(element.get_string("projection"), Some("rigid"));
-    let junction = &tag.node_list("junctions").unwrap()[0];
-    let junction = junction.extract_compound().unwrap();
-    assert_eq!(junction.get_int("source_ground_y"), Some(65));
-    assert_eq!(junction.get_string("dest_proj"), Some("terrain_matching"));
+    assert_eq!(
+        element.get_str("processors").as_deref(),
+        Some("minecraft:empty")
+    );
+    assert_eq!(element.get_str("projection").as_deref(), Some("rigid"));
+    let junction = tag.get_list("junctions").unwrap().get_compound(0).unwrap();
+    assert_eq!(junction.get("source_ground_y"), Some(TagRef::Int(65)));
+    assert_eq!(
+        junction.get_str("dest_proj").as_deref(),
+        Some("terrain_matching")
+    );
 }
 
 #[derive(Clone, Copy)]
@@ -535,15 +541,15 @@ fn pieces_round_trip_through_nbt_as_the_reference_writes_them() {
         let tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
         for (key, field) in fields {
             let written = match field {
-                Field::Int(value) => tag.get_int(key) == Some(value),
-                Field::Byte(value) => tag.get_byte(key) == Some(value),
-                Field::Str(value) => tag.get_string(key) == Some(value),
-                Field::Ints(value) => tag.node(key) == Some(&NbtTag::from(value.to_vec())),
+                Field::Int(value) => tag.get(key) == Some(TagRef::Int(value)),
+                Field::Byte(value) => tag.get(key) == Some(TagRef::Byte(value)),
+                Field::Str(value) => tag.get_str(key).as_deref() == Some(value),
+                Field::Ints(value) => tag.get(key) == Some(NbtTag::from(value.to_vec()).view()),
             };
             assert!(written, "{key} of {piece:?}");
         }
         if let Some(count) = child_count {
-            assert_eq!(tag.child_tags.len(), count, "{piece:?}");
+            assert_eq!(tag.len(), count, "{piece:?}");
         }
     }
 }
@@ -593,10 +599,10 @@ fn the_monument_building_round_trips_with_its_room_graph() {
         }],
     });
     let tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
-    assert_eq!(tag.get_string("id"), Some("minecraft:omb"));
-    assert_eq!(tag.get_int("O"), Some(3));
-    assert_eq!(tag.get_int("GD"), Some(0));
-    assert_eq!(tag.child_tags.len(), 6);
+    assert_eq!(tag.get_str("id").as_deref(), Some("minecraft:omb"));
+    assert_eq!(tag.get("O"), Some(TagRef::Int(3)));
+    assert_eq!(tag.get("GD"), Some(TagRef::Int(0)));
+    assert_eq!(tag.len(), 6);
     let Piece::OceanMonument(loaded) = round_trip(&context, &piece) else {
         panic!("not a monument");
     };
@@ -633,8 +639,7 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
         }],
     });
     let mut tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
-    tag.child_tags
-        .retain(|(name, _)| name != "mcrs:rooms" && name != "mcrs:children");
+    tag.retain(|name, _| name != "mcrs:rooms" && name != "mcrs:children");
     let mut bytes = Vec::new();
     write_file(&mcrs_minecraft_nbt::NbtTag::Compound(tag), &mut bytes).unwrap();
     let loaded = from_file_seed(PieceSeed(context), &bytes, &mut Budget::unlimited()).unwrap();
@@ -661,8 +666,11 @@ fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
         gen_depth: 0,
     });
     let tag = to_nbt_compound(&mesa.nbt(&room)).unwrap();
-    let entrances = tag.node_list("Entrances").unwrap();
-    assert_eq!(entrances[0], NbtTag::from(vec![20, 26, -40, 22, 28, -39]));
+    let entrances = tag.get_list("Entrances").unwrap();
+    assert_eq!(
+        entrances.get(0),
+        Some(NbtTag::from(vec![20, 26, -40, 22, 28, -39]).view())
+    );
     let mut moved = room.clone();
     moved.move_by(IVec3::new(0, 5, 0));
     let Piece::Mineshaft(MineshaftPiece {
@@ -933,7 +941,7 @@ fn every_piece_type_loads_and_writes_the_same_compound() {
         mcrs_minecraft_structure_piece::structure_piece_keys::StructurePieceType::ALL.len()
     );
     for piece in pieces {
-        let id = piece.get_string("id").unwrap().to_owned();
+        let id = piece.get_str("id").unwrap().into_owned();
         let saved: SavedPiece = from_tag(NbtTag::Compound(piece.clone()))
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         let written = to_nbt_compound(&saved).unwrap();

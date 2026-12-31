@@ -77,9 +77,7 @@ impl AppendLoot {
 }
 
 pub fn put_loot_table(compound: &mut NbtCompound, table: String, seed: i64) {
-    compound
-        .child_tags
-        .retain(|(key, _)| !["Items", "item", "LootTableSeed"].contains(&key.as_str()));
+    compound.retain(|key, _| !["Items", "item", "LootTableSeed"].contains(&key));
     compound.insert("LootTable", table);
     if seed != 0 {
         compound.insert("LootTableSeed", seed);
@@ -887,6 +885,7 @@ mod tests {
     use mcrs_minecraft_block_entity::{JigsawFront, TrialSpawnerPhase, TypedBlockEntity};
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_nbt::NbtTag;
+    use mcrs_minecraft_nbt::TagRef;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource::rl;
@@ -1341,7 +1340,7 @@ mod tests {
                 for (axis, at) in [("x", x), ("y", 5), ("z", 4)] {
                     nbt.insert(axis, at);
                 }
-                if nbt.node("LootTable").is_some() {
+                if nbt.get("LootTable").is_some() {
                     nbt.insert("LootTableSeed", seed);
                 }
                 nbt
@@ -1376,11 +1375,11 @@ mod tests {
         );
 
         let placed = region.block_entities[0].saved();
-        assert_eq!(placed.get_int("unmodelled"), Some(7));
-        assert_eq!(placed.node_compound("components"), Some(&components));
+        assert_eq!(placed.get("unmodelled"), Some(TagRef::Int(7)));
+        assert_eq!(placed.get_compound("components"), Some(components.view()));
         assert_eq!(
-            placed.node("LootTableSeed"),
-            Some(&NbtTag::Long(WorldgenRandom::new(7).next_java_long()))
+            placed.get("LootTableSeed"),
+            Some(TagRef::Long(WorldgenRandom::new(7).next_java_long()))
         );
         assert_eq!(
             region.block_entities[0].position(),
@@ -1500,10 +1499,10 @@ mod tests {
                     .block_entities
                     .iter()
                     .find(|held| held.position() == Some(pos))
-                    .and_then(|held| held.saved().get_long("LootTableSeed"))
+                    .and_then(|held| held.saved().get("LootTableSeed"))
             })
             .collect();
-        let expected: Vec<_> = rows.iter().map(|&(.., seed)| seed).collect();
+        let expected: Vec<_> = rows.iter().map(|row| row.2.map(TagRef::Long)).collect();
         assert_eq!(seeds, expected);
         let mut replay = WorldgenRandom::new(7);
         for _ in drawn {
@@ -1609,8 +1608,8 @@ mod tests {
         replay.next_i64();
         assert_eq!(rng.next_i64(), replay.next_i64(), "drawn but not stored");
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
-        assert!(compound.node("LootTableSeed").is_none());
-        assert!(compound.node("LootTable").is_none());
+        assert!(compound.get("LootTableSeed").is_none());
+        assert!(compound.get("LootTable").is_none());
     }
 
     #[test]
@@ -1649,13 +1648,16 @@ mod tests {
                 replay.next_f32();
             }
             let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
-            assert_eq!(compound.get_string("id"), Some("minecraft:brushable_block"));
             assert_eq!(
-                compound.get_long("LootTableSeed"),
-                Some(replay.next_java_long()),
+                compound.get_str("id").as_deref(),
+                Some("minecraft:brushable_block")
+            );
+            assert_eq!(
+                compound.get("LootTableSeed"),
+                Some(TagRef::Long(replay.next_java_long())),
                 "{name}"
             );
-            assert_eq!(compound.get_int("x"), Some(5));
+            assert_eq!(compound.get("x"), Some(TagRef::Int(5)));
         }
     }
 
@@ -1713,7 +1715,7 @@ mod tests {
             assert!(read.fault.is_none(), "{kind:?}: {:?}", read.fault);
             let entry = read.entity.modelled().expect("a modelled block entity");
             let sent = entry.client_data(TrialSpawnerPhase::Other, corpus());
-            assert_eq!(sent.node("item"), None, "{kind:?}");
+            assert_eq!(sent.get("item"), None, "{kind:?}");
         }
     }
 

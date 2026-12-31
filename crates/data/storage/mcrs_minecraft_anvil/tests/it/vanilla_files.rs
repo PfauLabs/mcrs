@@ -1,4 +1,5 @@
 use mcrs_minecraft_registry_fixtures::sorted;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_chunk::SectionKind;
@@ -175,12 +176,8 @@ fn a_chunk_with_retrogen_loads_its_record() {
     );
 }
 
-fn keys(compound: &NbtCompound) -> Vec<&str> {
-    let mut keys: Vec<&str> = compound
-        .child_tags
-        .iter()
-        .map(|(key, _)| key.as_str())
-        .collect();
+fn keys(compound: &NbtCompound) -> Vec<Cow<'_, str>> {
+    let mut keys: Vec<Cow<'_, str>> = compound.iter().map(|(key, _)| key.as_str()).collect();
     keys.sort_unstable();
     keys
 }
@@ -220,15 +217,17 @@ fn every_chunk_written_by_the_game_round_trips_over_what_the_shape_models() {
         let mcrs = root(&written);
         for key in SAME_AS_THE_GAME {
             assert_eq!(
-                game.node(key).cloned().map(sorted),
-                mcrs.node(key).cloned().map(sorted),
+                game.get(key).map(|tag| sorted(tag.to_tag())),
+                mcrs.get(key).map(|tag| sorted(tag.to_tag())),
                 "{name}: {key}"
             );
         }
 
-        let left_out: Vec<&str> = keys(&game)
+        let left_out: Vec<Cow<'_, str>> = keys(&game)
             .into_iter()
-            .filter(|key| !SAME_AS_THE_GAME.contains(key) && !COMPARED_AS_VALUES.contains(key))
+            .filter(|key| {
+                !SAME_AS_THE_GAME.contains(&&**key) && !COMPARED_AS_VALUES.contains(&&**key)
+            })
             .collect();
         assert!(
             left_out.is_empty(),

@@ -60,8 +60,7 @@ fn a_record_that_names_another_column_than_its_slot_is_unreadable() {
 fn a_record_without_position_keys_reads_as_column_zero() {
     let fixture = Fixture::new("record_no_position");
     let mut root = chunk_nbt(0, 0, Vec::new());
-    root.child_tags
-        .retain(|(key, _)| key != "xPos" && key != "zPos");
+    root.retain(|key, _| key != "xPos" && key != "zPos");
     assert_eq!(
         read_one(&fixture, ZLIB, &root).unwrap().pos,
         ColumnPos::new(0, 0)

@@ -7,7 +7,6 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use serde::de::{Error as _, MapAccess, Visitor};
-use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
 
@@ -92,12 +91,19 @@ const DIMENSION: &str = "Dimension";
 
 impl Serialize for PlayerDat {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut map = s.serialize_map(None)?;
-        map.serialize_entry(DATA_VERSION, &self.data_version)?;
-        for (key, tag) in &self.root.child_tags {
-            map.serialize_entry(key, tag)?;
+        #[derive(Serialize)]
+        struct Dat<'a> {
+            #[serde(rename = "DataVersion")]
+            data_version: i32,
+            #[serde(flatten)]
+            root: &'a NbtCompound,
         }
-        map.end()
+
+        Dat {
+            data_version: self.data_version,
+            root: &self.root,
+        }
+        .serialize(s)
     }
 }
 

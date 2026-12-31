@@ -211,7 +211,7 @@ fn load_block_entities(
                 None => "it moved into its column",
             };
             tracing::warn!(
-                id = entity.saved().get_string("id"),
+                id = entity.saved().get_str("id").as_deref(),
                 position = ?entity.position(),
                 ?moved_from,
                 reason,
@@ -225,7 +225,7 @@ fn load_block_entities(
             if let Some(held) = column.block_entities.get_mut(index) {
                 let earlier = std::mem::replace(held, entity);
                 tracing::warn!(
-                    id = earlier.saved().get_string("id"),
+                    id = earlier.saved().get_str("id").as_deref(),
                     position = ?at,
                     "two block entities have one position and the earlier one is lost"
                 );

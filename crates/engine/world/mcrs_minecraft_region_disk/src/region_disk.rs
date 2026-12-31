@@ -758,7 +758,7 @@ mod tests {
 
     fn a_default_state_is_written_as_a_bare_id_and_any_other_with_all_its_properties() {
         use mcrs_minecraft_nbt::NbtCompound;
-        use mcrs_minecraft_nbt::NbtTag;
+        use mcrs_minecraft_nbt::TagRef;
 
         let dir = temp_dir("palette_shape");
         let _ = std::fs::remove_dir_all(&dir);
@@ -797,19 +797,19 @@ mod tests {
         let bytes = region.read_nbt(at).unwrap().unwrap();
         let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
         let root: NbtCompound = mcrs_minecraft_nbt_serde::from_file(&bytes, budget).unwrap();
-        let sections = root.node_list("sections").unwrap();
-        let section = sections[0].extract_compound().unwrap();
+        let sections = root.get_list("sections").unwrap();
+        let section = sections.get_compound(0).unwrap();
         let palette = section
-            .node_compound("block_states")
+            .get_compound("block_states")
             .unwrap()
-            .node_list("palette")
+            .get_list("palette")
             .unwrap();
         let mut bare = Vec::new();
         let mut states = Vec::new();
-        for entry in palette {
+        for entry in palette.iter() {
             match entry {
-                NbtTag::String(id) => bare.push(id.as_str()),
-                NbtTag::Compound(state) => states.push(state),
+                TagRef::String(id) => bare.push(id.as_str()),
+                TagRef::Compound(state) => states.push(state),
                 other => panic!("{other:?}"),
             }
         }
@@ -817,9 +817,9 @@ mod tests {
         let [state] = states.as_slice() else {
             panic!("{states:?}");
         };
-        assert_eq!(state.get_string("id"), Some("minecraft:oak_log"));
-        let properties = state.node_compound("properties").unwrap();
-        assert_eq!(properties.get_string("axis"), Some("x"));
+        assert_eq!(state.get_str("id").as_deref(), Some("minecraft:oak_log"));
+        let properties = state.get_compound("properties").unwrap();
+        assert_eq!(properties.get_str("axis").as_deref(), Some("x"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

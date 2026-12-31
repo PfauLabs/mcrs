@@ -289,7 +289,7 @@ mod tests {
             nbt
         };
         let holding = |nbt: &mut NbtCompound, seed: i64| {
-            nbt.child_tags.retain(|(key, _)| key != "Items");
+            nbt.retain(|key, _| key != "Items");
             nbt.insert("LootTable", table.clone());
             nbt.insert("LootTableSeed", seed);
         };

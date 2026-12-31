@@ -102,15 +102,13 @@ fn read_dump() -> Checked<Vec<DumpCase>> {
 }
 
 pub(crate) fn comparable(piece: &NbtCompound) -> NbtCompound {
-    let id = piece.get_string("id").unwrap_or_default();
+    let id = piece.get_str("id").unwrap_or_default();
     let dropped = PLACEMENT_FIXED_FIELDS
         .iter()
         .find(|(piece_id, _)| *piece_id == id)
         .map_or(&[][..], |(_, fields)| fields);
     let mut piece = piece.clone();
-    piece
-        .child_tags
-        .retain(|(key, _)| !dropped.contains(&key.as_str()));
+    piece.retain(|key, _| !dropped.contains(&key));
     canonical(&piece)
 }
 

@@ -226,7 +226,7 @@ fn parse_error(root: &NbtCompound) -> String {
 }
 
 fn edit_compound(root: &mut NbtCompound, key: &str, edit: impl FnOnce(&mut NbtCompound)) {
-    let mut inner = root.node_compound(key).unwrap().clone();
+    let mut inner = root.get_compound(key).unwrap().to_compound();
     edit(&mut inner);
     root.insert(key, inner);
 }
@@ -236,10 +236,12 @@ fn with_piece(edit: impl FnOnce(&mut NbtCompound)) -> NbtCompound {
     edit_compound(&mut root, "structures", |structures| {
         edit_compound(structures, "starts", |starts| {
             edit_compound(starts, "minecraft:buried_treasure", |start| {
-                let mut piece = start.node_list("Children").unwrap()[0]
-                    .extract_compound()
+                let mut piece = start
+                    .get_list("Children")
                     .unwrap()
-                    .clone();
+                    .get_compound(0)
+                    .unwrap()
+                    .to_compound();
                 edit(&mut piece);
                 start.insert("Children", vec![NbtTag::Compound(piece)]);
             });
@@ -345,7 +347,7 @@ fn a_scheduled_tick_that_does_not_load_fails_the_column() {
     let extra_key = edited_tick(3, |tick| {
         tick.insert("extra", 1);
     });
-    let no_priority = edited_tick(3, |tick| tick.child_tags.retain(|(key, _)| key != "p"));
+    let no_priority = edited_tick(3, |tick| tick.retain(|key, _| key != "p"));
     let bad = [
         (
             "an unknown fluid",

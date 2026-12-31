@@ -9,7 +9,7 @@ use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, TagRef};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -447,10 +447,9 @@ fn by_position(entities: &[TypedBlockEntity]) -> Vec<TypedBlockEntity> {
 
 fn arrivals(entity: &GeneratedEntity, out: &mut Vec<NbtCompound>) -> Checked {
     let mut compound = to_nbt_compound(entity)?;
-    let shulker = compound.get_string("id") == Some("minecraft:shulker");
-    compound.child_tags.retain(|(key, _)| {
-        !matches!(key.as_str(), "UUID" | "Passengers") && !(shulker && key == "Rotation")
-    });
+    let shulker = compound.get_str("id").as_deref() == Some("minecraft:shulker");
+    compound
+        .retain(|key, _| !matches!(key, "UUID" | "Passengers") && !(shulker && key == "Rotation"));
     out.push(compound);
     for passenger in &entity.passengers {
         arrivals(passenger, out)?;
@@ -460,9 +459,10 @@ fn arrivals(entity: &GeneratedEntity, out: &mut Vec<NbtCompound>) -> Checked {
 
 fn projected(expected: &NbtCompound, ours: &NbtCompound) -> NbtCompound {
     let mut out = NbtCompound::new();
-    for (key, _) in &ours.child_tags {
-        if let Some(value) = expected.node(key) {
-            out.child_tags.push((key.clone(), value.clone()));
+    for (key, _) in ours.iter() {
+        let key = key.as_str();
+        if let Some(value) = expected.get(&key) {
+            out.insert(&*key, value.to_tag());
         }
     }
     canonical(&out)
@@ -515,10 +515,12 @@ fn block_entity_fault(
                 ));
             }
         };
-        if got.get_string("id") != Some(type_id.as_str()) || mine.position().to_array() != *pos {
+        if got.get_str("id").as_deref() != Some(type_id.as_str())
+            || mine.position().to_array() != *pos
+        {
             return Some(format!(
                 "block entity: want {type_id} at {pos:?}, got {:?} at {:?}",
-                got.get_string("id"),
+                got.get_str("id"),
                 mine.position().to_array()
             ));
         }
@@ -551,12 +553,11 @@ fn defined_by_the_game(entities: Vec<(String, NbtCompound)>) -> Vec<(String, Nbt
             continue;
         }
         let drawn = keys_the_level_generator_draws(&id);
-        nbt.child_tags
-            .retain(|(key, _)| key != "id" && !drawn.contains(&key.as_str()));
+        nbt.retain(|key, _| key != "id" && !drawn.contains(&key));
         let same_group = id == "minecraft:allay"
             && kept
                 .last()
-                .is_some_and(|(last, held)| *last == id && held.node("Pos") == nbt.node("Pos"));
+                .is_some_and(|(last, held)| *last == id && held.get("Pos") == nbt.get("Pos"));
         if !same_group {
             kept.push((id, nbt));
         }
@@ -566,10 +567,10 @@ fn defined_by_the_game(entities: Vec<(String, NbtCompound)>) -> Vec<(String, Nbt
 
 fn oversized_allay_group(entities: &[(String, NbtCompound)]) -> Option<String> {
     entities
-        .chunk_by(|(last, held), (id, nbt)| last == id && held.node("Pos") == nbt.node("Pos"))
+        .chunk_by(|(last, held), (id, nbt)| last == id && held.get("Pos") == nbt.get("Pos"))
         .filter_map(|group| Some((group.first()?, group.len())))
         .find(|((id, _), size)| id == "minecraft:allay" && !(1..=3).contains(size))
-        .map(|((_, nbt), size)| format!("a group of {size} allays at {:?}", nbt.node_list("Pos")))
+        .map(|((_, nbt), size)| format!("a group of {size} allays at {:?}", nbt.get_list("Pos")))
 }
 
 fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<String> {
@@ -581,7 +582,7 @@ fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<Stri
     }
     let ours: Vec<_> = ours
         .into_iter()
-        .map(|nbt| (nbt.get_string("id").unwrap_or_default().to_owned(), nbt))
+        .map(|nbt| (nbt.get_str("id").unwrap_or_default().into_owned(), nbt))
         .collect();
     if let Some(what) = oversized_allay_group(&ours) {
         return Some(what);
@@ -600,12 +601,12 @@ fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<Stri
             wanted.len(),
             wanted
                 .iter()
-                .map(|(id, nbt)| format!("{id} at {:?}", nbt.node_list("Pos")))
+                .map(|(id, nbt)| format!("{id} at {:?}", nbt.get_list("Pos")))
                 .collect::<Vec<_>>()
                 .join(", "),
             ours.len(),
             ours.iter()
-                .map(|(id, nbt)| format!("{id} at {:?}", nbt.node_list("Pos")))
+                .map(|(id, nbt)| format!("{id} at {:?}", nbt.get_list("Pos")))
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
@@ -657,15 +658,13 @@ impl MobSetup<'_> {
         let mut out = Vec::new();
         let mut group = None;
         for entity in expected {
-            let pos = entity
-                .nbt
-                .node_list("Pos")
-                .or_fault("an entity has a Pos")?;
+            let pos = entity.nbt.get_list("Pos").or_fault("an entity has a Pos")?;
             let at = |axis: usize| {
-                pos.get(axis)
-                    .and_then(NbtTag::extract_double)
-                    .map(|value| value.floor() as i32)
-                    .or_fault("a Pos holds three doubles")
+                match pos.get(axis) {
+                    Some(TagRef::Double(value)) => Some(value.floor() as i32),
+                    _ => None,
+                }
+                .or_fault("a Pos holds three doubles")
             };
             let at = BlockPos::new(at(0)?, at(1)?, at(2)?);
             let allay = entity.type_id == "minecraft:allay";
@@ -710,12 +709,11 @@ impl MobSetup<'_> {
             )));
         }
         for (want, mut got) in wanted.into_iter().zip(ours) {
-            let id = got.get_string("id").unwrap_or_default().to_owned();
-            got.child_tags.retain(|(key, _)| key != "id");
+            let id = got.get_str("id").unwrap_or_default().into_owned();
+            got.retain(|key, _| key != "id");
             let drawn = keys_the_level_generator_draws(&want.type_id);
             let mut kept = want.nbt.clone();
-            kept.child_tags
-                .retain(|(key, _)| got.node(key).is_some() || drawn.contains(&key.as_str()));
+            kept.retain(|key, _| got.get(key).is_some() || drawn.contains(&key));
             let (kept, got) = (canonical(&kept), canonical(&got));
             if id != want.type_id || kept != got {
                 return Ok(Some(format!(

@@ -3,6 +3,7 @@ use crate::write;
 use mcrs_minecraft_anvil::{DroppedStructure, PaletteNames, parse_chunk, write_chunk};
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{ListRef, TagRef};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::ColumnPos;
 
@@ -26,14 +27,14 @@ fn a_start_with_only_its_pieces_reads_zero_counts_and_writes_every_key() {
         mcrs_minecraft_nbt_serde::from_file(&written, &mut mcrs_minecraft_nbt::Budget::unlimited())
             .unwrap();
     let start = saved
-        .node_compound("structures")
-        .and_then(|structures| structures.node_compound("starts"))
-        .and_then(|starts| starts.node_compound("minecraft:shipwreck"))
+        .get_compound("structures")
+        .and_then(|structures| structures.get_compound("starts"))
+        .and_then(|starts| starts.get_compound("minecraft:shipwreck"))
         .unwrap();
-    assert_eq!(start.node("ChunkX"), Some(&NbtTag::Int(3)));
-    assert_eq!(start.node("ChunkZ"), Some(&NbtTag::Int(-2)));
-    assert_eq!(start.node("references"), Some(&NbtTag::Int(0)));
-    assert_eq!(start.node_list("Children").map(<[_]>::len), Some(1));
+    assert_eq!(start.get("ChunkX"), Some(TagRef::Int(3)));
+    assert_eq!(start.get("ChunkZ"), Some(TagRef::Int(-2)));
+    assert_eq!(start.get("references"), Some(TagRef::Int(0)));
+    assert_eq!(start.get_list("Children").map(ListRef::len), Some(1));
 }
 
 fn structure_start(chunk: ColumnPos, children: Option<Vec<NbtTag>>) -> NbtTag {
@@ -234,8 +235,8 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
         let written = write_chunk(&chunk, -4, &blocks, &biomes).unwrap();
         if case.written_as_read {
             assert_eq!(
-                write::root(&written).node("structures"),
-                Some(&NbtTag::Compound(structures)),
+                write::root(&written).get_compound("structures"),
+                Some(structures.view()),
                 "{what}"
             );
         }

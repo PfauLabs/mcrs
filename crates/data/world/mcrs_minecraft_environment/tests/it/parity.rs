@@ -31,8 +31,8 @@ fn rows(value: &Value) -> &Vec<Value> {
     value.as_array().unwrap()
 }
 
-fn view(tag: &NbtTag) -> DataValue {
-    DataValue::from(tag.clone())
+fn view(tag: NbtTag) -> DataValue {
+    DataValue::from(tag)
 }
 
 fn tag(value: &Value) -> NbtTag {
@@ -86,7 +86,7 @@ fn value(kind: AttributeType, value: &Value) -> AttributeValue {
         AttributeType::Integer => NbtTag::Int(value.as_i64().unwrap() as i32),
         _ => tag(value),
     };
-    AttributeValue::read(kind, view(&tag).as_ref()).unwrap()
+    AttributeValue::read(kind, view(tag).as_ref()).unwrap()
 }
 
 fn floats(value: &AttributeValue) -> Vec<f32> {
@@ -127,7 +127,7 @@ fn the_modifiers_agree_with_the_artefact() {
                     _ => read_argument(
                         attribute.unwrap(),
                         modifier,
-                        view(&tag(&case["argument"])).as_ref(),
+                        view(tag(&case["argument"])).as_ref(),
                     )
                     .unwrap(),
                 };
@@ -306,7 +306,7 @@ fn the_vanilla_timelines_sample_as_the_artefact() {
             for sample in rows(&track["samples"]) {
                 let ticks = sample[0].as_i64().unwrap();
                 let wanted =
-                    read_argument(attribute, modifier, view(&tag(&sample[1])).as_ref()).unwrap();
+                    read_argument(attribute, modifier, view(tag(&sample[1])).as_ref()).unwrap();
                 let got = actual.sample(ticks).unwrap();
                 let context = format!("{name} {attribute_name} at {ticks}");
                 if eased {

@@ -2,6 +2,7 @@ use super::structure_pieces::file_compound;
 use crate::fault::{Checked, Fault, OrFault};
 
 use mcrs_minecraft_worldgen_feature::template::FrozenPalette;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, LazyLock};
 
@@ -16,6 +17,7 @@ use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{CompoundRef, TagRef};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::block_pos_seed;
@@ -257,17 +259,17 @@ fn block_name(id: VoxelId) -> Option<&'static str> {
 fn id_of(entity: &TypedBlockEntity) -> String {
     to_nbt_compound(entity)
         .ok()
-        .and_then(|compound| compound.get_string("id").map(str::to_owned))
+        .and_then(|compound| compound.get_str("id").map(Cow::into_owned))
         .unwrap_or_else(|| "an unnamed block entity".to_owned())
 }
 
-pub(crate) fn canonical(compound: &NbtCompound) -> NbtCompound {
+pub(crate) fn canonical<'a>(compound: impl Into<CompoundRef<'a>>) -> NbtCompound {
     let mut entries: Vec<(String, NbtTag)> = compound
-        .child_tags
+        .into()
         .iter()
         .filter(|(_, value)| match value {
-            NbtTag::List(items) => !items.is_empty(),
-            NbtTag::Compound(inner) => !inner.is_empty(),
+            TagRef::List(items) => !items.is_empty(),
+            TagRef::Compound(inner) => !inner.is_empty(),
             _ => true,
         })
         .map(|(key, value)| (key.to_string(), canonical_tag(value)))
@@ -276,11 +278,11 @@ pub(crate) fn canonical(compound: &NbtCompound) -> NbtCompound {
     NbtCompound::from_iter(entries)
 }
 
-pub(crate) fn canonical_tag(tag: &NbtTag) -> NbtTag {
+pub(crate) fn canonical_tag(tag: TagRef<'_>) -> NbtTag {
     match tag {
-        NbtTag::Compound(inner) => NbtTag::Compound(canonical(inner)),
-        NbtTag::List(items) => NbtTag::List(items.iter().map(canonical_tag).collect()),
-        other => other.clone(),
+        TagRef::Compound(inner) => NbtTag::Compound(canonical(inner)),
+        TagRef::List(items) => NbtTag::List(items.iter().map(canonical_tag).collect()),
+        other => other.to_tag(),
     }
 }
 
@@ -398,7 +400,7 @@ fn entity_fault(label: &str, expected: &DumpPlacement, got: &Outcome) -> Option<
                 ));
             }
         };
-        if encoded.get_string("id") != Some(theirs.type_id.as_str())
+        if encoded.get_str("id").as_deref() != Some(theirs.type_id.as_str())
             || mine.position().to_array() != theirs.pos
         {
             return Some(format!(
@@ -784,7 +786,7 @@ mod exhaustive {
                 let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(
-                    nbt.compound.get_string("id"),
+                    nbt.compound.get_str("id").as_deref(),
                     type_of.get(block_id).copied(),
                     "{block_id} at {:?}",
                     block.pos

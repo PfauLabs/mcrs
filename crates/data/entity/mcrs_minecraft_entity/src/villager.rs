@@ -82,6 +82,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_nbt::NbtCompound;
     use mcrs_minecraft_nbt::NbtTag;
+    use mcrs_minecraft_nbt::TagRef;
     use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 
     fn compound(fields: &[(&str, NbtTag)]) -> NbtTag {
@@ -168,10 +169,17 @@ mod tests {
                 let NbtTag::Compound(written) = written else {
                     panic!("{label}: villager data is a compound");
                 };
-                assert_eq!(written.get_int("level"), Some(data.level()), "{label}");
-                assert_eq!(written.get_string("type"), Some(data.kind.as_static_str()));
                 assert_eq!(
-                    written.get_string("profession"),
+                    written.get("level"),
+                    Some(TagRef::Int(data.level())),
+                    "{label}"
+                );
+                assert_eq!(
+                    written.get_str("type").as_deref(),
+                    Some(data.kind.as_static_str())
+                );
+                assert_eq!(
+                    written.get_str("profession").as_deref(),
                     Some(data.profession.as_static_str())
                 );
             }

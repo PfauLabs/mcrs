@@ -1,5 +1,5 @@
 use mcrs_minecraft_codec::Validate;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
@@ -46,13 +46,13 @@ pub(crate) struct Words(pub(crate) Option<Vec<i64>>);
 
 impl<'de> Deserialize<'de> for Words {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let word = |tag: &NbtTag| match *tag {
-            NbtTag::Byte(v) => Some(i64::from(v)),
-            NbtTag::Short(v) => Some(i64::from(v)),
-            NbtTag::Int(v) => Some(i64::from(v)),
-            NbtTag::Long(v) => Some(v),
-            NbtTag::Float(v) => Some(v as i64),
-            NbtTag::Double(v) => Some(v as i64),
+        let word = |tag: TagRef<'_>| match tag {
+            TagRef::Byte(v) => Some(i64::from(v)),
+            TagRef::Short(v) => Some(i64::from(v)),
+            TagRef::Int(v) => Some(i64::from(v)),
+            TagRef::Long(v) => Some(v),
+            TagRef::Float(v) => Some(v as i64),
+            TagRef::Double(v) => Some(v as i64),
             _ => None,
         };
         Ok(Words(
@@ -62,7 +62,7 @@ impl<'de> Deserialize<'de> for Words {
                 }
                 NbtTag::IntArray(ints) => Some(ints.iter().map(i64::from).collect()),
                 NbtTag::LongArray(longs) => Some(longs.iter().collect()),
-                NbtTag::List(tags) => tags.iter().map(word).collect(),
+                NbtTag::List(tags) => tags.view().iter().map(word).collect(),
                 _ => None,
             },
         ))

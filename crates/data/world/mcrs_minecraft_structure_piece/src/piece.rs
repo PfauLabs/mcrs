@@ -822,6 +822,7 @@ pub struct GridTag {
 mod tests {
     use super::*;
     use mcrs_minecraft_nbt::NbtTag;
+    use mcrs_minecraft_nbt::TagRef;
 
     fn piece(id: &str, keys: Vec<(&str, NbtTag)>) -> NbtCompound {
         let mut piece = NbtCompound::new();
@@ -858,10 +859,7 @@ mod tests {
                 panic!("{saved:?}");
             };
             assert_eq!(*direction, expected);
-            assert_eq!(
-                written(&saved).node("D"),
-                Some(&NbtTag::Byte(expected as i8))
-            );
+            assert_eq!(written(&saved).get("D"), Some(TagRef::Byte(expected as i8)));
         }
     }
 
@@ -892,9 +890,9 @@ mod tests {
         ));
         let out = written(&saved);
         for key in ["TPX", "TPY", "TPZ"] {
-            assert_eq!(out.node(key), Some(&NbtTag::Int(0)), "{key}");
+            assert_eq!(out.get(key), Some(TagRef::Int(0)), "{key}");
         }
-        assert_eq!(out.node("Template"), Some(&NbtTag::from("")));
+        assert_eq!(out.get("Template"), Some(NbtTag::from("").view()));
     }
 
     fn jigsaw(element: NbtCompound) -> NbtCompound {
@@ -943,10 +941,14 @@ mod tests {
             element.insert("projection", "rigid".to_owned());
             element.insert("processors", saved.clone());
             let out = written(&read(jigsaw(element)));
-            let Some(NbtTag::Compound(element)) = out.node("pool_element") else {
+            let Some(element) = out.get_compound("pool_element") else {
                 panic!("{out:?}");
             };
-            assert_eq!(element.node("processors"), Some(&expected), "{saved:?}");
+            assert_eq!(
+                element.get("processors"),
+                Some(expected.view()),
+                "{saved:?}"
+            );
         }
     }
 

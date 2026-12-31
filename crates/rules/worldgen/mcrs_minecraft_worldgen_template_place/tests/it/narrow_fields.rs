@@ -73,7 +73,7 @@ fn block_tick(key: &str, tag: NbtTag) -> Read {
         ("t", NbtTag::Int(0)),
         ("p", NbtTag::Int(0)),
     ]);
-    tick.child_tags.retain(|(name, _)| name != key);
+    tick.retain(|name, _| name != key);
     tick.insert(key, tag);
     let tick = &column("block_ticks", tick).block_ticks[0];
     Read::Number(match key {

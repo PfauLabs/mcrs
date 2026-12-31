@@ -1,4 +1,5 @@
 use mcrs_minecraft_registry_fixtures::sorted;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
@@ -105,12 +106,8 @@ fn gzip(compound: NbtCompound) -> Vec<u8> {
     write_gzip_compound_tag_to_bytes(&compound).unwrap()
 }
 
-fn keys(compound: &NbtCompound) -> Vec<&str> {
-    compound
-        .child_tags
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect()
+fn keys(compound: &NbtCompound) -> Vec<Cow<'_, str>> {
+    compound.iter().map(|(name, _)| name.as_str()).collect()
 }
 
 fn clock(id: &str) -> ResourceLocationBuf {

@@ -7,7 +7,7 @@ use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -168,7 +168,9 @@ impl GeneratedEntity {
         )
     }
 
-    pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
+    pub fn from_compound<'a>(
+        compound: impl Into<CompoundRef<'a>>,
+    ) -> Result<Self, mcrs_minecraft_nbt::Error> {
         mcrs_minecraft_nbt_serde::from_compound(compound)
     }
 
@@ -936,9 +938,9 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for entity in all {
             let compound = to_nbt_compound(&entity).unwrap();
-            let id = compound.get_string("id").unwrap();
+            let id = compound.get_str("id").unwrap();
             assert_eq!(entity.kind.kind().as_static_str(), id);
-            seen.insert(id.to_owned());
+            seen.insert(id.clone().into_owned());
             assert_eq!(
                 GeneratedEntity::from_compound(&compound).unwrap(),
                 entity,

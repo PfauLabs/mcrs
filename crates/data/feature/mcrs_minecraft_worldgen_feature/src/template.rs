@@ -6,6 +6,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
@@ -598,7 +599,7 @@ fn freeze_palette(
     let mut markers = Vec::new();
     for &(pos, entry, resolved, nbt) in &placed {
         if entry.id.as_str() == Block::StructureBlock.as_static_str() {
-            markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt)));
+            markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt.view())));
         } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
             jigsaws.extend(jigsaw_block(report_as, pos, resolved, nbt, definitions));
         }
@@ -625,10 +626,10 @@ fn freeze_palette(
     }
 }
 
-fn data_marker(pos: [u16; 3], nbt: &NbtCompound) -> Option<DataMarker> {
-    (nbt.get_string("mode") == Some("DATA")).then(|| DataMarker {
+fn data_marker(pos: [u16; 3], nbt: CompoundRef<'_>) -> Option<DataMarker> {
+    (nbt.get_str("mode").as_deref() == Some("DATA")).then(|| DataMarker {
         pos,
-        metadata: nbt.get_string("metadata").unwrap_or_default().to_owned(),
+        metadata: nbt.get_str("metadata").unwrap_or_default().into_owned(),
     })
 }
 
