@@ -34,6 +34,17 @@ impl<'a> StrRef<'a> {
             None => non_ascii(self.0),
         }
     }
+
+    #[inline]
+    pub fn decode_into(self, text: &mut String) -> Result<(), MalformedString> {
+        match ascii_str(self.0) {
+            Some(ascii) => {
+                text.push_str(ascii);
+                Ok(())
+            }
+            None => append_non_ascii(self.0, text),
+        }
+    }
 }
 
 impl PartialEq<str> for StrRef<'_> {
@@ -56,20 +67,35 @@ fn has_no_four_byte_lead(bytes: &[u8]) -> bool {
 
 #[cold]
 fn non_ascii(bytes: &[u8]) -> Result<Cow<'_, str>, MalformedString> {
-    if has_no_four_byte_lead(bytes)
-        && let Ok(text) = core::str::from_utf8(bytes)
-    {
+    if let Some(text) = plain_utf8(bytes) {
         return Ok(Cow::Borrowed(text));
     }
-    decode(bytes).map(Cow::Owned)
+    let mut text = String::with_capacity(bytes.len());
+    append_characters(bytes, &mut text)?;
+    Ok(Cow::Owned(text))
 }
 
-fn decode(bytes: &[u8]) -> Result<String, MalformedString> {
-    let mut text = String::with_capacity(bytes.len());
+#[cold]
+fn append_non_ascii(bytes: &[u8], text: &mut String) -> Result<(), MalformedString> {
+    if let Some(plain) = plain_utf8(bytes) {
+        text.push_str(plain);
+        return Ok(());
+    }
+    let start = text.len();
+    append_characters(bytes, text).inspect_err(|_| text.truncate(start))
+}
+
+fn plain_utf8(bytes: &[u8]) -> Option<&str> {
+    core::str::from_utf8(bytes)
+        .ok()
+        .filter(|_| has_no_four_byte_lead(bytes))
+}
+
+fn append_characters(bytes: &[u8], text: &mut String) -> Result<(), MalformedString> {
     for character in (Characters { rest: bytes }) {
         text.push(character?);
     }
-    Ok(text)
+    Ok(())
 }
 
 fn decodes_to(bytes: &[u8], other: &str) -> bool {

@@ -403,6 +403,37 @@ fn a_read_and_a_walk_with_a_warm_index_do_not_allocate() {
 }
 
 #[test]
+fn a_string_is_appended_to_the_lent_text_and_a_malformed_one_leaves_it() {
+    let cases: &[(&[u8], Result<&str, MalformedString>)] = &[
+        (b"oak", Ok("<oak")),
+        ("\u{e9}".as_bytes(), Ok("<\u{e9}")),
+        (&[0xC0, 0x80], Ok("<\0")),
+        (&[0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80], Ok("<\u{1f600}")),
+        (&[0xC0, 0x80, 0xF0, 0x9F, 0x98, 0x80], Err(MalformedString)),
+    ];
+    let mut text = String::with_capacity(16);
+    for &(bytes, expected) in cases {
+        let mut input = vec![8];
+        input.extend((bytes.len() as u16).to_be_bytes());
+        input.extend_from_slice(bytes);
+        let (tag, _) = read(&input).unwrap();
+        let string = tag.unwrap().tag().as_str().unwrap();
+        text.clear();
+        text.push('<');
+
+        let before = allocations();
+        let appended = string.decode_into(&mut text);
+        assert_eq!(allocations() - before, 0);
+
+        assert_eq!(appended.map(|()| text.as_str()), expected);
+        assert_eq!(appended.err(), string.to_str().err());
+        if appended.is_err() {
+            assert_eq!(text, "<");
+        }
+    }
+}
+
+#[test]
 fn a_list_above_the_budget_puts_no_entry_in_the_index() {
     const ELEMENTS: i32 = 300_000;
     let mut input = vec![9, 10];

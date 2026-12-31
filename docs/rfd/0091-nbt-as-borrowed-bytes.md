@@ -978,6 +978,7 @@ pub enum StringPlace { Key, Value }
 impl<'a> StrRef<'a> {
     pub fn as_bytes(self) -> &'a [u8];
     pub fn to_str(self) -> Result<Cow<'a, str>, MalformedString>;
+    pub fn decode_into(self, text: &mut String) -> Result<(), MalformedString>; // appends
 }
 impl PartialEq<str> for StrRef<'_>;
 
