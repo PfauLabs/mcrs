@@ -244,10 +244,12 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             }
             self.scalar(input, total)?;
             container_length(before - input.len())?;
+            self.tags += count as u64;
         } else {
             if count > input.len() {
                 return Err(ReadError::UnexpectedEnd);
             }
+            self.tags += count as u64;
             let slot = self.open()?;
             for _ in 0..count {
                 self.payload(input, kind, level)?;
@@ -259,7 +261,6 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'_, V, INDEXED> {
             );
         }
         self.bytes += 4 * count as u64;
-        self.tags += count as u64;
         Ok(())
     }
 

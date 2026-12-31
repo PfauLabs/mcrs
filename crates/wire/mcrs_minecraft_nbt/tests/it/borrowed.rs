@@ -401,3 +401,18 @@ fn a_read_and_a_walk_with_a_warm_index_do_not_allocate() {
     assert_eq!(string.to_str().as_deref(), Ok("\0"));
     assert_eq!(allocations() - before, 1);
 }
+
+#[test]
+fn a_list_above_the_budget_puts_no_entry_in_the_index() {
+    const ELEMENTS: i32 = 300_000;
+    let mut input = vec![9, 10];
+    input.extend(ELEMENTS.to_be_bytes());
+    input.resize(input.len() + ELEMENTS as usize, 0);
+    let mut index = Index::default();
+
+    let before = allocations();
+    let read = TagView::read(&mut input.as_slice(), &mut Budget::default(), &mut index).map(drop);
+
+    assert_eq!(allocations() - before, 0);
+    assert_eq!(read, Err(ReadError::Budget));
+}
