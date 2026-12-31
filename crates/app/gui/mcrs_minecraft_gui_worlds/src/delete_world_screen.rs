@@ -1,4 +1,3 @@
-use crate::world_rows::ready;
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::{Component, Res, *};
 use mcrs_minecraft_client_local_world::{DeleteWorld, ReadWorldList, WorldList};
@@ -47,7 +46,8 @@ impl WidgetScreen for DeleteWorldScreen {
         font: &Font,
         source: &SystemParamItem<'_, '_, Self::Source>,
     ) -> Option<impl IntoIterator<Item = Widget>> {
-        let name = ready(source)
+        let name = source
+            .worlds()
             .iter()
             .find(|world| world.folder_id == self.folder_id)
             .map_or(self.folder_id.as_str(), |world| world.name());

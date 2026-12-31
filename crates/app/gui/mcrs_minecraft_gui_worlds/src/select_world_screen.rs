@@ -1,6 +1,5 @@
 use crate::create_world_screen::{CreateWorldParent, NewWorldForm, spawn_create_world_screen};
 use crate::delete_world_screen::DeleteWorldScreen;
-use crate::world_rows::ready;
 use bevy::prelude::{Commands, Component, *};
 use bevy::time::Real;
 use mcrs_minecraft_client_local_world::{PlayWorld, ReadWorldList, WorldList};
@@ -146,7 +145,7 @@ pub(crate) fn shown_worlds<'a>(
     list: &'a WorldList,
     query: &str,
 ) -> impl Iterator<Item = (usize, &'a WorldSummary)> {
-    let worlds = ready(list);
+    let worlds = list.worlds();
     let query = query.to_lowercase();
     worlds.iter().enumerate().filter(move |(_, world)| {
         query.is_empty()
