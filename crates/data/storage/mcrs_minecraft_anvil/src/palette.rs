@@ -1,8 +1,10 @@
+use std::borrow::Cow;
 use std::fmt;
 
-use serde::de::{DeserializeSeed, Error, MapAccess, SeqAccess, Visitor};
+use serde::de::{DeserializeSeed, Error, MapAccess, Visitor};
 use serde::ser::{SerializeSeq, SerializeStruct};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use smallvec::SmallVec;
 
 type Span = (u32, u32);
 
@@ -12,7 +14,7 @@ fn slice(text: &str, span: Span) -> &str {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct BlockStateList {
+pub(crate) struct BlockStateList {
     text: String,
     entries: Vec<Entry>,
     props: Vec<(Span, Span)>,
@@ -25,17 +27,17 @@ struct Entry {
 }
 
 impl BlockStateList {
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }
 
-    pub fn get(&self, index: usize) -> Option<(&str, Properties<'_>)> {
+    pub(crate) fn get(&self, index: usize) -> Option<(&str, ListedProperties<'_>)> {
         let entry = self.entries.get(index)?;
         let start = entry.props.0 as usize;
         let props = self.props.get(start..start + entry.props.1 as usize)?;
         Some((
             slice(&self.text, entry.name),
-            Properties {
+            ListedProperties {
                 text: &self.text,
                 props,
             },
@@ -66,42 +68,55 @@ impl BlockStateList {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Properties<'a> {
+pub(crate) struct ListedProperties<'a> {
     text: &'a str,
     props: &'a [(Span, Span)],
 }
 
-impl<'a> Properties<'a> {
-    pub fn len(&self) -> usize {
-        self.props.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
+impl<'a> ListedProperties<'a> {
+    pub(crate) fn is_empty(&self) -> bool {
         self.props.is_empty()
     }
 
-    pub fn get(&self, key: &str) -> Option<&'a str> {
-        self.props
-            .iter()
-            .find(|(k, _)| slice(self.text, *k) == key)
-            .map(|(_, v)| slice(self.text, *v))
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
         self.props
             .iter()
             .map(|&(k, v)| (slice(self.text, k), slice(self.text, v)))
     }
 }
 
-pub trait PaletteLookup<V> {
-    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<V>;
+type Text<'a> = Cow<'a, str>;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Properties<'a>(&'a [(Text<'a>, Text<'a>)]);
+
+impl<'a> Properties<'a> {
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn get(&self, key: &str) -> Option<&'a str> {
+        self.iter().find(|&(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
+        self.0.iter().map(|(k, v)| (&**k, &**v))
+    }
 }
 
-impl<'de> Deserialize<'de> for BlockStateList {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_seq(PaletteVisitor)
+pub(crate) struct PaletteEntry<'a> {
+    pub(crate) name: Text<'a>,
+    properties: SmallVec<[(Text<'a>, Text<'a>); 8]>,
+}
+
+impl PaletteEntry<'_> {
+    pub(crate) fn properties(&self) -> Properties<'_> {
+        Properties(&self.properties)
     }
+}
+
+pub trait PaletteLookup<V> {
+    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<V>;
 }
 
 impl Serialize for BlockStateList {
@@ -123,7 +138,7 @@ impl Serialize for BlockStateList {
 
 struct BlockState<'a> {
     id: &'a str,
-    properties: Properties<'a>,
+    properties: ListedProperties<'a>,
 }
 
 impl Serialize for BlockState<'_> {
@@ -135,91 +150,54 @@ impl Serialize for BlockState<'_> {
     }
 }
 
-impl Serialize for Properties<'_> {
+impl Serialize for ListedProperties<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_map(self.iter())
     }
 }
 
-struct PaletteVisitor;
-
-impl<'de> Visitor<'de> for PaletteVisitor {
-    type Value = BlockStateList;
-
-    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a palette list")
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<BlockStateList, A::Error> {
-        let mut palette = BlockStateList::default();
-        if let Some(hint) = seq.size_hint() {
-            palette.entries.reserve(hint);
-        }
-        while seq
-            .next_element_seed(EntrySeed {
-                palette: &mut palette,
-            })?
-            .is_some()
-        {}
-        Ok(palette)
+impl<'de> Deserialize<'de> for PaletteEntry<'de> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(EntryVisitor)
     }
 }
 
-struct EntrySeed<'p> {
-    palette: &'p mut BlockStateList,
-}
+struct EntryVisitor;
 
-impl<'de> DeserializeSeed<'de> for EntrySeed<'_> {
-    type Value = ();
-
-    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
-        deserializer.deserialize_any(EntryVisitor {
-            palette: self.palette,
-        })
-    }
-}
-
-struct EntryVisitor<'p> {
-    palette: &'p mut BlockStateList,
-}
-
-impl<'de> Visitor<'de> for EntryVisitor<'_> {
-    type Value = ();
+impl<'de> Visitor<'de> for EntryVisitor {
+    type Value = PaletteEntry<'de>;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a block state or a biome name")
     }
 
-    fn visit_str<E: Error>(self, value: &str) -> Result<(), E> {
-        let name = self.palette.push_str(value);
-        let props = (self.palette.props.len() as u32, 0);
-        self.palette.entries.push(Entry { name, props });
-        Ok(())
+    fn visit_borrowed_str<E: Error>(self, name: &'de str) -> Result<PaletteEntry<'de>, E> {
+        Ok(PaletteEntry {
+            name: Cow::Borrowed(name),
+            properties: SmallVec::new(),
+        })
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
-        let start = self.palette.props.len() as u32;
-        let mut name: Option<Span> = None;
+    fn visit_str<E: Error>(self, name: &str) -> Result<PaletteEntry<'de>, E> {
+        Ok(PaletteEntry {
+            name: Cow::Owned(name.to_owned()),
+            properties: SmallVec::new(),
+        })
+    }
 
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<PaletteEntry<'de>, A::Error> {
+        let mut name = None;
+        let mut properties = SmallVec::new();
         while let Some(field) = map.next_key::<Field>()? {
             match field {
-                Field::Id => {
-                    let span = map.next_value_seed(TextSeed {
-                        text: &mut self.palette.text,
-                    })?;
-                    name = Some(span);
-                }
-                Field::Properties => {
-                    let BlockStateList { text, props, .. } = &mut *self.palette;
-                    map.next_value_seed(PropertiesSeed { text, props })?;
-                }
+                Field::Id => name = Some(map.next_value_seed(TextVisitor)?),
+                Field::Properties => map.next_value_seed(PropertiesSeed(&mut properties))?,
             }
         }
-
-        let name = name.ok_or_else(|| A::Error::missing_field("id"))?;
-        let props = (start, self.palette.props.len() as u32 - start);
-        self.palette.entries.push(Entry { name, props });
-        Ok(())
+        Ok(PaletteEntry {
+            name: name.ok_or_else(|| A::Error::missing_field("id"))?,
+            properties,
+        })
     }
 }
 
@@ -252,42 +230,35 @@ impl Visitor<'_> for FieldVisitor {
     }
 }
 
-struct TextSeed<'p> {
-    text: &'p mut String,
-}
+struct TextVisitor;
 
-impl<'de> DeserializeSeed<'de> for TextSeed<'_> {
-    type Value = Span;
+impl<'de> DeserializeSeed<'de> for TextVisitor {
+    type Value = Text<'de>;
 
-    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Span, D::Error> {
-        deserializer.deserialize_str(TextVisitor { text: self.text })
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Text<'de>, D::Error> {
+        deserializer.deserialize_str(self)
     }
 }
 
-struct TextVisitor<'p> {
-    text: &'p mut String,
-}
-
-impl Visitor<'_> for TextVisitor<'_> {
-    type Value = Span;
+impl<'de> Visitor<'de> for TextVisitor {
+    type Value = Text<'de>;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a string")
     }
 
-    fn visit_str<E: Error>(self, value: &str) -> Result<Span, E> {
-        let start = self.text.len() as u32;
-        self.text.push_str(value);
-        Ok((start, value.len() as u32))
+    fn visit_borrowed_str<E: Error>(self, value: &'de str) -> Result<Text<'de>, E> {
+        Ok(Cow::Borrowed(value))
+    }
+
+    fn visit_str<E: Error>(self, value: &str) -> Result<Text<'de>, E> {
+        Ok(Cow::Owned(value.to_owned()))
     }
 }
 
-struct PropertiesSeed<'p> {
-    text: &'p mut String,
-    props: &'p mut Vec<(Span, Span)>,
-}
+struct PropertiesSeed<'p, 'de>(&'p mut SmallVec<[(Text<'de>, Text<'de>); 8]>);
 
-impl<'de> DeserializeSeed<'de> for PropertiesSeed<'_> {
+impl<'de> DeserializeSeed<'de> for PropertiesSeed<'_, 'de> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -295,7 +266,7 @@ impl<'de> DeserializeSeed<'de> for PropertiesSeed<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for PropertiesSeed<'_> {
+impl<'de> Visitor<'de> for PropertiesSeed<'_, 'de> {
     type Value = ();
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -303,9 +274,9 @@ impl<'de> Visitor<'de> for PropertiesSeed<'_> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
-        while let Some(key) = map.next_key_seed(TextSeed { text: self.text })? {
-            let value = map.next_value_seed(TextSeed { text: self.text })?;
-            self.props.push((key, value));
+        while let Some(key) = map.next_key_seed(TextVisitor)? {
+            let value = map.next_value_seed(TextVisitor)?;
+            self.0.push((key, value));
         }
         Ok(())
     }

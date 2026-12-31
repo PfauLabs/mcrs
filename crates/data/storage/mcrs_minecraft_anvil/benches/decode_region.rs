@@ -3,6 +3,7 @@ use std::hint::black_box;
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_fixtures::fixture;
 
 #[path = "../tests/it/region_chunks.rs"]
 mod region_chunks;
@@ -54,6 +55,15 @@ fn bench_decode(c: &mut Criterion) {
                     parse_chunk(nbt, &mut Names, &mut Names, |_| true).expect("fixture parses"),
                 );
             }
+        });
+    });
+
+    let full = fixture("vanilla_chunk").file("chunk_full.nbt").bytes();
+    group.throughput(Throughput::Elements(1));
+    group.bench_function("parse_full_chunk", |b| {
+        b.iter(|| {
+            parse_chunk(black_box(&full), &mut Names, &mut Names, |_| true)
+                .expect("the full chunk parses")
         });
     });
 

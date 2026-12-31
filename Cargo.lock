@@ -4508,6 +4508,7 @@ dependencies = [
  "mcrs_minecraft_structure_piece",
  "mcrs_voxel",
  "serde",
+ "smallvec",
  "thiserror 2.0.18",
 ]
 
