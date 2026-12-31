@@ -1,8 +1,10 @@
-use crate::input::take_array;
-use crate::{Decode, Encode, Result, Sink};
+use alloc::vec::Vec;
+
+use crate::input::{take, take_array};
+use crate::{Decode, Encode, ErrorKind, Result, Sink};
 
 macro_rules! numbers {
-    ($($ty:ty $({ $($extra:item)+ })?),+ $(,)?) => {$(
+    ($($ty:ty $({ $($encode:item)* } { $($decode:item)* })?),+ $(,)?) => {$(
         impl Encode for $ty {
             #[inline]
             fn encode(&self, out: &mut impl Sink) -> Result<()> {
@@ -10,7 +12,7 @@ macro_rules! numbers {
                 Ok(())
             }
 
-            $($($extra)+)?
+            $($($encode)*)?
         }
 
         impl Decode<'_> for $ty {
@@ -18,6 +20,8 @@ macro_rules! numbers {
             fn decode(input: &mut &[u8]) -> Result<Self> {
                 take_array(input).map(|bytes| Self::from_be_bytes(*bytes))
             }
+
+            $($($decode)*)?
         }
     )+};
 }
@@ -29,24 +33,58 @@ numbers!(
             out.put(items);
             Ok(())
         }
+    } {
+        #[inline]
+        fn decode_items(len: usize, input: &mut &[u8]) -> Result<Vec<u8>> {
+            take(input, len).map(<[u8]>::to_vec)
+        }
+
+        #[inline]
+        fn decode_array<const N: usize>(input: &mut &[u8]) -> Result<[u8; N]> {
+            take_array(input).copied()
+        }
     },
-    u16,
-    u32,
-    u64,
-    u128,
-    i8,
-    i16,
-    i32,
-    i64,
-    i128,
-    f32,
-    f64,
+    i8 {
+        #[inline]
+        fn encode_items(items: &[i8], out: &mut impl Sink) -> Result<()> {
+            out.put(bytemuck::cast_slice(items));
+            Ok(())
+        }
+    } {
+        #[inline]
+        fn decode_array<const N: usize>(input: &mut &[u8]) -> Result<[i8; N]> {
+            take_array::<N>(input).map(|bytes| bytes.map(u8::cast_signed))
+        }
+    },
 );
+
+macro_rules! wide_numbers {
+    ($($ty:ty),+ $(,)?) => {$(
+        numbers!($ty {} {
+            #[inline]
+            fn decode_array<const N: usize>(input: &mut &[u8]) -> Result<[$ty; N]> {
+                let bytes = take(input, N.saturating_mul(size_of::<$ty>()))?;
+                let (chunks, _) = bytes.as_chunks();
+                <&[_; N]>::try_from(chunks)
+                    .map(|chunks| chunks.map(<$ty>::from_be_bytes))
+                    .map_err(|_| ErrorKind::UnexpectedEnd.into())
+            }
+        });
+    )+};
+}
+
+wide_numbers!(u16, u32, u64, u128, i16, i32, i64, i128, f32, f64);
 
 impl Encode for bool {
     #[inline]
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         u8::from(*self).encode(out)
+    }
+
+    #[inline]
+    fn encode_items(items: &[bool], out: &mut impl Sink) -> Result<()> {
+        out.put(bytemuck::cast_slice(items));
+        Ok(())
     }
 }
 

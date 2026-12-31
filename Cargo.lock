@@ -14187,6 +14187,8 @@ dependencies = [
 name = "mcrs_minecraft_wire"
 version = "0.6.0"
 dependencies = [
+ "arrayvec",
+ "bytemuck",
  "bytes",
  "derive-where",
  "glam",

@@ -5,8 +5,6 @@ use core::ops::Deref;
 use crate::input::{check_limit, take, take_array};
 use crate::{Decode, DecodeWithin, Encode, EncodeWithin, Result, Sink, decode_count, encode_count};
 
-const MAX_RESERVE: usize = 1 << 20;
-
 impl<T: Encode> EncodeWithin for [T] {
     #[inline]
     fn encode_within(&self, max: usize, out: &mut impl Sink) -> Result<()> {
@@ -39,11 +37,7 @@ impl<T: Encode> Encode for Vec<T> {
 impl<'a, T: Decode<'a>> DecodeWithin<'a> for Vec<T> {
     fn decode_within(max: usize, input: &mut &'a [u8]) -> Result<Self> {
         let len = decode_count(input, max)?;
-        let mut items = Vec::with_capacity(len.min(MAX_RESERVE / size_of::<T>().max(1)));
-        for _ in 0..len {
-            items.push(T::decode(input)?);
-        }
-        Ok(items)
+        T::decode_items(len, input)
     }
 }
 
@@ -82,6 +76,20 @@ impl<'a> Decode<'a> for &'a [u8] {
     }
 }
 
+impl<'a> DecodeWithin<'a> for &'a [i8] {
+    #[inline]
+    fn decode_within(max: usize, input: &mut &'a [u8]) -> Result<Self> {
+        <&[u8]>::decode_within(max, input).map(bytemuck::cast_slice)
+    }
+}
+
+impl<'a> Decode<'a> for &'a [i8] {
+    #[inline]
+    fn decode(input: &mut &'a [u8]) -> Result<Self> {
+        Self::decode_within(usize::MAX, input)
+    }
+}
+
 impl<T: Encode, const N: usize> Encode for [T; N] {
     #[inline]
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
@@ -89,14 +97,10 @@ impl<T: Encode, const N: usize> Encode for [T; N] {
     }
 }
 
-impl<'a, T: Decode<'a> + Default, const N: usize> Decode<'a> for [T; N] {
+impl<'a, T: Decode<'a>, const N: usize> Decode<'a> for [T; N] {
     #[inline]
     fn decode(input: &mut &'a [u8]) -> Result<Self> {
-        let mut values = core::array::from_fn(|_| T::default());
-        for value in &mut values {
-            *value = T::decode(input)?;
-        }
-        Ok(values)
+        T::decode_array(input)
     }
 }
 

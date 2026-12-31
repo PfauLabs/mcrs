@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_wire_macros.workspace = true
+arrayvec.workspace = true
+bytemuck.workspace = true
 bytes = { workspace = true, optional = true }
 glam = { workspace = true, features = ["nostd-libm"], optional = true }
 serde = { workspace = true, optional = true }

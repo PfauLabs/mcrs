@@ -12,8 +12,8 @@ use crate::{
 
 impl<'a> Decode<'a> for ResourceLocation<'a> {
     fn decode(input: &mut &'a [u8]) -> Result<Self> {
-        ResourceLocation::read(decode_text(input, MAX_TEXT_UNITS)?)
-            .map_err(|_| Error::invalid("not a valid resource location"))
+        ResourceLocation::parse(decode_text(input, MAX_TEXT_UNITS)?)
+            .ok_or_else(|| Error::invalid("not a valid resource location"))
     }
 }
 
