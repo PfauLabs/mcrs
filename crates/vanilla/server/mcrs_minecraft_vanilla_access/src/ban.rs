@@ -60,7 +60,7 @@ fn online_or_offline(targets: &CommandTargets, name: &str) -> (Uuid, String) {
     }
 }
 
-fn reason_text(reason: Option<&str>) -> Text {
+pub(crate) fn reason_text(reason: Option<&str>) -> Text {
     match reason {
         Some(reason) => reason.to_owned().into_text(),
         None => Text::translate(DEFAULT_REASON, vec![]),

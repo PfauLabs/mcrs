@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{GameModeChanged, player_dimensions};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_shared::PlayerFlying;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_value::ShiftKey;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
@@ -66,12 +65,9 @@ fn stop_flight_near_ground(
     };
     let view = View::new(&block_world, &NoEntities, &tables);
     let entity = QueryEntity {
-        key: EntityUuid::default(),
         position: transform.translation,
-        fall_distance: 0.0,
         shift,
-        powder_snow_solid: false,
-        walks_on_powder_snow: false,
+        ..QueryEntity::default()
     };
     let dimensions = player_dimensions(*pose, attributes);
     if near_ground(view, &entity, dimensions, &mut scratch) {

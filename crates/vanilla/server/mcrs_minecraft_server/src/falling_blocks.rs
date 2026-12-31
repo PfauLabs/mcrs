@@ -1,5 +1,3 @@
-use std::sync::LazyLock;
-
 use bevy_app::{App, Plugin, SubApp};
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_falling_block::{ConcretePairsFile, PackConcretePairs};
@@ -11,19 +9,18 @@ const MCRS_CONCRETE_PAIRS: &str = include_str!(
     "../../../../../assets/mcrs/datapacks/mcrs/mcrs/falling_block/concrete_pairs.json"
 );
 
-static CONCRETE_PAIRS: LazyLock<Vec<PackConcretePairs>> =
-    LazyLock::new(
-        || match serde_json::from_str::<ConcretePairsFile>(MCRS_CONCRETE_PAIRS) {
-            Ok(file) => vec![PackConcretePairs {
-                pack: "mcrs".to_owned(),
-                file,
-            }],
-            Err(error) => {
-                tracing::warn!("the concrete pairs of the mcrs pack do not read: {error}");
-                Vec::new()
-            }
-        },
-    );
+fn concrete_pairs() -> Vec<PackConcretePairs> {
+    match serde_json::from_str::<ConcretePairsFile>(MCRS_CONCRETE_PAIRS) {
+        Ok(file) => vec![PackConcretePairs {
+            pack: "mcrs".to_owned(),
+            file,
+        }],
+        Err(error) => {
+            tracing::warn!("the concrete pairs of the mcrs pack do not read: {error}");
+            Vec::new()
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct VanillaFallingBlockPlugin;
@@ -34,7 +31,7 @@ impl Plugin for VanillaFallingBlockPlugin {
             .get_resource_or_init::<DimensionBuilders>()
             .add(build_dimension_motion);
         app.add_plugins(FallingBlockPlugin {
-            concrete_pairs: CONCRETE_PAIRS.clone(),
+            concrete_pairs: concrete_pairs(),
             ..Default::default()
         });
     }

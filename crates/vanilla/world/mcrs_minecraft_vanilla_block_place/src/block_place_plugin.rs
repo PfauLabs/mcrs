@@ -147,7 +147,7 @@ fn request_placement(
         } else {
             Direction::Down
         };
-        packets.write_batch(height_message(session, side, &heights));
+        packets.write(height_message(session, side, &heights));
         return;
     }
     let slot = match request.hand {
@@ -259,7 +259,7 @@ struct Refresh {
 impl Refresh {
     fn refuse(self, view: &impl Volume, packets: &mut MessageWriter<OutboundPlayerPacket>) {
         if self.limit_message {
-            packets.write_batch(height_message(self.session, self.face, &view.block_ys()));
+            packets.write(height_message(self.session, self.face, &view.block_ys()));
         }
     }
 
@@ -336,7 +336,7 @@ fn height_message(
     session: PlayerSession,
     side: Direction,
     heights: &RangeInclusive<i32>,
-) -> Option<OutboundPlayerPacket> {
+) -> OutboundPlayerPacket {
     let (key, limit) = if side == Direction::Up {
         ("build.tooHigh", *heights.end())
     } else {
@@ -344,11 +344,11 @@ fn height_message(
     };
     let text: Text =
         Text::translate_args(key, vec![TranslateArg::Number(NbtTag::Int(limit))]).color(Color::RED);
-    Some(to(
+    to(
         session,
         PacketPayload::SystemChat {
             content: text,
             overlay: true,
         },
-    ))
+    )
 }

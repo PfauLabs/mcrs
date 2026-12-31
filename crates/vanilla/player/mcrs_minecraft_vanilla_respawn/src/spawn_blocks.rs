@@ -13,7 +13,6 @@ use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
@@ -92,12 +91,8 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
 
     fn collides(&self, feet: DVec3) -> bool {
         let entity = QueryEntity {
-            key: EntityUuid::default(),
             position: feet,
-            fall_distance: 0.0,
-            shift: false,
-            powder_snow_solid: false,
-            walks_on_powder_snow: false,
+            ..QueryEntity::default()
         };
         let view = View::new(&self.world, &NoEntities, self.tables);
         intersects(view, &entity, player_box(feet), &mut Vec::new())
