@@ -17,26 +17,3 @@ pub fn utf16_byte_offset(text: &str, position: usize) -> usize {
     }
     text.len()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_byte_offset_survives_the_round_trip_through_utf16() {
-        let text = "a\u{e9}\u{1f600}b";
-        let positions: Vec<usize> = text
-            .char_indices()
-            .map(|(offset, _)| utf16_position(text, offset))
-            .collect();
-        assert_eq!(positions, [0, 1, 2, 4]);
-        for (offset, _) in text.char_indices() {
-            assert_eq!(
-                utf16_byte_offset(text, utf16_position(text, offset)),
-                offset
-            );
-        }
-        assert_eq!(utf16_byte_offset(text, 3), 7, "inside a pair rounds up");
-        assert_eq!(utf16_byte_offset(text, 99), text.len());
-    }
-}

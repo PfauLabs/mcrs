@@ -14213,9 +14213,10 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_wire",
  "mcrs_minecraft_wire_macros",
+ "mcrs_test_alloc",
  "mcrs_voxel",
- "rand 0.10.0",
  "serde",
+ "serde_json",
  "uuid",
 ]
 

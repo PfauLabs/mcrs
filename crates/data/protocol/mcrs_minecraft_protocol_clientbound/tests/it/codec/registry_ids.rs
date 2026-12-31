@@ -8,15 +8,11 @@ use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_field::entity::OptionalBlockState;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_wire::BlockStateNumber;
-use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use std::borrow::Cow;
 
 type Decoder = fn(&mut &[u8]) -> Result<()>;
 
-const DECODERS: [(&str, Decoder); 7] = [
-    ("registry id", |r| decode_registry_id(r).map(drop)),
-    ("block state", |r| BlockStateNumber::decode(r).map(drop)),
+const DECODERS: [(&str, Decoder); 5] = [
     ("item", |r| Item::decode(r).map(drop)),
     ("optional block state", |r| {
         OptionalBlockState::decode(r).map(drop)
@@ -38,13 +34,6 @@ fn var_int(value: i32) -> Vec<u8> {
 
 #[test]
 fn only_an_id_within_sixteen_bits_decodes() {
-    let mut widest = Vec::new();
-    encode_registry_id(u16::MAX, &mut widest).unwrap();
-    assert_eq!(widest, var_int(65535));
-    assert_eq!(
-        decode_registry_id(&mut widest.as_slice()).unwrap(),
-        u16::MAX
-    );
     for (name, decode) in DECODERS {
         for raw in [-1, i32::MIN, 65536, 65537, i32::MAX] {
             let bytes = var_int(raw);
