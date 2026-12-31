@@ -1,6 +1,7 @@
 use crate::nbt_read_helper::{NbtReadHelper, READ_STEP, cautious_capacity, get_nbt_string};
+use crate::wire::SinkWriter;
 use crate::write_adaptor::WriteAdaptor;
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{Decode, Encode, Sink};
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
 use std::io::{Cursor, Read, Seek, Write};
@@ -1169,8 +1170,8 @@ pub fn rest_after(r: &[u8], position: u64) -> mcrs_minecraft_wire::Result<&[u8]>
 }
 
 impl Encode for NbtCompound {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        let mut writer = WriteAdaptor::new(&mut w);
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        let mut writer = WriteAdaptor::new(SinkWriter(out));
         writer
             .write_u8(crate::COMPOUND_ID)
             .map_err(mcrs_minecraft_wire::Error::other)?;
@@ -1190,8 +1191,8 @@ impl Decode<'_> for NbtCompound {
 }
 
 impl Encode for NbtTag {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.serialize(&mut WriteAdaptor::new(&mut w))
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.serialize(&mut WriteAdaptor::new(SinkWriter(out)))
             .map_err(mcrs_minecraft_wire::Error::other)
     }
 }

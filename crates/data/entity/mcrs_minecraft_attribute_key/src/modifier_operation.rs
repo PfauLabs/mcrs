@@ -69,8 +69,8 @@ impl FromStr for ModifierOperation {
 
 #[cfg(feature = "wire")]
 impl mcrs_minecraft_wire::Encode for ModifierOperation {
-    fn encode(&self, w: impl std::io::Write) -> mcrs_minecraft_wire::Result<()> {
-        mcrs_minecraft_wire::VarInt(i32::from(u8::from(*self))).encode(w)
+    fn encode(&self, out: &mut impl mcrs_minecraft_wire::Sink) -> mcrs_minecraft_wire::Result<()> {
+        mcrs_minecraft_wire::VarInt(i32::from(u8::from(*self))).encode(out)
     }
 }
 

@@ -1,26 +1,50 @@
-use std::borrow::Cow;
-use std::fmt::Display;
-use std::io::Write;
+use std::fmt;
 use std::ops::Deref;
 
 #[cfg(feature = "resource")]
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 
-use crate::check_len::check_len;
-use crate::codec::{decode_bounded_vec, decode_str, encode_len, encode_str};
-use crate::raw::RawBytes;
-use crate::{Decode, Encode, Result};
+use crate::{Decode, Encode, Result, Sink};
 #[cfg(feature = "resource")]
 use crate::{FromWire, WireNames};
 
-#[derive(Copy, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct Bounded<T, const MAX: usize>(pub T);
 
-impl<T, const MAX: usize> Bounded<T, MAX> {
-    pub fn map_into<U: From<T>>(self) -> Bounded<U, MAX> {
-        Bounded(self.0.into())
+pub trait EncodeWithin {
+    fn encode_within(&self, max: usize, out: &mut impl Sink) -> Result<()>;
+}
+
+pub trait DecodeWithin<'a>: Sized {
+    fn decode_within(max: usize, input: &mut &'a [u8]) -> Result<Self>;
+}
+
+impl<T: EncodeWithin, const MAX: usize> Encode for Bounded<T, MAX> {
+    #[inline]
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.0.encode_within(MAX, out)
+    }
+}
+
+impl<'a, T: DecodeWithin<'a>, const MAX: usize> Decode<'a> for Bounded<T, MAX> {
+    #[inline]
+    fn decode(input: &mut &'a [u8]) -> Result<Self> {
+        T::decode_within(MAX, input).map(Bounded)
+    }
+}
+
+impl<T: EncodeWithin + ?Sized> EncodeWithin for &T {
+    #[inline]
+    fn encode_within(&self, max: usize, out: &mut impl Sink) -> Result<()> {
+        (**self).encode_within(max, out)
+    }
+}
+
+impl<T: EncodeWithin + ?Sized> EncodeWithin for Box<T> {
+    #[inline]
+    fn encode_within(&self, max: usize, out: &mut impl Sink) -> Result<()> {
+        (**self).encode_within(max, out)
     }
 }
 
@@ -38,8 +62,8 @@ impl<T, const MAX: usize> From<T> for Bounded<T, MAX> {
     }
 }
 
-impl<T: Display, const MAX: usize> Display for Bounded<T, MAX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: fmt::Display, const MAX: usize> fmt::Display for Bounded<T, MAX> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
     }
 }
@@ -67,100 +91,5 @@ impl<T: FromWire, const MAX: usize> FromWire for Bounded<T, MAX> {
 
     fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError> {
         self.0.to_wire(ctx).map(Bounded)
-    }
-}
-
-fn encode_bounded_slice<T: Encode>(items: &[T], max_len: usize, mut w: impl Write) -> Result<()> {
-    check_len(items.len(), max_len)?;
-    encode_len(items.len(), &mut w)?;
-    T::encode_slice(items, w)
-}
-
-impl<T: Encode, const MAX_LEN: usize> Encode for Bounded<&'_ [T], MAX_LEN> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        encode_bounded_slice(self.0, MAX_LEN, w)
-    }
-}
-
-impl<'a, const MAX_LEN: usize> Decode<'a> for Bounded<&'a [u8], MAX_LEN> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        let res = <&[u8]>::decode(r)?;
-        check_len(res.len(), MAX_LEN)?;
-        Ok(Bounded(res))
-    }
-}
-
-impl<T: Encode, const MAX_LEN: usize> Encode for Bounded<Vec<T>, MAX_LEN> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        encode_bounded_slice(self.0.as_slice(), MAX_LEN, w)
-    }
-}
-
-impl<'a, T: Decode<'a>, const MAX_LEN: usize> Decode<'a> for Bounded<Vec<T>, MAX_LEN> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        Ok(Bounded(decode_bounded_vec(r, MAX_LEN)?))
-    }
-}
-
-impl<'a, T: Decode<'a>, const MAX_LEN: usize> Decode<'a> for Bounded<Box<[T]>, MAX_LEN> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        Ok(Bounded(decode_bounded_vec::<T>(r, MAX_LEN)?.into()))
-    }
-}
-
-impl<const MAX_CHARS: usize> Encode for Bounded<&'_ str, MAX_CHARS> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        encode_str(self.0, MAX_CHARS, w)
-    }
-}
-
-impl<'a, const MAX_CHARS: usize> Decode<'a> for Bounded<&'a str, MAX_CHARS> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        Ok(Bounded(decode_str(r, MAX_CHARS)?))
-    }
-}
-
-impl<const MAX_CHARS: usize> Encode for Bounded<String, MAX_CHARS> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        encode_str(self.0.as_str(), MAX_CHARS, w)
-    }
-}
-
-impl<const MAX_CHARS: usize> Decode<'_> for Bounded<String, MAX_CHARS> {
-    fn decode(r: &mut &'_ [u8]) -> Result<Self> {
-        Ok(Bounded(decode_str(r, MAX_CHARS)?.into()))
-    }
-}
-
-impl<const MAX_CHARS: usize> Decode<'_> for Bounded<Box<str>, MAX_CHARS> {
-    fn decode(r: &mut &'_ [u8]) -> Result<Self> {
-        Ok(Bounded(decode_str(r, MAX_CHARS)?.into()))
-    }
-}
-
-impl<const MAX_BYTES: usize> Encode for Bounded<RawBytes<'_>, MAX_BYTES> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        check_len(self.len(), MAX_BYTES)?;
-        self.0.encode(w)
-    }
-}
-
-impl<'a, const MAX_BYTES: usize> Decode<'a> for Bounded<RawBytes<'a>, MAX_BYTES> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        check_len(r.len(), MAX_BYTES)?;
-        Ok(Bounded(RawBytes::decode(r)?))
-    }
-}
-
-impl<const MAX_LEN: usize> Encode for Bounded<Cow<'_, RawBytes<'_>>, MAX_LEN> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
-    }
-}
-
-impl<'a, const MAX_LEN: usize> Decode<'a> for Bounded<Cow<'a, RawBytes<'a>>, MAX_LEN> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        let Bounded(raw) = Bounded::<RawBytes<'a>, MAX_LEN>::decode(r)?;
-        Ok(Bounded(Cow::Owned(raw)))
     }
 }

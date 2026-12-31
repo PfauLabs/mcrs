@@ -1,8 +1,7 @@
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, Wire};
 use mcrs_minecraft_text::{ItemHover, TextMap};
-use mcrs_minecraft_wire::{Decode, Encode, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink};
 use serde::{Deserialize, Deserializer, Serialize, de};
-use std::io::Write;
 
 use crate::item_hover_map::ItemHoverMap;
 use crate::resolved_item::ResolvedItem;
@@ -14,8 +13,8 @@ use crate::resolved_item::ResolvedItem;
 pub struct ItemValue<M: Refs = Resolved>(pub M::Value<ResolvedItem>);
 
 impl Encode for ItemValue<Wire> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.0.encode(out)
     }
 }
 

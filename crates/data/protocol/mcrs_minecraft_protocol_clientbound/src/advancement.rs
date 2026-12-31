@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -7,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
+use mcrs_minecraft_wire::Sink;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -22,8 +21,8 @@ impl AdvancementType {
 }
 
 impl Encode for AdvancementType {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        mcrs_minecraft_protocol::VarInt(*self as i32).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        mcrs_minecraft_protocol::VarInt(*self as i32).encode(out)
     }
 }
 
@@ -67,11 +66,11 @@ const FLAG_SHOW_TOAST: i32 = 2;
 const FLAG_HIDDEN: i32 = 4;
 
 impl Encode for DisplayInfo<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.title.encode(&mut w)?;
-        self.description.encode(&mut w)?;
-        self.icon.encode(&mut w)?;
-        self.frame.encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.title.encode(out)?;
+        self.description.encode(out)?;
+        self.icon.encode(out)?;
+        self.frame.encode(out)?;
         let mut flags = 0;
         if self.background.is_some() {
             flags |= FLAG_BACKGROUND;
@@ -82,9 +81,9 @@ impl Encode for DisplayInfo<Wire> {
         if self.hidden {
             flags |= FLAG_HIDDEN;
         }
-        flags.encode(&mut w)?;
+        flags.encode(out)?;
         if let Some(background) = &self.background {
-            background.encode(&mut w)?;
+            background.encode(out)?;
         }
         Ok(())
     }

@@ -18,7 +18,7 @@ bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_wire = { workspace = true, features = ["uuid", "serde"] }
+mcrs_minecraft_wire = { workspace = true, features = ["uuid", "serde", "bytes"] }
 thiserror.workspace = true
 serde = { workspace = true, features = ["derive"] }
 uuid = { workspace = true, features = ["serde"] }

@@ -1,10 +1,10 @@
 use std::fmt;
-use std::io::Write;
 use std::marker::PhantomData;
 
 use serde::{Deserialize, Serialize};
 
 use crate::{Context, Encode, Result, VarInt};
+use mcrs_minecraft_wire::Sink;
 
 pub trait Packet: std::fmt::Debug {
     const ID: i32;
@@ -12,15 +12,15 @@ pub trait Packet: std::fmt::Debug {
     const SIDE: PacketSide;
     const STATE: ConnectionState;
 
-    fn encode_with_id(&self, mut w: impl Write) -> Result<()>
+    fn encode_with_id(&self, out: &mut impl Sink) -> Result<()>
     where
         Self: Encode,
     {
         VarInt(Self::ID)
-            .encode(&mut w)
+            .encode(out)
             .context("failed to encode packet ID")?;
 
-        self.encode(w)
+        self.encode(out)
     }
 }
 
@@ -62,7 +62,8 @@ impl<P: Packet> Packet for EncodedBody<'_, P> {
 }
 
 impl<P> Encode for EncodedBody<'_, P> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        Ok(w.write_all(self.0)?)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        out.put(self.0);
+        Ok(())
     }
 }

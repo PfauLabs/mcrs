@@ -14,7 +14,7 @@ pub(crate) fn expand(shape: &Shape) -> TokenStream {
             let parameter = if slots.is_empty() {
                 quote!(_)
             } else {
-                quote!(mut #out)
+                quote!(#out)
             };
             (
                 parameter,
@@ -35,13 +35,13 @@ pub(crate) fn expand(shape: &Shape) -> TokenStream {
                     Self::#variant #fields => {
                         ::mcrs_minecraft_wire::__private::Encode::encode(
                             &::mcrs_minecraft_wire::__private::VarInt(#tag),
-                            &mut #out,
+                            #out,
                         )?;
                         #writes
                     }
                 }
             });
-            (quote!(mut #out), quote!(match self { #(#arms)* }))
+            (quote!(#out), quote!(match self { #(#arms)* }))
         }
     };
 
@@ -56,7 +56,7 @@ pub(crate) fn expand(shape: &Shape) -> TokenStream {
         {
             fn encode(
                 &self,
-                #parameter: impl ::std::io::Write,
+                #parameter: &mut impl ::mcrs_minecraft_wire::__private::Sink,
             ) -> ::mcrs_minecraft_wire::__private::Result<()> {
                 #body
                 ::core::result::Result::Ok(())
@@ -77,7 +77,7 @@ fn writes(owner: &str, slots: &[Slot], out: &Ident) -> TokenStream {
         .map(|slot| {
             let binding = &slot.binding;
             let site = site(owner, &slot.member);
-            quote!(::mcrs_minecraft_wire::__private::write(#binding, &mut #out, #site)?;)
+            quote!(::mcrs_minecraft_wire::__private::write(#binding, #out, #site)?;)
         })
         .collect()
 }

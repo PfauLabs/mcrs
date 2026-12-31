@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_wire_macros.workspace = true
+bytes = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"], optional = true }
 serde = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
@@ -21,10 +22,11 @@ mcrs_minecraft_resource_id = { workspace = true, optional = true }
 derive-where = { workspace = true, optional = true }
 
 [features]
+bytes = ["dep:bytes"]
 resource = ["dep:mcrs_minecraft_resource", "dep:mcrs_minecraft_resource_id", "dep:derive-where"]
 voxel = ["dep:mcrs_voxel"]
 
 [dev-dependencies]
-mcrs_minecraft_wire = { path = ".", features = ["glam", "resource", "serde", "uuid", "voxel"] }
+mcrs_minecraft_wire = { path = ".", features = ["bytes", "glam", "resource", "serde", "uuid", "voxel"] }
 mcrs_test_alloc.workspace = true
 serde_json.workspace = true

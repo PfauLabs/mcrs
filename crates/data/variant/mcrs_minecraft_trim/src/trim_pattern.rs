@@ -1,9 +1,7 @@
-use std::io::Write;
-
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::{FromWire, Ref, Refs, Resolved, Wire, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
-use mcrs_minecraft_wire::{Decode, Encode, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink};
 use serde::{Deserialize, Serialize};
 
 pub type TrimPatternRef<M> =
@@ -23,10 +21,10 @@ impl RegistryValue for TrimPattern {
 }
 
 impl Encode for TrimPattern<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.asset_id.encode(&mut w)?;
-        self.description.encode(&mut w)?;
-        self.decal.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.asset_id.encode(out)?;
+        self.description.encode(out)?;
+        self.decal.encode(out)
     }
 }
 

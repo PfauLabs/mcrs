@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -147,7 +146,7 @@ fn an_unknown_channel_keeps_its_raw_bytes() {
         payload,
         ClientboundPayload::Raw(ClientboundRawPayload {
             channel: channel(),
-            data: Bounded(Cow::Owned(RawBytes(&body))),
+            data: Bounded(RawBytes(&body)),
         })
     );
     assert_eq!(encoded(&payload), frame);

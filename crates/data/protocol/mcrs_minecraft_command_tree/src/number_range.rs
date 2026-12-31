@@ -1,5 +1,4 @@
-use mcrs_minecraft_wire::{Decode, Encode, Result};
-use std::io::Write;
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NumberRange<T> {
@@ -8,14 +7,14 @@ pub struct NumberRange<T> {
 }
 
 impl<T: Encode> Encode for NumberRange<T> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let flags = u8::from(self.min.is_some()) | (u8::from(self.max.is_some()) << 1);
-        flags.encode(&mut w)?;
+        flags.encode(out)?;
         if let Some(min) = &self.min {
-            min.encode(&mut w)?;
+            min.encode(out)?;
         }
         if let Some(max) = &self.max {
-            max.encode(&mut w)?;
+            max.encode(out)?;
         }
         Ok(())
     }

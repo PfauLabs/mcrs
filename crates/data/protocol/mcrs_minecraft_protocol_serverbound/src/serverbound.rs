@@ -15,6 +15,7 @@ use mcrs_minecraft_protocol_field::player::{
     ChatSession, CommandArgumentSignature, MessageSignature, PlayerAction,
 };
 use mcrs_minecraft_protocol_field::{Hand, LpVec3, RecipeBookType};
+use mcrs_minecraft_wire::Sink;
 
 use mcrs_voxel::BlockPos;
 
@@ -61,8 +62,8 @@ pub struct ServerboundPlayerAbilities {
 const ABILITIES_FLYING: u8 = 2;
 
 impl Encode for ServerboundPlayerAbilities {
-    fn encode(&self, w: impl std::io::Write) -> mcrs_minecraft_protocol::Result<()> {
-        (if self.flying { ABILITIES_FLYING } else { 0 }).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+        (if self.flying { ABILITIES_FLYING } else { 0 }).encode(out)
     }
 }
 
@@ -106,8 +107,8 @@ pub struct PlayerInputFlags {
 }
 
 impl Encode for PlayerInputFlags {
-    fn encode(&self, w: impl std::io::Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.into_bits().encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+        self.into_bits().encode(out)
     }
 }
 

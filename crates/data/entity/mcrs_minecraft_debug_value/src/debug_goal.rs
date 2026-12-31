@@ -1,13 +1,12 @@
 use std::borrow::Cow;
-use std::io::Write;
 
 use mcrs_minecraft_wire::Bounded;
 use mcrs_minecraft_wire::Decode;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::Result;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_minecraft_wire::utf16_byte_offset;
 use mcrs_minecraft_wire::utf16_len;
+use mcrs_minecraft_wire::{Encode, Sink};
 
 const MAX_NAME: usize = 255;
 
@@ -42,8 +41,8 @@ fn kept_bytes(name: &str) -> usize {
 }
 
 impl Encode for GoalName {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        Bounded::<&str, MAX_NAME>(&self.0).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        Bounded::<&str, MAX_NAME>(&self.0).encode(out)
     }
 }
 

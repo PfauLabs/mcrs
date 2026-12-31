@@ -1,8 +1,7 @@
 use std::fmt;
 use std::hash::Hash;
-use std::io::{self, Write};
 
-use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Sink, VarInt};
 use mcrs_voxel::BlockStateId;
 
 use crate::section::{Biomes, Blocks, SectionKind};
@@ -66,12 +65,12 @@ pub enum WordCount {
 }
 
 impl WordCount {
-    fn write(self, len: usize, w: impl Write) -> Result<(), ContainerError> {
+    fn write(self, len: usize, out: &mut impl Sink) -> Result<(), ContainerError> {
         match self {
             Self::Implied => Ok(()),
             Self::Written => write_var_int(
                 i32::try_from(len).map_err(|_| ContainerError::Truncated)?,
-                w,
+                out,
             ),
         }
     }
@@ -128,7 +127,6 @@ pub enum ContainerError {
     DataLength(DataLength),
     CellCount { found: usize, expected: usize },
     MappedWidth { id: u16, bits: u32 },
-    Write(io::ErrorKind),
 }
 
 impl fmt::Display for ContainerError {
@@ -154,7 +152,6 @@ impl fmt::Display for ContainerError {
                 write!(f, "{found} cells where a container holds {expected}")
             }
             Self::MappedWidth { id, bits } => write!(f, "id {id} does not fit in {bits} bits"),
-            Self::Write(kind) => write!(f, "writing a paletted container failed: {kind}"),
         }
     }
 }
@@ -166,7 +163,6 @@ impl From<ContainerError> for mcrs_minecraft_wire::Error {
         match error {
             ContainerError::Truncated => ErrorKind::UnexpectedEnd.into(),
             ContainerError::VarInt => ErrorKind::VarIntTooLong.into(),
-            ContainerError::Write(kind) => io::Error::from(kind).into(),
             other => Self::invalid(other.to_string()),
         }
     }
@@ -283,7 +279,7 @@ impl<'a> WireContainer<'a> {
 
     pub fn write_mapped<E>(
         &self,
-        mut w: impl Write,
+        out: &mut impl Sink,
         WireLayout {
             direct_bits,
             words: count,
@@ -293,23 +289,21 @@ impl<'a> WireContainer<'a> {
         match self.form {
             Form::Single { id, .. } => {
                 let id = map(id).map_err(MapError::Map)?;
-                write_single(id, &mut w).map_err(MapError::Container)?;
-                count.write(0, w).map_err(MapError::Container)
+                write_single(id, out).map_err(MapError::Container)?;
+                count.write(0, out).map_err(MapError::Container)
             }
             Form::Indirect(words) => {
-                write_byte(self.declared, &mut w).map_err(MapError::Container)?;
-                write_len(self.palette.len, u32::from(self.declared), &mut w)
+                out.put(&[self.declared]);
+                write_len(self.palette.len, u32::from(self.declared), out)
                     .map_err(MapError::Container)?;
                 for id in self.palette.ids() {
                     let id = map(id).map_err(MapError::Map)?;
-                    write_var_int(i32::from(id), &mut w).map_err(MapError::Container)?;
+                    write_var_int(i32::from(id), out).map_err(MapError::Container)?;
                 }
                 let words_len = words.bytes.len() / size_of::<u64>();
-                count
-                    .write(words_len, &mut w)
-                    .map_err(MapError::Container)?;
-                w.write_all(words.bytes)
-                    .map_err(|error| MapError::Container(ContainerError::Write(error.kind())))
+                count.write(words_len, out).map_err(MapError::Container)?;
+                out.put(words.bytes);
+                Ok(())
             }
             Form::Direct(words) => {
                 let (declared, target) = match direct_bits {
@@ -319,12 +313,10 @@ impl<'a> WireContainer<'a> {
                     ),
                     None => (u32::from(self.declared), words.bits),
                 };
-                write_width(declared, &mut w).map_err(MapError::Container)?;
+                write_width(declared, out).map_err(MapError::Container)?;
                 let words_len = PackedArray::packed_len(target, words.entry_count);
-                count
-                    .write(words_len, &mut w)
-                    .map_err(MapError::Container)?;
-                words.write_mapped(w, target, map)
+                count.write(words_len, out).map_err(MapError::Container)?;
+                words.write_mapped(out, target, map)
             }
         }
     }
@@ -448,7 +440,7 @@ impl<'a> PackedWords<'a> {
 
     fn write_mapped<E>(
         self,
-        mut w: impl Write,
+        out: &mut impl Sink,
         target: Bits,
         mut map: impl FnMut(u16) -> Result<u16, E>,
     ) -> Result<(), MapError<E>> {
@@ -476,9 +468,7 @@ impl<'a> PackedWords<'a> {
                 slot += 1;
                 left = left.saturating_sub(1);
                 if slot == target_per_long || left == 0 {
-                    w.write_all(&mapped.to_be_bytes()).map_err(|error| {
-                        MapError::Container(ContainerError::Write(error.kind()))
-                    })?;
+                    out.put(&mapped.to_be_bytes());
                     mapped = 0;
                     slot = 0;
                 }
@@ -491,32 +481,34 @@ impl<'a> PackedWords<'a> {
 pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
     container: &PalettedContainer<V, DIM>,
     direct_bits: u32,
-    mut w: impl Write,
+    out: &mut impl Sink,
 ) -> Result<(), ContainerError> {
     const { assert!(DIM == V::Section::SIZE) };
     let data = match container {
-        PalettedContainer::Homogeneous(value) => return write_single((*value).into(), w),
+        PalettedContainer::Homogeneous(value) => return write_single((*value).into(), out),
         PalettedContainer::Heterogeneous(data) => data,
     };
     match PaletteForm::of::<V::Section>(data.entries().len(), direct_bits) {
         PaletteForm::Single => Err(ContainerError::Width(0)),
         PaletteForm::Indirect { bits } => {
             let width = Bits::new(bits).ok_or(ContainerError::Width(bits))?;
-            write_width(bits, &mut w)?;
-            write_len(data.entries().len(), bits, &mut w)?;
+            write_width(bits, out)?;
+            write_len(data.entries().len(), bits, out)?;
             for entry in data.entries() {
-                write_var_int(i32::from(entry.value.into()), &mut w)?;
+                write_var_int(i32::from(entry.value.into()), out)?;
             }
-            write_words(data.packed_index_words(width), w)
+            write_words(data.packed_index_words(width), out);
+            Ok(())
         }
         PaletteForm::Direct { bits } => {
             let width = direct_width(bits)?;
             let cells = data.cube().as_flattened().as_flattened();
             fits_width(cells.iter().map(|&value| value.into()), bits)?;
-            write_width(bits, &mut w)?;
+            write_width(bits, out)?;
             let words =
                 PackedArray::pack_words(width, cells, |&value| u32::from(Into::<u16>::into(value)));
-            write_words(words, w)
+            write_words(words, out);
+            Ok(())
         }
     }
 }
@@ -532,7 +524,7 @@ pub fn decode_container<V: SectionValue + Hash + Eq + Default, const DIM: usize>
 pub fn encode_cells<K: SectionKind, const N: usize>(
     cells: &[u16; N],
     direct_bits: u32,
-    mut w: impl Write,
+    out: &mut impl Sink,
 ) -> Result<(), ContainerError> {
     const { assert!(N == K::ENTRY_COUNT) };
     let mut palette = [0u16; N];
@@ -558,28 +550,30 @@ pub fn encode_cells<K: SectionKind, const N: usize>(
                 found: 0,
                 expected: N,
             })?,
-            w,
+            out,
         ),
         PaletteForm::Indirect { bits } => {
             let width = Bits::new(bits).ok_or(ContainerError::Width(bits))?;
-            write_width(bits, &mut w)?;
-            write_len(len, bits, &mut w)?;
+            write_width(bits, out)?;
+            write_len(len, bits, out)?;
             for id in palette {
-                write_var_int(i32::from(*id), &mut w)?;
+                write_var_int(i32::from(*id), out)?;
             }
             write_words(
                 PackedArray::pack_words(width, &indices, |&index| u32::from(index)),
-                w,
-            )
+                out,
+            );
+            Ok(())
         }
         PaletteForm::Direct { bits } => {
             let width = direct_width(bits)?;
             fits_width(cells.iter().copied(), bits)?;
-            write_width(bits, &mut w)?;
+            write_width(bits, out)?;
             write_words(
                 PackedArray::pack_words(width, cells, |&cell| u32::from(cell)),
-                w,
-            )
+                out,
+            );
+            Ok(())
         }
     }
 }
@@ -616,41 +610,31 @@ fn read_registry_id(input: &mut &[u8]) -> Result<u16, ContainerError> {
     u16::try_from(raw).map_err(|_| ContainerError::RegistryId(raw))
 }
 
-fn write_single(id: u16, mut w: impl Write) -> Result<(), ContainerError> {
-    write_byte(0, &mut w)?;
-    write_var_int(i32::from(id), w)
+fn write_single(id: u16, out: &mut impl Sink) -> Result<(), ContainerError> {
+    out.put(&[0]);
+    write_var_int(i32::from(id), out)
 }
 
-fn write_width(bits: u32, w: impl Write) -> Result<(), ContainerError> {
-    write_byte(
-        u8::try_from(bits).map_err(|_| ContainerError::Width(bits))?,
-        w,
-    )
+fn write_width(bits: u32, out: &mut impl Sink) -> Result<(), ContainerError> {
+    out.put(&[u8::try_from(bits).map_err(|_| ContainerError::Width(bits))?]);
+    Ok(())
 }
 
-fn write_len(len: usize, bits: u32, w: impl Write) -> Result<(), ContainerError> {
+fn write_len(len: usize, bits: u32, out: &mut impl Sink) -> Result<(), ContainerError> {
     write_var_int(
         i32::try_from(len).map_err(|_| ContainerError::PaletteWidth { len, bits })?,
-        w,
+        out,
     )
 }
 
-fn write_byte(byte: u8, mut w: impl Write) -> Result<(), ContainerError> {
-    w.write_all(&[byte])
-        .map_err(|error| ContainerError::Write(error.kind()))
+fn write_var_int(value: i32, out: &mut impl Sink) -> Result<(), ContainerError> {
+    VarInt(value)
+        .encode(out)
+        .map_err(|_| ContainerError::VarInt)
 }
 
-fn write_var_int(value: i32, w: impl Write) -> Result<(), ContainerError> {
-    VarInt(value).encode(w).map_err(|error| match error.kind() {
-        ErrorKind::Io(error) => ContainerError::Write(error.kind()),
-        _ => ContainerError::Write(io::ErrorKind::Other),
-    })
-}
-
-fn write_words(words: impl Iterator<Item = i64>, mut w: impl Write) -> Result<(), ContainerError> {
+fn write_words(words: impl Iterator<Item = i64>, out: &mut impl Sink) {
     for word in words {
-        w.write_all(&word.to_be_bytes())
-            .map_err(|error| ContainerError::Write(error.kind()))?;
+        out.put(&word.to_be_bytes());
     }
-    Ok(())
 }

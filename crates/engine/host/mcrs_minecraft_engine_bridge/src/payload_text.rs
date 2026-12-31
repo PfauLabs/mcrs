@@ -296,11 +296,10 @@ where
                 })
                 .into());
             }
-            let raw = RawBytes(data.as_ref());
             sink.write_packet_fallible(&ClientboundCustomPayload(ClientboundPayload::Raw(
                 ClientboundRawPayload {
                     channel: channel.as_location(),
-                    data: Bounded(Cow::Borrowed(&raw)),
+                    data: Bounded(RawBytes(data.as_ref())),
                 },
             )))
         }

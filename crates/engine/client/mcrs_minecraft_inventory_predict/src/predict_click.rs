@@ -1,5 +1,3 @@
-use std::io;
-
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
@@ -41,7 +39,6 @@ use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_resource::rl;
@@ -246,7 +243,7 @@ fn claim(
     scratch: &mut HashScratch,
 ) -> Option<HashedStack> {
     if let Ok(hashed) = hash_stack(stack.map(ItemStack::as_template), names, scratch)
-        && hashed.encode(io::sink()).is_ok()
+        && hashed.as_ref().is_none_or(|stack| stack.check().is_ok())
     {
         return hashed;
     }

@@ -120,7 +120,7 @@ pub trait WritePacket {
 pub const RECORD_LENGTH_BYTES: usize = size_of::<u32>();
 
 pub fn write_record<P: Packet + Encode>(records: &mut BytesMut, packet: &P) -> crate::Result<()> {
-    append_record(records, |records| packet.encode_with_id(records.writer()))
+    append_record(records, |records| packet.encode_with_id(records))
 }
 
 pub fn write_headed_record(
@@ -296,11 +296,10 @@ impl PackedPacket {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
-
     use super::*;
     use crate::frame::{FrameError, MAX_FRAME_BODY, MAX_UNCOMPRESSED_PACKET};
     use crate::{ConnectionState, PacketDecoder, PacketSide};
+    use mcrs_minecraft_wire::Sink;
 
     #[derive(Debug)]
     struct Raw(Vec<u8>);
@@ -313,8 +312,8 @@ mod tests {
     }
 
     impl Encode for Raw {
-        fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-            w.write_all(&self.0)?;
+        fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+            out.put(&self.0);
             Ok(())
         }
     }
@@ -330,8 +329,8 @@ mod tests {
     }
 
     impl Encode for Failing {
-        fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-            w.write_all(&[1, 2, 3])?;
+        fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+            out.put(&[1, 2, 3]);
             crate::wire::bail!("refused after writing")
         }
     }

@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
+use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, LightData, SectionDirectBits,
@@ -159,7 +159,7 @@ pub(crate) fn encode_stored_column(
         },
         light_data,
     }
-    .encode_with_id((&mut packet).writer());
+    .encode_with_id(&mut packet);
     if let Err(err) = encoded {
         warn!(
             %err,

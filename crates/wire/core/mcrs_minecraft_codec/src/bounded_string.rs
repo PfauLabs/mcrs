@@ -1,7 +1,6 @@
 use std::fmt;
-use std::io::Write;
 
-use mcrs_minecraft_wire::{Bounded, Decode, Encode, Result};
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, Result, Sink};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -77,8 +76,8 @@ impl<'de, const MAX_CHARS: usize> Deserialize<'de> for BoundedString<MAX_CHARS> 
 }
 
 impl<const MAX_CHARS: usize> Encode for BoundedString<MAX_CHARS> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        Bounded::<&str, MAX_CHARS>(&self.0).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        Bounded::<&str, MAX_CHARS>(&self.0).encode(out)
     }
 }
 

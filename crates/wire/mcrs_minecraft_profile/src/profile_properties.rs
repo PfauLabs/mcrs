@@ -1,8 +1,7 @@
 use core::fmt;
-use std::io::Write;
 
 use bytes::Bytes;
-use mcrs_minecraft_wire::{Decode, Encode, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Sink, VarInt};
 
 use crate::Property;
 use crate::property::encode_properties;
@@ -42,7 +41,8 @@ impl fmt::Debug for ProfileProperties {
 }
 
 impl Encode for ProfileProperties {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        Ok(w.write_all(self.as_bytes())?)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        out.put(self.as_bytes());
+        Ok(())
     }
 }

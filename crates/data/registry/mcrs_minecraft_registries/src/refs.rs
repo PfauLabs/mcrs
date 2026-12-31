@@ -1,5 +1,4 @@
 use std::fmt;
-use std::io::Write;
 use std::sync::Arc;
 
 use derive_where::derive_where;
@@ -7,7 +6,7 @@ use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::{Id, Namer, Resolve, ResolveError, Resolver, TagId};
 use mcrs_minecraft_wire::{
-    Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireId, WireNames,
+    Context, Decode, Encode, ErrorKind, FromWire, Result, Sink, VarInt, WireId, WireNames,
 };
 use serde::de::{self, Deserialize, Deserializer, SeqAccess};
 use serde::ser::{Serialize, SerializeSeq, Serializer};
@@ -342,8 +341,8 @@ impl<R: Registered, V: FromWire<Wire: Clone>> FromWire for Ref<Resolved, R, V> {
     }
 }
 
-fn encode_holder_id(reference: Option<u16>, w: impl Write) -> Result<()> {
-    VarInt(reference.map_or(0, |id| i32::from(id).saturating_add(1))).encode(w)
+fn encode_holder_id(reference: Option<u16>, out: &mut impl Sink) -> Result<()> {
+    VarInt(reference.map_or(0, |id| i32::from(id).saturating_add(1))).encode(out)
 }
 
 fn decode_holder_id(r: &mut &[u8]) -> Result<Option<u16>> {
@@ -358,12 +357,12 @@ fn decode_holder_id(r: &mut &[u8]) -> Result<Option<u16>> {
 }
 
 impl<R: Registered, V: Encode> Encode for Ref<Wire, R, V> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
-            Ref::Id(id) => encode_holder_id(Some(id.number()), w),
+            Ref::Id(id) => encode_holder_id(Some(id.number()), out),
             Ref::Inline(value) => {
-                encode_holder_id(None, &mut w)?;
-                value.encode(w)
+                encode_holder_id(None, out)?;
+                value.encode(out)
             }
         }
     }
@@ -379,19 +378,19 @@ impl<'a, R: Registered, V: Decode<'a>> Decode<'a> for Ref<Wire, R, V> {
 }
 
 impl<R> Encode for WireSet<R> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
             WireSet::Tag(tag) => {
-                VarInt(0).encode(&mut w)?;
-                tag.location().encode(w)
+                VarInt(0).encode(out)?;
+                tag.location().encode(out)
             }
             WireSet::List(ids) => {
                 let len = ids.len().saturating_add(1);
                 let max = i32::MAX as usize;
                 let len = i32::try_from(len).map_err(|_| ErrorKind::TooLong { len, max })?;
-                VarInt(len).encode(&mut w)?;
+                VarInt(len).encode(out)?;
                 for id in ids {
-                    id.encode(&mut w)?;
+                    id.encode(out)?;
                 }
                 Ok(())
             }

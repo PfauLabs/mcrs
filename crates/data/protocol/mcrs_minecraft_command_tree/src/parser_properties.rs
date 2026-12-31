@@ -3,9 +3,8 @@ use crate::number_range::NumberRange;
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::RawText;
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, VarInt};
 use std::borrow::Cow;
-use std::io::Write;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ParserProperties<'a> {
@@ -32,27 +31,27 @@ pub enum ParserProperties<'a> {
 }
 
 impl Encode for ParserProperties<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
             ParserProperties::None => Ok(()),
-            ParserProperties::Float(range) => range.encode(w),
-            ParserProperties::Double(range) => range.encode(w),
-            ParserProperties::Integer(range) => range.encode(w),
-            ParserProperties::Long(range) => range.encode(w),
-            ParserProperties::Time(range) => range.encode(w),
+            ParserProperties::Float(range) => range.encode(out),
+            ParserProperties::Double(range) => range.encode(out),
+            ParserProperties::Integer(range) => range.encode(out),
+            ParserProperties::Long(range) => range.encode(out),
+            ParserProperties::Time(range) => range.encode(out),
             ParserProperties::Entity {
                 single,
                 players_only,
-            } => (u8::from(*single) | (u8::from(*players_only) << 1)).encode(&mut w),
-            ParserProperties::ScoreHolder { multiple } => multiple.encode(w),
-            ParserProperties::Center(center) => center.encode(w),
-            ParserProperties::Registry(registry) => registry.encode(w),
-            ParserProperties::ContextKeySet(id) => id.encode(w),
+            } => (u8::from(*single) | (u8::from(*players_only) << 1)).encode(out),
+            ParserProperties::ScoreHolder { multiple } => multiple.encode(out),
+            ParserProperties::Center(center) => center.encode(out),
+            ParserProperties::Registry(registry) => registry.encode(out),
+            ParserProperties::ContextKeySet(id) => id.encode(out),
             ParserProperties::Pattern { regex, message } => {
-                regex.as_ref().encode(&mut w)?;
-                message.is_some().encode(&mut w)?;
+                regex.as_ref().encode(out)?;
+                message.is_some().encode(out)?;
                 match message {
-                    Some(message) => message.encode(w),
+                    Some(message) => message.encode(out),
                     None => Ok(()),
                 }
             }

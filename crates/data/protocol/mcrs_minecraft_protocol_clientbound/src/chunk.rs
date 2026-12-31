@@ -11,10 +11,10 @@ use mcrs_minecraft_protocol::wire::{Context, bail, ensure};
 use mcrs_minecraft_protocol::{
     Decode as DecodeTrait, Encode as EncodeTrait, Result, VarInt, VarLong,
 };
+use mcrs_minecraft_wire::Sink;
 use mcrs_minecraft_wire::{Decode, Encode};
 use std::borrow::Cow;
 use std::hash::Hash;
-use std::io::Write;
 
 #[derive(Clone, PartialEq, Debug, Encode, Decode)]
 pub struct ChunkData<'a> {
@@ -82,9 +82,9 @@ impl From<[u8; 2048]> for LightChunk {
 }
 
 impl EncodeTrait for LightChunk {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        VarInt(2048).encode(&mut w)?;
-        w.write_all(&self.0)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(2048).encode(out)?;
+        out.put(&self.0);
         Ok(())
     }
 }
@@ -138,7 +138,7 @@ impl LightData<'_> {
     }
 }
 
-fn encode_bit_set(words: &[u64], mut w: impl Write) -> Result<()> {
+fn encode_bit_set(words: &[u64], out: &mut impl Sink) -> Result<()> {
     let used = words
         .iter()
         .enumerate()
@@ -147,12 +147,12 @@ fn encode_bit_set(words: &[u64], mut w: impl Write) -> Result<()> {
         .map_or(0, |(index, &word)| {
             index * 8 + (8 - word.leading_zeros() as usize / 8)
         });
-    VarInt(used as i32).encode(&mut w)?;
+    VarInt(used as i32).encode(out)?;
     let mut left = used;
     for word in words {
         let take = left.min(8);
         if let Some(bytes) = word.to_le_bytes().get(..take) {
-            w.write_all(bytes)?;
+            out.put(bytes);
         }
         left -= take;
     }
@@ -176,13 +176,13 @@ fn decode_bit_set<'a>(r: &mut &'a [u8]) -> Result<Cow<'a, [u64]>> {
 }
 
 impl EncodeTrait for LightData<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        encode_bit_set(&self.sky_light_mask, &mut w)?;
-        encode_bit_set(&self.block_light_mask, &mut w)?;
-        encode_bit_set(&self.empty_sky_light_mask, &mut w)?;
-        encode_bit_set(&self.empty_block_light_mask, &mut w)?;
-        self.sky_light_arrays.encode(&mut w)?;
-        self.block_light_arrays.encode(&mut w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        encode_bit_set(&self.sky_light_mask, out)?;
+        encode_bit_set(&self.block_light_mask, out)?;
+        encode_bit_set(&self.empty_sky_light_mask, out)?;
+        encode_bit_set(&self.empty_block_light_mask, out)?;
+        self.sky_light_arrays.encode(out)?;
+        self.block_light_arrays.encode(out)
     }
 }
 
@@ -221,14 +221,14 @@ pub struct ChunkDataBlockEntity<'a> {
 }
 
 impl EncodeTrait for ChunkDataBlockEntity<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.packed_xz.encode(&mut w)?;
-        self.y.encode(&mut w)?;
-        self.kind.encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.packed_xz.encode(out)?;
+        self.y.encode(out)?;
+        self.kind.encode(out)?;
         if self.data.is_empty() {
-            END_ID.encode(w)
+            END_ID.encode(out)
         } else {
-            self.data.encode(w)
+            self.data.encode(out)
         }
     }
 }
@@ -269,8 +269,8 @@ pub struct ChunkBlockUpdateEntry {
 }
 
 impl mcrs_minecraft_protocol::Encode for ChunkBlockUpdateEntry {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        VarLong(self.0 as _).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarLong(self.0 as _).encode(out)
     }
 }
 
@@ -313,7 +313,7 @@ pub fn encode_section<B: SectionEntry<Section = Blocks> + Hash + Eq>(
     biomes: &PalettedContainer<u8, { Biomes::SIZE }>,
     direct_bits: SectionDirectBits,
     kind_of: impl Fn(B) -> CellKind,
-    mut w: impl Write,
+    out: &mut impl Sink,
 ) -> Result<(), ContainerError> {
     let mut not_air = 0u16;
     let mut fluid = 0u16;
@@ -327,11 +327,10 @@ pub fn encode_section<B: SectionEntry<Section = Blocks> + Hash + Eq>(
     };
     blocks.for_each_counted(&mut tally);
     for count in [not_air, fluid] {
-        w.write_all(&count.to_be_bytes())
-            .map_err(|error| ContainerError::Write(error.kind()))?;
+        out.put(&count.to_be_bytes());
     }
-    encode_container(blocks, direct_bits.blocks, &mut w)?;
-    encode_container(biomes, direct_bits.biomes, w)
+    encode_container(blocks, direct_bits.blocks, out)?;
+    encode_container(biomes, direct_bits.biomes, out)
 }
 
 impl ChunkSection {

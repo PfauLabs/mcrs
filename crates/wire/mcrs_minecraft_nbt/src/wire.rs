@@ -1,6 +1,6 @@
 use std::io::{self, Cursor, Seek, SeekFrom, Write};
 
-use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result, Sink};
 
 use crate::nbt_read_helper::NbtReadHelper;
 use crate::nbt_tag::{NbtTag, Step, skip_run};
@@ -21,8 +21,24 @@ impl<'a> Decode<'a> for WireNbt<'a> {
 }
 
 impl Encode for WireNbt<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        Ok(w.write_all(self.0)?)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        out.put(self.0);
+        Ok(())
+    }
+}
+
+pub(crate) struct SinkWriter<'a, S>(pub(crate) &'a mut S);
+
+impl<S: Sink> Write for SinkWriter<'_, S> {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.put(bytes);
+        Ok(bytes.len())
+    }
+
+    #[inline]
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 

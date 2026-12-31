@@ -1,7 +1,5 @@
 use std::borrow::Cow;
-use std::{fmt, io, str};
-
-use crate::{Decode, Encode};
+use std::{fmt, str};
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -14,21 +12,9 @@ pub struct Site {
 }
 
 impl Site {
-    fn mark(&self, error: Error) -> Error {
+    pub(crate) fn mark(&self, error: Error) -> Error {
         error.with_context(self.field).with_context(self.owner)
     }
-}
-
-pub fn read<'a, T: Decode<'a>>(input: &mut &'a [u8], site: &'static Site) -> Result<T> {
-    T::decode(input).map_err(|error| site.mark(error))
-}
-
-pub fn write<T: Encode + ?Sized>(
-    value: &T,
-    out: impl io::Write,
-    site: &'static Site,
-) -> Result<()> {
-    value.encode(out).map_err(|error| site.mark(error))
 }
 
 struct Repr {
@@ -39,7 +25,6 @@ struct Repr {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ErrorKind {
-    Io(io::Error),
     UnexpectedEnd,
     TrailingBytes(usize),
     VarIntTooLong,
@@ -86,12 +71,6 @@ impl From<ErrorKind> for Error {
     }
 }
 
-impl From<io::Error> for Error {
-    fn from(error: io::Error) -> Self {
-        ErrorKind::Io(error).into()
-    }
-}
-
 impl From<str::Utf8Error> for Error {
     fn from(error: str::Utf8Error) -> Self {
         ErrorKind::InvalidUtf8(error).into()
@@ -101,7 +80,6 @@ impl From<str::Utf8Error> for Error {
 impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ErrorKind::Io(e) => write!(f, "{e}"),
             ErrorKind::UnexpectedEnd => f.write_str("the input ends before the value"),
             ErrorKind::TrailingBytes(len) => write!(f, "{len} bytes left over"),
             ErrorKind::VarIntTooLong => f.write_str("a variable-length integer is too long"),
@@ -138,7 +116,6 @@ impl fmt::Debug for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match &self.0.kind {
-            ErrorKind::Io(e) => Some(e),
             ErrorKind::InvalidUtf8(e) => Some(e),
             ErrorKind::Other(e) => Some(&**e),
             _ => None,

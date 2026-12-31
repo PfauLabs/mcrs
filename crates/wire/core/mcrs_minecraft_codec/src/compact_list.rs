@@ -1,8 +1,6 @@
-use std::io::Write;
-
 use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
-use mcrs_minecraft_wire::{Decode, Encode, FromWire, Result, WireNames};
+use mcrs_minecraft_wire::{Decode, Encode, FromWire, Result, Sink, WireNames};
 use serde::de::SeqAccess;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -59,8 +57,8 @@ impl<'de, T: Deserialize<'de>> ReadHeld<'de> for CompactList<T> {
 }
 
 impl<T: Encode> Encode for CompactList<T> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.0.encode(out)
     }
 }
 

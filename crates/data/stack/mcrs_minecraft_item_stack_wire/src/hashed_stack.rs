@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -7,7 +5,9 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::Sink;
 use mcrs_minecraft_wire::VarInt;
+use mcrs_minecraft_wire::encode_count;
 
 use crate::WireError;
 use crate::var_int::read_var_int;
@@ -23,21 +23,26 @@ pub struct HashedStack {
 
 pub const MAX_HASHED_ENTRIES: usize = 256;
 
+impl HashedStack {
+    pub fn check(&self) -> Result<(), WireError> {
+        check_entries(&self.values, |value| value.component)?;
+        check_entries(&self.removals, |component| *component)
+    }
+}
+
 impl Encode for HashedStack {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        let values = check_entries(&self.values, |value| value.component).map_err(codec_error)?;
-        let removals =
-            check_entries(&self.removals, |component| *component).map_err(codec_error)?;
-        VarInt(i32::from(self.kind.0)).encode(&mut w)?;
-        VarInt(self.count).encode(&mut w)?;
-        values.encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.check().map_err(codec_error)?;
+        VarInt(i32::from(self.kind.0)).encode(out)?;
+        VarInt(self.count).encode(out)?;
+        encode_count(self.values.len(), MAX_HASHED_ENTRIES, out)?;
         for value in &self.values {
-            VarInt(i32::from(value.component.0)).encode(&mut w)?;
-            value.hash.encode(&mut w)?;
+            VarInt(i32::from(value.component.0)).encode(out)?;
+            value.hash.encode(out)?;
         }
-        removals.encode(&mut w)?;
+        encode_count(self.removals.len(), MAX_HASHED_ENTRIES, out)?;
         for component in &self.removals {
-            VarInt(i32::from(component.0)).encode(&mut w)?;
+            VarInt(i32::from(component.0)).encode(out)?;
         }
         Ok(())
     }
@@ -101,14 +106,10 @@ fn component_type(input: &mut &[u8]) -> Result<ComponentType, WireError> {
         .ok_or(WireError::UnknownComponentType(raw))
 }
 
-fn check_entries<T>(
-    entries: &[T],
-    component: fn(&T) -> ComponentType,
-) -> Result<VarInt, WireError> {
+fn check_entries<T>(entries: &[T], component: fn(&T) -> ComponentType) -> Result<(), WireError> {
     if entries.len() > MAX_HASHED_ENTRIES {
         return Err(WireError::TooManyEntries);
     }
-    let length = i32::try_from(entries.len()).map_err(|_| WireError::TooManyEntries)?;
     let mut rest = entries;
     while let Some((first, others)) = rest.split_first() {
         let first = component(first);
@@ -117,7 +118,7 @@ fn check_entries<T>(
         }
         rest = others;
     }
-    Ok(VarInt(length))
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

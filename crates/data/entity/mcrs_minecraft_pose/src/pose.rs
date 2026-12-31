@@ -86,8 +86,8 @@ const POSES: [Pose; 18] = [
 
 #[cfg(feature = "wire")]
 impl mcrs_minecraft_wire::Encode for Pose {
-    fn encode(&self, w: impl std::io::Write) -> mcrs_minecraft_wire::Result<()> {
-        mcrs_minecraft_wire::VarInt(*self as i32).encode(w)
+    fn encode(&self, out: &mut impl mcrs_minecraft_wire::Sink) -> mcrs_minecraft_wire::Result<()> {
+        mcrs_minecraft_wire::VarInt(*self as i32).encode(out)
     }
 }
 

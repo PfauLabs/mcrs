@@ -1,7 +1,6 @@
 use crate::field_name;
 use std::borrow::Cow;
 use std::fmt;
-use std::io::Write;
 use std::ops::{self, Deref, DerefMut};
 use std::str::FromStr;
 
@@ -10,7 +9,7 @@ use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result, wire_as_named};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, wire_as_named};
 use serde::de::Unexpected;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use uuid::Uuid;
@@ -382,8 +381,8 @@ where
 wire_as_named!(impl<I: TextTypes> Text<I>);
 
 impl<I: TextSerde> Encode for Text<I> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        mcrs_minecraft_nbt_serde::encode_wire(self, w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        mcrs_minecraft_nbt_serde::encode_wire(self, out)
     }
 }
 

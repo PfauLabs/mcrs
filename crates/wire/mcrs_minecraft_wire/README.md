@@ -10,6 +10,8 @@ for it, usually with the derive macros that this crate re-exports.
 Every codec returns `Error`. `Error::kind` gives an `ErrorKind` that a caller
 can match on, and `Error::context` gives the fields that led to the error.
 
+A `Sink` takes the bytes that an encoder writes. The feature `bytes` makes `BytesMut` a sink.
+
 Optional features add the codecs of foreign types: `glam` for the vectors,
 `uuid` for `Uuid`, and `serde` for the serde traits on `Bounded`, `VarInt` and `VarLong`.
 

@@ -389,7 +389,7 @@ fn a_direct_container_repacks_at_the_target_width() {
     assert_eq!(unpacked, cells);
     assert!(output.is_empty());
     let narrow = container.write_mapped(
-        Vec::new(),
+        &mut Vec::new(),
         WireLayout {
             direct_bits: Some(12),
             words: WordCount::Implied,

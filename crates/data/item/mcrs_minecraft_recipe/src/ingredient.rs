@@ -6,9 +6,8 @@ use mcrs_minecraft_registries::{
 };
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink};
 use serde::{Deserialize, Serialize};
-use std::io::Write;
 
 validated!(Ingredient<Named>);
 
@@ -82,9 +81,9 @@ where
 }
 
 impl Encode for Ingredient<Wire> {
-    fn encode(&self, w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         self.validate().map_err(Error::invalid)?;
-        self.0.encode(w)
+        self.0.encode(out)
     }
 }
 

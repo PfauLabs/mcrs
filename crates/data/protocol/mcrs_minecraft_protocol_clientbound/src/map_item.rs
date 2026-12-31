@@ -1,8 +1,8 @@
 use mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType;
 use mcrs_minecraft_protocol::{Decode, Encode, Error, Result};
 use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::Sink;
 use std::borrow::Cow;
-use std::io::Write;
 use thiserror::Error as ThisError;
 
 const MAP_SIZE: u16 = 128;
@@ -64,15 +64,15 @@ impl<'a> MapRegion<'a> {
         Ok(Self { area, pixels })
     }
 
-    pub(crate) fn encode_optional(region: Option<&Self>, mut w: impl Write) -> Result<()> {
+    pub(crate) fn encode_optional(region: Option<&Self>, out: &mut impl Sink) -> Result<()> {
         let Some(Self { area, pixels }) = region else {
-            return 0u8.encode(w);
+            return 0u8.encode(out);
         };
-        area.width.encode(&mut w)?;
-        area.height.encode(&mut w)?;
-        area.column.encode(&mut w)?;
-        area.row.encode(&mut w)?;
-        pixels.encode(w)
+        area.width.encode(out)?;
+        area.height.encode(out)?;
+        area.column.encode(out)?;
+        area.row.encode(out)?;
+        pixels.encode(out)
     }
 
     pub(crate) fn decode_optional(r: &mut &'a [u8]) -> Result<Option<Self>> {

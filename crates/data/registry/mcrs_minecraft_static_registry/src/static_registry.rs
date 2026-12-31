@@ -24,8 +24,8 @@ macro_rules! static_registry {
         }
 
         impl $crate::__wire::Encode for $name {
-            fn encode(&self, w: impl ::std::io::Write) -> $crate::__wire::Result<()> {
-                $crate::__wire::encode_registry_id(*self as u16, w)
+            fn encode(&self, out: &mut impl $crate::__wire::Sink) -> $crate::__wire::Result<()> {
+                $crate::__wire::encode_registry_id(*self as u16, out)
             }
         }
 

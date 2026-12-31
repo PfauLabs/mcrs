@@ -1,9 +1,8 @@
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_codec::unique_entries;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::io::Write;
 
 #[data_value]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -90,8 +89,8 @@ impl<'de> Deserialize<'de> for StatePropertiesPredicate {
 }
 
 impl Encode for StatePropertiesPredicate {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.0.encode(out)
     }
 }
 
@@ -109,16 +108,16 @@ impl Decode<'_> for StatePropertiesPredicate {
 }
 
 impl Encode for ValueMatcher {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
             ValueMatcher::Exact(value) => {
-                true.encode(&mut w)?;
-                value.encode(w)
+                true.encode(out)?;
+                value.encode(out)
             }
             ValueMatcher::Ranged { min, max } => {
-                false.encode(&mut w)?;
-                min.encode(&mut w)?;
-                max.encode(w)
+                false.encode(out)?;
+                min.encode(out)?;
+                max.encode(out)
             }
         }
     }

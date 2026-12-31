@@ -1,11 +1,10 @@
-use std::io::Write;
-
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::WireItemCost;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol::wire::ensure;
 
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
+use mcrs_minecraft_wire::Sink;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MerchantOffer {
@@ -37,18 +36,18 @@ fn costs_an_item(cost: &WireItemCost) -> bool {
 }
 
 impl Encode for MerchantOffer {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         ensure!(sells_a_stack(&self.result), "Empty ItemStack not allowed");
-        self.cost_a.encode(&mut w)?;
-        self.result.encode(&mut w)?;
-        self.cost_b.encode(&mut w)?;
-        self.is_out_of_stock().encode(&mut w)?;
-        self.uses.encode(&mut w)?;
-        self.max_uses.encode(&mut w)?;
-        self.xp.encode(&mut w)?;
-        self.special_price_diff.encode(&mut w)?;
-        self.price_multiplier.encode(&mut w)?;
-        self.demand.encode(w)
+        self.cost_a.encode(out)?;
+        self.result.encode(out)?;
+        self.cost_b.encode(out)?;
+        self.is_out_of_stock().encode(out)?;
+        self.uses.encode(out)?;
+        self.max_uses.encode(out)?;
+        self.xp.encode(out)?;
+        self.special_price_diff.encode(out)?;
+        self.price_multiplier.encode(out)?;
+        self.demand.encode(out)
     }
 }
 

@@ -1,9 +1,8 @@
 use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_registries::{Refs, Resolved, Wire, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
-use std::io::Write;
 
 use crate::Text;
 
@@ -24,12 +23,12 @@ impl RegistryValue for PaintingVariantValue {
 }
 
 impl Encode for PaintingVariantValue<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        VarInt(self.width.0).encode(&mut w)?;
-        VarInt(self.height.0).encode(&mut w)?;
-        self.asset_id.encode(&mut w)?;
-        self.title.encode(&mut w)?;
-        self.author.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(self.width.0).encode(out)?;
+        VarInt(self.height.0).encode(out)?;
+        self.asset_id.encode(out)?;
+        self.title.encode(out)?;
+        self.author.encode(out)
     }
 }
 

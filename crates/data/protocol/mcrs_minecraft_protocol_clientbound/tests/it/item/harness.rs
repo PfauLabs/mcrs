@@ -10,16 +10,13 @@ use mcrs_minecraft_registries::{IdSet, Registries, Resolve, Resolver};
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::Sink;
 
 pub use crate::common::hex;
 
 pub trait WireCodec: FromWire<Wire: Encode> {
-    fn encode_checked(
-        &self,
-        lookup: &WireLookup<'_>,
-        w: impl std::io::Write,
-    ) -> anyhow::Result<()> {
-        Ok(self.to_wire(lookup)?.encode(w)?)
+    fn encode_checked(&self, lookup: &WireLookup<'_>, out: &mut impl Sink) -> anyhow::Result<()> {
+        Ok(self.to_wire(lookup)?.encode(out)?)
     }
 
     fn decode_checked(lookup: &WireLookup<'_>, r: &mut &[u8]) -> anyhow::Result<Self>

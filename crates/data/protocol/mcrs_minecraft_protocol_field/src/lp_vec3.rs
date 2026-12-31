@@ -1,9 +1,8 @@
-use std::io::Write;
-
 use derive_more::{From, Into};
 use glam::DVec3;
 
 use mcrs_minecraft_protocol::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_wire::Sink;
 
 #[derive(Copy, Clone, PartialEq, Default, Debug, From, Into)]
 pub struct LpVec3(pub DVec3);
@@ -50,11 +49,11 @@ fn unpack(value: u64) -> f64 {
 }
 
 impl Encode for LpVec3 {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let [x, y, z] = [self.0.x, self.0.y, self.0.z].map(sanitize);
         let chessboard_length = x.abs().max(y.abs()).max(z.abs());
         if chessboard_length < Self::ABS_MIN_VALUE {
-            return 0u8.encode(w);
+            return 0u8.encode(out);
         }
 
         let scale = chessboard_length.ceil() as u64;
@@ -70,11 +69,11 @@ impl Encode for LpVec3 {
             | pack(y / divisor) << Y_OFFSET
             | pack(z / divisor) << Z_OFFSET;
 
-        (buffer as u8).encode(&mut w)?;
-        ((buffer >> 8) as u8).encode(&mut w)?;
-        ((buffer >> 16) as u32).encode(&mut w)?;
+        (buffer as u8).encode(out)?;
+        ((buffer >> 8) as u8).encode(out)?;
+        ((buffer >> 16) as u32).encode(out)?;
         if is_partial {
-            VarInt((scale >> 2) as i32).encode(&mut w)?;
+            VarInt((scale >> 2) as i32).encode(out)?;
         }
         Ok(())
     }

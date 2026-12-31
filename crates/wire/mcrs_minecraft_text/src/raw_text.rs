@@ -1,8 +1,7 @@
 use std::borrow::Cow;
-use std::io::Write;
 
 use mcrs_minecraft_nbt::{COMPOUND_ID, LIST_ID, STRING_ID, split_wire};
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink};
 
 use crate::{ItemHover, Text};
 
@@ -34,8 +33,8 @@ impl RawText<'_> {
 }
 
 impl Encode for RawText<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        w.write_all(&self.0)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        out.put(&self.0);
         Ok(())
     }
 }

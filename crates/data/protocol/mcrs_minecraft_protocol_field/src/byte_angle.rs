@@ -1,7 +1,7 @@
 use derive_more::Deref;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
+use mcrs_minecraft_wire::Sink;
 use std::fmt;
-use std::io::Write;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Deref)]
 pub struct ByteAngle(pub u8);
@@ -29,8 +29,8 @@ impl fmt::Display for ByteAngle {
 }
 
 impl Encode for ByteAngle {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.0.encode(out)
     }
 }
 

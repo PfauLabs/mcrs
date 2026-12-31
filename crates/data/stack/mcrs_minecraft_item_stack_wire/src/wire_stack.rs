@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -7,7 +5,7 @@ use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_wire::Decode;
-use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::{Encode, Sink};
 
 use crate::WireError;
 use crate::wire::Entries;
@@ -101,8 +99,9 @@ impl WireStack {
 }
 
 impl Encode for WireStack {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        Ok(w.write_all(self.bytes())?)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        out.put(self.bytes());
+        Ok(())
     }
 }
 

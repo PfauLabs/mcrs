@@ -1,6 +1,5 @@
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::collections::BTreeMap;
-use std::io::Write;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::{
@@ -14,7 +13,7 @@ use mcrs_minecraft_registries::{
     registry_value,
 };
 use mcrs_minecraft_wire::BlockStateNumber;
-use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Sink, VarInt};
 use mcrs_voxel::BlockPos;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -449,10 +448,10 @@ pub struct TrailParticle {
 
 macro_rules! particle_wire {
     ($($variant:ident $(($payload:ty))?),* $(,)?) => {
-        fn encode_payload(options: &ParticleOptions<Wire>, w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        fn encode_payload(options: &ParticleOptions<Wire>, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
             match options {
                 $(variant_pattern!(ParticleOptions::$variant, payload $(: $payload)?) => {
-                    encode_arm!(payload, w $(, $payload)?)
+                    encode_arm!(payload, out $(, $payload)?)
                 })*
             }
         }
@@ -495,9 +494,9 @@ macro_rules! decode_arm {
 crate::for_each_particle_type!(particle_wire);
 
 impl Encode for ParticleOptions<Wire> {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.kind().encode(&mut w)?;
-        encode_payload(self, w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.kind().encode(out)?;
+        encode_payload(self, out)
     }
 }
 
@@ -509,8 +508,8 @@ impl Decode<'_> for ParticleOptions<Wire> {
 }
 
 impl Encode for GeyserParticle {
-    fn encode(&self, w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.water_blocks.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.water_blocks.0.encode(out)
     }
 }
 
@@ -523,9 +522,9 @@ impl Decode<'_> for GeyserParticle {
 }
 
 impl Encode for GeyserBaseParticle {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.water_blocks.0.encode(&mut w)?;
-        self.burst_impulse_base.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.water_blocks.0.encode(out)?;
+        self.burst_impulse_base.encode(out)
     }
 }
 
@@ -539,8 +538,8 @@ impl Decode<'_> for GeyserBaseParticle {
 }
 
 impl Encode for CurrentDownParticle {
-    fn encode(&self, w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.radius.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.radius.0.encode(out)
     }
 }
 
@@ -553,8 +552,8 @@ impl Decode<'_> for CurrentDownParticle {
 }
 
 impl Encode for ParticleScale {
-    fn encode(&self, w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.0.encode(out)
     }
 }
 
@@ -565,8 +564,8 @@ impl Decode<'_> for ParticleScale {
 }
 
 impl Encode for ShriekParticle {
-    fn encode(&self, w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        VarInt(self.delay.0).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        VarInt(self.delay.0).encode(out)
     }
 }
 
@@ -579,19 +578,19 @@ impl Decode<'_> for ShriekParticle {
 }
 
 impl Encode for PositionSource {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         match self {
             PositionSource::Block { pos } => {
-                VarInt(0).encode(&mut w)?;
-                pos.encode(w)
+                VarInt(0).encode(out)?;
+                pos.encode(out)
             }
             PositionSource::Entity {
                 entity_id,
                 y_offset,
             } => {
-                VarInt(1).encode(&mut w)?;
-                VarInt(*entity_id).encode(&mut w)?;
-                y_offset.encode(w)
+                VarInt(1).encode(out)?;
+                VarInt(*entity_id).encode(out)?;
+                y_offset.encode(out)
             }
         }
     }
@@ -616,9 +615,9 @@ impl Decode<'_> for PositionSource {
 }
 
 impl Encode for VibrationParticle {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.destination.encode(&mut w)?;
-        VarInt(self.arrival_in_ticks.0).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.destination.encode(out)?;
+        VarInt(self.arrival_in_ticks.0).encode(out)
     }
 }
 
@@ -632,10 +631,10 @@ impl Decode<'_> for VibrationParticle {
 }
 
 impl Encode for TrailParticle {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.target.encode(&mut w)?;
-        self.color.encode(&mut w)?;
-        VarInt(self.duration.0).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.target.encode(out)?;
+        self.color.encode(out)?;
+        VarInt(self.duration.0).encode(out)
     }
 }
 

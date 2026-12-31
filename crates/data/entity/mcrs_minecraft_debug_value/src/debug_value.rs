@@ -1,9 +1,7 @@
-use std::io::Write;
-
 use mcrs_minecraft_wire::Decode;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::Result;
 use mcrs_minecraft_wire::bail;
+use mcrs_minecraft_wire::{Encode, Sink};
 
 use crate::DebugGoals;
 use crate::DebugPath;
@@ -60,17 +58,17 @@ impl DebugChange {
 }
 
 impl Encode for DebugUpdate {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.kind().encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.kind().encode(out)?;
         match self {
             Self::Set(value) => {
-                true.encode(&mut w)?;
+                true.encode(out)?;
                 match value {
-                    DebugValue::Path(path) => path.encode(w),
-                    DebugValue::Goals(goals) => goals.encode(w),
+                    DebugValue::Path(path) => path.encode(out),
+                    DebugValue::Goals(goals) => goals.encode(out),
                 }
             }
-            Self::Clear(_) => false.encode(w),
+            Self::Clear(_) => false.encode(out),
         }
     }
 }

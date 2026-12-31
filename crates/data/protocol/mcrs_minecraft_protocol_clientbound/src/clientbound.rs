@@ -36,12 +36,11 @@ use mcrs_minecraft_boss_bar::{BossBarFlags, BossBarLook};
 use mcrs_minecraft_sound::SoundPosition;
 use mcrs_minecraft_team::TeamAction;
 use mcrs_minecraft_text::RawText;
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{Decode, Encode, Sink};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::SectionPos;
 use std::borrow::Cow;
-use std::io::Write;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
@@ -88,13 +87,13 @@ impl Decode<'_> for ClientboundBlockEntityData {
 }
 
 impl Encode for ClientboundBlockEntityData {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let (kind, data) = self.data.as_ref().ok_or_else(|| {
             mcrs_minecraft_protocol::Error::invalid("a block entity update without its data")
         })?;
-        self.pos.encode(&mut w)?;
-        kind.encode(&mut w)?;
-        data.encode(&mut w)
+        self.pos.encode(out)?;
+        kind.encode(out)?;
+        data.encode(out)
     }
 }
 
@@ -367,16 +366,16 @@ impl VecDelta {
         }
     }
 
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
-            Self::Linear(delta) => delta.encode(w),
+            Self::Linear(delta) => delta.encode(out),
             Self::Stepped {
                 steps,
                 start_immediately,
             } => {
-                start_immediately.encode(&mut w)?;
+                start_immediately.encode(out)?;
                 for step in steps {
-                    step.encode(&mut w)?;
+                    step.encode(out)?;
                 }
                 Ok(())
             }
@@ -420,10 +419,10 @@ pub struct ClientboundMoveEntityPos {
 }
 
 impl mcrs_minecraft_protocol::Encode for ClientboundMoveEntityPos {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.entity_id.encode(&mut w)?;
-        pack_move_properties(self.on_ground, self.delta.step_count()).encode(&mut w)?;
-        self.delta.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.entity_id.encode(out)?;
+        pack_move_properties(self.on_ground, self.delta.step_count()).encode(out)?;
+        self.delta.encode(out)
     }
 }
 
@@ -449,12 +448,12 @@ pub struct ClientboundMoveEntityPosRot {
 }
 
 impl mcrs_minecraft_protocol::Encode for ClientboundMoveEntityPosRot {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.entity_id.encode(&mut w)?;
-        pack_move_properties(self.on_ground, self.delta.step_count()).encode(&mut w)?;
-        self.delta.encode(&mut w)?;
-        self.y_rot.encode(&mut w)?;
-        self.x_rot.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.entity_id.encode(out)?;
+        pack_move_properties(self.on_ground, self.delta.step_count()).encode(out)?;
+        self.delta.encode(out)?;
+        self.y_rot.encode(out)?;
+        self.x_rot.encode(out)
     }
 }
 
@@ -556,14 +555,14 @@ impl ClientboundPlayerAbilities {
 }
 
 impl Encode for ClientboundPlayerAbilities {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let flags = u8::from(self.invulnerable)
             | u8::from(self.flying) << 1
             | u8::from(self.may_fly) << 2
             | u8::from(self.instant_build) << 3;
-        flags.encode(&mut w)?;
-        self.flying_speed.encode(&mut w)?;
-        self.walking_speed.encode(w)
+        flags.encode(out)?;
+        self.flying_speed.encode(out)?;
+        self.walking_speed.encode(out)
     }
 }
 
@@ -671,17 +670,17 @@ pub struct ClientboundSetEquipment {
 }
 
 impl mcrs_minecraft_protocol::Encode for ClientboundSetEquipment {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         mcrs_minecraft_protocol::wire::ensure!(
             !self.slots.is_empty(),
             "SetEquipment with no slots"
         );
-        self.entity_id.encode(&mut w)?;
+        self.entity_id.encode(out)?;
         let last = self.slots.len() - 1;
         for (i, (slot, stack)) in self.slots.iter().enumerate() {
             let continues = if i != last { 0x80 } else { 0 };
-            (*slot as u8 | continues).encode(&mut w)?;
-            stack.encode(&mut w)?;
+            (*slot as u8 | continues).encode(out)?;
+            stack.encode(out)?;
         }
         Ok(())
     }
@@ -914,12 +913,12 @@ pub struct ClientboundMapItemData<'a> {
 }
 
 impl Encode for ClientboundMapItemData<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.map_id.encode(&mut w)?;
-        self.scale.encode(&mut w)?;
-        self.locked.encode(&mut w)?;
-        self.decorations.encode(&mut w)?;
-        MapRegion::encode_optional(self.region.as_ref(), w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.map_id.encode(out)?;
+        self.scale.encode(out)?;
+        self.locked.encode(out)?;
+        self.decorations.encode(out)?;
+        MapRegion::encode_optional(self.region.as_ref(), out)
     }
 }
 
@@ -988,15 +987,15 @@ impl ClientboundStopSound {
 }
 
 impl Encode for ClientboundStopSound {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let category = self.category.map_or(0, |_| Self::HAS_CATEGORY);
         let sound = self.sound.as_ref().map_or(0, |_| Self::HAS_SOUND);
-        (category | sound).encode(&mut w)?;
+        (category | sound).encode(out)?;
         if let Some(category) = self.category {
-            category.encode(&mut w)?;
+            category.encode(out)?;
         }
         if let Some(sound) = &self.sound {
-            sound.encode(w)?;
+            sound.encode(out)?;
         }
         Ok(())
     }
@@ -1063,45 +1062,45 @@ pub struct ClientboundPlayerInfoRemove {
 }
 
 impl mcrs_minecraft_protocol::Encode for ClientboundPlayerInfoUpdate<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.actions.into_bits().encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.actions.into_bits().encode(out)?;
 
-        VarInt(self.entries.len() as i32).encode(&mut w)?;
+        VarInt(self.entries.len() as i32).encode(out)?;
 
         for entry in self.entries.as_ref() {
-            entry.player_uuid.encode(&mut w)?;
+            entry.player_uuid.encode(out)?;
 
             if self.actions.add_player() {
-                entry.username.encode(&mut w)?;
-                entry.properties.encode(&mut w)?;
+                entry.username.encode(out)?;
+                entry.properties.encode(out)?;
             }
 
             if self.actions.initialize_chat() {
-                entry.chat_session.encode(&mut w)?;
+                entry.chat_session.encode(out)?;
             }
 
             if self.actions.update_game_mode() {
-                entry.game_mode.encode(&mut w)?;
+                entry.game_mode.encode(out)?;
             }
 
             if self.actions.update_listed() {
-                entry.listed.encode(&mut w)?;
+                entry.listed.encode(out)?;
             }
 
             if self.actions.update_latency() {
-                VarInt(entry.ping).encode(&mut w)?;
+                VarInt(entry.ping).encode(out)?;
             }
 
             if self.actions.update_display_name() {
-                entry.display_name.encode(&mut w)?;
+                entry.display_name.encode(out)?;
             }
 
             if self.actions.update_list_order() {
-                VarInt(entry.list_order).encode(&mut w)?;
+                VarInt(entry.list_order).encode(out)?;
             }
 
             if self.actions.update_hat() {
-                entry.show_hat.encode(&mut w)?;
+                entry.show_hat.encode(out)?;
             }
         }
 

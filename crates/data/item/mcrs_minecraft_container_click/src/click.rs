@@ -129,12 +129,12 @@ impl Click {
 
 #[cfg(feature = "wire")]
 impl mcrs_minecraft_wire::Encode for Click {
-    fn encode(&self, mut w: impl std::io::Write) -> mcrs_minecraft_wire::Result<()> {
+    fn encode(&self, out: &mut impl mcrs_minecraft_wire::Sink) -> mcrs_minecraft_wire::Result<()> {
         i16::try_from(self.clicked)
             .map_err(mcrs_minecraft_wire::Error::other)?
-            .encode(&mut w)?;
-        self.button.encode(&mut w)?;
-        self.kind.encode(w)
+            .encode(out)?;
+        self.button.encode(out)?;
+        self.kind.encode(out)
     }
 }
 

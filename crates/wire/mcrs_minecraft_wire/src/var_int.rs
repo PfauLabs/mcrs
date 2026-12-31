@@ -1,7 +1,6 @@
-use std::io::Write;
 use std::ops::{Deref, DerefMut};
 
-use crate::{Context, Decode, Encode, ErrorKind, Result};
+use crate::{Context, Decode, Encode, ErrorKind, Result, Sink};
 
 const fn group_count(value: u64) -> usize {
     ((u64::BITS + 6 - (value | 1).leading_zeros()) / 7) as usize
@@ -85,12 +84,13 @@ impl VarInt {
 
 impl Encode for VarInt {
     #[inline]
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self.0.cast_unsigned() {
-            value @ 0..0x80 => Ok(w.write_all(&[value as u8])?),
-            value @ 0x80..0x4000 => Ok(w.write_all(&[value as u8 | 0x80, (value >> 7) as u8])?),
-            _ => Ok(w.write_all(self.to_bytes().as_slice())?),
+            value @ 0..0x80 => out.put(&[value as u8]),
+            value @ 0x80..0x4000 => out.put(&[value as u8 | 0x80, (value >> 7) as u8]),
+            _ => out.put(self.to_bytes().as_slice()),
         }
+        Ok(())
     }
 }
 
@@ -115,8 +115,9 @@ impl VarLong {
 }
 
 impl Encode for VarLong {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        Ok(w.write_all(self.to_bytes().as_slice())?)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        out.put(self.to_bytes().as_slice());
+        Ok(())
     }
 }
 
@@ -171,10 +172,12 @@ impl From<VarLong> for i64 {
     }
 }
 
-pub fn encode_registry_id(id: u16, w: impl Write) -> Result<()> {
-    VarInt(i32::from(id)).encode(w)
+#[inline]
+pub fn encode_registry_id(id: u16, out: &mut impl Sink) -> Result<()> {
+    VarInt(i32::from(id)).encode(out)
 }
 
+#[inline]
 pub fn decode_registry_id(input: &mut &[u8]) -> Result<u16> {
     let VarInt(raw) = VarInt::decode(input)?;
     u16::try_from(raw)

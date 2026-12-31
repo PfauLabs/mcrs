@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::{CustomPayload, CustomPayloadAppExt, CustomPayloadChannel};
 use mcrs_minecraft_client_session_fixtures::receive;
@@ -57,10 +55,9 @@ fn raw_packet<'a>(
     channel: ResourceLocation<'static>,
     bytes: &'a [u8],
 ) -> ClientboundCustomPayload<'a> {
-    let raw = RawBytes(bytes);
     ClientboundCustomPayload(ClientboundPayload::Raw(ClientboundRawPayload {
         channel,
-        data: Bounded(Cow::Owned(raw)),
+        data: Bounded(RawBytes(bytes)),
     }))
 }
 
