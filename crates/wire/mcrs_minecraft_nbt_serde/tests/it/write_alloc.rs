@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_nbt_serde::overwrite_network;
 use mcrs_test_alloc::allocations;
 use serde::Serialize;
 
@@ -36,10 +37,16 @@ fn allocations_of_a_warm_write(value: &impl Serialize) -> usize {
         assert!(encode_into(value, &mut output));
     }
     output.clear();
+    let mut lent = Vec::new();
+    for _ in 0..2 {
+        assert!(overwrite_network(value, &mut lent).is_ok());
+    }
     let before = allocations();
     let written = encode_into(value, &mut output);
+    let bytes = overwrite_network(value, &mut lent);
     let count = allocations() - before;
     assert!(written, "the value is writable");
+    assert_eq!(bytes, Ok(&*output));
     assert!(!output.is_empty(), "the write produced bytes");
     count
 }

@@ -1,11 +1,14 @@
 mod error;
 mod exact;
+mod exact_writer;
+mod fast_writer;
 mod nbt_array;
 mod number;
+mod probe;
 mod read;
 mod result_types;
-mod serializer;
 mod single_pass;
+mod size_walk;
 pub mod tag_deserializer;
 mod write;
 
@@ -19,6 +22,8 @@ pub use read::{
     from_network_in_place, from_network_seed, from_stream,
 };
 pub use result_types::{List, ListIter, LongVec, Longs, Slot};
-pub use serializer::{levels_of, to_nbt_compound, to_nbt_tag, write_file, write_network};
 pub use tag_deserializer::{ArrayAccess, from_compound, from_tag};
-pub use write::{encode_wire, to_gzip_bytes_vec, write_gzip_compound_tag_to_bytes};
+pub use write::{
+    encode_wire, levels_of, overwrite_file, overwrite_network, to_gzip_bytes_vec, to_nbt_compound,
+    to_nbt_tag, write_file, write_gzip_compound_tag_to_bytes, write_network,
+};

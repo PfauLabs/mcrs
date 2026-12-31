@@ -34,4 +34,4 @@ pub use number::Number;
 pub use string::StrRef;
 pub use view::{CompoundRef, Entry, ListRef, TagRef, TagView};
 pub use wire::{positive_zero_in_place, split_wire, split_wire_below, split_wire_payload};
-pub use writer::{Done, Held, LARGEST_NUMBER, ListHead, Writer};
+pub use writer::{Done, Held, LARGEST_NUMBER, ListHead, Writer, is_plain_pair};

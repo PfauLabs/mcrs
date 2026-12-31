@@ -115,8 +115,7 @@ pub struct ListHead {
 impl Writer {
     #[inline]
     #[must_use]
-    pub fn new(bytes: Vec<u8>) -> Self {
-        let start = bytes.len();
+    pub fn new(bytes: Vec<u8>, start: usize) -> Self {
         Self {
             bytes,
             start,
@@ -134,22 +133,22 @@ impl Writer {
     }
 
     #[inline]
-    pub fn finish(mut self, end: u32) -> (Vec<u8>, Result<(), WriteError>) {
-        self.bytes.truncate(end as usize);
+    pub fn finish(mut self, end: u32) -> (Vec<u8>, Result<usize, WriteError>) {
+        let mut end = end as usize;
         if self.first != NO_RECORD {
+            self.bytes.truncate(end);
             unwind(&mut self.bytes, self.first);
+            end = self.bytes.len();
         }
-        if self.too_large || self.bytes.len() - self.start > LONGEST {
-            self.bytes.truncate(self.start);
+        if self.too_large || end - self.start > LONGEST {
             return (self.bytes, Err(WriteError::TooLarge));
         }
-        (self.bytes, Ok(()))
+        (self.bytes, Ok(end))
     }
 
     #[cold]
     #[must_use]
-    pub fn abandon(mut self) -> Vec<u8> {
-        self.bytes.truncate(self.start);
+    pub fn abandon(self) -> Vec<u8> {
         self.bytes
     }
 
@@ -176,13 +175,12 @@ impl Writer {
 
     #[inline(always)]
     pub fn put<const N: usize>(&mut self, at: u32, bytes: [u8; N]) {
-        match self.room(at, N).and_then(<[u8]>::first_chunk_mut) {
-            Some(room) => *room = bytes,
-            None => {
-                self.grow(at as usize + N);
-                if let Some(room) = self.room(at, N).and_then(<[u8]>::first_chunk_mut) {
-                    *room = bytes;
-                }
+        if let Some(room) = self.room(at, N).and_then(<[u8]>::first_chunk_mut) {
+            *room = bytes;
+        } else {
+            self.grow(at as usize + N);
+            if let Some(room) = self.room(at, N).and_then(<[u8]>::first_chunk_mut) {
+                *room = bytes;
             }
         }
     }
@@ -324,13 +322,12 @@ impl Writer {
         let mut from = 0;
         while from < bytes.len() {
             let rest = bytes.get(from..)?;
-            let (block, len) = match rest.first_chunk::<16>() {
-                Some(block) => (*block, 16),
-                None => {
-                    let mut block = [1; 16];
-                    copy(&mut block, rest);
-                    (block, rest.len())
-                }
+            let (block, len) = if let Some(block) = rest.first_chunk::<16>() {
+                (*block, 16)
+            } else {
+                let mut block = [1; 16];
+                copy(&mut block, rest);
+                (block, rest.len())
             };
             *out.get_mut(to..to + 16)?.first_chunk_mut()? = block;
             let word = u128::from_le_bytes(block);
@@ -581,7 +578,8 @@ fn is_near(list: &ListHead, at: u32) -> bool {
 }
 
 #[inline(always)]
-fn is_plain_pair<const N: usize>(first: &[u8; N], last: &[u8; N]) -> bool {
+#[must_use]
+pub fn is_plain_pair<const N: usize>(first: &[u8; N], last: &[u8; N]) -> bool {
     first.iter().zip(last).fold(true, |plain, (&first, &last)| {
         plain & (first.cast_signed() > 0) & (last.cast_signed() > 0)
     })

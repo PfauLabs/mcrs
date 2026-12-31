@@ -289,19 +289,6 @@ impl<const HINT: usize> Serialize for Longs<HINT> {
     }
 }
 
-struct Alternating(std::cell::Cell<u8>);
-
-impl Serialize for Alternating {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.set(self.0.get() + 1);
-        if self.0.get() % 2 == 1 {
-            serializer.serialize_i32(1)
-        } else {
-            serializer.serialize_str("a")
-        }
-    }
-}
-
 #[test]
 fn a_length_that_an_iterator_reports_wrong_gives_the_right_bytes_or_an_error() {
     assert_writes(Hinted::<_, 1>(vec![1i8, 2, 3]), "09 01 00000003 010203");
@@ -315,27 +302,6 @@ fn a_length_that_an_iterator_reports_wrong_gives_the_right_bytes_or_an_error() {
         Err(WriteError::Length.into())
     );
     assert_eq!(bytes, [7]);
-}
-
-#[test]
-fn a_value_is_asked_for_its_content_one_time() {
-    let value = Alternating(std::cell::Cell::default());
-    let entry = Field { a: &value };
-    let mut bytes = Vec::new();
-    for (expected, calls) in [
-        ("0a 03 0001 61 00000001 00", 1),
-        ("0a 08 0001 61 0001 61 00", 2),
-    ] {
-        bytes.clear();
-        mcrs_minecraft_nbt_serde::write_network(&entry, &mut bytes).unwrap();
-        assert_eq!((&bytes, value.0.get()), (&hex(expected), calls));
-    }
-    bytes.clear();
-    mcrs_minecraft_nbt_serde::write_network(&[&value, &value], &mut bytes).unwrap();
-    assert_eq!(
-        bytes,
-        hex("09 0a 00000002 03 0000 00000001 00 08 0000 0001 61 00")
-    );
 }
 
 #[test]

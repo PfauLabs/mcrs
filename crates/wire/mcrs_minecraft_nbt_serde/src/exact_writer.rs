@@ -1,47 +1,51 @@
 use std::mem;
 
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{
-    BYTE_ARRAY_ID, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID, Done, END_ID, EncodedTag, FLOAT_ID,
-    Held, INT_ARRAY_ID, INT_ID, Kind, LARGEST_NUMBER, LONG_ARRAY_ID, LONG_ID, ListHead, MAX_DEPTH,
-    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID,
-    WriteError, Writer,
+    BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, Done, END_ID, FLOAT_ID, Held, INT_ARRAY_ID,
+    INT_ID, LARGEST_NUMBER, LONG_ARRAY_ID, LONG_ID, ListHead, MAX_DEPTH, NBT_ARRAY_TAG,
+    NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID, WriteError,
+    Writer,
 };
 use serde::ser::{self, Impossible, Serialize};
 
 use crate::ArrayKind;
-use crate::error::{Failure, SerializeError as Error, tree_error};
+use crate::error::{Failure, SerializeError as Error};
 
-pub fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error> {
-    write_root(value, out, 1).map(|_| ())
+#[cold]
+#[inline(never)]
+pub(crate) fn append<T: Serialize + ?Sized>(
+    value: &T,
+    out: &mut Vec<u8>,
+    start: usize,
+    head: Head,
+) -> Result<(), Error> {
+    let root = write_root(value, out, start, head);
+    out.truncate(root.as_ref().map_or(start, |root| root.end));
+    root.map(|_| ())
 }
 
-pub fn write_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error> {
-    let start = out.len();
-    let result = write_root(value, out, 3).and_then(|_| match out.get(start) {
-        Some(&COMPOUND_ID) => Ok(()),
-        Some(&END_ID) => Err(Error::AbsentRoot),
-        _ => Err(Error::RootKind),
-    });
-    if result.is_err() {
-        out.truncate(start);
-    }
-    result
+pub(crate) fn overwrite<T: Serialize + ?Sized>(
+    value: &T,
+    buffer: &mut Vec<u8>,
+    head: Head,
+) -> Result<Root, Error> {
+    write_root(value, buffer, 0, head)
 }
 
-pub fn levels_of<T: Serialize + ?Sized>(value: &T, scratch: &mut Vec<u8>) -> Result<u32, Error> {
-    scratch.clear();
-    write_root(value, scratch, 1)
+pub(crate) struct Root {
+    pub(crate) end: usize,
+    pub(crate) levels: u32,
 }
 
 fn write_root<T: Serialize + ?Sized>(
     value: &T,
     out: &mut Vec<u8>,
-    head: u32,
-) -> Result<u32, Error> {
-    let mut writer = Writer::new(mem::take(out));
+    start: usize,
+    head: Head,
+) -> Result<Root, Error> {
+    let mut writer = Writer::new(mem::take(out), start);
     let start = writer.start();
-    let at = start + head;
+    let at = start + head.len();
     writer.put(start, [END_ID; 3]);
     match value.serialize(Value::new(&mut writer, at, 0)) {
         Ok(done) => {
@@ -49,7 +53,12 @@ fn write_root<T: Serialize + ?Sized>(
             let end = writer.store(at, done);
             let result;
             (*out, result) = writer.finish(end);
-            result.map(|()| done.levels()).map_err(Error::from)
+            let end = result?;
+            head.check(done.kind())?;
+            Ok(Root {
+                end,
+                levels: done.levels(),
+            })
         }
         Err(failure) => {
             *out = writer.abandon();
@@ -58,29 +67,26 @@ fn write_root<T: Serialize + ?Sized>(
     }
 }
 
-pub fn to_nbt_tag<T: Serialize + ?Sized>(value: &T) -> Result<NbtTag, mcrs_minecraft_nbt::Error> {
-    let mut bytes = Vec::new();
-    write_network(value, &mut bytes).map_err(tree_error)?;
-    let Some((&id, mut payload)) = bytes.split_first() else {
-        return Ok(NbtTag::End);
-    };
-    let Some(kind) = Kind::from_id(id) else {
-        return Ok(NbtTag::End);
-    };
-    EncodedTag::read_payload(&mut payload, kind, 0, &mut Budget::unlimited())
-        .map_err(ser::Error::custom)
-        .and_then(|tag| tag.to_tag().map_err(ser::Error::custom))
-        .map_err(|error: Error| tree_error(error))
+#[derive(Clone, Copy)]
+pub(crate) enum Head {
+    Network,
+    File,
 }
 
-pub fn to_nbt_compound<T: Serialize + ?Sized>(
-    value: &T,
-) -> Result<NbtCompound, mcrs_minecraft_nbt::Error> {
-    match to_nbt_tag(value)? {
-        NbtTag::Compound(compound) => Ok(compound),
-        other => Err(mcrs_minecraft_nbt::Error::NoRootCompound(
-            other.get_type_id(),
-        )),
+impl Head {
+    pub(crate) fn len(self) -> u32 {
+        match self {
+            Self::Network => 1,
+            Self::File => 3,
+        }
+    }
+
+    fn check(self, kind: u8) -> Result<(), Error> {
+        match (self, kind) {
+            (Self::Network, _) | (Self::File, COMPOUND_ID) => Ok(()),
+            (Self::File, END_ID) => Err(Error::AbsentRoot),
+            (Self::File, _) => Err(Error::RootKind),
+        }
     }
 }
 
@@ -672,7 +678,7 @@ struct Array<'w> {
     element: ArrayKind,
 }
 
-impl<'w> ser::Serializer for Array<'w> {
+impl ser::Serializer for Array<'_> {
     type Ok = Done;
     type Error = Failure;
     type SerializeSeq = Self;
