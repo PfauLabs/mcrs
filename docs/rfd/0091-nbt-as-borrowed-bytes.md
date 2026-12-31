@@ -786,9 +786,23 @@ of the input. A valid input cannot exceed it, because each element has at least 
 list that exceeds it. The exact reader gives only the rest of the allowance as the size hint. This rule also applies to
 an unlimited budget.
 
-**A read in place.** `from_network_in_place` reads into a value of the caller and keeps its buffers. The derived type
+**A read in place.** `from_network_in_place` and `from_file_in_place` read into a value of the caller and keep its buffers. The derived type
 must have the feature `deserialize_in_place` of `serde_derive`. Without the feature, serde makes a new value. After an
 error the value is `T::default()`, so no old data stays.
+
+**Result types with no allocation.** Four types let a derived struct read with no allocation:
+
+- `Slot<T>` is an option for a read in place. An absent value keeps its buffers for the next read.
+- `LongVec` is a `Vec<i64>` that a read in place fills from a long array.
+- `Longs<'a>` holds the bytes of a long array as `BigEndian<'a, 8>`.
+- `List<'a, T>` holds the bytes of a list. The read makes each element one time as a check. `iter` makes the
+  elements again. The errors are the same as the errors of a `Vec<T>`.
+
+`ArrayVisitor::visit_borrowed_array` gives a visitor the payload with the lifetime of the input. Its default body
+calls `visit_array`. A read from a tree cannot make a `Longs` or a `List`, because a tree has no such bytes.
+
+The chunk reader uses `List` for a palette and borrowed bytes for the longs and the light. One buffer for each chunk
+holds the longs in the native order. The names of a palette go to the lookup from the input.
 
 **An owned tree.** `from_tag` takes a `Tag` by value, and `from_tag_ref` takes a reference. The reader by value
 moves the content out of the tree. A text of more than 22 bytes becomes a `String` with no allocation, and a Byte
