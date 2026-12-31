@@ -4,7 +4,7 @@ use alloc::string::String;
 use alloc::vec::{IntoIter, Vec};
 use core::fmt;
 use core::hash::{Hash, Hasher};
-use core::{iter, mem};
+use core::mem;
 
 #[cfg(feature = "wire")]
 use mcrs_minecraft_wire::{Decode, Encode, Sink};
@@ -1052,7 +1052,7 @@ enum Either<L, R> {
 impl<L: Iterator, R: Iterator<Item = L::Item>> Iterator for Either<L, R> {
     type Item = L::Item;
 
-    #[inline(always)]
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         match self {
             Self::Left(left) => left.next(),
@@ -1610,12 +1610,6 @@ impl<K: Into<TagString>> Extend<(K, Tag)> for Compound {
     }
 }
 
-impl AsRef<Self> for Compound {
-    fn as_ref(&self) -> &Self {
-        self
-    }
-}
-
 #[inline(never)]
 fn digest_leaf(t: TagRef<'_>) -> u64 {
     let kind = t.kind().id().into();
@@ -1634,13 +1628,27 @@ fn digest_leaf(t: TagRef<'_>) -> u64 {
     }
 }
 
+#[inline(never)]
+fn digest_list(mut hash: u64, list: ListRef<'_>) -> u64 {
+    for t in list.iter() {
+        hash = mix(hash, digest(t));
+    }
+    hash
+}
+
+#[inline(never)]
+fn digest_compound(mut hash: u64, compound: CompoundRef<'_>) -> u64 {
+    for (k, t) in compound.iter() {
+        hash = hash.wrapping_add(mix(digest_bytes(0, &k.utf8()), digest(t)));
+    }
+    hash
+}
+
 fn digest(t: TagRef<'_>) -> u64 {
     let seed = u64::from(t.kind().id());
     match t {
-        TagRef::List(l) => l.iter().fold(seed, |h, t| mix(h, digest(t))),
-        TagRef::Compound(c) => c.iter().fold(seed, |h, (k, t)| {
-            h.wrapping_add(mix(digest_bytes(0, &k.utf8()), digest(t)))
-        }),
+        TagRef::List(l) => digest_list(seed, l),
+        TagRef::Compound(c) => digest_compound(seed, c),
         leaf => digest_leaf(leaf),
     }
 }
@@ -1652,14 +1660,7 @@ fn same_payload(a: Container<'_>, b: Container<'_>, kind: Kind) -> bool {
 fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
     match (a, b) {
         (TagRef::Compound(a), TagRef::Compound(b)) => same_compound(a, b),
-        (TagRef::List(a), TagRef::List(b)) => {
-            if let (ListForm::Encoded(a), ListForm::Encoded(b)) = (a.0, b.0)
-                && same_payload(a, b, Kind::List)
-            {
-                return true;
-            }
-            a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
-        }
+        (TagRef::List(a), TagRef::List(b)) => same_list(a, b),
         (TagRef::Byte(a), TagRef::Byte(b)) => a == b,
         (TagRef::Short(a), TagRef::Short(b)) => a == b,
         (TagRef::Int(a), TagRef::Int(b)) => a == b,
@@ -1678,6 +1679,17 @@ fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
     }
 }
 
+#[inline(never)]
+fn same_list(a: ListRef<'_>, b: ListRef<'_>) -> bool {
+    if let (ListForm::Encoded(a), ListForm::Encoded(b)) = (a.0, b.0)
+        && same_payload(a, b, Kind::List)
+    {
+        return true;
+    }
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
+}
+
+#[inline(never)]
 fn same_compound(a: CompoundRef<'_>, b: CompoundRef<'_>) -> bool {
     if let (CompoundForm::Encoded(a), CompoundForm::Encoded(b)) = (a.0, b.0)
         && same_payload(a, b, Kind::Compound)
@@ -1685,6 +1697,7 @@ fn same_compound(a: CompoundRef<'_>, b: CompoundRef<'_>) -> bool {
         return true;
     }
     let (mut left, mut right) = (a.iter(), b.iter());
+    let mut held = 0;
     loop {
         match (left.next(), right.next()) {
             (None, None) => return true,
@@ -1693,18 +1706,22 @@ fn same_compound(a: CompoundRef<'_>, b: CompoundRef<'_>) -> bool {
                     return false;
                 }
             }
-            (Some(x), Some(y)) => {
-                let left = by_key(iter::once(x).chain(left));
-                let right = by_key(iter::once(y).chain(right));
-                return left.len() == right.len()
-                    && left
-                        .iter()
-                        .zip(&right)
-                        .all(|(x, y)| x.0 == y.0 && same(x.1, y.1));
-            }
+            (Some(_), Some(_)) => return same_by_key(a, b, held),
             _ => return false,
         }
+        held += 1;
     }
+}
+
+#[cold]
+#[inline(never)]
+fn same_by_key(a: CompoundRef<'_>, b: CompoundRef<'_>, held: usize) -> bool {
+    let (left, right) = (by_key(a.iter().skip(held)), by_key(b.iter().skip(held)));
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(&right)
+            .all(|(x, y)| x.0 == y.0 && same(x.1, y.1))
 }
 
 #[cold]
@@ -1786,10 +1803,10 @@ container_traits!(List, ListRef, debug_list);
 container_traits!(Compound, CompoundRef, debug_map);
 
 macro_rules! tag_from {
-    ($($source:ty => $variant:ident),* $(,)?) => {$(
+    ($($source:ty => $new:ident),* $(,)?) => {$(
         impl From<$source> for Tag {
             fn from(value: $source) -> Self {
-                Self::$variant(value.into())
+                Self::$new(value.into())
             }
         }
     )*};
@@ -1801,6 +1818,8 @@ tag_from! {
     i16 => Short,
     i32 => Int,
     i64 => Long,
+    f32 => float,
+    f64 => double,
     &str => String,
     String => String,
     &String => String,
@@ -1826,18 +1845,6 @@ impl From<Number> for Tag {
             Number::Float(value) => Self::float(value),
             Number::Double(value) => Self::double(value),
         }
-    }
-}
-
-impl From<f32> for Tag {
-    fn from(value: f32) -> Self {
-        Self::float(value)
-    }
-}
-
-impl From<f64> for Tag {
-    fn from(value: f64) -> Self {
-        Self::double(value)
     }
 }
 
@@ -1963,13 +1970,15 @@ fn put_list(out: &mut impl Output, items: &[Tag], depth: u32) -> Result<(), Writ
     let [a, b, c, d] = count(items.len())?;
     out.put_bytes(&[if mixed { COMPOUND_ID } else { first }, a, b, c, d]);
     for tag in items {
-        if (mixed && tag.kind() != Kind::Compound) || wrapper(tag) {
-            check_level(depth + 2)?;
+        let wrapped = (mixed && tag.kind() != Kind::Compound) || wrapper(tag);
+        let depth = depth + 1 + u32::from(wrapped);
+        if wrapped {
+            check_level(depth)?;
             out.put_bytes(&[tag.kind().id(), 0, 0]);
-            put(out, tag, depth + 2)?;
+        }
+        put(out, tag, depth)?;
+        if wrapped {
             out.put_bytes(&[END_ID]);
-        } else {
-            put(out, tag, depth + 1)?;
         }
     }
     Ok(())
