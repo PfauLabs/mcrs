@@ -87,6 +87,8 @@ a label that has `black_box_confirmed` in it also names its artefact there.
   screenshots of the chat of the vanilla client.
 - `docs/spec/fixtures/text-component/e7-keybind.txt`: the lines of the vanilla client and of the
   vanilla server for experiment E7, each after its command.
+- `docs/spec/fixtures/text-component/e9-rgb-colors.json`: the spellings of an RGB colour of
+  experiment E9, each with the text or the error of the game.
 
 ### 0.4 ID prefixes
 
@@ -311,10 +313,28 @@ colour or an RGB colour. The names and their values are:
 | `gray` | `AAAAAA` | `white` | `FFFFFF` |
 
 A reader compares a name exactly. Thus `RED` and `reset` are errors. A string that starts with `#`
-is an RGB colour. After the `#`, the string has 1 to 6 hexadecimal digits, in upper case or in
-lower case. The digits give a number from `000000` to `FFFFFF`. A writer writes a named colour as
-its name. A writer writes an RGB colour as `#` and 6 digits in upper case. A reader gives an RGB
-colour for `#FF5555`. It does not give the named colour `red`. See deviation D1.
+is an RGB colour. After the `#`, the string has these parts:
+
+1. one optional sign, `+` or `-`;
+2. one or more ASCII hexadecimal digits, in upper case or in lower case. The number of the digits
+   has no limit.
+
+The number must be in the range 0 to 16777215 (`FFFFFF`). Each other string is an error:
+
+| `color` | Result |
+|---------|--------|
+| `#f` | `00000F` |
+| `#f80` | `000F80` |
+| `#00000000` | `000000` |
+| `#000abcdef` | `ABCDEF` |
+| `#+ff` | `0000FF` |
+| `#-0`, `#-000000` | `000000` |
+| `#-1`, `#1000000` | an error: the number is out of the range |
+| `#`, `#+`, `#-`, `#+-0`, `# ff`, `#0xff`, `#fg`, `##ff` | an error: the string is not a number |
+
+A writer writes a named colour as its name. A writer writes an RGB colour as `#` and 6 digits in
+upper case. A reader gives an RGB colour for `#FF5555`. It does not give the named colour `red`.
+Experiment E9 confirms these statements. See deviation D1.
 
 **TXT-STY-003** (`source_suggested_black_box_confirmed`, wire). The value of `shadow_color` is an
 int. Its bits are alpha, red, green and blue, 8 bits each, from the most significant byte. A
@@ -635,7 +655,7 @@ these parts of the input:
 - the spelling: string form, list form or map form;
 - `type`, `source`, `object` and each key that the reader ignores;
 - an optional field with a value equal to its default;
-- the case and the number of the digits of an RGB colour;
+- the sign, the case and the number of the digits of an RGB colour;
 - a `uuid` string, a `shadow_color` list and a profile string;
 - an identifier without a namespace, which gets the namespace `minecraft`.
 
@@ -1291,6 +1311,10 @@ screenshot.
   `setblock` and reads their front text with `data get block`. The trace
   `tools/mcrs_minecraft_probe/traces/text_contents.json` holds the errors, the texts and the sign
   data.
+- **E9, spellings of an RGB colour.** Run the task `dumpGolden` of `tools/vanilla-oracle` with the
+  golden `text_probe` and the input `docs/spec/fixtures/text-component/e9-rgb-colors.json`. The
+  codec of the game reads each text. The output replaces the input file. It holds the text that
+  the game writes, or the error.
 
 ## 9. Boundaries
 
@@ -1319,12 +1343,14 @@ This document does not state these subjects:
 **D1.**
 
 - **Rule**: TXT-STY-002.
-- **Reference**: after the `#`, the reference reader accepts a sign, for example `#+ff`. It also
-  accepts more than 6 digits when the number is not larger than `FFFFFF`, and digits that are not
-  ASCII.
+- **Reference**: the reference reader also accepts hexadecimal digits that are not ASCII. Thus
+  U+0661 is the digit 1, and U+FF26 is the digit F.
+- **Reason**: the reference takes these digits from the number reader of its platform. The set of
+  digits then depends on the Unicode version of the platform.
 - **Visible to the client**: no. The vanilla writer writes `#` and 6 ASCII digits.
-- **Test**: a differential test must not send a sign, more than 6 digits or a digit that is not
-  ASCII. The fixture `text_probe` has the case `color_plus_hex`; a parity test must skip it.
+- **Bug reference**: none.
+- **Test**: a differential test must not send a digit that is not ASCII. The cases `arabic_digit`
+  and `fullwidth_letter` of `e9-rgb-colors.json` show the reference; a parity test must skip them.
 
 **D2.**
 

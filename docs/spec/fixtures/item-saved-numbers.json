@@ -1,0 +1,405 @@
+[
+ {
+  "name": "count_int_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65030005636f756e740000012c0000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:300,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 300"
+ },
+ {
+  "name": "count_int_257",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65030005636f756e74000001010000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:257,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 257"
+ },
+ {
+  "name": "count_int_256",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65030005636f756e74000001000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:256,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 256"
+ },
+ {
+  "name": "count_int_100",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65030005636f756e74000000640000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:100,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 100"
+ },
+ {
+  "name": "count_int_99",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65030005636f756e74000000630000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:99,id:\"minecraft:stone\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:stone",
+    "count": 99,
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",count:99,id:\"minecraft:stone\"},text:\"x\"}"
+ },
+ {
+  "name": "count_int_0",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65030005636f756e74000000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:0,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 0"
+ },
+ {
+  "name": "count_byte_minus_1",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65010005636f756e74ff0000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:-1b,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: -1"
+ },
+ {
+  "name": "count_byte_64",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65010005636f756e74400000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:64b,id:\"minecraft:stone\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:stone",
+    "count": 64,
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",count:64,id:\"minecraft:stone\"},text:\"x\"}"
+ },
+ {
+  "name": "count_short_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65020005636f756e74012c0000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:300s,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 300"
+ },
+ {
+  "name": "count_long_4294967297",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65040005636f756e7400000001000000010000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:4294967297L,id:\"minecraft:stone\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:stone",
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",id:\"minecraft:stone\"},text:\"x\"}"
+ },
+ {
+  "name": "count_long_4294967596",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65040005636f756e74000000010000012c0000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:4294967596L,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 300"
+ },
+ {
+  "name": "count_double_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65060005636f756e744072c000000000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:300.0d,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 300"
+ },
+ {
+  "name": "count_float_64_5",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65050005636f756e74428100000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:64.5f,id:\"minecraft:stone\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:stone",
+    "count": 64,
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",count:64,id:\"minecraft:stone\"},text:\"x\"}"
+ },
+ {
+  "name": "count_float_0_5",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65050005636f756e743f0000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:0.5f,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 0"
+ },
+ {
+  "name": "count_double_nan",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65060005636f756e747ff80000000000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:NaNd,id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 0"
+ },
+ {
+  "name": "count_string_1",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e65080005636f756e740001310000",
+  "input_snbt": "{hover_event:{action:\"show_item\",count:\"1\",id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Not a number"
+ },
+ {
+  "name": "max_stack_size_int_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e650a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a650000012c000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:max_stack_size\":300},id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 300 missed input: {\"minecraft:max_stack_size\":300}"
+ },
+ {
+  "name": "max_stack_size_int_257",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e650a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a6500000101000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:max_stack_size\":257},id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [1;99]: 257 missed input: {\"minecraft:max_stack_size\":257}"
+ },
+ {
+  "name": "max_stack_size_int_16",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e650a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a6500000010000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:max_stack_size\":16},id:\"minecraft:stone\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:stone",
+    "components": {
+     "minecraft:max_stack_size": 16
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:max_stack_size\":16},id:\"minecraft:stone\"},text:\"x\"}"
+ },
+ {
+  "name": "enchantment_level_int_256",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e650a000a636f6d706f6e656e74730a00166d696e6563726166743a656e6368616e746d656e74730300136d696e6563726166743a73686172706e6573730000010000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":256}},id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value 256 outside of range [1:255] missed input: {\"minecraft:sharpness\":256} missed input: {\"minecraft:enchantments\":{\"minecraft:sharpness\":256}}"
+ },
+ {
+  "name": "enchantment_level_int_257",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e650a000a636f6d706f6e656e74730a00166d696e6563726166743a656e6368616e746d656e74730300136d696e6563726166743a73686172706e6573730000010100000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":257}},id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value 257 outside of range [1:255] missed input: {\"minecraft:sharpness\":257} missed input: {\"minecraft:enchantments\":{\"minecraft:sharpness\":257}}"
+ },
+ {
+  "name": "enchantment_level_int_255",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e650a000a636f6d706f6e656e74730a00166d696e6563726166743a656e6368616e746d656e74730300136d696e6563726166743a73686172706e657373000000ff00000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":255}},id:\"minecraft:stone\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:stone",
+    "components": {
+     "minecraft:enchantments": {
+      "minecraft:sharpness": 255
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":255}},id:\"minecraft:stone\"},text:\"x\"}"
+ },
+ {
+  "name": "ominous_bottle_amplifier_int_256",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d0800026964000f6d696e6563726166743a73746f6e650a000a636f6d706f6e656e74730300226d696e6563726166743a6f6d696e6f75735f626f74746c655f616d706c696669657200000100000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:ominous_bottle_amplifier\":256},id:\"minecraft:stone\"},text:\"x\"}",
+  "error": "Value must be within range [0;4]: 256 missed input: {\"minecraft:ominous_bottle_amplifier\":256}"
+ },
+ {
+  "name": "amplifier_int_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400106d696e6563726166743a706f74696f6e0a000a636f6d706f6e656e74730a00196d696e6563726166743a706f74696f6e5f636f6e74656e747309000e637573746f6d5f656666656374730a000000010800026964000f6d696e6563726166743a7370656564030009616d706c69666965720000012c0300086475726174696f6e000000050000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:300,duration:5,id:\"minecraft:speed\"}]}},id:\"minecraft:potion\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:potion",
+    "components": {
+     "minecraft:potion_contents": {
+      "custom_effects": [
+       {
+        "id": "minecraft:speed",
+        "amplifier": 44,
+        "duration": 5,
+        "show_icon": true
+       }
+      ]
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:44b,duration:5,id:\"minecraft:speed\",show_icon:1b}]}},id:\"minecraft:potion\"},text:\"x\"}"
+ },
+ {
+  "name": "flight_duration_int_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400196d696e6563726166743a66697265776f726b5f726f636b65740a000a636f6d706f6e656e74730a00136d696e6563726166743a66697265776f726b7303000f666c696768745f6475726174696f6e0000012c00000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:300}},id:\"minecraft:firework_rocket\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:firework_rocket",
+    "components": {
+     "minecraft:fireworks": {
+      "flight_duration": 44
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:44b}},id:\"minecraft:firework_rocket\"},text:\"x\"}"
+ },
+ {
+  "name": "amplifier_int_256",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400106d696e6563726166743a706f74696f6e0a000a636f6d706f6e656e74730a00196d696e6563726166743a706f74696f6e5f636f6e74656e747309000e637573746f6d5f656666656374730a000000010800026964000f6d696e6563726166743a7370656564030009616d706c6966696572000001000300086475726174696f6e000000050000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:256,duration:5,id:\"minecraft:speed\"}]}},id:\"minecraft:potion\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:potion",
+    "components": {
+     "minecraft:potion_contents": {
+      "custom_effects": [
+       {
+        "id": "minecraft:speed",
+        "duration": 5,
+        "show_icon": true
+       }
+      ]
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{duration:5,id:\"minecraft:speed\",show_icon:1b}]}},id:\"minecraft:potion\"},text:\"x\"}"
+ },
+ {
+  "name": "flight_duration_int_256",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400196d696e6563726166743a66697265776f726b5f726f636b65740a000a636f6d706f6e656e74730a00136d696e6563726166743a66697265776f726b7303000f666c696768745f6475726174696f6e0000010000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:256}},id:\"minecraft:firework_rocket\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:firework_rocket",
+    "components": {
+     "minecraft:fireworks": {}
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{}},id:\"minecraft:firework_rocket\"},text:\"x\"}"
+ },
+ {
+  "name": "amplifier_int_minus_1",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400106d696e6563726166743a706f74696f6e0a000a636f6d706f6e656e74730a00196d696e6563726166743a706f74696f6e5f636f6e74656e747309000e637573746f6d5f656666656374730a000000010800026964000f6d696e6563726166743a7370656564030009616d706c6966696572ffffffff0300086475726174696f6e000000050000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:-1,duration:5,id:\"minecraft:speed\"}]}},id:\"minecraft:potion\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:potion",
+    "components": {
+     "minecraft:potion_contents": {
+      "custom_effects": [
+       {
+        "id": "minecraft:speed",
+        "amplifier": -1,
+        "duration": 5,
+        "show_icon": true
+       }
+      ]
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:-1b,duration:5,id:\"minecraft:speed\",show_icon:1b}]}},id:\"minecraft:potion\"},text:\"x\"}"
+ },
+ {
+  "name": "flight_duration_int_minus_1",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400196d696e6563726166743a66697265776f726b5f726f636b65740a000a636f6d706f6e656e74730a00136d696e6563726166743a66697265776f726b7303000f666c696768745f6475726174696f6effffffff00000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:-1}},id:\"minecraft:firework_rocket\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:firework_rocket",
+    "components": {
+     "minecraft:fireworks": {
+      "flight_duration": -1
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:-1b}},id:\"minecraft:firework_rocket\"},text:\"x\"}"
+ },
+ {
+  "name": "amplifier_byte_minus_1",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400106d696e6563726166743a706f74696f6e0a000a636f6d706f6e656e74730a00196d696e6563726166743a706f74696f6e5f636f6e74656e747309000e637573746f6d5f656666656374730a000000010800026964000f6d696e6563726166743a7370656564010009616d706c6966696572ff0300086475726174696f6e000000050000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:-1b,duration:5,id:\"minecraft:speed\"}]}},id:\"minecraft:potion\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:potion",
+    "components": {
+     "minecraft:potion_contents": {
+      "custom_effects": [
+       {
+        "id": "minecraft:speed",
+        "amplifier": -1,
+        "duration": 5,
+        "show_icon": true
+       }
+      ]
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:-1b,duration:5,id:\"minecraft:speed\",show_icon:1b}]}},id:\"minecraft:potion\"},text:\"x\"}"
+ },
+ {
+  "name": "flight_duration_byte_minus_1",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400196d696e6563726166743a66697265776f726b5f726f636b65740a000a636f6d706f6e656e74730a00136d696e6563726166743a66697265776f726b7301000f666c696768745f6475726174696f6eff00000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:-1b}},id:\"minecraft:firework_rocket\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:firework_rocket",
+    "components": {
+     "minecraft:fireworks": {
+      "flight_duration": -1
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:-1b}},id:\"minecraft:firework_rocket\"},text:\"x\"}"
+ },
+ {
+  "name": "amplifier_double_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400106d696e6563726166743a706f74696f6e0a000a636f6d706f6e656e74730a00196d696e6563726166743a706f74696f6e5f636f6e74656e747309000e637573746f6d5f656666656374730a000000010800026964000f6d696e6563726166743a7370656564060009616d706c69666965724072c000000000000300086475726174696f6e000000050000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:300.0d,duration:5,id:\"minecraft:speed\"}]}},id:\"minecraft:potion\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:potion",
+    "components": {
+     "minecraft:potion_contents": {
+      "custom_effects": [
+       {
+        "id": "minecraft:speed",
+        "amplifier": 44,
+        "duration": 5,
+        "show_icon": true
+       }
+      ]
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:potion_contents\":{custom_effects:[{amplifier:44b,duration:5,id:\"minecraft:speed\",show_icon:1b}]}},id:\"minecraft:potion\"},text:\"x\"}"
+ },
+ {
+  "name": "flight_duration_double_300",
+  "input": "0a080004746578740001780a000b686f7665725f6576656e74080006616374696f6e000973686f775f6974656d080002696400196d696e6563726166743a66697265776f726b5f726f636b65740a000a636f6d706f6e656e74730a00136d696e6563726166743a66697265776f726b7306000f666c696768745f6475726174696f6e4072c0000000000000000000",
+  "input_snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:300.0d}},id:\"minecraft:firework_rocket\"},text:\"x\"}",
+  "json": {
+   "text": "x",
+   "hover_event": {
+    "id": "minecraft:firework_rocket",
+    "components": {
+     "minecraft:fireworks": {
+      "flight_duration": 44
+     }
+    },
+    "action": "show_item"
+   }
+  },
+  "snbt": "{hover_event:{action:\"show_item\",components:{\"minecraft:fireworks\":{flight_duration:44b}},id:\"minecraft:firework_rocket\"},text:\"x\"}"
+ }
+]

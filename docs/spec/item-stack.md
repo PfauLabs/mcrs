@@ -131,6 +131,8 @@ states the shape of eight values that are not components (standalone roots).
   three block entities (experiment E9 of `block-entity-sync.md`).
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
   E42.
+- `docs/spec/fixtures/item-saved-numbers.json`: numbers of an item template in NBT, in range and out
+  of range, with the result of the game (experiment E48).
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
@@ -3800,6 +3802,45 @@ key and a list are never equal, also when the list has the elements of the entry
 names. Thus two stacks that differ in this form do not stack. Prototypes: each prototype has this
 component. Most of them have the key `minecraft:default`.
 
+**STK-SHP-087** (`source_suggested_black_box_confirmed`, wire). Some numbers of a stack have a check
+of their range, and some have none. The value conversion of NBT-NUM-003 (`nbt.md`) gives no error
+for a number out of range. Thus a reader must do the check of this table itself:
+
+| Number | Saved form | Wire form |
+|--------|------------|-----------|
+| the count of a saved stack | an error out of `1..99` (STK-CNT-006) | STK-CNT-003, STK-CNT-009 |
+| the count of an item template | an error out of `1..99` (STK-TPL-002) | STK-CNT-003, STK-CNT-009 |
+| the count of an item cost | no saved form | STK-CST-005 |
+| `Slot` | an error out of `0..255` (STK-SAV-010, deviation D24) | no wire form |
+| an `int` or a `float` of the shape file with a limit | an error out of the range (STK-SHP-001) | no check in the reader of the component, or a decode error with `wire: checked` (STK-SHP-080) |
+| a `byte` of the shape file: the amplifier of an effect and `flight_duration` | no check: the low 8 bits (STK-SHP-034) | a decode error, or the nearest limit with `wire: clamp` (STK-SHP-085) |
+| an `int`, a `long` or a `float` of the shape file with no limit | no check | no check |
+
+The reader of the wire stack also refuses a stack with a component that has no valid saved form
+(STK-NET-009). This applies to a number that the reader of the component does not check.
+
+A number with a check of the saved form is an int of 32 bits, or a float. The reader converts the
+tag to that form and then compares it with the range (STK-SHP-002). It must not first reduce the
+number to 8 or 16 bits, also when the range fits in 8 bits. The conversion of `Slot` is that of
+STK-SAV-010. A VarInt also keeps its 32 bits until the check.
+
+| Number | Tag | Result |
+|--------|-----|--------|
+| count | Int 300, Short 300 or Double 300 | an error, not 44 |
+| count | Int 257 | an error, not 1 |
+| count | Int 256, Byte -1 | an error |
+| count | Long 4294967297 | 1: the low 32 bits |
+| count | Long 4294967596 | an error: the low 32 bits are 300 |
+| count | Float 64.5 | 64 |
+| `minecraft:max_stack_size` | Int 300, Int 257 | an error |
+| a level of `minecraft:enchantments` | Int 256, Int 257 | an error |
+| `minecraft:ominous_bottle_amplifier` | Int 256 | an error |
+| amplifier of an effect, `flight_duration` | Int 300 or Double 300 | 44 |
+| amplifier of an effect, `flight_duration` | Int 256 | 0 |
+
+Experiment E48 confirms the second table, with the count of an item template. The count of a saved
+stack has the provenance of STK-CNT-006.
+
 ### 8.13 The wire form of each kind of node
 
 **STK-SHP-085** (`source_suggested_black_box_confirmed`, wire). Each node of the shape file
@@ -5209,3 +5250,18 @@ Results:
 - The script writes the fixture. It stops when an absent field gives a value that no entry explains.
 - No field with `none` holds a value, in the text or in the NBT.
 - `{}` of `minecraft:rarity` is an error in each release.
+
+**E48.** Rules: STK-SHP-002, STK-SHP-034 and STK-SHP-087.
+
+1. Run the task `dumpGolden` of `tools/vanilla-oracle` with the golden `text_nbt` and the input
+   `docs/spec/fixtures/item-saved-numbers.json`. Each case is a text with a `show_item` hover event.
+   The event holds an item template with one number.
+2. The codec of the game reads the NBT of each text. The output replaces the input file.
+
+Results:
+
+- Each count out of `1..99` after the conversion to 32 bits is an error, and the text has no value.
+- `minecraft:max_stack_size`, the level of an enchantment and `minecraft:ominous_bottle_amplifier`
+  give the same kind of error.
+- The amplifier and `flight_duration` give the low 8 bits: 300 gives `44b`, and 256 gives 0. The
+  writer omits the value 0.

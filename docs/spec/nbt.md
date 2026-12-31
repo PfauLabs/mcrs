@@ -250,15 +250,41 @@ different. The tree holds the key one time.
 | `0a 03 0001 61 00000001 03 0001 61 00000002 00` | `{a:2}` |
 | `0a 03 0001 61 00000001 08 0001 61 0001 78 00` | `{a:"x"}` |
 
-An error in a value that a later value replaces is still a decode error. Two keys are the same when
-their text forms are equal (NBT-STR-004).
+An error in a value that a later value replaces is still a decode error of a keeping read.
+NBT-CMP-003 states the exception for a typed read. Two keys are the same when their text forms are
+equal (NBT-STR-004).
 
 **NBT-CMP-003** (`design`, semantic, confidence high). A typed read takes the last value of a
-repeated key, from bytes and from a tree. A data type with a flattened part is an exception: a
-repeated key in the bytes is an error. A flattened part is a field whose own fields are entries of
-the outer Compound. Reason: the read of such a type collects the entries before it knows their
-fields. A tree has each key one time, so a read from a tree never gives this error. Entry NBT-DEV-001
-records the reference.
+repeated key, from bytes and from a tree. A typed read from bytes does not convert a value that a
+later value of the same key replaces. It skips that value as NBT-SKIP-002 and NBT-SKIP-003 state:
+
+- An error in the structure of that value is a decode error.
+- A String or a key inside that value is not examined. Thus a String that is not valid is no error
+  there.
+- The kind of that value has no effect.
+
+| Bytes | Keeping read | Typed read, `a` is a string |
+|-------|--------------|-----------------------------|
+| `0a 08 0001 61 0001 ff 08 0001 61 0001 78 00` | decode error | `x` |
+| `0a 03 0001 61 00000001 08 0001 61 0001 78 00` | `{a:"x"}` | `x` |
+| `0a 07 0001 61 ffffffff 08 0001 61 0001 78 00` | decode error | decode error |
+
+These data types are exceptions. When a key of a field repeats in the bytes, their read gives an
+error:
+
+| Data type | Meaning |
+|-----------|---------|
+| a type with a flattened part | the fields of one field are entries of the outer Compound |
+| an enum with an internal tag | one entry of the Compound holds the name of the variant, and the others hold its fields |
+| an untagged enum | no entry holds the name of the variant; the read tries each variant |
+
+A Compound inside a value of such a type can give the same error. Reason: the read of such a type
+collects the entries before it knows their fields. A tree has each key one time, so a read of these
+types from a tree never gives this error. A user who needs the last value reads a tree first.
+
+A field can have two names, the **aliases**. When the two names are present, a typed read gives an
+error, from bytes and from a tree. The two names are two keys, so neither of them is a repeated key.
+When one of the names repeats alone, the last value applies. Entry NBT-DEV-001 records the reference.
 
 **NBT-CMP-004** (`design`, unspecified, confidence high). A tree keeps the order of its keys. A
 writer writes the entries in that order. A key that occurs again keeps its first position. The order
@@ -471,7 +497,8 @@ The tag keeps each other value. A read and a write keep the bits of a NaN. Thus 
 
 **NBT-NUM-002** (`design`, semantic, confidence high). A typed read gives the same result from the
 bytes of an NBT and from the tree of that NBT. The exceptions are the repeated key of NBT-CMP-003 and
-the skipped string of NBT-SKIP-003: the bytes have no tree when a string is not valid. A typed write
+the skipped strings of NBT-CMP-003 and NBT-SKIP-003. The bytes have no tree when a string is not
+valid. A typed write
 to a tree gives the tree that a keeping read of the bytes of the same write gives.
 
 **NBT-NUM-003** (`source_suggested_black_box_confirmed`, semantic, confidence high). A typed read of
@@ -486,8 +513,8 @@ NBT-NUM-005. This is the **value conversion**:
 | binary32, binary64 | the nearest value | the nearest value; a value out of range gives an infinity; a NaN gives a NaN |
 | boolean | true when the value is not 0 | true when the value is not 0; a NaN gives true |
 
-A String is not a number: it is an error for each of these fields. The user of the library examines
-the range of the result. These examples show the conversion:
+A String is not a number: it is an error for each of these fields. These examples show the
+conversion:
 
 | Tag | 8 bits | 16 bits | 32 bits | 64 bits | boolean |
 |-----|--------|---------|---------|---------|---------|
@@ -502,6 +529,18 @@ the range of the result. These examples show the conversion:
 | `05 7f800000`: infinity | -1 | -1 | 2147483647 | 9223372036854775807 | true |
 
 The Int 16777217 as binary32 is 16777216. The Double `1e30` as binary32 is `7149f2ca`.
+
+The conversion gives no error for a number out of the range of the field. The user of the library
+examines the range. When the rule of a key states a range, a number out of that range stays an
+error:
+
+- The user reads the key as a field of 32 bits or more, and compares the result with the range.
+- The user must not read the key as a field of 8 or 16 bits. The Int 300 then gives 44, and the
+  range `1..99` accepts it.
+
+The rule of a key can also state another conversion. STK-SHP-087 (`item-stack.md`) names the numbers
+of a stack that have a range. REG-FLD-012 (`registry-fields.md`) states the numbers of a registry
+value. This paragraph and the list have the label `design`.
 
 **NBT-NUM-004** (`source_suggested_black_box_confirmed`, semantic, confidence high). Some keys of an
 entity and of a block entity have another conversion, the **key conversion**. It is the conversion
@@ -569,6 +608,41 @@ gives these results:
 A typed write never makes End in another place (NBT-TAG-003). Reason: each other result loses data
 or gives bytes that no reader accepts.
 
+**NBT-NUM-009** (`design`, semantic, confidence high). Characters, enums and the keys of a map have
+these forms:
+
+| Value | Typed write | Typed read |
+|-------|-------------|------------|
+| a character | a String | a String whose text form has exactly one character |
+| an enum variant with no value | a String: the name of the variant | the same String |
+| an enum variant with a value | an error | a Compound with exactly one key: the name of the variant. Its value is the value of the variant |
+| a map key that is a string or an enum variant with no value | the key of the entry: the string or the name | the same key |
+| each other map key | an error | an error |
+
+- A character above U+FFFF is one character. Its String has the 6 bytes of NBT-STR-001.
+- The value of a variant is a Compound for a variant with named fields. It is a List for a variant
+  with two or more fields that have no names.
+- A name that no variant has is an error.
+- A type that holds only a string has the form of that string, also as a map key. An optional
+  string that is present also has that form.
+- A number, a boolean and a character are "each other map key".
+- The row for a variant with a value applies to an enum that selects no other form. An enum with an
+  internal tag and an untagged enum have the form that they select (NBT-CMP-003).
+
+| Bytes | Data type | Value of a read |
+|-------|-----------|-----------------|
+| `08 0001 61` | a character | `a` |
+| `08 0006 eda0bdedb880` | a character | U+1F600 |
+| `08 0000`, `08 0002 6162`, `03 00000061` | a character | error |
+| `08 0001 61` | an enum with the variant `a` with no value | `a` |
+| `0a 03 0001 62 00000005 00` | an enum with the variant `b` with a 32-bit integer | `b` with 5 |
+| `0a 00` | the same enum | error |
+| `0a 03 0001 31 00000005 00` | a map with integer keys | error |
+
+Reason: a character and a name have one obvious form. The text of a number as a key has more than one
+spelling, so the user selects it. No NBT of the game has the form of a variant with a value, so its
+write shows a mistake of the user.
+
 ## 10. Files
 
 **NBT-FILE-001** (`documentation`, wire, confidence high). A file NBT is in a file in one of these
@@ -626,8 +700,9 @@ E41 of `item-stack.md` is the experiment of NBT-DEP-001.
 
 - **Rule**: NBT-CMP-003.
 - **Reference**: each read takes the last value of a repeated key.
-- **Reason**: a type with a flattened part cannot know the last value without a second store of the
-  entries. No vanilla writer writes a key two times.
+- **Reason**: the three data types of that rule cannot know the last value without a second store of
+  the entries. No vanilla writer writes a key two times. The rule of a field with two names states
+  which name the reference takes.
 - **Visible to the client**: no. The author of a crafted NBT sees an error.
 - **Bug reference**: none.
 - **Test**: no test compares it.
