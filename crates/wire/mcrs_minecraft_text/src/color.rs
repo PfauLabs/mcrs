@@ -162,7 +162,10 @@ impl From<NamedColor> for Color {
 
 impl PartialEq for Color {
     fn eq(&self, other: &Self) -> bool {
-        self.value() == other.value()
+        match (self, other) {
+            (Self::Named(left), Self::Named(right)) => left == right,
+            _ => self.value() == other.value(),
+        }
     }
 }
 
@@ -208,7 +211,10 @@ impl fmt::Display for NamedColor {
 
 impl Serialize for Color {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(self)
+        match self {
+            Self::Named(named) => serializer.serialize_str(named.row().name),
+            Self::Rgb(rgb) => serializer.collect_str(rgb),
+        }
     }
 }
 
