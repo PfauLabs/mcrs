@@ -5,7 +5,9 @@ use std::time::Duration;
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_nbt::{Budget, COMPONENT_QUOTA, Content, Index, NetworkTag, TagRef, TagView};
+use mcrs_minecraft_nbt::{
+    Budget, COMPONENT_QUOTA, Compare, Content, Index, NetworkTag, TagRef, TagView, same_value,
+};
 use mcrs_minecraft_nbt_serde::{
     ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
     nbt_array, nbt_byte_array, nbt_long_array, overwrite_file, overwrite_network, to_nbt_tag,
@@ -711,6 +713,7 @@ fn bench_field<K: DeserializeOwned>(
 }
 
 const KEYS_AT_QUOTA: usize = 24_671;
+const COMPARED_KEYS: usize = 4096;
 
 fn bytes_by_key(keys: impl Iterator<Item = usize>) -> Vec<u8> {
     let mut bytes = vec![10];
@@ -728,6 +731,12 @@ fn charge_fits(mut bytes: &[u8], quota: u64) -> Option<bool> {
     tag.tag().component_charge_fits(quota).ok()
 }
 
+fn same(mut left: &[u8], mut right: &[u8], compare: &mut Compare) -> Option<bool> {
+    let left = NetworkTag::read(&mut left, &mut Budget::unlimited()).ok()?;
+    let right = NetworkTag::read(&mut right, &mut Budget::unlimited()).ok()?;
+    Some(same_value(left.tag(), right.tag(), compare))
+}
+
 fn bench_component(c: &mut Criterion) {
     let bytes = bytes_by_key((0..KEYS_AT_QUOTA).chain([0]));
     assert!(charge_fits(&bytes, COMPONENT_QUOTA) == Some(true));
@@ -739,6 +748,14 @@ fn bench_component(c: &mut Criterion) {
     });
     group.bench_function("charge_with_repeated_key", |b| {
         b.iter(|| charge_fits(black_box(&bytes), COMPONENT_QUOTA));
+    });
+
+    let forward = bytes_by_key(0..COMPARED_KEYS);
+    let backward = bytes_by_key((0..COMPARED_KEYS).rev());
+    let mut compare = Compare::default();
+    assert!(same(&forward, &backward, &mut compare) == Some(true));
+    group.bench_function("same_value_reversed", |b| {
+        b.iter(|| same(black_box(&forward), black_box(&backward), &mut compare));
     });
     group.finish();
 }

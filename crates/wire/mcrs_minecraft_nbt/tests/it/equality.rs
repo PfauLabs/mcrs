@@ -1,4 +1,6 @@
 use mcrs_minecraft_fixtures::unhex;
+use mcrs_minecraft_nbt::{Budget, Compare, NetworkTag, same_value};
+use mcrs_test_alloc::allocations;
 
 use serde::Deserialize;
 
@@ -91,5 +93,67 @@ fn numbers_compare_by_kind_and_value_and_each_nan_is_the_same_nan() {
                 assert!(same_hash(&left, &right), "{left:?} and {right:?}");
             }
         }
+    }
+}
+
+fn same_bytes(left: &[u8], right: &[u8], compare: &mut Compare) -> bool {
+    let read = |mut bytes| NetworkTag::read(&mut bytes, &mut Budget::unlimited()).unwrap();
+    same_value(read(left).tag(), read(right).tag(), compare)
+}
+
+fn encoded_equal(name: &str, left: &[u8], right: &[u8], expected: bool) {
+    let mut compare = Compare::default();
+    same_bytes(left, right, &mut compare);
+    same_bytes(right, left, &mut compare);
+    let warm = allocations();
+    assert_eq!(same_bytes(left, right, &mut compare), expected, "{name}");
+    assert_eq!(same_bytes(right, left, &mut compare), expected, "{name}");
+    assert_eq!(allocations(), warm, "{name}");
+}
+
+#[test]
+fn encoded_values_compare_as_the_game_does_and_a_warm_compare_allocates_nothing() {
+    let fixture: Binary = fixture("nbt-binary.json");
+    for case in fixture.comparisons {
+        let (left, right) = (unhex(&case.left), unhex(&case.right));
+        encoded_equal(&case.name, &left, &right, case.equal);
+    }
+    let cases = [
+        ("last value", "0100016101 0100016102", "0100016102", true),
+        ("first value", "0100016101 0100016102", "0100016101", false),
+        (
+            "two forms",
+            "010002c1a101 0100016202",
+            "0100016202 0100016101",
+            true,
+        ),
+        (
+            "nested order",
+            "0a00017a 0100016101 0100016202 00",
+            "0a00017a 0100016202 0100016101 00",
+            true,
+        ),
+        (
+            "same malformed",
+            "01000180 01 0100016102",
+            "0100016102 01000180 01",
+            true,
+        ),
+        (
+            "other malformed",
+            "01000180 01 0100016102",
+            "0100016102 01000181 01",
+            false,
+        ),
+        (
+            "malformed and text",
+            "010002c341 01 0100016102",
+            "0100016102 010001c3 01",
+            false,
+        ),
+    ];
+    for (name, left, right, expected) in cases {
+        let compound = |entries: &str| unhex(&format!("0a{}00", entries.replace(' ', "")));
+        encoded_equal(name, &compound(left), &compound(right), expected);
     }
 }

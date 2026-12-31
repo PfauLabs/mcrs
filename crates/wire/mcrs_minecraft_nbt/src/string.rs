@@ -210,6 +210,19 @@ pub(crate) fn code_units(mut bytes: &[u8]) -> Result<u64, MalformedString> {
     Ok(units)
 }
 
+pub(crate) fn is_malformed(bytes: &[u8]) -> bool {
+    !ascii(bytes) && code_units(bytes).is_err()
+}
+
+#[inline]
+pub(crate) fn same_text(left: &[u8], right: &[u8]) -> bool {
+    left == right
+        || !(ascii(left) && ascii(right))
+            && !is_malformed(left)
+            && !is_malformed(right)
+            && text_order(left, right).is_eq()
+}
+
 pub(crate) fn text_order(mut left: &[u8], mut right: &[u8]) -> Ordering {
     let differing = left.iter().zip(right).find(|(left, right)| left != right);
     match differing {

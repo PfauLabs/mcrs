@@ -47,7 +47,7 @@ pub struct Index {
     spare: Vec<u8>,
 }
 
-fn emptied<T>(buffer: &mut Vec<T>) {
+pub(crate) fn emptied<T>(buffer: &mut Vec<T>) {
     if buffer.capacity() > INDEX_KEPT_BYTES / size_of::<T>() {
         *buffer = Vec::new();
     }

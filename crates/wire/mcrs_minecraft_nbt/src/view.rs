@@ -1,9 +1,10 @@
 use alloc::borrow::Cow;
 use alloc::vec::Vec;
+use core::cmp::Ordering;
 
 use crate::big_endian::BigEndian;
 use crate::budget::Budget;
-use crate::check::{Index, pass};
+use crate::check::{Index, emptied, pass};
 use crate::encoded_tag::{EncodedTag, NetworkTag, file_name};
 use crate::error::ReadError;
 use crate::kind::Kind;
@@ -15,9 +16,9 @@ use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::payload::{
     Encoded, Extent, GROUP, Head, Place, Slot, VACANT, bare, extent, fixed, indexed_element,
     is_plain_table, is_table_head, key_tag, list_head, root_kind, slot_inner, slot_length,
-    table_size, take_array, text_length,
+    table_size, take_array, take_string, text_length,
 };
-use crate::string::{StrRef, is_rare, put_units};
+use crate::string::{StrRef, is_malformed, is_rare, put_units, same_text, text_order};
 
 #[derive(Clone, Copy, Debug)]
 pub struct TagView<'i, 'a> {
@@ -1082,4 +1083,235 @@ pub(crate) struct Elements<'t> {
     pub container: Container<'t>,
     pub left: usize,
     pub next: Child,
+}
+
+#[derive(Debug, Default)]
+pub struct Compare {
+    left: Index,
+    right: Index,
+    keys: Vec<SortedKey>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Side {
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct SortedKey {
+    start: u32,
+    slot: u32,
+    side: Side,
+    malformed: bool,
+}
+
+pub fn same_value(left: EncodedTag<'_>, right: EncodedTag<'_>, compare: &mut Compare) -> bool {
+    if left.kind() != right.kind() {
+        return false;
+    }
+    left.payload() == right.payload()
+        || same_by_position(left.kind(), &mut { left.payload() }, &mut {
+            right.payload()
+        })
+        || compare.same(left, right)
+}
+
+fn same_by_position(kind: Kind, left: &mut &[u8], right: &mut &[u8]) -> bool {
+    match kind {
+        Kind::Compound => same_entries_by_position(left, right),
+        Kind::List => {
+            let (Some((element, count)), Some((other, others))) =
+                (list_head(left), list_head(right))
+            else {
+                return false;
+            };
+            if count != others || count > 0 && element != other {
+                return false;
+            }
+            Kind::from_id(element)
+                .is_none_or(|kind| (0..count).all(|_| same_by_position(kind, left, right)))
+        }
+        _ => {
+            let (Some(Extent::Bytes(size)), Some(Extent::Bytes(other))) =
+                (extent(kind, left), extent(kind, right))
+            else {
+                return false;
+            };
+            match (left.split_off(..size), right.split_off(..other)) {
+                (Some(left), Some(right)) => same_scalar(kind, left, right),
+                _ => false,
+            }
+        }
+    }
+}
+
+fn same_entries_by_position(left: &mut &[u8], right: &mut &[u8]) -> bool {
+    loop {
+        let (Some([id]), Some([other])) = (take_array(left), take_array(right)) else {
+            return false;
+        };
+        if id != other {
+            return false;
+        }
+        let Some(kind) = Kind::from_id(id) else {
+            return true;
+        };
+        let (Some(key), Some(other)) = (take_string(left), take_string(right)) else {
+            return false;
+        };
+        if !same_text(key, other) || !same_by_position(kind, left, right) {
+            return false;
+        }
+    }
+}
+
+fn same_number(left: f64, right: f64) -> bool {
+    left == right || left.is_nan() && right.is_nan()
+}
+
+fn same_scalar(kind: Kind, left: &[u8], right: &[u8]) -> bool {
+    if left == right {
+        return true;
+    }
+    match kind {
+        Kind::Float => same_number(
+            f32::from_be_bytes(number(left)).into(),
+            f32::from_be_bytes(number(right)).into(),
+        ),
+        Kind::Double => same_number(
+            f64::from_be_bytes(number(left)),
+            f64::from_be_bytes(number(right)),
+        ),
+        Kind::String => same_text(
+            left.get(2..).unwrap_or_default(),
+            right.get(2..).unwrap_or_default(),
+        ),
+        _ => false,
+    }
+}
+
+impl Compare {
+    #[inline(never)]
+    fn same(&mut self, left: EncodedTag<'_>, right: EncodedTag<'_>) -> bool {
+        emptied(&mut self.keys);
+        let (Ok(left), Ok(right)) = (
+            TagView::of(left, &mut Budget::unlimited(), &mut self.left),
+            TagView::of(right, &mut Budget::unlimited(), &mut self.right),
+        ) else {
+            return false;
+        };
+        same_views(left, right, &mut self.keys)
+    }
+}
+
+fn same_views(left: TagView<'_, '_>, right: TagView<'_, '_>, keys: &mut Vec<SortedKey>) -> bool {
+    match (left.content(), right.content()) {
+        (Content::Compound(_), Content::Compound(_)) => {
+            same_compounds(left, right, keys).unwrap_or_default()
+        }
+        (Content::List(left), Content::List(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right.iter())
+                    .all(|(left, right)| same_views(left, right, keys))
+        }
+        _ => left.kind == right.kind && same_scalar(left.kind, left.payload, right.payload),
+    }
+}
+
+fn same_compounds(
+    left: TagView<'_, '_>,
+    right: TagView<'_, '_>,
+    keys: &mut Vec<SortedKey>,
+) -> Option<bool> {
+    let side = |side| match side {
+        Side::Left => left,
+        Side::Right => right,
+    };
+    let order = |a: &SortedKey, b: &SortedKey| a.compare(side(a.side), b, side(b.side));
+    let from = keys.len();
+    left.push_keys(Side::Left, keys)?;
+    right.push_keys(Side::Right, keys)?;
+    keys.get_mut(from..)?.sort_unstable_by(|a, b| {
+        order(a, b)
+            .then(a.side.cmp(&b.side))
+            .then(a.start.cmp(&b.start))
+    });
+    let mut next = from;
+    while let Some(&first) = keys.get(next) {
+        let mut last = [None; 2];
+        while let Some(key) = keys.get(next).filter(|key| order(&first, key).is_eq()) {
+            let [on_left, on_right] = &mut last;
+            match key.side {
+                Side::Left => *on_left = Some(*key),
+                Side::Right => *on_right = Some(*key),
+            }
+            next += 1;
+        }
+        let [Some(on_left), Some(on_right)] = last else {
+            return Some(false);
+        };
+        if !same_views(on_left.value(left)?, on_right.value(right)?, keys) {
+            return Some(false);
+        }
+    }
+    keys.truncate(from);
+    Some(true)
+}
+
+impl<'a> TagView<'_, 'a> {
+    fn entry_at(self, start: usize, slot: usize) -> Option<(&'a [u8], Place)> {
+        let mut rest = self.payload.get(start.checked_add(1)?..)?;
+        let key = take_string(&mut rest)?;
+        let slots = bare(self.slots, self.kind);
+        Some((
+            key,
+            place_at(self.payload, slots, (start, slot), key.len())?,
+        ))
+    }
+
+    fn push_keys(self, side: Side, keys: &mut Vec<SortedKey>) -> Option<()> {
+        let (mut start, mut slot) = (0, 0);
+        while *self.payload.get(start)? != END_ID {
+            let (key, place) = self.entry_at(start, slot)?;
+            keys.push(SortedKey {
+                start: u32::try_from(start).ok()?,
+                slot: u32::try_from(slot).ok()?,
+                side,
+                malformed: is_malformed(key),
+            });
+            start = place.end;
+            slot += place.slots;
+        }
+        Some(())
+    }
+}
+
+impl SortedKey {
+    fn bytes<'a>(&self, compound: TagView<'_, 'a>) -> &'a [u8] {
+        let mut rest = compound
+            .payload
+            .get(self.start as usize + 1..)
+            .unwrap_or_default();
+        take_string(&mut rest).unwrap_or_default()
+    }
+
+    fn compare(&self, own: TagView<'_, '_>, other: &Self, others: TagView<'_, '_>) -> Ordering {
+        let (left, right) = (self.bytes(own), other.bytes(others));
+        self.malformed.cmp(&other.malformed).then_with(|| {
+            if self.malformed {
+                left.cmp(right)
+            } else {
+                text_order(left, right)
+            }
+        })
+    }
+
+    fn value<'i, 'a>(&self, compound: TagView<'i, 'a>) -> Option<TagView<'i, 'a>> {
+        let (_, place) = compound.entry_at(self.start as usize, self.slot as usize)?;
+        let slots = bare(compound.slots, compound.kind);
+        compound.at(slots, place, Kind::from_id(place.id)?)
+    }
 }

@@ -33,5 +33,5 @@ pub use number::{Number, double_identity, float_identity};
 pub use serde::{NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 pub use string::{StrRef, TagString, TextRef};
 pub use tag::{Compound, CompoundRef, List, ListRef, Tag, TagRef, unite_repeated_keys};
-pub use view::{CompoundView, Content, Entry, ListView, TagView};
+pub use view::{Compare, CompoundView, Content, Entry, ListView, TagView, same_value};
 pub use writer::{Done, Held, LARGEST_NUMBER, ListHead, Writer, is_plain_pair};
