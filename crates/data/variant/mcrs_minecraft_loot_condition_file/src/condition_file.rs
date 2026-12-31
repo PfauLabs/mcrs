@@ -100,10 +100,13 @@ pub enum ConditionShape<K: fmt::Display = ResourceLocationBuf> {
     #[serde(rename = "minecraft:location_check", alias = "location_check")]
     LocationCheck {
         #[serde(rename = "offsetX", skip_serializing_if = "zero_offset")]
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         offset_x: Option<i32>,
         #[serde(rename = "offsetY", skip_serializing_if = "zero_offset")]
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         offset_y: Option<i32>,
         #[serde(rename = "offsetZ", skip_serializing_if = "zero_offset")]
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         offset_z: Option<i32>,
         #[serde(skip_serializing_if = "Option::is_none")]
         predicate: Option<Box<LocationPredicate<Named>>>,
@@ -119,6 +122,7 @@ pub enum ConditionShape<K: fmt::Display = ResourceLocationBuf> {
     TimeCheck {
         clock: ResourceLocationBuf,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         period: Option<NonZeroI64>,
         value: RangeFile<IntProviderFile<K>>,
     },

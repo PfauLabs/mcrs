@@ -17,7 +17,9 @@ pub struct GradientArguments {
     pub axis: Axis,
     #[serde(default, skip_serializing_if = "is_clamp_to_edge")]
     pub tiling: Tiling,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub from_coordinate: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub to_coordinate: i32,
     pub from_value: NoiseValue,
     pub to_value: NoiseValue,
@@ -37,7 +39,7 @@ pub const MAX_SURFACE_LOWER_BOUND: i32 = 4062;
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(remote = "Self")]
-pub struct SurfaceLowerBound(pub i32);
+pub struct SurfaceLowerBound(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] pub i32);
 
 impl Validate for SurfaceLowerBound {
     fn validate(&self) -> Result<(), String> {
@@ -165,6 +167,7 @@ pub enum UpscaleMode {
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct UpscaleAxis {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub cell_size: NonZeroU32,
     pub mode: UpscaleMode,
 }

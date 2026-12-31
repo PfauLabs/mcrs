@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
-use std::num::NonZeroU32;
+use std::num::{NonZeroI64, NonZeroU32};
 
 use serde::de::{Error, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -45,6 +45,13 @@ impl<'de> StrictInts<'de> for NonZeroU32 {
     fn read_strict<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         NonZeroU32::new(u32::read_strict(deserializer)?)
             .ok_or_else(|| Error::custom("Value must be positive: 0"))
+    }
+}
+
+impl<'de> StrictInts<'de> for NonZeroI64 {
+    fn read_strict<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        NonZeroI64::new(i64::read_strict(deserializer)?)
+            .ok_or_else(|| Error::custom("Value must not be zero"))
     }
 }
 

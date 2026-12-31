@@ -100,6 +100,7 @@ pub enum BlockPredicate<M: Refs = Resolved> {
     True,
     Unobstructed {
         #[serde(default, skip_serializing_if = "is_default")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         offset: [i32; 3],
     },
     HeightRange {
