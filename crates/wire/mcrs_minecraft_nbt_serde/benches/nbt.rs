@@ -8,14 +8,14 @@ use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterio
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, encode_wire_bytes, from_bytes_unnamed, from_network, nbt_array,
-    nbt_byte_array, nbt_long_array, to_nbt_tag,
+    ArrayKind, ArrayVisitor, encode_wire_bytes, from_bytes_unnamed, from_file, from_file_in_place,
+    from_network, from_network_in_place, nbt_array, nbt_byte_array, nbt_long_array, to_nbt_tag,
 };
 use mcrs_minecraft_wire::{Decode, Encode};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize};
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct State {
     #[serde(rename = "Name")]
     name: String,
@@ -23,27 +23,27 @@ struct State {
     properties: Properties,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Properties {
     axis: String,
     waterlogged: String,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct BlockStates {
     palette: Vec<State>,
     #[serde(serialize_with = "nbt_long_array")]
     data: Vec<i64>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Biomes {
     palette: Vec<String>,
     #[serde(serialize_with = "nbt_long_array")]
     data: Vec<i64>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Section {
     #[serde(rename = "Y")]
     y: i8,
@@ -63,7 +63,7 @@ struct Section {
     sky_light: Vec<i8>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Heightmaps {
     #[serde(rename = "MOTION_BLOCKING", serialize_with = "nbt_long_array")]
     motion_blocking: Vec<i64>,
@@ -71,7 +71,7 @@ struct Heightmaps {
     world_surface: Vec<i64>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Chunk {
     #[serde(rename = "DataVersion")]
     data_version: i32,
@@ -130,7 +130,7 @@ struct Hover {
 #[derive(Serialize, Deserialize)]
 struct Nest(Vec<Nest>);
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Entry {
     name: String,
     id: i32,
@@ -590,7 +590,7 @@ fn walk_read<'a, T: Deserialize<'a>>(mut bytes: &'a [u8]) -> Option<T> {
 
 fn bench_walk<'a, T, B>(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &'a [u8])
 where
-    T: Serialize + DeserializeOwned,
+    T: Serialize + DeserializeOwned + Default,
     B: Serialize + Deserialize<'a>,
 {
     let old = serde_read::<T>(bytes).and_then(|value| written(&value));
@@ -602,6 +602,36 @@ where
     });
     group.bench_function("serde_read_borrowed", |b| {
         b.iter(|| walk_read::<B>(black_box(bytes)));
+    });
+    let mut place = T::default();
+    for _ in 0..2 {
+        assert!(from_network_in_place(&mut &*bytes, &mut Budget::default(), &mut place).is_ok());
+        assert!(written(&place) == old);
+    }
+    group.bench_function("serde_read_in_place", |b| {
+        b.iter(|| {
+            let mut budget = Budget::default();
+            from_network_in_place(&mut black_box(bytes), &mut budget, black_box(&mut place)).is_ok()
+        });
+    });
+}
+
+fn bench_file(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &[u8]) {
+    let Some((id, body)) = bytes.split_first() else {
+        return;
+    };
+    let file = [&[*id, 0, 0], body].concat();
+    let mut place = Chunk::default();
+    assert!(from_file_in_place(&file, &mut Budget::unlimited(), &mut place).is_ok());
+    assert!(written(&place).as_deref() == Some(bytes));
+    group.bench_function("serde_read_file", |b| {
+        b.iter(|| from_file::<Chunk>(black_box(&file), &mut Budget::unlimited()).ok());
+    });
+    group.bench_function("serde_read_file_in_place", |b| {
+        b.iter(|| {
+            let mut budget = Budget::unlimited();
+            from_file_in_place(black_box(&file), &mut budget, black_box(&mut place)).is_ok()
+        });
     });
 }
 
@@ -623,6 +653,7 @@ fn inputs(c: &mut Criterion) {
     bench_clone::<Chunk>(&mut group, &terrain);
     let terrain_bytes = written(&terrain).unwrap_or_default();
     bench_walk::<Chunk, ChunkRef<'_>>(&mut group, &terrain_bytes);
+    bench_file(&mut group, &terrain_bytes);
     bench_field::<ChunkField>(&mut group, &terrain);
     bench_path(&mut group, &terrain, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
@@ -633,6 +664,7 @@ fn inputs(c: &mut Criterion) {
     bench_clone::<Chunk>(&mut group, &small);
     let small_bytes = written(&small).unwrap_or_default();
     bench_walk::<Chunk, ChunkRef<'_>>(&mut group, &small_bytes);
+    bench_file(&mut group, &small_bytes);
     bench_field::<ChunkField>(&mut group, &small);
     bench_path(&mut group, &small, ["Heightmaps", "WORLD_SURFACE"]);
     group.finish();
