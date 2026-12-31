@@ -190,3 +190,27 @@ fn loot_mod_051_set_fails_before_any_change_when_nodes_plus_level_reach_512() {
         }
     }
 }
+
+#[test]
+fn a_create_operation_refuses_a_path_that_makes_a_tag_deeper_than_the_nbt_limit() {
+    use NbtPathOperationError::TooDeep;
+    let chain = |nodes: usize| vec!["a"; nodes].join(".");
+    let cases: &[(String, &str, Result<(), NbtPathOperationError>)] = &[
+        (chain(512), "1", Ok(())),
+        (chain(513), "1", Err(TooDeep)),
+        (chain(511), "{}", Ok(())),
+        (chain(512), "{}", Err(TooDeep)),
+        (format!("{}.b{{c: {{}}}}", chain(509)), "1", Ok(())),
+        (format!("{}.b{{c: {{}}}}", chain(511)), "1", Err(TooDeep)),
+    ];
+    for (text, new_tag, expected) in cases {
+        let mut root = tag("{}");
+        let result = path(text).get_or_create(&mut root, &tag(new_tag), &mut Vec::new());
+        assert_eq!(result, *expected, "{} {new_tag}", text.len());
+        if expected.is_err() {
+            assert_eq!(root, tag("{}"), "{} {new_tag}", text.len());
+        } else {
+            assert!(root.levels() <= 512, "{} {new_tag}", text.len());
+        }
+    }
+}

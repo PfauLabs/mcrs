@@ -2,14 +2,14 @@ use alloc::vec::Vec;
 use core::mem;
 
 use mcrs_minecraft_nbt::Compound;
-use mcrs_minecraft_nbt::{Tag, TagRef};
+use mcrs_minecraft_nbt::{MAX_DEPTH, Tag, TagRef};
 
 use crate::error::NbtPathError;
 use crate::node::Node;
 use crate::selected_tag::SelectedTag;
 use core::fmt;
 
-const DEPTH_LIMIT: usize = 512;
+const DEPTH_LIMIT: usize = MAX_DEPTH as usize;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NbtPath {
@@ -74,7 +74,15 @@ impl NbtPath {
         if self.nodes.is_empty() {
             return Err(NbtPathOperationError::NoTag);
         }
-        get_or_create(&self.nodes, SliceEnd::AtLastNode, root, new_tag.into(), out)
+        let new_tag = new_tag.into();
+        let too_deep = DEPTH_LIMIT
+            .checked_sub(self.nodes.len())
+            .is_none_or(|room| more_containers_than(new_tag, room))
+            || has_too_deep_pattern(&self.nodes);
+        if too_deep {
+            return Err(NbtPathOperationError::TooDeep);
+        }
+        get_or_create(&self.nodes, SliceEnd::AtLastNode, root, new_tag, out)
     }
 
     pub fn set<'v>(
@@ -86,7 +94,9 @@ impl NbtPath {
         let Some((last, middle)) = self.nodes.split_last() else {
             return Err(NbtPathOperationError::NoTag);
         };
-        if level_at_least(value, DEPTH_LIMIT.saturating_sub(self.nodes.len())) {
+        if level_at_least(value, DEPTH_LIMIT.saturating_sub(self.nodes.len()))
+            || has_too_deep_pattern(middle)
+        {
             return Err(NbtPathOperationError::TooDeep);
         }
         let mut parents: Vec<&mut Tag> = Vec::new();
@@ -174,6 +184,28 @@ fn new_tag_before(node: &Node) -> Tag {
     }
 }
 
+fn has_too_deep_pattern(nodes: &[Node]) -> bool {
+    nodes.iter().enumerate().any(|(above, node)| {
+        node.created_pattern()
+            .is_some_and(|pattern| above.saturating_add(pattern.levels() as usize) >= DEPTH_LIMIT)
+    })
+}
+
+fn more_containers_than(tag: TagRef<'_>, room: usize) -> bool {
+    match tag {
+        TagRef::List(list) => room.checked_sub(1).is_none_or(|inner| {
+            list.iter()
+                .any(|element| more_containers_than(element, inner))
+        }),
+        TagRef::Compound(compound) => room.checked_sub(1).is_none_or(|inner| {
+            compound
+                .iter()
+                .any(|(_, value)| more_containers_than(value, inner))
+        }),
+        _ => false,
+    }
+}
+
 fn level_at_least(tag: TagRef<'_>, level: usize) -> bool {
     let Some(inner) = level.checked_sub(1) else {
         return true;
@@ -210,7 +242,7 @@ impl fmt::Display for NbtPathOperationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             NbtPathOperationError::NoTag => "a path node finds no tag",
-            NbtPathOperationError::TooDeep => "the value is too deep for the path",
+            NbtPathOperationError::TooDeep => "the path and the value make a tag that is too deep",
         })
     }
 }

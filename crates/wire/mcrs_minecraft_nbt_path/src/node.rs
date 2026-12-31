@@ -23,6 +23,13 @@ impl Node {
         matches!(self, Node::All | Node::Index(_) | Node::ElementPattern(_))
     }
 
+    pub(crate) const fn created_pattern(&self) -> Option<&Compound> {
+        match self {
+            Node::NamePattern { pattern, .. } | Node::ElementPattern(pattern) => Some(pattern),
+            _ => None,
+        }
+    }
+
     pub(crate) fn select<'t>(&self, tag: TagRef<'t>, mut on_selected: impl FnMut(SelectedTag<'t>)) {
         match (self, tag) {
             (Node::Root(pattern), _) => {
