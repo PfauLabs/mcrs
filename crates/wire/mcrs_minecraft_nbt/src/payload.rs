@@ -471,7 +471,8 @@ pub(crate) fn shift(bytes: &mut [u8], from: Range<usize>, to: usize) {
     if to < from.start {
         let distance = from.start - to;
         let place = bytes.get_mut(to..from.end).unwrap_or_default();
-        let done = shift_down::<32>(place, distance, 0);
+        let done = shift_down::<128>(place, distance, 0);
+        let done = shift_down::<32>(place, distance, done);
         let done = shift_down::<8>(place, distance, done);
         shift_down::<1>(place, distance, done);
     } else {
@@ -480,6 +481,7 @@ pub(crate) fn shift(bytes: &mut [u8], from: Range<usize>, to: usize) {
         let place = bytes
             .get_mut(from.start..from.end + distance)
             .unwrap_or_default();
+        let left = shift_up::<128>(place, distance, left);
         let left = shift_up::<32>(place, distance, left);
         let left = shift_up::<8>(place, distance, left);
         shift_up::<1>(place, distance, left);

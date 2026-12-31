@@ -802,6 +802,15 @@ impl Patched {
         self.edits
             .binary_search_by(|e| (e.index as usize).cmp(&index))
     }
+
+    #[inline(never)]
+    fn element(&self, index: usize) -> Option<TagRef<'_>> {
+        if let Ok(at) = self.edit(index) {
+            return self.edits.get(at).map(|e| e.tag.view());
+        }
+        let (_, element) = block_view(&self.base, Kind::List).element(index)?;
+        Some(encoded_ref(unwrapped(element)))
+    }
 }
 
 impl From<Vec<Tag>> for List {
@@ -852,22 +861,9 @@ impl<'t> ListRef<'t> {
             ListForm::Encoded(v) => v
                 .element(index)
                 .map(|(_, element)| encoded_ref(unwrapped(element))),
-            _ => self.owned_element(index),
+            ListForm::Owned(v) => v.get(index).map(Tag::view),
+            ListForm::Patched(p) => p.element(index),
         }
-    }
-
-    #[inline(never)]
-    fn owned_element(self, index: usize) -> Option<TagRef<'t>> {
-        let base = match self.0 {
-            ListForm::Owned(v) => return v.get(index).map(Tag::view),
-            ListForm::Encoded(v) => v,
-            ListForm::Patched(p) => match p.edit(index) {
-                Ok(at) => return p.edits.get(at).map(|e| e.tag.view()),
-                Err(_) => block_view(&p.base, Kind::List),
-            },
-        };
-        let (_, element) = base.element(index)?;
-        Some(encoded_ref(unwrapped(element)))
     }
 
     #[inline(always)]
