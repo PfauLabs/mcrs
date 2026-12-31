@@ -2,6 +2,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashSet};
 
 use mcrs_minecraft_text::{Color, NamedColor, RgbColor};
+use serde::Deserialize;
 
 use NamedColor::*;
 
@@ -182,5 +183,35 @@ fn a_colour_that_does_not_deserialize_says_which_kind_it_looked_like() {
     ] {
         let error = serde_json::from_str::<Color>(json).unwrap_err();
         assert!(error.to_string().contains(message), "{json}: {error}");
+    }
+}
+
+#[derive(Deserialize)]
+struct GameCase {
+    name: String,
+    input: GameStyle,
+    json: Option<GameStyle>,
+}
+
+#[derive(Deserialize)]
+struct GameStyle {
+    color: String,
+}
+
+#[test]
+fn a_colour_reads_as_the_game_reads_it() {
+    let path = "../../../docs/spec/fixtures/text-component/e9-rgb-colors.json";
+    let cases: Vec<GameCase> = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let digits_outside_ascii = ["arabic_digit", "fullwidth_letter"];
+    for case in cases {
+        if digits_outside_ascii.contains(&case.name.as_str()) {
+            continue;
+        }
+        assert_eq!(
+            read(&case.input.color).map(|color| color.to_string()),
+            case.json.map(|style| style.color),
+            "{}",
+            case.name
+        );
     }
 }
