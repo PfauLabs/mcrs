@@ -186,9 +186,10 @@ A number that converts can hide an error of a user: the Int 300 gives 44 in an 8
 gives the check of a range to the user. Step 4 thus looks at each user that expects the error today, for
 example the count of a stack. Such a user reads a wider integer and checks its range.
 
-Step 1 makes the list for this. It names each narrow typed field that a file or a packet fills. For each
-field it says "converts" or "keeps the range error". The specification author writes the list, and step 4
-applies it.
+NBT-NUM-010 is the list for this. It gives the result of each group of narrow fields: wrapped, clamped or
+refused. The reader converts, for the bytes and for a tree. The type of the field makes each check. Step 4
+applies the list in this order: first the types of the fields that refuse a number, then the conversion in
+the reader of a tree.
 
 ## Design
 

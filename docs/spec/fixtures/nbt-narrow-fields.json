@@ -1,0 +1,56 @@
+{
+  "entity": [
+    {"key": "Fire", "tag": "40000", "result": "-25536s"},
+    {"key": "Fire", "tag": "4294967301L", "result": "5s"},
+    {"key": "Fire", "tag": "-1.5f", "result": "-2s"},
+    {"key": "Fire", "tag": "40000.0d", "result": "32767s"},
+    {"key": "Fire", "tag": "7.9d", "result": "7s"},
+    {"key": "Air", "tag": "40000", "result": "-25536s"},
+    {"key": "Air", "tag": "40000.0d", "result": "-25536s"},
+    {"key": "Air", "tag": "-1.5d", "result": "-2s"},
+    {"key": "HurtTime", "tag": "65541", "result": "5s"},
+    {"key": "HurtTime", "tag": "40000.0d", "result": "32767s"},
+    {"key": "PortalCooldown", "tag": "4294967301L", "result": "5"},
+    {"key": "PortalCooldown", "tag": "3000000000.0d", "result": "2147483647"},
+    {"key": "PortalCooldown", "tag": "-1.5d", "result": "-2"}
+  ],
+  "effect": [
+    {"key": "amplifier", "tag": "257", "result": "1b"},
+    {"key": "amplifier", "tag": "-1", "result": "-1b"},
+    {"key": "amplifier", "tag": "300.7d", "result": "44b"},
+    {"key": "duration", "tag": "4294967396L", "result": "100"},
+    {"key": "duration", "tag": "3000000000.0d", "result": "2147483647"},
+    {"key": "duration", "tag": "99.9d", "result": "99"}
+  ],
+  "template_entity": [
+    {"key": "Facing", "tag": "3b", "result": "3b"},
+    {"key": "Facing", "tag": "-3b", "result": "3b"},
+    {"key": "Facing", "tag": "9b", "result": "3b"},
+    {"key": "Facing", "tag": "257", "result": "1b"},
+    {"key": "Facing", "tag": "300", "result": "2b"},
+    {"key": "Facing", "tag": "2.9d", "result": "2b"},
+    {"key": "Facing", "tag": "300.0d", "result": "2b"},
+    {"key": "Facing", "tag": "4294967299L", "result": "3b"}
+  ],
+  "section": [
+    {"key": "Y", "tag": "260", "result": "section 4"},
+    {"key": "Y", "tag": "5.9d", "result": "section 5"},
+    {"key": "Y", "tag": "300.0d", "result": "absent"}
+  ],
+  "block_tick": [
+    {"key": "p", "tag": "5", "result": "3"},
+    {"key": "p", "tag": "4294967297L", "result": "1"},
+    {"key": "t", "tag": "4294967396L", "result": "100"},
+    {"key": "t", "tag": "3000000000.0d", "result": "2147483647"},
+    {"key": "x", "tag": "7.9d", "result": "7"}
+  ],
+  "structure_piece": [
+    {"key": "D", "tag": "129", "result": "3"},
+    {"key": "D", "tag": "-3b", "result": "3"},
+    {"key": "D", "tag": "5", "result": "1"},
+    {"key": "D", "tag": "2.9d", "result": "2"},
+    {"key": "D", "tag": "300.0d", "result": "0"},
+    {"key": "D", "tag": "4294967299L", "result": "3"},
+    {"key": "D", "tag": "130", "result": "2"}
+  ]
+}

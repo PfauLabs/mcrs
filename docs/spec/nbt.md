@@ -547,7 +547,8 @@ error:
 
 The rule of a key can also state another conversion. STK-SHP-087 (`item-stack.md`) names the numbers
 of a stack that have a range. REG-FLD-012 (`registry-fields.md`) states the numbers of a registry
-value. This paragraph and the list have the label `design`.
+value. NBT-NUM-010 states the result of each group of fields. This paragraph and the list have the label
+`design`.
 
 **NBT-NUM-004** (`source_suggested_black_box_confirmed`, semantic, confidence high). Some keys of an
 entity and of a block entity have another conversion, the **key conversion**. It is the conversion
@@ -649,6 +650,57 @@ these forms:
 Reason: a character and a name have one obvious form. The text of a number as a key has more than one
 spelling, so the user selects it. No NBT of the game has the form of a variant with a value, so its
 write shows a mistake of the user.
+
+**NBT-NUM-010** (`design`, semantic, confidence high). The reader of a number converts, and the type of
+the field checks. The two steps have these owners:
+
+- The **reader** applies NBT-NUM-003 and NBT-NUM-006 to each plain integer field. It never refuses a
+  numeric tag because of its value. This applies to the bytes, to a tree and to a value that keeps
+  a tree, such as the value of a registry entry that comes from NBT.
+- The **type of the field** applies each check and each other conversion. It gets the number of the tag
+  before the reader makes it narrower.
+
+A plain integer type of 8, 16, 32 or 64 bits thus states "wrapped". A field with another result has a type
+that names this result. Thus the bytes and the tree give one result (NBT-NUM-002). A reader of JSON has no
+part in this rule: the number of a JSON file out of the range of its field stays an error (REG-FLD-007).
+
+"Wrapped" is the value conversion. "Refused" is a decode error of the value that has the field. The
+table gives the result of each group of fields for a number out of range:
+
+| Group | Fields | Result | Rule | Owner |
+|-------|--------|--------|------|-------|
+| Registry value | each integer field of an inline value or of a synced value: loot, predicates, item modifiers, dimension types, world generation, timelines | refused; then the narrower range of the field | REG-FLD-012, ARG-LOOT-008, ARG-LOOT-DEV-001 | the type |
+| Unsigned byte of a registry value | the flight duration of an item modifier | refused; a Byte gives its 8 bits | REG-FLD-012 | the type |
+| Block entity | each numeric key that BES-KEY-003 does not name, also `x`, `y`, `z` and `LootTableSeed` | refused; the compound is a kept entry | SAVE-CHUNK-001, SAVE-DEV-021, REG-FLD-012 | the type |
+| Block entity, client data | the keys of BES-KEY-003 | an integer tag is wrapped; a Float or a Double is clamped | BES-KEY-003, NBT-NUM-004 | the type |
+| Slot | `Slot` of a stack in a list | refused out of 0 to 255; a Byte gives its 8 bits | STK-SAV-010 | the type |
+| Count | the count of a saved stack and of an item template | converted to 32 bits, then refused out of 1 to 99 | STK-CNT-006, STK-TPL-002, STK-SHP-087 | the type |
+| Item component with a limit | each number of the shape file with a limit | converted to 32 bits, then refused | STK-SHP-001, STK-SHP-087 | the type |
+| Item component with no limit | each other number of the shape file | wrapped | STK-SHP-034, STK-SHP-087 | the reader |
+| Status effect | the amplifier and the duration of a saved effect | wrapped; the amplifier has 8 bits | STK-SHP-034 | the reader |
+| Save file | each integer key of `level.dat`, a saved data file, a column, a structure start, a player and a template | wrapped | SAVE-FILE-003 | the reader |
+| Save file with a range | the keys that SAVE-FILE-003 names | converted to 32 bits, then clamped, replaced or refused | SAVE-FILE-003 | the type |
+| Direction in a byte | `D` of a structure piece, `Facing` of a frame in a template | the low 8 bits, then the remainder | SAVE-COLUMN-003, SED-FRM-006 | the type |
+| Key of a summoned entity | each key that `summon` or a spawn egg reads | an integer tag is wrapped; a Float or a Double is clamped | TRK-SUM-008, NBT-NUM-004 | the type |
+
+A new field takes the result of its group. When a rule of the field states another result, the type of the
+field applies that rule. A field must not depend on the form of its input.
+
+These examples show one tag in each group:
+
+| Field | Tag | Result |
+|-------|-----|--------|
+| the 32-bit limit of an item modifier | Long 4294967301 | refused |
+| the 16-bit cooking time of a furnace | Int 40000 | refused; the compound is a kept entry |
+| `Slot` | Int 257 | refused |
+| `Slot` | Byte -1 | 255 |
+| the count of a saved stack | Int 257 | refused |
+| the amplifier of a saved effect | Int 257 | 1 |
+| `Fire` of a player | Int 40000 | -25536 |
+| `D` of a structure piece | Int 129 | 3 |
+
+Reason: the group decides the result, and the form of the input does not. A check in the reader of one
+form makes that form differ from the other.
 
 ## 10. Files
 

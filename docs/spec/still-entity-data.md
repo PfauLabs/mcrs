@@ -452,6 +452,22 @@ frame:
 
 Fixtures: `frame_map.png`, `frames_night.png`, `crosshair_name.png`.
 
+**SED-FRM-006** (`source_suggested_black_box_confirmed`, semantic, confidence high). The key `Facing` of a
+saved item frame holds the id of the front (SED-FRM-001). The writer writes a Byte. The reader accepts each
+numeric tag and takes its low 8 bits as a signed number (`nbt.md`, NBT-NUM-003). The id is the absolute
+value of the remainder of the division of that number by 6. No number is an error.
+
+| Tag | Id |
+|-----|----|
+| Byte 3, Byte -3, Byte 9 | 3 |
+| Int 257 | 1 |
+| Int 300, Double 300 | 2 |
+| Double 2.9 | 2 |
+| Long 4294967299 | 3 |
+
+Artefact: `docs/spec/fixtures/nbt-narrow-fields.json`, `template_entity`. E16 of `persistence.md` is the
+experiment.
+
 ## 8. The armor stand
 
 **SED-ARM-001** (`source_suggested_black_box_confirmed`, wire, confidence high). An armor stand has the
