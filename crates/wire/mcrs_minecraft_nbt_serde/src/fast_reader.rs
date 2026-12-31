@@ -191,9 +191,9 @@ impl<'de, const C: bool> Cur<'de, C> {
             return self.fail();
         }
         let (id, name, rest) = key::<C>(self.input, &mut self.left).ok_or(Dropped)?;
-        let Some(name) = name else {
+        if id == END_ID {
             return self.fail();
-        };
+        }
         self.input = rest;
         let value = visitor.visit_enum(Tagged {
             cur: &mut *self,
@@ -303,38 +303,42 @@ fn same(field: &[u8], name: &[u8]) -> bool {
 fn key<'de, const C: bool>(
     input: &'de [u8],
     left: &mut Left,
-) -> Option<(u8, Option<StrRef<'de>>, &'de [u8])> {
+) -> Option<(u8, &'de [u8], &'de [u8])> {
     if C {
         left.bytes -= 1;
     }
-    let (&id, mut rest) = input.split_first()?;
+    let Some(&[id, high, low]) = input.first_chunk() else {
+        let (&id, rest) = input.split_first()?;
+        return (id == END_ID).then_some((id, &[], rest));
+    };
     if id == END_ID {
-        return Some((id, None, rest));
+        return Some((id, &[], input.get(1..)?));
     }
-    let name = StrRef::read(&mut rest).ok()?;
+    let length = usize::from(u16::from_be_bytes([high, low]));
     if C {
-        left.bytes -= 2 * name.as_bytes().len() as i64;
+        left.bytes -= 2 * length as i64;
         left.tags -= 1;
         if left.over() {
             return None;
         }
     }
-    Some((id, Some(name), rest))
+    let (head, rest) = input.split_at_checked(3 + length)?;
+    Some((id, head.get(1..)?, rest))
 }
 macro_rules! read_key {
     ($map:ident $($field:literal)*, |$key:ident| $read:expr) => {{
-        let Some(name) = $map.next()? else {
+        let Some((name, text)) = $map.next()? else {
             return Ok(None);
         };
         $(
             if let Some(&field) = $map.fields.get($field)
-                && same(field.as_bytes(), name.as_bytes())
+                && same(field.as_bytes(), text)
             {
                 let $key = field_key(field);
                 return $read.map(Some);
             }
         )*
-        let $key = text_key(name);
+        let $key = text_key(StrRef::read(&mut { name }).map_err(|_| Dropped)?);
         $read.map(Some)
     }};
 }
@@ -365,7 +369,7 @@ impl<'de, const C: bool> de::MapAccess<'de> for Map<'_, 'de, C> {
 
 impl<'de, const C: bool> Map<'_, 'de, C> {
     #[inline(always)]
-    fn next(&mut self) -> R<Option<StrRef<'de>>> {
+    fn next(&mut self) -> R<Option<(&'de [u8], &'de [u8])>> {
         if *self.ended {
             return Ok(None);
         }
@@ -375,14 +379,14 @@ impl<'de, const C: bool> Map<'_, 'de, C> {
         let (id, name, rest) = key::<C>(self.cur.input, &mut self.cur.left).ok_or(Dropped)?;
         self.cur.input = rest;
         self.id = id;
-        let Some(name) = name else {
+        if id == END_ID {
             *self.ended = true;
             return Ok(None);
-        };
-        if name.as_bytes().is_empty() {
-            return Err(Dropped);
         }
-        Ok(Some(name))
+        let Some((_, text @ [_, ..])) = name.split_first_chunk::<2>() else {
+            return Err(Dropped);
+        };
+        Ok(Some((name, text)))
     }
 
     #[inline(always)]
@@ -772,7 +776,7 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
 
 struct Tagged<'r, 'de, const C: bool> {
     cur: &'r mut Cur<'de, C>,
-    name: StrRef<'de>,
+    name: &'de [u8],
     id: u8,
     level: u32,
 }
@@ -782,7 +786,12 @@ impl<'de, const C: bool> de::EnumAccess<'de> for Tagged<'_, 'de, C> {
     type Variant = Self;
 
     fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> R<(V::Value, Self)> {
-        Ok((seed.deserialize(text_key(self.name))?, self))
+        Ok((
+            seed.deserialize(text_key(
+                StrRef::read(&mut { self.name }).map_err(|_| Dropped)?,
+            ))?,
+            self,
+        ))
     }
 }
 
