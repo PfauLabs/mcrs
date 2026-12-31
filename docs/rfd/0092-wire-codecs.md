@@ -429,83 +429,93 @@ the continuation bits, with one mask. The sink then appends all 8 bytes and cuts
 length, through `Sink::put_prefix`. A buffer with less than 8 free bytes takes the `put` of the exact
 length, so the fixed write does not change when a buffer grows.
 
-A `VarLong` uses the same method. A value above 56 bits writes one full word and two more bytes.
+A `VarLong` of three to five bytes has one arm for each length, which writes a constant-size array. A
+longer `VarLong` goes to a function that the compiler does not inline. The function puts the first 8
+groups into one word. A value above 56 bits writes the full word and then one or two more bytes.
 
 `encode` cannot fail. It calls a private function that returns nothing, and then returns `Ok(())`.
 
 The frame prefix copies all 5 bytes of `VarBytes::array` into its own fixed array, and then advances by
 the length. A copy with a length that changes at run time is slower.
 
-Four places write a VarInt outside an encoder. Each uses `to_bytes`:
+Four places write a VarInt outside an encoder. Each uses `to_bytes`. `put_var_int` writes a number of
+one byte directly, because most ids of a packet head have one byte.
 
 - the frame prefix, `put_var_int` in `frame.rs` of the protocol crate, whose copy of the encoder goes;
 - `FrameBody::var_int` in `frame_output.rs` of the network crate;
 - the id of a packet in `frame_jobs.rs` of the network crate;
 - `put_record` in `records.rs` of the translation core crate.
 
-**The decoder.** The case of one byte is inline, because most packet ids and counts have one byte. The
-other case is one loop over the input, limited to the maximum length. The shift of byte `i` is `7 * i`.
-The measurements rejected two other decoders. A decoder that reads 8 bytes at once is slower, because
-the position of the next number depends on the length of the number before it. A loop over an array of
-the maximum size helps one packet body and costs another one up to 44%.
+**The decoder.** The case of one byte is inline, because most packet ids and counts have one byte. A
+`VarLong` of two to four bytes has one inline arm for each length. All other cases are one loop over the
+input, limited to the maximum length. The shift of byte `i` is `7 * i`. A `VarInt` has no arms for each
+length, because the arms make its numbers of five bytes 30% slower.
 
 **Measurements.** The host is x86-64. The builds use `-C llvm-args=-align-all-functions=6`, so that the
-place of a function does not change a row. The first table gives medians in nanoseconds for one packet.
-"Before" is commit `436e4f0116`. "Loop encoder" is the loop encoder with the typed error. "Chosen" is
-the kernel of this section.
+place of a function does not change a row. "First" is commit `018c534075`, with the loop encoder and the
+untyped error. "Before" is commit `436e4f0116`, with the loop encoder and the typed error. "Chosen" is
+the kernel of this section. The first table gives medians in nanoseconds for one packet.
 
-| Row | Before | Loop encoder | Chosen |
+| Row | First | Before | Chosen |
 |---|---|---|---|
-| `body/movement_encode` | 5.97 | 6.95 | 5.82 |
-| `body/movement_decode` | 12.17 | 11.63 | 11.62 |
-| `body/health_encode` | 4.76 | 2.46 | 2.48 |
-| `body/health_decode` | 9.51 | 7.97 | 7.93 |
-| `body/remove_entities_encode` | 205 | 208 | 152 |
-| `body/remove_entities_decode` | 186 | 121 | 118 |
-| `body/chunk_encode` | 2023 | 2020 | 2020 |
-| `body/chunk_decode` | 3236 | 2337 | 2437 |
-| `frame/movement_encode_off` | 69.0 | 92.1 | 62.8 |
-| `frame/movement_encode_256` | 74.1 | 87.6 | 64.0 |
-| `frame/movement_decode_off` | 31.0 | 30.4 | 30.4 |
-| `frame/movement_decode_256` | 39.2 | 40.0 | 38.3 |
-| `frame/head_new_1` | 10.8 | 10.8 | 8.13 |
-| `frame/head_new_3` | 10.7 | 10.7 | 8.12 |
-| `frame/chunk_encode_off` | 67670 | 67345 | 67738 |
-| `frame/chunk_decode_off` | 66.0 | 64.8 | 64.5 |
-| `frame/chunk_encode_256` | 371980 | 372620 | 357000 |
-| `frame/chunk_decode_256` | 67683 | 67723 | 67658 |
+| `body/movement_encode` | 10.86 | 5.98 | 5.91 |
+| `body/movement_decode` | 12.18 | 12.15 | 16.22 |
+| `body/health_encode` | 5.61 | 4.75 | 2.45 |
+| `body/health_decode` | 10.30 | 9.51 | 7.93 |
+| `body/remove_entities_encode` | 259 | 205 | 152 |
+| `body/remove_entities_decode` | 209 | 186 | 111 |
+| `body/chunk_encode` | 2170 | 2027 | 2026 |
+| `body/chunk_decode` | 3643 | 3200 | 2233 |
+| `frame/movement_encode_off` | 66.2 | 65.3 | 64.9 |
+| `frame/movement_encode_256` | 66.8 | 66.0 | 64.3 |
+| `frame/movement_decode_off` | 31.5 | 30.9 | 31.4 |
+| `frame/movement_decode_256` | 39.6 | 38.3 | 37.8 |
+| `frame/head_new_1` | 6.08 | 10.8 | 6.08 |
+| `frame/head_new_3` | 6.34 | 10.7 | 7.13 |
+| `frame/chunk_encode_off` | 65908 | 65382 | 66004 |
+| `frame/chunk_decode_off` | 64.0 | 64.8 | 68.0 |
+| `frame/chunk_encode_256` | 362920 | 368630 | 362080 |
+| `frame/chunk_decode_256` | 67706 | 67658 | 67930 |
 
 The second table is the bench `var_int` of the wire crate, in nanoseconds for 1024 numbers. The number in
-a row name is the encoded length. "First" is the loop encoder with the untyped error.
+a row name is the encoded length.
 
-| Row | First | Loop encoder | Chosen |
+| Row | First | Before | Chosen |
 |---|---|---|---|
-| `var_int/encode_1` | 3791 | 813 | 944 |
-| `var_int/encode_2` | 3792 | 1088 | 1088 |
-| `var_int/encode_3` | 3791 | 5704 | 3529 |
-| `var_int/encode_4` | 3522 | 5807 | 3529 |
-| `var_int/encode_5` | 3522 | 8660 | 3534 |
-| `var_int/encode_mix` | 4050 | 2746 | 2280 |
-| `var_int/decode_1` | 1353 | 1353 | 1353 |
-| `var_int/decode_2` | 1894 | 1628 | 1628 |
-| `var_int/decode_3` | 1901 | 2439 | 2439 |
-| `var_int/decode_4` | 2440 | 2709 | 2980 |
-| `var_int/decode_5` | 2981 | 2980 | 3250 |
-| `var_int/decode_mix` | 1965 | 1875 | 1867 |
-| `var_long/encode_1` | 817 | 6496 | 2439 |
-| `var_long/encode_3` | 1900 | 6766 | 4341 |
-| `var_long/encode_5` | 3120 | 6507 | 4350 |
-| `var_long/encode_9` | 5425 | 7339 | 7116 |
-| `var_long/encode_mix` | 3120 | 6567 | 3856 |
-| `var_long/decode_1` | 1083 | 1354 | 1353 |
-| `var_long/decode_3` | 1788 | 2439 | 2442 |
-| `var_long/decode_5` | 2802 | 3521 | 2984 |
-| `var_long/decode_9` | 4875 | 5146 | 4336 |
-| `var_long/decode_mix` | 2842 | 3387 | 2927 |
+| `var_int/encode_1` | 3791 | 813 | 813 |
+| `var_int/encode_2` | 3793 | 1088 | 1089 |
+| `var_int/encode_3` | 3793 | 5692 | 3528 |
+| `var_int/encode_4` | 3791 | 5795 | 3527 |
+| `var_int/encode_5` | 3793 | 8663 | 3525 |
+| `var_int/encode_mix` | 4227 | 2747 | 2246 |
+| `var_int/encode_negative` | 3791 | 8712 | 3523 |
+| `var_int/decode_1` | 812 | 812 | 812 |
+| `var_int/decode_2` | 1353 | 1628 | 1087 |
+| `var_int/decode_3` | 1629 | 1901 | 1452 |
+| `var_int/decode_4` | 2169 | 2060 | 1899 |
+| `var_int/decode_5` | 2710 | 2710 | 2440 |
+| `var_int/decode_mix` | 1424 | 1548 | 1182 |
+| `var_int/decode_negative` | 2709 | 2711 | 2441 |
+| `var_long/encode_1` | 819 | 6497 | 820 |
+| `var_long/encode_3` | 1901 | 6766 | 1629 |
+| `var_long/encode_5` | 3133 | 6504 | 2443 |
+| `var_long/encode_9` | 5416 | 7337 | 4745 |
+| `var_long/encode_mix` | 3249 | 6559 | 2973 |
+| `var_long/encode_negative` | 6092 | 7597 | 4893 |
+| `var_long/decode_1` | 812 | 812 | 813 |
+| `var_long/decode_3` | 1562 | 1725 | 1358 |
+| `var_long/decode_5` | 2622 | 2469 | 2444 |
+| `var_long/decode_9` | 4754 | 4065 | 3801 |
+| `var_long/decode_mix` | 2647 | 2654 | 2343 |
+| `var_long/decode_negative` | 5285 | 4337 | 4337 |
 
-The decoder source is the same in the last two columns. Their differences come from the place of the code.
-The `VarLong` encoder is slower than the first one for short values. Its two parts are one function, which
-the compiler does not inline.
+Two packet rows are slower than "First":
+
+- `frame/head_new_3` is 12% slower, because a number of more than one byte goes through the kernel.
+- `body/movement_decode` is 33% slower. The difference comes with the bulk copy of byte slices and
+  arrays, not with this kernel.
+
+The median of `frame/chunk_decode_off` has a spread of 10%. Its best time is 2% faster than "First".
 
 | Input | Result |
 |---|---|
