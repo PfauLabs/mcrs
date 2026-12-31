@@ -1,6 +1,7 @@
 #![cfg(test)]
 mod borrowed;
 mod depth;
+mod edits;
 mod equality;
 mod file;
 mod network;

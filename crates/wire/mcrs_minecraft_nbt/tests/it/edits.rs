@@ -1,0 +1,172 @@
+use mcrs_minecraft_nbt::{Kind, NbtCompound, NbtTag, TagRef, unite_repeated_keys};
+use mcrs_minecraft_wire::Decode;
+
+fn numbers(entries: &[(&str, i32)]) -> NbtCompound {
+    entries
+        .iter()
+        .map(|&(key, value)| (key, NbtTag::Int(value)))
+        .collect()
+}
+
+fn entries(compound: &NbtCompound) -> Vec<(String, NbtTag)> {
+    compound
+        .iter()
+        .map(|(key, tag)| (key.to_string(), tag.to_tag()))
+        .collect()
+}
+
+fn read(bytes: &[u8]) -> NbtTag {
+    NbtTag::decode(&mut { bytes }).unwrap()
+}
+
+#[test]
+fn each_edit_of_a_compound_gives_the_entries_and_their_order() {
+    type Edit = fn(&mut NbtCompound) -> Option<NbtTag>;
+    type Expected = (Option<i32>, &'static [(&'static str, i32)]);
+    let cases: &[(&str, Edit, Expected)] = &[
+        (
+            "insert of a present key keeps its place",
+            |tag| tag.insert("a", 9),
+            (Some(1), &[("a", 9), ("", 2), ("c", 3)]),
+        ),
+        (
+            "insert of an absent key goes to the end",
+            |tag| tag.insert("d", 4),
+            (None, &[("a", 1), ("", 2), ("c", 3), ("d", 4)]),
+        ),
+        (
+            "insert of the empty key replaces it",
+            |tag| tag.insert("", 8),
+            (Some(2), &[("a", 1), ("", 8), ("c", 3)]),
+        ),
+        (
+            "remove keeps the order of the rest",
+            |tag| tag.remove("a"),
+            (Some(1), &[("", 2), ("c", 3)]),
+        ),
+        (
+            "remove of an absent key",
+            |tag| tag.remove("d"),
+            (None, &[("a", 1), ("", 2), ("c", 3)]),
+        ),
+        (
+            "get_or_insert_with of a present key",
+            |tag| Some(tag.get_or_insert_with("a", || 7.into()).clone()),
+            (Some(1), &[("a", 1), ("", 2), ("c", 3)]),
+        ),
+        (
+            "get_or_insert_with of an absent key",
+            |tag| Some(tag.get_or_insert_with("d", || 7.into()).clone()),
+            (Some(7), &[("a", 1), ("", 2), ("c", 3), ("d", 7)]),
+        ),
+        (
+            "retain edits the values that it keeps",
+            |tag| {
+                tag.retain(|key, value| {
+                    *value = NbtTag::Int(5);
+                    !key.is_empty()
+                });
+                None
+            },
+            (None, &[("a", 5), ("c", 5)]),
+        ),
+        (
+            "rename_keys to a later key keeps the first place and the last value",
+            |tag| {
+                tag.rename_keys(|key, _| (key == "a").then(|| "c".into()));
+                None
+            },
+            (None, &[("c", 3), ("", 2)]),
+        ),
+        (
+            "rename_keys to an earlier key keeps the first place and the last value",
+            |tag| {
+                tag.rename_keys(|key, _| (key == "c").then(|| "a".into()));
+                None
+            },
+            (None, &[("a", 3), ("", 2)]),
+        ),
+        (
+            "rename_keys can exchange two keys",
+            |tag| {
+                tag.rename_keys(|key, _| match key {
+                    "a" => Some("c".into()),
+                    "c" => Some("a".into()),
+                    _ => None,
+                });
+                None
+            },
+            (None, &[("c", 1), ("", 2), ("a", 3)]),
+        ),
+        (
+            "extend replaces a held key in its place",
+            |tag| {
+                tag.extend([("c", 6.into()), ("d", 4.into()), ("c", 7.into())]);
+                None
+            },
+            (None, &[("a", 1), ("", 2), ("c", 7), ("d", 4)]),
+        ),
+    ];
+    for (name, edit, (result, expected)) in cases {
+        let mut tag = numbers(&[("a", 1), ("", 2), ("c", 3)]);
+        assert_eq!(edit(&mut tag), result.map(NbtTag::Int), "{name}");
+        assert_eq!(entries(&tag), entries(&numbers(expected)), "{name}");
+    }
+}
+
+#[test]
+fn a_repeated_key_keeps_its_first_place_and_its_last_value() {
+    let input = b"\x0a\x01\0\x01a\x01\x01\0\0\x02\x01\0\x01b\x03\x01\0\x01a\x04\x01\0\0\x05\0";
+    let NbtTag::Compound(tag) = read(input) else {
+        panic!("a compound");
+    };
+    let expected = [("a", 4_i8), ("", 5), ("b", 3)].map(|(key, value)| (key.into(), value.into()));
+    assert_eq!(entries(&tag), expected);
+
+    for wide in [16_usize, 17, 4096] {
+        let twice = (0..2 * wide).map(|at| (at % wide, at)).collect();
+        let expected: Vec<_> = (0..wide).map(|key| (key, key + wide)).collect();
+        assert_eq!(unite_repeated_keys(twice), expected, "{wide}");
+    }
+}
+
+#[test]
+fn a_mixed_list_writes_wrappers_and_reads_the_elements_back() {
+    let wrapper = NbtTag::Compound(numbers(&[("", 1)]));
+    let compound = NbtTag::Compound(numbers(&[("a", 1)]));
+    let cases = [
+        (vec![], None),
+        (vec![1_i8.into(), 2_i8.into()], Some(Kind::Byte)),
+        (vec![1_i8.into(), "x".into()], Some(Kind::Compound)),
+        (vec![1_i8.into(), compound.clone()], Some(Kind::Compound)),
+        (vec![compound, wrapper], Some(Kind::Compound)),
+    ];
+    for (items, element) in cases {
+        let list = NbtTag::from(items.clone());
+        let mut bytes = Vec::new();
+        list.write(&mut bytes).unwrap();
+        assert_eq!(bytes.get(1).copied().and_then(Kind::from_id), element);
+        let TagRef::List(held) = list.view() else {
+            panic!("a list");
+        };
+        let elements: Vec<_> = held.iter().map(TagRef::to_tag).collect();
+        assert_eq!(elements, items);
+        assert_eq!(read(&bytes), list);
+    }
+}
+
+#[test]
+fn the_order_of_the_keys_does_not_change_a_comparison_of_values() {
+    let forward = numbers(&[("a", 1), ("b", 2), ("", 3)]);
+    let cases = [
+        (numbers(&[("", 3), ("b", 2), ("a", 1)]), true),
+        (numbers(&[("", 3), ("b", 2), ("a", 2)]), false),
+        (numbers(&[("a", 1), ("b", 2)]), false),
+        (numbers(&[("a", 1), ("b", 2), ("c", 3)]), false),
+    ];
+    for (other, same) in cases {
+        assert_eq!(forward.eq_unordered(&other), same, "{other:?}");
+        let nested = |tag: &NbtCompound| NbtTag::from(vec![NbtTag::from(tag.clone())]);
+        assert_eq!(nested(&forward).eq_unordered(&nested(&other)), same);
+    }
+}
