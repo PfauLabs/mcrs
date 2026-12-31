@@ -349,7 +349,7 @@ form. The writer reports an error and writes no stack for it.
 99. Reason: the client cannot send that stack back in a `set_creative_mode_slot` packet, and the
 client cannot save it.
 
-**STK-CNT-006** (`source_suggested`, semantic). A count field in a saved stack is an error when it
+**STK-CNT-006** (`source_suggested_black_box_confirmed`, semantic). A count field in a saved stack is an error when it
 is out of `1..99` or is not a number. The partial result is the stack with the count 1. The two
 kinds of reader are those of STK-SAV-006:
 
@@ -358,10 +358,17 @@ kinds of reader are those of STK-SAV-006:
   `nbt` of `summon` and the block entity data of `setblock` have the same reader.
 - Each other reader refuses the stack.
 
-Experiment: run `summon item` with `Item:{id:"stone",count:200}`. Run `setblock` with
+E17 of `persistence.md` confirms the reader of a chunk for the counts 0, 100, -1, 256 and `"x"`
+(`docs/spec/fixtures/nbt-narrow-fields.json`, `chest_stack` and `lectern_book`). The statements about
+`summon`, `setblock` and each other reader have the label `source_suggested`.
+
+These two bullets state the reference. In mcrs, no reader gives the count 1 to such a stack: deviation
+D23 states the result.
+
+Experiment for `summon` and `setblock`: run `summon item` with `Item:{id:"stone",count:200}`. Run `setblock` with
 `chest{Items:[{Slot:0b,id:"stone",count:200},{Slot:1b,id:"dirt",count:2}]}`. Read both with
 `data get`. The stone has the count 1 in both, and the dirt has the count 2. The counts 0 and `"x"`
-give the same result. Deviation D23 states what the server does.
+give the same result.
 
 **STK-CNT-007** (`source_suggested`, semantic). These places reject a stack with a count larger than
 its maximum stack size, or limit the count:
@@ -4270,8 +4277,8 @@ row is `source_suggested`.
   sign (STK-SAV-006). It drops a stack with an unknown item. The next save writes the file without
   the values that it dropped or repaired.
 - **mcrs**: the reader refuses the stack. An unreadable stack makes the player file unreadable
-  (SAVE-PLAYER-001), and no later save writes over that file. A block entity keeps the compound of
-  its stack as it is written. Reason: a load must not lose an item of a player with only a line in
+  (SAVE-PLAYER-001), and no later save writes over that file. A block entity loads
+  with no stack in that slot, and keeps the compound of the stack as it is written (SAVE-CHUNK-001). Reason: a load must not lose an item of a player with only a line in
   the log.
 - **Visible to the client**: yes. The player joins as a new player, and the log names the file.
 - **Bug reference**: none.

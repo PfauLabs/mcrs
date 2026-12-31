@@ -673,12 +673,13 @@ table gives the result of each group of fields for a number out of range:
 | Unsigned byte of a registry value | the flight duration of an item modifier | refused; a Byte gives its 8 bits | REG-FLD-012 | the type |
 | Block entity | each numeric key that BES-KEY-003 does not name, also `x`, `y`, `z` and `LootTableSeed` | refused; the compound is a kept entry | SAVE-CHUNK-001, SAVE-DEV-021, REG-FLD-012 | the type |
 | Block entity, client data | the keys of BES-KEY-003 | an integer tag is wrapped; a Float or a Double is clamped | BES-KEY-003, NBT-NUM-004 | the type |
+| UUID | each of the four ints of a UUID, in a block entity and in a save file | wrapped | SAVE-CHUNK-001, SAVE-FILE-003 | the reader |
 | Slot | `Slot` of a stack in a list | refused out of 0 to 255; a Byte gives its 8 bits | STK-SAV-010 | the type |
-| Count | the count of a saved stack and of an item template | converted to 32 bits, then refused out of 1 to 99 | STK-CNT-006, STK-TPL-002, STK-SHP-087 | the type |
+| Count | the count of a saved stack and of an item template | converted to 32 bits, then refused out of 1 to 99. The stack does not decode; SAVE-CHUNK-001 states the result for its block entity | STK-CNT-006, STK-TPL-002, STK-SHP-087 | the type |
 | Item component with a limit | each number of the shape file with a limit | converted to 32 bits, then refused | STK-SHP-001, STK-SHP-087 | the type |
 | Item component with no limit | each other number of the shape file | wrapped | STK-SHP-034, STK-SHP-087 | the reader |
 | Status effect | the amplifier and the duration of a saved effect | wrapped; the amplifier has 8 bits | STK-SHP-034 | the reader |
-| Save file | each integer key of `level.dat`, a saved data file, a column, a structure start, a player and a template | wrapped | SAVE-FILE-003 | the reader |
+| Save file | each integer key of `level.dat`, a saved data file, a column, a structure start, a player and the entities of a template, also `LootTableSeed` of a `minecraft:chest_minecart` | wrapped | SAVE-FILE-003 | the reader |
 | Save file with a range | the keys that SAVE-FILE-003 names | converted to 32 bits, then clamped, replaced or refused | SAVE-FILE-003 | the type |
 | Direction in a byte | `D` of a structure piece, `Facing` of a frame in a template | the low 8 bits, then the remainder | SAVE-COLUMN-003, SED-FRM-006 | the type |
 | Key of a summoned entity | each key that `summon` or a spawn egg reads | an integer tag is wrapped; a Float or a Double is clamped | TRK-SUM-008, NBT-NUM-004 | the type |
@@ -695,6 +696,7 @@ These examples show one tag in each group:
 | `Slot` | Int 257 | refused |
 | `Slot` | Byte -1 | 255 |
 | the count of a saved stack | Int 257 | refused |
+| an element of a UUID | Long 4294967300 | 4 |
 | the amplifier of a saved effect | Int 257 | 1 |
 | `Fire` of a player | Int 40000 | -25536 |
 | `D` of a structure piece | Int 129 | 3 |

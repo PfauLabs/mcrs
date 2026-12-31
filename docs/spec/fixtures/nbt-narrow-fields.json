@@ -52,5 +52,33 @@
     {"key": "D", "tag": "300.0d", "result": "0"},
     {"key": "D", "tag": "4294967299L", "result": "3"},
     {"key": "D", "tag": "130", "result": "2"}
+  ],
+  "template_minecart": [
+    {"key": "LootTableSeed", "tag": "7.9d", "result": "7L"},
+    {"key": "LootTableSeed", "tag": "-1.5d", "result": "-2L"},
+    {"key": "LootTableSeed", "tag": "1.0E19d", "result": "9223372036854775807L"},
+    {"key": "LootTableSeed", "tag": "-1.5f", "result": "-2L"},
+    {"key": "LootTableSeed", "tag": "-1", "result": "-1L"},
+    {"key": "LootTableSeed", "tag": "5s", "result": "5L"}
+  ],
+  "chest_stack": [
+    {"key": "count of slot 1", "tag": "0", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "100", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "-1", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "256", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "\"x\"", "result": "slot 0: 2, slot 1: 1, slot 2: 3"}
+  ],
+  "lectern_book": [
+    {"key": "count of Book", "tag": "0", "result": "1"},
+    {"key": "count of Book", "tag": "100", "result": "1"},
+    {"key": "count of Book", "tag": "-1", "result": "1"},
+    {"key": "count of Book", "tag": "256", "result": "1"},
+    {"key": "count of Book", "tag": "\"x\"", "result": "1"}
+  ],
+  "uuid": [
+    {"key": "creaking", "tag": "[1L,2L,3L,4294967300L]", "result": "[I;1,2,3,4]"},
+    {"key": "creaking", "tag": "[1.0d,2.0d,3.0d,3.0E9d]", "result": "[I;1,2,3,2147483647]"},
+    {"key": "creaking", "tag": "[1.0d,2.0d,3.0d,-1.5d]", "result": "[I;1,2,3,-1]"},
+    {"key": "creaking", "tag": "[1,2,3]", "result": "absent"}
   ]
 }

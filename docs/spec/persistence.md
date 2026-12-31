@@ -276,7 +276,7 @@ with the suffix `_old`. The server does not.
 This rule applies to each integer key of `level.dat`, a saved data file, a column record, a structure
 start, a player file and a structure template. It does not apply to these parts:
 
-- a compound of `block_entities` (SAVE-CHUNK-001);
+- the compound of a block entity in a column or in a structure template (SAVE-CHUNK-001);
 - an item stack (`item-stack.md`, STK-SAV-010 and STK-SHP-087);
 - a value with the format of a data pack file, such as the part `dimensions` (REG-FLD-012).
 
@@ -1420,6 +1420,11 @@ The reader keeps each other key of the compound as written. A numeric key reads 
 of BES-KEY-003 (SAVE-DEV-021). This applies also to `x`, `y` and `z`, and the writer writes them as
 ints. No compound of the list fails the column or quarantines the region.
 
+A UUID of a block entity is a sequence of four integers. The value conversion applies to each element
+(`nbt.md`, NBT-NUM-003 and NBT-NUM-007), so a number out of range is not an error. Example: the Long
+4294967300 gives 4. A sequence with another number of elements does not decode. Each other sequence of
+integers, for example `CookingTimes`, reads by REG-FLD-012.
+
 An `x` or a `z` can be outside the column. The entry then belongs to the block of this column with the
 same low 4 bits of the coordinate. Example: in the column 0 0, the `x` 27 reads as 11. The server logs a
 warning with the `id` and the position, and the next save has the new position.
@@ -1433,13 +1438,26 @@ An entry in one of these cases is a **kept entry**. It gives no block entity in 
 5. The server cannot decode a key of the type that it never sends to a client
    (`block-entity-sync.md`, BES-KEY-001 and BES-KEY-002). An example is a chest with `LootTable` and
    a stack. A `LootTable` with a stack in `item` is also this case (`container-loot.md`,
-   CTL-HLD-002).
+   CTL-HLD-002). A stack that does not decode is not this case.
 6. The server does not support the block entity type.
 
 The server keeps the compound, and the writer writes that compound again. In the cases 1 to 5, the
 server logs a warning with the `id` and the position, as far as the entry has them. The server never
 sends a key of a kept entry to a client. `block-entity-sync.md`, BES-NET-003, states what the client
 gets for its block.
+
+A stack that does not decode never makes a kept entry. An example is a stack with the count 0, 100 or -1
+(`item-stack.md`, STK-CNT-006). This applies to an element of `Items` and to a key that holds one stack,
+such as `Book` of a lectern:
+
+- The block entity is in the world, and its other keys and its other stacks load.
+- The slot or the key of that stack is empty. The server logs a warning with the `id` and the position.
+- The next save has the compound of the stack as it is written, while the server does not change
+  the value of the key.
+
+Example: a chest has a stack of dirt, a stack with the count 100 and a stack of apples. The chest has the
+dirt and the apples, and the save keeps the three compounds. Provenance: `design`. D23 of
+`item-stack.md` records the reference.
 
 The load of a column never removes a kept entry. After the load, a kept entry of the cases 1, 4, 5
 and 6 with a position leaves in two events. Another block replaces the block at the position, or the
@@ -2959,6 +2977,7 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E14 | SAVE-NEW-004 | In a world of E11, run `setworldspawn 100 100 100`. Stop the server and start it again. Read `level.dat`. Then set `initialized` to 0 in `level.dat` and start the server again. | After the second start, `spawn.pos` is `100 100 100`. After the third start, it is the position of the first start again. |
 | E15 | SAVE-NEW-004, `generation-stages.md` GEN-DEV-004 | Repeat the start of E11 for each case of the fixture list `spawns`, each time in a new folder. Use different numbers of processors from 1 to 8, with the option `-XX:ActiveProcessorCount` of Java. Start each case with a `spawn_target` four times, and each other case at least eight times. Read `spawn`, and find the tree above the grass of that block column. | The start column, `column_index`, x and z have the value of the fixture in each start. The y has more than one value in four worlds. `minecraft:normal` with the seed 1 gives 70, 74 and 78. With the seed 12345 it gives 142, 145 and 146. With the seed -7517531312216179592 it gives 66, 69 and 70. `minecraft:large_biomes` with the seed 42 gives 108, 110, 111 and 115. Each other case gives one y. With the seed 1, the y 78 comes from a birch with its lowest log at `160 70 161`. The y 74 comes from an oak with its lowest log at `158 70 161`. With the y 70, no tree is over the block column. |
 | E16 | SAVE-FILE-003, SAVE-COLUMN-003, SAVE-DEV-024, `still-entity-data.md` SED-FRM-006, `item-stack.md` STK-SHP-034 | On a flat world, run `tick freeze`. Summon a pig for each tag of the groups `entity` and `effect`, and read the key with `data get entity`. Place a template with one item frame for each tag of the group `template_entity`, and read `Facing` of each frame. Put one block in each of the sections 4, 5 and 6 of the column 0 0. Stop the server. In the record of that column, change `Y` of these sections, and write one entry of `block_ticks` for each tag of `block_tick`. Also write a structure start with one `mscrossing` piece for each tag of `structure_piece`. Start the server, test the three blocks, stop the server and read the record. | The output is `docs/spec/fixtures/nbt-narrow-fields.json`. Each result is the value that the server holds or writes. The results of `t` have the ticks of the run added again. |
+| E17 | SAVE-CHUNK-001, SAVE-FILE-003, SAVE-DEV-024, `item-stack.md` STK-CNT-006 | Place a template with one `minecraft:chest_minecart` for each tag of the group `template_minecart`, and read `LootTableSeed` of each entity. Place five chests, five lecterns and four creaking hearts in one column. Stop the server. In the record of the column, give each chest three stacks with the counts 2, the tag of `chest_stack` and 3. Give each lectern a `Book` with the count of `lectern_book`, and each heart a `creaking` of `uuid`. Start the server and read each block with `data get block`. | The output is in `docs/spec/fixtures/nbt-narrow-fields.json`. The game gives the count 1 to each wrong count and keeps the other stacks. |
 
 ## Unresolved
 
@@ -2977,8 +2996,10 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 
 - **U7.** `Items` of a block entity with no client data, for example a chest, can have a stack that
   gets no slot. Its slot is after the last slot, or a later stack has the same slot (`item-stack.md`,
-  STK-SAV-010). The game loads the other stacks, and the next save does not have that stack. No rule
-  states whether mcrs loses the stack or makes a kept entry of the compound (SAVE-CHUNK-001, case 5).
+  STK-SAV-010). The stack can also be a stack that does not decode. The block entity loads, and the save
+  keeps the compound while `Items` does not change (SAVE-CHUNK-001). No rule states whether the compound
+  stays when the server changes another slot. BES-KEY-007 (`block-entity-sync.md`) states that it is lost
+  for a campfire and a shelf.
 
 ## Intentional deviations
 
