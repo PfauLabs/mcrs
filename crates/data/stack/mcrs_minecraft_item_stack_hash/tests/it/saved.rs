@@ -874,22 +874,32 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
     assert!(rejected >= 18, "the golden lost error cases: {rejected}");
 }
 
+fn mob_visibility(visibility: f32) -> NbtTag {
+    let mut value = NbtCompound::new();
+    value.put(
+        "targeting_entity_types",
+        NbtTag::String("minecraft:zombie".into()),
+    );
+    value.put("visibility", NbtTag::Float(visibility));
+    NbtTag::Compound(value)
+}
+
+fn inline_instrument(use_duration: f32) -> NbtTag {
+    let mut instrument = NbtCompound::new();
+    instrument.put(
+        "sound_event",
+        NbtTag::String("minecraft:entity.item.break".into()),
+    );
+    instrument.put("use_duration", NbtTag::Float(use_duration));
+    instrument.put("range", NbtTag::Float(1.0));
+    instrument.put("description", NbtTag::String("x".into()));
+    NbtTag::Compound(instrument)
+}
+
 #[test]
 fn a_mob_visibility_below_positive_zero_or_not_a_number_is_out_of_range() {
-    for (visibility, read) in [(0.0, Ok(())), (-0.0, Err(())), (f32::NAN, Err(()))] {
-        let mut value = NbtCompound::new();
-        value.put(
-            "targeting_entity_types",
-            NbtTag::String("minecraft:zombie".into()),
-        );
-        value.put("visibility", NbtTag::Float(visibility));
-        let nbt = with_component("mob_visibility", NbtTag::Compound(value));
-        assert_eq!(
-            read_saved(&nbt, &Names).map(|_| ()).map_err(|_| ()),
-            read,
-            "{visibility}"
-        );
-    }
+    let nbt = with_component("mob_visibility", mob_visibility(f32::NAN));
+    assert!(read_saved(&nbt, &Names).is_err());
     assert!(
         read_json(
             type_of("mob_visibility"),
@@ -901,21 +911,38 @@ fn a_mob_visibility_below_positive_zero_or_not_a_number_is_out_of_range() {
 
 #[test]
 fn an_inline_instrument_with_a_negative_zero_use_duration_is_out_of_range() {
-    let mut instrument = NbtCompound::new();
-    instrument.put(
-        "sound_event",
-        NbtTag::String("minecraft:entity.item.break".into()),
+    assert!(
+        read_json(
+            type_of("instrument"),
+            r#"{"sound_event":"minecraft:entity.item.break","use_duration":-0.0,"range":1.0,"description":"x"}"#
+        )
+        .is_err()
     );
-    instrument.put("use_duration", NbtTag::Float(-0.0));
-    instrument.put("range", NbtTag::Float(1.0));
-    instrument.put("description", NbtTag::String("x".into()));
-    let nbt = with_component("instrument", NbtTag::Compound(instrument));
-    assert_eq!(
-        read_saved(&nbt, &Names),
-        Err(SavedError::BadShapedValue(component(
-            DataComponentType::Instrument
-        )))
-    );
+}
+
+#[test]
+fn a_negative_zero_of_nbt_reads_as_positive_zero_from_bytes_and_from_a_tree() {
+    type Build = fn(f32) -> NbtTag;
+    let cases: [(&str, &str, Build); 2] = [
+        ("mob_visibility", "visibility", mob_visibility),
+        ("instrument", "use_duration", inline_instrument),
+    ];
+    for (kind, field, build) in cases {
+        let read = |value| read_saved(&with_component(kind, value), &Names);
+        let positive = read(build(0.0)).expect("positive zero is in the range");
+
+        let mut bytes = bytes_of(&build(0.0));
+        let header = [&[5, 0, field.len() as u8], field.as_bytes()].concat();
+        let sign = bytes
+            .windows(header.len())
+            .position(|window| window == header)
+            .expect("the field is a float")
+            + header.len();
+        bytes[sign] = 0x80;
+
+        assert_eq!(read(tag_of(&bytes)), Ok(positive.clone()), "{kind} bytes");
+        assert_eq!(read(build(-0.0)), Ok(positive), "{kind} tree");
+    }
 }
 
 #[test]
