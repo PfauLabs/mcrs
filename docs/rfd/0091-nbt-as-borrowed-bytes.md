@@ -386,6 +386,11 @@ necessary because Rust accepts a sequence of 4 bytes. A string that needs a deco
 A compare with a `&str` allocates nothing. Equal valid bytes are equal, and two different ASCII strings are not
 equal. Only the other cases decode in place. A malformed string is equal to no text.
 
+Most text outside ASCII is valid UTF-8, so the conversion reads it one time. It asks the standard library for the
+first valid run of the bytes. When the run is the full string, the string borrows the run. If not, the conversion
+copies the run, decodes the character that follows it, and asks for the next run. It checks no byte two times. A
+string of more than 64 bytes gets the check of the full slice first, which skips ASCII faster.
+
 A check of UTF-8 costs 2 to 7 ns for a short string, and a test for ASCII costs 1 to 2 ns. Thus no view converts
 a string that the caller does not ask for, and the conversion tests for ASCII first.
 
@@ -402,14 +407,14 @@ These rules apply to it:
 
 - The function tests the same slice with the function `ascii` of the same file and gives `None` for other bytes.
   It is a safe function, and no caller has a condition to keep.
-- `ascii` tests a slice of at most 16 bytes with two loads that can overlap, and calls `is_ascii` for more bytes.
+- `ascii` tests a slice of at most 32 bytes with two loads that can overlap, and calls `is_ascii` for more bytes.
   `is_ascii` alone costs a loop with one step for each byte of a short string. A test puts a byte of `80` at each
   position of each length up to 40.
 - The block contains only the call of `from_utf8_unchecked`. Its comment is
   `// SAFETY: ascii returned true for this slice, and each ASCII byte is valid UTF-8.`
 - Each conversion of bytes to text in the two crates calls `ascii_str` first. `StrRef::to_str`, the tree and
   `TagString::as_str` do this. The serde reader gets its text from `to_str`.
-- For `None`, the caller uses `from_utf8` or the decoder of this section. No stored flag and no earlier test
+- For `None`, the caller uses a check of the standard library or the decoder of this section. No stored flag and no earlier test
   replaces the test in the function.
 - A second `unsafe` block needs a new decision of the owner. The review of each step searches for `unsafe`.
 
@@ -437,7 +442,10 @@ of one decode unit use the same value. `Budget::unlimited()` is for a file and f
 already accepted. It is a function, because a `&mut` of a constant changes only a copy. The two functions
 that set a scope go away. No code uses a budget that its caller did not give.
 
-The pass adds the charges and compares the two sums one time at its end. Only the indexed pass also compares the
+The pass does not count for `Budget::unlimited()`, because that budget cannot fail. The value stays unlimited after
+the read. A caller that needs the charge gives a budget with a limit.
+
+For each other budget, the pass adds the charges and compares the two sums one time at its end. Only the indexed pass also compares the
 tags before each entry, because the entry uses memory. The bytes stay for the end, because no memory depends on
 them. A tag can be malformed and also above the budget. The
 two passes can then report different errors, but both refuse the tag (NBQ-REF-002).
@@ -1310,6 +1318,9 @@ the same disassembly. An allocation count uses a warm buffer. The rows do not re
 | 3 | The first pass is one loop with one `match` on the kind byte for each tag. It has no recursion. |
 | 3 | The first pass keeps the open containers in an array of 512 words on the machine stack. It does not allocate for them. |
 | 3 | A List of Strings and a List of arrays have their own loops. |
+| 3 | The entries of a compound have their own loop. Only a child List or compound leaves it. |
+| 3 | A length of a key or a String below 256 comes from its low byte alone. The position of the next tag depends on this length, so each cycle of the load delays each later tag. A longer length goes through a cold call, which keeps the compiler from a merge of the two paths. |
+| 3 | A read with an unlimited budget does not count the bytes and the tags. |
 | 3 | The first pass makes the byte charge from the number of bytes that it read and a correction for Strings, arrays and Lists. |
 | 3 | A List adds its number of elements to the tags before its first element. A test reads a List of empty compounds above the budget and shows that the index does not grow past the budget. |
 | 3 | The pass counts the deepest level only for `levels`. |
