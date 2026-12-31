@@ -6,12 +6,13 @@ use core::fmt;
 use core::hash::{Hash, Hasher};
 use core::{iter, mem};
 
+#[cfg(feature = "wire")]
 use mcrs_minecraft_wire::{Decode, Encode, Sink};
 
 use crate::big_endian::{BigEndian, IntArray, LongArray};
 use crate::budget::Budget;
 use crate::check::{Index, unite_repeated_keys};
-use crate::encoded_tag::EncodedTag;
+use crate::encoded_tag::{EncodedTag, encoded};
 use crate::error::{MAX_DEPTH, MalformedString, ReadError, WriteError};
 use crate::kind::{
     BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, INT_ID, Kind, LIST_ID, LONG_ID, STRING_ID,
@@ -30,11 +31,12 @@ use crate::view::{
     Child, CompoundView, Container, Content, Elements, ListView, Members, Place, TagView,
     canonical_lists, is_wrapper, place_of, unwrapped, view_of, wire_key,
 };
-use crate::wire::{Output, SinkOutput, array, check_length, check_level, count};
+#[cfg(feature = "wire")]
+use crate::wire::SinkOutput;
+use crate::wire::{Output, array, check_length, check_level, count};
 
 const MOVED: usize = 1 << 16;
 const OPENED: usize = 512;
-const NO_STRING_MOVE: usize = 2048;
 const LARGEST_BLOCK: usize = i32::MAX as usize;
 
 type Node = (TagString, Tag);
@@ -1840,6 +1842,7 @@ impl From<bool> for Tag {
     }
 }
 
+#[cfg(feature = "wire")]
 impl Encode for Compound {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         out.put(&[COMPOUND_ID]);
@@ -1847,6 +1850,7 @@ impl Encode for Compound {
     }
 }
 
+#[cfg(feature = "wire")]
 impl Encode for Tag {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         out.put(&[self.kind().id()]);
@@ -1854,6 +1858,7 @@ impl Encode for Tag {
     }
 }
 
+#[cfg(feature = "wire")]
 impl Decode<'_> for Compound {
     fn decode(input: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         let mut rest = *input;
@@ -1866,6 +1871,7 @@ impl Decode<'_> for Compound {
     }
 }
 
+#[cfg(feature = "wire")]
 impl Decode<'_> for Tag {
     fn decode(input: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         Ok(Self::read(
@@ -1874,24 +1880,6 @@ impl Decode<'_> for Tag {
             &mut Index::default(),
         )?)
     }
-}
-
-#[inline(always)]
-fn encoded(
-    out: &mut impl Output,
-    encoded: &Encoded,
-    kind: Kind,
-    depth: u32,
-) -> Result<(), WriteError> {
-    let (payload, _, levels) = encoded.parts();
-    if depth + (levels & !RARE) > MAX_DEPTH {
-        check_level(depth + EncodedTag::from_parts(kind, payload).levels())?;
-    }
-    out.reserve_bytes(payload.len());
-    for part in payload.chunks(NO_STRING_MOVE) {
-        out.put_bytes(part);
-    }
-    Ok(())
 }
 
 #[inline(always)]

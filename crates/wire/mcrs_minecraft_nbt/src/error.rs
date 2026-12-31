@@ -1,39 +1,51 @@
-use std::{
-    fmt::Display,
-    io::{self},
-};
+use alloc::string::String;
+use core::fmt;
 
-use serde::{de, ser};
-use thiserror::Error;
-
-#[derive(Error, Debug)]
+#[derive(Debug)]
 pub enum Error {
-    #[error("The root tag of the NBT file is not a compound tag. Received tag id: {0}")]
     NoRootCompound(u8),
-    #[error("The root tag is TAG_End")]
     EndRoot,
-    #[error("Encountered an unknown NBT tag id: {0}.")]
     UnknownTagId(u8),
-    #[error("Failed to Cesu 8 Decode")]
     Cesu8DecodingError,
-    #[error("Serde error: {0}")]
     SerdeError(String),
-    #[error("NBT doesn't support this type: {0}")]
     UnsupportedType(String),
-    #[error("NBT reading was cut short: {0}")]
-    Incomplete(io::Error),
-    #[error("Negative list length: {0}")]
+    Incomplete(String),
     NegativeLength(i32),
-    #[error("Length too large: {0}")]
     LargeLength(usize),
-    #[error("Tried to read NBT tag with too high complexity, depth > {MAX_DEPTH}")]
     TooDeep,
-    #[error("The network NBT exceeds its budget")]
     QuotaExceeded,
 }
 
+impl fmt::Display for Error {
+    #[cold]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoRootCompound(id) => write!(
+                f,
+                "The root tag of the NBT file is not a compound tag. Received tag id: {id}"
+            ),
+            Self::EndRoot => f.write_str("The root tag is TAG_End"),
+            Self::UnknownTagId(id) => write!(f, "Encountered an unknown NBT tag id: {id}."),
+            Self::Cesu8DecodingError => f.write_str("Failed to Cesu 8 Decode"),
+            Self::SerdeError(message) => write!(f, "Serde error: {message}"),
+            Self::UnsupportedType(name) => write!(f, "NBT doesn't support this type: {name}"),
+            Self::Incomplete(cause) => write!(f, "NBT reading was cut short: {cause}"),
+            Self::NegativeLength(length) => write!(f, "Negative list length: {length}"),
+            Self::LargeLength(length) => write!(f, "Length too large: {length}"),
+            Self::TooDeep => write!(
+                f,
+                "Tried to read NBT tag with too high complexity, depth > {MAX_DEPTH}"
+            ),
+            Self::QuotaExceeded => f.write_str("The network NBT exceeds its budget"),
+        }
+    }
+}
+
+impl core::error::Error for Error {}
+
 pub const MAX_DEPTH: u32 = 512;
 
+#[cfg(feature = "wire")]
 impl From<Error> for mcrs_minecraft_wire::Error {
     fn from(error: Error) -> Self {
         Self::invalid(match error {
@@ -52,14 +64,20 @@ impl From<Error> for mcrs_minecraft_wire::Error {
     }
 }
 
-impl ser::Error for Error {
-    fn custom<T: Display>(msg: T) -> Self {
+#[cfg(feature = "serde")]
+impl serde::ser::Error for Error {
+    fn custom<T: fmt::Display>(msg: T) -> Self {
+        use alloc::string::ToString;
+
         Error::SerdeError(msg.to_string())
     }
 }
 
-impl de::Error for Error {
-    fn custom<T: Display>(msg: T) -> Self {
+#[cfg(feature = "serde")]
+impl serde::de::Error for Error {
+    fn custom<T: fmt::Display>(msg: T) -> Self {
+        use alloc::string::ToString;
+
         Error::SerdeError(msg.to_string())
     }
 }
@@ -136,6 +154,7 @@ impl core::fmt::Display for WriteError {
 
 impl core::error::Error for WriteError {}
 
+#[cfg(feature = "wire")]
 impl From<WriteError> for mcrs_minecraft_wire::Error {
     #[cold]
     fn from(error: WriteError) -> Self {

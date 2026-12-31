@@ -6,15 +6,12 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
-[lib]
-doctest = false
-
 [lints]
 workspace = true
 
 [dependencies]
 serde.workspace = true
-mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt = { workspace = true, features = ["serde", "wire"] }
 mcrs_minecraft_wire.workspace = true
 
 flate2.workspace = true

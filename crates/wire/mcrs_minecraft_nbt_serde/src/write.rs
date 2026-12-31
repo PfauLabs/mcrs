@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{self, Write};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
@@ -149,8 +149,9 @@ pub fn to_gzip_bytes_vec<T: Serialize>(value: &T) -> Result<Vec<u8>, Error> {
 
 fn gzip(bytes: &[u8]) -> Result<Vec<u8>, Error> {
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(bytes).map_err(Error::Incomplete)?;
-    encoder.finish().map_err(Error::Incomplete)
+    let incomplete = |error: io::Error| Error::Incomplete(error.to_string());
+    encoder.write_all(bytes).map_err(incomplete)?;
+    encoder.finish().map_err(incomplete)
 }
 
 #[cfg(test)]

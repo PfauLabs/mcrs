@@ -1,24 +1,24 @@
 [package]
 name = "mcrs_minecraft_nbt"
-description = "NBT tags and the Nbt type, their big-endian binary read and write, their wire codecs and the read budget"
+description = "The NBT of Minecraft: Java Edition: a borrowed read of its bytes, an owned tree, the writes, the wire codecs and the read budget"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
-[lib]
-doctest = false
-
 [lints]
 workspace = true
 
-[dependencies]
-serde.workspace = true
-thiserror.workspace = true
-mcrs_minecraft_wire.workspace = true
+[features]
+serde = ["dep:serde"]
+wire = ["dep:mcrs_minecraft_wire"]
 
+[dependencies]
+serde = { workspace = true, optional = true }
+mcrs_minecraft_wire = { workspace = true, optional = true }
 
 [dev-dependencies]
+mcrs_minecraft_nbt = { path = ".", features = ["serde", "wire"] }
 serde_json.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_test_alloc.workspace = true

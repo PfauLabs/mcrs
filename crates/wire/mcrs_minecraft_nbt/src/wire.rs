@@ -1,9 +1,11 @@
 use alloc::vec::Vec;
 
+#[cfg(feature = "wire")]
 use mcrs_minecraft_wire::Sink;
 
 use crate::error::{MAX_DEPTH, WriteError};
 
+#[cfg(feature = "wire")]
 impl From<crate::error::ReadError> for mcrs_minecraft_wire::Error {
     #[cold]
     fn from(error: crate::error::ReadError) -> Self {
@@ -32,6 +34,7 @@ impl From<crate::error::ReadError> for mcrs_minecraft_wire::Error {
     }
 }
 
+#[cfg(feature = "wire")]
 impl From<crate::error::MalformedString> for mcrs_minecraft_wire::Error {
     #[cold]
     fn from(_: crate::error::MalformedString) -> Self {
@@ -64,8 +67,10 @@ impl Output for Vec<u8> {
     }
 }
 
+#[cfg(feature = "wire")]
 pub(crate) struct SinkOutput<'a, S>(pub(crate) &'a mut S);
 
+#[cfg(feature = "wire")]
 impl<S: Sink> Output for SinkOutput<'_, S> {
     #[inline]
     fn reserve_bytes(&mut self, _additional: usize) {}

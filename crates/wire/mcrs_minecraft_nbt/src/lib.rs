@@ -1,3 +1,6 @@
+#![doc = include_str!("../README.md")]
+#![no_std]
+
 extern crate alloc;
 
 mod big_endian;
@@ -8,6 +11,7 @@ mod error;
 mod kind;
 mod number;
 mod payload;
+#[cfg(feature = "serde")]
 mod serde;
 mod string;
 mod tag;
@@ -25,6 +29,7 @@ pub use kind::{
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
 pub use number::{Number, double_identity, float_identity};
+#[cfg(feature = "serde")]
 pub use serde::{NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 pub use string::{StrRef, TagString, TextRef};
 pub use tag::{Compound, CompoundRef, List, ListRef, Tag, TagRef};

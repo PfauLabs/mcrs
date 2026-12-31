@@ -2,10 +2,13 @@ use alloc::vec::Vec;
 
 use crate::budget::Budget;
 use crate::check::{Found, pass};
-use crate::error::{MAX_DEPTH, ReadError};
+use crate::error::{MAX_DEPTH, ReadError, WriteError};
 use crate::kind::{END_ID, Kind};
-use crate::payload::{RARE, root_kind, take_string};
+use crate::payload::{Encoded, RARE, root_kind, take_string};
 use crate::string::{StrRef, is_rare};
+use crate::wire::{Output, check_level};
+
+const NO_STRING_MOVE: usize = 2048;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NetworkTag<'a> {
@@ -90,6 +93,7 @@ impl<'a> NetworkTag<'a> {
     }
 }
 
+#[cfg(feature = "wire")]
 impl<'a> mcrs_minecraft_wire::Decode<'a> for NetworkTag<'a> {
     #[inline]
     fn decode(input: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
@@ -97,6 +101,7 @@ impl<'a> mcrs_minecraft_wire::Decode<'a> for NetworkTag<'a> {
     }
 }
 
+#[cfg(feature = "wire")]
 impl mcrs_minecraft_wire::Encode for NetworkTag<'_> {
     #[inline]
     fn encode(&self, out: &mut impl mcrs_minecraft_wire::Sink) -> mcrs_minecraft_wire::Result<()> {
@@ -266,4 +271,22 @@ fn strings<'a>(mut visit: impl FnMut(StringPlace, StrRef<'a>)) -> impl FnMut(Fou
         Found::Value(bytes) => visit(StringPlace::Value, StrRef::new(bytes)),
         Found::Level(_) | Found::Floats { .. } => {}
     }
+}
+
+#[inline(always)]
+pub(crate) fn encoded(
+    out: &mut impl Output,
+    encoded: &Encoded,
+    kind: Kind,
+    depth: u32,
+) -> Result<(), WriteError> {
+    let (payload, _, levels) = encoded.parts();
+    if depth + (levels & !RARE) > MAX_DEPTH {
+        check_level(depth + EncodedTag::from_parts(kind, payload).levels())?;
+    }
+    out.reserve_bytes(payload.len());
+    for part in payload.chunks(NO_STRING_MOVE) {
+        out.put_bytes(part);
+    }
+    Ok(())
 }

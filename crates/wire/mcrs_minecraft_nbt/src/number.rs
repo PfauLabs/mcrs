@@ -8,6 +8,15 @@ pub enum Number {
     Double(f64),
 }
 
+fn floor(value: f64) -> f64 {
+    let truncated = value as i64 as f64;
+    if truncated > value {
+        truncated - 1.0
+    } else {
+        truncated
+    }
+}
+
 macro_rules! floor_to {
     ($($name:ident: $target:ty),*) => {$(
         #[must_use]
@@ -17,8 +26,8 @@ macro_rules! floor_to {
                 Self::Short(value) => value as $target,
                 Self::Int(value) => value as $target,
                 Self::Long(value) => value as $target,
-                Self::Float(value) => f64::from(value).floor() as $target,
-                Self::Double(value) => value.floor() as $target,
+                Self::Float(value) => floor(f64::from(value)) as $target,
+                Self::Double(value) => floor(value) as $target,
             }
         }
     )*};

@@ -10972,11 +10972,11 @@ name = "mcrs_minecraft_nbt"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_nbt",
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "serde",
  "serde_json",
- "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -14217,6 +14217,7 @@ dependencies = [
 name = "mcrs_minecraft_wire_macros"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_wire",
  "proc-macro2",
  "quote",
  "syn 2.0.115",

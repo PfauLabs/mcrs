@@ -23,7 +23,7 @@ impl Error {
 
     #[cold]
     pub(crate) fn stream(error: io::Error) -> Self {
-        Self(Box::new(Cause::Incomplete(error)))
+        Self(Box::new(Cause::Incomplete(error.to_string())))
     }
 
     #[cold]
@@ -54,10 +54,7 @@ impl Error {
     #[cold]
     pub(crate) fn read(error: ReadError) -> Self {
         Self(Box::new(match error {
-            ReadError::UnexpectedEnd => Cause::Incomplete(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                "failed to fill whole buffer",
-            )),
+            ReadError::UnexpectedEnd => Cause::Incomplete("failed to fill whole buffer".to_owned()),
             ReadError::UnknownKind(id) => Cause::UnknownTagId(id),
             ReadError::EndRoot => Cause::EndRoot,
             ReadError::RootKind(kind) => Cause::NoRootCompound(kind.id()),
