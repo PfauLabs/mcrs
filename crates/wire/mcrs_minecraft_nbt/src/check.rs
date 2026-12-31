@@ -224,7 +224,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
         let mut depth = 0_usize;
         let mut open = NOTHING_OPEN;
         loop {
-            if let Some(parent) = parents.get_mut(depth) {
+            if TREE || depth < PARENTS {
                 self.enter(level, depth)?;
                 let entered = if id == COMPOUND_ID {
                     self.open_slot(self.position())?;
@@ -233,12 +233,15 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
                     self.list()?
                 };
                 if let Some(entered) = entered {
-                    *parent = open;
-                    depth += 1;
-                    if TREE {
-                        self.marks.masks.push(self.mask);
+                    if !TREE {
+                        *parents.get_mut(depth).ok_or(ReadError::TooDeep)? = open;
+                    } else if depth != 0 {
+                        self.marks
+                            .masks
+                            .extend_from_slice(&[u64::from(open), self.mask]);
                         self.mask = 0;
                     }
+                    depth += 1;
                     open = entered;
                 }
             } else if PARENTS < ALL_PARENTS {
@@ -278,11 +281,13 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TR
                     return Ok(self);
                 }
                 self.close_slot(open == IN_COMPOUND);
+                depth -= 1;
                 if TREE {
                     self.mask = self.marks.masks.pop().unwrap_or_default();
+                    open = self.marks.masks.pop().unwrap_or_default() as u32;
+                } else {
+                    open = *parents.get(depth).ok_or(ReadError::TooDeep)?;
                 }
-                depth -= 1;
-                open = *parents.get(depth).ok_or(ReadError::TooDeep)?;
             };
         }
     }
