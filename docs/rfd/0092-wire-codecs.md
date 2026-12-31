@@ -130,7 +130,8 @@ pub fn decode_whole<'a, T: Decode<'a>>(body: &'a [u8]) -> Result<T>;
   and `bool` replace it, with one `put`.
 - **`decode_items` and `decode_array` read elements without a count.** The default reads each element.
   `u8` replaces `decode_items` with one copy. Each number replaces `decode_array`: it checks the
-  length one time and then converts the bytes.
+  length one time and then converts the bytes. A number of more than one byte fills the array in a loop.
+  A `map` over the chunks lets the compiler store `[i16; 3]` in two parts and load it with one read.
 - **The input stays a borrowed slice.** The editor of RFD 62 compares slices to find the bytes of a
   field. The NBT crate splits the same slices.
 
@@ -400,18 +401,18 @@ rule about `repr`.
 ```rust
 pub struct VarInt(pub i32);
 pub struct VarLong(pub i64);
-pub struct VarBytes<const N: usize> { /* private */ }
+pub struct VarBytes { /* private */ }
 
 impl VarInt {
     pub const MAX_SIZE: usize = 5;
     pub const fn written_size(self) -> usize;
-    pub const fn to_bytes(self) -> VarBytes<5>;
+    pub const fn to_bytes(self) -> VarBytes;
 }
 impl VarLong {
     pub const fn written_size(self) -> usize;
 }
-impl<const N: usize> VarBytes<N> {
-    pub fn array(&self) -> &[u8; N];
+impl VarBytes {
+    pub fn word(&self) -> u64;
     pub fn as_slice(&self) -> &[u8];
 }
 ```
@@ -435,13 +436,17 @@ groups into one word. A value above 56 bits writes the full word and then one or
 
 `encode` cannot fail. It calls a private function that returns nothing, and then returns `Ok(())`.
 
-The frame prefix copies all 5 bytes of `VarBytes::array` into its own fixed array, and then advances by
-the length. A copy with a length that changes at run time is slower.
+`to_bytes` has one arm for each length from one to three bytes, so that the length and the continuation
+bits are constants there. `VarBytes::word` gives the bytes as one little-endian `u64`, with zeros behind
+the number.
 
-Four places write a VarInt outside an encoder. Each uses `to_bytes`. `put_var_int` writes a number of
-one byte directly, because most ids of a packet head have one byte.
+A packet head and a frame prefix each hold up to two numbers. `joined` in `frame.rs` shifts the second
+word behind the first in one `u128`, and stores the result once. An array that takes one byte at a time
+is slower: the copy of that array reads all bytes with one load, and the load waits for each store.
 
-- the frame prefix, `put_var_int` in `frame.rs` of the protocol crate, whose copy of the encoder goes;
+Four places write a VarInt outside an encoder. Each uses `to_bytes`.
+
+- the frame prefix, in `frame.rs` of the protocol crate, whose copy of the encoder goes;
 - `FrameBody::var_int` in `frame_output.rs` of the network crate;
 - the id of a packet in `frame_jobs.rs` of the network crate;
 - `put_record` in `records.rs` of the translation core crate.
@@ -454,66 +459,63 @@ length, because the arms make its numbers of five bytes 30% slower.
 **Measurements.** The host is x86-64. The builds use `-C llvm-args=-align-all-functions=6`, so that the
 place of a function does not change a row. "First" is commit `018c534075`, with the loop encoder and the
 untyped error. "Before" is commit `436e4f0116`, with the loop encoder and the typed error. "Chosen" is
-the kernel of this section. The first table gives medians in nanoseconds for one packet.
+the kernel of this section. "First" and "Chosen" come from one run, and "Before" from an earlier run.
+The first table gives medians in nanoseconds for one packet.
 
 | Row | First | Before | Chosen |
 |---|---|---|---|
-| `body/movement_encode` | 10.86 | 5.98 | 5.91 |
-| `body/movement_decode` | 12.18 | 12.15 | 16.22 |
-| `body/health_encode` | 5.61 | 4.75 | 2.45 |
-| `body/health_decode` | 10.30 | 9.51 | 7.93 |
-| `body/remove_entities_encode` | 259 | 205 | 152 |
-| `body/remove_entities_decode` | 209 | 186 | 111 |
-| `body/chunk_encode` | 2170 | 2027 | 2026 |
-| `body/chunk_decode` | 3643 | 3200 | 2233 |
-| `frame/movement_encode_off` | 66.2 | 65.3 | 64.9 |
-| `frame/movement_encode_256` | 66.8 | 66.0 | 64.3 |
-| `frame/movement_decode_off` | 31.5 | 30.9 | 31.4 |
-| `frame/movement_decode_256` | 39.6 | 38.3 | 37.8 |
-| `frame/head_new_1` | 6.08 | 10.8 | 6.08 |
-| `frame/head_new_3` | 6.34 | 10.7 | 7.13 |
-| `frame/chunk_encode_off` | 65908 | 65382 | 66004 |
-| `frame/chunk_decode_off` | 64.0 | 64.8 | 68.0 |
-| `frame/chunk_encode_256` | 362920 | 368630 | 362080 |
-| `frame/chunk_decode_256` | 67706 | 67658 | 67930 |
+| `body/movement_encode` | 11.01 | 5.98 | 5.72 |
+| `body/movement_decode` | 12.42 | 12.15 | 11.39 |
+| `body/health_encode` | 5.60 | 4.75 | 2.48 |
+| `body/health_decode` | 10.30 | 9.51 | 7.66 |
+| `body/remove_entities_encode` | 261 | 205 | 146 |
+| `body/remove_entities_decode` | 209 | 186 | 120 |
+| `body/chunk_encode` | 2155 | 2027 | 2025 |
+| `body/chunk_decode` | 3659 | 3200 | 2330 |
+| `frame/movement_encode_off` | 75.0 | 65.3 | 61.1 |
+| `frame/movement_encode_256` | 75.0 | 66.0 | 61.5 |
+| `frame/movement_decode_off` | 31.1 | 30.9 | 30.3 |
+| `frame/movement_decode_256` | 38.9 | 38.3 | 38.3 |
+| `frame/head_new_1` | 6.08 | 10.8 | 2.43 |
+| `frame/head_new_3` | 6.34 | 10.7 | 2.91 |
+| `frame/chunk_encode_off` | 65815 | 65382 | 65889 |
+| `frame/chunk_decode_off` | 66.4 | 64.8 | 65.4 |
+| `frame/chunk_encode_256` | 370130 | 368630 | 355660 |
+| `frame/chunk_decode_256` | 67700 | 67658 | 67788 |
 
 The second table is the bench `var_int` of the wire crate, in nanoseconds for 1024 numbers. The number in
 a row name is the encoded length.
 
 | Row | First | Before | Chosen |
 |---|---|---|---|
-| `var_int/encode_1` | 3791 | 813 | 813 |
-| `var_int/encode_2` | 3793 | 1088 | 1089 |
-| `var_int/encode_3` | 3793 | 5692 | 3528 |
-| `var_int/encode_4` | 3791 | 5795 | 3527 |
-| `var_int/encode_5` | 3793 | 8663 | 3525 |
-| `var_int/encode_mix` | 4227 | 2747 | 2246 |
-| `var_int/encode_negative` | 3791 | 8712 | 3523 |
+| `var_int/encode_1` | 3791 | 813 | 818 |
+| `var_int/encode_2` | 3794 | 1088 | 1088 |
+| `var_int/encode_3` | 4061 | 5692 | 3529 |
+| `var_int/encode_4` | 3791 | 5795 | 3530 |
+| `var_int/encode_5` | 3803 | 8663 | 3526 |
+| `var_int/encode_mix` | 4370 | 2747 | 2248 |
+| `var_int/encode_negative` | 3804 | 8712 | 3523 |
 | `var_int/decode_1` | 812 | 812 | 812 |
 | `var_int/decode_2` | 1353 | 1628 | 1087 |
-| `var_int/decode_3` | 1629 | 1901 | 1452 |
-| `var_int/decode_4` | 2169 | 2060 | 1899 |
+| `var_int/decode_3` | 1629 | 1901 | 1450 |
+| `var_int/decode_4` | 2170 | 2060 | 1899 |
 | `var_int/decode_5` | 2710 | 2710 | 2440 |
-| `var_int/decode_mix` | 1424 | 1548 | 1182 |
-| `var_int/decode_negative` | 2709 | 2711 | 2441 |
-| `var_long/encode_1` | 819 | 6497 | 820 |
-| `var_long/encode_3` | 1901 | 6766 | 1629 |
-| `var_long/encode_5` | 3133 | 6504 | 2443 |
-| `var_long/encode_9` | 5416 | 7337 | 4745 |
-| `var_long/encode_mix` | 3249 | 6559 | 2973 |
-| `var_long/encode_negative` | 6092 | 7597 | 4893 |
-| `var_long/decode_1` | 812 | 812 | 813 |
+| `var_int/decode_mix` | 1425 | 1548 | 1172 |
+| `var_int/decode_negative` | 2714 | 2711 | 2440 |
+| `var_long/encode_1` | 817 | 6497 | 819 |
+| `var_long/encode_3` | 1906 | 6766 | 1629 |
+| `var_long/encode_5` | 3118 | 6504 | 2443 |
+| `var_long/encode_9` | 5414 | 7337 | 4760 |
+| `var_long/encode_mix` | 3246 | 6559 | 2969 |
+| `var_long/encode_negative` | 6091 | 7597 | 4892 |
+| `var_long/decode_1` | 812 | 812 | 812 |
 | `var_long/decode_3` | 1562 | 1725 | 1358 |
-| `var_long/decode_5` | 2622 | 2469 | 2444 |
-| `var_long/decode_9` | 4754 | 4065 | 3801 |
-| `var_long/decode_mix` | 2647 | 2654 | 2343 |
-| `var_long/decode_negative` | 5285 | 4337 | 4337 |
+| `var_long/decode_5` | 2622 | 2469 | 2441 |
+| `var_long/decode_9` | 4740 | 4065 | 3797 |
+| `var_long/decode_mix` | 2646 | 2654 | 2349 |
+| `var_long/decode_negative` | 5286 | 4337 | 4338 |
 
-Two packet rows are slower than "First":
-
-- `frame/head_new_3` is 12% slower, because a number of more than one byte goes through the kernel.
-- `body/movement_decode` is 33% slower. The difference comes with the bulk copy of byte slices and
-  arrays, not with this kernel.
+No row of the two tables is more than 1 percent slower than "First".
 
 The median of `frame/chunk_decode_off` has a spread of 10%. Its best time is 2% faster than "First".
 
