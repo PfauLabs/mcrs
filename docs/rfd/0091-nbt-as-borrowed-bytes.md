@@ -779,6 +779,9 @@ The first reader depends on these shapes. Each other shape was slower in a measu
   more in a compound with short values. The key is a text and never an index, because an alias or a skipped field moves
   the index.
 
+**Numbers.** `Number` has the only conversion of a number (NBT-NUM-010). The two readers over bytes and the reader of
+a tree call `to_i32`, `to_i64`, `to_f32`, `to_f64` and `to_bool`. A field with a strict range checks it in its own type.
+
 **The budget of a read.** An unlimited budget has no count, and it stays unlimited. Each other budget has the exact
 charge. The reader compares it before a visitor gets a key, a string, an array or a list.
 
@@ -797,7 +800,8 @@ error the value is `T::default()`, so no old data stays.
 - `LongVec` is a `Vec<i64>` that a read in place fills from a long array.
 - `Longs<'a>` holds the bytes of a long array as `BigEndian<'a, 8>`.
 - `List<'a, T>` holds the bytes of a list. The read makes each element one time as a check. `iter` makes the
-  elements again. The errors are the same as the errors of a `Vec<T>`.
+  elements again. The errors are the same as the errors of a `Vec<T>`. A struct takes the list type as a type parameter,
+  because its element type must have the lifetime of the input.
 
 `ArrayVisitor::visit_borrowed_array` gives a visitor the payload with the lifetime of the input. Its default body
 calls `visit_array`. A read from a tree cannot make a `Longs` or a `List`, because a tree has no such bytes.
@@ -1140,8 +1144,22 @@ makes a view is `TagView::of`, and `same_value` is a function of `view`.
 
 `TagBuf` goes into `encoded_tag`.
 
-`nbt_serde/src` has 8 files: `lib`, `error`, `deserializer`, `serializer`, `whole`, `array`, `flag` and
-`gzip`.
+`nbt_serde/src` has 15 files. Step 6 replaces the five files that only the present writers use.
+
+| Files of `nbt_serde/src` | Content |
+|---|---|
+| `error` | the error of a read and the error of a write |
+| `number` | the read of one number, its conversion to the type that a visitor asks for, `nbt_flag` and `whole` |
+| `nbt_array` | the kinds of an array, and the names by which a type asks for an array or for the bytes of a list |
+| `single_pass` | the first reader, its error with no text and its skip |
+| `exact` | the exact reader |
+| `read` | the functions `from_*` for a packet, a file, a stream and a gzip file, and the choice between the two readers |
+| `result_types` | `Slot`, `LongVec`, `Longs` and `List` |
+| `tag_deserializer` | the reader of a tree |
+| `serializer`, `tag_serializer`, `wire_bytes`, `array_writer`, `key_writer`, `depth_serializer` | the present writers, with the write of a gzip file and of a packet |
+| `lib` | `mod` lines and re-exports |
+
+`single_pass` and `exact` do not import each other, and only `read` imports both.
 
 ### The other wire crates
 
@@ -1215,7 +1233,7 @@ that it replaces. The lint counts do not rise.
 | 2 | Exact widths in the serde read of a tag; `Held` for the three types that buffer | the read flag | yes |
 | 2a | The generated inputs and the operations of section "The targets" in the benchmark of the repository, with the numbers of today on the pinned toolchain | nothing | yes |
 | 3 | `EncodedTag`, `NetworkTag`, `Index` and `TagView`, `ascii_str`, with the attack of the deep walk as a benchmark input and a hop that changes one entry. The hops, `protocol_layout` and `text` use them. The callers of `Nbt` change | `WireNbt`, `WireString`, `split_wire_strings`, `Nbt` | yes |
-| 4 | `Number`, and the serde reader over a `TagView` with the rule for repeated fields. Each hot caller keeps one `Index`. `anvil`, `save`, the templates and `item_shape_codec` use it | the reader over `Read + Seek`, `read_wire`, `NumberTag`, the second `Number`, the read half of the gzip functions | yes |
+| 4 | `Number`, and the serde reader over bytes with its two readers, `single_pass` and `exact`, and the result types. `anvil`, `save`, the templates and `item_shape_codec` use it | the reader over `Read + Seek`, `read_wire`, `NumberTag`, the second `Number`, the read half of the gzip functions | yes |
 | 5 | The budget as an argument, the two borrowed packets with their queue, the marker `charge_nbt`, and each tree read through `EncodedTag::to_tag` | the low-level reader, the ambient budget, the default of `item_stack_wire`, the other `split_wire` functions, `positive_zero_in_place` | yes |
 | 5a | The input `mixed` in the benchmark, with the numbers of the writer of today | nothing | yes |
 | 6 | The writer, one serde writer, `levels_of` and the check of the output length. The present test of a warm write stays unchanged and counts 0 allocations | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |

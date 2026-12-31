@@ -410,11 +410,9 @@ pub(crate) fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(),
         data_version: VERSION.world_version,
     };
     let bytes =
-        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&file).map_err(|source| {
-            SaveError::Nbt {
-                path: path.to_path_buf(),
-                source,
-            }
+        mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&file).map_err(|source| SaveError::Nbt {
+            path: path.to_path_buf(),
+            source,
         })?;
     mcrs_atomic_file::write_atomic(path, &bytes).map_err(io)
 }
@@ -652,11 +650,9 @@ struct SavedDataFile<T> {
 
 fn write_gzip_compound(path: &Path, data: LevelDatFile) -> Result<(), SaveError> {
     let bytes =
-        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&data).map_err(|source| {
-            SaveError::Nbt {
-                path: path.to_path_buf(),
-                source,
-            }
+        mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&data).map_err(|source| SaveError::Nbt {
+            path: path.to_path_buf(),
+            source,
         })?;
     let io = |source| SaveError::Io {
         path: path.to_path_buf(),

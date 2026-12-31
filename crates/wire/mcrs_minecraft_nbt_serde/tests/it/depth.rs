@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::support::{AnyTag, fixture, from_file, from_stream, from_tree, tag_of_value};
+use crate::support::{AnyTag, fixture, from_file, from_network, from_tree, tag_of_value};
 
 fn inner_entry(inner: &str) -> Vec<u8> {
     let list = |element: u8, len: i32, width: usize| {
@@ -68,12 +68,12 @@ fn each_serde_read_refuses_a_level_above_512_as_the_fixture_does() {
         let reads = [
             (
                 "network keep",
-                from_stream::<AnyTag>(&network).is_ok(),
+                from_network::<AnyTag>(&network).is_ok(),
                 &case.network,
             ),
             (
                 "network skip",
-                from_stream::<Skipping>(&network).is_ok(),
+                from_network::<Skipping>(&network).is_ok(),
                 &case.network,
             ),
             (

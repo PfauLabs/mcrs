@@ -2,14 +2,15 @@ use std::any::type_name;
 use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::io::Read;
+use std::marker::PhantomData;
 
 use flate2::read::GzDecoder;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::{Error, from_network, from_network_seed};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 
-use crate::support::{
-    AnyCompound, AnyTag, Failure, IntArray, from_file, from_stream, from_walk, from_walked_file,
-};
+use crate::support::{AnyCompound, AnyTag, IntArray};
 
 const PLAYER: &[u8] = include_bytes!(
     "../../../../data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/vanilla_player.dat"
@@ -42,103 +43,83 @@ struct Attribute {
     base: f64,
 }
 
-type Differences = BTreeMap<String, (usize, String)>;
-type Reader<T> = fn(&[u8]) -> Result<T, Failure>;
-
-fn file() -> Vec<u8> {
+fn network() -> Vec<u8> {
     let mut bytes = Vec::new();
     GzDecoder::new(PLAYER)
         .read_to_end(&mut bytes)
         .expect("the fixture is a gzip file");
-    bytes
-}
-
-fn network() -> Vec<u8> {
-    let mut bytes = file();
     bytes.drain(1..3);
     bytes
 }
 
-fn compare_reads<T: PartialEq + Debug>(
-    differences: &mut Differences,
-    bytes: &[u8],
-    changes: impl Iterator<Item = u8> + Clone,
-    walk: Reader<T>,
-    present: Reader<T>,
-) {
-    if let Err(failure) = walk(bytes) {
-        panic!("{failure:?}");
+fn cost<T: DeserializeOwned>(mut bytes: &[u8]) -> Budget {
+    let whole = Budget::default();
+    let mut left = whole;
+    from_network::<T>(&mut bytes, &mut left).expect("the fixture is a player");
+    Budget {
+        bytes: whole.bytes - left.bytes,
+        tags: whole.tags - left.tags,
     }
-    let mut compare = |place: String, changed: &[u8], whole: bool| {
-        let (walked, present) = (walk(changed), present(changed));
-        let same = match (&walked, &present) {
-            (Err(_), Err(_)) if !whole => true,
-            _ => walked == present || format!("{walked:?}") == format!("{present:?}"),
-        };
-        if !same {
-            let (count, _) = differences
-                .entry(format!(
-                    "walk {:?}, present {:?}",
-                    walked.err(),
-                    present.err()
-                ))
-                .or_insert((0, place));
-            *count += 1;
-        }
+}
+
+#[track_caller]
+fn assert_agree<T: DeserializeOwned + Debug>(bytes: &[u8], limit: Budget, place: &str) -> bool {
+    let (mut rest, mut budget) = (bytes, limit);
+    let read = from_network::<T>(&mut rest, &mut budget);
+    let (mut exact_rest, mut exact_budget) = (bytes, limit);
+    let exact = from_network_seed(PhantomData::<T>, &mut exact_rest, &mut exact_budget);
+    let shown = |read: &Result<T, Error>| match read {
+        Ok(value) => format!("{value:?}"),
+        Err(error) => error.to_string(),
     };
+    assert_eq!(
+        (shown(&read), rest.len(), budget),
+        (shown(&exact), exact_rest.len(), exact_budget),
+        "{} {place}",
+        type_name::<T>()
+    );
+    read.is_ok()
+}
+
+fn compare_reads<T: DeserializeOwned + Debug>(changes: impl Iterator<Item = u8> + Clone) {
+    let mut bytes = network();
+    let cost = cost::<T>(&bytes);
+    let short = |bytes, tags| Budget {
+        bytes: cost.bytes - bytes,
+        tags: cost.tags - tags,
+    };
+    assert!(assert_agree::<T>(&bytes, cost, "at its cost"));
+    assert!(!assert_agree::<T>(&bytes, short(1, 0), "one byte short"));
+    assert!(!assert_agree::<T>(&bytes, short(0, 1), "one tag short"));
     for length in 0..bytes.len() {
-        compare(
-            format!("{} cut at {length}", type_name::<T>()),
-            &bytes[..length],
-            true,
-        );
+        let place = format!("cut at {length}");
+        assert!(!assert_agree::<T>(&bytes[..length], cost, &place));
     }
-    let mut changed = bytes.to_vec();
     for at in 0..bytes.len() {
         for bits in changes.clone() {
-            changed[at] ^= bits;
-            compare(
-                format!("{} byte {at} with {bits:#x}", type_name::<T>()),
-                &changed,
-                false,
-            );
-            changed[at] ^= bits;
+            bytes[at] ^= bits;
+            assert_agree::<T>(&bytes, cost, &format!("byte {at} with {bits:#x}"));
+            bytes[at] ^= bits;
         }
     }
 }
 
-fn compare_both_forms<T>(differences: &mut Differences, changes: impl Iterator<Item = u8> + Clone)
-where
-    T: DeserializeOwned + PartialEq + Debug,
-{
-    compare_reads::<T>(
-        differences,
-        &file(),
-        changes.clone(),
-        from_walked_file,
-        from_file,
-    );
-    compare_reads::<T>(differences, &network(), changes, from_walk, from_stream);
-}
-
-fn assert_each_type_reads_the_same(changes: impl Iterator<Item = u8> + Clone) {
-    let mut differences = BTreeMap::new();
-    compare_both_forms::<AnyCompound>(&mut differences, changes.clone());
-    compare_both_forms::<Player>(&mut differences, changes.clone());
-    compare_both_forms::<IgnoredAny>(&mut differences, changes);
-    assert!(differences.is_empty(), "{differences:#?}");
+fn compare_each_type(changes: impl Iterator<Item = u8> + Clone) {
+    compare_reads::<AnyCompound>(changes.clone());
+    compare_reads::<Player>(changes.clone());
+    compare_reads::<IgnoredAny>(changes);
 }
 
 #[test]
-fn a_cut_file_gives_the_same_error_and_a_changed_file_the_same_value() {
-    assert_each_type_reads_the_same([0x01, 0x80].into_iter());
+fn a_cut_or_changed_player_gives_one_result_in_both_readers() {
+    compare_each_type([0x01, 0x80].into_iter());
 }
 
 mod exhaustive {
     use super::*;
 
     #[test]
-    fn each_change_of_a_file_gives_the_same_value() {
-        assert_each_type_reads_the_same(1..=u8::MAX);
+    fn each_changed_byte_gives_one_result_in_both_readers() {
+        compare_each_type(1..=u8::MAX);
     }
 }

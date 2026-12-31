@@ -4,9 +4,7 @@ use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt_serde::from_gzip as read_gzip;
 use serde::{Deserialize, Serialize};
 
-use crate::support::{
-    Fault, IntArray, file_bytes, from_gzip, gzip_of, gzip_of_tree, hex, tree_from_gzip,
-};
+use crate::support::{Fault, IntArray, file_bytes, from_gzip, gzip_of, gzip_of_tree, hex};
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 struct Saved {
@@ -41,7 +39,7 @@ fn a_gzip_file_is_the_gzip_of_the_file_bytes() {
     assert_eq!(gunzip(&gzip_of(&value)), bytes);
     assert_eq!(from_gzip::<Saved>(&gzip(&bytes)), Ok(value));
 
-    let tree = tree_from_gzip(&gzip(&bytes)).unwrap();
+    let tree = from_gzip(&gzip(&bytes)).unwrap();
     assert_eq!(gunzip(&gzip_of_tree(&tree)), bytes);
 }
 
@@ -51,8 +49,6 @@ fn a_damaged_gzip_file_is_an_error() {
     for damaged in [&whole[..whole.len() / 2], &hex(SAVED)[..], &[]] {
         let read = from_gzip::<Saved>(damaged).map_err(|error| error.fault);
         assert_eq!(read.err(), Some(Fault::Truncated));
-        let tree = tree_from_gzip(damaged).map_err(|error| error.fault);
-        assert_eq!(tree.err(), Some(Fault::Truncated));
     }
 }
 

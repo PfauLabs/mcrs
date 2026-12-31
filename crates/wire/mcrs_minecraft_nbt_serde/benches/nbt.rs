@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::hint::black_box;
-use std::io::Cursor;
 use std::time::Duration;
 
 use criterion::measurement::WallTime;
@@ -8,8 +7,8 @@ use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterio
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, encode_wire_bytes, from_bytes_unnamed, from_file, from_file_in_place,
-    from_network, from_network_in_place, nbt_array, nbt_byte_array, nbt_long_array, to_nbt_tag,
+    ArrayKind, ArrayVisitor, encode_wire_bytes, from_file, from_file_in_place, from_network,
+    from_network_in_place, nbt_array, nbt_byte_array, nbt_long_array, to_nbt_tag,
 };
 use mcrs_minecraft_wire::{Decode, Encode};
 use serde::de::{DeserializeOwned, IgnoredAny};
@@ -402,10 +401,6 @@ fn tree(mut bytes: &[u8]) -> Option<NbtTag> {
     NbtTag::decode(&mut bytes).ok()
 }
 
-fn serde_read<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
-    from_bytes_unnamed(Cursor::new(bytes)).ok()
-}
-
 fn text_bytes(tag: &NbtTag) -> usize {
     match tag {
         NbtTag::String(text) => text.len(),
@@ -584,29 +579,25 @@ fn bench_clone<T: Clone + DeserializeOwned>(
     group.bench_function("clone_drop", |b| b.iter(|| black_box(&read).clone()));
 }
 
-fn walk_read<'a, T: Deserialize<'a>>(mut bytes: &'a [u8]) -> Option<T> {
+fn serde_read<'a, T: Deserialize<'a>>(mut bytes: &'a [u8]) -> Option<T> {
     from_network(&mut bytes, &mut Budget::default()).ok()
 }
 
-fn bench_walk<'a, T, B>(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &'a [u8])
+fn bench_typed<'a, T, B>(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &'a [u8])
 where
     T: Serialize + DeserializeOwned + Default,
     B: Serialize + Deserialize<'a>,
 {
-    let old = serde_read::<T>(bytes).and_then(|value| written(&value));
-    assert!(old.as_deref() == Some(bytes));
-    assert!(walk_read::<T>(bytes).and_then(|value| written(&value)) == old);
-    assert!(walk_read::<B>(bytes).and_then(|value| written(&value)) == old);
-    group.bench_function("serde_read_walk", |b| {
-        b.iter(|| walk_read::<T>(black_box(bytes)));
-    });
+    let owned = serde_read::<T>(bytes).and_then(|value| written(&value));
+    assert!(owned.as_deref() == Some(bytes));
+    assert!(serde_read::<B>(bytes).and_then(|value| written(&value)) == owned);
     group.bench_function("serde_read_borrowed", |b| {
-        b.iter(|| walk_read::<B>(black_box(bytes)));
+        b.iter(|| serde_read::<B>(black_box(bytes)));
     });
     let mut place = T::default();
     for _ in 0..2 {
         assert!(from_network_in_place(&mut &*bytes, &mut Budget::default(), &mut place).is_ok());
-        assert!(written(&place) == old);
+        assert!(written(&place) == owned);
     }
     group.bench_function("serde_read_in_place", |b| {
         b.iter(|| {
@@ -652,7 +643,7 @@ fn inputs(c: &mut Criterion) {
     bench_input(&mut group, &terrain);
     bench_clone::<Chunk>(&mut group, &terrain);
     let terrain_bytes = written(&terrain).unwrap_or_default();
-    bench_walk::<Chunk, ChunkRef<'_>>(&mut group, &terrain_bytes);
+    bench_typed::<Chunk, ChunkRef<'_>>(&mut group, &terrain_bytes);
     bench_file(&mut group, &terrain_bytes);
     bench_field::<ChunkField>(&mut group, &terrain);
     bench_path(&mut group, &terrain, ["Heightmaps", "WORLD_SURFACE"]);
@@ -663,7 +654,7 @@ fn inputs(c: &mut Criterion) {
     bench_input(&mut group, &small);
     bench_clone::<Chunk>(&mut group, &small);
     let small_bytes = written(&small).unwrap_or_default();
-    bench_walk::<Chunk, ChunkRef<'_>>(&mut group, &small_bytes);
+    bench_typed::<Chunk, ChunkRef<'_>>(&mut group, &small_bytes);
     bench_file(&mut group, &small_bytes);
     bench_field::<ChunkField>(&mut group, &small);
     bench_path(&mut group, &small, ["Heightmaps", "WORLD_SURFACE"]);
@@ -673,7 +664,7 @@ fn inputs(c: &mut Criterion) {
     bench_input(&mut group, &compounds());
     bench_clone::<Vec<Entry>>(&mut group, &compounds());
     let compound_bytes = written(&compounds()).unwrap_or_default();
-    bench_walk::<Vec<Entry>, Vec<EntryRef<'_>>>(&mut group, &compound_bytes);
+    bench_typed::<Vec<Entry>, Vec<EntryRef<'_>>>(&mut group, &compound_bytes);
     group.finish();
 
     let mut group = c.benchmark_group("deep");

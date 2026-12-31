@@ -1,19 +1,16 @@
-use std::cell::Cell;
 use std::fmt;
-use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::io::Cursor;
+use std::marker::PhantomData;
 
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_nbt::{Budget, Error, NbtBudget, split_wire, with_nbt_budget};
-use mcrs_minecraft_nbt_serde::nbt_compress::{
-    from_gzip_bytes, read_gzip_compound_tag, to_gzip_bytes_vec, write_gzip_compound_tag_to_bytes,
-};
-use mcrs_minecraft_nbt_serde::serializer::to_bytes;
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, WireBytesError, encode_wire_bytes, from_bytes, from_bytes_unnamed,
-    from_tag, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array, read_wire, to_nbt_tag,
+    ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, WireBytesError, encode_wire_bytes,
+    from_network_seed, from_tag, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array,
+    to_bytes, to_gzip_bytes_vec, to_nbt_tag, write_gzip_compound_tag_to_bytes,
 };
 use mcrs_minecraft_wire::Decode;
 use serde::de::DeserializeOwned;
@@ -67,29 +64,14 @@ fn failure(error: Error) -> Failure {
     Failure { fault, message }
 }
 
-pub(crate) fn from_walk<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
-    let mut budget = mcrs_minecraft_nbt::Budget::unlimited();
-    mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut budget)
+pub(crate) fn from_network<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
+    mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut Budget::unlimited())
         .map_err(|error| failure(error.into_error()))
 }
 
-pub(crate) fn from_walked_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
-    mcrs_minecraft_nbt_serde::from_file(bytes, &mut Budget::unlimited())
+pub(crate) fn from_exact<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
+    from_network_seed(PhantomData, &mut bytes, &mut Budget::unlimited())
         .map_err(|error| failure(error.into_error()))
-}
-
-pub(crate) fn from_stream<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
-    from_bytes_unnamed(Cursor::new(bytes)).map_err(failure)
-}
-
-pub(crate) fn from_slice<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
-    read_wire(&mut bytes, |d| {
-        T::deserialize(d).map_err(mcrs_minecraft_wire::Error::from)
-    })
-    .map_err(|error| Failure {
-        fault: Fault::Rejected,
-        message: error.to_string(),
-    })
 }
 
 pub(crate) fn from_tree<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
@@ -97,16 +79,16 @@ pub(crate) fn from_tree<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure>
 }
 
 pub(crate) fn from_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
-    from_bytes(Cursor::new(bytes)).map_err(failure)
+    mcrs_minecraft_nbt_serde::from_file(bytes, &mut Budget::unlimited())
+        .map_err(|error| failure(error.into_error()))
 }
 
 pub(crate) fn each_source<T: DeserializeOwned>(
     bytes: &[u8],
-) -> [(&'static str, Result<T, Failure>); 4] {
+) -> [(&'static str, Result<T, Failure>); 3] {
     [
-        ("stream", from_stream(bytes)),
-        ("walk", from_walk(bytes)),
-        ("slice", from_slice(bytes)),
+        ("network", from_network(bytes)),
+        ("exact", from_exact(bytes)),
         ("tree", from_tree(bytes)),
     ]
 }
@@ -188,11 +170,8 @@ pub(crate) fn gzip_of(value: &impl Serialize) -> Vec<u8> {
 }
 
 pub(crate) fn from_gzip<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
-    from_gzip_bytes(Cursor::new(bytes)).map_err(failure)
-}
-
-pub(crate) fn tree_from_gzip(bytes: &[u8]) -> Result<AnyCompound, Failure> {
-    read_gzip_compound_tag(Cursor::new(bytes)).map_err(failure)
+    mcrs_minecraft_nbt_serde::from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited())
+        .map_err(|error| failure(error.into_error()))
 }
 
 pub(crate) fn gzip_of_tree(compound: &AnyCompound) -> Vec<u8> {
@@ -313,35 +292,6 @@ impl<'de> Deserialize<'de> for Seen {
 
         nbt_array(deserializer, See)
     }
-}
-
-struct Counted<'a> {
-    input: Cursor<&'a [u8]>,
-    calls: &'a Cell<usize>,
-}
-
-impl Read for Counted<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.calls.set(self.calls.get() + 1);
-        self.input.read(buf)
-    }
-}
-
-impl Seek for Counted<'_> {
-    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
-        self.calls.set(self.calls.get() + 1);
-        self.input.seek(pos)
-    }
-}
-
-pub(crate) fn counted<T: DeserializeOwned>(bytes: &[u8]) -> (Result<T, Failure>, usize) {
-    let calls = Cell::new(0);
-    let read = from_bytes(Counted {
-        input: Cursor::new(bytes),
-        calls: &calls,
-    })
-    .map_err(failure);
-    (read, calls.get())
 }
 
 pub(crate) fn read_tag_unbounded(bytes: &[u8]) -> Result<AnyTag, Failure> {

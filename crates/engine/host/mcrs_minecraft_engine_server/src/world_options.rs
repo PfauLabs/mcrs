@@ -413,7 +413,7 @@ fn new_level(dir: &Path) -> LevelDat {
 mod tests {
     use super::*;
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-    use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
+    use mcrs_minecraft_nbt_serde::write_gzip_compound_tag_to_bytes;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_save::write_level_dat;
     use std::path::PathBuf;

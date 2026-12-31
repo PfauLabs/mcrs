@@ -63,7 +63,7 @@ fn a_truncated_array_past_the_budget_is_a_budget_error_and_not_an_allocation() {
 }
 
 #[test]
-fn the_walk_reads_no_value_past_the_budget_before_it_refuses() {
+fn the_reader_reads_no_value_past_the_budget_before_it_refuses() {
     let megabytes = sized(&[7], 4 << 20, 4 << 20);
     let words = sized(&[9, 4], 1 << 19, 4 << 20);
     let mut entries = vec![10];

@@ -4,12 +4,9 @@ use mcrs_test_alloc::largest_request;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny, SeqAccess, Visitor};
 
-use crate::support::{
-    AnyTag, Failure, Fault, LongArray, Seen, counted, from_file, read_tag_unbounded, tag,
-};
+use crate::support::{AnyTag, Failure, Fault, LongArray, Seen, from_file, read_tag_unbounded, tag};
 
 const A_MEGABYTE: usize = 1 << 20;
-const A_HANDFUL_OF_CALLS: usize = 64;
 
 const END: u8 = 0;
 const BYTE: u8 = 1;
@@ -172,7 +169,7 @@ struct Elements {
 }
 
 fn refused_fault<T: DeserializeOwned>(bytes: &[u8]) -> Option<Fault> {
-    fault(counted::<T>(bytes).0)
+    fault(from_file::<T>(bytes))
 }
 
 #[test]
@@ -208,7 +205,7 @@ fn an_empty_list_of_end_tags_is_an_empty_list() {
     let seven = 7i32.to_be_bytes();
 
     let skipped = root(&[(LIST, "skipped", &empty), (INT, "kept", &seven)]);
-    assert_eq!(counted::<Kept>(&skipped).0.unwrap().kept, 7);
+    assert_eq!(from_file::<Kept>(&skipped).unwrap().kept, 7);
 
     let read = from_file::<Holder<Vec<i32>>>(&root(&[(LIST, "data", &empty)]));
     assert!(read.unwrap().data.is_empty());
@@ -220,18 +217,13 @@ fn an_empty_list_of_end_tags_is_an_empty_list() {
 }
 
 #[test]
-fn a_skipped_list_of_fixed_size_elements_is_passed_in_one_step() {
+fn a_skipped_list_of_fixed_size_elements_is_passed() {
     let seven = 7i32.to_be_bytes();
     for (element, size) in FIXED_SIZE {
         let list = list_of(element, 100_000, &vec![0x5a; 100_000 * size]);
         let bytes = root(&[(LIST, "skipped", &list), (INT, "kept", &seven)]);
 
-        let (read, calls) = counted::<Kept>(&bytes);
-        assert_eq!(read.unwrap().kept, 7, "element {element}");
-        assert!(
-            calls < A_HANDFUL_OF_CALLS,
-            "element {element}: {calls} calls"
-        );
+        assert_eq!(from_file::<Kept>(&bytes).unwrap().kept, 7, "{element}");
     }
 }
 
@@ -242,24 +234,16 @@ fn a_list_declaring_more_than_the_input_holds_stops_at_the_first_missing_element
         let bytes = unclosed(LIST, &list_of(element, i32::MAX, &[]));
         assert!(bytes.len() < 20);
 
-        let (read, calls) = counted::<Kept>(&bytes);
-        assert_eq!(fault(read), Some(Fault::Truncated), "skipped {element}");
-        assert!(calls < A_HANDFUL_OF_CALLS, "skipped {element}: {calls}");
-
-        let (read, calls) = counted::<Elements>(&bytes);
-        assert_eq!(fault(read), Some(Fault::Truncated), "kept {element}");
-        assert!(calls < A_HANDFUL_OF_CALLS, "kept {element}: {calls}");
-    }
-}
-
-#[test]
-fn an_array_read_goes_to_the_input_once_per_step_and_not_once_per_element() {
-    for (kind, width) in [(BYTE_ARRAY, 1), (INT_ARRAY, 4), (LONG_ARRAY, 8)] {
-        let payload = vec![0x5a; 100_000 * width];
-        let field = array_of(100_000, &payload);
-
-        let (read, calls) = counted::<Holder<Seen>>(&root(&[(kind, "data", &field)]));
-        assert!(matches!(read.unwrap().data, Seen::Array(_, read) if read == payload));
-        assert!(calls < A_HANDFUL_OF_CALLS, "{kind}: {calls} calls");
+        let truncated = Some(Fault::Truncated);
+        assert_eq!(
+            refused_fault::<Kept>(&bytes),
+            truncated,
+            "skipped {element}"
+        );
+        assert_eq!(
+            refused_fault::<Elements>(&bytes),
+            truncated,
+            "kept {element}"
+        );
     }
 }

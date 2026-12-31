@@ -8,7 +8,7 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
+use mcrs_minecraft_nbt_serde::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_registries::{Registries, Resolve};
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -798,7 +798,7 @@ struct PlayerFile<'a> {
 }
 
 fn player_file(dimension: Option<&str>) -> Vec<u8> {
-    mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&PlayerFile {
+    mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&PlayerFile {
         data_version: VERSION.world_version,
         pos: vec![1.5, 64.0, -2.5],
         rotation: vec![90.0, 0.0],
@@ -818,7 +818,7 @@ fn a_saved_dimension_keeps_its_text() {
         "minecraft:the_nether"
     );
 
-    let rewritten = mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&dat).unwrap();
+    let rewritten = mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&dat).unwrap();
     assert_eq!(rewritten, written);
 
     let error = parse_player_dat(

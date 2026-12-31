@@ -27,7 +27,7 @@ pub use kind::{
 pub use nbt_read_helper::get_nbt_string;
 pub use nbt_tag::{
     NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, double_identity,
-    float_identity, rest_after,
+    float_identity,
 };
 pub use number::Number;
 pub use string::StrRef;

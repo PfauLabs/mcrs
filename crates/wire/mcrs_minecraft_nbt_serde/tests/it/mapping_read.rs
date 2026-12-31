@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::support::{
     AnyCompound, AnyTag, ByteArray, Fault, IntArray, LongArray, Seen, assert_reads, assert_refused,
-    each_source, from_file, from_stream, from_tree, hex, tag, tag_of, tag_of_value, written,
+    each_source, from_file, from_network, from_tree, hex, tag, tag_of, tag_of_value, written,
 };
 
 #[derive(Deserialize, Debug, PartialEq)]
@@ -107,7 +107,7 @@ fn an_unsigned_byte_is_read_from_a_byte_list() {
         Field { a: vec![1u8, 0xff] },
     );
     assert_eq!(
-        from_stream::<Field<Vec<u8>>>(&hex("0a 07 0001 61 00000002 01ff 00")),
+        from_network::<Field<Vec<u8>>>(&hex("0a 07 0001 61 00000002 01ff 00")),
         Ok(Field { a: vec![1, 0xff] })
     );
 }
@@ -136,7 +136,7 @@ fn an_absent_root_read_from_the_tree_is_none() {
 #[test]
 fn an_absent_root_read_from_bytes_is_an_error() {
     assert_eq!(
-        from_stream::<AnyTag>(&hex("00")).map_err(|error| error.fault),
+        from_network::<AnyTag>(&hex("00")).map_err(|error| error.fault),
         Err(Fault::AbsentRoot)
     );
 }
@@ -256,7 +256,7 @@ enum Tagged {
 #[test]
 fn a_buffered_tag_keeps_its_binary_widths() {
     let value = Tagged::A {
-        data: from_stream(&hex(
+        data: from_network(&hex(
             "0a0400016c0000000000000001060001643ff00000000000000300016900000005 00",
         ))
         .unwrap(),
@@ -274,7 +274,7 @@ fn json_keeps_the_width_of_the_format_and_writes_an_array_as_a_list() {
     let json: Tagged =
         serde_json::from_str(r#"{"id":"A","data":{"l":1,"d":1.0,"i":5},"payload":-1}"#).unwrap();
     let wide = Tagged::A {
-        data: from_stream(&hex(
+        data: from_network(&hex(
             "0a0400016c0000000000000001 060001643ff0000000000000 0400016900000000 00000005 00",
         ))
         .unwrap(),

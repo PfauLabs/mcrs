@@ -8,6 +8,7 @@ use mcrs_minecraft_nbt::LIST_ID;
 use mcrs_minecraft_nbt::LONG_ID;
 use mcrs_minecraft_nbt::SHORT_ID;
 use mcrs_minecraft_nbt::STRING_ID;
+use mcrs_minecraft_wire::Sink;
 use serde::Serialize;
 use serde::Serializer;
 use serde::ser;
@@ -503,4 +504,14 @@ impl ser::SerializeStruct for CompoundWriter<'_> {
     fn end(self) -> Result<Written, WireBytesError> {
         Ok(self.close())
     }
+}
+
+pub fn encode_wire<T: Serialize>(
+    value: &T,
+    out: &mut impl Sink,
+) -> mcrs_minecraft_wire::Result<()> {
+    let mut bytes = Vec::new();
+    encode_wire_bytes(value, &mut bytes)?;
+    out.put(&bytes);
+    Ok(())
 }

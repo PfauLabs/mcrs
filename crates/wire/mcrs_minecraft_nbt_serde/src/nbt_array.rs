@@ -4,6 +4,8 @@ use mcrs_minecraft_nbt::{
     NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
 };
 
+pub(crate) const NBT_LIST_TAG: &str = "__nbt_list";
+
 macro_rules! impl_array {
     ($name:ident, $variant:expr) => {
         pub fn $name<T: serde::Serialize, S: serde::Serializer>(

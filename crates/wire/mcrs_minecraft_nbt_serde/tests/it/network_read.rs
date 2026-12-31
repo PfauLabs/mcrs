@@ -6,7 +6,7 @@ use mcrs_minecraft_nbt_serde::{Error, from_network, from_network_seed};
 use serde::de::{DeserializeOwned, IgnoredAny, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::support::{AnyCompound, AnyTag, IntArray, from_stream, from_walk, hex};
+use crate::support::{self, AnyCompound, AnyTag, IntArray, from_exact, hex};
 
 #[derive(Debug, PartialEq, Deserialize)]
 struct Pair {
@@ -144,11 +144,13 @@ fn the_budget_is_the_budget_of_the_check() {
 }
 
 #[track_caller]
-fn assert_as_the_present_reader<T: DeserializeOwned + PartialEq + Debug>(text: &str) {
+fn assert_both_readers_agree<T: DeserializeOwned + PartialEq + Debug>(text: &str) {
     let bytes = hex(text);
-    let present = from_stream::<T>(&bytes).map_err(|failure| failure.fault);
-    let walked = from_walk::<T>(&bytes).map_err(|failure| failure.fault);
-    assert_eq!(walked, present, "{text}");
+    assert_eq!(
+        support::from_network::<T>(&bytes),
+        from_exact::<T>(&bytes),
+        "{text}"
+    );
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -169,20 +171,20 @@ fn a_key_that_is_not_ascii_matches_its_field() {
         astral: 2,
         a: 0,
     };
-    assert_eq!(from_walk::<Named>(&bytes), Ok(expected));
+    assert_eq!(support::from_network::<Named>(&bytes), Ok(expected));
 }
 
 #[test]
-fn a_malformed_key_gives_the_result_of_the_present_reader() {
+fn a_malformed_key_gives_one_result() {
     for bytes in [
         "0a 01 0001 ff 01 03 0001 61 00000005 00",
         "0a 0a 0001 7a 01 0001 ff 01 00 00",
         "0a 08 0001 7a 0001 ff 00",
         "0a 09 0001 7a 0a 00000001 01 0001 ff 01 00 00",
     ] {
-        assert_as_the_present_reader::<Named>(bytes);
-        assert_as_the_present_reader::<BTreeMap<String, IgnoredAny>>(bytes);
-        assert_as_the_present_reader::<IgnoredAny>(bytes);
+        assert_both_readers_agree::<Named>(bytes);
+        assert_both_readers_agree::<BTreeMap<String, IgnoredAny>>(bytes);
+        assert_both_readers_agree::<IgnoredAny>(bytes);
     }
 }
 
@@ -219,7 +221,7 @@ struct Typed {
 }
 
 #[test]
-fn an_array_reads_as_the_present_reader_reads_it() {
+fn an_array_reads_the_same_in_both_readers() {
     for array in [
         "07 0001 61 00000002 01ff",
         "0b 0001 61 00000002 00000001 ffffffff",
@@ -227,12 +229,12 @@ fn an_array_reads_as_the_present_reader_reads_it() {
         "09 0001 61 03 00000001 00000007",
     ] {
         let bytes = format!("0a {array} 00");
-        assert_as_the_present_reader::<AnyTag>(&bytes);
-        assert_as_the_present_reader::<AnyCompound>(&bytes);
-        assert_as_the_present_reader::<Holder>(&bytes);
-        assert_as_the_present_reader::<Flat>(&bytes);
-        assert_as_the_present_reader::<Typed>(&bytes);
-        assert_as_the_present_reader::<Kinded>(&format!("0a 08 0001 74 0003 4f6e65 {array} 00"));
+        assert_both_readers_agree::<AnyTag>(&bytes);
+        assert_both_readers_agree::<AnyCompound>(&bytes);
+        assert_both_readers_agree::<Holder>(&bytes);
+        assert_both_readers_agree::<Flat>(&bytes);
+        assert_both_readers_agree::<Typed>(&bytes);
+        assert_both_readers_agree::<Kinded>(&format!("0a 08 0001 74 0003 4f6e65 {array} 00"));
     }
 }
 
@@ -327,10 +329,10 @@ enum Free {
 }
 
 #[test]
-fn a_type_sees_the_forms_that_the_present_reader_gives_it() {
+fn a_type_sees_the_same_forms_in_both_readers() {
     let forms = "0a 01 0001 61 01 09 0001 6c 08 00000001 0001 78 \
                  07 0001 69 00000001 05 0a 0001 6d 01 0001 6b 01 00 00";
-    assert_as_the_present_reader::<Forms>(forms);
+    assert_both_readers_agree::<Forms>(forms);
     assert_eq!(
         read(&hex(forms)),
         Ok(Forms {
@@ -343,9 +345,9 @@ fn a_type_sees_the_forms_that_the_present_reader_gives_it() {
 
     for key in ["0001 61", "0002 c3a9", "0002 c080"] {
         let bytes = format!("0a 01 {key} 01 00");
-        assert_as_the_present_reader::<BTreeMap<Identifier, i8>>(&bytes);
-        assert_as_the_present_reader::<BTreeMap<Any, i8>>(&bytes);
-        assert_as_the_present_reader::<BTreeMap<Str, i8>>(&bytes);
+        assert_both_readers_agree::<BTreeMap<Identifier, i8>>(&bytes);
+        assert_both_readers_agree::<BTreeMap<Any, i8>>(&bytes);
+        assert_both_readers_agree::<BTreeMap<Str, i8>>(&bytes);
         assert!(
             read::<BTreeMap<Identifier, i8>>(&hex(&bytes)).is_ok(),
             "{key}"
@@ -363,6 +365,6 @@ fn a_type_sees_the_forms_that_the_present_reader_gives_it() {
         "0c 0001 61 00000001 0000000000000007",
         "0a 0001 61 01 0001 62 01 0c 0001 63 00000000 00",
     ] {
-        assert_as_the_present_reader::<Free>(&format!("0a 08 0001 74 0003 4f6e65 {value} 00"));
+        assert_both_readers_agree::<Free>(&format!("0a 08 0001 74 0003 4f6e65 {value} 00"));
     }
 }

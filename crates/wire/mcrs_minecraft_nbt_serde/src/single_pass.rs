@@ -1,36 +1,81 @@
 use std::borrow::Cow;
+use std::fmt;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG,
-    NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID, StrRef,
+    NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number, SHORT_ID, STRING_ID, StrRef,
 };
 use serde::de::{self, Deserialize, DeserializeSeed, Visitor};
 use serde::forward_to_deserialize_any;
 
-use crate::error::Dropped;
-use crate::fast_skip::{self, Left, size};
-use crate::list::NBT_LIST_TAG;
-use crate::walk_reader::{Num, Root, split_number};
-use crate::walk_value::Scalar;
+use crate::nbt_array::NBT_LIST_TAG;
+use crate::number::{Scalar, size, split_number};
+
+#[derive(Debug)]
+struct Dropped;
+
+impl fmt::Display for Dropped {
+    #[cold]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the NBT is read again for its error")
+    }
+}
+
+impl std::error::Error for Dropped {}
+
+impl de::Error for Dropped {
+    #[cold]
+    fn custom<T: fmt::Display>(_: T) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn invalid_type(_: de::Unexpected<'_>, _: &dyn de::Expected) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn invalid_value(_: de::Unexpected<'_>, _: &dyn de::Expected) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn invalid_length(_: usize, _: &dyn de::Expected) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn unknown_variant(_: &str, _: &'static [&'static str]) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn unknown_field(_: &str, _: &'static [&'static str]) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn missing_field(_: &'static str) -> Self {
+        Self
+    }
+
+    #[cold]
+    fn duplicate_field(_: &'static str) -> Self {
+        Self
+    }
+}
 
 type R<T> = Result<T, Dropped>;
 
 #[inline(always)]
 pub(crate) fn read<'de, S: DeserializeSeed<'de>, const C: bool>(
-    root: Root,
+    id: u8,
     seed: S,
-    input: &'de [u8],
+    rest: &'de [u8],
     budget: Budget,
 ) -> Option<(S::Value, &'de [u8], Budget)> {
-    let (&id, mut rest) = input.split_first()?;
-    if let Root::File = root {
-        if id != COMPOUND_ID {
-            return None;
-        }
-        StrRef::read(&mut rest).ok()?;
-    }
     let whole = Left::of(budget);
     let mut cur = Cur::<C> {
         input: rest,
@@ -100,7 +145,7 @@ fn skip<'de, const C: bool>(
     level: u32,
     left: &mut Left,
 ) -> Option<&'de [u8]> {
-    fast_skip::value::<C>(input, id, level, left)
+    skip_value::<C>(input, id, level, left)
 }
 
 impl<'de, const C: bool> Cur<'de, C> {
@@ -450,7 +495,7 @@ impl<'de, const ID: u8, const N: usize> de::SeqAccess<'de> for Nums<'de, ID, N> 
         };
         self.0 = rest;
         let number = split_number(&mut &head[..], ID).ok_or(Dropped)?;
-        seed.deserialize(Scalar(number, PhantomData)).map(Some)
+        seed.deserialize(Scalar::new(number)).map(Some)
     }
 
     #[inline(always)]
@@ -498,7 +543,7 @@ impl<const C: bool> De<'_, '_, C> {
         let cur = self.cur;
         let number = split_number(&mut cur.input, id).ok_or(Dropped)?;
         cur.bytes(size(id));
-        Ok(Scalar(number, PhantomData))
+        Ok(Scalar::new(number))
     }
 }
 
@@ -539,12 +584,12 @@ fn converted<'de, V: Visitor<'de>, const C: bool>(
     let cur = value.cur;
     cur.input = rest;
     cur.bytes(size(id));
-    visit(Scalar(number, PhantomData), visitor)
+    visit(Scalar::new(number), visitor)
 }
 
 #[cold]
 #[inline(never)]
-fn widened(mut input: &[u8], id: u8) -> Option<(Num, &[u8])> {
+fn widened(mut input: &[u8], id: u8) -> Option<(Number, &[u8])> {
     let number = split_number(&mut input, id)?;
     Some((number, input))
 }
@@ -996,4 +1041,190 @@ impl<'de> de::Deserializer<'de> for Bytes<'de> {
         unit unit_struct newtype_struct tuple tuple_struct map struct enum identifier
         ignored_any
     }
+}
+
+#[derive(Clone, Copy)]
+struct Left {
+    bytes: i64,
+    tags: i64,
+}
+
+impl Left {
+    #[inline(always)]
+    fn of(budget: Budget) -> Self {
+        let left = |amount| i64::try_from(amount).unwrap_or(i64::MAX);
+        Self {
+            bytes: left(budget.bytes),
+            tags: left(budget.tags),
+        }
+    }
+
+    #[inline(always)]
+    fn over(&self) -> bool {
+        (self.bytes | self.tags) < 0
+    }
+}
+
+#[inline(always)]
+fn short(input: &[u8]) -> Option<usize> {
+    Some(u16::from_be_bytes(*input.first_chunk()?) as usize)
+}
+
+#[inline(always)]
+fn long(input: &[u8]) -> Option<usize> {
+    Some(u32::from_be_bytes(*input.first_chunk()?) as usize)
+}
+
+#[inline(always)]
+fn skip_value<'a, const C: bool>(
+    input: &'a [u8],
+    id: u8,
+    level: u32,
+    left: &mut Left,
+) -> Option<&'a [u8]> {
+    match id {
+        1..=6 => {
+            if C {
+                left.bytes -= size(id) as i64;
+            }
+            input.get(size(id)..)
+        }
+        8 => {
+            let length = short(input)?;
+            if C {
+                left.bytes -= 2 * length as i64;
+            }
+            input.get(2 + length..)
+        }
+        7 | 11 | 12 => {
+            let length = long(input)? * size(id);
+            if C {
+                left.bytes -= length as i64;
+            }
+            input.get(4 + length..)
+        }
+        9 => skip_list::<C>(input, level, left),
+        10 => skip_compound::<C>(input, level, left),
+        _ => None,
+    }
+}
+
+#[inline(never)]
+fn skip_compound<'a, const C: bool>(
+    mut input: &'a [u8],
+    level: u32,
+    left: &mut Left,
+) -> Option<&'a [u8]> {
+    let mut level = level + 1;
+    let floor = level;
+    if level > MAX_DEPTH {
+        return None;
+    }
+    loop {
+        let Some(&[id, high, low]) = input.first_chunk::<3>() else {
+            let (&id, rest) = input.split_first()?;
+            if id != 0 {
+                return None;
+            }
+            if C {
+                left.bytes -= 1;
+            }
+            if level == floor {
+                return Some(rest);
+            }
+            level -= 1;
+            input = rest;
+            continue;
+        };
+        if C {
+            left.bytes -= 1;
+        }
+        if id == 0 {
+            input = input.get(1..)?;
+            if level == floor {
+                return Some(input);
+            }
+            level -= 1;
+            continue;
+        }
+        let key = usize::from(u16::from_be_bytes([high, low]));
+        if C {
+            left.bytes -= 2 * key as i64;
+            left.tags -= 1;
+        }
+        if id <= 6 {
+            if C {
+                left.bytes -= size(id) as i64;
+            }
+            input = input.get(3 + key + size(id)..)?;
+            continue;
+        }
+        let rest = input.get(3 + key..)?;
+        input = match id {
+            10 => {
+                level += 1;
+                if level > MAX_DEPTH {
+                    return None;
+                }
+                rest
+            }
+            9 => skip_list::<C>(rest, level, left)?,
+            _ => skip_value::<C>(rest, id, level, left)?,
+        };
+    }
+}
+
+#[inline(always)]
+fn skip_list<'a, const C: bool>(input: &'a [u8], level: u32, left: &mut Left) -> Option<&'a [u8]> {
+    let (&[element, a, b, c, d], mut rest) = input.split_first_chunk::<5>()?;
+    let count = u32::from_be_bytes([a, b, c, d]) as usize;
+    if level >= MAX_DEPTH {
+        return None;
+    }
+    if C {
+        left.bytes -= 5 + 4 * count as i64;
+        left.tags -= count as i64;
+    }
+    if count == 0 {
+        return Some(rest);
+    }
+    if element == 8 {
+        for _ in 0..count {
+            let length = short(rest)?;
+            if C {
+                left.bytes -= 2 * length as i64;
+            }
+            rest = rest.get(2 + length..)?;
+        }
+        return Some(rest);
+    }
+    if matches!(element, 1..=6) {
+        let length = count * size(element);
+        if C {
+            left.bytes -= length as i64;
+        }
+        return rest.get(length..);
+    }
+    skip_elements::<C>(rest, element, count, level + 1, left)
+}
+
+#[inline(never)]
+fn skip_elements<'a, const C: bool>(
+    mut rest: &'a [u8],
+    element: u8,
+    count: usize,
+    level: u32,
+    left: &mut Left,
+) -> Option<&'a [u8]> {
+    if element == 0 || element > 12 || count > rest.len() {
+        return None;
+    }
+    for _ in 0..count {
+        rest = match element {
+            10 => skip_compound::<C>(rest, level, left)?,
+            9 => skip_list::<C>(rest, level, left)?,
+            _ => skip_value::<C>(rest, element, level, left)?,
+        };
+    }
+    Some(rest)
 }

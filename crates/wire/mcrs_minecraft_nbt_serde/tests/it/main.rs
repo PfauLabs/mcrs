@@ -6,10 +6,11 @@ mod exact;
 mod gzip;
 mod mapping_read;
 mod mapping_write;
+mod network_read;
 mod numbers;
 mod parity;
+mod result_types;
 mod support;
-mod walk;
 mod write_alloc;
 
 #[global_allocator]

@@ -2,14 +2,11 @@ use std::io::{self, Read};
 use std::marker::PhantomData;
 
 use flate2::read::GzDecoder;
-use mcrs_minecraft_nbt::{Budget, COMPOUND_ID, END_ID, ReadError};
-use serde::de::{Deserialize, DeserializeOwned, DeserializeSeed, Deserializer, SeqAccess};
+use mcrs_minecraft_nbt::{Budget, COMPOUND_ID, END_ID, ReadError, StrRef};
+use serde::de::{Deserialize, DeserializeOwned, DeserializeSeed, Deserializer};
 
 use crate::error::Error;
-use crate::fast_reader;
-use crate::walk_access::Items;
-use crate::walk_reader::{Reader, Root};
-use crate::walk_value::Value;
+use crate::{exact, single_pass};
 
 pub const DEFAULT_INFLATE_LIMIT: usize = 104_857_600;
 
@@ -17,7 +14,7 @@ pub fn from_network<'de, T: Deserialize<'de>>(
     input: &mut &'de [u8],
     budget: &mut Budget,
 ) -> Result<T, Error> {
-    walk(Root::Network, input, budget)
+    read(Root::Network, input, budget)
 }
 
 pub fn from_network_seed<'de, S: DeserializeSeed<'de>>(
@@ -25,14 +22,14 @@ pub fn from_network_seed<'de, S: DeserializeSeed<'de>>(
     input: &mut &'de [u8],
     budget: &mut Budget,
 ) -> Result<S::Value, Error> {
-    exact(Root::Network, seed, input, budget)
+    exactly(Root::Network, seed, input, budget)
 }
 
 pub fn from_file<'de, T: Deserialize<'de>>(
     mut input: &'de [u8],
     budget: &mut Budget,
 ) -> Result<T, Error> {
-    walk(Root::File, &mut input, budget)
+    read(Root::File, &mut input, budget)
 }
 
 pub fn from_file_seed<'de, S: DeserializeSeed<'de>>(
@@ -40,7 +37,7 @@ pub fn from_file_seed<'de, S: DeserializeSeed<'de>>(
     mut input: &'de [u8],
     budget: &mut Budget,
 ) -> Result<S::Value, Error> {
-    exact(Root::File, seed, &mut input, budget)
+    exactly(Root::File, seed, &mut input, budget)
 }
 
 pub fn from_stream<T: DeserializeOwned>(
@@ -74,7 +71,7 @@ pub fn from_network_in_place<'de, T: Deserialize<'de> + Default>(
     budget: &mut Budget,
     place: &mut T,
 ) -> Result<(), Error> {
-    walk_in_place(Root::Network, input, budget, place)
+    read_in_place(Root::Network, input, budget, place)
 }
 
 pub fn from_file_in_place<'de, T: Deserialize<'de> + Default>(
@@ -82,19 +79,19 @@ pub fn from_file_in_place<'de, T: Deserialize<'de> + Default>(
     budget: &mut Budget,
     place: &mut T,
 ) -> Result<(), Error> {
-    walk_in_place(Root::File, &mut input, budget, place)
+    read_in_place(Root::File, &mut input, budget, place)
 }
 
 #[inline]
-fn walk_in_place<'de, T: Deserialize<'de> + Default>(
+fn read_in_place<'de, T: Deserialize<'de> + Default>(
     root: Root,
     input: &mut &'de [u8],
     budget: &mut Budget,
     place: &mut T,
 ) -> Result<(), Error> {
-    if fast(root, InPlace(place), input, budget).is_none() {
+    if in_one_pass(root, InPlace(place), input, budget).is_none() {
         *place = T::default();
-        *place = exact(root, PhantomData::<T>, input, budget)?;
+        *place = exactly(root, PhantomData::<T>, input, budget)?;
     }
     Ok(())
 }
@@ -111,28 +108,41 @@ impl<'de, T: Deserialize<'de>> DeserializeSeed<'de> for InPlace<'_, T> {
 }
 
 #[inline]
-fn walk<'de, T: Deserialize<'de>>(
+fn read<'de, T: Deserialize<'de>>(
     root: Root,
     input: &mut &'de [u8],
     budget: &mut Budget,
 ) -> Result<T, Error> {
-    match fast(root, PhantomData::<T>, input, budget) {
+    match in_one_pass(root, PhantomData::<T>, input, budget) {
         Some(value) => Ok(value),
-        None => exact(root, PhantomData::<T>, input, budget),
+        None => exactly(root, PhantomData::<T>, input, budget),
     }
 }
 
+#[derive(Clone, Copy)]
+enum Root {
+    Network,
+    File,
+}
+
 #[inline(always)]
-fn fast<'de, S: DeserializeSeed<'de>>(
+fn in_one_pass<'de, S: DeserializeSeed<'de>>(
     root: Root,
     seed: S,
     input: &mut &'de [u8],
     budget: &mut Budget,
 ) -> Option<S::Value> {
+    let (&id, mut rest) = input.split_first()?;
+    if let Root::File = root {
+        if id != COMPOUND_ID {
+            return None;
+        }
+        StrRef::read(&mut rest).ok()?;
+    }
     let (value, rest, left) = if *budget == Budget::unlimited() {
-        fast_reader::read::<S, false>(root, seed, input, *budget)?
+        single_pass::read::<S, false>(id, seed, rest, *budget)?
     } else {
-        fast_reader::read::<S, true>(root, seed, input, *budget)?
+        single_pass::read::<S, true>(id, seed, rest, *budget)?
     };
     *input = rest;
     *budget = left;
@@ -141,57 +151,13 @@ fn fast<'de, S: DeserializeSeed<'de>>(
 
 #[cold]
 #[inline(never)]
-fn exact<'de, S: DeserializeSeed<'de>>(
+fn exactly<'de, S: DeserializeSeed<'de>>(
     root: Root,
     seed: S,
     input: &mut &'de [u8],
     budget: &mut Budget,
 ) -> Result<S::Value, Error> {
-    let mut reader = Reader::new(input, *budget);
-    let value = read(root, seed, &mut reader)?;
-    if let Some(error) = reader.broken() {
-        return Err(Error::read(error));
-    }
-    if !reader.commit(input, budget) {
-        return Err(Error::read(ReadError::Budget));
-    }
-    Ok(value)
-}
-
-#[inline(always)]
-pub(crate) fn item<'de, T: Deserialize<'de>>(
-    id: u8,
-    input: &'de [u8],
-) -> Result<(T, &'de [u8]), Error> {
-    match fast_reader::item(id, input) {
-        Some(item) => Ok(item),
-        None => exact_item(id, input),
-    }
-}
-
-#[cold]
-#[inline(never)]
-fn exact_item<'de, T: Deserialize<'de>>(id: u8, input: &'de [u8]) -> Result<(T, &'de [u8]), Error> {
-    let mut reader = Reader::new(input, Budget::unlimited());
-    let mut items = Items {
-        reader: &mut reader,
-        id,
-        left: 1,
-        hint: 1,
-    };
-    let value = items.next_element()?.ok_or_else(Error::mismatch)?;
-    match reader.broken() {
-        Some(error) => Err(Error::read(error)),
-        None => Ok((value, reader.input)),
-    }
-}
-
-#[inline]
-fn read<'de, S: DeserializeSeed<'de>>(
-    root: Root,
-    seed: S,
-    reader: &mut Reader<'de>,
-) -> Result<S::Value, Error> {
+    let mut reader = exact::Reader::new(input, *budget);
     let [id] = reader.take()?;
     if id == END_ID {
         return Err(reader.fail(ReadError::EndRoot));
@@ -202,8 +168,18 @@ fn read<'de, S: DeserializeSeed<'de>>(
         }
         reader.string()?;
     }
-    reader.pending = id;
-    let value = seed.deserialize(Value { reader, id })?;
-    reader.skip_pending()?;
+    let value = reader.root(id, seed)?;
+    reader.finish(input, budget)?;
     Ok(value)
+}
+
+#[inline(always)]
+pub(crate) fn item<'de, T: Deserialize<'de>>(
+    id: u8,
+    input: &'de [u8],
+) -> Result<(T, &'de [u8]), Error> {
+    match single_pass::item(id, input) {
+        Some(item) => Ok(item),
+        None => exact::item(id, input),
+    }
 }

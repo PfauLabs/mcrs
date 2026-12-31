@@ -1131,7 +1131,7 @@ impl<'de> Deserialize<'de> for NbtCompound {
     }
 }
 
-pub fn rest_after(r: &[u8], position: u64) -> mcrs_minecraft_wire::Result<&[u8]> {
+fn rest_after(r: &[u8], position: u64) -> mcrs_minecraft_wire::Result<&[u8]> {
     usize::try_from(position)
         .ok()
         .and_then(|position| r.get(position..))

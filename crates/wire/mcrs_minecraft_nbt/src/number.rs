@@ -10,6 +10,7 @@ pub enum Number {
 
 macro_rules! floor_to {
     ($($name:ident: $target:ty),*) => {$(
+        #[inline]
         #[must_use]
         pub fn $name(self) -> $target {
             match self {
@@ -26,6 +27,7 @@ macro_rules! floor_to {
 
 macro_rules! to_integer {
     ($($name:ident: $target:ty),*) => {$(
+        #[inline]
         #[must_use]
         pub fn $name(self) -> $target {
             match self {
@@ -42,6 +44,7 @@ macro_rules! to_integer {
 
 macro_rules! to_float {
     ($($name:ident: $target:ty),*) => {$(
+        #[inline]
         #[must_use]
         pub fn $name(self) -> $target {
             let value = match self {
@@ -64,6 +67,7 @@ impl Number {
 
     floor_to!(floor_to_i8: i8, floor_to_i16: i16, floor_to_i32: i32, floor_to_i64: i64);
 
+    #[inline]
     #[must_use]
     pub fn to_bool(self) -> bool {
         match self {
@@ -76,6 +80,7 @@ impl Number {
         }
     }
 
+    #[inline]
     #[must_use]
     pub fn floor_to_bool(self) -> bool {
         self.floor_to_i8() != 0
