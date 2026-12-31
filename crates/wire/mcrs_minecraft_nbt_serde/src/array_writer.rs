@@ -10,8 +10,8 @@ use serde::Serializer;
 use serde::ser;
 use serde::ser::Impossible;
 
+use crate::error::WireBytesError;
 use crate::nbt_array::ArrayKind;
-use crate::wire_bytes_error::WireBytesError;
 
 pub(crate) fn patch(output: &mut [u8], at: usize, bytes: &[u8]) -> Result<(), WireBytesError> {
     let end = at.checked_add(bytes.len()).ok_or(WireBytesError::TooLong)?;

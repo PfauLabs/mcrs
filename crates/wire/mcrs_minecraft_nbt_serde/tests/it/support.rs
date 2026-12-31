@@ -69,7 +69,7 @@ fn failure(error: Error) -> Failure {
 
 pub(crate) fn from_walk<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
     let mut budget = mcrs_minecraft_nbt::Budget::unlimited();
-    mcrs_minecraft_nbt_serde::walk_from(&mut bytes, &mut budget)
+    mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut budget)
         .map_err(|error| failure(error.into_error()))
 }
 

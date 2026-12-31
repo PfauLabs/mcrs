@@ -2,7 +2,7 @@ use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, StrRef};
 use serde::de::{self, DeserializeSeed, Visitor};
 use std::marker::PhantomData;
 
-use crate::walk_error::Refuse;
+use crate::error::Refuse;
 use crate::walk_reader::{Reader, split_number, visit_text, width};
 use crate::walk_value::{Key, Payload, Scalar, Value, element};
 

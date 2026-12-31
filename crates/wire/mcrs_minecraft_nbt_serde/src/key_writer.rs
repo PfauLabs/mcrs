@@ -3,7 +3,7 @@ use serde::Serialize;
 use serde::Serializer;
 use serde::ser::Impossible;
 
-use crate::wire_bytes_error::WireBytesError;
+use crate::error::WireBytesError;
 
 pub(crate) fn write_string(output: &mut Vec<u8>, text: &str) -> Result<(), WireBytesError> {
     WriteAdaptor::new(output)

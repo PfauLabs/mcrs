@@ -1,5 +1,7 @@
 use std::io::{Read, Write};
 
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::from_gzip as read_gzip;
 use serde::{Deserialize, Serialize};
 
 use crate::support::{
@@ -52,4 +54,17 @@ fn a_damaged_gzip_file_is_an_error() {
         let tree = tree_from_gzip(damaged).map_err(|error| error.fault);
         assert_eq!(tree.err(), Some(Fault::Truncated));
     }
+}
+
+#[test]
+fn an_inflated_file_past_the_limit_is_an_error() {
+    let bytes = hex(SAVED);
+    let file = gzip(&bytes);
+    let read = |limit| read_gzip::<Saved>(&file[..], limit, &mut Budget::unlimited());
+    assert!(read(bytes.len()).is_ok());
+    let refused = read(bytes.len() - 1).map_err(|error| error.to_string());
+    assert_eq!(
+        refused,
+        Err(format!("Length too large: {}", bytes.len() - 1))
+    );
 }

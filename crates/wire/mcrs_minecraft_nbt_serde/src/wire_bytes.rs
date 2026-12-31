@@ -18,9 +18,9 @@ use crate::array_writer::array_kind;
 use crate::array_writer::length;
 use crate::array_writer::patch;
 use crate::array_writer::write_byte_array;
+use crate::error::WireBytesError;
 use crate::key_writer::KeyWriter;
 use crate::key_writer::write_string;
-use crate::wire_bytes_error::WireBytesError;
 
 pub fn encode_wire_bytes<T: Serialize + ?Sized>(
     value: &T,

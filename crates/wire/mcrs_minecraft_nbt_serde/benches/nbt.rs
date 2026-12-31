@@ -8,8 +8,8 @@ use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_group, criterio
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Budget, Index, NetworkTag, TagRef, TagView, split_wire};
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, encode_wire_bytes, from_bytes_unnamed, nbt_array, nbt_byte_array,
-    nbt_long_array, to_nbt_tag, walk_from,
+    ArrayKind, ArrayVisitor, encode_wire_bytes, from_bytes_unnamed, from_network, nbt_array,
+    nbt_byte_array, nbt_long_array, to_nbt_tag,
 };
 use mcrs_minecraft_wire::{Decode, Encode};
 use serde::de::{DeserializeOwned, IgnoredAny};
@@ -585,7 +585,7 @@ fn bench_clone<T: Clone + DeserializeOwned>(
 }
 
 fn walk_read<'a, T: Deserialize<'a>>(mut bytes: &'a [u8]) -> Option<T> {
-    walk_from(&mut bytes, &mut Budget::default()).ok()
+    from_network(&mut bytes, &mut Budget::default()).ok()
 }
 
 fn bench_walk<'a, T, B>(group: &mut BenchmarkGroup<'_, WallTime>, bytes: &'a [u8])

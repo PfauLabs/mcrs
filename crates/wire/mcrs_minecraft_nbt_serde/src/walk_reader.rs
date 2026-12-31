@@ -7,7 +7,7 @@ use mcrs_minecraft_nbt::{
 use serde::de;
 use std::marker::PhantomData;
 
-use crate::walk_error::Refuse;
+use crate::error::Refuse;
 
 pub(crate) struct Reader<'de, E> {
     pub(crate) input: &'de [u8],

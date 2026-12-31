@@ -7,8 +7,8 @@ use serde::de::{self, DeserializeSeed, Visitor};
 use serde::forward_to_deserialize_any;
 use std::marker::PhantomData;
 
+use crate::error::Refuse;
 use crate::walk_access::{Entries, Items, Scalars, Variant};
-use crate::walk_error::Refuse;
 use crate::walk_reader::{Num, Reader, visit_text, width};
 
 pub(crate) struct Value<'r, 'de, E> {
