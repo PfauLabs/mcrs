@@ -119,9 +119,12 @@ pub struct ClientBlockState {
     pub unread: bool,
 }
 
-pub fn client_block_state(saved: Option<&NbtTag>, blocks: &BlockDefinitions) -> ClientBlockState {
+pub fn client_block_state(
+    saved: Option<TagRef<'_>>,
+    blocks: &BlockDefinitions,
+) -> ClientBlockState {
     let mut unread = false;
-    let (name, properties) = match saved.map(NbtTag::view) {
+    let (name, properties) = match saved {
         Some(TagRef::String(name)) => (Some(name.as_str()), None),
         Some(TagRef::Compound(state)) => {
             let properties = state.get("properties");

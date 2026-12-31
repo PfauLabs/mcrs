@@ -11,6 +11,7 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_shared::CaptureCause;
 use mcrs_minecraft_engine_shared::PersistedError;
 use mcrs_minecraft_engine_shared::PersistedRegistry;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::TagRef;
@@ -249,13 +250,13 @@ fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFail
             CommandFailure::failed()
         })?
         .into_compound();
-    if let Some(item) = selected_item(&data) {
+    if let Some(item) = selected_item(data.view()) {
         data.insert("SelectedItem", item);
     }
     Ok(data)
 }
 
-fn selected_item(data: &NbtCompound) -> Option<NbtCompound> {
+fn selected_item(data: CompoundRef<'_>) -> Option<NbtCompound> {
     let Some(TagRef::Int(slot)) = data.get("SelectedItemSlot") else {
         return None;
     };

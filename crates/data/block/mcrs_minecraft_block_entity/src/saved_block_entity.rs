@@ -197,7 +197,7 @@ impl ModelledBlockEntity {
         let loaded = self.client.as_deref().unwrap_or(&self.saved);
         let mut data = sent_data(self.kind, loaded.view(), phase);
         if self.kind == BlockEntityType::Piston {
-            let state = client_block_state(self.saved.node(BLOCK_STATE), blocks);
+            let state = client_block_state(self.saved.get(BLOCK_STATE), blocks);
             data.insert(BLOCK_STATE, state.tag);
         }
         data
@@ -206,7 +206,7 @@ impl ModelledBlockEntity {
     #[must_use]
     pub fn has_unread_block_state(&self, blocks: &BlockDefinitions) -> bool {
         self.kind == BlockEntityType::Piston
-            && client_block_state(self.saved.node(BLOCK_STATE), blocks).unread
+            && client_block_state(self.saved.get(BLOCK_STATE), blocks).unread
     }
 }
 
