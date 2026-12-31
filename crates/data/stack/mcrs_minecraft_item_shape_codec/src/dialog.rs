@@ -9,7 +9,9 @@ use alloc::vec::Vec;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, cut_bounded, default_true, is_default, is_true,
 };
-use mcrs_minecraft_data_value::{DataKind, DataValue, Held, ReadHeld, data_value, read_held};
+use mcrs_minecraft_data_value::{
+    DataKind, DataValue, Held, ReadHeld, data_value, free_nbt, read_held,
+};
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
 use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -248,7 +250,7 @@ where
         let components = match template.components {
             Some(components) => {
                 components.as_ref().read::<C, D::Error>()?;
-                components.read()?
+                components.as_ref().read_free_nbt()?
             }
             None => NbtCompound::new(),
         };
@@ -557,7 +559,11 @@ pub enum DynamicAction {
     #[data_value(DynamicCustom)]
     Custom {
         id: ResourceLocationBuf,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "free_nbt",
+            skip_serializing_if = "Option::is_none"
+        )]
         additions: Option<NbtCompound>,
     },
 }

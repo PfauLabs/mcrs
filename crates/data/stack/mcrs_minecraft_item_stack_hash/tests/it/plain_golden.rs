@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
@@ -258,7 +259,7 @@ fn network_nbt_of(bytes: &[u8]) -> NbtTag {
 }
 
 pub(crate) fn json(text: &str) -> NbtTag {
-    serde_json::from_str(text).expect("the text is JSON")
+    free_nbt(&mut serde_json::Deserializer::from_str(text)).expect("the text is JSON")
 }
 
 pub(crate) fn same_json(left: &str, right: &str) -> bool {

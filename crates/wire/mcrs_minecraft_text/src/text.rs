@@ -810,7 +810,7 @@ impl<I: TextSerde> TranslateArg<I> {
     fn from_held<E: de::Error>(value: DataValueRef<'_>) -> Result<Self, E> {
         match value.kind() {
             DataKind::Bool => value.read().map(TranslateArg::Bool),
-            DataKind::Number => value.read().map(TranslateArg::Number),
+            DataKind::Number => value.read_free_nbt().map(TranslateArg::Number),
             _ => Text::from_held(value).map(TranslateArg::Text),
         }
     }

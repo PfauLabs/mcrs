@@ -6365,6 +6365,7 @@ dependencies = [
 name = "mcrs_minecraft_creative_report"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack_saved",
  "mcrs_minecraft_keys",
@@ -10171,6 +10172,7 @@ name = "mcrs_minecraft_item_stack_hash"
 version = "0.6.0"
 dependencies = [
  "criterion",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
@@ -10227,6 +10229,7 @@ name = "mcrs_minecraft_item_table"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_equipment",
@@ -12902,6 +12905,7 @@ dependencies = [
 name = "mcrs_minecraft_snbt"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",

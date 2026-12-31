@@ -30,6 +30,6 @@ impl<'de> Deserialize<'de> for NbtPredicate {
         if value.as_ref().kind() != DataKind::Map {
             return Err(D::Error::custom("expected a compound or its SNBT text"));
         }
-        value.read::<NbtCompound, D::Error>().map(NbtPredicate)
+        value.as_ref().read_free_nbt().map(NbtPredicate)
     }
 }

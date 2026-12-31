@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NoNames;
@@ -13,7 +14,6 @@ use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_shape_codec::read_wire;
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -55,7 +55,6 @@ fn from_json(kind: &str, json: &str) -> Option<Result<Vec<u8>, String>> {
 fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
     let bytes = unhex(nbt);
     let tag = NbtTag::decode(&mut &bytes[..]).expect("the sample is network NBT");
-    let _binary = BinaryReadGuard::enter();
     saved_read(kind, TagDeserializer(tag))
 }
 
@@ -278,7 +277,7 @@ fn assert_accepted(cases: &[(RootId, impl AsRef<str>, bool)]) {
     for (root, json, accepted) in cases {
         let json = json.as_ref();
         let from_json = root_read(*root, &mut serde_json::Deserializer::from_str(json));
-        let tag: NbtTag = serde_json::from_str(json).expect(json);
+        let tag: NbtTag = free_nbt(&mut serde_json::Deserializer::from_str(json)).expect(json);
         let from_tag = root_read(*root, TagDeserializer(tag));
         assert_eq!(from_json.is_some(), *accepted, "{json}");
         assert_eq!(from_tag, from_json, "{json}");

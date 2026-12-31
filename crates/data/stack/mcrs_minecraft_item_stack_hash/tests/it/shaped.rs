@@ -3,6 +3,7 @@ use std::fs;
 use std::io::Cursor;
 use std::str::FromStr;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -203,10 +204,10 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                 continue;
             };
             let recorded = network_nbt(nbt);
-            let json: Option<NbtTag> = sample
-                .saved_source
-                .is_none()
-                .then(|| serde_json::from_str(json).expect("the sample JSON parses"));
+            let json: Option<NbtTag> = sample.saved_source.is_none().then(|| {
+                free_nbt(&mut serde_json::Deserializer::from_str(json))
+                    .expect("the sample JSON parses")
+            });
             for saved in [Some(recorded.clone()), json].into_iter().flatten() {
                 let stack = read_saved(&saved_stack(name, saved), names())
                     .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));

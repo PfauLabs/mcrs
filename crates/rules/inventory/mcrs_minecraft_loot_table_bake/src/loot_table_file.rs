@@ -1,5 +1,5 @@
 use mcrs_minecraft_codec::at_most;
-use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_data_value::{data_value, free_nbt};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, ItemPredicateFile};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -288,7 +288,11 @@ pub enum ModifierKind {
         properties: Vec<String>,
     },
     #[serde(rename = "minecraft:set_banner_pattern", alias = "set_banner_pattern")]
-    SetBannerPattern { patterns: NbtTag, append: bool },
+    SetBannerPattern {
+        #[serde(deserialize_with = "free_nbt")]
+        patterns: NbtTag,
+        append: bool,
+    },
     #[serde(rename = "minecraft:set_potion", alias = "set_potion")]
     SetPotion { id: ResourceLocationBuf },
     #[serde(rename = "minecraft:set_random_dyes", alias = "set_random_dyes")]

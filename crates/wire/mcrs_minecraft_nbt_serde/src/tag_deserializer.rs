@@ -14,12 +14,10 @@ use mcrs_minecraft_nbt::{
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn from_tag<'de, T: Deserialize<'de>>(tag: NbtTag) -> Result<T> {
-    let _binary = mcrs_minecraft_nbt::BinaryReadGuard::enter();
     T::deserialize(TagDeserializer(tag))
 }
 
 pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de NbtCompound) -> Result<T> {
-    let _binary = mcrs_minecraft_nbt::BinaryReadGuard::enter();
     T::deserialize(TagDeserializer(compound))
 }
 

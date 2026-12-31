@@ -11,7 +11,6 @@ use mcrs_minecraft_item_shape::{
 use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
-use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
@@ -165,7 +164,6 @@ fn saved_form(component: &str, value: &RawValue) -> Option<NbtTag> {
     let names = report_names().unwrap();
     let kind = component_type(component);
     let mut bytes = Vec::new();
-    let _binary = BinaryReadGuard::enter();
     let seed = SavedSeed::new(SHAPES, kind, names, &mut bytes)?;
     seed.deserialize(&mut serde_json::Deserializer::from_str(value.get()))
         .unwrap_or_else(|error| panic!("the default of {component} reads: {error}"));

@@ -270,14 +270,17 @@ fn a_buffered_tag_keeps_its_binary_widths() {
 }
 
 #[test]
-fn json_narrows_a_number_and_writes_an_array_as_a_list() {
+fn json_keeps_the_width_of_the_format_and_writes_an_array_as_a_list() {
     let json: Tagged =
         serde_json::from_str(r#"{"id":"A","data":{"l":1,"d":1.0,"i":5},"payload":-1}"#).unwrap();
-    let narrowed = Tagged::A {
-        data: from_stream(&hex("0a0100016c01010001640101000169 0500")).unwrap(),
-        payload: tag("01ff"),
+    let wide = Tagged::A {
+        data: from_stream(&hex(
+            "0a0400016c0000000000000001 060001643ff0000000000000 0400016900000000 00000005 00",
+        ))
+        .unwrap(),
+        payload: tag("04ffffffffffffffff"),
     };
-    assert_eq!(json, narrowed);
+    assert_eq!(json, wide);
 
     let arrays = tag("0a 070001 62 00000003 0102ff 0b0001 69 00000001 ffffffff \
                        0c0001 6c 00000001 8000000000000000 090001 78 03 00000001 00000001 00");

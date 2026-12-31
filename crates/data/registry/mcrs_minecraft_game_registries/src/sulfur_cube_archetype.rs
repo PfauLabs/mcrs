@@ -1,6 +1,7 @@
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_codec::{NonNegativeInt, PositiveInt, is_default};
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
@@ -22,7 +23,11 @@ pub struct SulfurCubeArchetype<M: Refs = Resolved> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact_damage: Option<ContactDamage<M>>,
     pub knockback_modifiers: KnockbackModifiers,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "free_nbt",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub location_based_effects: Option<NbtTag>,
     pub sound_settings: SoundSettings<M>,
 }

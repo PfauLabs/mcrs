@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_codec::cut_int_value;
-use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_data_value::{data_value, free_nbt};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
@@ -47,7 +47,11 @@ pub enum ClickEvent<I: TextTypes = ItemHover> {
     },
     Custom {
         id: ResourceLocationBuf,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "free_nbt",
+            skip_serializing_if = "Option::is_none"
+        )]
         payload: Option<NbtTag>,
     },
 }

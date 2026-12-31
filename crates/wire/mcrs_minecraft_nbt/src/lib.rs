@@ -1,4 +1,3 @@
-mod binary_read_guard;
 mod budget;
 mod error;
 mod nbt;
@@ -8,8 +7,6 @@ mod tag_id;
 mod wire;
 pub mod write_adaptor;
 
-pub use binary_read_guard::BinaryReadGuard;
-pub(crate) use binary_read_guard::reading_binary;
 pub use budget::{NbtBudget, NbtQuotaExceeded, with_nbt_budget, without_nbt_budget};
 pub use error::{Error, MAX_DEPTH};
 pub use nbt::Nbt;

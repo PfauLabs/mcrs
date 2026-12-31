@@ -18,7 +18,6 @@ use mcrs_minecraft_item_shape_codec::{
     write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
@@ -473,7 +472,6 @@ impl Stack {
 fn wire_value(kind: ComponentType, tag: &NbtTag, out: &mut Vec<u8>) -> Option<()> {
     let names = report_names().unwrap();
     let mut value = Vec::new();
-    let _binary = BinaryReadGuard::enter();
     let seed = SavedSeed::new(SHAPES, kind, names, &mut value)?;
     serde::de::DeserializeSeed::deserialize(seed, TagDeserializer(tag.clone())).ok()?;
     write_wire(&SHAPES, kind, &value, names, out).ok()

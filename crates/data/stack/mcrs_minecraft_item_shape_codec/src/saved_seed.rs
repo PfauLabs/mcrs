@@ -7,6 +7,7 @@ use mcrs_minecraft_data_value::DataKind;
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_data_value::ReadError;
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -1478,7 +1479,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                         let root = self.splitter().predicate_root(id).map_err(fail)?;
                         map.next_value_seed(self.seed(root, out))?;
                     } else {
-                        let tag: NbtTag = map.next_value()?;
+                        let FreeTag(tag) = map.next_value()?;
                         self.encode(&tag, out).map_err(fail)?;
                     }
                 }
@@ -1730,6 +1731,10 @@ fn channel(value: f32) -> u32 {
     (floor & 0xFF).cast_unsigned()
 }
 
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct FreeTag(#[serde(deserialize_with = "free_nbt")] NbtTag);
+
 struct NodeSeed<'t, 'o, L> {
     reader: SavedReader<'t, L>,
     node: NodeId,
@@ -1754,11 +1759,11 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 TextTape::record(&text, out).map_err(|_| fail(reader.bad()))
             }
             Shape::Nbt(form) => {
-                let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+                let tag = free_nbt(deserializer)?;
                 reader.nbt(*form, tag, out).map_err(fail)
             }
             Shape::TypedNbt(table) => {
-                let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+                let tag = free_nbt(deserializer)?;
                 reader.typed_nbt(*table, tag, out).map_err(fail)
             }
             Shape::SavedNbt(item) => reader.seed(*item, out).deserialize(deserializer),

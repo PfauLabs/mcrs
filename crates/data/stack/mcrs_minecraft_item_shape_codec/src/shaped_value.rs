@@ -100,7 +100,7 @@ impl<'de> Deserialize<'de> for ComponentPatchFile {
         if json {
             check_values(file.as_ref()).map_err(de::Error::custom)?;
         }
-        file.read().map(Self)
+        file.as_ref().read_free_nbt().map(Self)
     }
 }
 

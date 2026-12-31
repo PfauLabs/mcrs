@@ -27,7 +27,6 @@ pub struct Deserializer<R: Read + Seek> {
     in_list: bool,
     root_name: RootName,
     scratch: Vec<u8>,
-    _binary: mcrs_minecraft_nbt::BinaryReadGuard,
 }
 
 impl<R: Read + Seek> Deserializer<R> {
@@ -38,7 +37,6 @@ impl<R: Read + Seek> Deserializer<R> {
             in_list: false,
             root_name,
             scratch: Vec::new(),
-            _binary: mcrs_minecraft_nbt::BinaryReadGuard::enter(),
         }
     }
 

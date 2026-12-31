@@ -4,7 +4,7 @@ use serde::de;
 use serde::{Deserialize, Deserializer};
 
 use crate::data_kind::DataKind;
-use crate::json::Json;
+use crate::json::{FreeNbt, Json, free_nbt};
 use crate::node::{Format, Node};
 use crate::read_error::ReadError;
 use crate::reader::Reader;
@@ -92,6 +92,10 @@ impl<'a> DataValueRef<'a> {
 
     pub fn read<'de, T: Deserialize<'de>, E: de::Error>(self) -> Result<T, E> {
         T::deserialize(Reader(self)).map_err(E::custom)
+    }
+
+    pub fn read_free_nbt<'de, T: Deserialize<'de> + FreeNbt, E: de::Error>(self) -> Result<T, E> {
+        free_nbt(self.into_deserializer()).map_err(E::custom)
     }
 
     #[must_use]

@@ -712,45 +712,8 @@ impl Serialize for NbtTag {
 }
 
 impl<'de> Deserialize<'de> for NbtTag {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the visitor type and its impls are local to the deserializer they serve"
-    )]
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct NbtTagVisitor {
-            json_numbers: bool,
-        }
-
-        impl NbtTagVisitor {
-            fn integer(&self, v: i64) -> NbtTag {
-                if !self.json_numbers {
-                    return NbtTag::Long(v);
-                }
-                if let Ok(v) = i8::try_from(v) {
-                    NbtTag::Byte(v)
-                } else if let Ok(v) = i16::try_from(v) {
-                    NbtTag::Short(v)
-                } else if let Ok(v) = i32::try_from(v) {
-                    NbtTag::Int(v)
-                } else {
-                    NbtTag::Long(v)
-                }
-            }
-
-            fn float(&self, v: f64) -> NbtTag {
-                if !self.json_numbers {
-                    return NbtTag::double(v);
-                }
-                if v.fract() == 0.0 && (-9223372036854775808.0..9223372036854775808.0).contains(&v)
-                {
-                    self.integer(v as i64)
-                } else if f64::from(v as f32) == v {
-                    NbtTag::float(v as f32)
-                } else {
-                    NbtTag::double(v)
-                }
-            }
-        }
+        struct NbtTagVisitor;
 
         impl<'de> serde::de::Visitor<'de> for NbtTagVisitor {
             type Value = NbtTag;
@@ -776,15 +739,11 @@ impl<'de> Deserialize<'de> for NbtTag {
             }
 
             fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
-                Ok(self.integer(v))
+                Ok(NbtTag::Long(v))
             }
 
-            fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                match i64::try_from(v) {
-                    Ok(v) => Ok(self.integer(v)),
-                    Err(_) if self.json_numbers => Ok(self.float(v as f64)),
-                    Err(err) => Err(E::custom(err)),
-                }
+            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
+                Ok(i64::try_from(v).map_or_else(|_| NbtTag::double(v as f64), NbtTag::Long))
             }
 
             fn visit_f32<E>(self, v: f32) -> Result<Self::Value, E> {
@@ -792,7 +751,7 @@ impl<'de> Deserialize<'de> for NbtTag {
             }
 
             fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
-                Ok(self.float(v))
+                Ok(NbtTag::double(v))
             }
 
             fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
@@ -846,10 +805,7 @@ impl<'de> Deserialize<'de> for NbtTag {
             }
         }
 
-        let visitor = NbtTagVisitor {
-            json_numbers: deserializer.is_human_readable() && !crate::reading_binary(),
-        };
-        deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, visitor)
+        deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, NbtTagVisitor)
     }
 }
 

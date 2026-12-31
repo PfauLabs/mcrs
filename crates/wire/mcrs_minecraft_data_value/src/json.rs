@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_nbt::nbt_tag::fold_duplicate_keys;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag, fold_duplicate_keys};
 use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
@@ -126,5 +127,88 @@ impl<'de> Visitor<'de> for Capture {
 impl<'de> Deserialize<'de> for Json {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_any(Capture)
+    }
+}
+
+pub trait FreeNbt {
+    fn narrow(&mut self);
+}
+
+pub fn free_nbt<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de> + FreeNbt,
+{
+    let json = deserializer.is_human_readable();
+    let mut value = T::deserialize(deserializer)?;
+    if json {
+        value.narrow();
+    }
+    Ok(value)
+}
+
+impl FreeNbt for NbtTag {
+    fn narrow(&mut self) {
+        match self {
+            Self::Long(value) => *self = narrowest_integer(*value),
+            Self::Double(value) => *self = narrowest_number(*value),
+            Self::List(items) => items.narrow(),
+            Self::Compound(compound) => compound.narrow(),
+            _ => {}
+        }
+    }
+}
+
+impl FreeNbt for NbtCompound {
+    fn narrow(&mut self) {
+        for (_, value) in &mut self.child_tags {
+            value.narrow();
+        }
+    }
+}
+
+impl<T: FreeNbt> FreeNbt for Option<T> {
+    fn narrow(&mut self) {
+        if let Some(value) = self {
+            value.narrow();
+        }
+    }
+}
+
+impl<T: FreeNbt> FreeNbt for Vec<T> {
+    fn narrow(&mut self) {
+        for value in self {
+            value.narrow();
+        }
+    }
+}
+
+impl<K, T: FreeNbt> FreeNbt for BTreeMap<K, T> {
+    fn narrow(&mut self) {
+        for value in self.values_mut() {
+            value.narrow();
+        }
+    }
+}
+
+fn narrowest_integer(value: i64) -> NbtTag {
+    if let Ok(value) = i8::try_from(value) {
+        NbtTag::Byte(value)
+    } else if let Ok(value) = i16::try_from(value) {
+        NbtTag::Short(value)
+    } else if let Ok(value) = i32::try_from(value) {
+        NbtTag::Int(value)
+    } else {
+        NbtTag::Long(value)
+    }
+}
+
+fn narrowest_number(value: f64) -> NbtTag {
+    if value.fract() == 0.0 && (-9223372036854775808.0..9223372036854775808.0).contains(&value) {
+        narrowest_integer(value as i64)
+    } else if f64::from(value as f32) == value {
+        NbtTag::float(value as f32)
+    } else {
+        NbtTag::double(value)
     }
 }

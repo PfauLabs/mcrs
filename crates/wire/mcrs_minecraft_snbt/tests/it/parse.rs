@@ -1,5 +1,6 @@
 use std::io::Cursor;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
@@ -74,7 +75,7 @@ fn formats_numbers_like_java() {
 #[test]
 fn json_numbers_are_typed_like_json_ops() {
     for case in &GOLDEN.json_typing {
-        let tag: NbtTag = serde_json::from_str(&case.json).unwrap();
+        let tag: NbtTag = free_nbt(&mut serde_json::Deserializer::from_str(&case.json)).unwrap();
         assert_eq!(write(&tag), case.tag, "{}", case.json);
     }
 }
