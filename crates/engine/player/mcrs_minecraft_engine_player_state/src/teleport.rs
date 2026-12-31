@@ -74,9 +74,7 @@ pub(crate) fn place_player(
 pub struct Arrival {
     pub(crate) from: Option<Place>,
     pub(crate) transform: Transform,
-    position: DVec3,
-    look: Look,
-    flags: RelativeFlags,
+    step: Teleport,
     look_at: Option<ClientboundPlayerLookAt>,
     pub(crate) level_load: LevelLoad,
     kept: KeptPlayerData,
@@ -102,9 +100,12 @@ impl Arrival {
         Self {
             from: None,
             transform,
-            position: transform.translation,
-            look: transform.rotation.into(),
-            flags: RelativeFlags::default(),
+            step: Teleport {
+                position: transform.translation,
+                velocity: DVec3::ZERO,
+                look: transform.rotation.into(),
+                relative: RelativeFlags::default(),
+            },
             look_at: None,
             level_load: LevelLoad::Kept,
             kept: KeptPlayerData::new()
@@ -139,9 +140,10 @@ impl Arrival {
     #[must_use]
     pub fn stepped(transform: Transform, step: &Teleport) -> Self {
         Self {
-            position: step.position,
-            look: step.look,
-            flags: step.relative,
+            step: Teleport {
+                velocity: DVec3::ZERO,
+                ..*step
+            },
             ..Self::absolute(transform)
         }
     }
@@ -218,13 +220,7 @@ impl Arrival {
     }
 
     pub fn position_packet(&self, teleport_id: i32) -> ClientboundPlayerPosition {
-        ClientboundPlayerPosition {
-            teleport_id: VarInt(teleport_id),
-            position: self.position,
-            velocity: DVec3::ZERO,
-            look: self.look,
-            flags: self.flags,
-        }
+        position_packet(teleport_id, &self.step)
     }
 }
 

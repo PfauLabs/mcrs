@@ -179,8 +179,11 @@ impl TabPlayer {
 }
 
 pub(crate) fn player_of(players: &[TabPlayer], uuid: Uuid) -> Option<&TabPlayer> {
-    let at = players
-        .binary_search_by(|player| player.uuid.cmp(&uuid))
-        .ok()?;
-    players.get(at)
+    players.get(place_of(players, uuid)?)
+}
+
+pub(crate) fn place_of(players: &[TabPlayer], uuid: Uuid) -> Option<usize> {
+    players
+        .binary_search_by_key(&uuid, |player| player.uuid)
+        .ok()
 }

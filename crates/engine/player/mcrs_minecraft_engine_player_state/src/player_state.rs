@@ -90,14 +90,9 @@ impl<'de, const N: usize> Deserialize<'de> for Ints<N> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(transparent)]
 pub struct EntitySave(NbtCompound);
-
-impl Serialize for EntitySave {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(serializer)
-    }
-}
 
 impl<'de> Deserialize<'de> for EntitySave {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -146,120 +141,59 @@ pub struct GlobalPos {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(try_from = "RawRespawn")]
+#[serde(deny_unknown_fields)]
 pub struct Respawn {
     pub dimension: String,
     pub pos: Ints<3>,
+    #[serde(deserialize_with = "respawn_yaw")]
     pub yaw: f32,
+    #[serde(deserialize_with = "respawn_pitch")]
     pub pitch: f32,
+    #[serde(default)]
     pub forced: bool,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawRespawn {
-    dimension: String,
-    pos: Ints<3>,
-    yaw: f32,
-    pitch: f32,
-    #[serde(default)]
-    forced: bool,
+fn respawn_yaw<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    respawn_angle(deserializer, "yaw", 180.0)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum RespawnError {
-    Yaw(f32),
-    Pitch(f32),
+fn respawn_pitch<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    respawn_angle(deserializer, "pitch", 90.0)
 }
 
-impl fmt::Display for RespawnError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Yaw(yaw) => write!(f, "respawn yaw {yaw} is outside -180 through 180"),
-            Self::Pitch(pitch) => write!(f, "respawn pitch {pitch} is outside -90 through 90"),
-        }
+fn respawn_angle<'de, D: Deserializer<'de>>(
+    deserializer: D,
+    name: &str,
+    limit: f32,
+) -> Result<f32, D::Error> {
+    let angle = f32::deserialize(deserializer)?;
+    if !(-limit..=limit).contains(&angle) {
+        return Err(D::Error::custom(format!(
+            "respawn {name} {angle} is outside -{limit} through {limit}"
+        )));
     }
-}
-
-impl core::error::Error for RespawnError {}
-
-impl TryFrom<RawRespawn> for Respawn {
-    type Error = RespawnError;
-
-    fn try_from(raw: RawRespawn) -> Result<Self, RespawnError> {
-        if !(-180.0..=180.0).contains(&raw.yaw) {
-            return Err(RespawnError::Yaw(raw.yaw));
-        }
-        if !(-90.0..=90.0).contains(&raw.pitch) {
-            return Err(RespawnError::Pitch(raw.pitch));
-        }
-        Ok(Self {
-            dimension: raw.dimension,
-            pos: raw.pos,
-            yaw: raw.yaw,
-            pitch: raw.pitch,
-            forced: raw.forced,
-        })
-    }
+    Ok(angle)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(try_from = "RawWardenTracker", into = "RawWardenTracker")]
-pub struct WardenSpawnTracker {
-    pub ticks_since_last_warning: u32,
-    pub warning_level: u32,
-    pub cooldown_ticks: u32,
-}
-
-#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct RawWardenTracker {
-    #[serde(default)]
-    ticks_since_last_warning: i32,
-    #[serde(default)]
-    warning_level: i32,
-    #[serde(default)]
-    cooldown_ticks: i32,
+pub struct WardenSpawnTracker {
+    #[serde(default, deserialize_with = "not_negative")]
+    pub ticks_since_last_warning: i32,
+    #[serde(default, deserialize_with = "not_negative")]
+    pub warning_level: i32,
+    #[serde(default, deserialize_with = "not_negative")]
+    pub cooldown_ticks: i32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct NegativeWardenField(&'static str);
-
-impl fmt::Display for NegativeWardenField {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "warden_spawn_tracker.{} is negative", self.0)
+fn not_negative<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i32, D::Error> {
+    let value = i32::deserialize(deserializer)?;
+    if value < 0 {
+        return Err(D::Error::custom(format!(
+            "a warden_spawn_tracker value is negative: {value}"
+        )));
     }
-}
-
-impl core::error::Error for NegativeWardenField {}
-
-impl TryFrom<RawWardenTracker> for WardenSpawnTracker {
-    type Error = NegativeWardenField;
-
-    fn try_from(raw: RawWardenTracker) -> Result<Self, NegativeWardenField> {
-        let field = |name: &'static str, value: i32| {
-            u32::try_from(value).map_err(|_| NegativeWardenField(name))
-        };
-        Ok(Self {
-            ticks_since_last_warning: field(
-                "ticks_since_last_warning",
-                raw.ticks_since_last_warning,
-            )?,
-            warning_level: field("warning_level", raw.warning_level)?,
-            cooldown_ticks: field("cooldown_ticks", raw.cooldown_ticks)?,
-        })
-    }
-}
-
-impl From<WardenSpawnTracker> for RawWardenTracker {
-    fn from(value: WardenSpawnTracker) -> Self {
-        let field = |value: u32| i32::try_from(value).unwrap_or(i32::MAX);
-        Self {
-            ticks_since_last_warning: field(value.ticks_since_last_warning),
-            warning_level: field(value.warning_level),
-            cooldown_ticks: field(value.cooldown_ticks),
-        }
-    }
+    Ok(value)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
