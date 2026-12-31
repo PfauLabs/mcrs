@@ -151,10 +151,9 @@ fn raw_bytes_take_the_rest_of_the_input() {
         assert!(borrows_from(raw.0, input));
         assert_eq!(encoded(&raw).as_deref(), Ok(input));
     }
-    let mut raw = RawBytes::from(&[1_u8, 2, 3][..]);
+    let raw = RawBytes::from(&[1_u8, 2, 3][..]);
     assert_eq!(raw.len(), 3);
-    *raw = &raw.0[1..];
-    assert_eq!(<&[u8]>::from(raw), &[2, 3]);
+    assert_eq!(<&[u8]>::from(raw), &[1, 2, 3]);
     assert_eq!(RawBytes::default(), RawBytes(&[]));
 }
 

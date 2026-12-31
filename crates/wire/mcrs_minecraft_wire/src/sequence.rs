@@ -1,4 +1,4 @@
-use std::ops::{Deref, DerefMut};
+use std::ops::Deref;
 
 use crate::input::{check_limit, take, take_array};
 use crate::{Decode, DecodeWithin, Encode, EncodeWithin, Result, Sink, decode_count, encode_count};
@@ -170,12 +170,6 @@ impl<'a> Deref for RawBytes<'a> {
 
     fn deref(&self) -> &Self::Target {
         &self.0
-    }
-}
-
-impl DerefMut for RawBytes<'_> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
     }
 }
 
