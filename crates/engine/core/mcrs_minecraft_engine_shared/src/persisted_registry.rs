@@ -3,9 +3,8 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
-use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef};
+use mcrs_minecraft_nbt_serde::from_tag_ref;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::PlayerDat;
 use serde::Serialize;
@@ -96,16 +95,16 @@ impl PersistedSnapshot {
         self.fields.remove(key)
     }
 
-    pub fn get(&self, key: &str) -> Option<&NbtTag> {
-        self.fields.get(key)
+    pub fn get(&self, key: &str) -> Option<TagRef<'_>> {
+        self.fields.get(key).map(NbtTag::view)
     }
 
     pub fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&'static str, &NbtTag)> {
-        self.fields.iter().map(|(key, tag)| (*key, tag))
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, TagRef<'_>)> {
+        self.fields.iter().map(|(key, tag)| (*key, tag.view()))
     }
 
     pub fn get_as<T: DeserializeOwned>(
@@ -115,7 +114,7 @@ impl PersistedSnapshot {
         let Some(tag) = self.joined(keys) else {
             return Ok(None);
         };
-        decode_persisted(keys.first().copied().unwrap_or_default(), tag).map(Some)
+        decode_persisted(keys.first().copied().unwrap_or_default(), tag.view()).map(Some)
     }
 
     pub fn put<T: Serialize>(
@@ -167,9 +166,9 @@ impl PersistedSnapshot {
 
 pub fn decode_persisted<T: DeserializeOwned>(
     key: &'static str,
-    tag: NbtTag,
+    tag: TagRef<'_>,
 ) -> Result<T, PersistedError> {
-    from_tag(tag).map_err(|source| PersistedError::Decode { key, source })
+    from_tag_ref(tag).map_err(|source| PersistedError::Decode { key, source })
 }
 
 pub fn encode_persisted<T: Serialize>(
@@ -186,7 +185,7 @@ pub trait PersistedForm<T>: Serialize + DeserializeOwned {
 }
 
 type Capture = fn(&World, Entity, CaptureCause) -> Result<Option<NbtTag>, PersistedError>;
-type Apply = fn(&mut World, Entity, &NbtTag) -> Result<(), PersistedError>;
+type Apply = fn(&mut World, Entity, TagRef<'_>) -> Result<(), PersistedError>;
 
 #[derive(Clone, Copy)]
 struct PersistedCodec {
@@ -297,7 +296,7 @@ impl PersistedRegistry {
             let Some(tag) = snapshot.joined(codec.keys) else {
                 continue;
             };
-            (codec.apply)(world, entity, &tag)?;
+            (codec.apply)(world, entity, tag.view())?;
         }
         Ok(())
     }
@@ -386,11 +385,15 @@ where
     encode_persisted(std::any::type_name::<T>(), component).map(Some)
 }
 
-fn apply_component<T>(world: &mut World, entity: Entity, tag: &NbtTag) -> Result<(), PersistedError>
+fn apply_component<T>(
+    world: &mut World,
+    entity: Entity,
+    tag: TagRef<'_>,
+) -> Result<(), PersistedError>
 where
     T: Component + DeserializeOwned,
 {
-    let component: T = decode_persisted(std::any::type_name::<T>(), tag.clone())?;
+    let component: T = decode_persisted(std::any::type_name::<T>(), tag)?;
     insert(world, entity, component)
 }
 
@@ -409,13 +412,17 @@ where
     encode_persisted(std::any::type_name::<T>(), &F::from_value(component)).map(Some)
 }
 
-fn apply_form<T, F>(world: &mut World, entity: Entity, tag: &NbtTag) -> Result<(), PersistedError>
+fn apply_form<T, F>(
+    world: &mut World,
+    entity: Entity,
+    tag: TagRef<'_>,
+) -> Result<(), PersistedError>
 where
     T: Component,
     F: PersistedForm<T>,
 {
     let key = std::any::type_name::<T>();
-    let form: F = decode_persisted(key, tag.clone())?;
+    let form: F = decode_persisted(key, tag)?;
     let component = form
         .into_value()
         .map_err(|message| PersistedError::Decode {
@@ -566,8 +573,8 @@ mod tests {
         let snapshot = registry
             .capture(&world, entity, CaptureCause::Autosave)
             .unwrap();
-        assert_eq!(snapshot.get("X"), Some(&NbtTag::Int(1)));
-        assert_eq!(snapshot.get("Y"), Some(&NbtTag::Int(2)));
+        assert_eq!(snapshot.get("X"), Some(TagRef::Int(1)));
+        assert_eq!(snapshot.get("Y"), Some(TagRef::Int(2)));
 
         let other = world.spawn_empty().id();
         registry.apply(&mut world, other, &snapshot).unwrap();

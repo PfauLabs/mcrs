@@ -36,7 +36,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -398,7 +398,7 @@ fn an_inventory_crosses_a_dimension_change() {
         .resource::<PersistedRegistry>()
         .capture_file(world, arrived, CaptureCause::Autosave)
         .unwrap();
-    assert_eq!(saved.get("Inventory"), Some(&NbtTag::from(items)));
+    assert_eq!(saved.get("Inventory"), Some(NbtTag::from(items).view()));
 }
 
 static CAPTURED: Mutex<Vec<(WorldId, CaptureCause)>> = Mutex::new(Vec::new());
@@ -585,7 +585,7 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
         .resource::<PersistedRegistry>()
         .capture_file(world, arrived, CaptureCause::Autosave)
         .unwrap();
-    assert_eq!(saved.get(SCORE_KEYS[0]), Some(&NbtTag::Int(42)));
+    assert_eq!(saved.get(SCORE_KEYS[0]), Some(TagRef::Int(42)));
     drop(server);
     let _ = std::fs::remove_dir_all(save_dir);
 }

@@ -2,7 +2,7 @@ use mcrs_minecraft_inventory_player::{HOTBAR, MAIN};
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
 use mcrs_minecraft_item_stack_saved::{read_saved, read_saved_with_slot};
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{CompoundRef, NbtCompound, NbtTag};
 
 use crate::player_file::{
     EQUIPMENT, EQUIPMENT_KEY, EquipmentKey, FILE_KEYS, INVENTORY_KEY, PlayerFile, is_slot_key,
@@ -10,7 +10,7 @@ use crate::player_file::{
 use crate::{FileError, PlayerInventoryFile, PlayerItems};
 
 pub fn read<L: NameIds + Prototypes>(
-    player: &NbtCompound,
+    player: CompoundRef<'_>,
     names: &L,
 ) -> Result<PlayerInventoryFile, FileError> {
     let file: PlayerFile = mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(file_keys(player)))
@@ -45,7 +45,6 @@ pub fn read<L: NameIds + Prototypes>(
         .unwrap_or(0);
     let kept_equipment: NbtCompound = file
         .equipment
-        .child_tags
         .into_iter()
         .filter(|(key, _)| !is_slot_key(key))
         .collect();
@@ -55,24 +54,23 @@ pub fn read<L: NameIds + Prototypes>(
     })
 }
 
-fn file_keys(player: &NbtCompound) -> NbtCompound {
+fn file_keys(player: CompoundRef<'_>) -> NbtCompound {
     player
-        .child_tags
         .iter()
-        .filter(|(key, _)| FILE_KEYS.contains(&key.as_str()))
-        .cloned()
+        .filter(|(key, _)| FILE_KEYS.iter().any(|known| key == *known))
+        .map(|(key, tag)| (key, tag.to_tag()))
         .collect()
 }
 
-fn bad_key(player: &NbtCompound) -> &'static str {
+fn bad_key(player: CompoundRef<'_>) -> &'static str {
     FILE_KEYS
         .into_iter()
         .find(|key| {
-            let Some(tag) = player.node(key) else {
+            let Some(tag) = player.get(key) else {
                 return false;
             };
             let mut alone = NbtCompound::new();
-            alone.insert(*key, tag.clone());
+            alone.insert(*key, tag.to_tag());
             mcrs_minecraft_nbt_serde::from_tag::<PlayerFile>(NbtTag::Compound(alone)).is_err()
         })
         .unwrap_or(INVENTORY_KEY)

@@ -14,8 +14,8 @@ use mcrs_minecraft_entity_attribute::InstanceChange;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::SavedAttributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_nbt::NbtTag;
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
+use mcrs_minecraft_nbt_serde::from_tag_ref;
 use mcrs_minecraft_nbt_serde::to_gzip_bytes_vec;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::parse_player_dat;
@@ -39,7 +39,7 @@ fn main() -> anyhow::Result<()> {
     let bases = attribute_bases(EntityType::Player).context("the player has no attribute set")?;
     let saved: SavedAttributes = match dat.get(ATTRIBUTES) {
         Some(tag) => {
-            from_tag(tag.clone()).with_context(|| format!("{}: {ATTRIBUTES}", path.display()))?
+            from_tag_ref(tag).with_context(|| format!("{}: {ATTRIBUTES}", path.display()))?
         }
         None => SavedAttributes::default(),
     };
@@ -75,7 +75,11 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let written = to_nbt_tag(&edited)?;
-    if let Some(note) = rewrite_note(dat.get(ATTRIBUTES), &written, &edits) {
+    if let Some(note) = rewrite_note(
+        dat.get(ATTRIBUTES).map(TagRef::to_tag).as_ref(),
+        &written,
+        &edits,
+    ) {
         eprintln!("{note}");
     }
     dat.root.insert(ATTRIBUTES, written);

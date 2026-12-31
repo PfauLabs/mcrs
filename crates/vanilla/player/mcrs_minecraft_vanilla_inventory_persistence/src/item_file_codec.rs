@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::SlotStack;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 
 use crate::EnderItems;
 use crate::player_file_codec::decode_error;
@@ -29,20 +29,23 @@ pub(crate) fn register_ender_items(app: &mut App) -> Result<(), PersistedRegistr
 }
 
 fn slot_stacks(
-    tag: &NbtTag,
+    tag: TagRef<'_>,
     names: &RegistryNames<'_>,
 ) -> Result<Vec<SlotStack<ItemStack>>, PersistedError> {
-    let NbtTag::List(entries) = tag else {
+    let TagRef::List(entries) = tag else {
         return Err(decode_error(ENDER_ITEMS, "expected a list of slot stacks"));
     };
     entries
         .iter()
         .map(|entry| {
-            let NbtTag::Compound(compound) = entry else {
+            let TagRef::Compound(compound) = entry else {
                 return Err(decode_error(ENDER_ITEMS, "expected a slot stack compound"));
             };
-            let slotted = mcrs_minecraft_item_stack_saved::read_saved_with_slot(compound, names)
-                .map_err(|error| decode_error(ENDER_ITEMS, error))?;
+            let slotted = mcrs_minecraft_item_stack_saved::read_saved_with_slot(
+                &compound.to_compound(),
+                names,
+            )
+            .map_err(|error| decode_error(ENDER_ITEMS, error))?;
             Ok(SlotStack {
                 slot: slotted.slot,
                 stack: ItemStack::normalize(slotted.stack, names),
@@ -79,7 +82,7 @@ fn capture_ender_items(
 fn apply_ender_items(
     world: &mut World,
     holder: Entity,
-    tag: &NbtTag,
+    tag: TagRef<'_>,
 ) -> Result<(), PersistedError> {
     let names = registry_names(world).map_err(|missing| decode_error(ENDER_ITEMS, missing))?;
     let mut items = slot_stacks(tag, &names)?;

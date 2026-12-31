@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_player_flow::{PlayerPersistencePlugin, write_player};
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile};
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use mcrs_minecraft_player_file_fixtures::{load_player_file, temp_world_dir};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -26,7 +26,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
     let dir = temp_world_dir().unwrap();
     let id = Uuid::from_u128(0x7);
     let mut dat = PlayerDat::default();
-    dat.root.child_tags.clear();
+    dat.root.clear();
     dat.root.insert("Health", NbtTag::Float(7.0));
     write_player_dat(&dir, id, &dat).unwrap();
 
@@ -57,12 +57,12 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
     let saved = read_player_dat(&dir, id).unwrap().unwrap();
     assert_eq!(
         saved.get("Health"),
-        Some(&NbtTag::Float(3.5)),
+        Some(TagRef::Float(3.5)),
         "a save writes the health the player has at that moment"
     );
     assert_eq!(
         saved.get("DeathTime"),
-        Some(&NbtTag::Short(0)),
+        Some(TagRef::Short(0)),
         "a living player saves a death time of zero"
     );
 
@@ -98,7 +98,7 @@ fn a_saved_health_outside_the_valid_range_loads_as_the_maximum_health() {
     for (raw_id, saved_health, case) in cases {
         let id = Uuid::from_u128(raw_id);
         let mut dat = PlayerDat::default();
-        dat.root.child_tags.clear();
+        dat.root.clear();
         dat.root.insert("Health", NbtTag::Float(saved_health));
         write_player_dat(&dir, id, &dat).unwrap();
         let profile = GameProfile {
@@ -125,7 +125,7 @@ fn a_dead_saved_player_loads_dying_and_its_death_time_counts_on() {
     let dir = temp_world_dir().unwrap();
     let id = Uuid::from_u128(0x20);
     let mut dat = PlayerDat::default();
-    dat.root.child_tags.clear();
+    dat.root.clear();
     dat.root.insert("Health", NbtTag::Float(0.0));
     dat.root.insert("DeathTime", NbtTag::Short(5));
     write_player_dat(&dir, id, &dat).unwrap();

@@ -59,7 +59,7 @@ fn main() -> anyhow::Result<()> {
         DEFAULT_INFLATE_LIMIT,
         &mut Budget::unlimited(),
     )?;
-    let inventory = read(&player, &ItemNamesOnly(table))?;
+    let inventory = read(player.view(), &ItemNamesOnly(table))?;
     for (slot, stack) in inventory.items.slots.iter().enumerate() {
         if let Some(stack) = stack {
             let name = table

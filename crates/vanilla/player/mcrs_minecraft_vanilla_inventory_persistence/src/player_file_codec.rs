@@ -7,7 +7,7 @@ use mcrs_minecraft_inventory_file::{FileError, INVENTORY_KEY, PlayerInventoryFil
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{ListRef, NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_player_holders::restore_holders;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -36,15 +36,15 @@ pub(crate) fn capture_player_file(
 pub(crate) fn apply_player_file(
     world: &mut World,
     player: Entity,
-    tag: &NbtTag,
+    tag: TagRef<'_>,
 ) -> Result<(), PersistedError> {
     let names = registry_names(world).map_err(|missing| decode_error(INVENTORY_KEY, missing))?;
-    let NbtTag::Compound(compound) = tag else {
+    let TagRef::Compound(compound) = tag else {
         return Err(decode_error(INVENTORY_KEY, FileError::NotACompound));
     };
     let file = mcrs_minecraft_inventory_file::read(compound, &names)
         .map_err(|error| decode_error(file_key(error), error))?;
-    let saved = compound.node_list(INVENTORY_KEY).map_or(0, <[NbtTag]>::len);
+    let saved = compound.get_list(INVENTORY_KEY).map_or(0, ListRef::len);
     let loaded = file
         .items
         .slots

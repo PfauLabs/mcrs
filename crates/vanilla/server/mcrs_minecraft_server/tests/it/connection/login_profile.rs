@@ -37,7 +37,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::{NbtCompound, Number};
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
@@ -815,7 +815,8 @@ fn spawned_health(app: &App, dim: Entity, session: PlayerSession) -> Option<f32>
             _ => None,
         })?
         .get("Health")?
-        .extract_float()
+        .as_number()
+        .map(Number::to_f32)
 }
 
 #[test]

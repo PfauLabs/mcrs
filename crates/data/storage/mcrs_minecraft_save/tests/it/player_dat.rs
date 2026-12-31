@@ -6,7 +6,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, Number, TagRef};
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 use uuid::Uuid;
@@ -42,45 +42,43 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
         dat.dimension().as_ref(),
         Some(&mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.to_buf())
     );
-    assert_eq!(
-        dat.get("SelectedItemSlot").and_then(NbtTag::extract_int),
-        Some(3)
-    );
+    assert_eq!(dat.get("SelectedItemSlot"), Some(TagRef::Int(3)));
     let inventory = dat
         .get("Inventory")
-        .and_then(NbtTag::extract_list)
+        .and_then(TagRef::as_list)
         .expect("the vanilla file has an inventory");
     let slots: Vec<i8> = inventory
         .iter()
-        .filter_map(|entry| entry.extract_compound()?.get_byte("Slot"))
+        .filter_map(|entry| match entry.as_compound()?.get("Slot")? {
+            TagRef::Byte(slot) => Some(slot),
+            _ => None,
+        })
         .collect();
     assert_eq!(slots, [0, 3, 9, 10, 20, 35]);
-    let ids: Vec<&str> = inventory
+    let ids: Vec<_> = inventory
         .iter()
-        .filter_map(|entry| entry.extract_compound()?.get_string("id"))
+        .filter_map(|entry| entry.as_compound()?.get_str("id"))
         .collect();
     assert_eq!(ids[0], "minecraft:diamond_sword");
     assert_eq!(
-        inventory[2].extract_compound().and_then(|entry| entry
-            .get_int("count")
-            .or_else(|| entry.get_byte("count").map(i32::from))),
+        inventory
+            .get_compound(2)
+            .and_then(|entry| entry.get("count")?.as_number())
+            .map(Number::to_i32),
         Some(64)
     );
     let equipment = dat
         .get("equipment")
-        .and_then(NbtTag::extract_compound)
+        .and_then(TagRef::as_compound)
         .expect("the vanilla file has equipment");
-    let mut equipment_keys: Vec<&str> = equipment
-        .child_tags
-        .iter()
-        .map(|(key, _)| key.as_str())
-        .collect();
+    let mut equipment_keys: Vec<_> = equipment.iter().map(|(key, _)| key.as_str()).collect();
     equipment_keys.sort_unstable();
     assert_eq!(equipment_keys, ["chest", "offhand"]);
     assert_eq!(
         equipment
-            .node_compound("chest")
-            .and_then(|entry| entry.get_string("id")),
+            .get_compound("chest")
+            .and_then(|entry| entry.get_str("id"))
+            .as_deref(),
         Some("minecraft:leather_chestplate")
     );
     for key in [
@@ -96,7 +94,7 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     ] {
         assert!(dat.get(key).is_some(), "the key {key} is kept");
     }
-    assert_eq!(dat.get("Fire").and_then(NbtTag::extract_short), Some(-20));
+    assert_eq!(dat.get("Fire"), Some(TagRef::Short(-20)));
 
     let other = Uuid::from_u128(0x5678);
     write_player_dat(&world, other, &dat).unwrap();

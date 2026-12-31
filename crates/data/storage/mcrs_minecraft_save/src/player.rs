@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::NbtCompound;
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -24,34 +24,32 @@ impl PlayerDat {
         Self { data_version, root }
     }
 
-    pub fn get(&self, key: &str) -> Option<&NbtTag> {
-        self.root.node(key)
+    pub fn get(&self, key: &str) -> Option<TagRef<'_>> {
+        self.root.get(key)
     }
 
     pub fn pos(&self) -> Option<[f64; 3]> {
-        let list = self.get(POS)?.extract_list()?;
-        let [x, y, z] = list else {
-            return None;
+        let list = self.get(POS)?.as_list()?;
+        let double = |index| match list.get(index)? {
+            TagRef::Double(value) => Some(value),
+            _ => None,
         };
-        Some([
-            x.extract_double()?,
-            y.extract_double()?,
-            z.extract_double()?,
-        ])
+        (list.len() == 3).then_some([double(0)?, double(1)?, double(2)?])
     }
 
     pub fn rotation(&self) -> Option<[f32; 2]> {
-        let list = self.get(ROTATION)?.extract_list()?;
-        let [yaw, pitch] = list else {
-            return None;
+        let list = self.get(ROTATION)?.as_list()?;
+        let float = |index| match list.get(index)? {
+            TagRef::Float(value) => Some(value),
+            _ => None,
         };
-        Some([yaw.extract_float()?, pitch.extract_float()?])
+        (list.len() == 2).then_some([float(0)?, float(1)?])
     }
 
     pub fn dimension(
         &self,
     ) -> Option<ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>> {
-        let text = self.get(DIMENSION)?.extract_string()?;
+        let text = self.get(DIMENSION)?.as_str()?.as_str();
         let location = text.parse::<ResourceLocationBuf>().ok()?;
         Some(ResourceKeyBuf::from_location(location))
     }
@@ -160,9 +158,9 @@ pub fn parse_player_dat(bytes: &[u8], path: &Path) -> Result<PlayerDat, SaveErro
             field: DIMENSION,
             value: dat
                 .get(DIMENSION)
-                .and_then(NbtTag::extract_string)
-                .unwrap_or_default()
-                .to_owned(),
+                .and_then(TagRef::as_str)
+                .map(|name| name.as_str().into_owned())
+                .unwrap_or_default(),
             expected: "a resource location",
         });
     }

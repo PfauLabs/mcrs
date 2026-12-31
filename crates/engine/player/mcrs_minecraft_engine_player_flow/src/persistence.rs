@@ -22,7 +22,7 @@ use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
-use mcrs_minecraft_nbt::NbtTag;
+use mcrs_minecraft_nbt::{NbtTag, TagRef};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
@@ -196,8 +196,8 @@ fn invalid_pose(error: NanPos) -> PersistedError {
     }
 }
 
-fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let pose: SavedTransform = decode_persisted("Pos", tag.clone())?;
+fn apply_pose(world: &mut World, player: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    let pose: SavedTransform = decode_persisted("Pos", tag)?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
     if let Some(translation) = pose.translation().map_err(invalid_pose)? {
         transform.translation = translation;
@@ -224,8 +224,8 @@ fn capture_frozen(
         .transpose()
 }
 
-fn apply_frozen(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let frozen: FrozenTicks = decode_persisted(FROZEN_KEY, tag.clone())?;
+fn apply_frozen(world: &mut World, player: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    let frozen: FrozenTicks = decode_persisted(FROZEN_KEY, tag)?;
     world
         .get_entity_mut(player)
         .map_err(|_| PersistedError::NoEntity(player))?
@@ -249,10 +249,10 @@ fn capture_carried_state(
 fn apply_carried_state(
     world: &mut World,
     player: Entity,
-    tag: &NbtTag,
+    tag: TagRef<'_>,
 ) -> Result<(), PersistedError> {
     let carried: CarriedFileState =
-        decode_persisted(std::any::type_name::<CarriedFileState>(), tag.clone())?;
+        decode_persisted(std::any::type_name::<CarriedFileState>(), tag)?;
     let mut entity = world
         .get_entity_mut(player)
         .map_err(|_| PersistedError::NoEntity(player))?;
@@ -275,8 +275,8 @@ fn capture_uuid(
     encode_persisted("UUID", &Ints(uuid_to_int_array(profile.id))).map(Some)
 }
 
-fn apply_uuid(_: &mut World, _: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    decode_persisted::<Ints<4>>("UUID", tag.clone()).map(drop)
+fn apply_uuid(_: &mut World, _: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    decode_persisted::<Ints<4>>("UUID", tag).map(drop)
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -318,8 +318,8 @@ fn capture_health(
     .map(Some)
 }
 
-fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedHealth = decode_persisted(HEALTH_KEY, tag.clone())?;
+fn apply_health(world: &mut World, player: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    let saved: SavedHealth = decode_persisted(HEALTH_KEY, tag)?;
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }
@@ -446,8 +446,12 @@ fn capture_abilities(
     .map(Some)
 }
 
-fn apply_abilities(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedAbilities = decode_persisted(ABILITIES_KEY, tag.clone())?;
+fn apply_abilities(
+    world: &mut World,
+    player: Entity,
+    tag: TagRef<'_>,
+) -> Result<(), PersistedError> {
+    let saved: SavedAbilities = decode_persisted(ABILITIES_KEY, tag)?;
     let speeds = saved.speeds();
     let flying = PlayerFlying(saved.flying);
     world
@@ -822,7 +826,7 @@ pub fn save_player(
     };
     let root = registry.capture_file(world, player, cause)?.into_compound();
     for key in POSE_KEYS {
-        if root.node(key).is_none() {
+        if !root.contains_key(key) {
             return Err(PersistedError::Incomplete(key));
         }
     }
@@ -1070,23 +1074,18 @@ pub(crate) mod tests {
         let dat = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
         assert_eq!(dat.pos(), Some([1.0, 2.0, 3.0]));
         assert_eq!(dat.rotation(), Some([0.0, 0.0]));
-        assert_eq!(dat.get("playerGameType"), Some(&NbtTag::Int(2)));
+        assert_eq!(dat.get("playerGameType"), Some(TagRef::Int(2)));
         let abilities = dat
             .get("abilities")
-            .and_then(NbtTag::extract_compound)
+            .and_then(TagRef::as_compound)
             .expect("abilities");
         for key in ["invulnerable", "flying", "mayfly", "instabuild", "mayBuild"] {
-            assert!(abilities.get_byte(key).is_some(), "{key}");
+            assert!(matches!(abilities.get(key), Some(TagRef::Byte(_))), "{key}");
         }
         for key in ["flySpeed", "walkSpeed"] {
-            assert!(abilities.node(key).is_some(), "{key}");
+            assert!(abilities.contains_key(key), "{key}");
         }
-        let keys: Vec<&str> = dat
-            .root
-            .child_tags
-            .iter()
-            .map(|(key, _)| key.as_str())
-            .collect();
+        let keys: Vec<_> = dat.root.iter().map(|(key, _)| key.as_str()).collect();
         assert!(
             keys.iter().all(|key| !key.starts_with("mcrs:")),
             "session state in the file: {keys:?}"
@@ -1110,7 +1109,7 @@ pub(crate) mod tests {
 
         let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
 
-        assert_eq!(dat.get("OnGround"), Some(&NbtTag::Byte(1)));
+        assert_eq!(dat.get("OnGround"), Some(TagRef::Byte(1)));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1118,7 +1117,7 @@ pub(crate) mod tests {
     fn the_file_keeps_the_speeds_and_takes_the_other_abilities_from_the_game_mode() {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
-        dat.root.child_tags.clear();
+        dat.root.clear();
         let mut abilities = mcrs_minecraft_nbt::NbtCompound::new();
         abilities.insert("mayfly", 1_i8);
         abilities.insert("flySpeed", 0.2_f32);
@@ -1140,21 +1139,21 @@ pub(crate) mod tests {
         load_player_file(app.world_mut(), player, &dir);
         let written = |app: &mut App| {
             let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
-            let abilities = dat.get("abilities").and_then(NbtTag::extract_compound);
-            let abilities = abilities.expect("abilities").clone();
+            let abilities = dat.get("abilities").and_then(TagRef::as_compound);
+            let abilities = abilities.expect("abilities").to_compound();
             (
-                abilities.get_byte("mayfly"),
-                abilities.get_byte("instabuild"),
-                abilities.node("flySpeed").cloned(),
-                abilities.node("walkSpeed").cloned(),
+                abilities.get("mayfly").map(TagRef::to_tag),
+                abilities.get("instabuild").map(TagRef::to_tag),
+                abilities.get("flySpeed").map(TagRef::to_tag),
+                abilities.get("walkSpeed").map(TagRef::to_tag),
             )
         };
 
         assert_eq!(
             written(&mut app),
             (
-                Some(0),
-                Some(0),
+                Some(NbtTag::Byte(0)),
+                Some(NbtTag::Byte(0)),
                 Some(NbtTag::Float(0.2)),
                 Some(NbtTag::Float(0.3))
             )
@@ -1166,8 +1165,8 @@ pub(crate) mod tests {
         assert_eq!(
             written(&mut app),
             (
-                Some(1),
-                Some(1),
+                Some(NbtTag::Byte(1)),
+                Some(NbtTag::Byte(1)),
                 Some(NbtTag::Float(0.2)),
                 Some(NbtTag::Float(0.3))
             )
@@ -1226,10 +1225,7 @@ pub(crate) mod tests {
 
             write_player(app.world_mut(), player, CaptureCause::Autosave);
             let unchanged = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
-            assert_eq!(
-                unchanged.get(key).and_then(NbtTag::extract_string),
-                Some("value")
-            );
+            assert_eq!(unchanged.get(key), Some(NbtTag::from("value").view()));
             let _ = std::fs::remove_dir_all(dir);
         }
     }
@@ -1254,7 +1250,7 @@ pub(crate) mod tests {
     fn a_file_without_pos_rotation_and_state_keys_loads_with_the_defaults() {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
-        dat.root.child_tags.clear();
+        dat.root.clear();
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
 
         let mut app = persistence_test_app(&dir);
@@ -1631,7 +1627,7 @@ pub(crate) mod tests {
         for (key, tag, expected) in pos_cases.into_iter().chain(rotation_cases) {
             let case = format!("SAVE-PLAYER-002: {key} {tag:?}");
             let mut dat = PlayerDat::default();
-            dat.root.child_tags.clear();
+            dat.root.clear();
             dat.root.insert(key, tag);
             let registry = app.world().resource::<PersistedRegistry>();
             let path = player_dat_path(&dir, test_profile().id);

@@ -39,17 +39,17 @@ pub fn write<L: NameIds + IdNames>(
             saved_file.equipment.insert(key, NbtTag::Compound(saved));
         }
     }
-    for (key, saved) in &file.kept_equipment.child_tags {
-        saved_file.equipment.insert(key, saved.clone());
+    for (key, saved) in file.kept_equipment.iter() {
+        saved_file.equipment.insert(&*key.as_str(), saved.to_tag());
     }
     let Ok(NbtTag::Compound(written)) = mcrs_minecraft_nbt_serde::to_nbt_tag(&saved_file) else {
         return Err(FileError::NotACompound);
     };
-    if written.node(EQUIPMENT_KEY).is_none() {
-        player.child_tags.retain(|(key, _)| key != EQUIPMENT_KEY);
+    if !written.contains_key(EQUIPMENT_KEY) {
+        player.retain(|key, _| key != EQUIPMENT_KEY);
     }
-    for (key, tag) in written.child_tags {
-        player.insert(&key, tag);
+    for (key, tag) in written {
+        player.insert(key, tag);
     }
     Ok(())
 }
