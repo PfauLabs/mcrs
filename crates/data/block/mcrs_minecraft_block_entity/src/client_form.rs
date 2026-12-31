@@ -569,6 +569,21 @@ impl SavedSink for KnownTexts<'_> {
     }
 }
 
+const UNSENT_STACKS: [&str; 3] = ["Items", "Book", "RecordItem"];
+
+pub(crate) fn undecoded_stack_key(name: &str, tag: &NbtTag) -> Option<&'static str> {
+    let key = UNSENT_STACKS.into_iter().find(|key| *key == name)?;
+    let decodes = |tag: &NbtTag| {
+        let mut lost = false;
+        stack(tag, &mut lost).is_some() && !lost
+    };
+    let all_decode = match tag {
+        NbtTag::List(stacks) => stacks.iter().all(decodes),
+        single => decodes(single),
+    };
+    (!all_decode).then_some(key)
+}
+
 fn stack(tag: &NbtTag, lost: &mut bool) -> Option<NbtCompound> {
     let NbtTag::Compound(held) = tag else {
         return None;

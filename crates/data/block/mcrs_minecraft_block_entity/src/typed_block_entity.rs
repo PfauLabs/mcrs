@@ -12,7 +12,7 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
 use mcrs_voxel::BlockPos;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::client_data::CAMPFIRE_SLOTS;
 use crate::{
@@ -108,12 +108,14 @@ pub enum TypedBlockEntity {
         #[serde(rename = "Items", default)]
         items: Vec<NbtCompound>,
         #[serde(rename = "CookingTimes", default, serialize_with = "nbt_int_array")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         cooking_times: [i32; CAMPFIRE_SLOTS],
         #[serde(
             rename = "CookingTotalTimes",
             default,
             serialize_with = "nbt_int_array"
         )]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         cooking_total_times: [i32; CAMPFIRE_SLOTS],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         components: Option<NbtCompound>,
@@ -159,6 +161,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         z: i32,
         #[serde(rename = "Book", default, skip_serializing_if = "Option::is_none")]
+        #[serde(deserialize_with = "stack_that_decodes")]
         book: Option<SavedItem>,
         #[serde(rename = "Page", default, skip_serializing_if = "Option::is_none")]
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
@@ -219,6 +222,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         loot_table_seed: i64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(deserialize_with = "stack_that_decodes")]
         item: Option<SavedItem>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         components: Option<NbtCompound>,
@@ -236,6 +240,7 @@ pub enum TypedBlockEntity {
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         loot_table_seed: i64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(deserialize_with = "stack_that_decodes")]
         item: Option<SavedItem>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         components: Option<NbtCompound>,
@@ -403,6 +408,13 @@ pub enum TypedBlockEntity {
         components: Option<NbtCompound>,
     },
     EndGateway(EndGatewayData),
+}
+
+fn stack_that_decodes<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<SavedItem>, D::Error> {
+    let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+    Ok(from_tag(tag).ok())
 }
 
 fn one_f32() -> f32 {

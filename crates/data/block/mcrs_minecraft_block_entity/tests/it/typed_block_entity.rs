@@ -764,3 +764,51 @@ fn a_container_holds_a_loot_table_or_stacks_and_never_both() {
         assert_eq!(read.fault.is_none(), decodes, "{id} {keys}");
     }
 }
+
+#[test]
+fn a_stack_that_does_not_decode_leaves_its_block_entity_in_the_world() {
+    let stack = |slot: i8, count: i32| {
+        let mut item = NbtCompound::new();
+        item.put_byte("Slot", slot);
+        item.put_string("id", "minecraft:bread".to_owned());
+        item.put_int("count", count);
+        NbtTag::Compound(item)
+    };
+    for kind in [
+        BlockEntityType::Chest,
+        BlockEntityType::Campfire,
+        BlockEntityType::Shelf,
+        BlockEntityType::Lectern,
+        BlockEntityType::DecoratedPot,
+        BlockEntityType::BrushableBlock,
+    ] {
+        for count in [0, 100, -1] {
+            let mut compound = NbtCompound::new();
+            compound.put_string("id", kind.as_static_str().to_owned());
+            for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
+                compound.put_int(axis, value);
+            }
+            match kind {
+                BlockEntityType::Lectern => compound.put("Book", stack(0, count)),
+                BlockEntityType::DecoratedPot | BlockEntityType::BrushableBlock => {
+                    compound.put("item", stack(0, count));
+                }
+                _ => compound.put(
+                    "Items",
+                    NbtTag::List(vec![stack(0, 2), stack(1, count), stack(2, 3)]),
+                ),
+            }
+            let loaded = read_in_own_block(compound.clone());
+            assert!(loaded.fault.is_some(), "{kind:?} {count}");
+            assert!(!loaded.entity.is_opaque(), "{kind:?} {count}");
+            let mut saved = loaded.entity.saved().clone();
+            saved
+                .child_tags
+                .retain(|(key, _)| compound.get(key).is_some());
+            assert!(
+                NbtTag::Compound(saved).eq_unordered(&NbtTag::Compound(compound)),
+                "{kind:?} {count}"
+            );
+        }
+    }
+}

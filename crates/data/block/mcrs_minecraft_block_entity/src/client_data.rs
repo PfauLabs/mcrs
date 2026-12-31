@@ -5,6 +5,7 @@ use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 
 use crate::SignText;
+use crate::client_form::undecoded_stack_key;
 use crate::client_form::{
     Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA, location,
 };
@@ -587,6 +588,9 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
     let mut filtered = NbtCompound::new();
     for (name, tag) in &saved.child_tags {
         let Some(key) = keys.iter().find(|key| key.name == name) else {
+            if let Some(held) = undecoded_stack_key(name, tag) {
+                unread.get_or_insert(held);
+            }
             continue;
         };
         let mut lost = false;
