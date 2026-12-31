@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_chat_client::{ChatScreen, Tag};
-use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
+use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later, refuse_packet};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -46,13 +46,11 @@ pub(crate) fn on_commands(
         &STATIC_REGISTRIES,
     ) {
         Ok(graph) => tree.0 = graph,
-        Err(error) => close_connection_later(
+        Err(error) => refuse_packet(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::PacketError {
-                packet: ClientboundCommands::NAME,
-                cause: error.to_string(),
-            },
+            ClientboundCommands::NAME,
+            error.to_string(),
         ),
     }
 }

@@ -1,6 +1,6 @@
 use crate::session::LevelChunksLoad;
 use bevy::prelude::*;
-use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
+use mcrs_minecraft_client_connection::refuse_packet;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -71,22 +71,15 @@ fn in_session(registries: Option<&CurrentRegistries>, spawn: &PlayerSpawnInfo) -
         .is_some_and(|registries| Namer::name(&**registries, spawn.dimension_type_id).is_some())
 }
 
-fn refuse(
-    mut commands: Commands,
-    connection: Entity,
-    packet: &'static str,
-    spawn: &PlayerSpawnInfo,
-) {
-    close_connection_later(
-        commands.reborrow(),
+fn refuse(commands: Commands, connection: Entity, packet: &'static str, spawn: &PlayerSpawnInfo) {
+    refuse_packet(
+        commands,
         connection,
-        ConnectionEnd::PacketError {
-            packet,
-            cause: format!(
-                "dimension type {} is not an entry of the session registries",
-                spawn.dimension_type_id.number()
-            ),
-        },
+        packet,
+        format!(
+            "dimension type {} is not an entry of the session registries",
+            spawn.dimension_type_id.number()
+        ),
     );
 }
 

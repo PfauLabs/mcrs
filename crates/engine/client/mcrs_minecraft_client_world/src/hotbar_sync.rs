@@ -134,7 +134,7 @@ fn send_selected_slot(
     connection.write_packet(&ServerboundSetCarriedItem {
         slot: u16::from(selected.0),
     });
-    last_sent.set_if_neq(LastSentHotbarSlot(selected.0));
+    last_sent.0 = selected.0;
 }
 
 #[cfg(test)]

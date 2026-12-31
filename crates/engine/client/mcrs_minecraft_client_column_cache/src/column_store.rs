@@ -71,12 +71,8 @@ impl ColumnStore {
         if self.dimension.as_ref() == Some(&dimension) {
             return DimensionSwitch::Kept;
         }
-        for (pos, column) in self.columns.drain() {
-            self.changes.push(ColumnChange::Departed(pos, column));
-        }
+        self.clear();
         self.dimension = Some(dimension);
-        self.light_checks.clear();
-        self.unlit_arrivals.clear();
         DimensionSwitch::Switched
     }
 

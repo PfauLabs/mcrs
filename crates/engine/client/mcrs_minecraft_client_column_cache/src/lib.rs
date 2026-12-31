@@ -22,4 +22,4 @@ pub use column_cache_plugin::{ClientTerrainSet, ColumnCachePlugin};
 pub use column_change::ColumnChange;
 pub use column_store::{ColumnStore, DimensionSwitch};
 pub use neighbourhood::Neighbourhood;
-pub use sign::{SignBlock, SignFamily, SignMount, family_and_mount, sign_block, yaw_of};
+pub use sign::{SignBlock, SignFamily, SignMount, sign_block, yaw_of};

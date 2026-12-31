@@ -5104,7 +5104,6 @@ dependencies = [
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_world",
- "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item",
  "mcrs_minecraft_light_engine",
  "mcrs_minecraft_motion_state",
@@ -5720,7 +5719,6 @@ dependencies = [
  "mcrs_minecraft_entity_value",
  "mcrs_minecraft_entity_visual",
  "mcrs_minecraft_environment",
- "mcrs_minecraft_environment_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_inventory_client",
@@ -5901,7 +5899,6 @@ name = "mcrs_minecraft_client_world"
 version = "0.6.0"
 dependencies = [
  "bevy",
- "bytes",
  "getrandom 0.4.1",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
@@ -5910,7 +5907,6 @@ dependencies = [
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
  "mcrs_minecraft_client_connection",
- "mcrs_minecraft_client_fixtures",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_session_fixtures",

@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol::table::Row;
 use mcrs_minecraft_protocol::{Packet, WritePacket};
 
 #[derive(Resource)]
-pub struct HoldsVanillaPack;
+pub(crate) struct HoldsVanillaPack;
 
 #[derive(EntityEvent, Debug)]
 pub struct RegistriesReceived {
