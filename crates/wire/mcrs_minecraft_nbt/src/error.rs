@@ -75,6 +75,7 @@ pub enum ReadError {
     TooDeep,
     TooLarge,
     Budget,
+    Text,
 }
 
 impl core::fmt::Display for ReadError {
@@ -90,6 +91,7 @@ impl core::fmt::Display for ReadError {
             Self::TooDeep => f.write_str("the NBT is nested too deeply"),
             Self::TooLarge => f.write_str("an NBT list or compound is too large"),
             Self::Budget => f.write_str("the NBT exceeds its budget"),
+            Self::Text => MalformedString.fmt(f),
         }
     }
 }

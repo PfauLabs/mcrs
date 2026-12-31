@@ -1,4 +1,5 @@
 use mcrs_minecraft_nbt::WriteError;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -6,8 +7,8 @@ use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::support::{
-    ByteArray, Fault, IntArray, LongArray, file_bytes, fixture, hex, refusal, tag, tag_of_value,
-    written,
+    ByteArray, Fault, IntArray, LongArray, encode_into, file_bytes, fixture, hex, refusal, tag,
+    tag_of_value, written,
 };
 
 #[track_caller]
@@ -87,14 +88,24 @@ fn a_value_without_a_tag_is_an_error() {
     assert_eq!(refusal(&Kind::Newtype(1)), Some(Fault::Unsupported));
     assert_eq!(refusal(&Kind::Tuple(1, 2)), Some(Fault::Unsupported));
     assert_eq!(refusal(&Kind::Struct { x: 1 }), Some(Fault::Unsupported));
-    assert_writes(None::<i32>, "00");
-    assert_writes((), "00");
-    assert_writes(Unit, "00");
     assert!(refusal(&vec![Some(1), None]).is_some());
     assert!(refusal(&[()]).is_some());
     assert_eq!(written(&1i128), None);
     assert_eq!(written(&Kind::Newtype(1)), None);
     assert_eq!(written(&vec![Some(1), None]), None);
+}
+
+#[test]
+fn an_absent_root_is_one_byte_and_no_tree() {
+    fn check(value: impl Serialize) {
+        let mut bytes = Vec::new();
+        assert!(encode_into(&value, &mut bytes));
+        assert_eq!(bytes, [0]);
+        assert!(to_nbt_tag(&value).is_err());
+    }
+    check(None::<i32>);
+    check(());
+    check(Unit);
 }
 
 #[test]

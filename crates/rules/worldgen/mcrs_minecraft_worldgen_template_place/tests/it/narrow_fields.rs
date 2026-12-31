@@ -4,7 +4,7 @@ use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_nbt::{Compound, Tag};
-use mcrs_minecraft_nbt_serde::{from_tag, write_file};
+use mcrs_minecraft_nbt_serde::{from_compound, from_tag, write_file};
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, GeneratedKind};
@@ -87,7 +87,7 @@ fn block_tick(key: &str, tag: Tag) -> Read {
 fn effect(key: &str, tag: Tag) -> Read {
     let mut saved = compound([("id", Tag::String("minecraft:speed".into()))]);
     saved.insert(key, tag);
-    let effects: ActiveEffects = from_tag(list(saved)).unwrap();
+    let effects: ActiveEffects = from_tag(&list(saved)).unwrap();
     let level = &effects.iter().next().unwrap().level;
     Read::Number(match key {
         "amplifier" => i64::from(level.amplifier.cast_signed()),
@@ -118,7 +118,7 @@ fn direction(tag: Tag) -> Read {
         ("BB", Tag::from(vec![0, 1, 2, 3, 4, 5])),
         ("D", tag),
     ]);
-    match from_tag(Tag::Compound(piece)).unwrap() {
+    match from_compound(&piece).unwrap() {
         SavedPiece::MineshaftCrossing { direction, .. } => Read::Number(direction.into()),
         piece => panic!("not a crossing: {piece:?}"),
     }

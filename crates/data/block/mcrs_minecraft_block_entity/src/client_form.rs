@@ -16,9 +16,7 @@ use mcrs_minecraft_item_stack_saved::read_slot;
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_nbt::{Compound, CompoundRef, ListRef, Tag, TagRef};
-use mcrs_minecraft_nbt_serde::{
-    from_compound, from_tag, from_tag_ref, to_nbt_compound, to_nbt_tag,
-};
+use mcrs_minecraft_nbt_serde::{from_compound, from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::ResolveError;
@@ -157,7 +155,7 @@ impl Form {
             (Form::Stack, _) => stack(tag, lost).map(Tag::Compound),
             (Form::Stacks(slots), TagRef::List(stacks)) => Some(container(stacks, slots, lost)),
             (Form::DisplayItem, _) => display_item(tag, lost),
-            (Form::Ints(len), _) => from_tag_ref::<Vec<i32>>(tag)
+            (Form::Ints(len), _) => from_tag::<Vec<i32>>(tag)
                 .ok()
                 .filter(|ints| ints.len() == len)
                 .map(Tag::from),
@@ -213,7 +211,7 @@ fn record(fields: &[Field], held: CompoundRef<'_>, lost: &mut bool) -> Option<Ta
 }
 
 fn rewritten<T: Serialize + DeserializeOwned>(tag: TagRef<'_>) -> Option<Tag> {
-    to_nbt_tag(&from_tag_ref::<T>(tag).ok()?).ok()
+    to_nbt_tag(&from_tag::<T>(tag).ok()?).ok()
 }
 
 pub(crate) fn location(text: &str) -> Option<String> {
@@ -454,9 +452,9 @@ fn text(tag: TagRef<'_>, lost: &mut bool, depth: u8) -> Option<Tag> {
     if let TagRef::String(_) = tag {
         return Some(tag.to_tag());
     }
-    let component = from_tag_ref::<Component>(tag).ok().or_else(|| {
+    let component = from_tag::<Component>(tag).ok().or_else(|| {
         *lost = true;
-        from_tag(readable(tag.to_tag())?).ok()
+        from_tag(&readable(tag.to_tag())?).ok()
     })?;
     let marked = kept(&component, KnownHovers { depth }, lost);
     let Ok(()) = marked.try_for_each_style(&mut |style| {
@@ -701,6 +699,6 @@ fn known_slots<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<BTreeMap<String, f32>, D::Error> {
     let mut chances = BTreeMap::<String, f32>::deserialize(deserializer)?;
-    chances.retain(|slot, _| from_tag::<EquipmentSlot>(Tag::from(slot.as_str())).is_ok());
+    chances.retain(|slot, _| from_tag::<EquipmentSlot>(&Tag::from(slot.as_str())).is_ok());
     Ok(chances)
 }

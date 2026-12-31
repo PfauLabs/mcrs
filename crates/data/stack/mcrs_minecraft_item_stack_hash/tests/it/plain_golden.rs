@@ -245,7 +245,7 @@ pub(crate) fn same_value(component: ComponentType, left: &[u8], right: &[u8]) ->
 
 pub(crate) fn wire_matches(kind: &str, ours: &[u8], vanilla: &[u8]) -> bool {
     if NBT_ON_THE_WIRE.contains(&kind) {
-        network_nbt_of(ours).eq_unordered(&network_nbt_of(vanilla))
+        network_nbt_of(ours) == network_nbt_of(vanilla)
     } else {
         ours == vanilla
     }
@@ -265,7 +265,7 @@ pub(crate) fn json(text: &str) -> Tag {
 }
 
 pub(crate) fn same_json(left: &str, right: &str) -> bool {
-    json(left).eq_unordered(&json(right))
+    json(left) == json(right)
 }
 
 pub(crate) fn hash_of(component: ComponentType, value: Vec<u8>, scratch: &mut HashScratch) -> i32 {
@@ -312,7 +312,7 @@ fn check_saved_form_and_hash(
     let name = format!("minecraft:{kind}");
     let nbt = saved_value(&shaped_stack(component, value.to_vec()), &name);
     let recorded = network_nbt(row.nbt.as_deref().expect("a persistent row has NBT"));
-    ensure(nbt.eq_unordered(&recorded), || {
+    ensure(nbt == recorded, || {
         format!("{kind} nbt of {input}: {nbt:?} is not {recorded:?}")
     })?;
     let hash = hash_of(component, value.to_vec(), scratch);
@@ -467,7 +467,7 @@ fn records_read_a_list_no_better_than_vanilla_does() {
         ("interact_animation", Tag::Int(6)),
     ] {
         assert!(
-            read_saved_value(type_of(kind), TagDeserializer(tag.clone())).is_err(),
+            read_saved_value(type_of(kind), TagDeserializer(tag.view())).is_err(),
             "{kind} read {tag:?}"
         );
     }
@@ -599,7 +599,9 @@ fn non_finite_floats_cross_the_wire() {
         .expect("a float above the largest float reads as infinity");
     let saved = Saved::new(SHAPES, tool, &value, names()).expect("the type is persistent");
     let nbt = to_nbt_tag(&saved).expect("an infinite speed has a saved form");
-    assert!(nbt.eq_unordered(&network_nbt(
-        "0a05001464656661756c745f6d696e696e675f73706565647f80000009000572756c6573000000000000"
-    )));
+    assert!(
+        nbt == network_nbt(
+            "0a05001464656661756c745f6d696e696e675f73706565647f80000009000572756c6573000000000000"
+        )
+    );
 }

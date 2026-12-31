@@ -415,7 +415,7 @@ fn stack_that_decodes<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<SavedItem>, D::Error> {
     let tag = <Tag as Deserialize>::deserialize(deserializer)?;
-    Ok(from_tag(tag).ok())
+    Ok(from_tag(&tag).ok())
 }
 
 fn one_f32() -> f32 {

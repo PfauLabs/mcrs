@@ -2,6 +2,7 @@
 mod borrowed;
 mod depth;
 mod edits;
+mod encoded_tree;
 mod equality;
 mod file;
 mod network;

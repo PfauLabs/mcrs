@@ -6,7 +6,7 @@ use mcrs_minecraft_item_stack_hash::{HashScratch, hash_stack, matches_hashed};
 use mcrs_minecraft_item_stack_saved::{read_saved_template, write_saved};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_nbt::{Compound, Tag};
-use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
+use mcrs_minecraft_nbt_serde::tag_deserializer::from_compound;
 use mcrs_minecraft_registry_fixtures::{tag_members, test_item_table, test_registries};
 use mcrs_minecraft_text::Text;
 
@@ -114,10 +114,10 @@ fn a_client_without_the_tag_gets_the_members() {
         }
 
         let hover = |set: &str| -> Text {
-            from_tag(Tag::Compound(compound(&format!(
+            from_compound(&compound(&format!(
                 r#"{{text:"x",hover_event:{{action:"show_item",id:"minecraft:stick",components:{{{}}}}}}}"#,
                 component(set)
-            ))))
+            )))
             .expect("the text reads")
         };
         let (mut listed_text, mut sent_text) = (Vec::new(), Vec::new());

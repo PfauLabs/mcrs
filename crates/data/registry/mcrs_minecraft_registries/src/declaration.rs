@@ -31,7 +31,7 @@ fn decode<T: Resolve<Named: DeserializeOwned + 'static>>(
             ResolveError::new(format!("the value is not a {}", type_name::<T::Named>()))
         })?,
         Source::Known(bytes) => read_json::<T::Named>(&bytes).map_err(json_error)?,
-        Source::Sent(tag) => mcrs_minecraft_nbt_serde::from_tag_ref(tag)
+        Source::Sent(tag) => mcrs_minecraft_nbt_serde::from_tag(tag)
             .map_err(|error| ResolveError::new(error.to_string()))?,
     };
     T::resolve(named, registries)

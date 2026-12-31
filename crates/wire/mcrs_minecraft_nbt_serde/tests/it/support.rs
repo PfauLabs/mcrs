@@ -73,7 +73,7 @@ pub(crate) fn from_exact<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Fai
 }
 
 pub(crate) fn from_tree<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
-    from_tag(tag_of(bytes)).map_err(failure)
+    from_tag(&tag_of(bytes)).map_err(failure)
 }
 
 pub(crate) fn from_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {

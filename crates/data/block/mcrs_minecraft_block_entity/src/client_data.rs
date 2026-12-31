@@ -593,7 +593,7 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: CompoundRef<'_>) -> Clie
             Rule::Always(fill) => fill.build(),
             _ => None,
         });
-        differs |= value.as_ref().is_none_or(|value| !value.eq_unordered(tag));
+        differs |= value.as_ref().is_none_or(|value| value.view() != tag);
         if let Some(value) = value {
             filtered.insert(&*name.as_str(), value);
         }

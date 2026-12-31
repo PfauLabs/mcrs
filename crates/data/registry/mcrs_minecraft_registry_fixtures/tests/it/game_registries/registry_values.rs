@@ -62,7 +62,6 @@ struct Difference {
 fn kind(tag: Option<TagRef<'_>>) -> &'static str {
     match tag {
         None => "absent",
-        Some(TagRef::End) => "end",
         Some(TagRef::Byte(_)) => "byte",
         Some(TagRef::Short(_)) => "short",
         Some(TagRef::Int(_)) => "int",
@@ -80,7 +79,6 @@ fn kind(tag: Option<TagRef<'_>>) -> &'static str {
 
 fn same_leaf(ours: TagRef<'_>, game: TagRef<'_>) -> bool {
     match (ours, game) {
-        (TagRef::End, TagRef::End) => true,
         (TagRef::Byte(a), TagRef::Byte(b)) => a == b,
         (TagRef::Short(a), TagRef::Short(b)) => a == b,
         (TagRef::Int(a), TagRef::Int(b)) => a == b,

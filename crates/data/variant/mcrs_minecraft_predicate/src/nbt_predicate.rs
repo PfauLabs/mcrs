@@ -3,14 +3,8 @@ use mcrs_minecraft_nbt::Compound;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct NbtPredicate(pub(crate) Compound);
-
-impl PartialEq for NbtPredicate {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq_unordered(&other.0)
-    }
-}
 
 impl Serialize for NbtPredicate {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

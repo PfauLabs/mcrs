@@ -931,7 +931,7 @@ fn every_piece_type() -> Vec<Compound> {
 
 #[test]
 fn every_piece_type_loads_and_writes_the_same_compound() {
-    use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
+    use mcrs_minecraft_nbt_serde::tag_deserializer::from_compound;
     let pieces = every_piece_type();
     assert_eq!(
         pieces.len(),
@@ -940,7 +940,7 @@ fn every_piece_type_loads_and_writes_the_same_compound() {
     for piece in pieces {
         let id = piece.get_str("id").unwrap().into_owned();
         let saved: SavedPiece =
-            from_tag(Tag::Compound(piece.clone())).unwrap_or_else(|error| panic!("{id}: {error}"));
+            from_compound(&piece).unwrap_or_else(|error| panic!("{id}: {error}"));
         let written = to_nbt_compound(&saved).unwrap();
         assert_eq!(
             sorted(Tag::Compound(written)),

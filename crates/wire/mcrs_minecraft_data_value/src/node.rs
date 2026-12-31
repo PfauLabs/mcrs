@@ -55,7 +55,7 @@ impl Node {
     }
 
     fn is_null(&self) -> bool {
-        matches!(self, Self::Json(Json::Null) | Self::Nbt(Tag::End))
+        matches!(self, Self::Json(Json::Null))
     }
 
     pub(crate) fn take(&mut self, key: &str) -> Option<Self> {

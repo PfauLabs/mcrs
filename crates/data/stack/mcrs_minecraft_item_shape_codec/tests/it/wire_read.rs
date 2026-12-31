@@ -80,7 +80,7 @@ fn same_wire(kind: &str, written: &[u8], expected: &[u8]) -> bool {
         return written == expected;
     }
     let tree = |bytes: &[u8]| Tag::decode(&mut &bytes[..]).ok();
-    matches!((tree(written), tree(expected)), (Some(left), Some(right)) if left.eq_unordered(&right))
+    matches!((tree(written), tree(expected)), (Some(left), Some(right)) if left == right)
 }
 
 #[test]

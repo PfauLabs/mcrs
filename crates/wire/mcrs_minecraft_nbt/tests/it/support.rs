@@ -54,13 +54,13 @@ fn read_fault(error: ReadError) -> Fault {
         ReadError::EndList(_) => Fault::EndList,
         ReadError::TooDeep => Fault::TooDeep,
         ReadError::TooLarge => Fault::TooLong,
+        ReadError::Text => Fault::MalformedString,
         ReadError::Budget => Fault::Other,
     }
 }
 
 pub(crate) fn from_crate(tag: TagRef<'_>) -> Tag {
     match tag {
-        TagRef::End => panic!("an End tag inside a value"),
         TagRef::Byte(v) => Tag::Byte(v),
         TagRef::Short(v) => Tag::Short(v),
         TagRef::Int(v) => Tag::Int(v),
@@ -117,7 +117,7 @@ pub(crate) fn read_network(input: &[u8]) -> Result<(Option<Tag>, usize), Fault> 
     let mut rest = input;
     let tag = NetworkTag::read_optional(&mut rest, &mut Budget::unlimited()).map_err(read_fault)?;
     let tag = tag
-        .map(|tag| tag.tag().to_tag())
+        .map(|tag| mcrs_minecraft_nbt::Tag::from_encoded(tag.tag()))
         .transpose()
         .map_err(|_| Fault::MalformedString)?;
     Ok((tag.as_ref().map(|tag| from_crate(tag.view())), rest.len()))
@@ -135,7 +135,7 @@ pub(crate) fn read_file(input: &[u8]) -> Result<(Tag, usize), Fault> {
             other => read_fault(other),
         },
     )?;
-    let root = root.to_tag().map_err(|_| Fault::MalformedString)?;
+    let root = mcrs_minecraft_nbt::Tag::from_encoded(root).map_err(|_| Fault::MalformedString)?;
     Ok((from_crate(root.view()), rest.len()))
 }
 
@@ -185,7 +185,7 @@ pub(crate) fn skip_file(input: &[u8]) -> Option<usize> {
 }
 
 pub(crate) fn equal(left: &Tag, right: &Tag) -> bool {
-    to_crate(left).eq_unordered(&to_crate(right))
+    to_crate(left) == to_crate(right)
 }
 
 pub(crate) fn same_hash(left: &Tag, right: &Tag) -> bool {

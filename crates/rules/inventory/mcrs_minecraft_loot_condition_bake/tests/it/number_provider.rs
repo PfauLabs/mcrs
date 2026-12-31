@@ -414,7 +414,7 @@ fn reg_fld_722_the_decode_is_strict() {
         (Tag::Double(3e9), None),
     ] {
         for tag in [tag.clone(), constant_of(tag)] {
-            let written = from_tag::<IntProviderFile>(tag.clone())
+            let written = from_tag::<IntProviderFile>(&tag)
                 .ok()
                 .map(|file| serde_json::to_string(&file).expect("a provider writes JSON"));
             assert_eq!(written.as_deref(), read, "{tag:?}");

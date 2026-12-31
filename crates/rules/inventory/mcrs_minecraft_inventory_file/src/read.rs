@@ -2,7 +2,7 @@ use mcrs_minecraft_inventory_player::{HOTBAR, MAIN};
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
 use mcrs_minecraft_item_stack_saved::{read_saved, read_saved_with_slot};
-use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag};
+use mcrs_minecraft_nbt::{Compound, CompoundRef};
 
 use crate::player_file::{
     EQUIPMENT, EQUIPMENT_KEY, EquipmentKey, FILE_KEYS, INVENTORY_KEY, PlayerFile, is_slot_key,
@@ -13,7 +13,7 @@ pub fn read<L: NameIds + Prototypes>(
     player: CompoundRef<'_>,
     names: &L,
 ) -> Result<PlayerInventoryFile, FileError> {
-    let file: PlayerFile = mcrs_minecraft_nbt_serde::from_tag(Tag::Compound(file_keys(player)))
+    let file: PlayerFile = mcrs_minecraft_nbt_serde::from_compound(&file_keys(player))
         .map_err(|_| FileError::BadShape(bad_key(player)))?;
     let mut items = PlayerItems::default();
     for saved in &file.inventory {
@@ -71,7 +71,7 @@ fn bad_key(player: CompoundRef<'_>) -> &'static str {
             };
             let mut alone = Compound::new();
             alone.insert(*key, tag.to_tag());
-            mcrs_minecraft_nbt_serde::from_tag::<PlayerFile>(Tag::Compound(alone)).is_err()
+            mcrs_minecraft_nbt_serde::from_compound::<PlayerFile>(&alone).is_err()
         })
         .unwrap_or(INVENTORY_KEY)
 }

@@ -270,7 +270,7 @@ fn template_round_trips(template: &ItemTemplate) {
     let json = json_of(template);
     let once = from_json(&json);
     assert!(
-        json_tag(&json_of(&once)).eq_unordered(&json_tag(&json)),
+        json_tag(&json_of(&once)) == json_tag(&json),
         "template JSON round trip of {json}"
     );
     assert_eq!(from_json(&json_of(&once)), once, "template JSON is stable");

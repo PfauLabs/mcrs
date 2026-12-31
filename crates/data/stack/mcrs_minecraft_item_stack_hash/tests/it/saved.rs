@@ -72,7 +72,7 @@ fn with_components(components: &str) -> Compound {
 
 fn assert_same(actual: &Compound, expected: &Compound, case: &str) {
     assert!(
-        actual.eq_unordered(expected),
+        actual == expected,
         "{case}: wrote {}, expected {}",
         write_compound(actual),
         write_compound(expected)
@@ -838,7 +838,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let written = patch.get(&key).expect("the writer wrote the component");
         let expected = tag_of(&bytes);
         if matches!(expected, Tag::Compound(_) | Tag::List(_)) {
-            assert!(expected.eq_unordered(written), "{} {hex}", value.kind);
+            assert_eq!(expected.view(), written, "{} {hex}", value.kind);
         } else {
             assert_eq!(bytes_of(&written.to_tag()), bytes, "{} {hex}", value.kind);
         }

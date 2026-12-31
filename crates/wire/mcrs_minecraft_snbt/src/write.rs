@@ -23,7 +23,6 @@ pub fn write_compound<'t>(compound: impl Into<CompoundRef<'t>>) -> String {
 
 pub(crate) fn write_tag(tag: TagRef<'_>, out: &mut String) {
     match tag {
-        TagRef::End => out.push_str("END"),
         TagRef::Byte(v) => _ = write!(out, "{v}b"),
         TagRef::Short(v) => _ = write!(out, "{v}s"),
         TagRef::Int(v) => _ = write!(out, "{v}"),

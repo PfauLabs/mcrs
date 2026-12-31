@@ -835,7 +835,7 @@ mod tests {
     }
 
     fn read(piece: Compound) -> SavedPiece {
-        mcrs_minecraft_nbt_serde::from_tag(Tag::Compound(piece)).unwrap()
+        mcrs_minecraft_nbt_serde::from_compound(&piece).unwrap()
     }
 
     fn written(piece: &SavedPiece) -> Compound {
@@ -965,8 +965,9 @@ mod tests {
             ("processors", "minecraft:single_pool_element"),
             ("feature", "minecraft:feature_pool_element"),
         ] {
-            let error = mcrs_minecraft_nbt_serde::from_tag::<SavedPiece>(Tag::Compound(jigsaw(
-                element(key, element_type),
+            let error = mcrs_minecraft_nbt_serde::from_compound::<SavedPiece>(&jigsaw(element(
+                key,
+                element_type,
             )))
             .unwrap_err();
             assert!(error.to_string().contains(key), "{error}");

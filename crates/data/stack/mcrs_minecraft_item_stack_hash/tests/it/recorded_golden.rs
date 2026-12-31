@@ -310,7 +310,7 @@ fn check(row: &Recorded, scratch: &mut HashScratch) -> Result<(), String> {
         )
     };
     let nbt = saved(&value);
-    ensure(nbt.eq_unordered(&recorded), || {
+    ensure(nbt == recorded, || {
         format!("{case}: nbt {nbt:?} is not {recorded:?}")
     })?;
     let from_nbt = read_saved_value(component, TagDeserializer(recorded.view()))

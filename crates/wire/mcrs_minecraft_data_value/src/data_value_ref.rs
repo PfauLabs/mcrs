@@ -75,7 +75,6 @@ impl<'a> DataValueRef<'a> {
                 Json::Map(_) => DataKind::Map,
             },
             Source::Nbt(tag) => match tag {
-                TagRef::End => DataKind::Null,
                 TagRef::Byte(_)
                 | TagRef::Short(_)
                 | TagRef::Int(_)

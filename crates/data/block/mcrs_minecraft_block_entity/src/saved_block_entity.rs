@@ -3,7 +3,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_predicate::block_state::client_block_state;
 use mcrs_minecraft_nbt::Error;
 use mcrs_minecraft_nbt::{Compound, CompoundRef, TagRef};
-use mcrs_minecraft_nbt_serde::{from_compound, from_tag_ref, to_nbt_compound};
+use mcrs_minecraft_nbt_serde::{from_compound, from_tag, to_nbt_compound};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 use crate::client_data::{
@@ -243,7 +243,7 @@ fn kept(compound: Compound, reason: Option<&str>) -> Loaded {
 
 fn write_axes_as_ints(compound: &mut Compound) {
     for axis in AXES {
-        let at = compound.get(axis).map(from_tag_ref::<i32>);
+        let at = compound.get(axis).map(from_tag::<i32>);
         if let Some(Ok(at)) = at {
             compound.insert(axis, at);
         }

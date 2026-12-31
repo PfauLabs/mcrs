@@ -71,10 +71,7 @@ fn every_prototype_writes_the_components_of_its_file() {
                 .iter()
                 .map(|(key, value)| (key.clone(), value.clone())),
         );
-        assert!(
-            written.eq_unordered(&expected),
-            "{path}\n{written:?}\n{expected:?}"
-        );
+        assert!(written == expected, "{path}\n{written:?}\n{expected:?}");
     }
 }
 

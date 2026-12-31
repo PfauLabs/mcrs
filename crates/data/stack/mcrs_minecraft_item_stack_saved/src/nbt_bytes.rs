@@ -20,7 +20,5 @@ pub(crate) fn decode(mut bytes: &[u8]) -> Result<Tag, SavedError> {
     if !bytes.is_empty() {
         return Err(SavedError::BadUndecodedBytes);
     }
-    tag.tag()
-        .to_tag()
-        .map_err(|_| SavedError::BadUndecodedBytes)
+    Tag::from_encoded(tag.tag()).map_err(|_| SavedError::BadUndecodedBytes)
 }

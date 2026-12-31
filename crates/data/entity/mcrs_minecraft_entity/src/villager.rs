@@ -161,11 +161,11 @@ mod tests {
         ];
 
         for (label, nbt, expected) in cases {
-            let read = from_tag::<VillagerData>(nbt).map_err(drop);
+            let read = from_tag::<VillagerData>(&nbt).map_err(drop);
             assert_eq!(read, expected, "{label}");
             if let Ok(data) = read {
                 let written = to_nbt_tag(&data).unwrap();
-                assert_eq!(from_tag::<VillagerData>(written.clone()).unwrap(), data);
+                assert_eq!(from_tag::<VillagerData>(&written).unwrap(), data);
                 let Tag::Compound(written) = written else {
                     panic!("{label}: villager data is a compound");
                 };

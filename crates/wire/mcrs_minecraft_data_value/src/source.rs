@@ -42,7 +42,7 @@ impl<'a> Source<'a> {
     }
 
     pub(crate) fn is_null(self) -> bool {
-        matches!(self, Self::Json(Json::Null) | Self::Nbt(TagRef::End))
+        matches!(self, Self::Json(Json::Null))
     }
 }
 

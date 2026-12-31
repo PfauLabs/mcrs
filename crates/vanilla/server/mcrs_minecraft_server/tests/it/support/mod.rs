@@ -60,7 +60,7 @@ use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::{Compound, Tag};
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
@@ -549,7 +549,7 @@ fn can_break_text(blocks: &str) -> mcrs_minecraft_text::Text {
         r#"{{text:"x",italic:false,hover_event:{{action:"show_item",id:"minecraft:stick",components:{{"minecraft:can_break":{{blocks:{blocks}}}}}}}}}"#
     );
     let tag = mcrs_minecraft_snbt::parse_compound(&snbt).expect("the text is SNBT");
-    from_tag(Tag::Compound(tag)).expect("the text reads")
+    from_compound(&tag).expect("the text reads")
 }
 
 pub(crate) fn sand_as_tag_and_as_members() -> (mcrs_minecraft_text::Text, mcrs_minecraft_text::Text)

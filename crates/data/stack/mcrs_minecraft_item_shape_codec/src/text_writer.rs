@@ -58,7 +58,7 @@ pub(crate) fn listed_tape<L: NameIds + IdNames>(bytes: &[u8], names: &L) -> Opti
     if !walk_tag(&mut tag, names) {
         return None;
     }
-    from_tag(tag).ok()
+    from_tag(&tag).ok()
 }
 
 fn may_list<L: IdNames>(bytes: &[u8], names: &L) -> bool {

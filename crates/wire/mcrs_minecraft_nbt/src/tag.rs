@@ -1,124 +1,434 @@
-use crate::big_endian::{BigEndian, IntArray, LongArray};
-use crate::check::pass;
-use crate::error::{MAX_DEPTH, MalformedString};
-use crate::payload::{list_head, root_kind, take_array, take_string};
-use crate::put::{
-    Output, SinkOutput, check_length, check_level, positive_zero_f32, positive_zero_f64, put_string,
-};
-use mcrs_minecraft_wire::{Decode, Encode, Sink};
-use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
-use std::hash::{Hash, Hasher};
-use std::mem;
-use std::vec::IntoIter;
+use alloc::borrow::Cow;
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::{IntoIter, Vec};
+use core::fmt;
+use core::hash::{Hash, Hasher};
+use core::{iter, mem, slice};
 
-use crate::{
-    BYTE_ARRAY_ID, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    Kind, LIST_ID, LONG_ARRAY_ID, LONG_ID, Number, SHORT_ID, STRING_ID, StrRef, TagString, TextRef,
-    WriteError,
+use mcrs_minecraft_wire::{Decode, Encode, Sink};
+
+use crate::big_endian::{BigEndian, IntArray, LongArray};
+use crate::budget::Budget;
+use crate::check::Index;
+use crate::encoded_tag::EncodedTag;
+use crate::error::{MAX_DEPTH, MalformedString, ReadError, WriteError};
+use crate::kind::{BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, INT_ID, Kind, LONG_ID, STRING_ID};
+use crate::number::{
+    Number, double_identity, float_identity, positive_zero_f32, positive_zero_f64,
 };
+use crate::payload::{Encoded, Head, RARE, bare, copy_small, put_word, root_kind, table};
+use crate::string::{
+    NO_TEXT, SHORT_TEXT, TagString, Text, TextRef, is_rare, put_string, put_text, set_text,
+    short_place,
+};
+use crate::view::{
+    CompoundView, Content, Elements, Entries, ListView, TagView, block_view, canonical_lists,
+    container, found, is_wrapper, place_at, place_of, unwrapped, view_of, wire_key,
+};
+use crate::wire::{Output, SinkOutput, array, check_length, check_level, count};
 
 pub const NBT_ARRAY_TAG: &str = "__nbt_array";
 pub const NBT_INT_ARRAY_TAG: &str = "__nbt_int_array";
 pub const NBT_LONG_ARRAY_TAG: &str = "__nbt_long_array";
 pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
 
-#[derive(Clone, Debug)]
-#[repr(u8)]
-pub enum Tag {
-    End = END_ID,
-    Byte(i8) = BYTE_ID,
-    Short(i16) = SHORT_ID,
-    Int(i32) = INT_ID,
-    Long(i64) = LONG_ID,
-    Float(f32) = FLOAT_ID,
-    Double(f64) = DOUBLE_ID,
-    ByteArray(Box<[u8]>) = BYTE_ARRAY_ID,
-    String(TagString) = STRING_ID,
-    List(List) = LIST_ID,
-    Compound(Compound) = COMPOUND_ID,
-    IntArray(IntArray) = INT_ARRAY_ID,
-    LongArray(LongArray) = LONG_ARRAY_ID,
+const MOVED: usize = 1 << 16;
+const OPENED: usize = 512;
+const NO_STRING_MOVE: usize = 2048;
+
+type Node = (TagString, Tag);
+
+#[inline(always)]
+fn seek(v: &[Node], key: &str) -> Option<usize> {
+    let b = key.as_bytes();
+    if b.len() > SHORT_TEXT {
+        return v
+            .iter()
+            .position(|(k, _)| matches!(&k.0, Text::Long(k) if k.as_bytes() == b));
+    }
+    let same = short_place(b)?;
+    v.iter().position(|(k, _)| same(k))
 }
 
-#[must_use]
-pub fn float_identity(value: f32) -> u32 {
-    if value.is_nan() {
-        f32::NAN.to_bits()
-    } else {
-        value.to_bits()
+#[inline(always)]
+fn lower(levels: u32) -> u32 {
+    (levels & RARE) | (levels & !RARE).saturating_sub(1)
+}
+
+fn roomy(v: TagView<'_, '_>, levels: u32) -> Tag {
+    let (kind, payload, slots) = v.parts();
+    match kind {
+        Kind::Compound => Tag::Compound(Compound(Body::Encoded(Encoded::new(
+            payload, slots, levels, 64,
+        )))),
+        _ => build(v, levels),
     }
 }
 
-#[must_use]
-pub fn double_identity(value: f64) -> u64 {
-    if value.is_nan() {
-        f64::NAN.to_bits()
-    } else {
-        value.to_bits()
-    }
+struct Stored {
+    old: Option<Tag>,
 }
 
-impl PartialEq for Tag {
-    fn eq(&self, other: &Self) -> bool {
-        self.view() == other.view()
+#[inline]
+fn set(encoded: &mut Encoded, key: &str, value: &Tag) -> Option<Stored> {
+    let (payload, slots, _) = encoded.parts();
+    let place = place_of(payload, slots, key.as_bytes());
+    let number = match value {
+        Tag::Byte(v) => (*v as u64, 1),
+        Tag::Short(v) => (*v as u64, 2),
+        Tag::Int(v) => (*v as u64, 4),
+        Tag::Long(v) => (*v as u64, 8),
+        Tag::Float(v) => (positive_zero_f32(*v).to_bits().into(), 4),
+        Tag::Double(v) => (positive_zero_f64(*v).to_bits(), 8),
+        _ => (0, 0),
+    };
+    if let Some(p) = place
+        && p.end - p.value == number.1
+        && p.slots == 0
+    {
+        let start = encoded.head().start as usize;
+        let old_kind = Kind::from_id(*payload.get(p.start)?)?;
+        let old = build(view_of(old_kind, payload.get(p.value..p.end)?, &[]), 0);
+        *encoded.0.get_mut(start + p.start)? = value.kind().id();
+        let bytes = number.0.to_be_bytes();
+        copy_small(&mut encoded.0, start + p.value, bytes.get(8 - number.1..)?);
+        return Some(Stored { old: Some(old) });
     }
-}
-
-impl Eq for Tag {}
-
-impl Hash for Tag {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        mem::discriminant(self).hash(state);
-        match self {
-            Tag::End => {}
-            Tag::Byte(value) => value.hash(state),
-            Tag::Short(value) => value.hash(state),
-            Tag::Int(value) => value.hash(state),
-            Tag::Long(value) => value.hash(state),
-            Tag::Float(value) => float_identity(*value).hash(state),
-            Tag::Double(value) => double_identity(*value).hash(state),
-            Tag::ByteArray(value) => value.hash(state),
-            Tag::String(value) => value.hash(state),
-            Tag::List(value) => value.hash(state),
-            Tag::Compound(value) => value.hash(state),
-            Tag::IntArray(value) => value.hash(state),
-            Tag::LongArray(value) => value.hash(state),
+    if place.is_none()
+        && number.1 != 0
+        && !is_rare(key.as_bytes())
+        && table(slots).is_none()
+        && encoded.append(value.kind(), key.as_bytes(), number)
+    {
+        return Some(Stored { old: None });
+    }
+    let (payload, slots, levels) = encoded.parts();
+    if payload.len() <= OPENED
+        && (payload.len() + slots.len() * 8 + Head::SIZE + 32 > encoded.0.len()
+            || encoded.head().start != 0)
+    {
+        return None;
+    }
+    if key.len() > SHORT_TEXT || is_rare(key.as_bytes()) {
+        return None;
+    }
+    let mut entry = [0; 64];
+    copy_small(&mut entry, 3, key.as_bytes());
+    [entry[0], entry[2]] = [value.kind().id(), key.len() as u8];
+    let mut at = 3 + key.len();
+    match value {
+        _ if number.1 != 0 => {
+            put_word(&mut entry, at, number);
+            at += number.1;
         }
+        Tag::String(TagString(Text::Short(n, a))) if n.plain() => {
+            put_word(&mut entry, at, (n.len() as u64, 2));
+            if let Some(to) = entry
+                .get_mut(at + 2..)
+                .and_then(|e| e.first_chunk_mut::<SHORT_TEXT>())
+            {
+                *to = *a;
+            }
+            at += 2 + n.len();
+        }
+        _ => return None,
     }
+    let entry = entry.get(..at)?;
+    let Some(p) = place else {
+        let end = payload.len() - 1;
+        encoded.splice(end, end, 0..0, entry);
+        return Some(Stored { old: None });
+    };
+    if payload.len() - p.end > MOVED && p.end - p.start != entry.len() {
+        return None;
+    }
+    let kind = Kind::from_id(*payload.get(p.start)?)?;
+    let old = build(
+        block_view(encoded, Kind::Compound).at(bare(slots), p, kind)?,
+        lower(levels),
+    );
+    encoded.splice(p.start, p.end, p.slot..p.slot + p.slots, entry);
+    Some(Stored { old: Some(old) })
+}
+
+#[derive(Clone)]
+pub enum Tag {
+    Byte(i8),
+    Short(i16),
+    Int(i32),
+    Long(i64),
+    Float(f32),
+    Double(f64),
+    ByteArray(Box<[u8]>),
+    String(TagString),
+    List(List),
+    Compound(Compound),
+    IntArray(IntArray),
+    LongArray(LongArray),
+}
+
+#[derive(Clone)]
+pub struct List(Items);
+
+#[derive(Clone)]
+enum Items {
+    Encoded(Encoded),
+    Owned(Vec<Tag>),
+    Patched(Box<Patched>),
+}
+
+#[derive(Clone)]
+struct Patched {
+    base: Encoded,
+    edits: Vec<Edit>,
+}
+
+#[derive(Clone)]
+struct Edit {
+    index: u32,
+    start: u32,
+    end: u32,
+    tag: Tag,
+}
+
+#[derive(Clone)]
+pub struct Compound(Body);
+
+#[derive(Clone)]
+enum Body {
+    Encoded(Encoded),
+    Owned(Vec<Node>),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum TagRef<'t> {
+    Byte(i8),
+    Short(i16),
+    Int(i32),
+    Long(i64),
+    Float(f32),
+    Double(f64),
+    ByteArray(&'t [u8]),
+    String(TextRef<'t>),
+    List(ListRef<'t>),
+    Compound(CompoundRef<'t>),
+    IntArray(BigEndian<'t, 4>),
+    LongArray(BigEndian<'t, 8>),
+}
+
+#[derive(Clone, Copy)]
+pub struct ListRef<'t>(ListForm<'t>);
+
+#[derive(Clone, Copy)]
+enum ListForm<'t> {
+    Encoded(TagView<'t, 't>),
+    Owned(&'t [Tag]),
+    Patched(&'t Patched),
+}
+
+#[derive(Clone, Copy)]
+pub struct CompoundRef<'t>(CompoundForm<'t>);
+
+#[derive(Clone, Copy)]
+enum CompoundForm<'t> {
+    Encoded(TagView<'t, 't>),
+    Owned(&'t [Node]),
+}
+
+#[inline(always)]
+fn encoded_ref<'t>(v: TagView<'t, 't>) -> TagRef<'t> {
+    match v.content() {
+        Content::Byte(x) => TagRef::Byte(x),
+        Content::Short(x) => TagRef::Short(x),
+        Content::Int(x) => TagRef::Int(x),
+        Content::Long(x) => TagRef::Long(x),
+        Content::Float(x) => TagRef::Float(x),
+        Content::Double(x) => TagRef::Double(x),
+        Content::String(x) => TagRef::String(TextRef::wire(x.as_bytes())),
+        Content::ByteArray(x) => TagRef::ByteArray(x),
+        Content::IntArray(x) => TagRef::IntArray(x),
+        Content::LongArray(x) => TagRef::LongArray(x),
+        Content::List(_) => TagRef::List(ListRef(ListForm::Encoded(v))),
+        Content::Compound(_) => TagRef::Compound(CompoundRef(CompoundForm::Encoded(v))),
+    }
+}
+
+#[inline(always)]
+fn build(v: TagView<'_, '_>, levels: u32) -> Tag {
+    let (_, payload, slots) = v.parts();
+    match v.content() {
+        Content::List(_) => Tag::List(List(Items::Encoded(Encoded::new(
+            payload, slots, levels, 0,
+        )))),
+        Content::Compound(_) => Tag::Compound(Compound(Body::Encoded(Encoded::new(
+            payload, slots, levels, 0,
+        )))),
+        leaf => leaf_tag(leaf),
+    }
+}
+
+#[inline(always)]
+fn leaf_tag(leaf: Content<'_, '_>) -> Tag {
+    match leaf {
+        Content::Byte(x) => Tag::Byte(x),
+        Content::Short(x) => Tag::Short(x),
+        Content::Int(x) => Tag::Int(x),
+        Content::Long(x) => Tag::Long(x),
+        Content::Float(x) => Tag::Float(x),
+        Content::Double(x) => Tag::Double(x),
+        Content::String(x) => Tag::String(TagString::wire(x.as_bytes())),
+        Content::ByteArray(x) => Tag::ByteArray(x.into()),
+        Content::IntArray(x) => Tag::IntArray(x.into()),
+        Content::LongArray(x) => Tag::LongArray(x.into()),
+        Content::List(_) => Tag::List(List::default()),
+        Content::Compound(_) => Tag::Compound(Compound::new()),
+    }
+}
+
+#[inline(never)]
+fn full_leaf(v: TagView<'_, '_>) -> Tag {
+    leaf_tag(v.content())
+}
+
+fn full(v: TagView<'_, '_>) -> Tag {
+    if let Some(l) = v.as_list() {
+        full_list(l)
+    } else if let Some(c) = v.as_compound() {
+        full_compound(c)
+    } else {
+        full_leaf(v)
+    }
+}
+
+#[inline(never)]
+fn full_list(l: ListView<'_, '_>) -> Tag {
+    let mut out = Vec::with_capacity(l.len());
+    for v in l.iter() {
+        out.push(full(v));
+    }
+    Tag::List(List(Items::Owned(out)))
+}
+
+#[inline(never)]
+fn full_compound(c: CompoundView<'_, '_>) -> Tag {
+    let mut out = Vec::with_capacity(c.entries().count());
+    for e in c.entries() {
+        out.push((TagString::wire(e.key().as_bytes()), full(e.value())));
+    }
+    Tag::Compound(Compound(Body::Owned(unite_repeated_keys(out))))
 }
 
 impl Tag {
-    #[must_use]
-    pub fn eq_unordered<'a>(&self, other: impl Into<TagRef<'a>>) -> bool {
-        match (self, other.into()) {
-            (Self::Compound(left), TagRef::Compound(right)) => left.eq_unordered(right),
-            (Self::List(left), TagRef::List(right)) => {
-                left.len() == right.len()
-                    && left
-                        .items
-                        .iter()
-                        .zip(right.iter())
-                        .all(|(left, right)| left.eq_unordered(right))
+    pub fn read(
+        input: &mut &[u8],
+        budget: &mut Budget,
+        index: &mut Index,
+    ) -> Result<Self, ReadError> {
+        let mut rest = *input;
+        let kind = root_kind(&mut rest)?;
+        let tag = Self::read_payload(&mut rest, kind, budget, index)?;
+        *input = rest;
+        Ok(tag)
+    }
+
+    #[inline]
+    fn read_payload(
+        input: &mut &[u8],
+        kind: Kind,
+        budget: &mut Budget,
+        index: &mut Index,
+    ) -> Result<Self, ReadError> {
+        let (rest, facts) = index.tree_pass(input, kind, budget)?;
+        let payload = input.get(..input.len() - rest.len()).unwrap_or_default();
+        *input = rest;
+        let v = view_of(kind, payload, index.slots().get(1..).unwrap_or_default());
+        if facts.odd || (facts.wrappers && !canonical_lists(v)) {
+            return Ok(full(v));
+        }
+        let mut tag = build(v, facts.levels);
+        let fixes = index.fixes();
+        if !fixes.is_empty()
+            && let Self::List(List(Items::Encoded(e))) | Self::Compound(Compound(Body::Encoded(e))) =
+                &mut tag
+        {
+            for at in fixes {
+                if let Some(b) = e.0.get_mut(*at as usize) {
+                    *b = 0;
+                }
             }
-            (left, right) => left.view() == right,
+        }
+        Ok(tag)
+    }
+
+    pub fn from_encoded(encoded: EncodedTag<'_>) -> Result<Self, MalformedString> {
+        Self::read_payload(
+            &mut encoded.payload(),
+            encoded.kind(),
+            &mut Budget::unlimited(),
+            &mut Index::default(),
+        )
+        .map_err(|_| MalformedString)
+    }
+
+    #[must_use]
+    pub fn float(value: f32) -> Self {
+        Self::Float(positive_zero_f32(value))
+    }
+
+    #[must_use]
+    pub fn double(value: f64) -> Self {
+        Self::Double(positive_zero_f64(value))
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        match self {
+            Self::Byte(_) => Kind::Byte,
+            Self::Short(_) => Kind::Short,
+            Self::Int(_) => Kind::Int,
+            Self::Long(_) => Kind::Long,
+            Self::Float(_) => Kind::Float,
+            Self::Double(_) => Kind::Double,
+            Self::ByteArray(_) => Kind::ByteArray,
+            Self::String(_) => Kind::String,
+            Self::List(_) => Kind::List,
+            Self::Compound(_) => Kind::Compound,
+            Self::IntArray(_) => Kind::IntArray,
+            Self::LongArray(_) => Kind::LongArray,
+        }
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn view(&self) -> TagRef<'_> {
+        match self {
+            Self::Byte(x) => TagRef::Byte(*x),
+            Self::Short(x) => TagRef::Short(*x),
+            Self::Int(x) => TagRef::Int(*x),
+            Self::Long(x) => TagRef::Long(*x),
+            Self::Float(x) => TagRef::Float(positive_zero_f32(*x)),
+            Self::Double(x) => TagRef::Double(positive_zero_f64(*x)),
+            Self::ByteArray(x) => TagRef::ByteArray(x),
+            Self::String(x) => TagRef::String(x.into()),
+            Self::List(x) => TagRef::List(x.view()),
+            Self::Compound(x) => TagRef::Compound(x.view()),
+            Self::IntArray(x) => TagRef::IntArray(x.view()),
+            Self::LongArray(x) => TagRef::LongArray(x.view()),
         }
     }
 
     #[must_use]
     pub fn heap_bytes(&self) -> usize {
         match self {
-            Self::ByteArray(bytes) => bytes.len(),
-            Self::String(text) => text.len(),
-            Self::List(tags) => {
-                mem::size_of_val(tags.items.as_slice())
-                    + tags.items.iter().map(Self::heap_bytes).sum::<usize>()
-            }
-            Self::Compound(compound) => compound.heap_bytes(),
-            Self::IntArray(values) => mem::size_of_val(values.view().as_chunks()),
-            Self::LongArray(values) => mem::size_of_val(values.view().as_chunks()),
-            Self::End
-            | Self::Byte(_)
+            Self::ByteArray(x) => x.len(),
+            Self::String(x) => x.heap_bytes(),
+            Self::List(x) => x.heap_bytes(),
+            Self::Compound(x) => x.heap_bytes(),
+            Self::IntArray(x) => size_of_val(x.view().as_chunks()),
+            Self::LongArray(x) => size_of_val(x.view().as_chunks()),
+            Self::Byte(_)
             | Self::Short(_)
             | Self::Int(_)
             | Self::Long(_)
@@ -127,47 +437,15 @@ impl Tag {
         }
     }
 
-    #[must_use]
-    pub fn float(value: f32) -> Self {
-        Tag::Float(if value == 0.0 { 0.0 } else { value })
-    }
-
-    #[must_use]
-    pub fn double(value: f64) -> Self {
-        Tag::Double(if value == 0.0 { 0.0 } else { value })
-    }
-
-    #[must_use]
-    pub fn depth(&self, budget: u32) -> u32 {
-        match self {
-            Tag::Compound(compound) => compound.depth(budget),
-            Tag::List(list) => Self::list_depth(&list.items, budget),
-            _ => 0,
-        }
-    }
-
     pub fn matches(&self, actual: TagRef<'_>) -> bool {
-        match (self, actual) {
-            (Tag::Compound(expected), TagRef::Compound(actual)) => expected.matches(actual),
-            (Tag::List(expected), TagRef::List(actual)) if expected.is_empty() => actual.is_empty(),
-            (Tag::List(expected), TagRef::List(actual)) => {
-                actual.len() >= expected.len()
-                    && expected
-                        .items
-                        .iter()
-                        .all(|element| actual.iter().any(|candidate| element.matches(candidate)))
-            }
-            (expected, actual) => expected.view() == actual,
-        }
+        matches(self.view(), actual)
     }
 
     pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError> {
-        self.view().write(out)
-    }
-
-    pub const fn get_type_id(&self) -> u8 {
-        // SAFETY: `Tag` is `repr(u8)`, so its first byte is the discriminant.
-        unsafe { *(self as *const Self as *const u8) }
+        let start = out.len();
+        out.push(self.kind().id());
+        let result = put(out, self, 0);
+        check_length(out, start, result)
     }
 
     #[must_use]
@@ -181,30 +459,6 @@ impl Tag {
             Self::Double(value) => Number::Double(value),
             _ => return None,
         })
-    }
-
-    #[must_use]
-    pub fn kind(&self) -> Option<Kind> {
-        Kind::from_id(self.get_type_id())
-    }
-
-    #[must_use]
-    pub fn view(&self) -> TagRef<'_> {
-        match self {
-            Self::End => TagRef::End,
-            Self::Byte(value) => TagRef::Byte(*value),
-            Self::Short(value) => TagRef::Short(*value),
-            Self::Int(value) => TagRef::Int(*value),
-            Self::Long(value) => TagRef::Long(*value),
-            Self::Float(value) => TagRef::Float(*value),
-            Self::Double(value) => TagRef::Double(*value),
-            Self::ByteArray(value) => TagRef::ByteArray(value),
-            Self::String(value) => TagRef::String(value.into()),
-            Self::List(value) => TagRef::List(value.view()),
-            Self::Compound(value) => TagRef::Compound(value.view()),
-            Self::IntArray(value) => TagRef::IntArray(value.view()),
-            Self::LongArray(value) => TagRef::LongArray(value.view()),
-        }
     }
 
     #[must_use]
@@ -247,59 +501,77 @@ impl Tag {
 
     #[must_use]
     pub fn levels(&self) -> u32 {
-        self.depth(MAX_DEPTH)
+        levels(self.view())
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub enum TagRef<'t> {
-    End,
-    Byte(i8),
-    Short(i16),
-    Int(i32),
-    Long(i64),
-    Float(f32),
-    Double(f64),
-    ByteArray(&'t [u8]),
-    String(TextRef<'t>),
-    List(ListRef<'t>),
-    Compound(CompoundRef<'t>),
-    IntArray(BigEndian<'t, 4>),
-    LongArray(BigEndian<'t, 8>),
-}
-
-impl PartialEq for TagRef<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        match (*self, *other) {
-            (Self::End, Self::End) => true,
-            (Self::Byte(left), Self::Byte(right)) => left == right,
-            (Self::Short(left), Self::Short(right)) => left == right,
-            (Self::Int(left), Self::Int(right)) => left == right,
-            (Self::Long(left), Self::Long(right)) => left == right,
-            (Self::Float(left), Self::Float(right)) => {
-                float_identity(left) == float_identity(right)
+fn levels(tag: TagRef<'_>) -> u32 {
+    let mut deepest = 0;
+    let mut pending = Vec::new();
+    let mut next = Some((tag, 0));
+    while let Some((tag, around)) = next {
+        let below = match tag {
+            TagRef::List(ListRef(ListForm::Encoded(v)))
+            | TagRef::Compound(CompoundRef(CompoundForm::Encoded(v))) => v.encoded().levels(),
+            TagRef::List(list) => {
+                let mixed = list.is_mixed();
+                let mut below = 1;
+                for element in list.iter() {
+                    let wrapped = u32::from(is_wrapped(mixed, element));
+                    below = below.max(1 + wrapped);
+                    if element.is_container() {
+                        pending.push((element, around + 1 + wrapped));
+                    }
+                }
+                below
             }
-            (Self::Double(left), Self::Double(right)) => {
-                double_identity(left) == double_identity(right)
+            TagRef::Compound(compound) => {
+                let values = compound.iter().map(|(_, tag)| (tag, around + 1));
+                pending.extend(values.filter(|(tag, _)| tag.is_container()));
+                1
             }
-            (Self::ByteArray(left), Self::ByteArray(right)) => left == right,
-            (Self::String(left), Self::String(right)) => left == right,
-            (Self::List(left), Self::List(right)) => left == right,
-            (Self::Compound(left), Self::Compound(right)) => left == right,
-            (Self::IntArray(left), Self::IntArray(right)) => left == right,
-            (Self::LongArray(left), Self::LongArray(right)) => left == right,
-            _ => false,
+            _ => 0,
+        };
+        deepest = deepest.max(around + below);
+        if deepest > MAX_DEPTH {
+            return MAX_DEPTH + 1;
         }
+        next = pending.pop();
+    }
+    deepest
+}
+
+fn is_wrapped(mixed: bool, element: TagRef<'_>) -> bool {
+    match element {
+        TagRef::Compound(compound) => compound.is_wrapper(),
+        _ => mixed,
     }
 }
 
-impl Eq for TagRef<'_> {}
+fn matches(expected: TagRef<'_>, actual: TagRef<'_>) -> bool {
+    match (expected, actual) {
+        (TagRef::Compound(expected), TagRef::Compound(actual)) => {
+            expected.iter().all(|(key, expected)| {
+                actual
+                    .get(&key.as_str())
+                    .is_some_and(|actual| matches(expected, actual))
+            })
+        }
+        (TagRef::List(expected), TagRef::List(actual)) if expected.is_empty() => actual.is_empty(),
+        (TagRef::List(expected), TagRef::List(actual)) => {
+            actual.len() >= expected.len()
+                && expected
+                    .iter()
+                    .all(|expected| actual.iter().any(|actual| matches(expected, actual)))
+        }
+        _ => same(expected, actual),
+    }
+}
 
 impl<'t> TagRef<'t> {
     #[must_use]
-    pub fn kind(self) -> Option<Kind> {
-        Some(match self {
-            Self::End => return None,
+    pub fn kind(self) -> Kind {
+        match self {
             Self::Byte(_) => Kind::Byte,
             Self::Short(_) => Kind::Short,
             Self::Int(_) => Kind::Int,
@@ -312,7 +584,11 @@ impl<'t> TagRef<'t> {
             Self::Compound(_) => Kind::Compound,
             Self::IntArray(_) => Kind::IntArray,
             Self::LongArray(_) => Kind::LongArray,
-        })
+        }
+    }
+
+    fn is_container(self) -> bool {
+        matches!(self, Self::List(_) | Self::Compound(_))
     }
 
     #[must_use]
@@ -355,7 +631,6 @@ impl<'t> TagRef<'t> {
     #[must_use]
     pub fn to_tag(self) -> Tag {
         match self {
-            Self::End => Tag::End,
             Self::Byte(value) => Tag::Byte(value),
             Self::Short(value) => Tag::Short(value),
             Self::Int(value) => Tag::Int(value),
@@ -370,12 +645,11 @@ impl<'t> TagRef<'t> {
             Self::LongArray(value) => Tag::LongArray(value.into()),
         }
     }
-}
 
-impl TagRef<'_> {
     pub fn write(self, out: &mut Vec<u8>) -> Result<(), WriteError> {
         let start = out.len();
-        let result = ref_tag(out, self);
+        out.push(self.kind().id());
+        let result = put_ref(out, self);
         check_length(out, start, result)
     }
 }
@@ -386,32 +660,40 @@ impl<'t> From<&'t Tag> for TagRef<'t> {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct List {
-    items: Vec<Tag>,
+impl Default for List {
+    fn default() -> Self {
+        Self(Items::Owned(Vec::new()))
+    }
 }
 
 impl List {
+    #[inline(always)]
+    #[must_use]
+    pub fn view(&self) -> ListRef<'_> {
+        ListRef(match &self.0 {
+            Items::Encoded(e) => ListForm::Encoded(block_view(e, Kind::List)),
+            Items::Owned(v) => ListForm::Owned(v),
+            Items::Patched(p) => ListForm::Patched(p),
+        })
+    }
+
     #[must_use]
     pub fn len(&self) -> usize {
-        self.items.len()
+        self.view().len()
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
+        self.view().is_empty()
     }
 
-    #[must_use]
-    pub fn view(&self) -> ListRef<'_> {
-        ListRef(self)
-    }
-
+    #[inline(always)]
     #[must_use]
     pub fn get(&self, index: usize) -> Option<TagRef<'_>> {
         self.view().get(index)
     }
 
+    #[inline(always)]
     #[must_use]
     pub fn get_compound(&self, index: usize) -> Option<CompoundRef<'_>> {
         self.view().get_compound(index)
@@ -422,22 +704,96 @@ impl List {
     }
 
     pub fn get_mut(&mut self, index: usize) -> Option<&mut Tag> {
-        self.items.get_mut(index)
+        if let Items::Encoded(e) = &mut self.0 {
+            let base = Encoded(mem::take(&mut e.0));
+            self.0 = Items::Patched(Box::new(Patched {
+                base,
+                edits: Vec::new(),
+            }));
+        }
+        match &mut self.0 {
+            Items::Owned(v) => v.get_mut(index),
+            Items::Patched(p) => p.element_mut(index),
+            Items::Encoded(_) => None,
+        }
     }
 
     pub fn items_mut(&mut self) -> &mut Vec<Tag> {
-        &mut self.items
+        loop {
+            let (base, edits) = match self.0 {
+                Items::Owned(ref mut v) => return v,
+                Items::Encoded(ref mut e) => (Encoded(mem::take(&mut e.0)), Vec::new()),
+                Items::Patched(ref mut p) => {
+                    (Encoded(mem::take(&mut p.base.0)), mem::take(&mut p.edits))
+                }
+            };
+            self.0 = Items::Owned(open_list(&base, edits));
+        }
     }
 
     #[must_use]
-    pub fn into_items(self) -> Vec<Tag> {
-        self.items
+    pub fn into_items(mut self) -> Vec<Tag> {
+        mem::take(self.items_mut())
+    }
+
+    fn heap_bytes(&self) -> usize {
+        match &self.0 {
+            Items::Encoded(e) => e.0.len(),
+            Items::Owned(v) => {
+                v.capacity() * size_of::<Tag>() + v.iter().map(Tag::heap_bytes).sum::<usize>()
+            }
+            Items::Patched(p) => {
+                size_of::<Patched>()
+                    + p.base.0.len()
+                    + p.edits.capacity() * size_of::<Edit>()
+                    + p.edits.iter().map(|e| e.tag.heap_bytes()).sum::<usize>()
+            }
+        }
+    }
+}
+
+fn open_list(base: &Encoded, edits: Vec<Edit>) -> Vec<Tag> {
+    let levels = lower(base.head().levels);
+    let mut out: Vec<Tag> = block_view(base, Kind::List)
+        .as_list()
+        .map(|l| l.iter().map(|v| build(v, levels)).collect())
+        .unwrap_or_default();
+    for e in edits {
+        if let Some(t) = out.get_mut(e.index as usize) {
+            *t = e.tag;
+        }
+    }
+    out
+}
+
+impl Patched {
+    fn edit(&self, index: usize) -> Result<usize, usize> {
+        self.edits
+            .binary_search_by(|e| (e.index as usize).cmp(&index))
+    }
+
+    fn element_mut(&mut self, index: usize) -> Option<&mut Tag> {
+        let at = match self.edit(index) {
+            Ok(at) => at,
+            Err(at) => {
+                let (place, element) = block_view(&self.base, Kind::List).element(index)?;
+                let edit = Edit {
+                    index: index as u32,
+                    start: place.start as u32,
+                    end: place.end as u32,
+                    tag: roomy(unwrapped(element), lower(self.base.head().levels)),
+                };
+                self.edits.insert(at, edit);
+                at
+            }
+        };
+        self.edits.get_mut(at).map(|e| &mut e.tag)
     }
 }
 
 impl From<Vec<Tag>> for List {
     fn from(items: Vec<Tag>) -> Self {
-        Self { items }
+        Self(Items::Owned(items))
     }
 }
 
@@ -452,89 +808,874 @@ impl IntoIterator for List {
     type IntoIter = IntoIter<Tag>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.items.into_iter()
+        self.into_items().into_iter()
     }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ListRef<'t>(&'t List);
 
 impl<'t> ListRef<'t> {
     #[must_use]
     pub fn len(self) -> usize {
-        self.0.len()
+        match self.0 {
+            ListForm::Encoded(v) => v.as_list().map_or(0, ListView::len),
+            ListForm::Owned(v) => v.len(),
+            ListForm::Patched(p) => block_view(&p.base, Kind::List)
+                .as_list()
+                .map_or(0, ListView::len),
+        }
     }
 
     #[must_use]
     pub fn is_empty(self) -> bool {
-        self.0.is_empty()
+        self.len() == 0
     }
 
+    #[inline(always)]
     #[must_use]
     pub fn get(self, index: usize) -> Option<TagRef<'t>> {
-        self.0.items.get(index).map(Tag::view)
+        match self.0 {
+            ListForm::Encoded(v) => v
+                .element(index)
+                .map(|(_, element)| encoded_ref(unwrapped(element))),
+            _ => self.owned_element(index),
+        }
     }
 
+    #[inline(never)]
+    fn owned_element(self, index: usize) -> Option<TagRef<'t>> {
+        let base = match self.0 {
+            ListForm::Owned(v) => return v.get(index).map(Tag::view),
+            ListForm::Encoded(v) => v,
+            ListForm::Patched(p) => match p.edit(index) {
+                Ok(at) => return p.edits.get(at).map(|e| e.tag.view()),
+                Err(_) => block_view(&p.base, Kind::List),
+            },
+        };
+        let (_, element) = base.element(index)?;
+        Some(encoded_ref(unwrapped(element)))
+    }
+
+    #[inline(always)]
     #[must_use]
     pub fn get_compound(self, index: usize) -> Option<CompoundRef<'t>> {
-        self.get(index)?.as_compound()
+        let ListForm::Encoded(v) = self.0 else {
+            return self.get(index)?.as_compound();
+        };
+        if let Some(v) = v.flat_element(index)
+            && !matches!(v.encoded().payload(), [_, 0, 0, ..])
+        {
+            return Some(CompoundRef(CompoundForm::Encoded(v)));
+        }
+        let (_, element) = v.element(index)?;
+        let v = unwrapped(element);
+        (v.encoded().kind() == Kind::Compound).then_some(CompoundRef(CompoundForm::Encoded(v)))
     }
 
+    #[inline]
     pub fn iter(self) -> impl ExactSizeIterator<Item = TagRef<'t>> {
-        self.0.items.iter().map(Tag::view)
+        match self.0 {
+            ListForm::Encoded(v) => v
+                .as_list()
+                .map_or_else(ListIter::empty, |l| ListIter::Encoded(l.walk())),
+            ListForm::Owned(v) => ListIter::Owned(v.iter()),
+            ListForm::Patched(p) => {
+                block_view(&p.base, Kind::List)
+                    .as_list()
+                    .map_or_else(ListIter::empty, |l| ListIter::Patched {
+                        base: l.walk(),
+                        index: 0,
+                        edits: &p.edits,
+                    })
+            }
+        }
+    }
+
+    fn is_mixed(self) -> bool {
+        let mut kinds = self.iter().map(TagRef::kind);
+        let first = kinds.next();
+        kinds.any(|kind| Some(kind) != first)
     }
 
     #[must_use]
     pub fn to_list(self) -> List {
-        self.0.clone()
+        List(match self.0 {
+            ListForm::Encoded(v) => Items::Encoded(copy_of(v)),
+            ListForm::Owned(v) => Items::Owned(v.to_vec()),
+            ListForm::Patched(p) => Items::Patched(Box::new(p.clone())),
+        })
     }
 }
 
-impl Tag {
-    fn is_wrapped_list_element(element_type: u8, element: &Tag) -> bool {
-        element_type == COMPOUND_ID
-            && !matches!(element, Tag::Compound(compound) if !compound.is_wrapper())
-    }
+fn copy_of(v: TagView<'_, '_>) -> Encoded {
+    let (_, payload, slots) = v.parts();
+    Encoded::new(payload, slots, v.encoded().tree_levels(), 0)
+}
 
-    fn list_element_id(list: &[Tag]) -> Option<u8> {
-        let mut element_type = END_ID;
-        for tag in list {
-            let id = tag.get_type_id();
-            if id == END_ID {
-                return None;
-            }
-            if element_type == END_ID {
-                element_type = id;
-            } else if element_type != id {
-                return Some(COMPOUND_ID);
+enum ListIter<'t> {
+    Encoded(Elements<'t, 't>),
+    Owned(slice::Iter<'t, Tag>),
+    Patched {
+        base: Elements<'t, 't>,
+        index: u32,
+        edits: &'t [Edit],
+    },
+}
+
+impl ListIter<'_> {
+    fn empty() -> Self {
+        Self::Owned([].iter())
+    }
+}
+
+impl<'t> Iterator for ListIter<'t> {
+    type Item = TagRef<'t>;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Encoded(elements) => elements.next().map(encoded_ref),
+            Self::Owned(tags) => tags.next().map(Tag::view),
+            Self::Patched { base, index, edits } => {
+                let element = base.next()?;
+                let at = *index;
+                *index += 1;
+                match edits.split_first() {
+                    Some((edit, rest)) if edit.index == at => {
+                        *edits = rest;
+                        Some(edit.tag.view())
+                    }
+                    _ => Some(encoded_ref(element)),
+                }
             }
         }
-        Some(element_type)
     }
 
-    fn list_depth(list: &[Tag], budget: u32) -> u32 {
-        let Some(budget) = budget.checked_sub(1) else {
-            return 1;
-        };
-        let element_type = Self::list_element_id(list).unwrap_or(END_ID);
-        deepest(list.iter().map(|element| {
-            let levels = element.depth(budget);
-            if Self::is_wrapped_list_element(element_type, element) {
-                levels.saturating_add(1)
-            } else {
-                levels
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match self {
+            Self::Encoded(elements) | Self::Patched { base: elements, .. } => elements.size_hint(),
+            Self::Owned(tags) => tags.size_hint(),
+        }
+    }
+}
+
+impl ExactSizeIterator for ListIter<'_> {}
+
+impl Default for Compound {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Compound {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(Body::Owned(Vec::new()))
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn view(&self) -> CompoundRef<'_> {
+        CompoundRef(match &self.0 {
+            Body::Encoded(e) => CompoundForm::Encoded(block_view(e, Kind::Compound)),
+            Body::Owned(v) => CompoundForm::Owned(v),
+        })
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.view().len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.view().is_empty()
+    }
+
+    #[must_use]
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.view().contains_key(key)
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<TagRef<'_>> {
+        self.view().get(key)
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn get_list(&self, key: &str) -> Option<ListRef<'_>> {
+        self.view().get_list(key)
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn get_compound(&self, key: &str) -> Option<CompoundRef<'_>> {
+        self.view().get_compound(key)
+    }
+
+    #[must_use]
+    pub fn get_str(&self, key: &str) -> Option<Cow<'_, str>> {
+        self.view().get_str(key)
+    }
+
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (TextRef<'_>, TagRef<'_>)> {
+        self.view().iter()
+    }
+
+    #[must_use]
+    pub fn levels(&self) -> u32 {
+        self.view().levels()
+    }
+
+    pub fn matches(&self, actual: CompoundRef<'_>) -> bool {
+        matches(TagRef::Compound(self.view()), TagRef::Compound(actual))
+    }
+
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        match &self.0 {
+            Body::Encoded(e) => e.0.len(),
+            Body::Owned(v) => {
+                v.capacity() * size_of::<Node>()
+                    + v.iter()
+                        .map(|(k, v)| k.heap_bytes() + v.heap_bytes())
+                        .sum::<usize>()
             }
-        }))
+        }
+    }
+
+    pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError> {
+        let start = out.len();
+        out.push(COMPOUND_ID);
+        let result = put_body(out, self, 0);
+        check_length(out, start, result)
+    }
+
+    pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError> {
+        let start = out.len();
+        out.push(COMPOUND_ID);
+        let result = put_string(out, name).and_then(|()| put_body(out, self, 0));
+        check_length(out, start, result)
+    }
+
+    #[inline]
+    fn entries_mut(&mut self) -> &mut Vec<Node> {
+        self.nodes(4)
+    }
+
+    #[inline]
+    fn nodes(&mut self, room: usize) -> &mut Vec<Node> {
+        loop {
+            let e = match self.0 {
+                Body::Owned(ref mut v) => return v,
+                Body::Encoded(ref mut e) => Encoded(mem::take(&mut e.0)),
+            };
+            self.0 = Body::Owned(open(e, room));
+        }
+    }
+
+    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)> {
+        self.entries_mut().iter_mut().map(|(k, v)| (k.as_str(), v))
+    }
+
+    pub fn retain(&mut self, mut keep: impl FnMut(&str, &mut Tag) -> bool) {
+        self.entries_mut().retain_mut(|(k, v)| keep(k, v));
+    }
+
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag> {
+        let v = self.entries_mut();
+        let at = seek(v, key)?;
+        v.get_mut(at).map(|(_, v)| v)
+    }
+
+    #[inline]
+    pub fn insert(
+        &mut self,
+        key: impl AsRef<str> + Into<TagString>,
+        value: impl Into<Tag>,
+    ) -> Option<Tag> {
+        let value = value.into();
+        if let Body::Encoded(_) = self.0 {
+            return self.insert_encoded(key.as_ref(), value);
+        }
+        self.insert_node(key, value)
+    }
+
+    #[inline(never)]
+    fn insert_encoded(&mut self, key: &str, value: Tag) -> Option<Tag> {
+        if let Body::Encoded(e) = &mut self.0 {
+            let h = e.head();
+            let small_taken = h.start != 0 && (h.end - h.start) as usize <= OPENED;
+            if !small_taken && let Some(stored) = set(e, key, &value) {
+                return stored.old;
+            }
+        }
+        self.nodes(7);
+        self.insert_node(key, value)
+    }
+
+    #[inline(always)]
+    fn insert_node(&mut self, key: impl AsRef<str> + Into<TagString>, value: Tag) -> Option<Tag> {
+        let Body::Owned(v) = &mut self.0 else {
+            return None;
+        };
+        if let Some((_, old)) = seek(v, key.as_ref()).and_then(|at| v.get_mut(at)) {
+            return Some(mem::replace(old, value));
+        }
+        v.push((NO_TEXT, value));
+        if let Some((name, _)) = v.last_mut() {
+            if key.as_ref().len() <= SHORT_TEXT {
+                name.set_short(key.as_ref().as_bytes());
+            } else {
+                *name = key.into();
+            }
+        }
+        None
+    }
+
+    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag {
+        let v = self.entries_mut();
+        let at = seek(v, key).unwrap_or(v.len());
+        let mut before = 0..at;
+        let held = v.extract_if(.., |_| before.next().is_none()).next();
+        let entry = v.insert_mut(at, held.unwrap_or_else(|| (key.into(), make())));
+        &mut entry.1
+    }
+
+    pub fn remove(&mut self, key: &str) -> Option<Tag> {
+        if let Body::Encoded(e) = &mut self.0 {
+            let (payload, slots, levels) = e.parts();
+            let p = place_of(payload, slots, &wire_key(key))?;
+            let kind = Kind::from_id(*payload.get(p.start)?)?;
+            let old = build(
+                block_view(e, Kind::Compound).at(bare(slots), p, kind)?,
+                lower(levels),
+            );
+            e.splice(p.start, p.end, p.slot..p.slot + p.slots, &[]);
+            return Some(old);
+        }
+        let v = self.entries_mut();
+        let at = seek(v, key)?;
+        let mut before = 0..at;
+        let (_, tag) = v.extract_if(.., |_| before.next().is_none()).next()?;
+        Some(tag)
+    }
+
+    pub fn rename_keys(&mut self, mut rename: impl FnMut(&str, &mut Tag) -> Option<TagString>) {
+        let v = self.entries_mut();
+        let mut renamed = false;
+        for (key, tag) in v.iter_mut() {
+            if let Some(name) = rename(key, tag) {
+                *key = name;
+                renamed = true;
+            }
+        }
+        if renamed {
+            *v = unite_repeated_keys(mem::take(v));
+        }
+    }
+
+    pub fn merge(&mut self, source: &Self) {
+        let mut pending = alloc::vec![(self, source.view())];
+        while let Some((target, source)) = pending.pop() {
+            if target.is_empty() {
+                *target = source.to_compound();
+                continue;
+            }
+            let v = target.entries_mut();
+            let mut shared = Vec::new();
+            for (key, value) in source.iter() {
+                match seek(v, &key.as_str()).and_then(|at| Some((at, v.get_mut(at)?))) {
+                    Some((at, (_, held))) => match (held, value) {
+                        (Tag::Compound(_), TagRef::Compound(value)) => shared.push((at, value)),
+                        (held, value) => *held = value.to_tag(),
+                    },
+                    None => v.push((key.into(), value.to_tag())),
+                }
+            }
+            shared.sort_unstable_by_key(|(at, _)| *at);
+            let mut shared = shared.into_iter().peekable();
+            for (at, (_, held)) in v.iter_mut().enumerate() {
+                if let Tag::Compound(held) = held
+                    && let Some((_, value)) = shared.next_if(|(shared, _)| *shared == at)
+                {
+                    pending.push((held, value));
+                }
+            }
+        }
+    }
+
+    pub fn clear(&mut self) {
+        match &mut self.0 {
+            Body::Owned(v) => v.clear(),
+            Body::Encoded(_) => *self = Self::new(),
+        }
+    }
+
+    pub fn shrink_to_fit(&mut self) {
+        match &mut self.0 {
+            Body::Owned(v) => v.shrink_to_fit(),
+            Body::Encoded(e) => {
+                let (payload, slots, levels) = e.parts();
+                if e.0.len() > payload.len() + slots.len() * 8 + Head::SIZE {
+                    *e = Encoded::new(payload, slots, levels, 0);
+                }
+            }
+        }
     }
 }
 
-pub fn deepest(levels: impl IntoIterator<Item = u32>) -> u32 {
-    levels.into_iter().max().unwrap_or(0).saturating_add(1)
+#[cold]
+#[inline(never)]
+fn copied(e: &Encoded, kind: Kind, h: Head) -> Tag {
+    let slots = h.slots as usize;
+    let (Some(payload), Some(slots)) = (
+        e.0.get(h.start as usize..h.end as usize),
+        e.0.get(slots..slots + h.count as usize * 8),
+    ) else {
+        return Tag::Byte(0);
+    };
+    build(view_of(kind, payload, slots.as_chunks().0), h.levels)
 }
+
+#[inline(never)]
+fn other(v: TagView<'_, '_>, levels: u32) -> Tag {
+    build(v, levels)
+}
+
+#[inline(never)]
+fn open(e: Encoded, room: usize) -> Vec<Node> {
+    let view = block_view(&e, Kind::Compound);
+    let (_, whole, all) = view.parts();
+    let slots = bare(all);
+    let head = e.head();
+    let levels = lower(head.levels);
+    let plain = levels & RARE == 0;
+    let mut out = Vec::with_capacity(if whole.len() <= OPENED {
+        room
+    } else {
+        view.as_compound().map_or(0, |c| c.entries().count()) + 2
+    });
+    let mut large: Option<(usize, Kind, Head)> = None;
+    let (mut at, mut slot) = (0, 0);
+    while let Some(&[id, high, low]) = whole.get(at..at + 3).and_then(|b| b.first_chunk::<3>()) {
+        let n = usize::from(u16::from_be_bytes([high, low]));
+        let value = at + 3 + n;
+        let Some(place) = place_at(whole, slots, (at, slot), n) else {
+            break;
+        };
+        let word = |size: usize| {
+            whole
+                .get(value..value + size)
+                .and_then(|b| b.first_chunk::<8>())
+                .map_or(0, |b| u64::from_be_bytes(*b))
+        };
+        out.push((NO_TEXT, Tag::Byte(0)));
+        let Some((name, tag)) = out.last_mut() else {
+            break;
+        };
+        set_text(name, whole, at + 3, n, plain);
+        match id {
+            INT_ID => {
+                *tag = Tag::Int(
+                    whole
+                        .get(value..value + 4)
+                        .and_then(|b| b.first_chunk::<4>())
+                        .map_or(0, |b| i32::from_be_bytes(*b)),
+                );
+            }
+            BYTE_ID => *tag = Tag::Byte(whole.get(value).copied().unwrap_or_default() as i8),
+            LONG_ID => *tag = Tag::Long(word(8) as i64),
+            DOUBLE_ID => *tag = Tag::Double(f64::from_bits(word(8))),
+            STRING_ID => {
+                *tag = Tag::String(NO_TEXT);
+                if let Tag::String(text) = tag {
+                    set_text(text, whole, value + 2, place.end - value - 2, plain);
+                }
+            }
+            _ => {
+                let Some(kind) = Kind::from_id(id) else { break };
+                if matches!(kind, Kind::List | Kind::Compound)
+                    && (place.end - value > whole.len() / 2
+                        || (whole.len() <= OPENED && large.is_none()))
+                {
+                    let count = place.slots.saturating_sub(1);
+                    let first = (all.len() - slots.len()) + slot + 1;
+                    let taken = Head {
+                        start: head.start + value as u32,
+                        end: head.start + place.end as u32,
+                        slots: if count == 0 {
+                            head.start + place.end as u32
+                        } else {
+                            head.slots + first as u32 * 8
+                        },
+                        count: count as u32,
+                        levels,
+                    };
+                    if let Some((before, kind, head)) = large.replace((out.len() - 1, kind, taken))
+                        && let Some((_, tag)) = out.get_mut(before)
+                    {
+                        *tag = copied(&e, kind, head);
+                    }
+                } else if let Some(v) = view.at(slots, place, kind) {
+                    *tag = other(v, levels);
+                } else {
+                    break;
+                }
+            }
+        }
+        (at, slot) = (place.end, slot + place.slots);
+    }
+    if let Some((i, kind, head)) = large {
+        let mut child = e;
+        child.set_head(head);
+        if let Some((_, tag)) = out.get_mut(i) {
+            *tag = if kind == Kind::List {
+                Tag::List(List(Items::Encoded(child)))
+            } else {
+                Tag::Compound(Compound(Body::Encoded(child)))
+            };
+        }
+    }
+    out
+}
+
+impl<'t> CompoundRef<'t> {
+    #[must_use]
+    pub fn len(self) -> usize {
+        self.iter().len()
+    }
+
+    #[must_use]
+    pub fn is_empty(self) -> bool {
+        match self.0 {
+            CompoundForm::Encoded(v) => v.as_compound().is_none_or(CompoundView::is_empty),
+            CompoundForm::Owned(v) => v.is_empty(),
+        }
+    }
+
+    #[must_use]
+    pub fn contains_key(self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn get(self, key: &str) -> Option<TagRef<'t>> {
+        match self.0 {
+            CompoundForm::Encoded(v) => found(v, key).map(encoded_ref),
+            CompoundForm::Owned(v) => v.get(seek(v, key)?).map(|(_, t)| t.view()),
+        }
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn get_list(self, key: &str) -> Option<ListRef<'t>> {
+        match self.0 {
+            CompoundForm::Encoded(v) => {
+                container(v, key, Kind::List).map(|v| ListRef(ListForm::Encoded(v)))
+            }
+            CompoundForm::Owned(v) => match v.get(seek(v, key)?) {
+                Some((_, Tag::List(l))) => Some(l.view()),
+                _ => None,
+            },
+        }
+    }
+
+    #[inline(always)]
+    #[must_use]
+    pub fn get_compound(self, key: &str) -> Option<Self> {
+        match self.0 {
+            CompoundForm::Encoded(v) => {
+                container(v, key, Kind::Compound).map(|v| Self(CompoundForm::Encoded(v)))
+            }
+            CompoundForm::Owned(v) => match v.get(seek(v, key)?) {
+                Some((_, Tag::Compound(c))) => Some(c.view()),
+                _ => None,
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn get_str(self, key: &str) -> Option<Cow<'t, str>> {
+        self.get(key)?.as_str().map(TextRef::as_str)
+    }
+
+    #[must_use]
+    pub fn levels(self) -> u32 {
+        levels(TagRef::Compound(self))
+    }
+
+    #[inline]
+    pub fn iter(self) -> impl ExactSizeIterator<Item = (TextRef<'t>, TagRef<'t>)> {
+        match self.0 {
+            CompoundForm::Encoded(v) => v.as_compound().map_or_else(
+                || CompoundIter::Owned([].iter()),
+                |c| CompoundIter::Encoded(c.walk()),
+            ),
+            CompoundForm::Owned(v) => CompoundIter::Owned(v.iter()),
+        }
+    }
+
+    #[must_use]
+    pub fn to_compound(self) -> Compound {
+        Compound(match self.0 {
+            CompoundForm::Encoded(v) => Body::Encoded(copy_of(v)),
+            CompoundForm::Owned(v) => Body::Owned(v.to_vec()),
+        })
+    }
+
+    fn is_wrapper(self) -> bool {
+        match self.0 {
+            CompoundForm::Encoded(v) => is_wrapper(v),
+            CompoundForm::Owned(v) => matches!(v, [(key, _)] if key.bytes().is_empty()),
+        }
+    }
+}
+
+enum CompoundIter<'t> {
+    Encoded(Entries<'t, 't>),
+    Owned(slice::Iter<'t, Node>),
+}
+
+impl<'t> Iterator for CompoundIter<'t> {
+    type Item = (TextRef<'t>, TagRef<'t>);
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Encoded(entries) => entries
+                .next()
+                .map(|e| (TextRef::wire(e.key().as_bytes()), encoded_ref(e.value()))),
+            Self::Owned(nodes) => nodes.next().map(|(k, t)| (k.into(), t.view())),
+        }
+    }
+
+    #[inline]
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let left = match self {
+            Self::Encoded(entries) => entries.clone().count(),
+            Self::Owned(nodes) => nodes.len(),
+        };
+        (left, Some(left))
+    }
+}
+
+impl ExactSizeIterator for CompoundIter<'_> {}
+
+impl<'t> From<&'t Compound> for CompoundRef<'t> {
+    fn from(compound: &'t Compound) -> Self {
+        compound.view()
+    }
+}
+
+impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound {
+    fn from_iter<T: IntoIterator<Item = (K, Tag)>>(entries: T) -> Self {
+        let entries = entries.into_iter().map(|(key, tag)| (key.into(), tag));
+        Self(Body::Owned(unite_repeated_keys(entries.collect())))
+    }
+}
+
+impl IntoIterator for Compound {
+    type Item = (TagString, Tag);
+    type IntoIter = IntoIter<(TagString, Tag)>;
+
+    fn into_iter(mut self) -> Self::IntoIter {
+        mem::take(self.entries_mut()).into_iter()
+    }
+}
+
+impl<K: Into<TagString>> Extend<(K, Tag)> for Compound {
+    fn extend<T: IntoIterator<Item = (K, Tag)>>(&mut self, entries: T) {
+        let v = self.entries_mut();
+        v.extend(entries.into_iter().map(|(key, tag)| (key.into(), tag)));
+        *v = unite_repeated_keys(mem::take(v));
+    }
+}
+
+impl AsRef<Self> for Compound {
+    fn as_ref(&self) -> &Self {
+        self
+    }
+}
+
+fn mix(a: u64, b: u64) -> u64 {
+    (a ^ b).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29)
+}
+
+fn digest_bytes(seed: u64, b: &[u8]) -> u64 {
+    let (words, tail) = b.as_chunks::<8>();
+    let h = words.iter().fold(mix(seed, b.len() as u64), |h, w| {
+        mix(h, u64::from_le_bytes(*w))
+    });
+    tail.iter().fold(h, |h, b| mix(h, u64::from(*b)))
+}
+
+#[inline(never)]
+fn digest_leaf(t: TagRef<'_>) -> u64 {
+    let kind = t.kind().id().into();
+    match t {
+        TagRef::Byte(x) => mix(kind, x as u64),
+        TagRef::Short(x) => mix(kind, x as u64),
+        TagRef::Int(x) => mix(kind, x as u64),
+        TagRef::Long(x) => mix(kind, x as u64),
+        TagRef::Float(x) => mix(kind, float_identity(x).into()),
+        TagRef::Double(x) => mix(kind, double_identity(x)),
+        TagRef::ByteArray(x) => digest_bytes(kind, x),
+        TagRef::String(x) => digest_bytes(kind, &x.utf8()),
+        TagRef::IntArray(x) => digest_bytes(kind, x.as_chunks().as_flattened()),
+        TagRef::LongArray(x) => digest_bytes(kind, x.as_chunks().as_flattened()),
+        TagRef::List(_) | TagRef::Compound(_) => kind,
+    }
+}
+
+fn digest(t: TagRef<'_>) -> u64 {
+    let seed = u64::from(t.kind().id());
+    match t {
+        TagRef::List(l) => l.iter().fold(seed, |h, t| mix(h, digest(t))),
+        TagRef::Compound(c) => c.iter().fold(seed, |h, (k, t)| {
+            h.wrapping_add(mix(digest_bytes(0, &k.utf8()), digest(t)))
+        }),
+        leaf => digest_leaf(leaf),
+    }
+}
+
+fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
+    match (a, b) {
+        (TagRef::Compound(a), TagRef::Compound(b)) => same_compound(a, b),
+        (TagRef::List(a), TagRef::List(b)) => {
+            if let (ListForm::Encoded(a), ListForm::Encoded(b)) = (a.0, b.0)
+                && a.encoded().payload() == b.encoded().payload()
+            {
+                return true;
+            }
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
+        }
+        (TagRef::Byte(a), TagRef::Byte(b)) => a == b,
+        (TagRef::Short(a), TagRef::Short(b)) => a == b,
+        (TagRef::Int(a), TagRef::Int(b)) => a == b,
+        (TagRef::Long(a), TagRef::Long(b)) => a == b,
+        (TagRef::Float(a), TagRef::Float(b)) => float_identity(a) == float_identity(b),
+        (TagRef::Double(a), TagRef::Double(b)) => double_identity(a) == double_identity(b),
+        (TagRef::String(a), TagRef::String(b)) => a == b,
+        (TagRef::ByteArray(a), TagRef::ByteArray(b)) => a == b,
+        (TagRef::IntArray(a), TagRef::IntArray(b)) => a == b,
+        (TagRef::LongArray(a), TagRef::LongArray(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn same_compound(a: CompoundRef<'_>, b: CompoundRef<'_>) -> bool {
+    if let (CompoundForm::Encoded(a), CompoundForm::Encoded(b)) = (a.0, b.0)
+        && a.encoded().payload() == b.encoded().payload()
+    {
+        return true;
+    }
+    let (mut left, mut right) = (a.iter(), b.iter());
+    loop {
+        match (left.next(), right.next()) {
+            (None, None) => return true,
+            (Some((k, x)), Some((l, y))) if k == l => {
+                if !same(x, y) {
+                    return false;
+                }
+            }
+            (Some(x), Some(y)) => {
+                let left = by_key(iter::once(x).chain(left));
+                let right = by_key(iter::once(y).chain(right));
+                return left.len() == right.len()
+                    && left
+                        .iter()
+                        .zip(&right)
+                        .all(|(x, y)| x.0 == y.0 && same(x.1, y.1));
+            }
+            _ => return false,
+        }
+    }
+}
+
+#[cold]
+fn by_key<'t>(
+    entries: impl Iterator<Item = (TextRef<'t>, TagRef<'t>)>,
+) -> Vec<(Cow<'t, [u8]>, TagRef<'t>)> {
+    let mut entries: Vec<_> = entries.map(|(k, t)| (k.utf8(), t)).collect();
+    entries.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    entries
+}
+
+impl PartialEq for Tag {
+    fn eq(&self, other: &Self) -> bool {
+        same(self.view(), other.view())
+    }
+}
+
+impl Eq for Tag {}
+
+impl Hash for Tag {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(digest(self.view()));
+    }
+}
+
+impl fmt::Debug for Tag {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.view().fmt(formatter)
+    }
+}
+
+impl PartialEq for TagRef<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        same(*self, *other)
+    }
+}
+
+impl Eq for TagRef<'_> {}
+
+macro_rules! container_traits {
+    ($owned:ident, $view:ident, $entries:ident) => {
+        impl PartialEq for $owned {
+            fn eq(&self, other: &Self) -> bool {
+                self.view() == other.view()
+            }
+        }
+
+        impl Eq for $owned {}
+
+        impl Hash for $owned {
+            fn hash<H: Hasher>(&self, state: &mut H) {
+                state.write_u64(digest(TagRef::$owned(self.view())));
+            }
+        }
+
+        impl fmt::Debug for $owned {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.view().fmt(formatter)
+            }
+        }
+
+        impl PartialEq for $view<'_> {
+            fn eq(&self, other: &Self) -> bool {
+                same(TagRef::$owned(*self), TagRef::$owned(*other))
+            }
+        }
+
+        impl Eq for $view<'_> {}
+
+        impl fmt::Debug for $view<'_> {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.$entries().entries(self.iter()).finish()
+            }
+        }
+    };
+}
+
+container_traits!(List, ListRef, debug_list);
+container_traits!(Compound, CompoundRef, debug_map);
 
 impl From<&str> for Tag {
     fn from(value: &str) -> Self {
-        Tag::String(value.into())
+        Self::String(value.into())
     }
 }
 
@@ -542,7 +1683,7 @@ macro_rules! tag_from {
     ($($source:ty => $variant:ident),* $(,)?) => {$(
         impl From<$source> for Tag {
             fn from(value: $source) -> Self {
-                Tag::$variant(value.into())
+                Self::$variant(value.into())
             }
         }
     )*};
@@ -570,515 +1711,67 @@ tag_from! {
 impl From<Number> for Tag {
     fn from(value: Number) -> Self {
         match value {
-            Number::Byte(value) => Tag::Byte(value),
-            Number::Short(value) => Tag::Short(value),
-            Number::Int(value) => Tag::Int(value),
-            Number::Long(value) => Tag::Long(value),
-            Number::Float(value) => Tag::float(value),
-            Number::Double(value) => Tag::double(value),
+            Number::Byte(value) => Self::Byte(value),
+            Number::Short(value) => Self::Short(value),
+            Number::Int(value) => Self::Int(value),
+            Number::Long(value) => Self::Long(value),
+            Number::Float(value) => Self::float(value),
+            Number::Double(value) => Self::double(value),
         }
     }
 }
 
 impl From<f32> for Tag {
     fn from(value: f32) -> Self {
-        Tag::float(value)
+        Self::float(value)
     }
 }
 
 impl From<f64> for Tag {
     fn from(value: f64) -> Self {
-        Tag::double(value)
+        Self::double(value)
     }
 }
 
 impl From<bool> for Tag {
     fn from(value: bool) -> Self {
-        Tag::Byte(i8::from(value))
-    }
-}
-
-impl Serialize for Tag {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let plain_lists = serializer.is_human_readable();
-        match self {
-            Tag::End => serializer.serialize_unit(),
-            Tag::Byte(v) => serializer.serialize_i8(*v),
-            Tag::Short(v) => serializer.serialize_i16(*v),
-            Tag::Int(v) => serializer.serialize_i32(*v),
-            Tag::Long(v) => serializer.serialize_i64(*v),
-            Tag::Float(v) => serializer.serialize_f32(*v),
-            Tag::Double(v) => serializer.serialize_f64(*v),
-            Tag::ByteArray(v) if plain_lists => serializer.collect_seq(v.iter().map(|b| *b as i8)),
-            Tag::ByteArray(v) => {
-                serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_BYTE_ARRAY_TAG, v)
-            }
-            Tag::String(v) => serializer.serialize_str(v),
-            Tag::List(v) => serializer.collect_seq(&v.items),
-            Tag::Compound(v) => v.serialize(serializer),
-            Tag::IntArray(v) if plain_lists => serializer.collect_seq(v.iter()),
-            Tag::IntArray(v) => {
-                serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_INT_ARRAY_TAG, v)
-            }
-            Tag::LongArray(v) if plain_lists => serializer.collect_seq(v.iter()),
-            Tag::LongArray(v) => {
-                serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_LONG_ARRAY_TAG, v)
-            }
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for Tag {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct TagVisitor;
-
-        impl<'de> serde::de::Visitor<'de> for TagVisitor {
-            type Value = Tag;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("an NBT tag")
-            }
-
-            fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E> {
-                Ok(Tag::Byte(i8::from(v)))
-            }
-
-            fn visit_i8<E>(self, v: i8) -> Result<Self::Value, E> {
-                Ok(Tag::Byte(v))
-            }
-
-            fn visit_i16<E>(self, v: i16) -> Result<Self::Value, E> {
-                Ok(Tag::Short(v))
-            }
-
-            fn visit_i32<E>(self, v: i32) -> Result<Self::Value, E> {
-                Ok(Tag::Int(v))
-            }
-
-            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
-                Ok(Tag::Long(v))
-            }
-
-            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
-                Ok(i64::try_from(v).map_or_else(|_| Tag::double(v as f64), Tag::Long))
-            }
-
-            fn visit_f32<E>(self, v: f32) -> Result<Self::Value, E> {
-                Ok(Tag::float(v))
-            }
-
-            fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
-                Ok(Tag::double(v))
-            }
-
-            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                Ok(Tag::from(v))
-            }
-
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                self,
-                seq: A,
-            ) -> Result<Self::Value, A::Error> {
-                let items = serde::de::value::SeqAccessDeserializer::new(seq);
-                Ok(Tag::from(Vec::<Tag>::deserialize(items)?))
-            }
-
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                map: A,
-            ) -> Result<Self::Value, A::Error> {
-                Ok(Tag::Compound(Compound::deserialize(
-                    serde::de::value::MapAccessDeserializer::new(map),
-                )?))
-            }
-
-            fn visit_newtype_struct<D: serde::Deserializer<'de>>(
-                self,
-                deserializer: D,
-            ) -> Result<Self::Value, D::Error> {
-                deserializer.deserialize_any(self)
-            }
-
-            fn visit_enum<A: serde::de::EnumAccess<'de>>(
-                self,
-                data: A,
-            ) -> Result<Self::Value, A::Error> {
-                use serde::de::VariantAccess;
-                let (variant, access): (String, _) = data.variant()?;
-                match variant.as_str() {
-                    NBT_BYTE_ARRAY_TAG => Ok(Tag::ByteArray(
-                        access.newtype_variant::<Vec<u8>>()?.into_boxed_slice(),
-                    )),
-                    NBT_INT_ARRAY_TAG => Ok(Tag::from(access.newtype_variant::<Vec<i32>>()?)),
-                    NBT_LONG_ARRAY_TAG => Ok(Tag::from(access.newtype_variant::<Vec<i64>>()?)),
-                    other => Err(serde::de::Error::unknown_variant(
-                        other,
-                        &[NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG],
-                    )),
-                }
-            }
-        }
-
-        deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, TagVisitor)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Compound {
-    child_tags: Vec<(TagString, Tag)>,
-}
-
-impl Compound {
-    pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError> {
-        write_compound(self, out, None)
-    }
-
-    pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError> {
-        write_compound(self, out, Some(name))
-    }
-
-    pub const fn new() -> Compound {
-        Compound {
-            child_tags: Vec::new(),
-        }
-    }
-
-    #[must_use]
-    pub fn eq_unordered<'a>(&self, other: impl Into<CompoundRef<'a>>) -> bool {
-        let other = other.into();
-        self.child_tags.len() == other.len()
-            && self
-                .child_tags
-                .iter()
-                .all(|(key, value)| other.get(key).is_some_and(|held| value.eq_unordered(held)))
-    }
-
-    #[must_use]
-    pub fn heap_bytes(&self) -> usize {
-        mem::size_of_val(self.child_tags.as_slice())
-            + self
-                .child_tags
-                .iter()
-                .map(|(name, tag)| name.len() + tag.heap_bytes())
-                .sum::<usize>()
-    }
-
-    pub(crate) fn is_wrapper(&self) -> bool {
-        !self.child_tags.is_empty() && self.child_tags.iter().all(|(key, _)| key.is_empty())
-    }
-
-    #[must_use]
-    pub fn depth(&self, budget: u32) -> u32 {
-        let Some(budget) = budget.checked_sub(1) else {
-            return 1;
-        };
-        deepest(self.child_tags.iter().map(|(_, child)| child.depth(budget)))
-    }
-
-    pub fn matches(&self, actual: CompoundRef<'_>) -> bool {
-        self.child_tags.iter().all(|(key, expected)| {
-            actual
-                .get(key)
-                .is_some_and(|actual| expected.matches(actual))
-        })
-    }
-
-    pub fn merge(&mut self, source: &Compound) {
-        let mut pending: Vec<(&mut Compound, &Compound)> = vec![(self, source)];
-        while let Some((target, source)) = pending.pop() {
-            for (key, value) in &source.child_tags {
-                let existing = target
-                    .child_tags
-                    .iter_mut()
-                    .find(|(existing_key, _)| existing_key == key);
-                let copy = match value {
-                    Tag::Compound(_) => Tag::Compound(Compound::new()),
-                    _ => value.clone(),
-                };
-                match existing {
-                    Some((_, Tag::Compound(_))) if matches!(value, Tag::Compound(_)) => {}
-                    Some((_, existing)) => *existing = copy,
-                    None => target.child_tags.push((key.clone(), copy)),
-                }
-            }
-            for (key, value) in &mut target.child_tags {
-                if let Tag::Compound(target_value) = value
-                    && let Some(Tag::Compound(source_value)) = source.find(key)
-                {
-                    pending.push((target_value, source_value));
-                }
-            }
-        }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.child_tags.is_empty()
-    }
-
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.child_tags.len()
-    }
-
-    #[must_use]
-    pub fn view(&self) -> CompoundRef<'_> {
-        CompoundRef(self)
-    }
-
-    #[must_use]
-    pub fn contains_key(&self, key: &str) -> bool {
-        self.find(key).is_some()
-    }
-
-    #[must_use]
-    pub fn get(&self, key: &str) -> Option<TagRef<'_>> {
-        self.view().get(key)
-    }
-
-    #[must_use]
-    pub fn get_list(&self, key: &str) -> Option<ListRef<'_>> {
-        self.view().get_list(key)
-    }
-
-    #[must_use]
-    pub fn get_compound(&self, key: &str) -> Option<CompoundRef<'_>> {
-        self.view().get_compound(key)
-    }
-
-    #[must_use]
-    pub fn get_str(&self, key: &str) -> Option<Cow<'_, str>> {
-        self.view().get_str(key)
-    }
-
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = (TextRef<'_>, TagRef<'_>)> {
-        self.view().iter()
-    }
-
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag> {
-        self.child_tags
-            .iter_mut()
-            .find(|(name, _)| name == key)
-            .map(|(_, tag)| tag)
-    }
-
-    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)> {
-        self.child_tags
-            .iter_mut()
-            .map(|(key, tag)| (key.as_str(), tag))
-    }
-
-    pub fn insert(
-        &mut self,
-        key: impl AsRef<str> + Into<TagString>,
-        value: impl Into<Tag>,
-    ) -> Option<Tag> {
-        let value = value.into();
-        if let Some(held) = self.get_mut(key.as_ref()) {
-            return Some(mem::replace(held, value));
-        }
-        self.child_tags.push((key.into(), value));
-        None
-    }
-
-    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag {
-        let entries = &mut self.child_tags;
-        let (index, entry) = match entries.iter().position(|(name, _)| name == key) {
-            Some(index) => (index, entries.remove(index)),
-            None => (entries.len(), (key.into(), make())),
-        };
-        &mut entries.insert_mut(index, entry).1
-    }
-
-    pub fn remove(&mut self, key: &str) -> Option<Tag> {
-        let index = self.child_tags.iter().position(|(name, _)| name == key)?;
-        Some(self.child_tags.remove(index).1)
-    }
-
-    pub fn retain(&mut self, mut keep: impl FnMut(&str, &mut Tag) -> bool) {
-        self.child_tags.retain_mut(|(key, tag)| keep(key, tag));
-    }
-
-    pub fn rename_keys(&mut self, mut rename: impl FnMut(&str, &mut Tag) -> Option<TagString>) {
-        let mut renamed = false;
-        for (key, tag) in &mut self.child_tags {
-            if let Some(name) = rename(key, tag) {
-                *key = name;
-                renamed = true;
-            }
-        }
-        if renamed {
-            self.child_tags = unite_repeated_keys(mem::take(&mut self.child_tags));
-        }
-    }
-
-    pub fn clear(&mut self) {
-        self.child_tags.clear();
-    }
-
-    pub fn shrink_to_fit(&mut self) {
-        self.child_tags.shrink_to_fit();
-    }
-
-    #[must_use]
-    pub fn levels(&self) -> u32 {
-        self.depth(MAX_DEPTH)
-    }
-
-    #[inline]
-    fn find(&self, name: &str) -> Option<&Tag> {
-        self.child_tags
-            .iter()
-            .find(|(key, _)| key == name)
-            .map(|(_, tag)| tag)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CompoundRef<'t>(&'t Compound);
-
-impl<'t> CompoundRef<'t> {
-    #[must_use]
-    pub fn len(self) -> usize {
-        self.0.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(self) -> bool {
-        self.0.is_empty()
-    }
-
-    #[must_use]
-    pub fn contains_key(self, key: &str) -> bool {
-        self.0.contains_key(key)
-    }
-
-    #[must_use]
-    pub fn get(self, key: &str) -> Option<TagRef<'t>> {
-        self.0.find(key).map(Tag::view)
-    }
-
-    #[must_use]
-    pub fn get_list(self, key: &str) -> Option<ListRef<'t>> {
-        self.get(key)?.as_list()
-    }
-
-    #[must_use]
-    pub fn get_compound(self, key: &str) -> Option<CompoundRef<'t>> {
-        self.get(key)?.as_compound()
-    }
-
-    #[must_use]
-    pub fn get_str(self, key: &str) -> Option<Cow<'t, str>> {
-        self.get(key)?.as_str().map(TextRef::as_str)
-    }
-
-    #[must_use]
-    pub fn levels(self) -> u32 {
-        self.0.levels()
-    }
-
-    pub fn iter(self) -> impl ExactSizeIterator<Item = (TextRef<'t>, TagRef<'t>)> {
-        self.0
-            .child_tags
-            .iter()
-            .map(|(key, tag)| (key.into(), tag.view()))
-    }
-
-    #[must_use]
-    pub fn to_compound(self) -> Compound {
-        self.0.clone()
-    }
-}
-
-impl<'t> From<&'t Compound> for CompoundRef<'t> {
-    fn from(compound: &'t Compound) -> Self {
-        compound.view()
-    }
-}
-
-impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound {
-    fn from_iter<T: IntoIterator<Item = (K, Tag)>>(entries: T) -> Self {
-        let entries = entries.into_iter().map(|(key, tag)| (key.into(), tag));
-        Compound {
-            child_tags: unite_repeated_keys(entries.collect()),
-        }
-    }
-}
-
-impl IntoIterator for Compound {
-    type Item = (TagString, Tag);
-    type IntoIter = IntoIter<(TagString, Tag)>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.child_tags.into_iter()
-    }
-}
-
-impl<K: Into<TagString>> Extend<(K, Tag)> for Compound {
-    fn extend<T: IntoIterator<Item = (K, Tag)>>(&mut self, entries: T) {
-        self.child_tags
-            .extend(entries.into_iter().map(|(key, tag)| (key.into(), tag)));
-        self.child_tags = unite_repeated_keys(mem::take(&mut self.child_tags));
-    }
-}
-
-impl AsRef<Compound> for Compound {
-    fn as_ref(&self) -> &Compound {
-        self
-    }
-}
-
-impl Serialize for Compound {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeMap;
-        let mut map = serializer.serialize_map(Some(self.child_tags.len()))?;
-        for (key, value) in &self.child_tags {
-            map.serialize_entry(key.as_str(), value)?;
-        }
-        map.end()
-    }
-}
-
-impl<'de> Deserialize<'de> for Compound {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct CompoundVisitor;
-
-        impl<'de> serde::de::Visitor<'de> for CompoundVisitor {
-            type Value = Compound;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("an NBT compound")
-            }
-
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> Result<Self::Value, A::Error> {
-                let mut child_tags = Vec::new();
-                while let Some((key, tag)) = map.next_entry::<String, _>()? {
-                    child_tags.push((key.into(), tag));
-                }
-                Ok(Compound {
-                    child_tags: unite_repeated_keys(child_tags),
-                })
-            }
-        }
-
-        deserializer.deserialize_map(CompoundVisitor)
+        Self::Byte(i8::from(value))
     }
 }
 
 impl Encode for Compound {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         out.put(&[COMPOUND_ID]);
-        tree_compound(&mut SinkOutput(out), self, 1)?;
-        Ok(())
+        Ok(put_body(&mut SinkOutput(out), self, 0)?)
     }
 }
 
 impl Encode for Tag {
     fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
-        Ok(tree_tag(&mut SinkOutput(out), self)?)
+        out.put(&[self.kind().id()]);
+        Ok(put(&mut SinkOutput(out), self, 0)?)
+    }
+}
+
+impl Decode<'_> for Compound {
+    fn decode(input: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        let mut rest = *input;
+        let Tag::Compound(compound) = Tag::decode(&mut rest)? else {
+            let id = input.first().copied().unwrap_or(END_ID);
+            return Err(crate::Error::NoRootCompound(id).into());
+        };
+        *input = rest;
+        Ok(compound)
+    }
+}
+
+impl Decode<'_> for Tag {
+    fn decode(input: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        Ok(Self::read(
+            input,
+            &mut Budget::unlimited(),
+            &mut Index::default(),
+        )?)
     }
 }
 
@@ -1139,245 +1832,125 @@ pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)> {
     folded
 }
 
-fn write_compound(
-    compound: &Compound,
-    out: &mut Vec<u8>,
-    name: Option<&str>,
+#[inline(always)]
+fn encoded(
+    out: &mut impl Output,
+    encoded: &Encoded,
+    kind: Kind,
+    depth: u32,
 ) -> Result<(), WriteError> {
-    let start = out.len();
-    out.push(COMPOUND_ID);
-    let result = name
-        .map_or(Ok(()), |name| put_string(out, name))
-        .and_then(|()| tree_compound(out, compound, 1).map(drop));
-    check_length(out, start, result)
-}
-
-fn tree_tag(out: &mut impl Output, tag: &Tag) -> Result<(), WriteError> {
-    let kind = tag.get_type_id();
-    out.put_bytes(&[kind]);
-    if kind != END_ID {
-        tree_payload(out, tag, 0)?;
+    let (payload, _, levels) = encoded.parts();
+    if depth + (levels & !RARE) > MAX_DEPTH {
+        check_level(depth + EncodedTag::from_parts(kind, payload).levels())?;
     }
-    Ok(())
-}
-
-fn ref_tag(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
-    out.put_bytes(&[tag.kind().map_or(END_ID, Kind::id)]);
-    match tag {
-        TagRef::End => {}
-        TagRef::List(list) => drop(tree_list(out, &list.0.items, 1)?),
-        TagRef::Compound(compound) => drop(tree_compound(out, compound.0, 1)?),
-        leaf => tree_leaf(out, leaf)?,
+    out.reserve_bytes(payload.len());
+    for part in payload.chunks(NO_STRING_MOVE) {
+        out.put_bytes(part);
     }
     Ok(())
 }
 
 #[inline(always)]
-pub(crate) fn tree_payload(
-    out: &mut impl Output,
-    tag: &Tag,
-    level: u32,
-) -> Result<u32, WriteError> {
+fn put(out: &mut impl Output, tag: &Tag, depth: u32) -> Result<(), WriteError> {
     match tag {
-        Tag::List(list) => tree_list(out, &list.items, level + 1),
-        Tag::Compound(compound) => tree_compound(out, compound, level + 1),
-        leaf => {
-            tree_leaf(out, leaf.view())?;
-            Ok(0)
-        }
-    }
-}
-
-#[inline(never)]
-fn tree_leaf(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
-    match tag {
-        TagRef::Byte(value) => out.put_bytes(&value.to_be_bytes()),
-        TagRef::Short(value) => out.put_bytes(&value.to_be_bytes()),
-        TagRef::Int(value) => out.put_bytes(&value.to_be_bytes()),
-        TagRef::Long(value) => out.put_bytes(&value.to_be_bytes()),
-        TagRef::Float(value) => out.put_bytes(&positive_zero_f32(value).to_be_bytes()),
-        TagRef::Double(value) => out.put_bytes(&positive_zero_f64(value).to_be_bytes()),
-        TagRef::ByteArray(values) => {
-            out.reserve_bytes(4 + values.len());
-            out.put_bytes(&(values.len() as u32).to_be_bytes());
-            out.put_bytes(values);
-        }
-        TagRef::String(value) => put_string(out, &value.as_str())?,
-        TagRef::IntArray(values) => put_elements(out, values),
-        TagRef::LongArray(values) => put_elements(out, values),
-        TagRef::End | TagRef::List(_) | TagRef::Compound(_) => return Err(WriteError::EndTag),
+        Tag::Byte(v) => out.put_bytes(&v.to_be_bytes()),
+        Tag::Short(v) => out.put_bytes(&v.to_be_bytes()),
+        Tag::Int(v) => out.put_bytes(&v.to_be_bytes()),
+        Tag::Long(v) => out.put_bytes(&v.to_be_bytes()),
+        Tag::Float(v) => out.put_bytes(&positive_zero_f32(*v).to_be_bytes()),
+        Tag::Double(v) => out.put_bytes(&positive_zero_f64(*v).to_be_bytes()),
+        Tag::String(v) => put_text::<0, 25>(out, v, [])?,
+        Tag::ByteArray(v) => array(out, v, 1)?,
+        Tag::IntArray(v) => array(out, v.view().as_chunks().as_flattened(), 4)?,
+        Tag::LongArray(v) => array(out, v.view().as_chunks().as_flattened(), 8)?,
+        Tag::List(List(Items::Encoded(e))) => encoded(out, e, Kind::List, depth)?,
+        Tag::List(List(Items::Owned(v))) => put_list(out, v, depth)?,
+        Tag::List(List(Items::Patched(p))) => put_patched(out, p, depth)?,
+        Tag::Compound(compound) => put_body(out, compound, depth)?,
     }
     Ok(())
 }
 
-fn put_elements<const N: usize>(out: &mut impl Output, values: BigEndian<'_, N>) {
-    let bytes = values.as_chunks().as_flattened();
-    out.reserve_bytes(4 + bytes.len());
-    out.put_bytes(&(values.len() as u32).to_be_bytes());
-    out.put_bytes(bytes);
-}
-
-fn tree_list(out: &mut impl Output, list: &[Tag], level: u32) -> Result<u32, WriteError> {
-    check_level(level)?;
-    let Some(kind) = Tag::list_element_id(list) else {
-        return Err(WriteError::EndTag);
-    };
-    let [a, b, c, d] = (list.len() as u32).to_be_bytes();
-    out.put_bytes(&[kind, a, b, c, d]);
-    let mut levels = 0;
-    for element in list {
-        let child = if Tag::is_wrapped_list_element(kind, element) {
-            check_level(level + 1)?;
-            out.put_bytes(&[element.get_type_id(), 0, 0]);
-            let child = tree_payload(out, element, level + 1)?;
-            out.put_bytes(&[END_ID]);
-            child + 1
-        } else {
-            tree_payload(out, element, level)?
-        };
-        levels = levels.max(child);
+#[inline(always)]
+fn put_body(out: &mut impl Output, compound: &Compound, depth: u32) -> Result<(), WriteError> {
+    match &compound.0 {
+        Body::Encoded(e) => encoded(out, e, Kind::Compound, depth),
+        Body::Owned(v) => put_compound(out, v, depth),
     }
-    Ok(levels + 1)
 }
 
-fn tree_compound(
-    out: &mut impl Output,
-    compound: &Compound,
-    level: u32,
-) -> Result<u32, WriteError> {
-    check_level(level)?;
-    let mut levels = 0;
-    for (key, value) in &compound.child_tags {
-        let kind = value.get_type_id();
-        if kind == END_ID {
-            return Err(WriteError::EndTag);
+fn put_ref(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
+    match tag {
+        TagRef::List(ListRef(ListForm::Encoded(v)))
+        | TagRef::Compound(CompoundRef(CompoundForm::Encoded(v))) => {
+            out.put_bytes(v.encoded().payload());
+            Ok(())
         }
-        out.reserve_bytes(key.len() + 11);
-        out.put_bytes(&[kind]);
-        put_string(out, key)?;
-        levels = levels.max(tree_payload(out, value, level)?);
-    }
-    out.put_bytes(&[END_ID]);
-    Ok(levels + 1)
-}
-
-impl Decode<'_> for Compound {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        let mut rest = *r;
-        let Tag::Compound(compound) = Tag::decode(&mut rest)? else {
-            return Err(crate::Error::NoRootCompound(r.first().copied().unwrap_or(END_ID)).into());
-        };
-        *r = rest;
-        Ok(compound)
+        TagRef::List(ListRef(ListForm::Owned(v))) => put_list(out, v, 0),
+        TagRef::List(ListRef(ListForm::Patched(p))) => put_patched(out, p, 0),
+        TagRef::Compound(CompoundRef(CompoundForm::Owned(v))) => put_compound(out, v, 0),
+        TagRef::String(text) => put_string(out, &text.as_str()),
+        TagRef::ByteArray(v) => array(out, v, 1),
+        TagRef::IntArray(v) => array(out, v.as_chunks().as_flattened(), 4),
+        TagRef::LongArray(v) => array(out, v.as_chunks().as_flattened(), 8),
+        number => put(out, &number.to_tag(), 0),
     }
 }
 
-impl Decode<'_> for Tag {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        if let Some((&END_ID, rest)) = r.split_first() {
-            *r = rest;
-            return Ok(Self::End);
-        }
-        let mut payload = *r;
-        let kind = root_kind(&mut payload)?;
-        let budget = &mut Budget::unlimited();
-        let rest = pass::<false>(payload, kind, 0, budget, &mut Vec::new(), |_| {})?;
-        let tag = tree(&mut payload, kind)?;
-        *r = rest;
-        Ok(tag)
-    }
-}
-
-#[inline]
-fn number<const N: usize>(input: &mut &[u8]) -> [u8; N] {
-    take_array(input).unwrap_or([0; N])
-}
-
-#[inline]
-fn count(input: &mut &[u8]) -> usize {
-    usize::try_from(i32::from_be_bytes(number(input))).unwrap_or_default()
-}
-
-fn text(input: &mut &[u8]) -> Result<String, MalformedString> {
-    let bytes = take_string(input).unwrap_or_default();
-    Ok(StrRef::new(bytes).to_str()?.into_owned())
-}
-
-pub(crate) fn tree(input: &mut &[u8], kind: Kind) -> Result<Tag, MalformedString> {
-    match kind {
-        Kind::List => list(input).map(Tag::from),
-        Kind::Compound => compound(input).map(Tag::Compound),
-        leaf_kind => leaf(input, leaf_kind),
-    }
+fn wrapper(tag: &Tag) -> bool {
+    tag.as_compound()
+        .is_some_and(|compound| compound.view().is_wrapper())
 }
 
 #[inline(never)]
-fn leaf(input: &mut &[u8], kind: Kind) -> Result<Tag, MalformedString> {
-    Ok(match kind {
-        Kind::Byte => Tag::Byte(i8::from_be_bytes(number(input))),
-        Kind::Short => Tag::Short(i16::from_be_bytes(number(input))),
-        Kind::Int => Tag::Int(i32::from_be_bytes(number(input))),
-        Kind::Long => Tag::Long(i64::from_be_bytes(number(input))),
-        Kind::Float => Tag::float(f32::from_be_bytes(number(input))),
-        Kind::Double => Tag::double(f64::from_be_bytes(number(input))),
-        Kind::ByteArray => Tag::ByteArray(elements(input, 1).into()),
-        Kind::String => Tag::from(text(input)?),
-        Kind::IntArray => Tag::IntArray(BigEndian::new(elements(input, 4)).into()),
-        Kind::LongArray => Tag::LongArray(BigEndian::new(elements(input, 8)).into()),
-        Kind::List | Kind::Compound => return tree(input, kind),
-    })
-}
-
-#[inline]
-fn elements<'a>(input: &mut &'a [u8], size: usize) -> &'a [u8] {
-    let length = count(input).saturating_mul(size).min(input.len());
-    input.split_off(..length).unwrap_or_default()
-}
-
-fn list(input: &mut &[u8]) -> Result<Vec<Tag>, MalformedString> {
-    let (element, length) = list_head(input).unwrap_or_default();
-    let Some(kind) = Kind::from_id(element) else {
-        return Ok(Vec::new());
-    };
-    let length = usize::try_from(length).unwrap_or_default().min(input.len());
-    let mut elements = Vec::with_capacity(length);
-    match kind {
-        Kind::List => {
-            for _ in 0..length {
-                elements.push(Tag::from(list(input)?));
-            }
-        }
-        Kind::Compound => {
-            for _ in 0..length {
-                elements.push(unwrapped(compound(input)?));
-            }
-        }
-        leaf_kind => {
-            for _ in 0..length {
-                elements.push(leaf(input, leaf_kind)?);
-            }
-        }
-    }
-    Ok(elements)
-}
-
-fn unwrapped(mut compound: Compound) -> Tag {
-    if let [(key, _)] = compound.child_tags.as_slice()
-        && key.is_empty()
-        && let Some((_, value)) = compound.child_tags.pop()
+fn put_patched(out: &mut impl Output, patched: &Patched, depth: u32) -> Result<(), WriteError> {
+    let (payload, _, levels) = patched.base.parts();
+    let kind = payload.first().copied().unwrap_or_default();
+    if depth + (levels & !RARE) > MAX_DEPTH
+        || patched
+            .edits
+            .iter()
+            .any(|e| e.tag.kind().id() != kind || wrapper(&e.tag))
     {
-        return value;
+        return put_list(out, &open_list(&patched.base, patched.edits.clone()), depth);
     }
-    Tag::Compound(compound)
+    let mut from = 0;
+    for e in &patched.edits {
+        out.put_bytes(payload.get(from..e.start as usize).unwrap_or_default());
+        put(out, &e.tag, depth + 1)?;
+        from = e.end as usize;
+    }
+    out.put_bytes(payload.get(from..).unwrap_or_default());
+    Ok(())
 }
 
-fn compound(input: &mut &[u8]) -> Result<Compound, MalformedString> {
-    let mut entries = Vec::new();
-    while let Some(kind) = take_array(input).and_then(|[id]| Kind::from_id(id)) {
-        let key = text(input)?;
-        entries.push((key.into(), tree(input, kind)?));
+#[inline(never)]
+fn put_list(out: &mut impl Output, items: &[Tag], depth: u32) -> Result<(), WriteError> {
+    check_level(depth + 1)?;
+    let first = items.first().map_or(END_ID, |tag| tag.kind().id());
+    let mixed = items.iter().any(|tag| tag.kind().id() != first);
+    let [a, b, c, d] = count(items.len())?;
+    out.put_bytes(&[if mixed { COMPOUND_ID } else { first }, a, b, c, d]);
+    for tag in items {
+        if (mixed && tag.kind() != Kind::Compound) || wrapper(tag) {
+            check_level(depth + 2)?;
+            out.put_bytes(&[tag.kind().id(), 0, 0]);
+            put(out, tag, depth + 2)?;
+            out.put_bytes(&[END_ID]);
+        } else {
+            put(out, tag, depth + 1)?;
+        }
     }
-    let mut compound = Compound::new();
-    compound.child_tags = unite_repeated_keys(entries);
-    Ok(compound)
+    Ok(())
+}
+
+#[inline(never)]
+fn put_compound(out: &mut impl Output, nodes: &[Node], depth: u32) -> Result<(), WriteError> {
+    check_level(depth + 1)?;
+    for (key, tag) in nodes {
+        put_text::<1, 26>(out, key, [tag.kind().id()])?;
+        put(out, tag, depth + 1)?;
+    }
+    out.put_bytes(&[END_ID]);
+    Ok(())
 }

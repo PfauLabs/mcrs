@@ -1,5 +1,6 @@
-use mcrs_minecraft_nbt::{NBT_ARRAY_TAG, TagRef};
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt::{
+    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, TagRef,
+};
 use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, SeqAccess, Unexpected, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
@@ -184,8 +185,11 @@ impl<'de> Deserializer<'de> for Reader<'_> {
     fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
         match self.0.source {
             Source::Nbt(TagRef::ByteArray(bytes)) => visitor.visit_bytes(bytes),
-            Source::Nbt(tag @ (TagRef::IntArray(_) | TagRef::LongArray(_))) => {
-                Ok(TagDeserializer(tag.to_tag()).deserialize_bytes(visitor)?)
+            Source::Nbt(TagRef::IntArray(values)) => {
+                visitor.visit_bytes(values.as_chunks().as_flattened())
+            }
+            Source::Nbt(TagRef::LongArray(values)) => {
+                visitor.visit_bytes(values.as_chunks().as_flattened())
             }
             _ => self.deserialize_any(visitor),
         }
@@ -196,16 +200,12 @@ impl<'de> Deserializer<'de> for Reader<'_> {
     }
 
     fn deserialize_unit<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
-        match self.0.source {
-            Source::Nbt(TagRef::End) => visitor.visit_unit(),
-            _ => self.deserialize_any(visitor),
-        }
+        self.deserialize_any(visitor)
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
         match self.0.source {
             Source::Json(Json::Null) => Err(ReadError::custom("null is not a value")),
-            Source::Nbt(TagRef::End) => visitor.visit_none(),
             _ => visitor.visit_some(self),
         }
     }
@@ -246,12 +246,14 @@ impl<'de> Deserializer<'de> for Reader<'_> {
         if name == HELD {
             return visitor.visit_some(self);
         }
-        if name == NBT_ARRAY_TAG
-            && let Source::Nbt(
-                tag @ (TagRef::ByteArray(_) | TagRef::IntArray(_) | TagRef::LongArray(_)),
-            ) = self.0.source
-        {
-            return Ok(TagDeserializer(tag.to_tag()).deserialize_newtype_struct(name, visitor)?);
+        let array = match self.0.source {
+            Source::Nbt(TagRef::ByteArray(_)) => NBT_BYTE_ARRAY_TAG,
+            Source::Nbt(TagRef::IntArray(_)) => NBT_INT_ARRAY_TAG,
+            Source::Nbt(TagRef::LongArray(_)) => NBT_LONG_ARRAY_TAG,
+            _ => return visitor.visit_newtype_struct(self),
+        };
+        if name == NBT_ARRAY_TAG {
+            return visitor.visit_enum(Chosen::entry(array.into(), self.0));
         }
         visitor.visit_newtype_struct(self)
     }

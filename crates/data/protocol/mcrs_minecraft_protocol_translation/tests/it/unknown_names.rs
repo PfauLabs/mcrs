@@ -475,7 +475,7 @@ fn wire_value(kind: ComponentType, tag: &Tag, out: &mut Vec<u8>) -> Option<()> {
     let names = report_names().unwrap();
     let mut value = Vec::new();
     let seed = SavedSeed::new(SHAPES, kind, names, &mut value)?;
-    serde::de::DeserializeSeed::deserialize(seed, TagDeserializer(tag.clone())).ok()?;
+    serde::de::DeserializeSeed::deserialize(seed, TagDeserializer(tag.view())).ok()?;
     write_wire(&SHAPES, kind, &value, names, out).ok()
 }
 

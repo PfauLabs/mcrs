@@ -420,7 +420,7 @@ impl NbtRules {
         let json = if self.events.is_some() {
             text_to_json(&tag).map_err(|_| TranslateError::Internal)?
         } else {
-            from_tag::<Text<ItemHover>>(tag)
+            from_tag::<Text<ItemHover>>(&tag)
                 .map_err(|_| TranslateError::Internal)?
                 .to_string()
         };

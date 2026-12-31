@@ -122,7 +122,7 @@ mod tests {
     use super::*;
 
     fn read<T: for<'de> StrictInts<'de>>(tag: &Tag) -> Option<T> {
-        from_tag::<Strict<T>>(tag.clone()).ok().map(|value| value.0)
+        from_tag::<Strict<T>>(tag).ok().map(|value| value.0)
     }
 
     #[test]

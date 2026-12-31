@@ -49,7 +49,7 @@ fn check_case(case: &Case, scratch: &mut HashScratch) -> Result<(), String> {
     let label = format!("{} {}", case.kind, case.input);
     let read = read_golden_input(component, &case.kind, &case.input, &case.json)?;
     let written = json_of(component, &read);
-    if !tree(&written).eq_unordered(&case.json) {
+    if tree(&written) != case.json {
         return Err(format!("{label}: json {written}"));
     }
     let hash = hash_of(component, read.clone(), scratch);
@@ -65,7 +65,7 @@ fn check_case(case: &Case, scratch: &mut HashScratch) -> Result<(), String> {
     let decoded = wire_read(component, &bytes)
         .map_err(|error| format!("{label} from the wire: {error:?}"))?;
     let written = json_of(component, &decoded);
-    if !tree(&written).eq_unordered(&case.json) {
+    if tree(&written) != case.json {
         return Err(format!("{label} from the wire: json {written}"));
     }
     let hash = hash_of(component, decoded.clone(), scratch);

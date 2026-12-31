@@ -4,7 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_nbt::{Compound, Tag, TagRef};
-use mcrs_minecraft_nbt_serde::from_tag_ref;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::PlayerDat;
 use serde::Serialize;
@@ -168,7 +168,7 @@ pub fn decode_persisted<T: DeserializeOwned>(
     key: &'static str,
     tag: TagRef<'_>,
 ) -> Result<T, PersistedError> {
-    from_tag_ref(tag).map_err(|source| PersistedError::Decode { key, source })
+    from_tag(tag).map_err(|source| PersistedError::Decode { key, source })
 }
 
 pub fn encode_persisted<T: Serialize>(key: &'static str, value: &T) -> Result<Tag, PersistedError> {

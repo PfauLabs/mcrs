@@ -1704,11 +1704,11 @@ mod tests {
             expected.insert("LootTable", "example:table".to_owned());
 
             put_loot_table(&mut compound, "example:table".to_owned(), 0);
-            assert!(compound.eq_unordered(&expected), "{kind:?}: {compound:?}");
+            assert!(compound == expected, "{kind:?}: {compound:?}");
 
             put_loot_table(&mut compound, "example:table".to_owned(), 9);
             expected.insert("LootTableSeed", 9_i64);
-            assert!(compound.eq_unordered(&expected), "{kind:?}: {compound:?}");
+            assert!(compound == expected, "{kind:?}: {compound:?}");
 
             let at = BlockPos::new(0, 0, 0);
             let read = SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default());

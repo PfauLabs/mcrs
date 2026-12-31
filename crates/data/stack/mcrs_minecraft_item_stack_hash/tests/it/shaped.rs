@@ -148,19 +148,11 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
             let expected: Tag =
                 serde_json::from_str(sample.json.as_deref().expect("a saved sample has JSON"))
                     .expect("the sample JSON parses");
-            assert!(
-                json.eq_unordered(&expected),
-                "{name} {}: {json:?}",
-                sample.wire
-            );
+            assert!(json == expected, "{name} {}: {json:?}", sample.wire);
             let stack = shaped_stack(component, value);
             let nbt = saved_value(&stack, name);
             let recorded = network_nbt(sample.nbt.as_deref().expect("a saved sample has NBT"));
-            assert!(
-                nbt.eq_unordered(&recorded),
-                "{name} {}: {nbt:?}",
-                sample.wire
-            );
+            assert!(nbt == recorded, "{name} {}: {nbt:?}", sample.wire);
             if let Some(expected) = sample.hash {
                 assert_eq!(
                     hash(&stack, &mut scratch),
@@ -221,11 +213,7 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                     stack.patch()
                 );
                 let written = saved_value(&stack, name);
-                assert!(
-                    written.eq_unordered(&recorded),
-                    "{name} {}: {written:?}",
-                    sample.wire
-                );
+                assert!(written == recorded, "{name} {}: {written:?}", sample.wire);
                 read += 1;
             }
         }

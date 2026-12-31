@@ -16,7 +16,7 @@ use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::SavedAttributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_nbt::TagRef;
-use mcrs_minecraft_nbt_serde::from_tag_ref;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::to_gzip_bytes_vec;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::parse_player_dat;
@@ -39,9 +39,7 @@ fn main() -> anyhow::Result<()> {
     let mut dat = parse_player_dat(&bytes, path)?;
     let bases = attribute_bases(EntityType::Player).context("the player has no attribute set")?;
     let saved: SavedAttributes = match dat.get(ATTRIBUTES) {
-        Some(tag) => {
-            from_tag_ref(tag).with_context(|| format!("{}: {ATTRIBUTES}", path.display()))?
-        }
+        Some(tag) => from_tag(tag).with_context(|| format!("{}: {ATTRIBUTES}", path.display()))?,
         None => SavedAttributes::default(),
     };
     let mut instances = saved.into_instances(bases);

@@ -715,7 +715,7 @@ fn loot_cnd_014_flags_decode_from_the_number_tags_of_nbt() {
             ("type".to_owned(), kind.into()),
             (field.to_owned(), value),
         ]));
-        let decoded = from_tag::<ConditionFile>(tag.clone()).ok();
+        let decoded = from_tag::<ConditionFile>(&tag).ok();
         let json = format!(r#"{{"type": "{kind}", "{field}": {expected}}}"#);
         let same = serde_json::from_str::<ConditionFile>(&json).ok();
         assert_eq!(decoded, same, "{tag:?}");
@@ -730,7 +730,7 @@ fn loot_cnd_014_flags_decode_from_the_number_tags_of_nbt() {
             ("type".to_owned(), "minecraft:random_chance".into()),
             ("chance".to_owned(), chance),
         ]));
-        let decoded: Result<ConditionFile, _> = from_tag(nested);
+        let decoded: Result<ConditionFile, _> = from_tag(&nested);
         assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
     }
 }

@@ -2,7 +2,7 @@ use std::io::Write;
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use mcrs_minecraft_nbt::{Budget, EncodedTag, Error, Kind};
+use mcrs_minecraft_nbt::{Budget, Error, Index};
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_wire::Sink;
 use serde::Serialize;
@@ -116,16 +116,12 @@ pub fn levels_of<T: Serialize + ?Sized>(
 pub fn to_nbt_tag<T: Serialize + ?Sized>(value: &T) -> Result<Tag, mcrs_minecraft_nbt::Error> {
     let mut bytes = Vec::new();
     write_network(value, &mut bytes).map_err(tree_error)?;
-    let Some((&id, mut payload)) = bytes.split_first() else {
-        return Ok(Tag::End);
-    };
-    let Some(kind) = Kind::from_id(id) else {
-        return Ok(Tag::End);
-    };
-    EncodedTag::read_payload(&mut payload, kind, 0, &mut Budget::unlimited())
-        .map_err(SerializeError::custom)
-        .and_then(|tag| tag.to_tag().map_err(SerializeError::custom))
-        .map_err(|error: SerializeError| tree_error(error))
+    Tag::read(
+        &mut bytes.as_slice(),
+        &mut Budget::unlimited(),
+        &mut Index::default(),
+    )
+    .map_err(|error| tree_error(SerializeError::custom(error)))
 }
 
 pub fn to_nbt_compound<T: Serialize + ?Sized>(
@@ -133,9 +129,7 @@ pub fn to_nbt_compound<T: Serialize + ?Sized>(
 ) -> Result<Compound, mcrs_minecraft_nbt::Error> {
     match to_nbt_tag(value)? {
         Tag::Compound(compound) => Ok(compound),
-        other => Err(mcrs_minecraft_nbt::Error::NoRootCompound(
-            other.get_type_id(),
-        )),
+        other => Err(mcrs_minecraft_nbt::Error::NoRootCompound(other.kind().id())),
     }
 }
 
@@ -459,7 +453,7 @@ mod tests {
             let tag = NetworkTag::read(&mut rest, &mut Budget::unlimited()).unwrap();
             assert!(rest.is_empty());
             assert_eq!(
-                exact(&tag.tag().to_tag().unwrap(), Head::Network).unwrap(),
+                exact(&Tag::from_encoded(tag.tag()).unwrap(), Head::Network).unwrap(),
                 bytes
             );
         }

@@ -110,7 +110,7 @@ fn all_valid(tag: TagRef<'_>) -> Option<Box<[Text; 4]>> {
 }
 
 fn component(tag: TagRef<'_>) -> Option<Component> {
-    mcrs_minecraft_nbt_serde::from_tag_ref(tag).ok()
+    mcrs_minecraft_nbt_serde::from_tag(tag).ok()
 }
 
 fn is_component(tag: TagRef<'_>) -> bool {

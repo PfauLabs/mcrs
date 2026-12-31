@@ -83,8 +83,7 @@ fn check(cases: Vec<Case>) {
             .modelled()
             .map(|entry| entry.client_data(case.phase, corpus()));
         assert!(
-            sent.as_ref()
-                .is_some_and(|sent| sent.eq_unordered(&case.want)),
+            sent.as_ref().is_some_and(|sent| *sent == case.want),
             "{}: {sent:?} != {:?}",
             case.name,
             case.want
@@ -652,7 +651,7 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
         for (name, tag) in input {
             let kept = loaded.saved().get(&name);
             assert!(
-                kept.is_some_and(|kept| tag.eq_unordered(kept)),
+                kept.is_some_and(|kept| tag.view() == kept),
                 "{case}: the save of {name}: {kept:?}"
             );
         }
@@ -662,7 +661,7 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
             .client_data(TrialSpawnerPhase::Other, corpus());
         let want = parse(&filled(want)).expect(case);
         let sent = Tag::Compound(sent);
-        assert!(sent.eq_unordered(&want), "{case}: {sent:?} != {want:?}");
+        assert!(sent == want, "{case}: {sent:?} != {want:?}");
     }
 }
 
@@ -871,6 +870,6 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
             .client_data(TrialSpawnerPhase::Other, corpus());
         let want = parse(&filled(want)).expect(want);
         let sent = Tag::Compound(sent);
-        assert!(sent.eq_unordered(&want), "{saved}: {sent:?} != {want:?}");
+        assert!(sent == want, "{saved}: {sent:?} != {want:?}");
     }
 }

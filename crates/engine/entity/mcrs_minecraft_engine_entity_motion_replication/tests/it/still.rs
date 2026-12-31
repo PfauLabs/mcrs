@@ -20,8 +20,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_registries::{CurrentRegistries, Named};
 use mcrs_minecraft_registry_fixtures::{tag_members, test_item_table, test_registries};
@@ -173,7 +172,7 @@ fn named_stick(blocks: &str) -> Text<Named> {
         r#"{{text:"x",italic:false,hover_event:{{action:"show_item",id:"minecraft:stick",components:{{"minecraft:can_break":{{blocks:{blocks}}}}}}}}}"#
     );
     let tag = mcrs_minecraft_snbt::parse_compound(&snbt).expect("the text is SNBT");
-    from_tag(Tag::Compound(tag)).expect("the text reads")
+    from_compound(&tag).expect("the text reads")
 }
 
 #[test]

@@ -22,7 +22,7 @@ pub use read::{
     from_network_in_place, from_network_seed, from_stream,
 };
 pub use result_types::{List, ListIter, LongVec, Longs, Slot};
-pub use tag_deserializer::{from_compound, from_tag, from_tag_ref};
+pub use tag_deserializer::{from_compound, from_tag};
 pub use write::{
     encode_wire, levels_of, overwrite_file, overwrite_network, to_gzip_bytes_vec, to_nbt_compound,
     to_nbt_tag, write_file, write_gzip_compound_tag_to_bytes, write_network,

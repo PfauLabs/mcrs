@@ -6,46 +6,80 @@ use crate::kind::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID, Kind,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
-use crate::payload::{fixed_size, take_array, take_string};
+use crate::payload::{
+    FLAT, RARE, Slot, TABLE, bare, fixed_size, shift, slot, slot_inner, slot_length, step,
+    take_array, take_string,
+};
+use crate::string::{StrRef, glance, is_rare};
 
 const INDEX_KEPT_BYTES: usize = 64 * 1024;
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Slot {
-    length: u32,
-    inner: u32,
+const WIDE: u32 = 8;
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Facts {
+    pub(crate) levels: u32,
+    pub(crate) odd: bool,
+    pub(crate) wrappers: bool,
 }
 
-impl Slot {
-    #[inline]
-    pub(crate) fn length(self) -> usize {
-        self.length as usize
-    }
+const ODD: u8 = 1;
+const RARE_TEXT: u8 = 2;
+const SUSPECT: u64 = 1 << 63;
+const EMPTY: u64 = 1;
+const SPREAD: u64 = 0x9E37_79B9_7F4A_7C15;
 
-    #[inline]
-    pub(crate) fn inner(self) -> usize {
-        self.inner as usize
-    }
+#[derive(Debug, Default)]
+struct Marks {
+    masks: Vec<u64>,
+    fixes: Vec<u32>,
 }
 
 #[derive(Debug, Default)]
 pub struct Index {
     slots: Vec<Slot>,
+    marks: Marks,
+}
+
+fn emptied<T>(buffer: &mut Vec<T>) {
+    if buffer.capacity() > INDEX_KEPT_BYTES / size_of::<T>() {
+        *buffer = Vec::new();
+    }
+    buffer.clear();
 }
 
 impl Index {
+    pub(crate) fn tree_pass<'a>(
+        &mut self,
+        input: &'a [u8],
+        kind: Kind,
+        budget: &mut Budget,
+    ) -> Result<(&'a [u8], Facts), ReadError> {
+        let Self { slots, marks } = self;
+        emptied(slots);
+        emptied(&mut marks.masks);
+        emptied(&mut marks.fixes);
+        if *budget == Budget::unlimited() {
+            run::<true, false, true>(input, kind, 0, budget, slots, marks, |_| {})
+        } else {
+            run::<true, true, true>(input, kind, 0, budget, slots, marks, |_| {})
+        }
+    }
+
     #[inline]
     pub(crate) fn clear(&mut self) -> &mut Vec<Slot> {
-        if self.slots.capacity() > INDEX_KEPT_BYTES / size_of::<Slot>() {
-            self.slots = Vec::new();
-        }
-        self.slots.clear();
+        emptied(&mut self.slots);
         &mut self.slots
     }
 
     #[inline]
     pub(crate) fn slots(&self) -> &[Slot] {
         &self.slots
+    }
+
+    #[inline]
+    pub(crate) fn fixes(&self) -> &[u32] {
+        &self.marks.fixes
     }
 }
 
@@ -69,7 +103,7 @@ const SHALLOW_PARENTS: usize = 16;
 const ALL_PARENTS: usize = MAX_DEPTH as usize;
 const MAX_OPEN_ELEMENTS: usize = (IN_COMPOUND / ONE_ELEMENT) as usize;
 
-struct Pass<'a, 's, V, const INDEXED: bool, const COUNTED: bool> {
+struct Pass<'a, 's, V, const INDEXED: bool, const COUNTED: bool, const TREE: bool> {
     rest: &'a [u8],
     total: usize,
     charge_beyond_input: i64,
@@ -77,6 +111,12 @@ struct Pass<'a, 's, V, const INDEXED: bool, const COUNTED: bool> {
     tag_limit: u64,
     slots: &'s mut Vec<Slot>,
     slot: usize,
+    input: &'a [u8],
+    marks: &'s mut Marks,
+    mask: u64,
+    levels: u32,
+    odd: u8,
+    wrappers: bool,
     visit: V,
 }
 
@@ -89,23 +129,26 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
     slots: &mut Vec<Slot>,
     visit: impl FnMut(Found<'a>),
 ) -> Result<&'a [u8], ReadError> {
-    if *budget == Budget::unlimited() {
-        run::<INDEXED, false>(input, kind, level, budget, slots, visit)
+    let marks = &mut Marks::default();
+    let (rest, _) = if *budget == Budget::unlimited() {
+        run::<INDEXED, false, false>(input, kind, level, budget, slots, marks, visit)?
     } else {
-        run::<INDEXED, true>(input, kind, level, budget, slots, visit)
-    }
+        run::<INDEXED, true, false>(input, kind, level, budget, slots, marks, visit)?
+    };
+    Ok(rest)
 }
 
 #[inline(always)]
-fn run<'a, const INDEXED: bool, const COUNTED: bool>(
+fn run<'a, const INDEXED: bool, const COUNTED: bool, const TREE: bool>(
     input: &'a [u8],
     kind: Kind,
     level: u32,
     budget: &mut Budget,
     slots: &mut Vec<Slot>,
+    marks: &mut Marks,
     visit: impl FnMut(Found<'a>),
-) -> Result<&'a [u8], ReadError> {
-    let pass = Pass::<_, INDEXED, COUNTED> {
+) -> Result<(&'a [u8], Facts), ReadError> {
+    let pass = Pass::<_, INDEXED, COUNTED, TREE> {
         rest: input,
         total: input.len(),
         charge_beyond_input: 0,
@@ -113,6 +156,12 @@ fn run<'a, const INDEXED: bool, const COUNTED: bool>(
         tag_limit: budget.tags,
         slots,
         slot: 0,
+        input,
+        marks,
+        mask: 0,
+        levels: 0,
+        odd: 0,
+        wrappers: false,
         visit,
     }
     .root(kind.id(), level)?;
@@ -120,8 +169,14 @@ fn run<'a, const INDEXED: bool, const COUNTED: bool>(
     if matches!(kind, Kind::List | Kind::Compound) {
         container_length(consumed)?;
     }
+    let rare = if pass.odd & RARE_TEXT == 0 { 0 } else { RARE };
+    let facts = Facts {
+        levels: pass.levels | rare,
+        odd: pass.odd & ODD != 0,
+        wrappers: pass.wrappers,
+    };
     if !COUNTED {
-        return Ok(pass.rest);
+        return Ok((pass.rest, facts));
     }
     let charge = (consumed as u64).wrapping_add_signed(pass.charge_beyond_input);
     let (Some(bytes), Some(tags)) = (
@@ -131,7 +186,7 @@ fn run<'a, const INDEXED: bool, const COUNTED: bool>(
         return Err(ReadError::Budget);
     };
     *budget = Budget { bytes, tags };
-    Ok(pass.rest)
+    Ok((pass.rest, facts))
 }
 
 #[inline(always)]
@@ -142,8 +197,8 @@ fn container_length(length: usize) -> Result<(), ReadError> {
     }
 }
 
-impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
-    Pass<'a, '_, V, INDEXED, COUNTED>
+impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool, const TREE: bool>
+    Pass<'a, '_, V, INDEXED, COUNTED, TREE>
 {
     #[inline(always)]
     fn root(mut self, id: u8, level: u32) -> Result<Self, ReadError> {
@@ -180,6 +235,10 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
                 if let Some(entered) = entered {
                     *parent = open;
                     depth += 1;
+                    if TREE {
+                        self.marks.masks.push(self.mask);
+                        self.mask = 0;
+                    }
                     open = entered;
                 }
             } else if PARENTS < ALL_PARENTS {
@@ -218,7 +277,10 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
                 if depth == 0 {
                     return Ok(self);
                 }
-                self.close_slot();
+                self.close_slot(open == IN_COMPOUND);
+                if TREE {
+                    self.mask = self.marks.masks.pop().unwrap_or_default();
+                }
                 depth -= 1;
                 open = *parents.get(depth).ok_or(ReadError::TooDeep)?;
             };
@@ -231,6 +293,18 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
             return Err(without_key(id));
         };
         self.string_charge(key);
+        if TREE {
+            let (bad, word) = glance(key);
+            if bad != 0 {
+                self.rare_text(key)?;
+            }
+            let hash = word.wrapping_add(key.len() as u64).wrapping_mul(SPREAD) >> 32;
+            let bit = 1_u64 << ((hash * 63) >> 32);
+            if self.mask & bit != 0 {
+                self.mask |= SUSPECT;
+            }
+            self.mask |= bit;
+        }
         self.tags += 1;
         (self.visit)(Found::Key(key));
         Ok(())
@@ -247,7 +321,16 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
         if around >= MAX_DEPTH as usize {
             return Err(ReadError::TooDeep);
         }
+        if TREE {
+            self.levels = self.levels.max(around as u32 + 1);
+        }
         (self.visit)(Found::Level(around as u32 + 1));
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn rare_text(&mut self, text: &[u8]) -> Result<(), ReadError> {
+        self.odd |= RARE_TEXT | if odd_text(text)? { ODD } else { 0 };
         Ok(())
     }
 
@@ -262,6 +345,35 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
         let length =
             i32::from_be_bytes(take_array(&mut self.rest).ok_or(ReadError::UnexpectedEnd)?);
         usize::try_from(length).map_err(|_| ReadError::NegativeLength(length))
+    }
+
+    #[inline(always)]
+    fn zeros(&mut self, size: usize, count: usize) {
+        let Some(bytes) = self.rest.get(..size * count) else {
+            return;
+        };
+        let found = if size == 4 {
+            bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .fold(false, |f, b| f | (u32::from_be_bytes(*b) == 1 << 31))
+        } else {
+            bytes
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .fold(false, |f, b| f | (u64::from_be_bytes(*b) == 1 << 63))
+        };
+        if found {
+            let at = self.position();
+            let fixes = &mut self.marks.fixes;
+            if size == 4 {
+                fix_zeros::<4>(fixes, at, bytes);
+            } else {
+                fix_zeros::<8>(fixes, at, bytes);
+            }
+        }
     }
 
     #[inline(always)]
@@ -282,6 +394,9 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
     fn text(&mut self) -> Result<(), ReadError> {
         let text = take_string(&mut self.rest).ok_or(ReadError::UnexpectedEnd)?;
         self.string_charge(text);
+        if TREE && is_rare(text) {
+            self.rare_text(text)?;
+        }
         (self.visit)(Found::Value(text));
         Ok(())
     }
@@ -298,6 +413,9 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
             left: self.rest.len(),
             count: 1,
         });
+        if TREE {
+            self.zeros(size, 1);
+        }
         self.scalar(size)
     }
 
@@ -324,6 +442,9 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
         let id = self.byte()?;
         let count = self.length()?;
         if count == 0 {
+            if TREE && id != END_ID {
+                self.marks.fixes.push(start as u32);
+            }
             return Ok(None);
         }
         if id == END_ID {
@@ -338,6 +459,9 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
                     left: self.rest.len(),
                     count,
                 });
+                if TREE {
+                    self.zeros(size, count);
+                }
             }
             self.scalar(total)?;
             self.tags += count as u64;
@@ -388,10 +512,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
     #[inline(always)]
     fn leaf_slot(&mut self, start: usize) {
         if INDEXED {
-            self.slots.push(Slot {
-                length: (self.position() - start) as u32,
-                inner: 0,
-            });
+            self.slots.push(slot((self.position() - start) as u32, 0));
         }
     }
 
@@ -401,27 +522,138 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
         if INDEXED {
             let parent = self.slot as u32;
             self.slot = self.slots.len();
-            self.slots.push(Slot {
-                length: start as u32,
-                inner: parent,
-            });
+            self.slots.push(slot(start as u32, parent));
         }
         Ok(())
     }
 
+    #[cold]
+    #[inline(never)]
+    fn starts_with_empty_key(&self) -> bool {
+        let start = self.slots.get(self.slot).map_or(0, |s| slot_length(*s));
+        matches!(self.input.get(start..), Some([_, 0, 0, ..]))
+    }
+
+    #[inline(never)]
+    fn table(&mut self, compound: bool) {
+        let Some(&own) = self.slots.get(self.slot) else {
+            return;
+        };
+        let first = self.slot + 1;
+        let payload = self
+            .input
+            .get(slot_length(own)..self.position())
+            .unwrap_or_default();
+        let count = self.slots.len();
+        self.slots.push(Slot::default());
+        if compound {
+            let mut at = first;
+            let mut rest = payload;
+            let kept = self.marks.masks.len();
+            let mut lane = 0;
+            while let Some((key, size, own)) =
+                step(rest, self.slots.get(at..count).unwrap_or_default())
+            {
+                self.slots.push(slot(
+                    (payload.len() - rest.len()) as u32,
+                    (at - first) as u32,
+                ));
+                if lane == 0 {
+                    self.marks.masks.push(0);
+                }
+                if let Some(word) = self.marks.masks.last_mut() {
+                    *word |= key_tag(key) << lane;
+                }
+                lane = (lane + 16) % 64;
+                at += own;
+                rest = rest.get(size..).unwrap_or_default();
+            }
+            let masks = self.marks.masks.get(kept..).unwrap_or_default();
+            self.slots
+                .extend(masks.iter().map(|mask| mask.to_le_bytes()));
+            self.marks.masks.truncate(kept);
+        } else {
+            let elements = payload
+                .first_chunk::<5>()
+                .map_or(0, |&[_, a, b, c, d]| u32::from_be_bytes([a, b, c, d]))
+                as usize;
+            let mut offset = 5_u32;
+            if elements < WIDE as usize || payload.first() != Some(&COMPOUND_ID) {
+                self.slots.truncate(count);
+                return;
+            }
+            if elements == count - first {
+                self.slots.reserve(elements / FLAT + 2);
+                for from in (first..count).step_by(FLAT) {
+                    self.slots.push(slot(offset, 0));
+                    offset += self
+                        .slots
+                        .get(from..(from + FLAT).min(count))
+                        .unwrap_or_default()
+                        .iter()
+                        .fold(0, |n, s| n + slot_length(*s) as u32);
+                }
+            } else {
+                let mut at = first;
+                for _ in 0..elements {
+                    let Some(&child) = self.slots.get(at) else {
+                        self.slots.truncate(count);
+                        return;
+                    };
+                    self.slots.push(slot(offset, (at - first) as u32));
+                    offset += slot_length(child) as u32;
+                    at += 1 + slot_inner(child);
+                }
+            }
+        }
+        let size = self.slots.len() - count;
+        if let Some(head) = self.slots.get_mut(count) {
+            *head = slot(TABLE | size as u32, 0);
+        }
+        self.marks.masks.clear();
+        let table = self.slots.get(count..).unwrap_or_default();
+        let words = table.iter().map(|slot| u64::from_le_bytes(*slot));
+        self.marks.masks.extend(words);
+        let own = self.slots.get_mut(first..).unwrap_or_default();
+        shift(own.as_flattened_mut(), 0..(count - first) * 8, size * 8);
+        for (to, word) in own.iter_mut().zip(&self.marks.masks) {
+            *to = word.to_le_bytes();
+        }
+        self.marks.masks.clear();
+    }
+
     #[inline(always)]
-    fn close_slot(&mut self) {
+    fn close_slot(&mut self, compound: bool) {
         if !INDEXED {
             return;
         }
+        if TREE {
+            if self.mask & EMPTY != 0 {
+                self.wrappers |= self.starts_with_empty_key();
+            }
+            let wide = if compound {
+                self.mask.count_ones() >= WIDE
+            } else {
+                self.slots.len() - self.slot > WIDE as usize
+            };
+            if wide {
+                self.table(compound);
+            }
+        }
         let inner = (self.slots.len() - self.slot - 1) as u32;
         let end = self.position() as u32;
-        if let Some(entry) = self.slots.get_mut(self.slot) {
-            self.slot = entry.inner as usize;
-            *entry = Slot {
-                length: end.wrapping_sub(entry.length),
-                inner,
-            };
+        let at = self.slot;
+        if let Some(entry) = self.slots.get_mut(at) {
+            let start = slot_length(*entry);
+            self.slot = slot_inner(*entry);
+            *entry = slot(end.wrapping_sub(start as u32), inner);
+            if TREE && self.mask & SUSPECT != 0 {
+                let repeated = repeats(
+                    self.input.get(start..end as usize).unwrap_or_default(),
+                    self.slots.get(at + 1..).unwrap_or_default(),
+                );
+                self.odd |= if repeated { ODD } else { 0 };
+            }
         }
     }
 }
@@ -432,4 +664,82 @@ fn without_key(id: u8) -> ReadError {
         Some(_) => ReadError::UnexpectedEnd,
         None => ReadError::UnknownKind(id),
     }
+}
+
+#[cold]
+#[inline(never)]
+fn fix_zeros<const N: usize>(fixes: &mut Vec<u32>, at: usize, bytes: &[u8]) {
+    for (i, b) in bytes.as_chunks::<N>().0.iter().enumerate() {
+        if let Some((0x80, rest)) = b.split_first()
+            && rest.iter().all(|b| *b == 0)
+        {
+            fixes.push((at + i * N) as u32);
+        }
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn odd_text(text: &[u8]) -> Result<bool, ReadError> {
+    let mut rest = text;
+    loop {
+        let run = rest.utf8_chunks().next().map_or(0, |c| c.valid().len());
+        let (run, after) = rest.split_at_checked(run).unwrap_or_default();
+        if !run
+            .iter()
+            .fold(true, |good, b| good & (b.wrapping_sub(1) < 0xEF))
+        {
+            break;
+        }
+        rest = match after {
+            [] => return Ok(false),
+            [0xC0, 0x80, tail @ ..] => tail,
+            [
+                0xED,
+                0xA0..=0xAF,
+                0x80..=0xBF,
+                0xED,
+                0xB0..=0xBF,
+                0x80..=0xBF,
+                tail @ ..,
+            ] => tail,
+            _ => break,
+        };
+    }
+    StrRef::new(text)
+        .to_str()
+        .map(|_| true)
+        .map_err(|_| ReadError::Text)
+}
+
+#[inline(always)]
+pub(crate) fn key_tag(key: &[u8]) -> u64 {
+    (key.len() as u64 & 0xFF) | (u64::from(key.last().copied().unwrap_or_default()) << 8)
+}
+
+#[cold]
+#[inline(never)]
+fn repeats(payload: &[u8], slots: &[Slot]) -> bool {
+    let keys = || {
+        let (mut rest, mut slots) = (payload, bare(slots));
+        core::iter::from_fn(move || {
+            let (key, size, own) = step(rest, slots)?;
+            rest = rest.get(size..)?;
+            slots = slots.get(own..)?;
+            Some(key)
+        })
+    };
+    let mut few = [&[][..]; 16];
+    for (count, key) in keys().enumerate() {
+        let Some(place) = few.get_mut(count) else {
+            let mut all: Vec<&[u8]> = keys().collect();
+            all.sort_unstable();
+            return all.windows(2).any(|pair| pair.first() == pair.last());
+        };
+        *place = key;
+        if few.iter().take(count).any(|held| *held == key) {
+            return true;
+        }
+    }
+    false
 }

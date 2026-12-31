@@ -91,7 +91,6 @@ impl Serialize for Json<'_> {
                         .map(|(name, tag)| (name.as_str(), Json(tag))),
                 ),
             },
-            TagRef::End => serializer.serialize_unit(),
             TagRef::Short(value) => serializer.serialize_i16(value),
             TagRef::Int(value) => serializer.serialize_i32(value),
             TagRef::Long(value) => serializer.serialize_i64(value),

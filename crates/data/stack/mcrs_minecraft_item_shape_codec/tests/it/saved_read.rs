@@ -86,7 +86,7 @@ fn same_value(kind: &str, value: &[u8], expected: &[u8]) -> bool {
     value == expected
         || saved_tree(kind, value)
             .zip(saved_tree(kind, expected))
-            .is_some_and(|(left, right)| left.eq_unordered(&right))
+            .is_some_and(|(left, right)| left == right)
 }
 
 #[test]

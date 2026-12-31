@@ -128,12 +128,6 @@ fn a_string_is_no_number_and_a_number_is_no_compound() {
 }
 
 #[test]
-fn an_absent_root_read_from_the_tree_is_none() {
-    assert_eq!(from_tree::<Option<i32>>(&hex("00")), Ok(None));
-    assert_eq!(from_tree::<Option<i32>>(&hex("0300000004")), Ok(Some(4)));
-}
-
-#[test]
 fn an_absent_root_read_from_bytes_is_an_error() {
     assert_eq!(
         from_network::<AnyTag>(&hex("00")).map_err(|error| error.fault),

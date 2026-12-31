@@ -15,7 +15,7 @@ pub struct BedRule774 {
 }
 
 fn decode(tag: TagRef<'_>) -> Result<BedRule774, AttributeReadError> {
-    mcrs_minecraft_nbt_serde::from_tag_ref(tag)
+    mcrs_minecraft_nbt_serde::from_tag(tag)
         .map_err(|error| AttributeReadError::Decode(error.to_string()))
 }
 

@@ -3,7 +3,7 @@ use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_nbt_serde::{
-    from_file, from_tag, nbt_int_array, nbt_long_array, to_nbt_compound, write_file,
+    from_compound, from_file, nbt_int_array, nbt_long_array, to_nbt_compound, write_file,
 };
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource::{RegistryKey, rl};
@@ -187,7 +187,7 @@ fn a_registry_value_keeps_its_nbt_tag_types() {
     assert_eq!(written.get_str("type").as_deref(), Some("minecraft:circle"));
     assert_eq!(written.get("int"), Some(TagRef::Int(70_000)));
 
-    let from_memory: Wide = from_tag(Tag::Compound(written.clone())).unwrap();
+    let from_memory: Wide = from_compound(&written).unwrap();
     assert_eq!(from_memory, value);
     assert_eq!(to_nbt_compound(&from_memory).unwrap(), written);
 

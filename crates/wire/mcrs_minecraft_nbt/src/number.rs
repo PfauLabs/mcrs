@@ -81,3 +81,31 @@ impl Number {
         self.floor_to_i8() != 0
     }
 }
+
+#[must_use]
+pub fn float_identity(value: f32) -> u32 {
+    if value.is_nan() {
+        f32::NAN.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+#[must_use]
+pub fn double_identity(value: f64) -> u64 {
+    if value.is_nan() {
+        f64::NAN.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+#[inline]
+pub(crate) fn positive_zero_f32(value: f32) -> f32 {
+    if value == 0.0 { 0.0 } else { value }
+}
+
+#[inline]
+pub(crate) fn positive_zero_f64(value: f64) -> f64 {
+    if value == 0.0 { 0.0 } else { value }
+}

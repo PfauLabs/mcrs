@@ -49,7 +49,7 @@ pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> Checked<Compound> {
 pub(crate) fn file_compound(mut bytes: &[u8]) -> Result<Compound, String> {
     let (_, root) = EncodedTag::read_file(&mut bytes, &mut Budget::unlimited())
         .map_err(|error| error.to_string())?;
-    match root.to_tag().map_err(|error| error.to_string())? {
+    match Tag::from_encoded(root).map_err(|error| error.to_string())? {
         Tag::Compound(compound) => Ok(compound),
         other => Err(format!("not a compound: {other:?}")),
     }

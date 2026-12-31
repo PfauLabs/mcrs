@@ -81,7 +81,11 @@ fn each_network_case_of_the_fixture_reads_the_same_through_a_tag_and_a_view() {
         }
         let tree = read(&input).ok().and_then(|(tag, rest)| {
             let tree = match tag {
-                Some(tag) => Some(from_crate(tag.tag().to_tag().ok()?.view())),
+                Some(tag) => Some(from_crate(
+                    mcrs_minecraft_nbt::Tag::from_encoded(tag.tag())
+                        .ok()?
+                        .view(),
+                )),
                 None => None,
             };
             Some((tag, tree, rest))
@@ -144,7 +148,8 @@ fn each_saved_case_of_the_fixture_reads_as_a_skip_and_converts_as_a_read() {
             .map_or(case.skipped == "accepted", |(_, ours)| ours.is_some());
         let checked = skips && !another_root;
         assert_eq!(read.is_ok(), checked, "{name}: {read:?}");
-        let converted = read.is_ok_and(|(_, tag)| tag.to_tag().is_ok());
+        let converted =
+            read.is_ok_and(|(_, tag)| mcrs_minecraft_nbt::Tag::from_encoded(tag).is_ok());
         assert_eq!(converted, case.result == "accepted", "{name}");
     }
 }

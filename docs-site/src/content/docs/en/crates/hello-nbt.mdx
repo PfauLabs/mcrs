@@ -11,7 +11,7 @@ sources:
   - crates/wire/mcrs_minecraft_snbt/src/lib.rs
   - crates/wire/mcrs_minecraft_snbt/src/parse.rs
   - crates/wire/mcrs_minecraft_snbt/tests/it/parse.rs
-  - crates/wire/mcrs_minecraft_nbt/src/nbt_tag.rs
+  - crates/wire/mcrs_minecraft_nbt/src/tag.rs
   - crates/wire/mcrs_minecraft_nbt/tests/it/network.rs
   - crates/wire/mcrs_minecraft_nbt_serde/tests/it/mapping_read.rs
   - rust-toolchain.toml
@@ -52,7 +52,7 @@ Both crates are in the wire layer, and their manifests name no Bevy dependency. 
 Put this in `src/main.rs`:
 
 ```rust
-use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_snbt::{parse_compound, write};
 
 fn main() {
@@ -67,7 +67,7 @@ fn main() {
     println!("{error}");
 
     // Writing gives the text the game would write.
-    println!("{}", write(&Tag::Compound(compound)));
+    println!("{}", write(&NbtTag::Compound(compound)));
 }
 ```
 
@@ -78,7 +78,7 @@ The program parses a compound, which is the NBT tag that holds named tags inside
 | `parse_compound` | Reads a text that holds one compound and nothing else |
 | `parse_tag` | Reads a text that holds any single tag and nothing else |
 | `read_tag`, `read_compound` | Start at a position in a longer text and tell you where they stopped. A command parser needs this |
-| `Compound` | Has `get_*` and `put_*` methods by type, such as `get_string`, `get_int` and `get_compound` |
+| `NbtCompound` | Has `get_*` and `put_*` methods by type, such as `get_string`, `get_int` and `get_compound` |
 | `SnbtError` | Has a `kind` and a byte `position` |
 | `write` | Prints a tag as the game does, so `1.` becomes `1.0d` and a list prints in compact form |
 

@@ -228,7 +228,7 @@ impl<'a> Summoned<'a> {
                 self.entity.insert(OnGround(boolean(tag.view())));
             }
             ("CustomName", tag) => {
-                if let Ok(name) = from_tag::<mcrs_minecraft_item::Text<Named>>(tag) {
+                if let Ok(name) = from_tag::<mcrs_minecraft_item::Text<Named>>(&tag) {
                     self.name = name.map(&ItemHoverMap).ok();
                     self.entity.insert(CustomName(Some(name)));
                 }
@@ -346,7 +346,7 @@ impl<'a> Summoned<'a> {
         for (key, tag) in compound {
             match (key.as_str(), tag) {
                 ("BlockState", tag) => {
-                    let state = from_tag::<BlockState>(tag).ok();
+                    let state = from_tag::<BlockState>(&tag).ok();
                     if let Some(state) = state.and_then(|state| try_resolve_state(blocks, &state)) {
                         fall.carried = state;
                     }

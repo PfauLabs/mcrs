@@ -2,11 +2,10 @@ use alloc::vec::Vec;
 
 use crate::budget::Budget;
 use crate::check::{Found, pass};
-use crate::error::{MAX_DEPTH, MalformedString, ReadError};
+use crate::error::{MAX_DEPTH, ReadError};
 use crate::kind::{END_ID, Kind};
-use crate::payload::{root_kind, take_string};
-use crate::string::StrRef;
-use crate::tag::{Tag, tree};
+use crate::payload::{RARE, root_kind, take_string};
+use crate::string::{StrRef, is_rare};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NetworkTag<'a> {
@@ -202,6 +201,19 @@ impl<'a> EncodedTag<'a> {
         }
     }
 
+    pub(crate) fn tree_levels(self) -> u32 {
+        let (mut levels, mut rare) = (0, 0);
+        let checked = self.walk(&mut Budget::unlimited(), |found| match found {
+            Found::Level(level) => levels = levels.max(level),
+            Found::Key(text) | Found::Value(text) if is_rare(text) => rare = RARE,
+            _ => {}
+        });
+        match checked {
+            Ok(()) => levels | rare,
+            Err(_) => MAX_DEPTH | RARE,
+        }
+    }
+
     pub fn charge(self, budget: &mut Budget) -> Result<(), ReadError> {
         self.walk(budget, |_| {})
     }
@@ -234,11 +246,6 @@ impl<'a> EncodedTag<'a> {
             }
         });
         debug_assert!(checked.is_ok());
-    }
-
-    #[inline]
-    pub fn to_tag(self) -> Result<Tag, MalformedString> {
-        tree(&mut { self.payload }, self.kind)
     }
 }
 

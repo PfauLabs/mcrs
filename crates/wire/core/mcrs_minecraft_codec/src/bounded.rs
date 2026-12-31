@@ -177,10 +177,10 @@ mod tests {
             (Tag::String("1".into()), None),
         ];
         for (tag, expected) in tags {
-            let read = mcrs_minecraft_nbt_serde::from_tag::<Int>(tag.clone()).ok();
+            let read = mcrs_minecraft_nbt_serde::from_tag::<Int>(&tag).ok();
             assert_eq!(read, expected.map(Bounded), "{tag:?}");
         }
-        let ranged = mcrs_minecraft_nbt_serde::from_tag::<Bounded<0, 3>>(Tag::Double(3.9));
+        let ranged = mcrs_minecraft_nbt_serde::from_tag::<Bounded<0, 3>>(&Tag::Double(3.9));
         assert_eq!(ranged.ok(), Some(Bounded(3)));
     }
 

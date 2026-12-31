@@ -165,8 +165,8 @@ fn the_order_of_the_keys_does_not_change_a_comparison_of_values() {
         (numbers(&[("a", 1), ("b", 2), ("c", 3)]), false),
     ];
     for (other, same) in cases {
-        assert_eq!(forward.eq_unordered(&other), same, "{other:?}");
+        assert_eq!(forward == other, same, "{other:?}");
         let nested = |tag: &Compound| Tag::from(vec![Tag::from(tag.clone())]);
-        assert_eq!(nested(&forward).eq_unordered(&nested(&other)), same);
+        assert_eq!(nested(&forward) == nested(&other), same);
     }
 }

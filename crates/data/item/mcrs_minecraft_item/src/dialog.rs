@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, check_dialog};
-use mcrs_minecraft_nbt::{Compound, Tag};
-use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt_serde::{from_compound, to_nbt_compound};
 use mcrs_minecraft_registries::{
     FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames,
 };
@@ -55,7 +55,7 @@ impl TextMap<ItemHover, ItemHover> for Canonical {
         let Inline(held) = dialog else {
             return Ok(dialog.clone());
         };
-        let Ok(mut nested) = from_tag::<Dialog>(Tag::Compound(held.clone())) else {
+        let Ok(mut nested) = from_compound::<Dialog>(held) else {
             return Ok(dialog.clone());
         };
         nested.map_texts(&Canonical, |item| Canonical.item(item))?;
@@ -74,7 +74,7 @@ impl Resolve for ResolvedDialog {
     }
 
     fn name<C: Namer + Resolver>(&self, _: &C) -> Result<Self::Named, ResolveError> {
-        from_tag(Tag::Compound(self.0.clone())).map_err(not_a_dialog)
+        from_compound(&self.0).map_err(not_a_dialog)
     }
 }
 

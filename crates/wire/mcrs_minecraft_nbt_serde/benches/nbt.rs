@@ -531,7 +531,7 @@ fn hop(bytes: &[u8], path: [&str; 2], output: &mut Vec<u8>) -> Option<usize> {
     if !marked {
         return None;
     }
-    let Tag::Compound(mut root) = tag.tag().to_tag().ok()? else {
+    let Tag::Compound(mut root) = Tag::from_encoded(tag.tag()).ok()? else {
         return None;
     };
     root.get_mut(outer)?.as_compound_mut()?.insert(inner, 0);
@@ -591,7 +591,7 @@ where
     T: Serialize + DeserializeOwned,
 {
     let bytes = written(value).unwrap_or_default();
-    let tag = tree(&bytes).unwrap_or(Tag::End);
+    let tag = tree(&bytes).unwrap_or(Tag::Byte(0));
     let mut output = Vec::with_capacity(bytes.len());
     assert!(to_nbt_tag(value).is_ok_and(|held| held == tag));
     assert!(split(&bytes) == Some(bytes.len()));

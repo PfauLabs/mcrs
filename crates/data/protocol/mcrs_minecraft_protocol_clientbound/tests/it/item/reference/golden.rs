@@ -60,7 +60,7 @@ fn assert_same_saved(read: &ItemTemplate, expected: &ItemTemplate, names: &Regis
     let read = write_saved(read, names).unwrap();
     let expected = write_saved(expected, names).unwrap();
     assert!(
-        read.eq_unordered(&expected),
+        read == expected,
         "read {}, expected {}",
         write_compound(&read),
         write_compound(&expected)

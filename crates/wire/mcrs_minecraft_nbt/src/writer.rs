@@ -1,6 +1,8 @@
 use alloc::vec::Vec;
 
-use crate::put::{check_level, copy, too_long};
+use crate::payload::copy;
+use crate::string::too_long;
+use crate::wire::check_level;
 use crate::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID, WriteError,

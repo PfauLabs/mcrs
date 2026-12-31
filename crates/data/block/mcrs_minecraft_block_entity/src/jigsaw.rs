@@ -1,7 +1,7 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Error;
-use mcrs_minecraft_nbt::{Compound, Tag};
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +35,6 @@ impl JigsawData {
         apply_load_defaults(BlockEntityType::Jigsaw, &mut compound, front);
         let form = client_form(BlockEntityType::Jigsaw, compound.view());
         let loaded = form.differs.map_or(compound, |differs| *differs);
-        from_tag(Tag::Compound(loaded))
+        from_compound(&loaded)
     }
 }

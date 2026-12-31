@@ -153,7 +153,7 @@ mod tests {
         assert_eq!(serde_json::to_string(&offset).unwrap(), "[1,-2,3]");
 
         assert_eq!(
-            from_tag::<Offset>(Tag::from(vec![1, -2, 3])).unwrap(),
+            from_tag::<Offset>(&Tag::from(vec![1, -2, 3])).unwrap(),
             offset
         );
         assert_eq!(serde_json::from_str::<Offset>("[1,-2,3]").unwrap(), offset);
@@ -169,7 +169,7 @@ mod tests {
             assert_eq!(serde_json::to_string(&written).unwrap(), text, "{text}");
             let nbt = to_nbt_tag(&written).unwrap();
             assert_eq!(
-                from_tag::<BlockPredicate<Named>>(nbt).unwrap(),
+                from_tag::<BlockPredicate<Named>>(&nbt).unwrap(),
                 written,
                 "{text}"
             );

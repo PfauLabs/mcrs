@@ -446,7 +446,7 @@ fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
         transfer_cooldown: 3,
     };
     let saved = Tag::Compound(to_nbt_compound(&hopper).unwrap());
-    let loaded: HopperData = from_tag(saved).unwrap();
+    let loaded: HopperData = from_tag(&saved).unwrap();
     let loaded_components = loaded.container.components.as_ref().unwrap();
     assert!(
         matches!(loaded_components.get("ints"), Some(TagRef::IntArray(_))),
@@ -676,10 +676,7 @@ fn with_unknown_keys_in(compound: &mut Compound) {
 }
 
 fn assert_same(actual: &Compound, expected: &Compound, id: &str) {
-    assert!(
-        actual.eq_unordered(expected),
-        "{id}: {actual:?} != {expected:?}"
-    );
+    assert!(actual == expected, "{id}: {actual:?} != {expected:?}");
 }
 
 #[test]
@@ -810,7 +807,7 @@ fn a_stack_that_does_not_decode_leaves_its_block_entity_in_the_world() {
             let mut saved = loaded.entity.saved().clone();
             saved.retain(|key, _| compound.contains_key(key));
             assert!(
-                Tag::Compound(saved).eq_unordered(&Tag::Compound(compound)),
+                Tag::Compound(saved) == Tag::Compound(compound),
                 "{kind:?} {count}"
             );
         }

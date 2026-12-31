@@ -1,5 +1,4 @@
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_nbt::deepest;
 use mcrs_minecraft_nbt::{MAX_DEPTH, WriteError};
 use mcrs_minecraft_nbt_serde::{SerializeError, levels_of};
 
@@ -16,14 +15,14 @@ pub(crate) fn nbt_depth(patch: &[PatchEntry]) -> Result<u32, SavedError> {
     for entry in patch {
         let level = match entry {
             PatchEntry::Value(_) => continue,
-            PatchEntry::Removal(_) => deepest([]),
+            PatchEntry::Removal(_) => 1,
             PatchEntry::Unknown(value) => decode(&value.bytes)
                 .map_err(|_| SavedError::TooDeep)?
-                .depth(MAX_DEPTH),
+                .levels(),
         };
         components = Some(components.map_or(level, |deepest| deepest.max(level)));
     }
-    Ok(deepest(components.map(|level| level.saturating_add(1))))
+    Ok(components.map_or(1, |level| level.saturating_add(2)))
 }
 
 pub(crate) fn check_saved_depth<L: NameIds + IdNames>(

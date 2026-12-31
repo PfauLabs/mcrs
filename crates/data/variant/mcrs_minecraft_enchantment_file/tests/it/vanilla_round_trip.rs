@@ -26,7 +26,7 @@ fn each_vanilla_enchantment_writes_its_source_and_reads_back_from_nbt() {
         );
 
         let tag = to_nbt_tag(&named).expect("the file writes as NBT");
-        let back: EnchantmentFile<Named> = from_tag(tag).expect("the written file reads");
+        let back: EnchantmentFile<Named> = from_tag(&tag).expect("the written file reads");
         let back = EnchantmentFile::resolve(back, registries).expect("the written file resolves");
         assert_eq!(back, file, "{path}");
         checked += 1;

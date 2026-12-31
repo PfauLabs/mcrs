@@ -93,9 +93,15 @@ macro_rules! array {
             }
         }
 
-        impl serde::Serialize for $name {
+        impl serde::Serialize for BigEndian<'_, $size> {
             fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.collect_seq(self.iter())
+            }
+        }
+
+        impl serde::Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                self.view().serialize(serializer)
             }
         }
 

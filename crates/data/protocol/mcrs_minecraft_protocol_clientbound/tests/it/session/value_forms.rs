@@ -1,16 +1,14 @@
 use std::fmt::Debug;
 
 use mcrs_minecraft_item::dialog::DialogRef;
-use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_predicate::EntityPredicate;
 use mcrs_minecraft_registries::Named;
 use serde::de::DeserializeOwned;
 
 fn assert_same<T: DeserializeOwned + PartialEq + Debug>(snbt: &str, json: &str) {
     let compound = mcrs_minecraft_snbt::parse_compound(snbt).unwrap();
-    let from_nbt: T =
-        from_tag(Tag::Compound(compound)).unwrap_or_else(|error| panic!("{snbt}: {error}"));
+    let from_nbt: T = from_compound(&compound).unwrap_or_else(|error| panic!("{snbt}: {error}"));
     let from_json: T = serde_json::from_str(json).unwrap();
     assert_eq!(from_nbt, from_json, "{snbt}");
 }

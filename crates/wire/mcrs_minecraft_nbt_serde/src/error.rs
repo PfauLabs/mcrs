@@ -65,6 +65,7 @@ impl Error {
             ReadError::EndList(_) => Cause::SerdeError("a list cannot hold TAG_End".to_owned()),
             ReadError::TooDeep => Cause::TooDeep,
             ReadError::TooLarge => Cause::LargeLength(i32::MAX as usize),
+            ReadError::Text => Cause::Cesu8DecodingError,
             ReadError::Budget => Cause::QuotaExceeded,
         }))
     }

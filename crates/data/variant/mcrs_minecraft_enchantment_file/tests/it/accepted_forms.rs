@@ -46,7 +46,7 @@ fn written_as(json: &str, written: &str) -> Result<(), String> {
     if ours != theirs {
         return Err(format!("written as {ours:?}, the game writes {theirs:?}"));
     }
-    let back: EnchantmentEffectsFile<Named> = from_tag(tag).map_err(|error| error.to_string())?;
+    let back: EnchantmentEffectsFile<Named> = from_tag(&tag).map_err(|error| error.to_string())?;
     let back =
         EnchantmentEffectsFile::resolve(back, registries).map_err(|error| error.to_string())?;
     if back != effects {

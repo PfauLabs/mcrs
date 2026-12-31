@@ -726,7 +726,7 @@ fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: us
     assert_eq!(hex(written_header), hex(expected_header), "{kind}");
     assert_eq!(written_tree.len(), expected_tree.len(), "{kind}");
     assert!(
-        tree(written_tree).eq_unordered(&tree(expected_tree)),
+        tree(written_tree) == tree(expected_tree),
         "{kind}: wrote {}, expected {}",
         hex(written_tree),
         hex(expected_tree)
@@ -1025,7 +1025,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             assert!(
                 written
                     .get("components")
-                    .is_some_and(|written| Tag::Compound(patch).eq_unordered(written)),
+                    .is_some_and(|written| TagRef::Compound(patch.view()) == written),
                 "{component}"
             );
             checked += 1;
@@ -1073,7 +1073,7 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
         assert!(
             written
                 .get("components")
-                .is_some_and(|written| Tag::Compound(patch).eq_unordered(written)),
+                .is_some_and(|written| TagRef::Compound(patch.view()) == written),
             "{case}"
         );
     }
@@ -1531,7 +1531,7 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
         .get("minecraft:block_state")
         .expect("the block state is saved");
     assert!(
-        Tag::Compound(saved(r#"{a:"2"}"#)).eq_unordered(state),
+        TagRef::Compound(saved(r#"{a:"2"}"#).view()) == state,
         "{state:?}"
     );
 }

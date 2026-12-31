@@ -67,7 +67,7 @@ pub(crate) fn root(nbt: &[u8]) -> Compound {
         &mut mcrs_minecraft_nbt::Budget::unlimited(),
     )
     .unwrap();
-    match root.to_tag() {
+    match Tag::from_encoded(root) {
         Ok(mcrs_minecraft_nbt::Tag::Compound(compound)) => compound,
         other => panic!("not a compound: {other:?}"),
     }
