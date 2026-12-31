@@ -81,8 +81,10 @@ fn append_non_ascii(bytes: &[u8], text: &mut String) -> Result<(), MalformedStri
         text.push_str(plain);
         return Ok(());
     }
-    let start = text.len();
-    append_characters(bytes, text).inspect_err(|_| text.truncate(start))
+    for character in (Characters { rest: bytes }) {
+        character?;
+    }
+    append_characters(bytes, text)
 }
 
 fn plain_utf8(bytes: &[u8]) -> Option<&str> {
