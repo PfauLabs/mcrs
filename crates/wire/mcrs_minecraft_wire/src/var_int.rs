@@ -1,6 +1,6 @@
 use core::ops::{Deref, DerefMut};
 
-use crate::{Decode, Encode, ErrorKind, Result, Sink};
+use crate::{Decode, Encode, Error, ErrorKind, Result, Sink};
 
 const CONTINUATION: u64 = 0x8080_8080_8080_8080;
 
@@ -73,25 +73,38 @@ fn decode_groups(input: &mut &[u8], width: u32) -> Result<u64> {
     decode_many_groups(input, width)
 }
 
+#[inline]
 fn decode_many_groups(input: &mut &[u8], width: u32) -> Result<u64> {
-    let max = width / 7 + 1;
+    match many_groups(input, width) {
+        Some((value, rest)) => {
+            *input = rest;
+            Ok(value)
+        }
+        None => Err(many_groups_error(input, width)),
+    }
+}
+
+fn many_groups(mut rest: &[u8], width: u32) -> Option<(u64, &[u8])> {
     let mut value = 0;
-    let mut rest = *input;
-    for shift in (0..max).map(|index| 7 * index) {
-        let Some((&byte, tail)) = rest.split_first() else {
-            return Err(ErrorKind::UnexpectedEnd.into());
-        };
-        rest = tail;
+    for shift in (0..=width / 7).map(|index| 7 * index) {
+        let byte = *rest.split_off_first()?;
         value |= u64::from(byte & 0x7f) << shift;
         if byte < 0x80 {
-            if u64::from(byte) >> (width - shift).min(7) != 0 {
-                break;
-            }
-            *input = rest;
-            return Ok(value);
+            let fits = u64::from(byte) >> (width - shift).min(7) == 0;
+            return fits.then_some((value, rest));
         }
     }
-    Err(ErrorKind::VarIntTooLong.into())
+    None
+}
+
+#[cold]
+fn many_groups_error(input: &[u8], width: u32) -> Error {
+    let ends = input.len() <= width as usize / 7 && input.iter().all(|byte| *byte >= 0x80);
+    if ends {
+        ErrorKind::UnexpectedEnd.into()
+    } else {
+        ErrorKind::VarIntTooLong.into()
+    }
 }
 
 #[inline]
