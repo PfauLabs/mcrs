@@ -10,7 +10,7 @@ use crate::payload::{
     Encoded, RARE, SPARED, Slot, bare, fixed, fixed_size, index_compound, index_list, index_small,
     list_head, slot, slot_inner, slot_length, step, take_array, take_string,
 };
-use crate::string::{StrRef, code_units, glance, is_rare, text_order};
+use crate::string::{StrRef, ascii, code_units, glance, is_rare, text_order};
 
 const INDEX_KEPT_BYTES: usize = 64 * 1024;
 
@@ -736,15 +736,21 @@ const NEW_KEY_CHARGE: u64 = 36;
 const UNIT_CHARGE: u64 = 2;
 const MOST_CHARGE_PER_BYTE: u64 = 64;
 
+#[inline]
 pub(crate) fn component_charge_fits(
     payload: &[u8],
     kind: Kind,
     quota: u64,
 ) -> Result<bool, MalformedString> {
     let most = (payload.len() as u64).saturating_mul(MOST_CHARGE_PER_BYTE);
-    if most <= quota && payload.is_ascii() {
+    if most <= quota && ascii(payload) {
         return Ok(true);
     }
+    walked_charge_fits(payload, kind, quota)
+}
+
+#[inline(never)]
+fn walked_charge_fits(payload: &[u8], kind: Kind, quota: u64) -> Result<bool, MalformedString> {
     let (sum, smallest) = component_charge::<false>(payload, kind)?;
     if sum <= quota {
         return Ok(true);

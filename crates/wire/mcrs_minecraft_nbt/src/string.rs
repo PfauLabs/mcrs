@@ -318,7 +318,7 @@ pub(crate) fn is_rare(text: &[u8]) -> bool {
 }
 
 #[inline(always)]
-fn ascii(bytes: &[u8]) -> bool {
+pub(crate) fn ascii(bytes: &[u8]) -> bool {
     if let (Some(&head), Some(&tail)) = (bytes.first_chunk(), bytes.last_chunk()) {
         return if bytes.len() <= 16 {
             (u64::from_ne_bytes(head) | u64::from_ne_bytes(tail)) & HIGH == 0

@@ -223,6 +223,7 @@ impl<'a> EncodedTag<'a> {
         self.walk(budget, |_| {})
     }
 
+    #[inline]
     pub fn component_charge_fits(self, quota: u64) -> Result<bool, MalformedString> {
         component_charge_fits(self.payload, self.kind, quota)
     }
