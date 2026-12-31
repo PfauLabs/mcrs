@@ -115,10 +115,14 @@ fn read_entries<L: NameIds>(
     for (index, (key, value)) in saved.iter().enumerate() {
         let key = key.as_str();
         let key = SavedKey::read(&key)?;
-        if key.is_repeated(saved.iter().take(index).map(|(earlier, _)| earlier)) {
+        let before = patch.len();
+        let read = read_entry(key, value, names).map(|entry| patch.put_entry(entry));
+        if patch.len() == before
+            && key.is_repeated(saved.iter().take(index).map(|(earlier, _)| earlier))
+        {
             return Err(SavedError::RepeatedKey);
         }
-        patch.put_entry(read_entry(key, value, names)?);
+        read?;
     }
     Ok(())
 }
