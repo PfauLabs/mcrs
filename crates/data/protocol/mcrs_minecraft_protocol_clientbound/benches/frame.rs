@@ -3,8 +3,10 @@ use std::hint::black_box;
 
 use anyhow::{Context, ensure};
 use criterion::{BatchSize, Criterion};
+use glam::DVec3;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
+use mcrs_minecraft_nbt_serde::encode_wire;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Decode, Encode, PacketDecoder, PacketEncoder, VarInt,
@@ -18,7 +20,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::{ChunkData, LightData};
 use mcrs_minecraft_protocol_field::ByteAngle;
-use mcrs_voxel::ColumnPos;
+use mcrs_minecraft_text::{Color, RgbColor};
+use mcrs_voxel::{BlockPos, ColumnPos};
 
 const BLOCK_STATE_COUNT: usize = 40_000;
 const BIOME_REGISTRY_LEN: usize = 100;
@@ -232,6 +235,62 @@ fn bench_body(c: &mut Criterion) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn bench_codec(c: &mut Criterion) {
+    let bools: Vec<bool> = (0..4096).map(|index| index % 3 == 0).collect();
+    let signed: Vec<i8> = (0..=u8::MAX)
+        .cycle()
+        .take(4096)
+        .map(u8::cast_signed)
+        .collect();
+    let numbers = [1u8; 128];
+    let names = *b"\x02ab\x02cd\x02ef\x02gh";
+    let position = DVec3::new(-12.25, 64.5, 300.75);
+    let rgb = Color::Rgb(RgbColor { r: 1, g: 2, b: 3 });
+    let mut group = c.benchmark_group("codec");
+    let mut out = Vec::with_capacity(8192);
+
+    group.bench_function("bool_slice_encode", |b| {
+        b.iter(|| {
+            out.clear();
+            let result = black_box(bools.as_slice()).encode(&mut out);
+            black_box(&out);
+            result
+        });
+    });
+    group.bench_function("i8_slice_encode", |b| {
+        b.iter(|| {
+            out.clear();
+            let result = black_box(signed.as_slice()).encode(&mut out);
+            black_box(&out);
+            result
+        });
+    });
+    group.bench_function("number_array_decode", |b| {
+        b.iter(|| <[u16; 64]>::decode(&mut black_box(numbers.as_slice())));
+    });
+    group.bench_function("text_array_decode", |b| {
+        b.iter(|| <[&str; 4]>::decode(&mut black_box(names.as_slice())));
+    });
+    group.bench_function("block_pos_floor", |b| {
+        b.iter(|| BlockPos::from(black_box(position)));
+    });
+    for (name, color) in [
+        ("named_color_encode", Color::GOLD),
+        ("rgb_color_encode", rgb),
+    ] {
+        group.bench_function(name, |b| {
+            b.iter(|| {
+                out.clear();
+                let result = encode_wire(black_box(&color), &mut out);
+                black_box(&out);
+                result
+            });
+        });
+    }
+
+    group.finish();
+}
+
 fn bench_frame(c: &mut Criterion) -> anyhow::Result<()> {
     let blob = column_blob()?;
     let mut group = c.benchmark_group("frame");
@@ -247,6 +306,7 @@ fn main() -> anyhow::Result<()> {
     let mut criterion = Criterion::default().configure_from_args();
     bench_frame(&mut criterion)?;
     bench_body(&mut criterion)?;
+    bench_codec(&mut criterion);
     criterion.final_summary();
     Ok(())
 }
