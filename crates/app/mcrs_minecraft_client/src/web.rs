@@ -11,15 +11,10 @@ use mcrs_minecraft_network::browser::target_from_query;
 
 use crate::config::{Knobs, TerrainLimits};
 use crate::{ClientPlugins, ClientTerrainPlugin, CullKeys, vanilla};
-use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
-use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
-use mcrs_minecraft_client_player::{ClientPlayerPlugin, TICKS_PER_SECOND, player_at};
-use mcrs_minecraft_client_session::ClientRegistriesPlugin;
+use mcrs_minecraft_client_headless::ClientCorePlugins;
+use mcrs_minecraft_client_player::player_at;
+use mcrs_minecraft_client_session::GAME_CLIENTBOUND;
 use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
-use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
-use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
-use mcrs_minecraft_client_world_time::WorldTimePlugin;
-use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_render::block_outline::OutlineRenderPlugin;
 
 pub const CANVAS: &str = "#mcrs";
@@ -106,18 +101,26 @@ pub fn run() {
         primary_window: Some(window()),
         ..default()
     }))
-    .add_plugins(ClientPlugins(knobs.clone()))
-    .add_plugins((
-        ClientPlayerPlugin,
-        LocalPlayerPlugin,
-        ClientWorldPlugin,
-        BlockBreakingPlugin,
-        HotbarSyncPlugin,
-        ClientRegistriesPlugin::default(),
-        WorldTimePlugin,
-        InventoryPredictPlugin,
-    ))
-    .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND));
+    .add_plugins(ClientPlugins(knobs.clone()));
+
+    let join = server(&knobs).map(|server| JoinRequest {
+        server,
+        username: knobs.username(),
+        profile_id: None,
+        view_distance: knobs.view_distance(),
+    });
+    let offline = join.is_none();
+    app.add_plugins(
+        ClientCorePlugins {
+            join,
+            account: None,
+        }
+        .set(ClientNetworkPlugin {
+            holds_vanilla_pack: false,
+            play: Some(GAME_CLIENTBOUND),
+            account: None,
+        }),
+    );
 
     app.add_plugins(ClientTerrainPlugin {
         limits: TERRAIN_LIMITS,
@@ -134,35 +137,14 @@ pub fn run() {
         knobs: knobs.dev(),
     });
 
-    match server(&knobs) {
-        Some(server) => {
-            app.add_plugins(ClientNetworkPlugin {
-                holds_vanilla_pack: false,
-                play: Some(mcrs_minecraft_client_session::GAME_CLIENTBOUND),
-                account: None,
-            });
-            let join = JoinRequest {
-                server,
-                username: knobs.username(),
-                profile_id: None,
-                view_distance: knobs.view_distance(),
-            };
-            app.add_systems(Startup, move |mut requests: MessageWriter<JoinRequest>| {
-                requests.write(join.clone());
-            });
-            app.add_plugins(mcrs_minecraft_client_column_cache::ColumnCachePlugin::default());
-            app.add_plugins(mcrs_minecraft_client_entity::ClientEntityPlugin);
-            app.add_plugins(mcrs_minecraft_client_mob_effect::ClientMobEffectPlugin);
-        }
-        None => {
-            warn!(
-                "no ?server=<https url>&cert=<sha-256 hex>: the browser draws sky only. \
-                 The server logs both at startup."
-            );
-            let rotation = knobs.look_override().unwrap_or_default();
-            app.world_mut()
-                .spawn(player_at(SPAWN, rotation.yaw(), rotation.pitch()));
-        }
+    if offline {
+        warn!(
+            "no ?server=<https url>&cert=<sha-256 hex>: the browser draws sky only. \
+             The server logs both at startup."
+        );
+        let rotation = knobs.look_override().unwrap_or_default();
+        app.world_mut()
+            .spawn(player_at(SPAWN, rotation.yaw(), rotation.pitch()));
     }
     app.run();
 }

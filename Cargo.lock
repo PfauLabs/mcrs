@@ -4885,7 +4885,6 @@ dependencies = [
  "mcrs_minecraft_client_local_player",
  "mcrs_minecraft_client_local_server",
  "mcrs_minecraft_client_local_world",
- "mcrs_minecraft_client_mob_effect",
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_options_file",
  "mcrs_minecraft_client_player",
