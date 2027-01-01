@@ -35,7 +35,6 @@ use crate::dim_tick::{DimInput, DimOutput, DimWorld};
 use crate::dimension_door::{WorldSpawn, evicted_to};
 use crate::dimension_stats::{DimensionStats, Measure};
 use crate::roster::PlayerRoster;
-use crate::tick::Tick;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
 use mcrs_minecraft_engine_channel::{ChooseSpawn, OnlinePlayers, RosterRow, RoutedInput};
@@ -54,6 +53,9 @@ use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct ClosingDimensions(pub(crate) Vec<Entity>);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct Tick(pub(crate) u64);
 
 #[derive(Resource)]
 pub struct DimCells {

@@ -1,17 +1,21 @@
 use crate::gesture_button::GestureButton;
+use crate::menu_view::MenuView;
 use crate::open_drag::OpenDrag;
 use crate::press_kind::PressKind;
 use crate::target_entry::TargetEntry;
+use core::mem;
 use core::time::Duration;
+use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
+use mcrs_minecraft_inventory_drag::DragKind;
 
 const DOUBLE_CLICK: Duration = Duration::from_millis(250);
 
 #[derive(Debug)]
 pub struct MenuGesture<S> {
-    pub(crate) release: ReleaseRule,
-    pub(crate) press: PressKind,
+    release: ReleaseRule,
+    press: PressKind,
     last_press: Option<LastPress>,
-    pub(crate) remembered: Option<S>,
+    remembered: Option<S>,
 }
 
 impl<S> Default for MenuGesture<S> {
@@ -40,6 +44,56 @@ impl<S> MenuGesture<S> {
             ReleaseRule::Drag(open) => Some(open),
             ReleaseRule::NoClick | ReleaseRule::Click => None,
         }
+    }
+
+    pub(crate) fn open_drag_mut(&mut self) -> Option<&mut OpenDrag> {
+        match &mut self.release {
+            ReleaseRule::Drag(open) => Some(open),
+            ReleaseRule::NoClick | ReleaseRule::Click => None,
+        }
+    }
+
+    pub(crate) fn take_release(&mut self) -> ReleaseRule {
+        mem::replace(&mut self.release, ReleaseRule::Click)
+    }
+
+    pub(crate) fn is_double_press(&self) -> bool {
+        self.press == PressKind::Double
+    }
+
+    pub(crate) fn end_press(
+        &mut self,
+        clicked_now: bool,
+        drag: Option<DragKind>,
+        button: GestureButton,
+    ) {
+        if self.is_dragging() {
+            return;
+        }
+        self.release = match drag {
+            _ if clicked_now => ReleaseRule::NoClick,
+            Some(kind) => ReleaseRule::Drag(OpenDrag::new(kind, self.press, button)),
+            None => ReleaseRule::Click,
+        };
+    }
+
+    pub(crate) fn remember_quick_move<M: MenuView<Stack = S>>(
+        &mut self,
+        click: Click,
+        menu: &mut M,
+    ) {
+        if click.kind == ClickKind::QuickMove
+            && let Clicked::Entry(index) = click.clicked
+        {
+            self.remembered = menu.stack(index);
+        }
+    }
+
+    pub(crate) fn quick_move_probe(&self) -> Option<S>
+    where
+        S: Clone,
+    {
+        self.remembered.clone()
     }
 
     pub(crate) fn take_press(&mut self, press: LastPress) {

@@ -34,12 +34,11 @@ use mcrs_voxel::{BlockPos, ColumnPos};
 use tracing::error;
 
 use crate::dim::DimSubAppHandle;
-use crate::dim_cells::{Dim, DimCells};
+use crate::dim_cells::{Dim, DimCells, Tick};
 use crate::sub_app_builder::{
     CollectedDimension, DimSpawnRequest, DimensionFacts, FirstWrites, build_dimension,
     collect_dimension, world_placement,
 };
-use crate::tick::Tick;
 
 pub(crate) const OPENING_BUDGET: Duration = Duration::from_millis(2);
 

@@ -34,7 +34,8 @@ impl<M: MenuView> GestureFrame<'_, M> {
             return false;
         };
         if hit.menu_index().is_some() {
-            self.remember_quick_move(click);
+            self.gesture
+                .remember_quick_move(click, &mut self.viewer.menu);
         }
         self.sent.push(GestureClick::Hit(click));
         true
@@ -51,7 +52,7 @@ impl<M: MenuView> GestureFrame<'_, M> {
         if !menu.knows_drag_rules() {
             return;
         }
-        let ReleaseRule::Drag(open) = &mut self.gesture.release else {
+        let Some(open) = self.gesture.open_drag_mut() else {
             return;
         };
         let prunes = open.entries.len() >= 2;
@@ -133,26 +134,17 @@ impl<M: MenuView> GestureFrame<'_, M> {
             None
         };
         let clicked_now = self.click(hit, gesture, modifiers);
-        if self.gesture.is_dragging() {
-            return;
-        }
-        self.gesture.release = match kind {
-            _ if clicked_now => ReleaseRule::NoClick,
-            Some(kind) => ReleaseRule::Drag(OpenDrag::new(kind, self.gesture.press, button)),
-            None => ReleaseRule::Click,
-        };
+        self.gesture.end_press(clicked_now, kind, button);
     }
 
     pub fn release(&mut self, button: GestureButton, hit: GestureHit, modifiers: Modifiers) {
-        let rule = self.gesture.release;
+        let rule = self.gesture.take_release();
         if button == GestureButton::LEFT
-            && self.gesture.press == PressKind::Double
+            && self.gesture.is_double_press()
             && self.double_release(hit, modifiers)
         {
-            self.gesture.release = ReleaseRule::Click;
             return;
         }
-        self.gesture.release = ReleaseRule::Click;
         match rule {
             ReleaseRule::Drag(open) if open.button() != button => self.gesture.skip_release(),
             ReleaseRule::Drag(open) if !open.entries.is_empty() => {
@@ -205,16 +197,8 @@ impl<M: MenuView> GestureFrame<'_, M> {
         true
     }
 
-    fn remember_quick_move(&mut self, click: Click) {
-        if click.kind == ClickKind::QuickMove
-            && let Clicked::Entry(index) = click.clicked
-        {
-            self.gesture.remembered = self.viewer.menu.stack(index);
-        }
-    }
-
     fn quick_move_alike(&mut self, target: u16) {
-        let Some(mut probe) = self.gesture.remembered.clone() else {
+        let Some(mut probe) = self.gesture.quick_move_probe() else {
             return;
         };
         for index in 0..self.viewer.menu.entry_count() {
@@ -228,7 +212,8 @@ impl<M: MenuView> GestureFrame<'_, M> {
                     button: 0,
                     clicked: Clicked::Entry(index),
                 };
-                self.gesture.remembered = self.viewer.menu.stack(index);
+                self.gesture
+                    .remember_quick_move(click, &mut self.viewer.menu);
                 self.sent.push(GestureClick::Menu(click));
             }
         }
