@@ -1,6 +1,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::mem;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -22,6 +23,7 @@ use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES, SLOTS,
 };
 use crate::region_layout::{RecordFrame, be_i32, put_be};
+use crate::region_layout::{read_header, slot_column};
 use crate::stored_record::{
     RecordLocation, StoredPayload, StoredRecord, decompress, record_method,
 };
@@ -29,8 +31,6 @@ use crate::unforced::Unforced;
 use mcrs_minecraft_numeric::{OnEqual, SortedVec};
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
-
-pub const REGION_SIDE: i32 = 32;
 
 const MAX_FIRST_SECTOR: u32 = (1 << 24) - 1;
 const PADDING: [u8; SECTOR_BYTES] = [0; SECTOR_BYTES];
@@ -82,17 +82,11 @@ impl RegionFile {
             kind,
         };
         let pos = region_file_pos(path).ok_or_else(|| at(RegionErrorKind::FileName))?;
-        let mut file =
+        let file =
             File::open(path).map_err(|source| at(RegionErrorKind::Io(absence_or(source, path))))?;
-        let len = file
-            .metadata()
-            .map_err(|source| at(RegionErrorKind::Io(source)))?
-            .len();
         let mut bytes = Vec::with_capacity(HEADER_BYTES);
-        Read::by_ref(&mut file)
-            .take(HEADER_BYTES as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|source| at(RegionErrorKind::Io(source)))?;
+        let len =
+            read_header(&file, &mut bytes).map_err(|source| at(RegionErrorKind::Io(source)))?;
         bytes.resize(HEADER_BYTES, 0);
         Ok(Self {
             path: path.to_path_buf(),
@@ -166,8 +160,7 @@ impl RegionFile {
             let Ok(Some(record)) = self.record(pos) else {
                 continue;
             };
-            let version = record.read_version(file)?;
-            if version.is_some_and(|version| version & EXTERNAL_STREAM_FLAG != 0) {
+            if record.read_stored(file)? == Some(Stored::External) {
                 externals.push(pos);
             }
         }
@@ -175,9 +168,9 @@ impl RegionFile {
     }
 
     pub fn present(&self) -> impl Iterator<Item = ColumnPos> + '_ {
-        (0..REGION_SIDE * REGION_SIDE)
-            .filter(move |&slot| self.header_entry(slot as usize) != 0)
-            .map(move |slot| self.pos.column_at(slot % REGION_SIDE, slot / REGION_SIDE))
+        (0..SLOTS)
+            .filter(move |&slot| self.header_entry(slot) != 0)
+            .map(move |slot| slot_column(self.pos, slot))
     }
 
     pub fn stored_record(&self, pos: ColumnPos) -> Result<Option<StoredRecord>, RegionError> {
@@ -240,9 +233,13 @@ impl RegionFile {
             return Ok(None);
         };
         let span = self.record_span(record)?;
-        let RecordFrame { version, end } = RecordFrame::read(&span, pos)?;
+        let RecordFrame {
+            method,
+            stored,
+            end,
+        } = RecordFrame::read(&span, pos)?;
 
-        if version & EXTERNAL_STREAM_FLAG != 0 {
+        if stored == Stored::External {
             let name = external_file_name(ColumnPos::new(x, z));
             let external = self.path.with_file_name(&name);
             let bytes = fs::read(&external).map_err(|source| {
@@ -253,7 +250,7 @@ impl RegionFile {
                 }
             })?;
             return Ok(Some(StoredPayload {
-                method: version & !EXTERNAL_STREAM_FLAG,
+                method,
                 location: RecordLocation::External,
                 start: 0,
                 end: bytes.len(),
@@ -262,7 +259,7 @@ impl RegionFile {
         }
 
         Ok(Some(StoredPayload {
-            method: version,
+            method,
             location: RecordLocation::Inline,
             start: CHUNK_HEADER_BYTES,
             end,
@@ -405,8 +402,11 @@ impl RegionFile {
             put_be(&mut self.next_header, slot * 4, 0);
         }
         for placed in &self.placed {
-            let entry = (placed.record.sector << 8) | placed.record.count;
-            put_be(&mut self.next_header, placed.slot * 4, entry);
+            put_be(
+                &mut self.next_header,
+                placed.slot * 4,
+                placed.record.entry(),
+            );
             put_be(&mut self.next_header, SECTOR_BYTES + placed.slot * 4, now);
         }
         let header = self.handle.file().map_or_else(
@@ -574,11 +574,10 @@ fn is_absent(path: &Path) -> bool {
 }
 
 fn read_sectors(mut file: &File, record: Record) -> std::io::Result<Vec<u8>> {
-    let len = u64::from(record.count) * SECTOR_BYTES as u64;
+    let Range { start, end } = record.bytes();
+    let len = end - start;
     let mut bytes = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
-    file.seek(SeekFrom::Start(
-        u64::from(record.sector) * SECTOR_BYTES as u64,
-    ))?;
+    file.seek(SeekFrom::Start(start))?;
     file.take(len).read_to_end(&mut bytes)?;
     Ok(bytes)
 }
@@ -628,8 +627,7 @@ fn write_record_bytes(
     if let Some(byte) = head.get_mut(4) {
         *byte = version;
     }
-    let start = u64::from(placed.record.sector) * SECTOR_BYTES as u64;
-    let end = start + u64::from(placed.record.count) * SECTOR_BYTES as u64;
+    let Range { start, end } = placed.record.bytes();
     let used = (head.len() + body.len()) as u64;
     let padding = usize::try_from(end.saturating_sub(start).saturating_sub(used)).unwrap_or(0);
     file.seek(SeekFrom::Start(start))?;

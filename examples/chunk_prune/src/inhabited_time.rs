@@ -6,7 +6,7 @@ use mcrs_minecraft_nbt::{
 use mcrs_minecraft_nbt_serde::DEFAULT_INFLATE_LIMIT;
 
 const KEY: &[u8] = b"InhabitedTime";
-const FIRST_PREFIX: usize = 64 * 1024;
+const FIRST_PREFIX: usize = 4 * 1024;
 
 pub fn read(mut record: impl Read, nbt: &mut Vec<u8>) -> Option<i64> {
     nbt.clear();

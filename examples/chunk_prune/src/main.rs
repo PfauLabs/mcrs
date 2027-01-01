@@ -19,23 +19,13 @@ use crate::arguments::{Arguments, Mode};
 use crate::dimension::Dimension;
 
 fn main() -> ExitCode {
-    match run() {
-        Ok(Outcome::Complete) => ExitCode::SUCCESS,
-        Ok(Outcome::DimensionFailed) => ExitCode::FAILURE,
-        Err(error) => {
-            eprintln!("Error: {error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    run().unwrap_or_else(|error| {
+        eprintln!("Error: {error:#}");
+        ExitCode::FAILURE
+    })
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Outcome {
-    Complete,
-    DimensionFailed,
-}
-
-fn run() -> anyhow::Result<Outcome> {
+fn run() -> anyhow::Result<ExitCode> {
     let arguments = Arguments::parse(env::args_os().skip(1))?;
     let world = &arguments.world;
     let dimensions = Dimension::find_all(world)?;
@@ -54,15 +44,15 @@ fn run() -> anyhow::Result<Outcome> {
             world.display()
         );
     }
-    let mut outcome = Outcome::Complete;
+    let mut status = ExitCode::SUCCESS;
     for dimension in &dimensions {
         match forced_chunks::read(dimension) {
             Ok(forced) => println!("{}", prune::prune(dimension, &arguments, &forced)?),
             Err(error) => {
                 eprintln!("Error: {}: {error:#}", dimension.name);
-                outcome = Outcome::DimensionFailed;
+                status = ExitCode::FAILURE;
             }
         }
     }
-    Ok(outcome)
+    Ok(status)
 }

@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use mcrs_minecraft_region_file::{external_file_name, external_file_pos};
+use mcrs_minecraft_region_file::external_file_pos;
 use mcrs_voxel::{ColumnPos, RegionPos};
 
 use crate::chunk_mask::ChunkMask;
@@ -23,7 +23,6 @@ pub fn unreferenced(
     let mut regions: BTreeMap<RegionPos, Vec<(ColumnPos, PathBuf)>> = BTreeMap::new();
     for path in paths {
         if let Some(pos) = external_file_pos(&path)
-            && path.file_name() == Some(external_file_name(pos).as_ref())
             && !untouched(RegionPos::from(pos))
         {
             regions.entry(pos.into()).or_default().push((pos, path));

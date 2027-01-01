@@ -1,13 +1,13 @@
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io;
 
 use mcrs_voxel::{ColumnPos, RegionPos};
 
 use crate::record_method::RecordMethod;
 use crate::region_error::RegionErrorKind;
 use crate::region_layout::{
-    CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, Record, RecordFrame,
-    SECTOR_BYTES, SLOTS, be_i32, put_be, sectors_of, slot_index,
+    CHUNK_HEADER_BYTES, HEADER_BYTES, HEADER_SECTORS, Record, RecordFrame, SECTOR_BYTES, SLOTS,
+    Stored, be_i32, put_be, read_header, sectors_of, slot_column, slot_index,
 };
 use crate::stored_record::record_method;
 
@@ -43,9 +43,8 @@ impl RegionHeader {
     }
 
     pub fn load(pos: RegionPos, file: &File) -> io::Result<Self> {
-        let file_bytes = file.metadata()?.len();
         let mut header = Vec::with_capacity(HEADER_BYTES);
-        file.take(HEADER_BYTES as u64).read_to_end(&mut header)?;
+        let file_bytes = read_header(file, &mut header)?;
         Ok(Self::new(pos, &header, file_bytes))
     }
 
@@ -55,10 +54,7 @@ impl RegionHeader {
                 let at = slot * 4;
                 let entry = be_i32(header, at).filter(|&entry| entry != 0)?;
                 Some(HeaderRecord {
-                    pos: pos.column_at(
-                        (slot % RegionPos::SIZE) as i32,
-                        (slot / RegionPos::SIZE) as i32,
-                    ),
+                    pos: slot_column(pos, slot),
                     record: Record::from_entry(entry.cast_unsigned()),
                     timestamp: be_i32(header, SECTOR_BYTES + at).unwrap_or(0),
                 })
@@ -136,47 +132,52 @@ impl RegionHeader {
         HEADER_BYTES as u64 + sector_bytes(&self.records)
     }
 
-    pub fn pack(&self, mut file: &File, out: &mut Vec<u8>) -> io::Result<()> {
-        out.clear();
-        out.reserve(usize::try_from(self.packed_bytes()).unwrap_or(0));
-        out.resize(HEADER_BYTES, 0);
+    pub fn pack(&self, region: &mut Vec<u8>) -> Result<(), RegionErrorKind> {
+        self.check()?;
+        let cut = || RegionErrorKind::Io(io::ErrorKind::UnexpectedEof.into());
+        let padded = region.len().checked_next_multiple_of(SECTOR_BYTES);
+        region.resize(padded.ok_or_else(cut)?, 0);
+        let (sectors, _) = region.as_chunks_mut::<SECTOR_BYTES>();
+        let mut header = [0; HEADER_BYTES];
         let mut sector = HEADER_SECTORS;
         for held in &self.records {
             let at = slot_index(held.pos) * 4;
             let count = held.record.count;
-            put_be(out, at, (sector << 8) | count);
-            put_be(out, SECTOR_BYTES + at, held.timestamp.cast_unsigned());
+            put_be(&mut header, at, Record { sector, count }.entry());
+            put_be(
+                &mut header,
+                SECTOR_BYTES + at,
+                held.timestamp.cast_unsigned(),
+            );
+            for (to, from) in (sector..).zip(held.record.sector..held.record.end()) {
+                let moved = *sectors.get(from as usize).ok_or_else(cut)?;
+                *sectors.get_mut(to as usize).ok_or_else(cut)? = moved;
+            }
             sector += count;
         }
-        for run in self
-            .records
-            .chunk_by(|held, next| held.record.end() == next.record.sector)
-        {
-            let start = run.first().map_or(0, |held| held.record.sector);
-            let wanted = sector_bytes(run);
-            file.seek(SeekFrom::Start(u64::from(start) * SECTOR_BYTES as u64))?;
-            let missing = wanted.saturating_sub(file.take(wanted).read_to_end(out)? as u64);
-            if missing >= SECTOR_BYTES as u64 {
-                return Err(io::ErrorKind::UnexpectedEof.into());
-            }
-            out.resize(out.len() + missing as usize, 0);
-        }
+        *region.first_chunk_mut().ok_or_else(cut)? = header;
+        region.truncate(sector as usize * SECTOR_BYTES);
         Ok(())
     }
 }
 
 impl<'a> RawRecord<'a> {
     fn read(region: &'a [u8], record: Record, pos: ColumnPos) -> Result<Self, RegionErrorKind> {
-        let start = record.sector as usize * SECTOR_BYTES;
-        let end = (record.end() as usize * SECTOR_BYTES).min(region.len());
-        let span = region.get(start..end).unwrap_or_default();
-        let RecordFrame { version, end } = RecordFrame::read(span, pos)?;
+        let bytes = record.bytes();
+        let end = (bytes.end as usize).min(region.len());
+        let span = region.get(bytes.start as usize..end).unwrap_or_default();
+        let RecordFrame {
+            method,
+            stored,
+            end,
+        } = RecordFrame::read(span, pos)?;
         Ok(Self {
-            method: record_method(version & !EXTERNAL_STREAM_FLAG, pos.x, pos.z)?,
-            payload: if version & EXTERNAL_STREAM_FLAG == 0 {
-                RawPayload::InRegion(span.get(CHUNK_HEADER_BYTES..end).unwrap_or_default())
-            } else {
-                RawPayload::External
+            method: record_method(method, pos.x, pos.z)?,
+            payload: match stored {
+                Stored::InRegion => {
+                    RawPayload::InRegion(span.get(CHUNK_HEADER_BYTES..end).unwrap_or_default())
+                }
+                Stored::External => RawPayload::External,
             },
         })
     }

@@ -1,5 +1,6 @@
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
+use std::ops::Range;
 use std::path::Path;
 
 use mcrs_minecraft_numeric::SortKey;
@@ -11,7 +12,7 @@ pub const SECTOR_BYTES: usize = 4096;
 
 #[must_use]
 pub fn external_file_name(pos: ColumnPos) -> String {
-    format!("c.{}.{}.mcc", pos.x, pos.z)
+    file_name("c", [pos.x, pos.z], "mcc")
 }
 
 #[must_use]
@@ -22,7 +23,7 @@ pub fn external_file_pos(path: &Path) -> Option<ColumnPos> {
 
 #[must_use]
 pub fn region_file_name(pos: RegionPos) -> String {
-    format!("r.{}.{}.mca", pos.x, pos.z)
+    file_name("r", [pos.x, pos.z], "mca")
 }
 
 #[must_use]
@@ -31,13 +32,15 @@ pub fn region_file_pos(path: &Path) -> Option<RegionPos> {
     Some(RegionPos::new(x, z))
 }
 
+fn file_name(prefix: &str, [x, z]: [i32; 2], extension: &str) -> String {
+    format!("{prefix}.{x}.{z}.{extension}")
+}
+
 fn parse_file_name(path: &Path, prefix: &str, extension: &str) -> Option<[i32; 2]> {
-    let mut parts = path.file_name()?.to_str()?.split('.');
-    let (first, x, z, last) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() || first != prefix || last != extension {
-        return None;
-    }
-    Some([x.parse().ok()?, z.parse().ok()?])
+    let name = path.file_name()?.to_str()?;
+    let mut parts = name.split('.').skip(1);
+    let at = [parts.next()?.parse().ok()?, parts.next()?.parse().ok()?];
+    (file_name(prefix, at, extension) == name).then_some(at)
 }
 
 pub(crate) const SLOTS: usize = 1024;
@@ -59,6 +62,15 @@ impl Record {
             sector: entry >> 8,
             count: entry & 0xff,
         }
+    }
+
+    pub(crate) fn entry(self) -> u32 {
+        (self.sector << 8) | self.count
+    }
+
+    pub(crate) fn bytes(self) -> Range<u64> {
+        let at = |sector| u64::from(sector) * SECTOR_BYTES as u64;
+        at(self.sector)..at(self.end())
     }
 
     pub(crate) fn is_damaged(self, file_sectors: u64) -> bool {
@@ -107,12 +119,11 @@ impl SortKey<'_, Record> for BySector {
 }
 
 impl Record {
-    pub(crate) fn read_version(self, mut file: &File) -> io::Result<Option<u8>> {
-        let offset = u64::from(self.sector) * SECTOR_BYTES as u64 + 4;
-        file.seek(SeekFrom::Start(offset))?;
+    pub(crate) fn read_stored(self, mut file: &File) -> io::Result<Option<Stored>> {
+        file.seek(SeekFrom::Start(self.bytes().start + 4))?;
         let mut version = [0];
         match file.read_exact(&mut version) {
-            Ok(()) => Ok(Some(version[0])),
+            Ok(()) => Ok(Some(Stored::of(version[0]))),
             Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(None),
             Err(error) => Err(error),
         }
@@ -133,9 +144,20 @@ pub(crate) enum Stored {
     External,
 }
 
+impl Stored {
+    fn of(version: u8) -> Self {
+        if version & EXTERNAL_STREAM_FLAG == 0 {
+            Self::InRegion
+        } else {
+            Self::External
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RecordFrame {
-    pub(crate) version: u8,
+    pub(crate) method: u8,
+    pub(crate) stored: Stored,
     pub(crate) end: usize,
 }
 
@@ -158,7 +180,11 @@ impl RecordFrame {
             .and_then(|length| length.checked_sub(1))
             .and_then(|stored| stored.checked_add(CHUNK_HEADER_BYTES))
             .filter(|&end| end <= span.len())
-            .map(|end| Self { version, end })
+            .map(|end| Self {
+                method: version & !EXTERNAL_STREAM_FLAG,
+                stored: Stored::of(version),
+                end,
+            })
             .ok_or(RegionErrorKind::PayloadLength {
                 x,
                 z,
@@ -185,6 +211,19 @@ pub(crate) fn put_be(bytes: &mut [u8], at: usize, value: u32) {
     if let Some(slot) = bytes.get_mut(at..).and_then(<[u8]>::first_chunk_mut) {
         *slot = value.to_be_bytes();
     }
+}
+
+pub(crate) fn read_header(file: &File, header: &mut Vec<u8>) -> io::Result<u64> {
+    let file_bytes = file.metadata()?.len();
+    file.take(HEADER_BYTES as u64).read_to_end(header)?;
+    Ok(file_bytes)
+}
+
+pub(crate) fn slot_column(region: RegionPos, slot: usize) -> ColumnPos {
+    region.column_at(
+        (slot % RegionPos::SIZE) as i32,
+        (slot / RegionPos::SIZE) as i32,
+    )
 }
 
 pub(crate) fn slot_index(pos: ColumnPos) -> usize {

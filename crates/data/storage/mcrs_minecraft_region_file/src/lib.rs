@@ -16,7 +16,7 @@ pub use record_method::{MethodRecovery, RecordCompression, RecordMethod};
 pub use record_payload::RecordPayload;
 pub use record_read::RecordRead;
 pub use record_write::{RegionRecord, SynchronousWrites, WrittenBatch};
-pub use region::{HeldHeader, REGION_SIDE, RegionFile};
+pub use region::{HeldHeader, RegionFile};
 pub use region_error::{RegionError, RegionErrorKind};
 pub use region_header::{RawPayload, RawRecord, RegionHeader};
 pub use region_layout::{

@@ -12,7 +12,8 @@ mod world_summary;
 
 pub use delete_world::delete_world;
 pub use deleted_dimension::{
-    DIMENSION_FOLDERS, DeletionError, DimensionDeletion, empty_deleted_dimensions,
+    DIMENSION_FOLDERS, DeletionError, DimensionDeletion, ENTITIES_FOLDER, POI_FOLDER,
+    REGION_FOLDER, empty_deleted_dimensions,
 };
 pub use dimension_file::{DimensionFile, read_dimension_file, write_dimension_file};
 pub(crate) use folder_id::trim_name;

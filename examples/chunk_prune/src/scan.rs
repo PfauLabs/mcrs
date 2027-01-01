@@ -1,30 +1,34 @@
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{self, BufReader, Read};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use anyhow::Context;
 use mcrs_minecraft_region_file::{
-    RawPayload, RawRecord, RecordDecoder, RegionErrorKind, RegionHeader, external_file_name,
-    region_file_name, region_file_pos,
+    RawPayload, RawRecord, RecordDecoder, RegionHeader, external_file_name, region_file_name,
+    region_file_pos,
 };
+use mcrs_minecraft_save::{ENTITIES_FOLDER, POI_FOLDER, REGION_FOLDER};
 use mcrs_voxel::{ColumnPos, RegionPos};
 
 use crate::chunk_mask::ChunkMask;
-use crate::dimension::{Dimension, REGION, entries};
+use crate::commit::{RegionSource, read_whole};
+use crate::dimension::{Dimension, entries};
 use crate::inhabited_time;
+use crate::report::UntouchedRegion;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct RegionScan {
     pub present: ChunkMask,
     pub keep: ChunkMask,
+    pub damage: Option<UntouchedRegion>,
 }
 
-#[derive(Debug, Default)]
-pub struct DimensionScan {
-    pub regions: BTreeMap<RegionPos, RegionScan>,
-    pub damaged: BTreeMap<RegionPos, RegionErrorKind>,
+impl RegionScan {
+    pub fn candidates(&self) -> ChunkMask {
+        self.present.clone().without(&self.keep)
+    }
 }
 
 #[derive(Default)]
@@ -34,14 +38,12 @@ struct Workspace {
     decoder: RecordDecoder,
 }
 
-struct Scanned {
-    pos: RegionPos,
-    masks: RegionScan,
-    header: Result<(), RegionErrorKind>,
-}
-
-pub fn scan(dimension: &Dimension, max_ticks: u64) -> anyhow::Result<DimensionScan> {
-    let folder = dimension.folder(REGION);
+pub fn scan(
+    dimension: &Dimension,
+    max_ticks: u64,
+    forced: &[ColumnPos],
+) -> anyhow::Result<BTreeMap<RegionPos, RegionScan>> {
+    let folder = dimension.folder(REGION_FOLDER);
     let (returned, free) = mpsc::channel();
     let (found, scanned) = mpsc::channel();
     for _ in 0..rayon::current_num_threads() + 2 {
@@ -50,24 +52,20 @@ pub fn scan(dimension: &Dimension, max_ticks: u64) -> anyhow::Result<DimensionSc
     rayon::in_place_scope(|scope| {
         for (path, pos) in region_files(&folder)? {
             let mut workspace = free.recv()?;
-            read_whole(&path, &mut workspace.region).with_context(|| path.display().to_string())?;
-            let (returned, found, folder) = (returned.clone(), found.clone(), &folder);
+            File::open(&path)
+                .and_then(|file| read_whole(&file, &mut workspace.region))
+                .with_context(|| path.display().to_string())?;
+            let (returned, found) = (returned.clone(), found.clone());
             scope.spawn(move |_| {
-                let _ = found.send(workspace.scan(folder, pos, max_ticks));
+                let region = workspace.scan(dimension, pos, max_ticks, forced);
+                let _ = found.send(region.map(|region| (pos, region)));
                 let _ = returned.send(workspace);
             });
         }
         anyhow::Ok(())
     })?;
     drop(found);
-    let mut scan = DimensionScan::default();
-    for Scanned { pos, masks, header } in scanned {
-        scan.regions.insert(pos, masks);
-        if let Err(damage) = header {
-            scan.damaged.insert(pos, damage);
-        }
-    }
-    Ok(scan)
+    scanned.into_iter().collect()
 }
 
 fn region_files(folder: &Path) -> anyhow::Result<Vec<(PathBuf, RegionPos)>> {
@@ -75,49 +73,69 @@ fn region_files(folder: &Path) -> anyhow::Result<Vec<(PathBuf, RegionPos)>> {
     paths.sort_unstable();
     Ok(paths
         .into_iter()
-        .filter_map(|path| {
-            let pos = region_file_pos(&path)?;
-            let named = path.file_name() == Some(region_file_name(pos).as_ref());
-            named.then_some((path, pos))
-        })
+        .filter_map(|path| region_file_pos(&path).map(|pos| (path, pos)))
         .collect())
 }
 
-fn read_whole(path: &Path, bytes: &mut Vec<u8>) -> io::Result<()> {
-    bytes.clear();
-    let mut file = File::open(path)?;
-    let length = file.metadata()?.len();
-    bytes.reserve(usize::try_from(length).map_err(io::Error::other)?);
-    file.read_to_end(bytes)?;
-    Ok(())
-}
-
 impl Workspace {
-    fn scan(&mut self, folder: &Path, pos: RegionPos, max_ticks: u64) -> Scanned {
+    fn scan(
+        &mut self,
+        dimension: &Dimension,
+        pos: RegionPos,
+        max_ticks: u64,
+        forced: &[ColumnPos],
+    ) -> anyhow::Result<RegionScan> {
+        let folder = dimension.folder(REGION_FOLDER);
         let header = RegionHeader::of_region(pos, &self.region);
         let present: ChunkMask = header.present().collect();
-        let checked = header.check();
-        let keep = if checked.is_err() {
-            present.clone()
-        } else {
-            header
-                .records(&self.region)
-                .filter(|(pos, record)| {
-                    let time = record.as_ref().ok().and_then(|record| {
-                        inhabited_time_of(&mut self.decoder, &mut self.nbt, folder, *pos, record)
-                    });
-                    time.and_then(|time| u64::try_from(time).ok())
-                        .is_none_or(|time| time > max_ticks)
-                })
-                .map(|(pos, _)| pos)
-                .collect()
+        let mut region = RegionScan {
+            keep: present.clone(),
+            present,
+            damage: None,
         };
-        Scanned {
-            pos,
-            masks: RegionScan { present, keep },
-            header: checked,
+        if let Err(damage) = header.check() {
+            let path = folder.join(region_file_name(pos));
+            region.damage = Some(UntouchedRegion { path, damage });
+            return Ok(region);
+        }
+        region.keep = header
+            .records(&self.region)
+            .filter(|(at, record)| {
+                let time = record.as_ref().ok().and_then(|record| {
+                    inhabited_time_of(&mut self.decoder, &mut self.nbt, &folder, *at, record)
+                });
+                time.and_then(|time| u64::try_from(time).ok())
+                    .is_none_or(|time| time > max_ticks)
+            })
+            .map(|(at, _)| at)
+            .chain(
+                forced
+                    .iter()
+                    .copied()
+                    .filter(|&at| RegionPos::from(at) == pos && region.present.contains(at)),
+            )
+            .collect();
+        if !region.candidates().is_empty() {
+            region.damage = damaged_companion(dimension, pos)?;
+            if region.damage.is_some() {
+                region.keep = region.present.clone();
+            }
+        }
+        Ok(region)
+    }
+}
+
+fn damaged_companion(
+    dimension: &Dimension,
+    pos: RegionPos,
+) -> anyhow::Result<Option<UntouchedRegion>> {
+    for folder in [ENTITIES_FOLDER, POI_FOLDER] {
+        let source = RegionSource::open(&dimension.folder(folder), pos)?;
+        if let Some(damage) = source.and_then(|source| source.damage()) {
+            return Ok(Some(damage));
         }
     }
+    Ok(None)
 }
 
 fn inhabited_time_of(
