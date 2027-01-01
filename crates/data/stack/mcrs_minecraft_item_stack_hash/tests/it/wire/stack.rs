@@ -1295,6 +1295,30 @@ fn the_hidden_components_of_a_tooltip_display_are_a_set() {
     ));
 }
 
+#[test]
+fn stk_eq_001_two_stacks_differ_by_a_value_after_an_empty_list_of_custom_data() {
+    let stone = |nbt: &str| {
+        let read = read_all(&stone_with("custom_data", &unhex(nbt)), read_wire)
+            .expect("the custom data reads")
+            .expect("the stack is not empty");
+        ItemStack::normalize(read, NO_PROTOTYPES)
+    };
+    let held = stone("0a 0900016c0a00000000 0a00016300 0100017801 00");
+    let cases = [
+        ("0a 0900016c0a00000000 0a00016300 0100017802 00", false),
+        ("0a 0100017801 0900016c0a00000000 0a00016300 00", true),
+    ];
+    for (nbt, expected) in cases {
+        let other = stone(nbt);
+        assert_eq!(held == other, expected, "{nbt}");
+        assert_eq!(
+            held.same_components(&other, &mut Compare::default()),
+            expected,
+            "{nbt}"
+        );
+    }
+}
+
 pub(super) fn stone_with(kind: &str, value: &[u8]) -> Vec<u8> {
     let type_id = COMPONENT_TYPES
         .iter()

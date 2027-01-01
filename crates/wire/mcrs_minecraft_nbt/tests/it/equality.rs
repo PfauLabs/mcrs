@@ -151,6 +151,36 @@ fn encoded_values_compare_as_the_game_does_and_a_warm_compare_allocates_nothing(
             "0100016102 010001c3 01",
             false,
         ),
+        (
+            "other value after an empty compound list",
+            "0900016c0a00000000 0a00016300 0100017801",
+            "0900016c0a00000000 0a00016300 0100017802",
+            false,
+        ),
+        (
+            "nested value after an empty compound list",
+            "0900016c0a00000000 0a000163 0100017801 00 0100017a01",
+            "0100017a01 0900016c0000000000 0a000163 0100017801 00",
+            true,
+        ),
+        (
+            "order around an empty compound list",
+            "0900016c0a00000000 0100017801",
+            "0100017801 0900016c0a00000000",
+            true,
+        ),
+        (
+            "order around empty lists of other kinds",
+            "0900016c0900000000 0900016d0800000000 0900016e0b00000000 0a00016300 0100017801",
+            "0a00016300 0100017801 0900016e0000000000 0900016d0000000000 0900016c0000000000",
+            true,
+        ),
+        (
+            "other value after lists of containers",
+            "0900016c0900000001 0a00000000 0900016d0700000001 00000000 0a00016300 0100017801",
+            "0900016c0900000001 0a00000000 0900016d0700000001 00000000 0a00016300 0100017802",
+            false,
+        ),
     ];
     for (name, left, right, expected) in cases {
         let compound = |entries: &str| unhex(&format!("0a{}00", entries.replace(' ', "")));

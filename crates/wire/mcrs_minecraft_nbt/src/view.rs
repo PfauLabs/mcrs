@@ -432,24 +432,21 @@ fn size_of_value(
     if id == COMPOUND_ID {
         return child();
     }
-    if id == LIST_ID && payload.get(at).is_some_and(|b| *b == COMPOUND_ID) {
-        return child();
-    }
-    let size = fixed(id);
-    if size != 0 {
-        return Some((size, 0));
-    }
-    let b = payload.get(at..at + 5)?.first_chunk::<5>()?;
     if id == LIST_ID {
-        let count = u32::from_be_bytes([b[1], b[2], b[3], b[4]]) as usize;
-        let size = fixed(b[0]);
+        let &[element, ref count @ ..] = payload.get(at..at + 5)?.first_chunk::<5>()?;
+        let count = u32::from_be_bytes(*count) as usize;
+        let size = fixed(element);
         return if size != 0 || count == 0 {
             Some((5 + count * size, 0))
         } else {
             child()
         };
     }
-    let count = u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize;
+    let size = fixed(id);
+    if size != 0 {
+        return Some((size, 0));
+    }
+    let count = u32::from_be_bytes(*payload.get(at..at + 4)?.first_chunk()?) as usize;
     Some((
         4 + (count
             << match id {
