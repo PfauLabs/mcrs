@@ -1,7 +1,10 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Commands, Query, ResMut, SystemParam};
+use mcrs_minecraft_damage::HealthState;
 
-use crate::health::{DyingChange, HealthParts, HealthSnapshot, Stored, follow_health};
+use crate::health::{
+    DyingCause, DyingChange, HealthParts, HealthPartsItem, HealthSnapshot, Stored, needs_timer_work,
+};
 use crate::shown_health::show_health;
 use crate::timer_work::{TimerList, TimerWork};
 
@@ -30,14 +33,29 @@ impl HealthWriter<'_, '_> {
             self.commands.reborrow(),
             &mut self.work,
             target,
-            TimerList::of(parts.player),
-            &next.health,
-            &next.timers,
+            &parts,
+            &previous,
+            next,
             DyingChange::between(&previous, &next.health),
         );
-        if parts.shows_health {
-            show_health(self.commands.reborrow(), target, &previous, &next.health);
-        }
+    }
+}
+
+pub(crate) fn follow_health(
+    mut commands: Commands,
+    work: &mut TimerWork,
+    target: Entity,
+    parts: &HealthPartsItem,
+    previous: &HealthState,
+    next: &HealthSnapshot,
+    change: DyingChange,
+) {
+    change.apply(commands.entity(target), DyingCause::Death);
+    if needs_timer_work(&next.health, &next.timers) {
+        work.add(target, TimerList::of(parts.player));
+    }
+    if parts.shows_health {
+        show_health(commands, target, previous, &next.health);
     }
 }
 
@@ -45,7 +63,6 @@ impl HealthWriter<'_, '_> {
 mod tests {
     use bevy_app::App;
     use bevy_ecs::system::RunSystemOnce;
-    use mcrs_minecraft_damage::HealthState;
     use mcrs_minecraft_entity_value::ShownHealth;
 
     use super::*;

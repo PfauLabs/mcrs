@@ -316,7 +316,7 @@ fn a_wolf_takes_no_prey_that_it_does_not_see_or_without_its_target_goals() {
                 EffectFlags::default(),
             );
             let mut effects = ActiveEffects::default();
-            let _ = effects.add(effect, |_| true, &mut Vec::new());
+            let _ = effects.add(effect, &mut Vec::new());
             scene
                 .scene
                 .app

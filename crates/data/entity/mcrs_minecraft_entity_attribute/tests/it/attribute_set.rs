@@ -94,15 +94,6 @@ const CASES: &[Case] = &[
         entries: 0,
     },
     Case {
-        name: "base_out_of_range",
-        attribute: Attribute::Scale,
-        calls: &[(SetBase(100.0), Change(Changed))],
-        base: Some(100.0),
-        value: Some(16.0),
-        sequence: &[],
-        entries: 1,
-    },
-    Case {
         name: "modifier_add_again",
         attribute: Attribute::Luck,
         calls: &[

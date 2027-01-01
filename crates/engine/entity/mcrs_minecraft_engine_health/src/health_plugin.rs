@@ -27,7 +27,7 @@ use crate::shown_health::{
 };
 use crate::spawn_health::give_start_health;
 use crate::timer_work::TimerWork;
-use crate::{Died, HealthRequest, HealthSet, RespawnRequest};
+use crate::{Died, HealthRequest, HealthSet};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HealthRequestPlugin;
@@ -105,7 +105,6 @@ impl Plugin for HealthPlugin {
         app.add_message::<AttributeChanged>();
         app.add_message::<Died>();
         app.add_message::<HealthRequest>();
-        app.add_message::<RespawnRequest>();
         app.configure_sets(
             FixedUpdate,
             (

@@ -14,12 +14,8 @@ pub fn scene() -> TestScene {
     TestScene::empty(Tables::new(TestBlocks::new().table))
 }
 
-pub fn spawn_pig(scene: &mut TestScene, uuid: u128) -> Entity {
-    spawn(scene, EntityType::Pig, uuid)
-}
-
-pub fn spawn(scene: &mut TestScene, entity_type: EntityType, uuid: u128) -> Entity {
-    let mob = scene.spawn_mob(uuid, entity_type, DVec3::new(0.5, 64.0, 0.5));
+pub fn spawn_pig(scene: &mut TestScene) -> Entity {
+    let mob = scene.spawn_mob(7, EntityType::Pig, DVec3::new(0.5, 64.0, 0.5));
     drain(scene);
     mob
 }

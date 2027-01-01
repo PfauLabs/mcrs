@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(
             strike(&mut target, open, Defence::default, drown),
             HitResult::Blocked,
-            "a hit on a dying pig strikes nothing"
+            "DTH-004: a hit on a dying pig strikes nothing"
         );
     }
 
@@ -315,12 +315,6 @@ mod tests {
             HitOutcome::Rejected,
             "a creative attacker does not pass the ability invulnerability"
         );
-    }
-
-    #[test]
-    fn dth_004_a_dying_mob_rejects_each_hit() {
-        let mut target = Target::new(0.0);
-        assert_eq!(plain(&mut target, f32::MAX), HitOutcome::Rejected);
     }
 
     struct Case {

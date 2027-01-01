@@ -47,7 +47,7 @@ pub(crate) fn effect(level: Level) -> Effect {
 pub(crate) fn effects_of(levels: &[Level]) -> ActiveEffects {
     let mut effects = ActiveEffects::default();
     for &level in levels {
-        let _ = effects.add(effect(level), |_| true, &mut Vec::new());
+        let _ = effects.add(effect(level), &mut Vec::new());
     }
     effects
 }

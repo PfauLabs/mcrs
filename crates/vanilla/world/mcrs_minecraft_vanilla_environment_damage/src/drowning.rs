@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Health;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::WorldView;
@@ -84,10 +84,7 @@ pub(crate) fn tick_player_air(
         } else {
             under_water
         };
-        let oxygen_bonus = player
-            .attributes
-            .and_then(|attributes| attributes.instances().value(Attribute::OxygenBonus))
-            .unwrap_or(0.0);
+        let oxygen_bonus = attribute_value(player.attributes, Attribute::OxygenBonus);
         let mut air = *player.air;
         let step = air.breathe(breath, oxygen_bonus, player.uuid, clock.0);
         if air != *player.air {

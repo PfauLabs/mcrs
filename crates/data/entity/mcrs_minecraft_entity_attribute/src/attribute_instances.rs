@@ -11,7 +11,7 @@ use crate::received_instance::ReceivedInstance;
 use mcrs_minecraft_attribute_key::AttributeBases;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct AttributeInstances {
     bases: AttributeBases,
     set: AttributeSet,
@@ -59,7 +59,17 @@ impl AttributeInstances {
         attribute: Attribute,
         edit: &InstanceEdit,
     ) -> Result<InstanceChange, AttributeError> {
-        edit.apply(&mut self.set, self.bases, attribute)
+        match edit {
+            InstanceEdit::SetBase(base) => self.set.set_base(self.bases, attribute, *base),
+            InstanceEdit::Put(modifier) => {
+                self.set
+                    .set_modifier(self.bases, attribute, modifier.clone())
+            }
+            InstanceEdit::Remove(id) => {
+                self.set
+                    .remove_modifier(self.bases, attribute, id.as_location())
+            }
+        }
     }
 
     pub fn clear_modifiers(
@@ -106,10 +116,4 @@ fn holds(base: f64, modifiers: &[InstanceModifier], received: &ReceivedInstance)
             .iter()
             .zip(received.modifiers())
             .all(|(present, wanted)| present.same_as(wanted))
-}
-
-impl PartialEq for AttributeInstances {
-    fn eq(&self, other: &Self) -> bool {
-        self.bases == other.bases && self.set == other.set
-    }
 }

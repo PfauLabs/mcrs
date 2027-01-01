@@ -537,7 +537,7 @@ impl PlayServer {
             EffectFlags::default(),
         );
         let mut effects = ActiveEffects::default();
-        let _ = effects.add(effect, |_| true, &mut Vec::new());
+        let _ = effects.add(effect, &mut Vec::new());
         self.world().entity_mut(player).insert(effects);
     }
 }

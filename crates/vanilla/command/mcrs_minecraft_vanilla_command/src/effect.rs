@@ -224,7 +224,8 @@ fn add_count(
     effects
         .iter()
         .filter(|effect| {
-            scratch.add((*effect).clone(), admits, &mut changes) == EffectOutcome::Changed
+            admits(effect.kind)
+                && scratch.add((*effect).clone(), &mut changes) == EffectOutcome::Changed
         })
         .count()
 }

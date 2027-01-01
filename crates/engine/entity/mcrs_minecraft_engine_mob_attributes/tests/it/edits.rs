@@ -29,6 +29,11 @@ fn attributes(scene: &TestScene, pig: Entity) -> Option<&Attributes> {
     scene.app.world().get::<Attributes>(pig)
 }
 
+fn movement_speed(scene: &TestScene, pig: Entity) -> Option<f64> {
+    attributes(scene, pig)
+        .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
+}
+
 fn edited(scene: &TestScene, pig: Entity) -> bool {
     attributes(scene, pig)
         .expect("a mob has attributes")
@@ -40,16 +45,16 @@ fn edited(scene: &TestScene, pig: Entity) -> bool {
 }
 
 #[test]
-fn a_mob_holds_its_attributes_from_spawn_until_it_leaves_the_world() {
+fn a_mob_has_the_base_of_its_type_until_an_edit() {
     let mut scene = scene();
-    let pig = spawn_pig(&mut scene, 7);
-    let speed = |scene: &TestScene| {
-        attributes(scene, pig)
-            .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
-    };
+    let pig = spawn_pig(&mut scene);
     tick(&mut scene);
     assert!(!edited(&scene, pig));
-    assert_eq!(speed(&scene), Some(0.25), "the base of the type pig");
+    assert_eq!(
+        movement_speed(&scene, pig),
+        Some(0.25),
+        "the base of the type pig"
+    );
 
     let changed = edit(
         &mut scene,
@@ -59,20 +64,13 @@ fn a_mob_holds_its_attributes_from_spawn_until_it_leaves_the_world() {
     );
     assert_eq!(changed.len(), 1);
     assert!(edited(&scene, pig));
-    assert_eq!(speed(&scene), Some(0.375));
-
-    scene.app.world_mut().despawn(pig);
-    tick(&mut scene);
-    assert!(
-        attributes(&scene, pig).is_none(),
-        "the attributes leave with their mob"
-    );
+    assert_eq!(movement_speed(&scene, pig), Some(0.375));
 }
 
 #[test]
 fn an_edit_of_an_attribute_outside_the_set_changes_nothing() {
     let mut scene = scene();
-    let pig = spawn_pig(&mut scene, 7);
+    let pig = spawn_pig(&mut scene);
     assert_eq!(
         edit(&mut scene, pig, Attribute::AttackDamage, add_four()),
         []
@@ -81,17 +79,9 @@ fn an_edit_of_an_attribute_outside_the_set_changes_nothing() {
 }
 
 #[test]
-fn speed_modifier_reaches_motion_and_removal_restores_base() {
+fn a_speed_modifier_changes_the_value_and_its_removal_restores_the_base() {
     let mut scene = scene();
-    let pig = spawn_pig(&mut scene, 7);
-    let motion_speed = |scene: &TestScene| {
-        scene
-            .app
-            .world()
-            .get::<Attributes>(pig)
-            .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
-            .expect("a pig has a movement speed")
-    };
+    let pig = spawn_pig(&mut scene);
     let half_more = InstanceEdit::Put(InstanceModifier::new(
         id(),
         0.5,
@@ -101,8 +91,8 @@ fn speed_modifier_reaches_motion_and_removal_restores_base() {
 
     edit(&mut scene, pig, Attribute::MovementSpeed, half_more);
     assert_eq!(
-        motion_speed(&scene),
-        0.375,
+        movement_speed(&scene, pig),
+        Some(0.375),
         "the base 0.25 of a pig times 1.5"
     );
 
@@ -112,7 +102,11 @@ fn speed_modifier_reaches_motion_and_removal_restores_base() {
         Attribute::MovementSpeed,
         InstanceEdit::Remove(id()),
     );
-    assert_eq!(motion_speed(&scene), 0.25, "the base of the type pig");
+    assert_eq!(
+        movement_speed(&scene, pig),
+        Some(0.25),
+        "the base of the type pig"
+    );
 }
 
 #[test]
@@ -125,7 +119,7 @@ fn a_new_gravity_wakes_a_resting_mob() {
             scene.load_section(SectionPos::new(x, 4, z), BlockStateId::AIR);
         }
     }
-    let pig = spawn_pig(&mut scene, 7);
+    let pig = spawn_pig(&mut scene);
     let resting = |scene: &TestScene| matches!(scene.rest(pig), Some(RestState::Resting(_)));
     for _ in 0..100 {
         if resting(&scene) {

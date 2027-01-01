@@ -72,15 +72,7 @@ impl ActiveEffects {
         self.effects.is_empty()
     }
 
-    pub fn add(
-        &mut self,
-        effect: Effect,
-        admits: impl Fn(MobEffect) -> bool,
-        changes: &mut Vec<EffectChange>,
-    ) -> EffectOutcome {
-        if !admits(effect.kind) {
-            return EffectOutcome::Unchanged;
-        }
+    pub fn add(&mut self, effect: Effect, changes: &mut Vec<EffectChange>) -> EffectOutcome {
         let added = EffectChange::Added(effect.snapshot());
         let kind = effect.kind;
         match self.effects.insert(effect, OnEqual::Keep) {
