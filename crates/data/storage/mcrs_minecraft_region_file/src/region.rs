@@ -15,9 +15,13 @@ use crate::region_layout::PlacedRecord;
 use crate::region_layout::Record;
 use crate::region_layout::Stored;
 use crate::region_layout::external_file_name;
+use crate::region_layout::region_file_pos;
+use crate::region_layout::sectors_of;
+use crate::region_layout::slot_index;
 use crate::region_layout::{
-    CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
+    CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES, SLOTS,
 };
+use crate::region_layout::{RecordFrame, be_i32, put_be};
 use crate::stored_record::{
     RecordLocation, StoredPayload, StoredRecord, decompress, record_method,
 };
@@ -29,7 +33,6 @@ use mcrs_voxel::RegionPos;
 pub const REGION_SIDE: i32 = 32;
 
 const MAX_FIRST_SECTOR: u32 = (1 << 24) - 1;
-const SLOTS: usize = 1024;
 const PADDING: [u8; SECTOR_BYTES] = [0; SECTOR_BYTES];
 
 impl std::fmt::Debug for RegionFile {
@@ -78,7 +81,7 @@ impl RegionFile {
             path: path.to_path_buf(),
             kind,
         };
-        let pos = parse_region_name(path).ok_or_else(|| at(RegionErrorKind::FileName))?;
+        let pos = region_file_pos(path).ok_or_else(|| at(RegionErrorKind::FileName))?;
         let mut file =
             File::open(path).map_err(|source| at(RegionErrorKind::Io(absence_or(source, path))))?;
         let len = file
@@ -151,8 +154,7 @@ impl RegionFile {
     }
 
     fn file_sectors(&self) -> u64 {
-        let sector_bytes = SECTOR_BYTES as u64;
-        self.len / sector_bytes + u64::from(!self.len.is_multiple_of(sector_bytes))
+        sectors_of(self.len)
     }
 
     pub fn external_columns(&self) -> io::Result<Vec<ColumnPos>> {
@@ -209,25 +211,9 @@ impl RegionFile {
         if entry == 0 {
             return Ok(None);
         }
-        let Record { sector, count } = Record::from_entry(entry as u32);
-        if sector < HEADER_SECTORS {
-            return Err(RegionErrorKind::SectorInHeader { x, z, sector });
-        }
-        if count == 0 {
-            return Err(RegionErrorKind::NoSectors { x, z, sector });
-        }
-        let end = sector + count;
-        let sectors = usize::try_from(self.file_sectors()).unwrap_or(usize::MAX);
-        if end as usize > sectors {
-            return Err(RegionErrorKind::SectorOutOfBounds {
-                x,
-                z,
-                sector,
-                end,
-                sectors,
-            });
-        }
-        Ok(Some(Record { sector, count }))
+        Record::from_entry(entry as u32)
+            .within(self.file_sectors(), pos)
+            .map(Some)
     }
 
     fn record_span(&self, record: Record) -> Result<Vec<u8>, RegionErrorKind> {
@@ -254,28 +240,7 @@ impl RegionFile {
             return Ok(None);
         };
         let span = self.record_span(record)?;
-        let available = span.len().saturating_sub(CHUNK_HEADER_BYTES);
-        let (Some(length), Some(&version)) = (be_i32(&span, 0), span.get(4)) else {
-            return Err(RegionErrorKind::PayloadLength {
-                x,
-                z,
-                length: 0,
-                available,
-            });
-        };
-        let end = usize::try_from(length)
-            .ok()
-            .and_then(|length| length.checked_sub(1))
-            .and_then(|stored| stored.checked_add(CHUNK_HEADER_BYTES))
-            .filter(|&end| end <= span.len());
-        let Some(end) = end else {
-            return Err(RegionErrorKind::PayloadLength {
-                x,
-                z,
-                length,
-                available,
-            });
-        };
+        let RecordFrame { version, end } = RecordFrame::read(&span, pos)?;
 
         if version & EXTERNAL_STREAM_FLAG != 0 {
             let name = external_file_name(ColumnPos::new(x, z));
@@ -701,32 +666,6 @@ impl HeldHeader {
         region.failed.clone_from(&self.failed);
         Ok(region)
     }
-}
-
-pub(crate) fn be_i32(bytes: &[u8], at: usize) -> Option<i32> {
-    bytes
-        .get(at..)?
-        .first_chunk()
-        .copied()
-        .map(i32::from_be_bytes)
-}
-
-fn put_be(bytes: &mut [u8], at: usize, value: u32) {
-    if let Some(slot) = bytes.get_mut(at..).and_then(<[u8]>::first_chunk_mut) {
-        *slot = value.to_be_bytes();
-    }
-}
-
-fn slot_index(pos: ColumnPos) -> usize {
-    (RegionPos::local_z(pos) * REGION_SIDE + RegionPos::local_x(pos)) as usize
-}
-
-fn parse_region_name(path: &Path) -> Option<RegionPos> {
-    let name = path.file_name()?.to_str()?;
-    let ["r", x, z, "mca"] = name.split('.').collect::<Vec<_>>()[..] else {
-        return None;
-    };
-    Some(RegionPos::new(x.parse().ok()?, z.parse().ok()?))
 }
 
 #[cfg(test)]

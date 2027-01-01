@@ -37,6 +37,13 @@ pub enum RegionErrorKind<E = Infallible> {
         end: u32,
         sectors: usize,
     },
+    #[error("chunk {x},{z}: its sectors overlap the sectors of chunk {other_x},{other_z}")]
+    Overlap {
+        x: i32,
+        z: i32,
+        other_x: i32,
+        other_z: i32,
+    },
     #[error(
         "chunk {x},{z}: payload length {length}, but only {available} bytes are in its sectors"
     )]
@@ -106,6 +113,17 @@ impl RegionErrorKind {
                 sector,
                 end,
                 sectors,
+            },
+            Self::Overlap {
+                x,
+                z,
+                other_x,
+                other_z,
+            } => RegionErrorKind::Overlap {
+                x,
+                z,
+                other_x,
+                other_z,
             },
             Self::PayloadLength {
                 x,
