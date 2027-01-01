@@ -34,13 +34,6 @@ struct Segment {
     weight: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Start {
-    Unchanged,
-    Extended,
-    Snap(Transform),
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Interpolation {
     point: Placement,
@@ -88,7 +81,7 @@ impl Interpolation {
         path: Option<PacketPath>,
         rotation: Option<Look>,
         length: u32,
-    ) -> Start {
+    ) -> Option<Transform> {
         let end = self.end(current, path.as_ref(), rotation);
         let rotation = end.look;
         let path = path.unwrap_or(PacketPath::Linear(end.position));
@@ -98,10 +91,10 @@ impl Interpolation {
                 translation: end.position,
                 rotation: current.rotation.store(end.look),
             };
-            return Start::Snap(self.settled);
+            return Some(self.settled);
         }
         if self.is_active() && self.target == end {
-            return Start::Unchanged;
+            return None;
         }
         self.settled = current;
         if let PacketPath::Stepped {
@@ -123,7 +116,7 @@ impl Interpolation {
         }
         self.target = end;
         self.remaining_time = length;
-        Start::Extended
+        None
     }
 
     pub(crate) fn replace_target(
@@ -132,7 +125,7 @@ impl Interpolation {
         path: Option<PacketPath>,
         rotation: Option<Look>,
         length: u32,
-    ) -> Start {
+    ) -> Option<Transform> {
         let end = self.end(current, path.as_ref(), rotation);
         if self.target != end {
             self.clear();
@@ -358,7 +351,7 @@ mod tests {
     fn a_linear_move_takes_the_interpolation_length_in_equal_steps() {
         let mut interpolation = Interpolation::default();
         let start = interpolation.start(at(0.0), linear(3.0), None, 3);
-        assert_eq!(start, Start::Extended);
+        assert_eq!(start, None);
         assert_close(
             &zs(&walk(&mut interpolation, at(0.0), 4)),
             &[1.0, 2.0, 3.0, 3.0],
@@ -468,10 +461,7 @@ mod tests {
         let mut interpolation = Interpolation::default();
         interpolation.start(at(0.0), linear(3.0), None, 3);
         let current = interpolation.step(at(0.0), 1.0);
-        assert_eq!(
-            interpolation.start(current, linear(3.0), None, 3),
-            Start::Unchanged
-        );
+        assert_eq!(interpolation.start(current, linear(3.0), None, 3), None);
         assert_close(&zs(&walk(&mut interpolation, current, 2)), &[2.0, 3.0]);
     }
 
@@ -543,14 +533,6 @@ mod tests {
     }
 
     #[test]
-    fn length_zero_snaps() {
-        let mut interpolation = Interpolation::default();
-        let start = interpolation.start(at(0.0), linear(3.0), None, 0);
-        assert_eq!(start, Start::Snap(at(3.0)));
-        assert!(!interpolation.is_active());
-    }
-
-    #[test]
     fn the_current_rotation_has_the_limits_and_the_target_keeps_the_raw_look() {
         for (yaw, pitch, current) in [
             (0.0, 120.0, Rotation::new(0.0, 90.0)),
@@ -566,7 +548,8 @@ mod tests {
             assert_eq!(last.rotation, current, "CENTS-ROT-001: {look:?}");
             let snap = interpolation.start(at(0.0), linear(3.0), Some(look), 0);
             let snapped = at(3.0).with_rotation(Rotation::default().store(look));
-            assert_eq!(snap, Start::Snap(snapped), "CENTS-INTERP-001: {look:?}");
+            assert_eq!(snap, Some(snapped), "CENTS-INTERP-001: {look:?}");
+            assert!(!interpolation.is_active());
         }
     }
 }

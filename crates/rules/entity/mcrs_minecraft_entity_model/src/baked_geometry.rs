@@ -107,10 +107,6 @@ impl BakedGeometry {
             .iter()
             .position(|locator| locator.name.eq_ignore_ascii_case(name))
     }
-
-    pub fn faces(&self) -> impl Iterator<Item = &BakedFace> {
-        self.cubes.iter().flat_map(|cube| &cube.faces)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -142,14 +138,10 @@ impl BonePose {
 
 impl BakedGeometry {
     #[must_use]
-    pub fn model_transforms(&self, poses: &[BonePose]) -> Vec<Affine3A> {
+    pub fn model_transforms(&self) -> Vec<Affine3A> {
         let mut transforms: Vec<Affine3A> = Vec::with_capacity(self.bones.len());
-        for (index, bone) in self.bones.iter().enumerate() {
-            let pose = poses
-                .get(index)
-                .copied()
-                .unwrap_or_else(|| BonePose::rest(bone));
-            let local = pose.local_transform(bone.pivot);
+        for bone in &self.bones {
+            let local = BonePose::rest(bone).local_transform(bone.pivot);
             let parent = bone
                 .parent
                 .and_then(|parent| transforms.get(parent))

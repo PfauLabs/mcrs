@@ -308,7 +308,7 @@ impl EntityLibrary {
         let first_bone = self.bones.len() as u32;
         let first_cuboid = (self.cuboids.len() / 32) as u32;
         let record = ModelRecord::new(geometry, &records.cuboids, first_bone, first_cuboid)?;
-        for transform in geometry.model_transforms(&[]) {
+        for transform in geometry.model_transforms() {
             let linear = transform.matrix3;
             let translation = transform.translation;
             self.rest_bones.push([0, 1, 2].map(|row| {
@@ -450,7 +450,7 @@ fn box_size(identifier: &str, rest_points: &[Vec3]) -> (f32, f32) {
 }
 
 fn rest_corners(geometry: &BakedGeometry) -> impl Iterator<Item = Vec3> + '_ {
-    let transforms = geometry.model_transforms(&[]);
+    let transforms = geometry.model_transforms();
     geometry.cubes.iter().flat_map(move |cube| {
         let transform = transforms.get(cube.bone).copied().unwrap_or_default();
         cube.faces

@@ -2,7 +2,7 @@
 use bevy_ecs::query::{AnyOf, Changed, Or};
 use glam::DVec3;
 
-use crate::interpolation::{Interpolation, Start};
+use crate::interpolation::Interpolation;
 use crate::path::PacketPath;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_motion_state::Transform;
@@ -37,8 +37,8 @@ impl Motion {
         rotation: Option<Look>,
         length: u32,
     ) -> Transform {
-        let start = self.interpolation.start(current, path, rotation, length);
-        self.landed(current, start)
+        let snapped = self.interpolation.start(current, path, rotation, length);
+        self.landed(current, snapped)
     }
 
     #[must_use]
@@ -49,19 +49,19 @@ impl Motion {
         rotation: Option<Look>,
         length: u32,
     ) -> Transform {
-        let start = self
+        let snapped = self
             .interpolation
             .replace_target(current, path, rotation, length);
-        self.landed(current, start)
+        self.landed(current, snapped)
     }
 
-    fn landed(&mut self, current: Transform, start: Start) -> Transform {
-        match start {
-            Start::Snap(landed) => {
+    fn landed(&mut self, current: Transform, snapped: Option<Transform>) -> Transform {
+        match snapped {
+            Some(landed) => {
                 self.previous = landed;
                 landed
             }
-            Start::Unchanged | Start::Extended => current,
+            None => current,
         }
     }
 

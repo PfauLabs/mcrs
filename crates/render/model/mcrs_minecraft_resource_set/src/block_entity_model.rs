@@ -138,7 +138,7 @@ impl BlockEntityModels {
                         baked.identifier.to_ascii_lowercase(),
                         models.geometries.len(),
                     );
-                    let bone_transforms = baked.model_transforms(&[]);
+                    let bone_transforms = baked.model_transforms();
                     models.geometries.push(RestGeometry {
                         baked,
                         bone_transforms,

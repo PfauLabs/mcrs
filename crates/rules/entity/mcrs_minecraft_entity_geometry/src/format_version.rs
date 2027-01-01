@@ -1,10 +1,9 @@
-use core::cmp::Ordering;
 use core::fmt;
 use core::str::FromStr;
 
 const PARTS: usize = 4;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FormatVersion {
     parts: [u32; PARTS],
 }
@@ -64,18 +63,6 @@ impl FromStr for FormatVersion {
             *slot = part.parse().map_err(|_| InvalidFormatVersion)?;
         }
         Ok(Self { parts })
-    }
-}
-
-impl PartialOrd for FormatVersion {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for FormatVersion {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.parts.cmp(&other.parts)
     }
 }
 

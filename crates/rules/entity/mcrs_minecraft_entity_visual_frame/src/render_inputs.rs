@@ -7,7 +7,7 @@ use mcrs_minecraft_entity_value::{Baby, EntityScale};
 use mcrs_minecraft_entity_value::{ShownHealth, VariantId};
 use mcrs_minecraft_entity_visual::{
     DrawnAt, DrawnAtRow, EntityForm, EntityFormRow, Equipment, KindTicks, Living, Motion,
-    PlayerPoseTicks, entity_size, walk::WalkFrame,
+    PlayerPoseTicks, walk::WalkFrame,
 };
 #[cfg(feature = "bevy")]
 use mcrs_minecraft_entity_visual::{DrawnAtQuery, EntityFormQuery};
@@ -84,30 +84,30 @@ pub struct RenderInputs<'a> {
     pub warden: Option<&'a WardenEvents>,
 }
 
-impl<'a>
-    From<(
-        &'a EntityType,
-        (
-            DrawnAtRow<'a>,
-            &'a Motion,
-            &'a KindTicks,
-            Option<&'a InWater>,
-        ),
-        &'a OnGround,
-        &'a Age,
-        Option<&'a Living>,
-        Option<&'a ShownHealth>,
-        EntityFormRow<'a>,
-        Option<&'a VariantId>,
-        RenderFlagsRow<'a>,
-        Option<&'a Equipment>,
-        Option<&'a PlayerPoseTicks>,
-        Option<&'a TickVelocity>,
-        Option<&'a SleepingBed>,
-        Option<&'a ArmSwing>,
-        Option<&'a WardenEvents>,
-    )> for RenderInputs<'a>
-{
+type RenderInputsRow<'a> = (
+    &'a EntityType,
+    (
+        DrawnAtRow<'a>,
+        &'a Motion,
+        &'a KindTicks,
+        Option<&'a InWater>,
+    ),
+    &'a OnGround,
+    &'a Age,
+    Option<&'a Living>,
+    Option<&'a ShownHealth>,
+    EntityFormRow<'a>,
+    Option<&'a VariantId>,
+    RenderFlagsRow<'a>,
+    Option<&'a Equipment>,
+    Option<&'a PlayerPoseTicks>,
+    Option<&'a TickVelocity>,
+    Option<&'a SleepingBed>,
+    Option<&'a ArmSwing>,
+    Option<&'a WardenEvents>,
+);
+
+impl<'a> From<RenderInputsRow<'a>> for RenderInputs<'a> {
     fn from(
         (
             kind,
@@ -125,28 +125,7 @@ impl<'a>
             bed,
             swing,
             warden,
-        ): (
-            &'a EntityType,
-            (
-                DrawnAtRow<'a>,
-                &'a Motion,
-                &'a KindTicks,
-                Option<&'a InWater>,
-            ),
-            &'a OnGround,
-            &'a Age,
-            Option<&'a Living>,
-            Option<&'a ShownHealth>,
-            EntityFormRow<'a>,
-            Option<&'a VariantId>,
-            RenderFlagsRow<'a>,
-            Option<&'a Equipment>,
-            Option<&'a PlayerPoseTicks>,
-            Option<&'a TickVelocity>,
-            Option<&'a SleepingBed>,
-            Option<&'a ArmSwing>,
-            Option<&'a WardenEvents>,
-        ),
+        ): RenderInputsRow<'a>,
     ) -> Self {
         Self {
             kind,
@@ -175,7 +154,6 @@ impl<'a>
 pub struct FrameValues {
     pub partial_tick: f32,
     pub position: DVec3,
-    pub eye_position: DVec3,
     pub clock: f32,
     pub body_yaw: f32,
     pub head_yaw: f32,
@@ -191,8 +169,6 @@ pub struct FrameValues {
     pub on_ground: bool,
     pub in_water: bool,
     pub upside_down: bool,
-    pub riding: bool,
-    pub has_rider: bool,
     pub alive: bool,
     pub baby: bool,
     pub model_scale: f64,
@@ -217,20 +193,6 @@ pub struct FrameValues {
     pub attack_time: f32,
     pub sonic_boom: bool,
     pub seconds_since_vibration: Option<f32>,
-}
-
-impl FrameValues {
-    #[must_use]
-    pub fn life_time(&self) -> f32 {
-        self.clock / TICKS_PER_SECOND
-    }
-
-    #[must_use]
-    pub fn delta_time(&self, previous: Option<&FrameValues>) -> f32 {
-        previous.map_or(0.0, |previous| {
-            (self.clock - previous.clock) / TICKS_PER_SECOND
-        })
-    }
 }
 
 struct LivingFrame {
@@ -292,7 +254,6 @@ impl RenderInputs<'_> {
             death_ticks,
             hurt_time,
         } = self.living_frame(partial_tick, alive);
-        let eye_height = f64::from(entity_size(*self.kind, form, self.ticks).eye_height);
         let movement = motion.movement(&self.transform);
         let upside_down_sign = if self.flags.upside_down { -1.0 } else { 1.0 };
         let bed = self
@@ -302,7 +263,6 @@ impl RenderInputs<'_> {
         FrameValues {
             partial_tick,
             position,
-            eye_position: position + DVec3::new(0.0, eye_height, 0.0),
             clock: self.age.get() as f32 + partial_tick,
             body_yaw,
             head_yaw,
@@ -318,8 +278,6 @@ impl RenderInputs<'_> {
             on_ground: self.on_ground.0,
             in_water: self.in_water,
             upside_down: self.flags.upside_down,
-            riding: false,
-            has_rider: false,
             alive,
             baby: form.baby.0,
             model_scale: form.scale.0,

@@ -51,8 +51,6 @@ impl QuerySource for FrameQueries<'_> {
             EntityQuery::IsMoving => Self::flag(frame.moving),
             EntityQuery::IsOnGround => Self::flag(frame.on_ground),
             EntityQuery::IsInWater => Self::flag(frame.in_water),
-            EntityQuery::IsRiding => Self::flag(frame.riding),
-            EntityQuery::HasRider => Self::flag(frame.has_rider),
             EntityQuery::TargetXRotation | EntityQuery::HeadXRotation(Some(0)) => {
                 Value::Number(frame.pitch)
             }

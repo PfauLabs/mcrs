@@ -112,14 +112,8 @@ impl Channel {
         context: FieldPath<'_>,
     ) -> Option<Self> {
         let Json::Object(object) = json else {
-            let value = vector(json, compiler, context)?;
-            return Some(Self {
-                keyframes: vec![Keyframe {
-                    time: 0.0,
-                    pre: value.clone(),
-                    post: value,
-                    lerp_mode: LerpMode::Linear,
-                }],
+            return keyframe(0.0, json, compiler, context).map(|keyframe| Self {
+                keyframes: vec![keyframe],
             });
         };
         let mut keyframes = Vec::with_capacity(object.len());
