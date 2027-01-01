@@ -177,6 +177,13 @@ fn read_file(bytes: &[u8]) -> Option<ItemTemplate> {
     read_saved(&saved, &Names).ok()
 }
 
+fn write_file(stack: &ItemTemplate) -> Option<Vec<u8>> {
+    let mut file = Vec::new();
+    let saved = write_saved(stack, &Names).ok()?;
+    saved.write_file(&mut file, "").ok()?;
+    Some(file)
+}
+
 fn read_by_shape(case: &Recorded, bytes: &mut Vec<u8>) {
     bytes.clear();
     let Ok(Some(value)) = read_saved_bytes(case.component, &case.value, &Names, bytes) else {
@@ -257,6 +264,12 @@ fn report(cases: &[Recorded]) {
             "saved write",
             per_stack(cases, |case| {
                 sink(write_saved(&case.stack, &Names));
+            }),
+        ),
+        (
+            "file write",
+            per_stack(cases, |case| {
+                black_box(write_file(&case.stack));
             }),
         ),
         (
@@ -352,6 +365,13 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         bench.iter(|| {
             for case in cases {
                 sink(write_saved(&case.stack, &Names));
+            }
+        });
+    });
+    group.bench_function("file_write", |bench| {
+        bench.iter(|| {
+            for case in cases {
+                black_box(write_file(&case.stack));
             }
         });
     });
