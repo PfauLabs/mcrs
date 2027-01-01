@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 exclude = ["tests/"]
+keywords = ["minecraft", "nbt", "nbt-path", "query"]
+categories = ["parser-implementations", "game-development", "no-std"]
 
 [lib]
 test = false

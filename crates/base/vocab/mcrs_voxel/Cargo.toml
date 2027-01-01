@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 exclude = ["tests/"]
+keywords = ["voxel", "minecraft", "coordinates", "block"]
+categories = ["game-development", "data-structures", "no-std"]
 
 [lints]
 workspace = true

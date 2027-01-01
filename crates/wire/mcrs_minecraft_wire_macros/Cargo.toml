@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 exclude = ["tests/"]
+keywords = ["minecraft", "protocol", "derive", "codec"]
+categories = ["encoding", "game-development"]
 
 [lib]
 test = false

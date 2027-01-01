@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 exclude = ["tests/"]
+keywords = ["molang", "interpreter", "expression", "vm"]
+categories = ["compilers", "game-development"]
 
 [lib]
 test = false
