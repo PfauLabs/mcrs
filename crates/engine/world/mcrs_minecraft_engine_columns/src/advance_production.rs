@@ -176,26 +176,19 @@ mod tests {
     use mcrs_engine_store::{StoreOutput, VersionedChunk};
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_section::{SectionIndex, SectionStageChanged};
+    use mcrs_minecraft_engine_section::SectionIndex;
 
     use super::*;
     use crate::column_generation::{GenerationAnswer, GenerationOutcome};
     use crate::column_store::ColumnStoreOutput;
-    use crate::heightmap::PendingColumnHeightmaps;
-    use crate::scheduled_ticks::ScheduledTicks;
-    use crate::stored_columns_landing::tests::{empty_chunk, empty_column};
-    use crate::stored_columns_landing::{LandingPace, PendingColumnFacts, land_stored_columns};
+    use crate::stored_columns_landing::land_stored_columns;
+    use crate::stored_columns_landing::tests::{empty_chunk, empty_column, landing_world};
 
     fn store_world() -> World {
-        let mut world = World::new();
+        let mut world = landing_world();
         MessageRegistry::register_message::<BlockPlaced>(&mut world);
         MessageRegistry::register_message::<ColumnCoverage>(&mut world);
         MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
         world
     }
 

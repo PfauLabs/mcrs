@@ -410,7 +410,6 @@ fn land_column(
         heightmaps,
         structures,
         inhabited_time,
-        last_update,
         retrogen,
         post_processing,
         upgrade_data,
@@ -479,7 +478,6 @@ fn land_column(
                 ColumnStructures(structures),
                 ColumnRecord {
                     inhabited_time,
-                    last_update,
                     retrogen,
                     post_processing,
                     upgrade_data,
@@ -538,42 +536,26 @@ pub(crate) mod tests {
     const COLUMN: ColumnPos = ColumnPos::new(1, 2);
     const ROWS: i32 = 3;
 
-    fn three_air_sections() -> StoredColumn {
-        use mcrs_minecraft_chunk::ChunkBlocks;
-        use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
-        use mcrs_minecraft_engine_section::SectionStates;
-        use mcrs_voxel::BlockStateId;
-
-        let mut stored = empty_column();
-        stored.sections = (0..ROWS)
-            .map(|_| {
-                StoredSection::new(
-                    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
-                    BiomePalette::default(),
-                    None,
-                    None,
-                )
-            })
-            .collect();
-        stored
-    }
-
-    fn land_whole_column(stored: StoredColumn) -> LandedColumn {
-        use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
-        use mcrs_minecraft_engine_section::reconcile_columns;
-
-        let column = COLUMN;
+    pub(crate) fn landing_world() -> World {
         let mut world = World::new();
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
         world.init_resource::<ScheduledTicks>();
+        world.init_resource::<ColumnProduction>();
+        world
+    }
+
+    fn fetching_sections(
+        world: &mut World,
+        positions: impl IntoIterator<Item = SectionPos>,
+    ) -> (Entity, Vec<Entity>) {
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
-        let sections: Vec<Entity> = (0..ROWS)
-            .map(|y| {
-                let pos = SectionPos::new(column.x, y, column.z);
+        let sections = positions
+            .into_iter()
+            .map(|pos| {
                 let section = world
                     .spawn((SectionStage::Fetching, pos, InDimension(dim)))
                     .id();
@@ -581,9 +563,21 @@ pub(crate) mod tests {
                 section
             })
             .collect();
+        world.entity_mut(dim).insert((Dimension, index));
+        (dim, sections)
+    }
+
+    fn land_whole_column(stored: StoredColumn) -> LandedColumn {
+        use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+        use mcrs_minecraft_engine_section::reconcile_columns;
+
+        let column = COLUMN;
+        let mut world = landing_world();
+        let (dim, sections) = fetching_sections(
+            &mut world,
+            (0..ROWS).map(|y| SectionPos::new(column.x, y, column.z)),
+        );
         world.entity_mut(dim).insert((
-            Dimension,
-            index,
             ColumnIndex::default(),
             DimensionTypeConfig::new(0, 16 * ROWS as u32),
         ));
@@ -600,7 +594,6 @@ pub(crate) mod tests {
             },
         }]);
         world.insert_resource(store);
-        world.init_resource::<ColumnProduction>();
         world.run_system_once(land_stored_columns).unwrap();
         world.run_system_once(reconcile_columns).unwrap();
         world.run_system_once(attach_column_facts).unwrap();
@@ -626,7 +619,7 @@ pub(crate) mod tests {
         use mcrs_minecraft_block_entity::TypedBlockEntity;
         use mcrs_voxel::BlockPos;
 
-        let mut stored = three_air_sections();
+        let mut stored = column_of_rows(ROWS as usize);
         stored.inhabited_time = 77;
         stored.retrogen = Some(RetroGen {
             target_status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
@@ -676,7 +669,7 @@ pub(crate) mod tests {
         use mcrs_voxel::{BlockPos, BlockStateId};
 
         let light = Some(SkyLight(LightStorage::Uniform(7)));
-        let mut stored = three_air_sections();
+        let mut stored = column_of_rows(ROWS as usize);
         stored.is_light_on = true;
         stored.sections[1].sky_light = light.clone();
         let LandedColumn {
@@ -710,40 +703,12 @@ pub(crate) mod tests {
     #[test]
     fn sections_from_a_generated_answer_land_as_generated_and_the_cell_puts_no_column() {
         let column = ColumnPos::new(1, 2);
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
-        let mut index = SectionIndex::new();
-        let dim = world.spawn_empty().id();
-        let sections: Vec<Entity> = (0..2)
-            .map(|y| {
-                let pos = SectionPos::new(column.x, y, column.z);
-                let section = world
-                    .spawn((SectionStage::Fetching, pos, InDimension(dim)))
-                    .id();
-                index.insert(pos, section);
-                section
-            })
-            .collect();
-        world.entity_mut(dim).insert((Dimension, index));
-        let mut stored = empty_column();
-        stored.sections = (0..2)
-            .map(|_| {
-                StoredSection::new(
-                    mcrs_minecraft_chunk::ChunkBlocks::new(
-                        mcrs_minecraft_engine_section::SectionStates::homogeneous(
-                            mcrs_voxel::BlockStateId::AIR,
-                        ),
-                    ),
-                    VoxelPalette::default(),
-                    None,
-                    None,
-                )
-            })
-            .collect();
+        let mut world = landing_world();
+        let (_, sections) = fetching_sections(
+            &mut world,
+            (0..2).map(|y| SectionPos::new(column.x, y, column.z)),
+        );
+        let stored = column_of_rows(2);
 
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
@@ -752,7 +717,6 @@ pub(crate) mod tests {
         }
         store.receive(vec![StoreOutput::Missing { key: column }]);
         world.insert_resource(store);
-        world.init_resource::<ColumnProduction>();
         world.run_system_once(land_stored_columns).unwrap();
         world
             .resource_mut::<ColumnStoreLink>()
@@ -784,16 +748,8 @@ pub(crate) mod tests {
     #[test]
     fn a_generated_column_that_nothing_reads_any_more_is_written_once() {
         let column = ColumnPos::new(1, 2);
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
-        let dim = world.spawn_empty().id();
-        world
-            .entity_mut(dim)
-            .insert((Dimension, SectionIndex::new()));
+        let mut world = landing_world();
+        fetching_sections(&mut world, []);
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         store.receive_generated(vec![GenerationAnswer {
@@ -801,7 +757,6 @@ pub(crate) mod tests {
             outcome: GenerationOutcome::Generated(Box::new(empty_column())),
         }]);
         world.insert_resource(store);
-        world.init_resource::<ColumnProduction>();
         world.run_system_once(land_stored_columns).unwrap();
 
         let mut sent = Vec::new();
@@ -817,20 +772,9 @@ pub(crate) mod tests {
     fn a_column_whose_sections_leave_during_its_generation_is_written_once_and_read_later() {
         let column = ColumnPos::new(1, 2);
         let pos = SectionPos::new(column.x, 0, column.z);
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
-        world.init_resource::<ColumnProduction>();
-        let dim = world.spawn_empty().id();
-        let gone = world
-            .spawn((SectionStage::Fetching, pos, InDimension(dim)))
-            .id();
-        let mut index = SectionIndex::new();
-        index.insert(pos, gone);
-        world.entity_mut(dim).insert((Dimension, index));
+        let mut world = landing_world();
+        let (dim, sections) = fetching_sections(&mut world, [pos]);
+        let gone = sections[0];
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         store.take(column, gone);
@@ -896,12 +840,7 @@ pub(crate) mod tests {
     #[test]
     fn a_column_whose_generation_failed_keeps_its_sections_loading_until_the_last_one_leaves() {
         let column = ColumnPos::new(1, 2);
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
+        let mut world = landing_world();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
         let [first, second] = [0, 1].map(|y| {
@@ -914,7 +853,6 @@ pub(crate) mod tests {
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         world.insert_resource(store);
-        world.init_resource::<ColumnProduction>();
 
         move_section(&mut world, first, SectionStage::Loading);
         let mut asks = Vec::new();
@@ -987,13 +925,7 @@ pub(crate) mod tests {
     #[test]
     fn an_unreadable_column_is_read_again_while_a_section_needs_it_and_is_never_generated() {
         let column = ColumnPos::new(1, 2);
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
-        world.init_resource::<ColumnProduction>();
+        let mut world = landing_world();
         world.spawn((Dimension, SectionIndex::new()));
         let section = world.spawn(SectionStage::Fetching).id();
         let mut store = ColumnStoreLink::default();
@@ -1036,47 +968,16 @@ pub(crate) mod tests {
         use std::collections::VecDeque;
 
         const COLUMNS: i32 = 24;
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
-        let mut stored = empty_column();
-        stored.sections = vec![StoredSection::new(
-            mcrs_minecraft_chunk::ChunkBlocks::new(
-                mcrs_minecraft_engine_section::SectionStates::homogeneous(
-                    mcrs_voxel::BlockStateId::AIR,
-                ),
-            ),
-            VoxelPalette::default(),
-            None,
-            None,
-        )];
+        let mut world = landing_world();
+        let stored = column_of_rows(1);
         let budget = crate::column_store::tests::bytes_of(&stored);
-        let dim = world.spawn_empty().id();
-        let sections: Vec<Entity> = (0..COLUMNS)
-            .map(|x| {
-                world
-                    .spawn((
-                        SectionStage::Fetching,
-                        SectionPos::new(x, 0, 0),
-                        InDimension(dim),
-                    ))
-                    .id()
-            })
-            .collect();
-        let mut index = SectionIndex::new();
-        for (x, &section) in (0..COLUMNS).zip(&sections) {
-            index.insert(SectionPos::new(x, 0, 0), section);
-        }
-        world.entity_mut(dim).insert((Dimension, index));
+        let (_, sections) =
+            fetching_sections(&mut world, (0..COLUMNS).map(|x| SectionPos::new(x, 0, 0)));
         world.insert_resource(
             ColumnStoreLink::default()
                 .with_arrived_budget(budget)
                 .with_decoded_bytes(budget),
         );
-        world.init_resource::<ColumnProduction>();
 
         let mut disk: VecDeque<ColumnPos> = VecDeque::new();
         let mut sent = Vec::new();
@@ -1154,28 +1055,13 @@ pub(crate) mod tests {
         const ROWS: usize = 24;
         const WIDE: usize = 80;
         let budget = MIN_LANDING_UNITS;
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<ScheduledTicks>();
+        let mut world = landing_world();
         world.insert_resource(LandingPace {
             nanos_per_unit: nanos(LANDING_TARGET),
             ..LandingPace::default()
         });
-        let dim = world.spawn_empty().id();
-        let mut index = SectionIndex::new();
-        let sections: Vec<Entity> = (0..COLUMNS)
-            .map(|x| {
-                let pos = SectionPos::new(x, 0, 0);
-                let section = world
-                    .spawn((SectionStage::Fetching, pos, InDimension(dim)))
-                    .id();
-                index.insert(pos, section);
-                section
-            })
-            .collect();
-        world.entity_mut(dim).insert((Dimension, index));
+        let (_, sections) =
+            fetching_sections(&mut world, (0..COLUMNS).map(|x| SectionPos::new(x, 0, 0)));
         let mut store = ColumnStoreLink::default();
         for (x, &section) in (0..COLUMNS).zip(&sections) {
             store.take(ColumnPos::new(x, 0), section);
@@ -1194,7 +1080,6 @@ pub(crate) mod tests {
                 .collect(),
         );
         world.insert_resource(store);
-        world.init_resource::<ColumnProduction>();
         world.insert_resource(LoadCentres::new(vec![ColumnPos::new(COLUMNS - 1, 0)]));
 
         let mut order = Vec::new();
@@ -1259,20 +1144,9 @@ pub(crate) mod tests {
         store.take_generation_asks(&mut Vec::new());
 
         let loading = loading.with_tickets([column]);
-        let mut world = World::new();
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.init_resource::<LandingPace>();
-        world.init_resource::<ScheduledTicks>();
-        let dim = world.spawn_empty().id();
-        let pos = SectionPos::new(column.x, 0, column.z);
-        let section = world
-            .spawn((SectionStage::Fetching, pos, InDimension(dim)))
-            .id();
-        let mut index = SectionIndex::new();
-        index.insert(pos, section);
-        world.entity_mut(dim).insert((Dimension, index));
+        let mut world = landing_world();
+        let (_, sections) = fetching_sections(&mut world, [SectionPos::new(column.x, 0, column.z)]);
+        let section = sections[0];
         store.take(column, section);
         store.take_generation_asks(&mut Vec::new());
         store.receive(vec![StoreOutput::Missing { key: column }]);

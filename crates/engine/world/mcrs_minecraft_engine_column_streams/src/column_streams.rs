@@ -999,25 +999,33 @@ mod tests {
         stored
     }
 
-    fn lit_stream_app() -> App {
+    fn stream_app() -> (App, Entity) {
         let mut app = store_app();
         app.add_plugins((TicketPlugin, ColumnStreamPlugin));
-        app.world_mut()
-            .resource_mut::<ColumnStoreLink>()
-            .generate_through_world();
         app.init_resource::<GameTime>();
-        app.insert_resource(LightGated);
         app.insert_resource(mcrs_minecraft_registry_fixtures::blocks().clone());
         app.insert_resource(CurrentRegistries::new(
             mcrs_minecraft_registry_fixtures::test_registries().clone(),
         ));
-        app.world_mut().spawn((
-            Dimension,
-            SectionIndex::new(),
-            ColumnIndex::default(),
-            DimensionTypeConfig::new(0, 16),
-            ColumnLoading::bounded(0..=0),
-        ));
+        let dim = app
+            .world_mut()
+            .spawn((
+                Dimension,
+                SectionIndex::new(),
+                ColumnIndex::default(),
+                DimensionTypeConfig::new(0, 16),
+                ColumnLoading::bounded(0..=0),
+            ))
+            .id();
+        (app, dim)
+    }
+
+    fn lit_stream_app() -> App {
+        let (mut app, _) = stream_app();
+        app.world_mut()
+            .resource_mut::<ColumnStoreLink>()
+            .generate_through_world();
+        app.insert_resource(LightGated);
         app
     }
 
@@ -1110,23 +1118,7 @@ mod tests {
 
     #[test]
     fn a_leave_releases_its_view_in_the_tick_that_reports_the_view_of_a_join() {
-        let mut app = store_app();
-        app.add_plugins((TicketPlugin, ColumnStreamPlugin));
-        app.init_resource::<GameTime>();
-        app.insert_resource(mcrs_minecraft_registry_fixtures::blocks().clone());
-        app.insert_resource(CurrentRegistries::new(
-            mcrs_minecraft_registry_fixtures::test_registries().clone(),
-        ));
-        let dim = app
-            .world_mut()
-            .spawn((
-                Dimension,
-                SectionIndex::new(),
-                ColumnIndex::default(),
-                DimensionTypeConfig::new(0, 16),
-                ColumnLoading::bounded(0..=0),
-            ))
-            .id();
+        let (mut app, dim) = stream_app();
         let distance = PlayerViewDistance::new(12, MaxViewDistance::default());
         let join = |app: &mut App, session: u32| {
             app.world_mut()

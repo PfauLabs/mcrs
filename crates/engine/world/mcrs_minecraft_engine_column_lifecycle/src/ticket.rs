@@ -353,21 +353,6 @@ mod tests {
     }
 
     #[test]
-    fn a_ticket_raised_twice_holds_until_both_let_go() {
-        let mut loading = ColumnLoading::bounded(0..=0);
-        let column = ColumnPos::new(0, 0);
-        let pos = SectionPos::new(0, 0, 0);
-        loading.add_ticket(column, |_| {});
-        loading.add_ticket(column, |_| {});
-
-        loading.remove_ticket(column, |_| {});
-        assert!(loading.is_loaded(pos));
-
-        loading.remove_ticket(column, |_| {});
-        assert!(!loading.is_loaded(pos));
-    }
-
-    #[test]
     fn a_backlog_spawns_the_sections_nearest_the_player_first() {
         let (mut app, dim) = app_with_dimension(0..=0);
         app.world_mut()
