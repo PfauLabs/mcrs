@@ -5,9 +5,10 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::{Bounded, is_default};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_dimension::{DimensionType, Skybox};
+use mcrs_minecraft_dimension_key::registry_keys::DimensionType as DimensionTypeKey;
 use mcrs_minecraft_environment_attribute::ModifierMap;
 use mcrs_minecraft_environment_key::registry_keys::{Timeline, WorldClock};
-use mcrs_minecraft_registries::{IdSet, Named, Refs, Resolve, Resolved};
+use mcrs_minecraft_registries::{IdSet, Named, Refs, Registries, Resolve, Resolved};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 
@@ -84,6 +85,15 @@ pub struct DimensionTypeFile<M: Refs = Resolved> {
     pub timelines: M::Set<Timeline>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_clock: Option<M::Id<WorldClock>>,
+}
+
+#[must_use]
+pub fn dimension_type_of(
+    registries: &Registries,
+    id: Id<DimensionTypeKey>,
+) -> Option<&DimensionTypeFile> {
+    let types = registries.registry::<DimensionTypeFile>()?;
+    types.get(Id::checked(id.number(), types.len())?)
 }
 
 impl mcrs_minecraft_resource::RegistryValue for DimensionTypeFile {

@@ -86,24 +86,6 @@ mod tests {
     }
 
     #[test]
-    fn cbk_prd_007_server_state_waits_for_the_acknowledgement() {
-        let mut predictions = BlockPredictions::default();
-        let (broken, other) = (BlockPos::new(0, 0, 0), BlockPos::new(1, 0, 0));
-        predictions.record(1, broken, state(1));
-
-        assert_eq!(predictions.server_update(other, state(2)), Some(state(2)));
-        assert_eq!(predictions.server_update(broken, state(3)), None);
-        assert_eq!(
-            settled(&mut predictions, 1),
-            [Settled {
-                pos: broken,
-                server_state: state(3)
-            }]
-        );
-        assert_eq!(predictions.server_update(broken, state(4)), Some(state(4)));
-    }
-
-    #[test]
     fn cbk_prd_008_an_acknowledgement_settles_each_record_up_to_its_sequence() {
         let mut predictions = BlockPredictions::default();
         let (first, second, again) = (

@@ -13,13 +13,12 @@ use mcrs_minecraft_client_session::{
     ChunkCacheCenter, ChunkCacheRadius, ClientRegistriesPlugin, CurrentDimension, GAME_CLIENTBOUND,
     JoinedGame,
 };
-use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_dimension_environment::dimension_type::dimension_type_of;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::RegistryValue;
-use mcrs_minecraft_resource_id::Id;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
@@ -148,11 +147,7 @@ pub fn assert_session_registries(client: &App, connection: Entity) {
     let current = world
         .get::<CurrentDimension>(connection)
         .expect("the login named the dimension the player is in");
-    let dimension_types = registries
-        .registry::<DimensionTypeFile>()
-        .expect("the session holds the dimension types");
-    let dimension_type = Id::checked(current.dimension_type.number(), dimension_types.len())
-        .and_then(|id| dimension_types.get(id))
+    let dimension_type = dimension_type_of(registries, current.dimension_type)
         .expect("the login names a dimension type of the session");
     let extent = world
         .resource::<ColumnStore>()

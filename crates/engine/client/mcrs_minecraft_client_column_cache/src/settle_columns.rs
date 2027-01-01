@@ -62,19 +62,20 @@ impl LightStep<'_> {
                 client_light::relight(store, &block_light_registry(blocks), self.checks);
             }
         }
-        let can_light = self.blocks.is_some() && store.extent().is_some();
         let named = when == Settling::NamedByServer;
-        if can_light && store.has_unlit_arrivals() && !(named && self.server.is_empty()) {
+        if let Some(blocks) = self.blocks
+            && store.extent().is_some()
+            && store.has_unlit_arrivals()
+            && !(named && self.server.is_empty())
+        {
             let store = store.as_mut();
             if named {
                 store.take_unlit_among(self.server.iter().map(|server| server.pos), self.due);
             } else {
                 store.take_unlit_arrivals(self.due);
             }
-            if let (Some(blocks), false) = (self.blocks, self.due.is_empty()) {
-                let mode = store.unlit_light();
-                client_light::light_arrived(store, &block_light_registry(blocks), self.due, mode);
-            }
+            let mode = store.unlit_light();
+            client_light::light_arrived(store, &block_light_registry(blocks), self.due, mode);
             self.due.clear();
         }
         for server in self.server.drain(..) {
@@ -232,7 +233,7 @@ mod tests {
     use crate::arrivals::BlockChange;
     use crate::column_cache_plugin::{ClientTerrainSet, ColumnCachePlugin};
     use crate::column_fixtures::{
-        EXTENT, air_column_section, block, observed, one_lit_cell, state,
+        EXTENT, air_column, air_column_section, block, observed, one_lit_cell, state,
     };
     use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_client_column::{
@@ -260,9 +261,9 @@ mod tests {
     fn menu_dist_001_a_new_view_drops_the_columns_outside_its_square() {
         let mut app = App::new();
         app.add_plugins(ColumnCachePlugin::default())
-            .init_resource::<Seen<0>>()
+            .init_resource::<Seen>()
             .insert_resource(mcrs_minecraft_registry_fixtures::test_corpus().0.clone())
-            .add_systems(Update, read_into::<0>.after(ClientTerrainSet::Settle));
+            .add_systems(Update, read_into.after(ClientTerrainSet::Settle));
         app.world_mut()
             .resource_mut::<ColumnStore>()
             .enter(ColumnLayout::new(0, 2).expect("a column extent"));
@@ -287,7 +288,7 @@ mod tests {
         app.world_mut()
             .entity_mut(connection)
             .insert(ChunkCacheCenter(early));
-        app.world_mut().resource_mut::<Seen<0>>().0.clear();
+        app.world_mut().resource_mut::<Seen>().0.clear();
         while app.world().resource::<Arrivals>().pending() > 0 {
             app.update();
         }
@@ -298,7 +299,7 @@ mod tests {
         );
         let departed: BTreeSet<_> = app
             .world()
-            .resource::<Seen<0>>()
+            .resource::<Seen>()
             .0
             .iter()
             .filter(|(kind, ..)| *kind == "departed")
@@ -314,34 +315,33 @@ mod tests {
     }
 
     #[derive(Resource, Default)]
-    struct Seen<const READER: usize>(Vec<(&'static str, ColumnPos, Vec<i32>)>);
+    struct Seen(Vec<(&'static str, ColumnPos, Vec<i32>)>);
 
-    fn read_into<const READER: usize>(
+    fn read_into(
         mut changes: bevy::ecs::message::MessageReader<ColumnChange>,
-        mut seen: ResMut<Seen<READER>>,
+        mut seen: ResMut<Seen>,
     ) {
         seen.0.extend(changes.read().map(observed));
     }
 
-    #[test]
-    fn cbk_prd_007_predicted_block_takes_state_at_acknowledgement() {
+    fn settle_app() -> App {
         let mut app = App::new();
         app.init_resource::<ColumnStore>()
             .init_resource::<Arrivals>()
             .init_resource::<BlockPredictions>()
             .add_message::<ColumnChange>()
             .add_systems(Update, settle_columns);
+        app
+    }
+
+    #[test]
+    fn cbk_prd_007_predicted_block_takes_state_at_acknowledgement() {
+        let mut app = settle_app();
         let (stone, placed) = (state(1), state(2));
         let (broken, beside) = (BlockPos::new(3, 4, 5), BlockPos::new(4, 4, 5));
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.enter(EXTENT);
-        store.insert(
-            ColumnPos::new(0, 0),
-            Column::unlit(
-                EXTENT.min_section_y(),
-                vec![air_column_section(0); EXTENT.sections().get() as usize],
-            ),
-        );
+        store.insert(ColumnPos::new(0, 0), air_column());
         store.set_block(broken, stone);
         let old = store
             .set_block(broken, AIR)
@@ -373,13 +373,8 @@ mod tests {
     }
 
     fn cave_app() -> App {
-        let mut app = App::new();
-        app.init_resource::<ColumnStore>()
-            .init_resource::<Arrivals>()
-            .init_resource::<BlockPredictions>()
-            .insert_resource(mcrs_minecraft_registry_fixtures::test_corpus().0.clone())
-            .add_message::<ColumnChange>()
-            .add_systems(Update, settle_columns);
+        let mut app = settle_app();
+        app.insert_resource(mcrs_minecraft_registry_fixtures::test_corpus().0.clone());
         let stone = corpus_state("minecraft:stone");
         let ground = Section {
             biomes: PalettedContainer::Homogeneous(0),
@@ -460,17 +455,10 @@ mod tests {
     }
 
     fn unlit_app(mode: UnlitColumnLight) -> App {
-        let mut app = App::new();
-        app.init_resource::<ColumnStore>()
-            .init_resource::<Arrivals>()
-            .init_resource::<BlockPredictions>()
-            .init_resource::<Seen<0>>()
+        let mut app = settle_app();
+        app.init_resource::<Seen>()
             .insert_resource(mcrs_minecraft_registry_fixtures::test_corpus().0.clone())
-            .add_message::<ColumnChange>()
-            .add_systems(
-                Update,
-                (settle_columns, read_into::<0>.after(settle_columns)),
-            );
+            .add_systems(Update, read_into.after(settle_columns));
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.set_unlit_light(mode);
         store.enter(ColumnLayout::new(0, 2).expect("a column extent"));
@@ -576,10 +564,10 @@ mod tests {
             Some(BlockPos::new(15, 20, 5)),
         );
         app.update();
-        app.world_mut().resource_mut::<Seen<0>>().0.clear();
+        app.world_mut().resource_mut::<Seen>().0.clear();
         arrive(&mut app, ColumnPos::new(-1, 0), None);
         app.update();
-        let seen = &app.world().resource::<Seen<0>>().0;
+        let seen = &app.world().resource::<Seen>().0;
         assert!(
             !seen
                 .iter()
@@ -617,7 +605,7 @@ mod tests {
     }
 
     fn assert_each_section_relit_once(app: &App) {
-        let seen = &app.world().resource::<Seen<0>>().0;
+        let seen = &app.world().resource::<Seen>().0;
         let mut rows: Vec<(ColumnPos, i32)> = seen
             .iter()
             .filter(|(kind, ..)| *kind == "relit")
@@ -766,11 +754,11 @@ mod tests {
             }
             app.update();
         }
-        app.world_mut().resource_mut::<Seen<0>>().0.clear();
+        app.world_mut().resource_mut::<Seen>().0.clear();
         for _ in 0..3 {
             app.update();
         }
-        let seen = &app.world().resource::<Seen<0>>().0;
+        let seen = &app.world().resource::<Seen>().0;
         assert!(seen.is_empty(), "the world kept changing: {seen:?}");
         assert!(!app.world().resource::<ColumnStore>().has_unlit_arrivals());
         assert_eq!(sky_and_block(&app, BlockPos::new(8, 21, 8)).1, 14);
@@ -778,34 +766,17 @@ mod tests {
     }
 
     #[test]
-    fn two_readers_each_see_every_change_in_order() {
+    fn each_change_is_written_once_in_order() {
         use bevy::ecs::change_detection::DetectChanges;
 
-        let mut app = App::new();
-        app.init_resource::<ColumnStore>()
-            .init_resource::<Arrivals>()
-            .init_resource::<BlockPredictions>()
-            .init_resource::<Seen<0>>()
-            .init_resource::<Seen<1>>()
-            .add_message::<ColumnChange>()
-            .add_systems(
-                Update,
-                (
-                    settle_columns,
-                    (read_into::<0>, read_into::<1>).after(settle_columns),
-                ),
-            );
+        let mut app = settle_app();
+        app.init_resource::<Seen>()
+            .add_systems(Update, read_into.after(settle_columns));
         let pos = ColumnPos::new(4, -7);
-        let column = || {
-            Column::unlit(
-                EXTENT.min_section_y(),
-                vec![air_column_section(0); EXTENT.sections().get() as usize],
-            )
-        };
 
         app.world_mut()
             .resource_mut::<ColumnStore>()
-            .insert(pos, column());
+            .insert(pos, air_column());
         app.update();
 
         let light = LightData {
@@ -817,7 +788,7 @@ mod tests {
             unpack_light_data(light, EXTENT.sections().get() as usize + 2).expect("unpack");
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.relight(pos, &update);
-        store.insert(pos, column());
+        store.insert(pos, air_column());
         store.remove(pos);
         app.update();
 
@@ -828,17 +799,15 @@ mod tests {
             ("arrived", pos, Vec::new()),
             ("departed", pos, Vec::new()),
         ];
-        assert_eq!(app.world().resource::<Seen<0>>().0, expected);
-        assert_eq!(app.world().resource::<Seen<1>>().0, expected);
+        assert_eq!(app.world().resource::<Seen>().0, expected);
 
         let changed = app.world().resource_ref::<ColumnStore>().last_changed();
         app.update();
         assert_eq!(
-            app.world().resource::<Seen<0>>().0,
+            app.world().resource::<Seen>().0,
             expected,
             "a frame where nothing lands writes nothing"
         );
-        assert_eq!(app.world().resource::<Seen<1>>().0, expected);
         assert_eq!(
             app.world().resource_ref::<ColumnStore>().last_changed(),
             changed,

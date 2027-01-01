@@ -12,7 +12,7 @@ use mcrs_minecraft_block_entity::SignUpdate;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
-use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_dimension_environment::dimension_type::{DimensionTypeFile, dimension_type_of};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::{Decode, Error};
@@ -24,7 +24,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, unpack_light_data};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
-use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_store::KeptSquare;
@@ -161,17 +160,6 @@ fn biome_count_of(registries: Option<&CurrentRegistries>) -> Option<usize> {
         .map(mcrs_minecraft_registries::Registry::len)
 }
 
-fn dimension_type_of<'a>(
-    registries: &'a Registries,
-    current: &CurrentDimension,
-) -> Option<&'a DimensionTypeFile> {
-    let dimension_types = registries.registry::<DimensionTypeFile>()?;
-    dimension_types.get(Id::checked(
-        current.dimension_type.number(),
-        dimension_types.len(),
-    )?)
-}
-
 fn extent_of(dimension_type: &DimensionTypeFile) -> Option<ColumnLayout> {
     ColumnLayout::new(
         dimension_type.min_y >> SectionPos::BITS,
@@ -180,7 +168,7 @@ fn extent_of(dimension_type: &DimensionTypeFile) -> Option<ColumnLayout> {
 }
 
 fn dimension_of(registries: &Registries, current: &CurrentDimension) -> Option<Dimension> {
-    let dimension_type = dimension_type_of(registries, current)?;
+    let dimension_type = dimension_type_of(registries, current.dimension_type)?;
     Some(Dimension {
         name: current.key.to_string(),
         extent: extent_of(dimension_type)?,
@@ -193,7 +181,7 @@ fn current_extent(
     current: &Query<&CurrentDimension>,
 ) -> Option<ColumnLayout> {
     let current = current.single().ok()?;
-    extent_of(dimension_type_of(registries?, current)?)
+    extent_of(dimension_type_of(registries?, current.dimension_type)?)
 }
 
 pub(crate) fn on_enter_dimension(
@@ -445,23 +433,18 @@ mod tests {
     use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 
     use super::*;
-    use crate::column_fixtures::{EXTENT, air_column_section, drained, observed};
+    use crate::column_fixtures::{EXTENT, air_column, drained, observed};
     use crate::column_store::ColumnStore;
     use mcrs_minecraft_client_column::Columns;
+    use mcrs_minecraft_resource_id::Id;
 
     #[test]
     fn clearing_departs_every_column_and_drops_what_was_on_its_way() {
-        let column = || {
-            Column::unlit(
-                EXTENT.min_section_y(),
-                vec![air_column_section(0); EXTENT.sections().get() as usize],
-            )
-        };
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
-        store.insert(a, column());
-        store.insert(b, column());
+        store.insert(a, air_column());
+        store.insert(b, air_column());
         drained(&mut store);
 
         store.clear();

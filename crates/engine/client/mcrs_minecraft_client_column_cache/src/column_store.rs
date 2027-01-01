@@ -351,9 +351,9 @@ mod tests {
 
     use super::*;
     use crate::column_fixtures::{
-        BIOME_REGISTRY_LEN, BLOCK_STATE_COUNT, EXTENT, air_column_section, air_section, biome,
-        block, drained, encoded, light, observed, one_lit_cell, open_sky, section_of_states, state,
-        written,
+        BIOME_REGISTRY_LEN, BLOCK_STATE_COUNT, EXTENT, air_column, air_column_section, air_section,
+        biome, block, drained, encoded, light, observed, one_lit_cell, open_sky, section_of_states,
+        state, written,
     };
     use mcrs_minecraft_client_column::{AIR, ColumnDecodeError};
 
@@ -361,13 +361,7 @@ mod tests {
     fn a_relight_moves_a_remembered_column_to_a_new_handle() {
         let pos = ColumnPos::new(0, 0);
         let mut store = ColumnStore::default();
-        store.insert(
-            pos,
-            Column::unlit(
-                EXTENT.min_section_y(),
-                vec![air_column_section(0); EXTENT.sections().get() as usize],
-            ),
-        );
+        store.insert(pos, air_column());
         store.drain_changes(&mut Vec::new());
         let remembered = Arc::downgrade(store.get(pos).expect("resident"));
 
@@ -810,17 +804,11 @@ mod tests {
             extent: EXTENT,
             sky_light: true,
         };
-        let column = || {
-            Column::unlit(
-                EXTENT.min_section_y(),
-                vec![air_column_section(0); EXTENT.sections().get() as usize],
-            )
-        };
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));
         let mut store = ColumnStore::default();
         store.enter(dimension("minecraft:overworld"));
-        store.insert(a, column());
-        store.insert(b, column());
+        store.insert(a, air_column());
+        store.insert(b, air_column());
         drained(&mut store);
 
         store.enter(dimension("minecraft:the_nether"));
@@ -832,7 +820,7 @@ mod tests {
         );
         assert!(store.is_empty());
 
-        store.insert(a, column());
+        store.insert(a, air_column());
         drained(&mut store);
         store.enter(dimension("minecraft:the_nether"));
         assert!(
