@@ -52,7 +52,7 @@ pub fn read_saved<'a, L: NameIds>(
     names: &L,
 ) -> Result<ItemTemplate, SavedError> {
     let saved = saved.into();
-    if saved.levels() > MAX_DEPTH {
+    if saved.is_deeper_than(MAX_DEPTH) {
         return Err(SavedError::TooDeep);
     }
     let stack = read_stack(saved, names)?;
@@ -98,7 +98,7 @@ pub fn read_saved_patch<'a, L: NameIds>(
     names: &L,
 ) -> Result<Patch, SavedError> {
     let saved = saved.into();
-    if saved.levels() > MAX_DEPTH {
+    if saved.is_deeper_than(MAX_DEPTH) {
         return Err(SavedError::TooDeep);
     }
     let mut patch = Patch::default();

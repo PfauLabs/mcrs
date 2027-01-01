@@ -14,7 +14,7 @@ use crate::kind::{
 };
 use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::payload::{
-    Encoded, Extent, GROUP, Head, Place, Slot, VACANT, bare, extent, fixed, indexed_element,
+    Encoded, Extent, GROUP, Head, Place, RARE, Slot, VACANT, bare, extent, fixed, indexed_element,
     is_plain_table, is_table_head, key_tag, list_head, root_kind, slot_inner, slot_length,
     table_size, take_array, take_string, text_length,
 };
@@ -657,6 +657,14 @@ impl<'t> Container<'t> {
             block: self.block,
             payload: child.value,
             slots: child.slot + 8,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn levels(self, kind: Kind, enough: u32) -> u32 {
+        match bytes_at(self.block, 8).map(|levels| u32::from_le_bytes(*levels) & !RARE) {
+            Some(most) if most <= enough => most,
+            _ => self.view(kind).encoded().levels(),
         }
     }
 

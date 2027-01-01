@@ -727,6 +727,10 @@ treat it as `+0.0`, and each writer writes `+0.0`. Thus no user sees the differe
 caller gives it. They count wrappers and stop at 513. The head of a block has the levels as an upper bound for a child.
 A writer near the limit of 512 counts them again.
 
+`CompoundRef::is_deeper_than` tells whether a compound has more than a given number of levels. The head of a block
+answers it without a walk when its value is not above that number. Otherwise the function counts the exact levels.
+The reader of saved items uses it, because the levels of nearly each item are far below the limit.
+
 **Equality.** `==` of two compounds does not depend on the order of the keys. A list keeps its order in a
 compare. The compare has these steps:
 
@@ -1262,7 +1266,7 @@ impl Compound { // Default, Clone, PartialEq, Eq, Hash
     pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError>;
     pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>;
 }
-impl<'t> CompoundRef<'t>; // len, is_empty, contains_key, get, get_list, get_compound, get_str, iter, levels and to_compound, by value
+impl<'t> CompoundRef<'t>; // len, is_empty, contains_key, get, get_list, get_compound, get_str, iter, levels, is_deeper_than and to_compound, by value
 impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator
 pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
 

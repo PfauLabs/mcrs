@@ -636,46 +636,50 @@ impl Tag {
 
     #[must_use]
     pub fn levels(&self) -> u32 {
-        levels(self.view())
+        levels(self.view(), 0)
     }
 }
 
-fn levels(tag: TagRef<'_>) -> u32 {
-    let mut deepest = 0;
-    let mut pending = Vec::new();
-    let mut next = Some((tag, 0));
-    while let Some((tag, around)) = next {
-        let below = match tag {
-            TagRef::List(ListRef(ListForm::Encoded(c))) => c.view(Kind::List).encoded().levels(),
-            TagRef::Compound(CompoundRef(CompoundForm::Encoded(c))) => {
-                c.view(Kind::Compound).encoded().levels()
+fn levels(tag: TagRef<'_>, enough: u32) -> u32 {
+    if let Some(levels) = encoded_levels(tag, enough) {
+        return levels;
+    }
+    let mut deepest = 1;
+    let (mut pending, mut next) = (Vec::new(), Some((tag, 0)));
+    while deepest <= MAX_DEPTH
+        && let Some((tag, around)) = next.take().or_else(|| pending.pop())
+    {
+        let mut visit = |tag, around| {
+            let below = encoded_levels(tag, enough.saturating_sub(around));
+            deepest = deepest.max(around + below.unwrap_or(1));
+            if below.is_none() {
+                pending.extend(next.replace((tag, around)));
             }
+        };
+        match tag {
             TagRef::List(list) => {
                 let mixed = list.is_mixed();
-                let mut below = 1;
                 for element in list.iter() {
-                    let wrapped = u32::from(is_wrapped(mixed, element));
-                    below = below.max(1 + wrapped);
-                    if element.is_container() {
-                        pending.push((element, around + 1 + wrapped));
-                    }
+                    visit(element, around + 1 + u32::from(is_wrapped(mixed, element)));
                 }
-                below
             }
-            TagRef::Compound(compound) => {
-                let values = compound.iter().map(|(_, tag)| (tag, around + 1));
-                pending.extend(values.filter(|(tag, _)| tag.is_container()));
-                1
+            TagRef::Compound(CompoundRef(CompoundForm::Owned(v))) => {
+                v.iter().for_each(|(_, tag)| visit(tag.view(), around + 1));
             }
-            _ => 0,
-        };
-        deepest = deepest.max(around + below);
-        if deepest > MAX_DEPTH {
-            return MAX_DEPTH + 1;
+            _ => {}
         }
-        next = pending.pop();
     }
-    deepest
+    deepest.min(MAX_DEPTH + 1)
+}
+
+#[inline]
+fn encoded_levels(tag: TagRef<'_>, most: u32) -> Option<u32> {
+    Some(match tag {
+        TagRef::List(ListRef(ListForm::Encoded(c))) => c.levels(Kind::List, most),
+        TagRef::Compound(CompoundRef(CompoundForm::Encoded(c))) => c.levels(Kind::Compound, most),
+        TagRef::List(_) | TagRef::Compound(_) => return None,
+        _ => 0,
+    })
 }
 
 fn is_wrapped(mixed: bool, element: TagRef<'_>) -> bool {
@@ -723,11 +727,6 @@ impl<'t> TagRef<'t> {
             Self::IntArray(_) => Kind::IntArray,
             Self::LongArray(_) => Kind::LongArray,
         }
-    }
-
-    #[inline]
-    fn is_container(self) -> bool {
-        matches!(self, Self::List(_) | Self::Compound(_))
     }
 
     #[inline]
@@ -1552,7 +1551,12 @@ impl<'t> CompoundRef<'t> {
 
     #[must_use]
     pub fn levels(self) -> u32 {
-        levels(TagRef::Compound(self))
+        levels(TagRef::Compound(self), 0)
+    }
+
+    #[must_use]
+    pub fn is_deeper_than(self, most: u32) -> bool {
+        levels(TagRef::Compound(self), most) > most
     }
 
     #[inline]
