@@ -41,15 +41,14 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::item_table;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
@@ -60,21 +59,12 @@ pub const STONE: Kind = Kind(1);
 pub const DIRT: Kind = Kind(2);
 
 pub(crate) static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let files = ["air", "stone", "dirt"].iter().zip(0..).map(|(name, id)| {
-        format!(
-            r#"{{"format_version": "1.21.130", "minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
+    item_table(["air", "stone", "dirt"].map(|name| {
+        (
+            format!("minecraft:{name}"),
+            r#"{"minecraft:max_stack_size":64}"#,
         )
-    });
-    let files: Vec<String> = files.collect();
-    bake(
-        files.iter().map(|bytes| DefinitionFile {
-            name: "test",
-            bytes: bytes.as_bytes(),
-        }),
-        report_names().expect("the report names load"),
-    )
-    .expect("the test items bake")
-    .table
+    }))
 });
 
 pub fn app() -> App {

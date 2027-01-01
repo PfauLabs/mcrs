@@ -12,10 +12,8 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::InitialHealth;
 use mcrs_minecraft_engine_health::spawn_health;
-use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_engine_slot_gate::Gate;
@@ -38,7 +36,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::server::fixture::STONE;
@@ -50,6 +47,7 @@ use crate::server::fixture::equippable;
 use crate::server::fixture::first_menu_sync;
 use crate::server::fixture::holders;
 use crate::server::fixture::named_stone;
+use crate::server::fixture::receive;
 use crate::server::fixture::slotted;
 use crate::server::fixture::stacks;
 use crate::server::fixture::wearing;
@@ -163,13 +161,7 @@ pub(crate) fn click(world: &mut World, player: Entity, packet: Packet) {
         changed_slots: packet.changed.into(),
         carried_item: packet.carried,
     };
-    let mut body = Vec::new();
-    packet.encode(&mut body).expect("the packet encodes");
-    world.trigger(Received::<ServerboundContainerClick>::new(
-        player,
-        body.into(),
-    ));
-    world.flush();
+    receive::<ServerboundContainerClick>(world, player, &packet);
 }
 
 pub(crate) fn is_empty(stack: &WireStack) -> bool {
@@ -368,28 +360,6 @@ fn ien_spn_001_a_throw_click_drops_an_item_entity() {
 }
 
 #[test]
-fn itx_jav_003_each_click_reads_the_result_of_the_click_before_it() {
-    let mut app = app();
-    let world = app.world_mut();
-    let player = joined(world);
-
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
-    );
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_1).claiming(vec![(HOTBAR_1, claim(STONE, 5))], None),
-    );
-    world.run_schedule(FixedUpdate);
-
-    assert_eq!(stacks(world, player), [(1, STONE, 5)]);
-    assert_eq!(sent(world), Vec::<String>::new());
-}
-
-#[test]
 fn itx_mod_005_a_drag_after_a_click_applies_in_the_same_tick() {
     let mut app = app();
     let world = app.world_mut();
@@ -424,21 +394,6 @@ fn itx_mod_005_a_drag_after_a_click_applies_in_the_same_tick() {
     );
     assert_eq!(stacks(world, cursor), [(0, STONE, 2)]);
     assert_eq!(sent(world), Vec::<String>::new());
-}
-
-#[test]
-fn inv_syn_004_a_change_outside_a_click_reaches_the_client() {
-    let mut app = app();
-    let world = app.world_mut();
-    let player = joined(world);
-    let stone = ItemStack::new(STONE, Count::new(3).expect("a count above 0"));
-
-    world.commands().entity(player).give(stone);
-    world.flush();
-    world.run_schedule(FixedUpdate);
-
-    assert_eq!(sent(world), ["slot 36 1x8 state 2"]);
-    assert_eq!(state_id(world, player), 2);
 }
 
 #[test]

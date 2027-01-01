@@ -1,4 +1,3 @@
-use bevy_app::FixedUpdate;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_slot_gate::GateQuery;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
@@ -57,11 +56,6 @@ fn inv_slt_003_the_head_slot_takes_a_stack_whose_equippable_admits_the_player() 
     let mut app = app();
     let world = app.world_mut();
     let player = joined(world);
-    let late = world
-        .remove_resource::<CurrentRegistries>()
-        .expect("the fixture has registries");
-    world.insert_resource(late);
-    world.run_schedule(FixedUpdate);
     let registries = world.resource::<CurrentRegistries>();
     let names = RegistryNames::new(registries, world.resource::<ItemTable>());
     let tags = entity_type_tags(registries);

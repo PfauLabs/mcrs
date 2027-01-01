@@ -157,10 +157,7 @@ fn plan_click(
             mode,
             selected: selected.map_or(0, |selected| selected.0),
         },
-        cursor: SlotRef {
-            holder: player_holders.cursor,
-            index: 0,
-        },
+        cursor: player_holders.cursor_slot(),
     };
     let Ok(MenuClick::Operations(operations)) = clicks.plan(viewer, click, clicker, None) else {
         return Some(planned);

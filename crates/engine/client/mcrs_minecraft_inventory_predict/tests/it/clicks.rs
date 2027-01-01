@@ -3,7 +3,6 @@ use mcrs_minecraft_client_session_fixtures::Joined;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_item_stack::Kind;
@@ -16,9 +15,9 @@ use mcrs_minecraft_wire::VarInt;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
-use crate::fixture::body;
 use crate::fixture::content;
 use crate::fixture::cursor;
+use crate::fixture::deliver;
 use crate::fixture::joined_client_with_player;
 use crate::fixture::stack;
 use crate::fixture::wire;
@@ -117,40 +116,32 @@ const ROWS: &[Row] = &[
 ];
 
 fn set_up(world: &mut World, row: &Row) {
-    let connection = world.spawn_empty().id();
     for &(slot, (kind, count)) in row.inventory {
         let contents = wire(world, Some(&stack(kind, count)));
-        let body = body(&ClientboundSetPlayerInventory {
-            slot: VarInt(slot),
-            contents,
-        });
-        world.trigger(Received::<ClientboundSetPlayerInventory>::new(
-            connection,
-            body.into(),
-        ));
+        deliver::<ClientboundSetPlayerInventory>(
+            world,
+            &ClientboundSetPlayerInventory {
+                slot: VarInt(slot),
+                contents,
+            },
+        );
     }
     if let Some((kind, count)) = row.cursor {
         let contents = wire(world, Some(&stack(kind, count)));
-        let body = body(&ClientboundSetCursorItem { contents });
-        world.trigger(Received::<ClientboundSetCursorItem>::new(
-            connection,
-            body.into(),
-        ));
+        deliver::<ClientboundSetCursorItem>(world, &ClientboundSetCursorItem { contents });
     }
     if let Some(state_id) = row.state_id {
         let item = wire(world, None);
-        let body = body(&ClientboundContainerSetSlot {
-            container_id: VarInt(0),
-            state_seqno: VarInt(state_id),
-            slot: 20,
-            item,
-        });
-        world.trigger(Received::<ClientboundContainerSetSlot>::new(
-            connection,
-            body.into(),
-        ));
+        deliver::<ClientboundContainerSetSlot>(
+            world,
+            &ClientboundContainerSetSlot {
+                container_id: VarInt(0),
+                state_seqno: VarInt(state_id),
+                slot: 20,
+                item,
+            },
+        );
     }
-    world.flush();
 }
 
 fn held(hashed: Option<&HashedStack>) -> Held {

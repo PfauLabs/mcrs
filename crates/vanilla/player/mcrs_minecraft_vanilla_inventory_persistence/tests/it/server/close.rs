@@ -2,9 +2,7 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::server::click::HOTBAR_0;
@@ -19,6 +17,7 @@ use crate::server::fixture::app;
 use crate::server::fixture::dropped;
 use crate::server::fixture::holders;
 use crate::server::fixture::put;
+use crate::server::fixture::receive;
 use crate::server::fixture::stack;
 use crate::server::fixture::stacks;
 
@@ -26,13 +25,7 @@ pub(crate) fn close(world: &mut World, player: Entity) {
     let packet = ServerboundContainerClose {
         container_id: VarInt(7),
     };
-    let mut body = Vec::new();
-    packet.encode(&mut body).expect("the packet encodes");
-    world.trigger(Received::<ServerboundContainerClose>::new(
-        player,
-        body.into(),
-    ));
-    world.flush();
+    receive::<ServerboundContainerClose>(world, player, &packet);
     world.run_schedule(FixedUpdate);
 }
 

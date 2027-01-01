@@ -22,35 +22,15 @@ use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::item_table;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 const WARM_UP: usize = 20;
 const MEASURED: usize = 200;
-
-fn table() -> ItemTable {
-    let files = ["air", "stone", "dirt"].iter().zip(0..).map(|(name, id)| {
-        format!(
-            r#"{{"format_version": "1.21.130", "minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
-        )
-    });
-    let files: Vec<String> = files.collect();
-    bake(
-        files.iter().map(|bytes| DefinitionFile {
-            name: "bench",
-            bytes: bytes.as_bytes(),
-        }),
-        report_names().expect("the report names load"),
-    )
-    .expect("the bench items bake")
-    .table
-}
 
 fn app(table: ItemTable, players: u32) -> App {
     let mut app = App::new();
@@ -91,7 +71,12 @@ fn app(table: ItemTable, players: u32) -> App {
 }
 
 fn main() {
-    let table = table();
+    let table = item_table(["air", "stone", "dirt"].map(|name| {
+        (
+            format!("minecraft:{name}"),
+            r#"{"minecraft:max_stack_size":64}"#,
+        )
+    }));
     for players in [100, 1_000, 10_000] {
         let mut app = app(table, players);
         let world = app.world_mut();

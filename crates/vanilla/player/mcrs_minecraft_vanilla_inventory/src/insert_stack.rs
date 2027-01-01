@@ -28,11 +28,7 @@ pub(crate) fn insert_stack(
     let view = StackWithTable::new(stack, table);
     let max = view.max_stack_size();
     let damage: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
-    let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
-        Stacking::Alone
-    } else {
-        Stacking::Stacks
-    };
+    let stacking = Stacking::from_damage(damage.map_or(0, |damage| damage.0));
     let mut rest = stack.count().get();
     let mut received: u64 = 0;
     while rest > 0 {

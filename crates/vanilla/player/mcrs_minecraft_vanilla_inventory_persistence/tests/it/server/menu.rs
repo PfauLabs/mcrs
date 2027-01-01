@@ -512,8 +512,8 @@ fn pld_dev_007_a_dead_player_gets_its_inventory_menu_and_no_other_menu() {
     assert_eq!(screens(world), Vec::<String>::new());
     let menus = world.get::<Menus>(player).expect("the player has menus");
     assert_eq!(menus.iter().count(), 1);
-    assert_eq!(menus.open(), menus.iter().next());
-    let first = menus.iter().next();
+    assert_eq!(menus.open(), menus.first());
+    let first = menus.first();
     let opened = &world.resource::<Opened>().0;
     assert!(
         opened.iter().all(|menu| Some(*menu) == first),

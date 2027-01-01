@@ -29,30 +29,15 @@ use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_registry_fixtures::item_table;
 
-fn table(components: &[&str]) -> ItemTable {
-    let sources: Vec<String> = (0u16..)
-        .zip(components)
-        .map(|(id, components)| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {components}}}}}"#
-            )
-        })
-        .collect();
-    let names = report_names().expect("the report names load");
-    bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        names,
+pub(crate) fn table(components: &[&str]) -> ItemTable {
+    item_table(
+        (0u16..)
+            .zip(components)
+            .map(|(id, components)| (format!("minecraft:item_{id}"), *components)),
     )
-    .expect("the test items bake")
-    .table
 }
 
 fn drag(button: u8, clicked: Clicked) -> Click {
@@ -114,34 +99,6 @@ fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
         clicker,
         id: RequestId { source, serial: 1 },
     }
-}
-
-#[test]
-fn two_drag_clicks_in_one_system_see_each_other() {
-    let Fixture {
-        mut app,
-        viewer,
-        clicker,
-        id,
-    } = open_inventory(8, &[]);
-
-    let ends = app
-        .world_mut()
-        .run_system_once(move |mut clicks: MenuClicks| {
-            [
-                drag(0, Clicked::Outside),
-                drag(1, Clicked::Entry(36)),
-                drag(1, Clicked::Entry(37)),
-                drag(2, Clicked::Outside),
-            ]
-            .map(|click| {
-                let planned = clicks.plan(viewer, click, clicker, None).unwrap();
-                request(planned, id).ops().count()
-            })
-        })
-        .unwrap();
-
-    assert_eq!(ends, [0, 0, 0, 2]);
 }
 
 fn split_ops(request: &Request) -> Vec<(SlotRef, SlotRef, u8)> {

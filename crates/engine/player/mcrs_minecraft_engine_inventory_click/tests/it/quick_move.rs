@@ -25,37 +25,13 @@ use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::DefinitionFile;
-use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
 
 use crate::drag::request;
+use crate::drag::table;
 
 const BLOCK: Kind = Kind(0);
 const HELMET: Kind = Kind(1);
 const SHIELD: Kind = Kind(2);
-
-fn table(components: &[&str]) -> ItemTable {
-    let sources: Vec<String> = (0u16..)
-        .zip(components)
-        .map(|(id, components)| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {components}}}}}"#
-            )
-        })
-        .collect();
-    let names = report_names().expect("the report names load");
-    bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        names,
-    )
-    .expect("the test items bake")
-    .table
-}
 
 fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
     let mut app = App::new();

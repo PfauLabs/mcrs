@@ -1,10 +1,8 @@
-use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_client_session_fixtures::Joined;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_item_stack::Kind;
@@ -17,9 +15,9 @@ use mcrs_minecraft_wire::VarInt;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
-use crate::fixture::body;
 use crate::fixture::content;
 use crate::fixture::cursor;
+use crate::fixture::deliver;
 use crate::fixture::joined_client_with_player;
 use crate::fixture::stack;
 use crate::fixture::wire;
@@ -60,27 +58,21 @@ const ROWS: &[Row] = &[
     },
 ];
 
-fn set_up(world: &mut World, connection: Entity) {
+fn set_up(world: &mut World) {
     for (entry, (kind, count)) in [(CRAFT_RESULT_ENTRY, STONES), (CRAFT_GRID_ENTRY, DIRTS)] {
         let item = wire(world, Some(&stack(kind, count)));
-        let body = body(&ClientboundContainerSetSlot {
-            container_id: VarInt(0),
-            state_seqno: VarInt(5),
-            slot: i16::try_from(entry).expect("an entry fits a slot index"),
-            item,
-        });
-        world.trigger(Received::<ClientboundContainerSetSlot>::new(
-            connection,
-            body.into(),
-        ));
+        deliver::<ClientboundContainerSetSlot>(
+            world,
+            &ClientboundContainerSetSlot {
+                container_id: VarInt(0),
+                state_seqno: VarInt(5),
+                slot: i16::try_from(entry).expect("an entry fits a slot index"),
+                item,
+            },
+        );
     }
     let contents = wire(world, Some(&stack(STONES.0, STONES.1)));
-    let body = body(&ClientboundSetCursorItem { contents });
-    world.trigger(Received::<ClientboundSetCursorItem>::new(
-        connection,
-        body.into(),
-    ));
-    world.flush();
+    deliver::<ClientboundSetCursorItem>(world, &ClientboundSetCursorItem { contents });
 }
 
 #[test]
@@ -95,8 +87,7 @@ fn a_close_empties_the_craft_result_and_keeps_the_cursor_and_the_grid() {
             player,
         ) = joined_client_with_player();
         let world = app.world_mut();
-        let connection = world.spawn_empty().id();
-        set_up(world, connection);
+        set_up(world);
         match row.close {
             Close::Client => {
                 world.write_message(MenuInput {
@@ -105,14 +96,12 @@ fn a_close_empties_the_craft_result_and_keeps_the_cursor_and_the_grid() {
                 });
             }
             Close::Server { container_id } => {
-                let body = body(&ClientboundContainerClose {
-                    container_id: VarInt(container_id),
-                });
-                world.trigger(Received::<ClientboundContainerClose>::new(
-                    connection,
-                    body.into(),
-                ));
-                world.flush();
+                deliver::<ClientboundContainerClose>(
+                    world,
+                    &ClientboundContainerClose {
+                        container_id: VarInt(container_id),
+                    },
+                );
             }
         }
         app.update();
@@ -172,8 +161,7 @@ fn a_click_and_a_close_of_one_frame_are_sent_in_the_order_they_are_written() {
             player,
         ) = joined_client_with_player();
         let world = app.world_mut();
-        let connection = world.spawn_empty().id();
-        set_up(world, connection);
+        set_up(world);
         for action in row.actions.clone() {
             world.write_message(MenuInput {
                 viewer: player,

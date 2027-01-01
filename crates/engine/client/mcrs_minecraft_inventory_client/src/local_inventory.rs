@@ -67,7 +67,7 @@ impl LocalInventory<'_, '_> {
     }
 
     pub(crate) fn inventory_menu(&self) -> Option<Entity> {
-        self.player.2.iter().next()
+        self.player.2.first()
     }
 
     pub(crate) fn menu_of(&self, container_id: i32) -> Option<Entity> {
@@ -84,10 +84,7 @@ impl LocalInventory<'_, '_> {
     }
 
     pub(crate) fn cursor(&self) -> SlotRef {
-        SlotRef {
-            holder: self.player.1.cursor,
-            index: 0,
-        }
+        self.player.1.cursor_slot()
     }
 
     pub(crate) fn entry(&self, menu: Entity, index: u16) -> Option<SlotRef> {
