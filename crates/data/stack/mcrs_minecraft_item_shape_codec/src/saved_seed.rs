@@ -1765,7 +1765,7 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NetworkSeed<'_, '_, L> {
         let value = DataValue::deserialize(deserializer)?;
         seed.deserialize(value.as_ref().into_deserializer())
             .map_err(|error: ReadError| de::Error::custom(error))?;
-        let names = InternedNames::of::<&str>([], [value.as_ref()]);
+        let names = InternedNames::of([], [value.as_ref()]);
         let mut held = Vec::new();
         SavedSeed::of_node(reader.table, reader.root, &names, node, &mut held)
             .deserialize(value.as_ref().into_deserializer())

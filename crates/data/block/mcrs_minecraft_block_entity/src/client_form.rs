@@ -528,13 +528,9 @@ fn components<'a>(
             None => *lost = true,
         }
     }
-    let names = InternedNames::of(
-        known.iter().map(|(key, _)| key.as_str()),
-        known.iter().map(|(_, value)| value.into()),
-    );
     let written = known.len();
     let mut texts = KnownTexts { depth, lost };
-    walk_components(SHAPES, &mut known, &names, &mut texts);
+    walk_components(SHAPES, &mut known, &InternedNames::default(), &mut texts);
     *lost |= known.len() != written;
     known
 }

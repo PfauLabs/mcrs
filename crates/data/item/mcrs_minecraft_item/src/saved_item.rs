@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, cut_bounded, is_default};
@@ -155,7 +156,7 @@ impl Serialize for ShapedComponents<'_> {
 
 const REMOVAL_MARKER: char = '!';
 
-fn interned_names(components: CompoundRef<'_>) -> InternedNames {
+fn interned_names(components: CompoundRef<'_>) -> InternedNames<'_> {
     InternedNames::of(
         components.iter().map(|(key, _)| key.as_str()),
         components.iter().map(|(_, value)| value.into()),
@@ -179,14 +180,14 @@ fn canonical(components: Compound) -> Result<Compound, SavedItemError> {
 
 #[must_use]
 pub fn canonical_component(key: &str, value: TagRef<'_>) -> Option<(String, Tag)> {
-    let names = InternedNames::of([key], [value.into()]);
+    let names = InternedNames::of([Cow::Borrowed(key)], [value.into()]);
     canonical_entry(key, value, &names, &mut Vec::new())
 }
 
 fn canonical_entry(
     key: &str,
     value: TagRef<'_>,
-    names: &InternedNames,
+    names: &InternedNames<'_>,
     bytes: &mut Vec<u8>,
 ) -> Option<(String, Tag)> {
     if let Some(removed) = key.strip_prefix(REMOVAL_MARKER) {
@@ -211,9 +212,9 @@ fn component_type(key: &str) -> Option<DataComponentType> {
 fn shaped<'a>(
     key: &str,
     value: TagRef<'_>,
-    names: &'a InternedNames,
+    names: &'a InternedNames<'a>,
     bytes: &'a mut Vec<u8>,
-) -> Option<(DataComponentType, Saved<'a, InternedNames>)> {
+) -> Option<(DataComponentType, Saved<'a, InternedNames<'a>>)> {
     let kind = component_type(key)?;
     let component = ComponentType(kind.id().number());
     let read = read_saved_bytes(component, value, names, bytes).ok()??;

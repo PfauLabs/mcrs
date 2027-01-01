@@ -46,13 +46,13 @@ impl ComponentCase {
         })
     }
 
-    fn load(component: DataComponentType, saved: DataValue) -> Result<Self, SavedError> {
+    fn load(component: DataComponentType, saved: &DataValue) -> Result<Self, SavedError> {
         match Self::read(component, saved.clone(), &InternedNames::default()) {
             Err(
                 SavedError::UnnamedId(_) | SavedError::UnknownItem | SavedError::BadShapedValue(_),
             ) => {
-                let names = InternedNames::of::<&str>([], [saved.as_ref()]);
-                Self::read(component, saved, &names).map(|case| Self {
+                let names = InternedNames::of([], [saved.as_ref()]);
+                Self::read(component, saved.clone(), &names).map(|case| Self {
                     link: Link::Pending,
                     ..case
                 })
@@ -68,13 +68,13 @@ impl ComponentCase {
         let listed = when.as_ref().items().and_then(|mut items| {
             items.try_fold(Vec::new(), |mut cases, item| {
                 let saved = item.read::<DataValue, value::Error>().ok()?;
-                cases.push(Self::load(component, saved).ok()?);
+                cases.push(Self::load(component, &saved).ok()?);
                 Some(cases)
             })
         });
         match listed {
             Some(cases) => Ok(cases),
-            None => Self::load(component, when.clone()).map(|case| vec![case]),
+            None => Self::load(component, when).map(|case| vec![case]),
         }
     }
 
@@ -82,12 +82,18 @@ impl ComponentCase {
         cases: impl Iterator<Item = &'a mut Self>,
         component: DataComponentType,
     ) -> Result<(), SavedError> {
-        let mut pending: Vec<&mut Self> = cases.filter(|case| case.link == Link::Pending).collect();
-        let names = InternedNames::of::<&str>([], pending.iter().map(|case| case.saved.as_ref()));
-        for case in &mut pending {
-            **case = Self {
+        let pending: Vec<&mut Self> = cases.filter(|case| case.link == Link::Pending).collect();
+        let linked: Vec<Self> = {
+            let names = InternedNames::of([], pending.iter().map(|case| case.saved.as_ref()));
+            pending
+                .iter()
+                .map(|case| Self::read(component, case.saved.clone(), &names))
+                .collect::<Result<_, _>>()?
+        };
+        for (case, linked) in pending.into_iter().zip(linked) {
+            *case = Self {
                 link: Link::Pending,
-                ..Self::read(component, case.saved.clone(), &names)?
+                ..linked
             };
         }
         Ok(())

@@ -78,7 +78,7 @@ fn particle_type_wire_ids_and_position_sources_match_the_golden() {
     let sources = mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
         .iter()
         .find_map(|&(key, names)| match names {
-            Names::Listed(names) if key == "minecraft:position_source_type" => Some(names),
+            Names::Listed { names, .. } if key == "minecraft:position_source_type" => Some(names),
             _ => None,
         })
         .unwrap();
