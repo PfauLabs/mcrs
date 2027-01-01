@@ -27,6 +27,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = parent {
         fs::create_dir_all(parent)?;
     }
+    replace_file(path, bytes)?;
+    force_directory(parent.unwrap_or(Path::new(".")))
+}
+
+pub fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let tmp = temp_path(path)?;
     let written = File::create(&tmp).and_then(|mut file| {
         file.write_all(bytes)?;
@@ -36,7 +41,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
         return Err(err);
     }
-    force_directory(parent.unwrap_or(Path::new(".")))
+    Ok(())
 }
 
 #[cfg(test)]

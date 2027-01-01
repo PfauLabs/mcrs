@@ -80,15 +80,15 @@ pub fn within_radius<'a>(
 }
 
 fn spread_row(row: u32, offset: i32, radius: i32) -> u32 {
-    if row == 0 {
+    let Some(highest) = row.checked_ilog2() else {
         return 0;
-    }
+    };
     match offset.cmp(&0) {
         Ordering::Equal => {
             (0..=radius.min(SIDE - 1)).fold(0, |spread, step| spread | row << step | row >> step)
         }
         Ordering::Less => {
-            let last = row.ilog2() as i32 + offset + radius;
+            let last = highest as i32 + offset + radius;
             if last < 0 {
                 0
             } else {

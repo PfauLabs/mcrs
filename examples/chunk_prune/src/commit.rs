@@ -1,9 +1,9 @@
 use std::fs::{self, File};
-use std::io::{self, ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use mcrs_atomic_file::temp_path;
+use mcrs_atomic_file::replace_file;
 use mcrs_minecraft_region_file::{RegionErrorKind, RegionHeader, region_file_name};
 use mcrs_voxel::RegionPos;
 
@@ -76,24 +76,5 @@ pub fn commit(edit: &FileEdit, bytes: &[u8]) -> anyhow::Result<()> {
     if edit.kept.is_empty() {
         return fs::remove_file(path).with_context(|| path.display().to_string());
     }
-    let temp = temp_path(path).with_context(|| path.display().to_string())?;
-    write_forced(&temp, bytes)
-        .with_context(|| temp.display().to_string())
-        .and_then(|()| fs::rename(&temp, path).with_context(|| path.display().to_string()))
-        .map_err(|error| remove_temp(error, &temp))
-}
-
-fn remove_temp(error: anyhow::Error, temp: &Path) -> anyhow::Error {
-    match fs::remove_file(temp) {
-        Err(left) if left.kind() != ErrorKind::NotFound => {
-            error.context(format!("{} stays: {left}", temp.display()))
-        }
-        _ => error,
-    }
-}
-
-fn write_forced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
+    replace_file(path, bytes).with_context(|| path.display().to_string())
 }

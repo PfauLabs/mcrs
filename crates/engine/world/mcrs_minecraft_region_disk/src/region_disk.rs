@@ -21,6 +21,7 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_region_file::{
     HeldHeader, RecordCompression, RecordPayload, RecordRead, RegionError, RegionErrorKind,
     RegionFile, RegionRecord, StoredRecord, SynchronousWrites, external_file_name,
+    region_file_name,
 };
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -192,7 +193,7 @@ impl RegionDisk {
     }
 
     fn path(&self, region: RegionPos) -> PathBuf {
-        self.dir.join(format!("r.{}.{}.mca", region.x, region.z))
+        self.dir.join(region_file_name(region))
     }
 }
 
