@@ -33,11 +33,15 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_engine_world::DimensionPlugin;
+use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_item_entity::Cause;
+use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -52,9 +56,10 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_vanilla_item_entity::PickedUp;
+use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::Launch;
-use mcrs_voxel::{BlockStateId, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 pub const STONE: Kind = Kind(1);
 pub const DIRT: Kind = Kind(2);
@@ -133,6 +138,32 @@ pub fn run(app: &mut App, ticks: u32) {
     for _ in 0..ticks {
         app.world_mut().run_schedule(FixedFirst);
         app.world_mut().run_schedule(FixedUpdate);
+    }
+}
+
+pub fn at_rest(position: DVec3, values: ItemEntity) -> Launch {
+    Launch {
+        source: BirthSource::Block(BlockPos::new(0, 0, 0)),
+        form: Form::Fixed(Start {
+            position,
+            velocity: DVec3::ZERO,
+        }),
+        values,
+    }
+}
+
+pub fn thrown_down(feet: DVec3) -> Launch {
+    Launch {
+        source: BirthSource::Entity(EntityUuid::from_u128(PLAYER)),
+        form: Form::Hand {
+            feet,
+            eye_height: 1.62,
+            velocity: HandVelocity::Look {
+                yaw: 0.0,
+                pitch: 90.0,
+            },
+        },
+        values: ItemEntity::with_pickup_delay(Cause::Throw.pickup_delay()),
     }
 }
 

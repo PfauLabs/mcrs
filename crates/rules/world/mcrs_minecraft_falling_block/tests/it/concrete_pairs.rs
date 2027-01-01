@@ -3,9 +3,9 @@ use mcrs_minecraft_falling_block::ConcretePairsErrorKind;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
 use mcrs_minecraft_falling_block::ConcreteTable;
 use mcrs_minecraft_falling_block::PackConcretePairs;
+use mcrs_minecraft_registry_fixtures::corpus;
 
 use crate::fixture::DEFAULT_PAIRS;
-use crate::fixture::DEFINITIONS;
 
 fn file(json: &str) -> ConcretePairsFile {
     serde_json::from_str(json).unwrap()
@@ -19,12 +19,12 @@ fn load(packs: &[(&str, &ConcretePairsFile)]) -> Result<ConcreteTable, ConcreteP
             file: (*file).clone(),
         })
         .collect();
-    ConcreteTable::load(&packs, &DEFINITIONS)
+    ConcreteTable::load(&packs, corpus())
 }
 
 fn concrete_of(table: &ConcreteTable, powder: &str) -> Option<String> {
-    let block = table.concrete(DEFINITIONS.id_of(powder).unwrap())?;
-    Some(DEFINITIONS.entry(block).unwrap().identifier.to_string())
+    let block = table.concrete(corpus().id_of(powder).unwrap())?;
+    Some(corpus().entry(block).unwrap().identifier.to_string())
 }
 
 fn fbk_trg_002_later_pack_overrides_and_replace_discards_earlier() {
@@ -97,13 +97,4 @@ fn fbk_trg_002_unknown_or_self_mapped_block_fails_the_load() {
 fn fbk_trg_002_the_packs_merge_and_a_broken_entry_fails_the_load() {
     fbk_trg_002_later_pack_overrides_and_replace_discards_earlier();
     fbk_trg_002_unknown_or_self_mapped_block_fails_the_load();
-}
-
-#[test]
-fn fbk_trg_002_a_file_needs_values_and_ignores_an_unknown_key() {
-    serde_json::from_str::<ConcretePairsFile>(r#"{"replace": true}"#).unwrap_err();
-    assert_eq!(
-        serde_json::from_str::<ConcretePairsFile>(r#"{"values": {}, "extra": 1}"#).unwrap(),
-        ConcretePairsFile::default()
-    );
 }

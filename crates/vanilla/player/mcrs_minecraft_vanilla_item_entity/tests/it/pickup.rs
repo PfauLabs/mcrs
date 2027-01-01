@@ -5,21 +5,17 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotAccess;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
-use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_vanilla_item_entity::Owner;
 use mcrs_minecraft_vanilla_item_entity::pickup_box;
-use mcrs_minecraft_vanilla_item_launch::Form;
-use mcrs_minecraft_vanilla_item_launch::Launch;
-use mcrs_voxel::BlockPos;
 
 use crate::fixture::DIRT;
 use crate::fixture::FLOOR;
 use crate::fixture::STONE;
 use crate::fixture::app;
+use crate::fixture::at_rest;
 use crate::fixture::collector;
 use crate::fixture::fill_slot;
 use crate::fixture::items;
@@ -29,17 +25,6 @@ use crate::fixture::run;
 use crate::fixture::slot_count;
 
 const FEET: DVec3 = DVec3::new(0.5, FLOOR, 0.5);
-
-fn at(position: DVec3) -> Launch {
-    Launch {
-        source: BirthSource::Block(BlockPos::new(0, 0, 0)),
-        form: Form::Fixed(Start {
-            position,
-            velocity: DVec3::ZERO,
-        }),
-        values: ItemEntity::default(),
-    }
-}
 
 fn crowded(mode: GameMode) -> (App, Entity) {
     let mut app = app();
@@ -55,7 +40,12 @@ fn crowded(mode: GameMode) -> (App, Entity) {
 fn ien_pck_005_the_items_without_room_stay_in_the_item_entity() {
     let (mut app, player) = crowded(GameMode::Survival);
     fill_slot(app.world_mut(), player, 35, STONE, 60);
-    launch(app.world_mut(), STONE, 10, at(FEET));
+    launch(
+        app.world_mut(),
+        STONE,
+        10,
+        at_rest(FEET, ItemEntity::default()),
+    );
 
     run(&mut app, 1);
 
@@ -73,7 +63,12 @@ fn ien_pck_005_the_items_without_room_stay_in_the_item_entity() {
 fn ien_pck_006_a_creative_collector_destroys_what_finds_no_room() {
     let (mut app, player) = crowded(GameMode::Creative);
     fill_slot(app.world_mut(), player, 35, DIRT, 64);
-    launch(app.world_mut(), STONE, 10, at(FEET));
+    launch(
+        app.world_mut(),
+        STONE,
+        10,
+        at_rest(FEET, ItemEntity::default()),
+    );
 
     run(&mut app, 1);
 
@@ -97,9 +92,14 @@ fn ien_pck_006_a_creative_collector_destroys_what_finds_no_room() {
 fn ien_mrg_004_item_entities_of_different_owners_do_not_merge() {
     let mut app = app();
     let world = app.world_mut();
-    let owned = launch(world, STONE, 10, at(FEET));
+    let owned = launch(world, STONE, 10, at_rest(FEET, ItemEntity::default()));
     world.entity_mut(owned).insert(Owner(9));
-    launch(world, STONE, 20, at(FEET + DVec3::new(0.5, 0.0, 0.0)));
+    launch(
+        world,
+        STONE,
+        20,
+        at_rest(FEET + DVec3::new(0.5, 0.0, 0.0), ItemEntity::default()),
+    );
 
     run(&mut app, 45);
 
@@ -112,7 +112,7 @@ fn ien_mrg_006_an_item_entity_takes_part_in_one_merge_in_a_tick() {
     let mut app = app();
     let world = app.world_mut();
     for _ in 0..3 {
-        launch(world, STONE, 10, at(FEET));
+        launch(world, STONE, 10, at_rest(FEET, ItemEntity::default()));
     }
 
     let mut piles = vec![3];
@@ -140,7 +140,7 @@ fn ien_pck_007_of_two_collectors_in_reach_the_lower_uuid_takes_the_item() {
     let higher = collector(world, FEET, GameMode::Survival);
     let lower = collector(world, FEET + DVec3::new(0.5, 0.0, 0.0), GameMode::Survival);
     world.entity_mut(lower).insert(EntityUuid::from_u128(3));
-    launch(world, STONE, 10, at(FEET));
+    launch(world, STONE, 10, at_rest(FEET, ItemEntity::default()));
 
     run(&mut app, 1);
 
@@ -175,7 +175,7 @@ fn inv_ins_003_a_pickup_skips_each_slot_that_refuses_the_stack() {
         );
     }
     world.entity_mut(player).insert(policy);
-    launch(world, STONE, 20, at(FEET));
+    launch(world, STONE, 20, at_rest(FEET, ItemEntity::default()));
 
     run(&mut app, 1);
 
@@ -207,8 +207,18 @@ fn ien_pck_001_standing_player_pickup_reach_bounds() {
 fn stacks_on_two_sides_of_a_block_corner_merge() {
     let mut app = app();
     let world = app.world_mut();
-    launch(world, STONE, 10, at(FEET + DVec3::new(0.15, 0.0, 0.2)));
-    launch(world, STONE, 20, at(FEET + DVec3::new(0.85, 0.0, 0.9)));
+    launch(
+        world,
+        STONE,
+        10,
+        at_rest(FEET + DVec3::new(0.15, 0.0, 0.2), ItemEntity::default()),
+    );
+    launch(
+        world,
+        STONE,
+        20,
+        at_rest(FEET + DVec3::new(0.85, 0.0, 0.9), ItemEntity::default()),
+    );
 
     run(&mut app, 45);
 

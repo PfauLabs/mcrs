@@ -4,15 +4,13 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
+use mcrs_minecraft_entity_key::{BirthSource, EntityId, TileKey};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::Velocity;
 
-use mcrs_minecraft_item_entity::Cause;
-use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_shape::NoNames;
@@ -33,16 +31,17 @@ use mcrs_voxel::BlockPos;
 
 use crate::fixture::DIRT;
 use crate::fixture::FLOOR;
-use crate::fixture::PLAYER;
 use crate::fixture::PLAYER_ID;
 use crate::fixture::STONE;
 use crate::fixture::app;
+use crate::fixture::at_rest;
 use crate::fixture::collector;
 use crate::fixture::fill_slot;
 use crate::fixture::launch;
 use crate::fixture::launch_stack;
 use crate::fixture::move_collector;
 use crate::fixture::run;
+use crate::fixture::thrown_down;
 
 fn published(world: &mut World) -> Vec<(EntityId, EntityEvent<ReplicationData>)> {
     let deltas = world.resource_mut::<TileEvents>().take();
@@ -92,35 +91,12 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
     let world = app.world_mut();
     let feet = DVec3::new(0.5, FLOOR, 0.5);
     let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), GameMode::Survival);
+    launch(world, STONE, 10, thrown_down(feet));
     launch(
         world,
         STONE,
         10,
-        Launch {
-            source: BirthSource::Entity(EntityUuid::from_u128(PLAYER)),
-            form: Form::Hand {
-                feet,
-                eye_height: 1.62,
-                velocity: HandVelocity::Look {
-                    yaw: 0.0,
-                    pitch: 90.0,
-                },
-            },
-            values: ItemEntity::with_pickup_delay(Cause::Throw.pickup_delay()),
-        },
-    );
-    launch(
-        world,
-        STONE,
-        10,
-        Launch {
-            source: BirthSource::Block(BlockPos::new(0, 0, 0)),
-            form: Form::Fixed(Start {
-                position: DVec3::new(0.6, FLOOR, 0.5),
-                velocity: DVec3::ZERO,
-            }),
-            values: ItemEntity::default(),
-        },
+        at_rest(DVec3::new(0.6, FLOOR, 0.5), ItemEntity::default()),
     );
 
     let first = run_publishing(&mut app, 1);
@@ -199,19 +175,7 @@ fn ien_pck_005_a_partial_pickup_sends_the_take_of_the_part_before_the_new_stack(
         fill_slot(world, player, index, DIRT, 64);
     }
     fill_slot(world, player, 35, STONE, 60);
-    launch(
-        world,
-        STONE,
-        10,
-        Launch {
-            source: BirthSource::Block(BlockPos::new(0, 0, 0)),
-            form: Form::Fixed(Start {
-                position: feet,
-                velocity: DVec3::ZERO,
-            }),
-            values: ItemEntity::default(),
-        },
-    );
+    launch(world, STONE, 10, at_rest(feet, ItemEntity::default()));
     run_publishing(&mut app, 1);
 
     move_collector(app.world_mut(), player, feet);
@@ -299,14 +263,7 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
         app.world_mut(),
         STONE,
         1,
-        Launch {
-            source: BirthSource::Block(BlockPos::new(0, 0, 0)),
-            form: Form::Fixed(Start {
-                position: feet,
-                velocity: DVec3::ZERO,
-            }),
-            values: ItemEntity::default(),
-        },
+        at_rest(feet, ItemEntity::default()),
     );
     run_publishing(&mut app, 100);
     let resting = |app: &bevy_app::App| {
@@ -376,14 +333,7 @@ fn the_spawn_of_a_stack_with_a_typed_patch_entry_carries_the_entry() {
     launch_stack(
         world,
         stack,
-        Launch {
-            source: BirthSource::Block(BlockPos::new(0, 0, 0)),
-            form: Form::Fixed(Start {
-                position: DVec3::new(0.5, FLOOR, 0.5),
-                velocity: DVec3::ZERO,
-            }),
-            values: ItemEntity::default(),
-        },
+        at_rest(DVec3::new(0.5, FLOOR, 0.5), ItemEntity::default()),
     );
 
     let looks: Vec<SpawnLook> = run_publishing(&mut app, 1)

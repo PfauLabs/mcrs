@@ -21,18 +21,10 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 
 pub const PLAIN: Kind = Kind(0);
-pub const LORED: Kind = Kind(3);
+pub const LORED: Kind = Kind(1);
 
-const DEFINITIONS: [(&str, &str); 4] = [
+const DEFINITIONS: [(&str, &str); 2] = [
     ("minecraft:plain", r#"{"minecraft:max_stack_size": 64}"#),
-    (
-        "minecraft:sword",
-        r#"{"minecraft:max_stack_size": 1, "minecraft:map_id": 1, "minecraft:tool": {"rules": []}}"#,
-    ),
-    (
-        "minecraft:food",
-        r#"{"minecraft:max_stack_size": 64, "minecraft:food": {"nutrition": 4, "saturation": 0.3}}"#,
-    ),
     (
         "minecraft:lored",
         r#"{"minecraft:max_stack_size": 64, "minecraft:repair_cost": 1}"#,

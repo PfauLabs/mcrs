@@ -12,23 +12,6 @@ use mcrs_voxel::{BlockStateId, StateTable};
 
 const WATERLOGGED: &str = "waterlogged";
 
-#[derive(Clone, Copy, Debug)]
-struct TagFlag<T> {
-    tag: T,
-    flag: StateFlags,
-}
-
-const TAG_FLAGS: [TagFlag<TagKey<'static, Block>>; 2] = [
-    TagFlag {
-        tag: BREAKS_AFTER_FALL,
-        flag: StateFlags::BREAKS_AFTER_FALL,
-    },
-    TagFlag {
-        tag: block_tag_keys::ANVIL,
-        flag: StateFlags::ANVIL,
-    },
-];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct GravityRow {
     gravity: Option<Id<Block>>,
@@ -108,15 +91,8 @@ impl FallingBlockTable {
         fluid_tags: &Tags<Fluid>,
         concrete: &ConcreteTable,
     ) -> Self {
-        let tag_flags: Vec<TagFlag<_>> = TAG_FLAGS
-            .iter()
-            .filter_map(|tag_flag| {
-                Some(TagFlag {
-                    tag: block_tags.id(tag_flag.tag)?,
-                    flag: tag_flag.flag,
-                })
-            })
-            .collect();
+        let breaks = block_tags.id(BREAKS_AFTER_FALL);
+        let anvil = block_tags.id(block_tag_keys::ANVIL);
         let water_tag = fluid_tags.id(fluid_tag_keys::WATER);
         let rows = definitions.states().map(|id| {
             let data = definitions.state(id);
@@ -125,12 +101,12 @@ impl FallingBlockTable {
                 water_tag.is_some_and(|tag| fluid_tags.contains(tag, fluid.fluid))
             });
             let mut flags = StateFlags::default();
-            for tag_flag in &tag_flags {
-                flags.insert_if(
-                    tag_flag.flag,
-                    block.is_some_and(|block| block_tags.contains(tag_flag.tag, block)),
-                );
-            }
+            let tagged = |tag: Option<_>| {
+                tag.zip(block)
+                    .is_some_and(|(tag, block)| block_tags.contains(tag, block))
+            };
+            flags.insert_if(StateFlags::BREAKS_AFTER_FALL, tagged(breaks));
+            flags.insert_if(StateFlags::ANVIL, tagged(anvil));
             let is = |key: Block| block == Some(key.id());
             flags.insert_if(StateFlags::HOLDS_WATER, holds_water);
             flags.insert_if(
