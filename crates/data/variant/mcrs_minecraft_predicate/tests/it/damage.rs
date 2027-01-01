@@ -7,7 +7,7 @@ use mcrs_minecraft_predicate::{
 use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::{SWORD_TABLE, corpus, registry_id, test_registries};
 
-use crate::crowd::{Crowd, Mob, tables};
+use crate::crowd::{Crowd, Mob, alternate, nested_mobs, tables};
 
 const SKELETON: usize = 0;
 const ARROW: usize = 1;
@@ -149,30 +149,12 @@ fn the_fields_of_a_damage_source_predicate_test_the_source_pred_dmg_001_to_003()
 }
 
 fn each_entity_predicate_of_a_source_has_its_own_budget_pred_ent_024() {
-    let rider = Mob {
-        vehicle: Some(0),
-        ..Mob::default()
-    };
-    let mut mobs = vec![Mob {
-        passengers: Some((1..=8).collect()),
-        ..Mob::default()
-    }];
-    mobs.extend((1..8).map(|_| rider.clone()));
-    mobs.push(Mob {
-        attack_target: Some(0),
-        ..rider
-    });
     let world = Crowd {
-        mobs,
+        mobs: nested_mobs(Mob::default()),
         ..Crowd::default()
     };
-    let mut json = r#"{"targeted_entity": {}}"#.to_owned();
-    for _ in 0..4 {
-        json = format!(r#"{{"vehicle": {{"passenger": {json}}}, "targeted_entity": {{}}}}"#);
-    }
-    let json = format!(
-        r#"{{"direct_entity": {{"passenger": {json}}}, "source_entity": {{"passenger": {json}}}}}"#
-    );
+    let passenger = alternate(4);
+    let json = format!(r#"{{"direct_entity": {passenger}, "source_entity": {passenger}}}"#);
     let mut scratch = PredicateScratch::default();
     let passes = try_bake_source(&json).unwrap().matches(
         &world,

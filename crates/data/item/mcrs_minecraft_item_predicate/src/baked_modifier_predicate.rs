@@ -14,9 +14,8 @@ use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
+use crate::saved_leaf::UNREADABLE;
 use crate::saved_leaf::{double_bounds, id_bits, unreadable};
-
-const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BakedModifierPredicate {

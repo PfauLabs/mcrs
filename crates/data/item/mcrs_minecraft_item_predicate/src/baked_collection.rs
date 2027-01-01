@@ -9,9 +9,9 @@ use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::item_predicate_issue::ItemPredicateIssue;
+use crate::saved_leaf::UNREADABLE;
 use crate::saved_leaf::{int_bounds, unreadable};
 
-const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 const COUNT_TEST: u8 = 0;
 const COUNT_COUNT: u8 = 1;
 

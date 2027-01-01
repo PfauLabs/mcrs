@@ -171,12 +171,6 @@ fn a_condition_is_validated_against_the_key_set_of_the_node() {
 }
 
 fn loot_cnd_a_condition_without_its_parameter() {
-    let fresh = || XoroshiroRandom::new(42);
-    let after_one_float = || {
-        let mut random = fresh();
-        random.next_f32();
-        random
-    };
     let cases = [
         (
             "LOOT-CND-009",
@@ -194,7 +188,7 @@ fn loot_cnd_a_condition_without_its_parameter() {
             "LOOT-CND-004",
             r#"{"type": "minecraft:table_bonus", "enchantment": "minecraft:fortune", "chances": [0.0, 1.0]}"#,
             false,
-            after_one_float(),
+            after_floats(1),
         ),
         (
             "LOOT-CND-007",

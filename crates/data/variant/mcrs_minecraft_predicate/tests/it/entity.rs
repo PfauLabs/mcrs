@@ -17,7 +17,7 @@ use mcrs_minecraft_registry_fixtures::{
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
-use crate::crowd::{Crowd, Held, Mob, Worn, tables};
+use crate::crowd::{Crowd, Held, Mob, Worn, alternate, nested_mobs, tables};
 
 const ORIGIN: DVec3 = DVec3::new(3.5, 64.0, 0.5);
 
@@ -613,27 +613,7 @@ fn an_empty_form_tests_only_what_its_rule_names_pred_gen_005() {
 }
 
 fn a_match_fails_past_its_bound_of_nested_entities() {
-    let rider = Mob {
-        vehicle: Some(0),
-        ..zombie()
-    };
-    let mut mobs = vec![Mob {
-        passengers: Some((1..=8).collect()),
-        ..zombie()
-    }];
-    mobs.extend((1..8).map(|_| rider.clone()));
-    mobs.push(Mob {
-        attack_target: Some(0),
-        ..rider
-    });
-    let world = crowd(mobs);
-    let alternate = |levels: usize| {
-        let mut json = r#"{"targeted_entity": {}}"#.to_owned();
-        for _ in 0..levels {
-            json = format!(r#"{{"vehicle": {{"passenger": {json}}}, "targeted_entity": {{}}}}"#);
-        }
-        format!(r#"{{"passenger": {json}}}"#)
-    };
+    let world = crowd(nested_mobs(zombie()));
     assert!(
         passes(&alternate(2), &world, Some(0)),
         "about a thousand nested matches"

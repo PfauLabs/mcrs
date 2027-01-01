@@ -19,9 +19,8 @@ use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::item_subject::ItemSubject;
+use crate::saved_leaf::UNREADABLE;
 use crate::saved_leaf::{id_bits, int_bounds, unreadable};
-
-const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedItemPredicate {

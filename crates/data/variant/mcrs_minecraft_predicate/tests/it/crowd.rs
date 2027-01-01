@@ -250,3 +250,28 @@ impl LocationView for Crowd {
         self.sky_light_level
     }
 }
+
+pub fn nested_mobs(base: Mob) -> Vec<Mob> {
+    let rider = Mob {
+        vehicle: Some(0),
+        ..base.clone()
+    };
+    let mut mobs = vec![Mob {
+        passengers: Some((1..=8).collect()),
+        ..base
+    }];
+    mobs.extend((1..8).map(|_| rider.clone()));
+    mobs.push(Mob {
+        attack_target: Some(0),
+        ..rider
+    });
+    mobs
+}
+
+pub fn alternate(levels: usize) -> String {
+    let mut json = r#"{"targeted_entity": {}}"#.to_owned();
+    for _ in 0..levels {
+        json = format!(r#"{{"vehicle": {{"passenger": {json}}}, "targeted_entity": {{}}}}"#);
+    }
+    format!(r#"{{"passenger": {json}}}"#)
+}

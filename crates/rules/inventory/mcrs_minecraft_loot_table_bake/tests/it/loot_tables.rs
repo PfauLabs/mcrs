@@ -11,21 +11,20 @@ use mcrs_minecraft_loot_condition_bake::{ConditionProblem, LootRegistriesMissing
 use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_loot_table::{BakedLoot, LootScratch, LootTables, RollError};
 use mcrs_minecraft_loot_table_bake::{
-    LootIssue, LootProbe, LootProblem, LootRejection, LootTableFile, ModifierFile, add_loot_tables,
-    bake_loot_tables,
+    LootIssue, LootProbe, LootProblem, LootRejection, LootTableFile, ModifierFile,
 };
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_fixtures::{
-    load_registries, test_additions, test_item_table, test_packs,
-};
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_test_alloc::allocations;
 
-use crate::fixture::{LOOT, block_table, blocks, context, names, state, stream, tool};
+use crate::fixture::{
+    LOOT, bake_pack, block_table, blocks, context, names, roll, state, stream, tool,
+};
 use crate::{entry_types, item_modifiers};
 
 const TABLES: &[(&str, &str)] = &[
@@ -376,47 +375,42 @@ const CHAIN_FILES: &[(&str, &str)] = &[
 ];
 
 pub static ADDED: LazyLock<(Registries, BakedLoot, Vec<LootIssue>)> = LazyLock::new(|| {
-    let mut additions = test_additions();
-    add_loot_tables(&mut additions);
-    additions.files.insert(
-        "t",
-        "data/t/tags/item/pair.json".to_owned(),
-        r#"{"values": ["minecraft:snowball", "minecraft:stick"]}"#,
-    );
-    for &(name, table) in TABLES {
-        let (namespace, path) = name.split_once(':').expect("a table name");
-        additions.files.insert(
+    bake_pack("t", |files| {
+        files.insert(
             "t",
-            format!("data/{namespace}/loot_table/{path}.json"),
-            table,
+            "data/t/tags/item/pair.json".to_owned(),
+            r#"{"values": ["minecraft:snowball", "minecraft:stick"]}"#,
         );
-    }
-    for link in 0..CHAIN {
-        additions.files.insert(
-            "t",
-            format!("data/d/loot_table/chain/{link}.json"),
-            chain_table(link),
-        );
-    }
-    for (path, text) in provider_chain("a", 32)
-        .into_iter()
-        .chain(provider_chain("b", 33))
-    {
-        additions.files.insert("t", path, text);
-    }
-    for row in CHAIN_ROWS {
-        for (path, text) in table_chain(row.chain, row.tables, row.rolls) {
-            additions.files.insert("t", path, text);
+        for &(name, table) in TABLES {
+            let (namespace, path) = name.split_once(':').expect("a table name");
+            files.insert(
+                "t",
+                format!("data/{namespace}/loot_table/{path}.json"),
+                table,
+            );
         }
-    }
-    for &(path, text) in CHAIN_FILES {
-        additions.files.insert("t", path.to_owned(), text);
-    }
-    additions.embedded_packs.push("t".to_owned());
-    let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = bake_loot_tables(blocks(), &registries, &test_item_table())
-        .expect("the loot registries are declared");
-    (registries, loot, issues)
+        for link in 0..CHAIN {
+            files.insert(
+                "t",
+                format!("data/d/loot_table/chain/{link}.json"),
+                chain_table(link),
+            );
+        }
+        for (path, text) in provider_chain("a", 32)
+            .into_iter()
+            .chain(provider_chain("b", 33))
+        {
+            files.insert("t", path, text);
+        }
+        for row in CHAIN_ROWS {
+            for (path, text) in table_chain(row.chain, row.tables, row.rolls) {
+                files.insert("t", path, text);
+            }
+        }
+        for &(path, text) in CHAIN_FILES {
+            files.insert("t", path.to_owned(), text);
+        }
+    })
 });
 
 pub fn added_table(name: &str) -> Id<mcrs_minecraft_loot::registry_keys::LootTable> {
@@ -529,24 +523,8 @@ fn roll_added(name: &str) -> Vec<(String, u8)> {
 }
 
 pub fn roll_with_stream(name: &str) -> (Vec<(String, u8)>, XoroshiroRandom) {
-    let table = added_table(name);
-    let mut random = stream(&ADDED.1.tables, table, 0);
-    let mut stacks = Vec::new();
-    ADDED
-        .1
-        .tables
-        .roll(
-            table,
-            LootInputs {
-                named: &ADDED.1.named,
-                context: &context(state("minecraft:stone", &[]), None),
-                world: &BlockHost::none(),
-            },
-            &mut random,
-            &mut LootScratch::new(),
-            &mut stacks,
-        )
-        .expect("a block context");
+    let context = context(state("minecraft:stone", &[]), None);
+    let (stacks, random) = roll(&ADDED.1, added_table(name), &context, &BlockHost::none(), 0);
     (names(stacks), random)
 }
 

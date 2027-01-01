@@ -7,7 +7,7 @@ use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
 
-const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
+pub(crate) const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 
 pub(crate) fn int_bounds(value: ValueRef<'_>) -> Result<MinMaxBounds<i32>, ShapeError> {
     ValueView::int_bounds(value).map(|(min, max)| MinMaxBounds { min, max })

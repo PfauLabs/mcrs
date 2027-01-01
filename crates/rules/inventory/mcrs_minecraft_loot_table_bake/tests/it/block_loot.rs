@@ -2,16 +2,13 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::BlockHost;
-use mcrs_minecraft_loot_condition::LootInputs;
 use mcrs_minecraft_loot_condition_bake::ConditionProblem;
-use mcrs_minecraft_loot_table::LootScratch;
-use mcrs_minecraft_loot_table_bake::{LootProblem, add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_registry_fixtures::{
-    load_registries, test_additions, test_item_table, test_packs,
-};
+use mcrs_minecraft_loot_table_bake::LootProblem;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::fixture::{Around, LOOT, block_table, blocks, context, names, state, stream, tool};
+use crate::fixture::{
+    Around, LOOT, bake_pack, block_table, blocks, context, names, roll, state, tool,
+};
 use crate::loot_tables::loot_ctx_012_a_context_without_a_required_parameter_is_refused;
 
 struct Break<'a> {
@@ -41,24 +38,11 @@ impl Break<'_> {
         let mut cx = context(self.state, self.tool.as_ref());
         cx.this_entity = self.this_entity.then_some(());
         cx.explosion_radius = self.explosion_radius;
-        let mut stacks = Vec::new();
-        LOOT.0
-            .tables
-            .roll(
-                table,
-                LootInputs {
-                    named: &LOOT.0.named,
-                    context: &cx,
-                    world: &Around {
-                        blocks: self.around,
-                        main_hand: None,
-                    },
-                },
-                &mut stream(&LOOT.0.tables, table, tick),
-                &mut LootScratch::new(),
-                &mut stacks,
-            )
-            .expect("a block context");
+        let around = Around {
+            blocks: self.around,
+            main_hand: None,
+        };
+        let (stacks, _) = roll(&LOOT.0, table, &cx, &around, tick);
         names(stacks.into_iter().filter(Option::is_some))
     }
 
@@ -213,39 +197,37 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
         ("coarse_dirt", "any_of", r##""#t:missing""##, false),
         ("cobblestone", "any_of", r##""#t:loop""##, false),
     ];
-    let mut additions = test_additions();
-    add_loot_tables(&mut additions);
-    let files = &mut additions.files;
-    for (name, chance) in [("pass", 1.0), ("fail", 0.0)] {
-        files.insert(
-            "tags",
-            format!("data/t/predicate/{name}.json"),
-            format!(r#"{{"type": "minecraft:random_chance", "chance": {chance:.1}}}"#),
-        );
-    }
-    for name in ["loop_a", "loop_b", "loop_c", "loop_d"] {
-        files.insert(
-            "tags",
-            format!("data/t/predicate/{name}.json"),
-            r##"{"type": "minecraft:any_of", "terms": "#t:loop"}"##,
-        );
-    }
-    for (name, values) in [
-        ("mixed", r#"["t:pass", "t:fail"]"#),
-        ("passing", r#"["t:pass"]"#),
-        (
-            "loop",
-            r#"["t:loop_a", "t:loop_b", "t:loop_c", "t:loop_d"]"#,
-        ),
-    ] {
-        files.insert(
-            "tags",
-            format!("data/t/tags/predicate/{name}.json"),
-            format!(r#"{{"values": {values}}}"#),
-        );
-    }
-    for (block, kind, terms, _) in cases {
-        files.insert(
+    let (_, loot, issues) = bake_pack("tags", |files| {
+        for (name, chance) in [("pass", 1.0), ("fail", 0.0)] {
+            files.insert(
+                "tags",
+                format!("data/t/predicate/{name}.json"),
+                format!(r#"{{"type": "minecraft:random_chance", "chance": {chance:.1}}}"#),
+            );
+        }
+        for name in ["loop_a", "loop_b", "loop_c", "loop_d"] {
+            files.insert(
+                "tags",
+                format!("data/t/predicate/{name}.json"),
+                r##"{"type": "minecraft:any_of", "terms": "#t:loop"}"##,
+            );
+        }
+        for (name, values) in [
+            ("mixed", r#"["t:pass", "t:fail"]"#),
+            ("passing", r#"["t:pass"]"#),
+            (
+                "loop",
+                r#"["t:loop_a", "t:loop_b", "t:loop_c", "t:loop_d"]"#,
+            ),
+        ] {
+            files.insert(
+                "tags",
+                format!("data/t/tags/predicate/{name}.json"),
+                format!(r#"{{"values": {values}}}"#),
+            );
+        }
+        for (block, kind, terms, _) in cases {
+            files.insert(
             "tags",
             format!("data/minecraft/loot_table/blocks/{block}.json"),
             format!(
@@ -253,11 +235,8 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
                 "entries": [{{"type": "minecraft:item", "name": "minecraft:stick"}}]}}]}}"#
             ),
         );
-    }
-    additions.embedded_packs.push("tags".to_owned());
-    let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = bake_loot_tables(blocks(), &registries, &test_item_table())
-        .expect("the loot registries are declared");
+        }
+    });
 
     let (looped, issues): (Vec<_>, Vec<_>) = issues
         .into_iter()
@@ -274,20 +253,7 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
     for (block, kind, terms, passes) in cases {
         let state = state(&format!("minecraft:{block}"), &[]);
         let table = block_table(&loot.tables, state);
-        let mut out = Vec::new();
-        loot.tables
-            .roll(
-                table,
-                LootInputs {
-                    named: &loot.named,
-                    context: &context(state, None),
-                    world: &BlockHost::none(),
-                },
-                &mut stream(&loot.tables, table, 0),
-                &mut LootScratch::new(),
-                &mut out,
-            )
-            .expect("a block context");
+        let (out, _) = roll(&loot, table, &context(state, None), &BlockHost::none(), 0);
         assert_eq!(!out.is_empty(), passes, "{kind} {terms}");
     }
 }

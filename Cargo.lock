@@ -11364,6 +11364,7 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_value_provider",
+ "mcrs_test_alloc",
  "mcrs_voxel",
  "serde",
  "serde_json",

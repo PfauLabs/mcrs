@@ -14,8 +14,7 @@ pub struct LightPredicate {
 impl LightPredicate {
     #[must_use]
     pub(crate) fn matches<W: LocationView>(&self, world: &W, pos: BlockPos) -> bool {
-        world.is_loaded(pos)
-            && raw_brightness(world, pos).is_some_and(|light| self.light.matches(light))
+        raw_brightness(world, pos).is_some_and(|light| self.light.matches(light))
     }
 }
 

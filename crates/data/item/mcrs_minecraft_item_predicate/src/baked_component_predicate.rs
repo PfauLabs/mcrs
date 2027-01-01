@@ -24,9 +24,9 @@ use crate::baked_enchantment_predicate::BakedEnchantmentPredicate;
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::item_predicate_issue::ItemPredicateIssue;
+use crate::saved_leaf::UNREADABLE;
 use crate::saved_leaf::{int_bounds, unreadable};
 
-const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 const DAMAGE_DURABILITY: u8 = 0;
 const DAMAGE_DAMAGE: u8 = 1;
 const ATTRIBUTE_MODIFIERS_MODIFIERS: u8 = 0;
