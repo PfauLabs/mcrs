@@ -250,8 +250,8 @@ The [specifications](docs/spec/) describe behaviour. The [design decisions](docs
 explain why the code is organised this way.
 
 ```sh
-cargo nextest run -p mcrs_minecraft_status_ping
-cargo clippy -p mcrs_minecraft_status_ping --all-targets -- -D warnings
+cargo nextest run -p <crate>
+cargo clippy -p <crate> --all-targets -- -D warnings
 ```
 
 [Updating game data](tools/mcrs_minecraft_update/README.md) · [Issues](https://github.com/PfauLabs/mcrs/issues) · [Discord](https://discord.gg/ged3nMRzwG)
