@@ -106,8 +106,9 @@ fn a_player_in_the_game_cannot_take_from_the_locked_slot() {
         Refusal::Denied(_) => None,
     });
     assert_eq!(outcome, Err(Some(Reason::TakeDenied)));
-    assert!(
-        capture(world, player).exact(&items()),
+    assert_eq!(
+        capture(world, player),
+        items(),
         "a refused take changes no slot"
     );
 
@@ -141,8 +142,9 @@ fn a_request_of_a_frozen_player_is_denied_with_the_source_of_the_plugin() {
         Some(&Frozen { denied: 1 }),
         "the plugin counts its denial"
     );
-    assert!(
-        capture(world, frozen).exact(&items()),
+    assert_eq!(
+        capture(world, frozen),
+        items(),
         "a denied request changes no slot"
     );
 

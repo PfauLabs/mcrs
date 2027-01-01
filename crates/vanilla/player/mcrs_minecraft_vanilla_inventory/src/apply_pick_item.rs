@@ -19,8 +19,8 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_inventory_player::PickMode;
 use mcrs_minecraft_inventory_player::PickPlan;
+use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_player::Probe;
 use mcrs_minecraft_inventory_player::plan_pick;
 use mcrs_minecraft_inventory_transaction::Op;
@@ -50,9 +50,9 @@ pub(crate) fn apply_pick_item(
         return;
     };
     let mode = if is_creative(game_mode) {
-        PickMode::Creative
+        PlayerMode::Creative
     } else {
-        PickMode::Survival
+        PlayerMode::NotCreative
     };
     let probe = |slot: u16| {
         let Some(stack) = slots.get(usize::from(slot)) else {

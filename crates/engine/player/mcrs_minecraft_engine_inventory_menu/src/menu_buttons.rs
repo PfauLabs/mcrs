@@ -1,21 +1,21 @@
 use bevy_ecs::component::Component;
-use mcrs_minecraft_inventory_drag::entry_bit;
+use mcrs_minecraft_inventory_drag::EntrySet;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MenuButtons {
-    bits: u128,
+    bits: EntrySet,
 }
 
 impl MenuButtons {
     #[must_use]
     pub fn with(self, entry: u16) -> Self {
-        Self {
-            bits: self.bits | entry_bit(entry),
-        }
+        let mut bits = self.bits;
+        bits.insert(entry);
+        Self { bits }
     }
 
     #[must_use]
     pub fn contains(&self, entry: u16) -> bool {
-        self.bits & entry_bit(entry) != 0
+        self.bits.contains(entry)
     }
 }

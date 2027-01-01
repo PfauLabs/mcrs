@@ -24,10 +24,10 @@ pub enum PlayerMode {
 
 impl SlotFilter {
     #[must_use]
-    pub fn place(self, offer: Offer) -> Filter {
+    pub fn place(self, wear: Option<EquipSlot>) -> Filter {
         let permits = match self {
             Self::Any => true,
-            Self::Armour(slot) => offer.wear == Some(EquipSlot::Armour(slot)),
+            Self::Armour(slot) => wear == Some(EquipSlot::Armour(slot)),
             Self::CraftResult => false,
         };
         if permits {
@@ -44,9 +44,4 @@ impl SlotFilter {
             _ => Filter::Permits,
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Offer {
-    pub wear: Option<EquipSlot>,
 }

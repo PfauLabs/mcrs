@@ -28,15 +28,6 @@ impl MenuRange {
     }
 }
 
-impl IntoIterator for MenuRange {
-    type Item = u16;
-    type IntoIter = MenuRangeIter;
-
-    fn into_iter(self) -> MenuRangeIter {
-        self.iter()
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct MenuRangeIter {
     indices: Range<u16>,

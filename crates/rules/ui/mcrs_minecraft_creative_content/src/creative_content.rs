@@ -20,30 +20,6 @@ struct TabList {
 }
 
 impl CreativeContent {
-    fn collect<L: NameIds + IdNames>(
-        report: &CreativeReport,
-        session: SessionInputs<'_, L>,
-    ) -> BuiltCreativeContent {
-        let mut tabs: Vec<TabList> = Vec::with_capacity(report.tabs().len());
-        let mut search_list: Vec<ItemStack> = Vec::new();
-        for tab in report.tabs() {
-            let mut stacks = build_list(report, tab, ListKind::TabList, &session);
-            remove_same_stacks(&mut stacks);
-            let search = build_list(report, tab, ListKind::SearchList, &session);
-            search_list.extend_from_slice(&search);
-            tabs.push(TabList {
-                tab: tab.id().to_buf(),
-                stacks,
-                search,
-            });
-        }
-        remove_same_stacks(&mut search_list);
-        BuiltCreativeContent {
-            content: Self { tabs },
-            search_stacks: search_list,
-        }
-    }
-
     fn tab(&self, tab: ResourceLocation<'_>) -> Option<&TabList> {
         self.tabs.iter().find(|list| list.tab == tab)
     }
@@ -76,24 +52,20 @@ fn build_list<L: NameIds + IdNames>(
     let list = tab.list(kind);
     let saved = list.stacks();
     stacks.reserve(saved.len());
+    let item = |stack| {
+        read_saved(stack, session.names)
+            .ok()
+            .map(|template| ItemStack::normalize(template, session.items))
+    };
     let mut next = 0;
     for span in list.spans() {
         let fixed = saved.get(next..span.stacks.start).unwrap_or_default();
-        stacks.extend(
-            fixed
-                .iter()
-                .filter_map(|stack| read_saved(stack, session.names).ok())
-                .map(|template| ItemStack::normalize(template, session.items)),
-        );
+        stacks.extend(fixed.iter().filter_map(item));
         group_stacks::push_group_stacks(span.group, session, &mut stacks);
         next = span.stacks.end;
     }
     let rest = saved.get(next..).unwrap_or_default();
-    stacks.extend(
-        rest.iter()
-            .filter_map(|stack| read_saved(stack, session.names).ok())
-            .map(|template| ItemStack::normalize(template, session.items)),
-    );
+    stacks.extend(rest.iter().filter_map(item));
     stacks.retain(|stack| is_enabled(report, stack, session));
     stacks
 }
@@ -111,13 +83,10 @@ fn is_enabled<L: IdNames>(
 
 pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {
     let mut order: Vec<usize> = (0..stacks.len()).collect();
-    order.sort_by_key(|&index| {
-        stacks
-            .get(index)
-            .map(mcrs_minecraft_item_stack::ItemStack::kind)
-    });
+    let kind = |index: usize| stacks.get(index).map(ItemStack::kind);
+    order.sort_by_key(|&index| kind(index));
     let mut keep = vec![true; stacks.len()];
-    for item in order.chunk_by(|left, right| same_kind(stacks, *left, *right)) {
+    for item in order.chunk_by(|left, right| kind(*left) == kind(*right)) {
         for (at, &index) in item.iter().enumerate() {
             let Some(stack) = stacks.get(index) else {
                 continue;
@@ -138,15 +107,6 @@ pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {
     stacks.retain(|_| flags.next().unwrap_or(true));
 }
 
-fn same_kind(stacks: &[ItemStack], left: usize, right: usize) -> bool {
-    stacks
-        .get(left)
-        .map(mcrs_minecraft_item_stack::ItemStack::kind)
-        == stacks
-            .get(right)
-            .map(mcrs_minecraft_item_stack::ItemStack::kind)
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct BuiltCreativeContent {
     pub content: CreativeContent,
@@ -159,6 +119,23 @@ impl BuiltCreativeContent {
         report: &CreativeReport,
         session: SessionInputs<'_, L>,
     ) -> Self {
-        CreativeContent::collect(report, session)
+        let mut tabs: Vec<TabList> = Vec::with_capacity(report.tabs().len());
+        let mut search_list: Vec<ItemStack> = Vec::new();
+        for tab in report.tabs() {
+            let mut stacks = build_list(report, tab, ListKind::TabList, &session);
+            remove_same_stacks(&mut stacks);
+            let search = build_list(report, tab, ListKind::SearchList, &session);
+            search_list.extend_from_slice(&search);
+            tabs.push(TabList {
+                tab: tab.id().to_buf(),
+                stacks,
+                search,
+            });
+        }
+        remove_same_stacks(&mut search_list);
+        Self {
+            content: CreativeContent { tabs },
+            search_stacks: search_list,
+        }
     }
 }

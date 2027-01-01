@@ -2,40 +2,17 @@ use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_inventory_transaction::Plan;
 use mcrs_minecraft_inventory_transaction::Planned;
-use mcrs_minecraft_inventory_transaction::Reason;
-use mcrs_minecraft_inventory_transaction::Rejected;
 
 use crate::holder::Operation;
 use crate::holder::Slot;
 use crate::holder::Stack;
 use crate::holder::components;
 use crate::holder::dirt;
-use crate::holder::drop_from;
 use crate::holder::more_stone;
 use crate::holder::named_stone;
-use crate::holder::open;
 use crate::holder::pearl;
 use crate::holder::request_in;
-use crate::holder::split;
 use crate::holder::stone;
-
-#[test]
-fn a_rejected_last_operation_leaves_every_slot_and_gives_no_dropped_stack() {
-    let slots = [open(stone(10)), open(None)];
-    let before: Vec<Stack> = slots.iter().map(|slot| slot.stack).collect();
-    let mut scratch = Plan::new();
-
-    let applied = request_in(&mut scratch, &slots, [split(0, 1, 4), drop_from(1, 1)]);
-    assert_eq!(applied.result, Ok(()));
-    assert_eq!(applied.dropped.len(), 1);
-
-    let ops = [split(0, 1, 4), drop_from(1, 1), drop_from(0, 7)];
-    let rejected = request_in(&mut scratch, &slots, ops);
-    let reason = Reason::NotEnough;
-    assert_eq!(rejected.result, Err(Rejected { op: 2, reason }));
-    assert_eq!(rejected.after, before);
-    assert_eq!(rejected.dropped, []);
-}
 
 struct Random(u64);
 

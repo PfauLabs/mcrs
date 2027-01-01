@@ -18,5 +18,5 @@ pub use layout::HOTBAR;
 pub use layout::INVENTORY_SLOTS;
 pub use layout::MAIN;
 pub use layout::OFF_HAND;
-pub use pick::{PickMode, PickPlan, Probe, plan_pick};
-pub use slot_filter::{ArmourLock, Offer, PlayerMode, SlotFilter};
+pub use pick::{PickPlan, Probe, plan_pick};
+pub use slot_filter::{ArmourLock, PlayerMode, SlotFilter};

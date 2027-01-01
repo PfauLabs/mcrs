@@ -55,7 +55,7 @@ pub(crate) fn drag_click<M: Menu<Slot = S::Slot>, S: Slots>(
                 return Ok(PlannedClick::Operations);
             };
             let target = view.entry(index)?;
-            let room = kind == DragKind::Full || u32::from(carried.count) > drag.len();
+            let room = kind == DragKind::Full || u32::from(carried.count) > drag.entries().len();
             if room && joins(view, index, &target, carried).is_some() {
                 drag.insert(index);
             }
@@ -77,8 +77,8 @@ fn admits<M: Menu<Slot = S::Slot>, S: Slots>(
     index: u16,
     target: &Seat<S>,
     carried: Planned<S::Stack>,
-) -> bool {
-    drag_entry(view, index, target, carried).is_some() && view.place(target, carried)
+) -> Option<DragEntry> {
+    drag_entry(view, index, target, carried).filter(|_| view.place(target, carried))
 }
 
 fn end<M: Menu<Slot = S::Slot>, S: Slots>(
@@ -89,7 +89,7 @@ fn end<M: Menu<Slot = S::Slot>, S: Slots>(
     carried: Planned<S::Stack>,
     ops: &mut Ops<S>,
 ) -> Result<PlannedClick, ClickError> {
-    let size = drag.len();
+    let size = drag.entries().len();
     let split = DragSplit::from_carried(kind, &carried, size);
     match (size, kind) {
         (0, _) | (1, DragKind::Full) => {}
@@ -99,6 +99,7 @@ fn end<M: Menu<Slot = S::Slot>, S: Slots>(
                 button: u8::from(kind == DragKind::Single),
                 clicked: drag
                     .entries()
+                    .iter()
                     .next()
                     .map_or(Clicked::Nowhere, Clicked::Entry),
             };
@@ -124,17 +125,13 @@ fn spread<M: Menu<Slot = S::Slot>, S: Slots>(
     carried: Planned<S::Stack>,
     ops: &mut Ops<S>,
 ) -> Result<(), ClickError> {
-    for index in drag.entries() {
+    for index in drag.entries().iter() {
         let target = view.entry(index)?;
-        if !admits(view, index, &target, carried) {
+        let Some(entry) = admits(view, index, &target, carried) else {
             continue;
-        }
-        let held = target.stack.map_or(0, |held| held.count);
-        let cap = target.cap(carried);
-        let filled = split
-            .entry(DragEntry { held, cap })
-            .map_or(held, EntryPreview::count);
-        let count = filled.saturating_sub(held);
+        };
+        let filled = split.entry(entry).map_or(entry.held, EntryPreview::count);
+        let count = filled.saturating_sub(entry.held);
         if count > 0 {
             ops.push(Op::Split {
                 from: cursor.slot,
@@ -155,17 +152,13 @@ fn fill<M: Menu<Slot = S::Slot>, S: Slots>(
     ops: &mut Ops<S>,
 ) -> Result<(), ClickError> {
     let mut left = i32::from(carried.count);
-    for index in drag.entries() {
+    for index in drag.entries().iter() {
         let target = view.entry(index)?;
-        if !admits(view, index, &target, carried) {
+        let Some(entry) = admits(view, index, &target, carried) else {
             continue;
-        }
-        let held = target.stack.map_or(0, |held| held.count);
-        let cap = target.cap(carried);
-        let full = split
-            .entry(DragEntry { held, cap })
-            .map_or(held, EntryPreview::count);
-        if held == full {
+        };
+        let full = split.entry(entry).map_or(entry.held, EntryPreview::count);
+        if entry.held == full {
             continue;
         }
         ops.push(Op::Set {
@@ -176,7 +169,7 @@ fn fill<M: Menu<Slot = S::Slot>, S: Slots>(
             }),
             count: full,
         })?;
-        left -= i32::from(full) - i32::from(held);
+        left -= i32::from(full) - i32::from(entry.held);
     }
     let count = u8::try_from(left.max(0)).unwrap_or(u8::MAX);
     ops.push(Op::Set {

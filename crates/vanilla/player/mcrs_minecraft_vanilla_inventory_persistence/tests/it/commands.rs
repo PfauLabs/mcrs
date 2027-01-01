@@ -84,13 +84,7 @@ fn capture_gives_back_the_restored_items() {
         })
         .expect("the capture runs");
 
-    assert!(
-        captured
-            .0
-            .as_ref()
-            .is_some_and(|captured| captured.exact(&items)),
-        "the restored values come back"
-    );
+    assert_eq!(captured.0, Some(items), "the restored values come back");
     assert!(
         captured.1.is_none(),
         "an entity without holders is no player"
