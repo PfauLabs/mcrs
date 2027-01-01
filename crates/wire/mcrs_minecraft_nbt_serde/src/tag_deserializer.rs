@@ -57,7 +57,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<CompoundRef<'de>> {
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
         visitor.visit_map(Entries {
             iter: self.0.iter(),
-            value: None,
+            entry: None,
         })
     }
 
@@ -180,7 +180,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<TagRef<'de>> {
             TagRef::Compound(v) if v.iter().take(2).count() == 1 => {
                 visitor.visit_enum(MapAccessDeserializer::new(Entries {
                     iter: v.iter(),
-                    value: None,
+                    entry: None,
                 }))
             }
             _ => self.deserialize_any(visitor),
@@ -198,7 +198,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<TagRef<'de>> {
 
 struct Entries<'de, I> {
     iter: I,
-    value: Option<TagRef<'de>>,
+    entry: Option<(TextRef<'de>, TagRef<'de>)>,
 }
 
 impl<'de, I: Iterator<Item = (TextRef<'de>, TagRef<'de>)>> de::MapAccess<'de> for Entries<'de, I> {
@@ -206,10 +206,10 @@ impl<'de, I: Iterator<Item = (TextRef<'de>, TagRef<'de>)>> de::MapAccess<'de> fo
 
     #[inline]
     fn next_key_seed<K: DeserializeSeed<'de>>(&mut self, seed: K) -> Result<Option<K::Value>> {
-        let Some((key, value)) = self.iter.next() else {
+        self.entry = self.iter.next();
+        let Some((key, _)) = &self.entry else {
             return Ok(None);
         };
-        self.value = Some(value);
         match key.as_str() {
             Cow::Borrowed(key) => seed.deserialize(BorrowedStrDeserializer::new(key)),
             Cow::Owned(key) => seed.deserialize(key.into_deserializer()),
@@ -219,10 +219,9 @@ impl<'de, I: Iterator<Item = (TextRef<'de>, TagRef<'de>)>> de::MapAccess<'de> fo
 
     #[inline]
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value> {
-        let value = self
-            .value
-            .take()
-            .ok_or_else(|| de::Error::custom("a value is read after its key"))?;
+        let Some((_, value)) = self.entry else {
+            return Err(de::Error::custom("a value is read after its key"));
+        };
         seed.deserialize(TagDeserializer(value))
     }
 
