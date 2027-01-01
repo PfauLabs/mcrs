@@ -46,7 +46,7 @@ use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGene
 use mcrs_minecraft_world_preset::dimension::{DimensionEntries, DimensionEntry, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use bevy_math::DVec3;
+use bevy_math::{DVec3, Vec2};
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
@@ -55,10 +55,13 @@ use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
+use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
+use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_protocol::Bounded;
@@ -215,6 +218,22 @@ pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
         chat_mode: ClientChatMode(ChatMode::Enabled),
         locale: ClientLocale("en_us".into()),
     }
+}
+
+pub fn joining_snapshot(
+    position: DVec3,
+    rotation: Vec2,
+    client_info: Option<ClientInfo>,
+) -> PersistedSnapshot {
+    let mut snapshot = PersistedSnapshot::default();
+    snapshot.insert_transform(Transform {
+        translation: position,
+        rotation: Rotation::new(rotation.x, rotation.y),
+    });
+    if let Some(info) = client_info {
+        snapshot.insert_client_info(&info);
+    }
+    snapshot
 }
 
 pub use mcrs_minecraft_region_disk::{CorpusBlockStates, RegistryBiomes};

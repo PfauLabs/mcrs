@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::PlayerFileState;
 use mcrs_minecraft_engine_player_state::{LoadedClientPlugin, UnloadedClient};
-use mcrs_minecraft_engine_player_swing::{PlayerSwing, PlayerSwingPlugin};
+use mcrs_minecraft_engine_player_swing::PlayerSwingPlugin;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -29,6 +29,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{ServerboundPlayerAction, 
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_snbt::parse_compound;
+use mcrs_minecraft_swing::SwingTracker;
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
 use mcrs_voxel::BlockPos;
 
@@ -71,7 +72,7 @@ fn spawn_player(world: &mut World, loaded: bool, mode: GameMode) -> Entity {
     let mut entity = world.spawn((
         Owner(PlayerSession(1)),
         PlayerGameMode(mode),
-        PlayerSwing::default(),
+        SwingTracker::default(),
         PlayerFileState::default(),
         Slots::new(41),
         Selected(0),
@@ -111,8 +112,8 @@ fn punch_requires_loaded_alive_non_spectator_and_reads_attack_animation() {
     punch(app.world_mut(), unloaded);
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(unloaded),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(unloaded),
+        Some(&SwingTracker::default()),
         "SWG-SRC-002: unloaded client punch is ignored"
     );
 
@@ -120,8 +121,8 @@ fn punch_requires_loaded_alive_non_spectator_and_reads_attack_animation() {
     punch(app.world_mut(), spectator);
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(spectator),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(spectator),
+        Some(&SwingTracker::default()),
         "SWG-SRC-002: spectator punch is ignored"
     );
 
@@ -132,8 +133,8 @@ fn punch_requires_loaded_alive_non_spectator_and_reads_attack_animation() {
     punch(app.world_mut(), dead);
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(dead),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(dead),
+        Some(&SwingTracker::default()),
         "SWG-SRC-002: dead player punch is ignored"
     );
 
@@ -153,7 +154,7 @@ fn punch_requires_loaded_alive_non_spectator_and_reads_attack_animation() {
     punch(app.world_mut(), alive);
     app.update();
 
-    let tracker = app.world().get::<PlayerSwing>(alive).unwrap().0;
+    let tracker = *app.world().get::<SwingTracker>(alive).unwrap();
     assert!(
         !tracker.can_start(105),
         "SWG-CMP-002: punch reads attack_animation duration 10 (blocks T+5)"
@@ -183,8 +184,8 @@ fn stab_requires_piercing_weapon_and_ignores_non_stab_actions() {
     player_action(app.world_mut(), player, PlayerAction::Stab);
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(player),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(player),
+        Some(&SwingTracker::default()),
         "SWG-SRC-003: stab without main-hand piercing_weapon (even with off-hand spear) must emit no swing"
     );
 
@@ -207,8 +208,8 @@ fn stab_requires_piercing_weapon_and_ignores_non_stab_actions() {
     }
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(player),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(player),
+        Some(&SwingTracker::default()),
         "SWG-SRC-003: non-stab player actions emit no swing"
     );
 
@@ -222,14 +223,14 @@ fn stab_requires_piercing_weapon_and_ignores_non_stab_actions() {
     player_action(app.world_mut(), unloaded, PlayerAction::Stab);
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(unloaded),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(unloaded),
+        Some(&SwingTracker::default()),
         "PLD-DTH-003: a stab of a client that is not loaded emits no swing"
     );
 
     player_action(app.world_mut(), player, PlayerAction::Stab);
     app.update();
-    let tracker = app.world().get::<PlayerSwing>(player).unwrap().0;
+    let tracker = *app.world().get::<SwingTracker>(player).unwrap();
     assert!(
         !tracker.can_start(106),
         "SWG-SRC-003: spear stab duration 12 blocks T+6"

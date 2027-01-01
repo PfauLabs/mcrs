@@ -7,9 +7,8 @@ use mcrs_minecraft_engine_bridge::{
 };
 use mcrs_minecraft_engine_bus::to;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
-use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
+use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
 use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -29,7 +28,7 @@ fn own_properties(
     session: PlayerSession,
     profile: &GameProfile,
 ) -> Vec<Vec<Property>> {
-    let snapshot = PersistedSnapshot::joining_player(DVec3::new(8.5, 64.0, 8.5), Vec2::ZERO, None);
+    let snapshot = crate::support::joining_snapshot(DVec3::new(8.5, 64.0, 8.5), Vec2::ZERO, None);
     let dim = server.dim;
     let world = server.app.world_mut();
     let anchor = world

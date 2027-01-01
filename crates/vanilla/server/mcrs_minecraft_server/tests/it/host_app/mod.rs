@@ -52,7 +52,6 @@ use mcrs_minecraft_engine_health::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
 use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
-use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::{EntityTeleportRequest, TeleportSync};
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::open_dimensions;
@@ -305,7 +304,7 @@ pub fn join(
                 id: Uuid::new_v4(),
                 ..test_profile()
             },
-            snapshot: PersistedSnapshot::joining_player(
+            snapshot: crate::support::joining_snapshot(
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),
@@ -650,7 +649,7 @@ pub fn acknowledge_configuration(app: &mut App, connection: Entity) {
 }
 
 fn joining_snapshot(arrival: &Arrival<'_>) -> PersistedSnapshot {
-    PersistedSnapshot::joining_player(
+    crate::support::joining_snapshot(
         arrival.position,
         Vec2::ZERO,
         Some(crate::support::client_info_with_view_distance(

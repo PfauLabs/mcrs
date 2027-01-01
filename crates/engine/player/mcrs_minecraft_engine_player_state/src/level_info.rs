@@ -19,20 +19,6 @@ pub struct LevelInfo {
     tick_state: Option<TickState>,
 }
 
-impl LevelInfo {
-    fn new(
-        time: PacketPayload,
-        weather: Option<WeatherLevel>,
-        tick_state: Option<TickState>,
-    ) -> Self {
-        Self {
-            time,
-            weather,
-            tick_state,
-        }
-    }
-}
-
 pub fn level_info_packets(
     session: PlayerSession,
     level: LevelInfo,
@@ -69,18 +55,19 @@ impl LevelState<'_, '_> {
 
     #[must_use]
     pub fn level_info(&self) -> LevelInfo {
-        LevelInfo::new(
-            set_time_payload(
+        LevelInfo {
+            time: set_time_payload(
                 *self.game_time,
                 self.clocks.as_deref().unwrap_or(&WorldClocks::default()),
                 self.advance_time.as_deref().is_none_or(|advance| advance.0),
             ),
-            self.weather
+            weather: self
+                .weather
                 .as_deref()
                 .filter(|_| !self.weather_dimensions.is_empty())
                 .map(|weather| weather.level),
-            self.tick_state.as_deref().copied(),
-        )
+            tick_state: self.tick_state.as_deref().copied(),
+        }
     }
 }
 
@@ -136,7 +123,11 @@ mod tests {
             let mut events = Vec::new();
             level_info_packets(
                 PlayerSession(1),
-                LevelInfo::new(time, weather, None),
+                LevelInfo {
+                    time,
+                    weather,
+                    tick_state: None,
+                },
                 |packet| {
                     if let PacketPayload::GameEvent(ClientboundGameEvent { game_event }) =
                         packet.data

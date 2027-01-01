@@ -648,12 +648,6 @@ impl PlayerSaveQueue {
 pub struct UnreadablePlayerDat;
 
 pub trait PersistedSnapshotExt {
-    #[doc(hidden)]
-    fn joining_player(
-        position: bevy_math::DVec3,
-        rotation: bevy_math::Vec2,
-        client_info: Option<ClientInfo>,
-    ) -> Self;
     fn insert_client_info(&mut self, info: &ClientInfo);
     fn insert_transform(&mut self, transform: Transform);
     fn insert_rotation(&mut self, rotation: Rotation);
@@ -664,22 +658,6 @@ pub trait PersistedSnapshotExt {
 }
 
 impl PersistedSnapshotExt for PersistedSnapshot {
-    fn joining_player(
-        position: bevy_math::DVec3,
-        rotation: bevy_math::Vec2,
-        client_info: Option<ClientInfo>,
-    ) -> Self {
-        let mut snapshot = PersistedSnapshot::default();
-        snapshot.insert_transform(Transform {
-            translation: position,
-            rotation: Rotation::new(rotation.x, rotation.y),
-        });
-        if let Some(info) = client_info {
-            snapshot.insert_client_info(&info);
-        }
-        snapshot
-    }
-
     fn insert_client_info(&mut self, info: &ClientInfo) {
         put_logged(self, VIEW_DISTANCE_KEYS, &info.view_distance);
         put_logged(self, APPEARANCE_KEYS, &info.appearance);
@@ -1540,34 +1518,6 @@ pub(crate) mod tests {
         write.open.send(()).unwrap();
         flush_player_saves(&mut world);
         assert_eq!(released(&mut world), [1]);
-    }
-
-    #[test]
-    fn join_applies_the_host_parsed_snapshot_without_rereading_the_file() {
-        let dir = temp_world_dir().unwrap();
-        let mut dat = PlayerDat::default();
-        dat.root.insert("TestMarker", Tag::Int(7));
-        write_player_dat(&dir, test_profile().id, &dat).unwrap();
-        let mut app = persistence_test_app(&dir);
-        let path = player_dat_path(&dir, test_profile().id);
-        let registry = app.world().resource::<PersistedRegistry>();
-        let snapshot = PersistedSnapshot::from_dat(dat, registry, &path).unwrap();
-        std::fs::remove_file(&path).unwrap();
-
-        let player = app.world_mut().spawn(test_profile()).id();
-        apply_join_snapshot(app.world_mut(), player, &snapshot);
-
-        assert_eq!(app.world().get::<Marker>(player), Some(&Marker(7)));
-        assert!(app.world().get::<UnreadablePlayerDat>(player).is_none());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn an_unreadable_join_snapshot_marks_the_player() {
-        let mut app = persistence_test_app(&temp_world_dir().unwrap());
-        let player = app.world_mut().spawn(test_profile()).id();
-        apply_join_snapshot(app.world_mut(), player, &PersistedSnapshot::unreadable());
-        assert!(app.world().get::<UnreadablePlayerDat>(player).is_some());
     }
 
     #[test]

@@ -7,11 +7,10 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
-use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
-    DimInboxDrain, InboundPackets, InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot,
+    DimInboxDrain, InboundPackets, InboundPlayerPacket, InboundPlayerSpawn,
 };
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_player_file_fixtures::test_profile;
@@ -127,7 +126,7 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
         ToDim::Spawn(InboundPlayerSpawn {
             session,
             profile: test_profile(),
-            snapshot: PersistedSnapshot::joining_player(
+            snapshot: crate::support::joining_snapshot(
                 bevy_math::DVec3::ZERO,
                 bevy_math::Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),

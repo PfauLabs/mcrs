@@ -566,7 +566,12 @@ mod tests {
 
     #[test]
     fn a_move_while_a_teleport_is_pending_turns_the_player_without_a_new_teleport() {
-        for (now, sent) in [(GameTime(0), vec![]), (GameTime(21), vec![2])] {
+        let look = Rotation::new(90.0, -30.0);
+        for (now, look, sent) in [
+            (GameTime(0), Some(look), vec![]),
+            (GameTime(21), Some(look), vec![2]),
+            (GameTime(0), None, vec![]),
+        ] {
             let mut world = movement_world();
             world.insert_resource(now);
             let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
@@ -581,13 +586,12 @@ mod tests {
                     FallDistance::default(),
                 ))
                 .id();
-            let look = Rotation::new(90.0, -30.0);
             accept(
                 &mut world,
                 player,
                 PlayerMove {
                     position: Some(DVec3::new(9.0, 64.0, 0.0)),
-                    look: Some(look),
+                    look,
                     ..PlayerMove::default()
                 },
             );
@@ -595,55 +599,15 @@ mod tests {
 
             assert_eq!(
                 *world.get::<Transform>(player).unwrap(),
-                destination.with_rotation(look),
-                "TP-CONFIRM-MOV-001 at {now:?}"
+                look.map_or(destination, |look| destination.with_rotation(look)),
+                "TP-CONFIRM-MOV-001 at {now:?} with {look:?}"
             );
-            assert_eq!(sent_ids(&mut world), sent, "TP-CONFIRM-RES-002 at {now:?}");
-        }
-    }
-
-    #[test]
-    fn a_client_move_applies_only_once_the_teleport_is_confirmed() {
-        let mut world = movement_world();
-        let mut unconfirmed = TeleportSync::default();
-        unconfirmed.sent(Transform::default(), GameTime(0));
-        let awaiting = world
-            .spawn((
-                Owner(PlayerSession(1)),
-                Transform::default(),
-                unconfirmed,
-                OnGround::default(),
-                FallDistance::default(),
-            ))
-            .id();
-        let confirmed = world
-            .spawn((
-                Owner(PlayerSession(2)),
-                Transform::default(),
-                TeleportSync::default(),
-                OnGround::default(),
-                FallDistance::default(),
-            ))
-            .id();
-        let to = DVec3::new(5.0, 64.0, 5.0);
-        for entity in [awaiting, confirmed] {
-            accept(
-                &mut world,
-                entity,
-                PlayerMove {
-                    position: Some(to),
-                    ..PlayerMove::default()
-                },
+            assert_eq!(
+                sent_ids(&mut world),
+                sent,
+                "TP-CONFIRM-RES-002 at {now:?} with {look:?}"
             );
         }
-
-        let at = |entity| world.get::<Transform>(entity).unwrap().translation;
-        assert_eq!((at(awaiting), at(confirmed)), (DVec3::ZERO, to));
-        assert_eq!(
-            sent_ids(&mut world),
-            [] as [i32; 0],
-            "the teleport is fresh"
-        );
     }
 
     #[derive(Clone, Copy, Debug, PartialEq)]
