@@ -163,6 +163,7 @@ pub(crate) fn read_coordinates(
 
 pub(crate) fn suggest_coordinates<T>(
     builder: &mut SuggestionBuilder<'_, '_, T>,
+    axes: usize,
     reads: impl Fn(&mut Reader<'_>) -> bool,
 ) {
     let remaining = builder.remaining();
@@ -170,44 +171,20 @@ pub(crate) fn suggest_coordinates<T>(
     if !trimmed.is_empty() && !reads(&mut Reader::at(trimmed, 0)) {
         return;
     }
-    let [one, two, three] = if remaining.starts_with('^') {
-        ["^", " ^", " ^ ^"]
+    let (one, endings) = if remaining.starts_with('^') {
+        ("^", ["", " ^", " ^ ^"])
     } else {
-        ["~", " ~", " ~ ~"]
+        ("~", ["", " ~", " ~ ~"])
     };
-    let parts = trimmed.split(SEPARATOR).count();
-    if trimmed.is_empty() {
-        builder.suggest(SuggestionText::new(one), None);
-        builder.suggest(SuggestionText::concat(one, two), None);
-        builder.suggest(SuggestionText::concat(one, three), None);
-    } else if parts == 1 {
-        builder.suggest(SuggestionText::concat(trimmed, two), None);
-        builder.suggest(SuggestionText::concat(trimmed, three), None);
-    } else if parts == 2 {
-        builder.suggest(SuggestionText::concat(trimmed, two), None);
-    }
-}
-
-pub(crate) fn suggest_plane<T>(
-    builder: &mut SuggestionBuilder<'_, '_, T>,
-    reads: impl Fn(&mut Reader<'_>) -> bool,
-) {
-    let remaining = builder.remaining();
-    let trimmed = remaining.strip_suffix(SEPARATOR).unwrap_or(remaining);
-    if !trimmed.is_empty() && !reads(&mut Reader::at(trimmed, 0)) {
-        return;
-    }
-    let [one, two] = if remaining.starts_with('^') {
-        ["^", " ^"]
+    let (head, typed) = if trimmed.is_empty() {
+        (one, 0)
     } else {
-        ["~", " ~"]
+        (trimmed, trimmed.split(SEPARATOR).count())
     };
-    let parts = trimmed.split(SEPARATOR).count();
-    if trimmed.is_empty() {
-        builder.suggest(SuggestionText::new(one), None);
-        builder.suggest(SuggestionText::concat(one, two), None);
-    } else if parts == 1 {
-        builder.suggest(SuggestionText::concat(trimmed, two), None);
+    let missing = axes.saturating_sub(typed);
+    let shortest = usize::from(typed > 0);
+    for ending in endings.iter().take(shortest + missing).skip(shortest) {
+        builder.suggest(SuggestionText::concat(head, ending), None);
     }
 }
 

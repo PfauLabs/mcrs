@@ -159,24 +159,15 @@ enum UuidForm {
 
 const UUID_LENGTH: usize = 36;
 
-fn parse_uuid(text: &str) -> UuidForm {
-    if text.matches('-').count() != 4 {
-        return UuidForm::NotUuid;
-    }
-    match Uuid::try_parse(text) {
-        Ok(uuid) if text.len() == UUID_LENGTH => UuidForm::Valid(uuid),
-        _ => UuidForm::Malformed,
-    }
-}
-
 fn uuid_form(value: &StringValue<'_>) -> UuidForm {
-    if let Some(text) = value.as_unescaped() {
-        return parse_uuid(text);
-    }
     if value.chars().filter(|&c| c == '-').count() != 4 {
         return UuidForm::NotUuid;
     }
-    UuidForm::Malformed
+    value
+        .as_unescaped()
+        .filter(|text| text.len() == UUID_LENGTH)
+        .and_then(|text| Uuid::try_parse(text).ok())
+        .map_or(UuidForm::Malformed, UuidForm::Valid)
 }
 
 fn read_selector<'a, L>(

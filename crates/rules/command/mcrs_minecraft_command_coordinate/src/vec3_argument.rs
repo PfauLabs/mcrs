@@ -31,7 +31,7 @@ impl Vec3Argument {
     }
 
     pub fn suggest<T>(&self, builder: &mut SuggestionBuilder<'_, '_, T>) {
-        suggest_coordinates(builder, |reader| {
+        suggest_coordinates(builder, 3, |reader| {
             self.read(reader, Completeness::Partial).is_ok()
         });
     }

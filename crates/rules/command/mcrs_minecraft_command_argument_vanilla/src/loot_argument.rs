@@ -151,37 +151,8 @@ mod tests {
                 .into_iter()
         }
 
-        fn tags(&self, _: ResourceLocation<'static>) -> impl Iterator<Item = &str> {
-            core::iter::empty()
-        }
-
-        fn tag_contains(
-            &self,
-            _: ResourceLocation<'static>,
-            _: ResourceLocation<'_>,
-            _: ResourceLocation<'static>,
-        ) -> bool {
-            false
-        }
-
         fn check_loot(&self, _: LootCheck, _: LootDefinition<'_>) -> Result<(), LootFault> {
             self.fault.map_or(Ok(()), Err)
-        }
-
-        fn player_names(&self) -> impl Iterator<Item = &str> {
-            core::iter::empty()
-        }
-
-        fn dimensions(&self) -> impl Iterator<Item = &str> {
-            core::iter::empty()
-        }
-
-        fn tag_entries(
-            &self,
-            _: ResourceLocation<'static>,
-            _: ResourceLocation<'_>,
-        ) -> impl Iterator<Item = &str> {
-            core::iter::empty()
         }
     }
 

@@ -77,7 +77,6 @@ fn read_value<'a>(
         }
         Key::Nbt => {
             let negated = read_negation(reader);
-            reader.skip_whitespace();
             let end = check_compound(input, reader.cursor())
                 .map_err(|error| SyntaxError::argument(EntityError::Nbt(error), error.position))?;
             reader.set_cursor(end);
@@ -328,7 +327,6 @@ fn read_type<'a>(
     let inapplicable = EntityError::OptionsInapplicable(key_span);
     let start = reader.cursor();
     let negated = read_negation(reader);
-    reader.skip_whitespace();
     if reader.accept('#') {
         reader.skip_whitespace();
         if state.types == Invertible::Single {

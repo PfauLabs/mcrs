@@ -8,97 +8,40 @@ pub trait Number: Copy + PartialOrd + FromStr {
 
     fn invalid(token: Span) -> LibraryError;
 
-    fn is_finite(self) -> bool;
-
     fn too_low(value: Self, min: Self) -> LibraryError;
 
     fn too_high(value: Self, max: Self) -> LibraryError;
 }
 
-impl Number for i32 {
-    const MIN: Self = i32::MIN;
-    const MAX: Self = i32::MAX;
-    const EXPECTED: LibraryError = LibraryError::ExpectedInt;
+macro_rules! number {
+    ($ty:ty, $expected:ident, $invalid:ident, $too_low:ident, $too_high:ident) => {
+        impl Number for $ty {
+            const MIN: Self = <$ty>::MIN;
+            const MAX: Self = <$ty>::MAX;
+            const EXPECTED: LibraryError = LibraryError::$expected;
 
-    fn invalid(token: Span) -> LibraryError {
-        LibraryError::InvalidInt(token)
-    }
+            fn invalid(token: Span) -> LibraryError {
+                LibraryError::$invalid(token)
+            }
 
-    fn is_finite(self) -> bool {
-        true
-    }
+            fn too_low(value: Self, min: Self) -> LibraryError {
+                LibraryError::$too_low { value, min }
+            }
 
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::IntegerTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::IntegerTooHigh { value, max }
-    }
+            fn too_high(value: Self, max: Self) -> LibraryError {
+                LibraryError::$too_high { value, max }
+            }
+        }
+    };
 }
 
-impl Number for i64 {
-    const MIN: Self = i64::MIN;
-    const MAX: Self = i64::MAX;
-    const EXPECTED: LibraryError = LibraryError::ExpectedLong;
-
-    fn invalid(token: Span) -> LibraryError {
-        LibraryError::InvalidLong(token)
-    }
-
-    fn is_finite(self) -> bool {
-        true
-    }
-
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::LongTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::LongTooHigh { value, max }
-    }
-}
-
-impl Number for f32 {
-    const MIN: Self = f32::MIN;
-    const MAX: Self = f32::MAX;
-    const EXPECTED: LibraryError = LibraryError::ExpectedFloat;
-
-    fn invalid(token: Span) -> LibraryError {
-        LibraryError::InvalidFloat(token)
-    }
-
-    fn is_finite(self) -> bool {
-        f32::is_finite(self)
-    }
-
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::FloatTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::FloatTooHigh { value, max }
-    }
-}
-
-impl Number for f64 {
-    const MIN: Self = f64::MIN;
-    const MAX: Self = f64::MAX;
-    const EXPECTED: LibraryError = LibraryError::ExpectedDouble;
-
-    fn invalid(token: Span) -> LibraryError {
-        LibraryError::InvalidDouble(token)
-    }
-
-    fn is_finite(self) -> bool {
-        f64::is_finite(self)
-    }
-
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::DoubleTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::DoubleTooHigh { value, max }
-    }
-}
+number!(i32, ExpectedInt, InvalidInt, IntegerTooLow, IntegerTooHigh);
+number!(i64, ExpectedLong, InvalidLong, LongTooLow, LongTooHigh);
+number!(f32, ExpectedFloat, InvalidFloat, FloatTooLow, FloatTooHigh);
+number!(
+    f64,
+    ExpectedDouble,
+    InvalidDouble,
+    DoubleTooLow,
+    DoubleTooHigh
+);

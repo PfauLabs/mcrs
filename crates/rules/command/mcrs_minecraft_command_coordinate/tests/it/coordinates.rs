@@ -94,6 +94,18 @@ fn vec3_without_center_keeps_whole_numbers_exact() {
     assert_eq!(read(&Vec3Argument::EXACT, "1 2 3").0, exact);
 }
 
+fn completions<'t>(
+    input: &'t str,
+    suggest: impl FnOnce(&mut SuggestionBuilder<'t, '_, ()>),
+) -> Vec<String> {
+    let mut out = Vec::new();
+    suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
+    SuggestionList::build(input, &mut out)
+        .iter()
+        .map(|(text, _)| text.chars().collect())
+        .collect()
+}
+
 #[test]
 fn vec3_completes_the_fields_that_the_input_lacks() {
     let cases: [(&str, &[&str]); 5] = [
@@ -104,12 +116,7 @@ fn vec3_completes_the_fields_that_the_input_lacks() {
         ("1x", &[]),
     ];
     for (input, expected) in cases {
-        let mut out = Vec::<mcrs_command_syntax::Suggestion<'_, ()>>::new();
-        Vec3Argument::CENTERED.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
-        let texts: Vec<String> = SuggestionList::build(input, &mut out)
-            .iter()
-            .map(|(text, _)| text.chars().collect())
-            .collect();
+        let texts = completions(input, |builder| Vec3Argument::CENTERED.suggest(builder));
         assert_eq!(texts, expected, "{input}");
     }
 }
@@ -300,12 +307,7 @@ fn vec2_completes_x_and_z_only() {
         ("1x", &[]),
     ];
     for (input, expected) in cases {
-        let mut out = Vec::<mcrs_command_syntax::Suggestion<'_, ()>>::new();
-        Vec2Argument::CENTERED.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
-        let texts: Vec<String> = SuggestionList::build(input, &mut out)
-            .iter()
-            .map(|(text, _)| text.chars().collect())
-            .collect();
+        let texts = completions(input, |builder| Vec2Argument::CENTERED.suggest(builder));
         assert_eq!(texts, expected, "{input}");
     }
 }

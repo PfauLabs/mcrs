@@ -9,8 +9,8 @@ use core::fmt;
 use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{Contains, Graph};
 use mcrs_command_reader::{
-    Argument, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument, LongArgument, Reader,
-    StringArgument,
+    Argument, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument, LongArgument, Number,
+    NumberArgument, Reader, StringArgument,
 };
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
@@ -178,8 +178,11 @@ fn range<T>((min, max): (Option<T>, Option<T>)) -> NumberRange<T> {
     NumberRange { min, max }
 }
 
-fn limits<T: Copy>(range: &NumberRange<T>, any: (T, T)) -> (T, T) {
-    (range.min.unwrap_or(any.0), range.max.unwrap_or(any.1))
+fn number<T: Number>(range: &NumberRange<T>) -> NumberArgument<T> {
+    NumberArgument {
+        min: range.min.unwrap_or(T::MIN),
+        max: range.max.unwrap_or(T::MAX),
+    }
 }
 
 const UNIT_ARGUMENTS: [VanillaArgument; 14] = [
@@ -210,7 +213,7 @@ impl fmt::Display for UnknownParser {
 
 impl core::error::Error for UnknownParser {}
 
-pub(crate) fn parser_key(id: VarInt) -> Option<ResourceLocation<'static>> {
+fn parser_key(id: VarInt) -> Option<ResourceLocation<'static>> {
     usize::try_from(id.0)
         .ok()
         .and_then(|index| parser::ENTRIES.get(index))
@@ -247,22 +250,11 @@ impl VanillaArgument {
         let argument = match (key, &parser.properties) {
             (key, ParserProperties::None) if key == parser::BOOL => BoolArgument.into(),
             (key, ParserProperties::Integer(range)) if key == parser::INTEGER => {
-                let (min, max) =
-                    limits(range, (IntegerArgument::ANY.min, IntegerArgument::ANY.max));
-                IntegerArgument { min, max }.into()
+                number(range).into()
             }
-            (key, ParserProperties::Long(range)) if key == parser::LONG => {
-                let (min, max) = limits(range, (LongArgument::ANY.min, LongArgument::ANY.max));
-                LongArgument { min, max }.into()
-            }
-            (key, ParserProperties::Float(range)) if key == parser::FLOAT => {
-                let (min, max) = limits(range, (FloatArgument::ANY.min, FloatArgument::ANY.max));
-                FloatArgument { min, max }.into()
-            }
-            (key, ParserProperties::Double(range)) if key == parser::DOUBLE => {
-                let (min, max) = limits(range, (DoubleArgument::ANY.min, DoubleArgument::ANY.max));
-                DoubleArgument { min, max }.into()
-            }
+            (key, ParserProperties::Long(range)) if key == parser::LONG => number(range).into(),
+            (key, ParserProperties::Float(range)) if key == parser::FLOAT => number(range).into(),
+            (key, ParserProperties::Double(range)) if key == parser::DOUBLE => number(range).into(),
             (key, ParserProperties::None) if key == parser::WORD => StringArgument::Word.into(),
             (key, ParserProperties::None) if key == parser::QUOTED_STRING => {
                 StringArgument::Phrase.into()

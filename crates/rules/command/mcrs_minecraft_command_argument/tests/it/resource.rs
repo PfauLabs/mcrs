@@ -10,37 +10,8 @@ impl Lookup for Unsynced {
         core::iter::empty()
     }
 
-    fn tags(&self, _: ResourceLocation<'static>) -> impl Iterator<Item = &str> {
-        core::iter::empty()
-    }
-
     fn has_registry(&self, _: ResourceLocation<'static>) -> bool {
         false
-    }
-
-    fn tag_contains(
-        &self,
-        _: ResourceLocation<'static>,
-        _: ResourceLocation<'_>,
-        _: ResourceLocation<'static>,
-    ) -> bool {
-        false
-    }
-
-    fn player_names(&self) -> impl Iterator<Item = &str> {
-        core::iter::empty()
-    }
-
-    fn dimensions(&self) -> impl Iterator<Item = &str> {
-        core::iter::empty()
-    }
-
-    fn tag_entries(
-        &self,
-        _: ResourceLocation<'static>,
-        _: ResourceLocation<'_>,
-    ) -> impl Iterator<Item = &str> {
-        core::iter::empty()
     }
 }
 

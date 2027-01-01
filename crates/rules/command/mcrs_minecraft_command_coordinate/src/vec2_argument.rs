@@ -1,5 +1,5 @@
 use crate::coordinate_reader::{
-    Centre, Completeness, read_axes, read_local, read_world, suggest_plane,
+    Centre, Completeness, read_axes, read_local, read_world, suggest_coordinates,
 };
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
@@ -71,7 +71,7 @@ impl Vec2Argument {
     }
 
     pub fn suggest<T>(&self, builder: &mut SuggestionBuilder<'_, '_, T>) {
-        suggest_plane(builder, |reader| {
+        suggest_coordinates(builder, 2, |reader| {
             self.read(reader, Completeness::Partial).is_ok()
         });
     }
