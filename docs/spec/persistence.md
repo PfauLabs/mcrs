@@ -235,10 +235,39 @@ unreadable, the game uses a random seed. Thus a damaged seed file changes the te
 generates.
 
 The game also writes other saved data files, for example the scoreboard, the raids and the world
-border. The server does not read or write them (SAVE-LIMITS-001).
+border. The server does not read or write them (SAVE-LIMITS-001). SAVE-FORCED-001 states the file of
+the forced columns.
 
 Provenance: `source_suggested` for the files of the game, `design` for `birth_clock.dat`. Kind: file
 format. Confidence: high.
+
+## SAVE-FORCED-001: The file of the forced columns
+
+The game saves the forced columns of a dimension (`command-forceload.md`) in the saved data file
+`<save>/dimensions/<namespace>/<path>/data/minecraft/chunk_tickets.dat`. It has the layout of
+SAVE-DATA-001. The compound `data` has one key, the list `tickets`. Each entry of the list is a
+compound:
+
+| Key | Type | Default when absent | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | required | The ticket type. A forced column has `minecraft:forced`. |
+| `level` | int, 0 or more | required | The load level of the ticket. A forced column has 31. |
+| `chunk_pos` | int array of two | required | The x and the z of the column, in chunks. |
+| `ticks_left` | long | 0 | The ticks until the ticket expires. The game leaves out the value 0, so a forced column does not have this key. |
+
+The game writes `chunk_pos` as an int array. It also accepts a list of two ints.
+
+The list can also have an entry with the type `minecraft:portal`. Such an entry does not make its
+column a forced column. The order of the entries has no meaning.
+
+The game writes the file for each dimension, also when no column is forced. When the list is empty,
+the game leaves out the key `tickets`, so `data` is an empty compound. A missing file and a missing
+key `tickets` both mean that the dimension has no forced column. The game logs an error for an entry
+that does not have a required key or that has an unknown type. It ignores that entry and keeps the
+other entries.
+
+Provenance: `source_suggested_black_box_confirmed` by `docs/spec/fixtures/persistence/forced-columns.json`
+and by the experiment E18. Kind: file format. Confidence: high.
 
 ## SAVE-FILE-002: Atomic replacement and unknown fields
 
@@ -1302,6 +1331,12 @@ format has it.
 | `blending_data` | compound | none | only when the column blends with old terrain |
 | `retrogen` | compound | none | only when the column needs a retrogen |
 
+`InhabitedTime` is a number of ticks, and an absent key reads as 0. It increases by 1 in each tick in
+which the column ticks and a player is near it. Two players do not make it faster. A player is near
+when the player is not a spectator and the horizontal distance to the centre of the column is less
+than 128 blocks. The increase alone does not make the game write the column. Thus a record can hold a lower
+value than the column had in the world, also 0.
+
 A record whose `xPos` and `zPos` do not equal the column position of its slot in the region is a
 column that cannot be decoded (SAVE-QUARANTINE-001). Provenance: `design`. Reason: a record at the
 wrong slot must not land at another position.
@@ -1486,6 +1521,8 @@ The compounds of the block entities are the one exception to the typed layout. A
 column are typed.
 
 Provenance: `source_suggested` for the layout of the column and its sections.
+`source_suggested_black_box_confirmed` for `InhabitedTime`, by
+`docs/spec/fixtures/persistence/inhabited-time.json` and by the experiment E19.
 `black_box_confirmed` for the block entities: `record.jsonl` in
 `tools/vanilla-server/experiments/block-entity-invalid/` for the number types and for an entry of
 another column, and `entries.jsonl` in the same directory for the keys of an entry, for two valid
@@ -2978,6 +3015,8 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E15 | SAVE-NEW-004, `generation-stages.md` GEN-DEV-004 | Repeat the start of E11 for each case of the fixture list `spawns`, each time in a new folder. Use different numbers of processors from 1 to 8, with the option `-XX:ActiveProcessorCount` of Java. Start each case with a `spawn_target` four times, and each other case at least eight times. Read `spawn`, and find the tree above the grass of that block column. | The start column, `column_index`, x and z have the value of the fixture in each start. The y has more than one value in four worlds. `minecraft:normal` with the seed 1 gives 70, 74 and 78. With the seed 12345 it gives 142, 145 and 146. With the seed -7517531312216179592 it gives 66, 69 and 70. `minecraft:large_biomes` with the seed 42 gives 108, 110, 111 and 115. Each other case gives one y. With the seed 1, the y 78 comes from a birch with its lowest log at `160 70 161`. The y 74 comes from an oak with its lowest log at `158 70 161`. With the y 70, no tree is over the block column. |
 | E16 | SAVE-FILE-003, SAVE-COLUMN-003, SAVE-DEV-024, `still-entity-data.md` SED-FRM-006, `item-stack.md` STK-SHP-034 | On a flat world, run `tick freeze`. Summon a pig for each tag of the groups `entity` and `effect`, and read the key with `data get entity`. Place a template with one item frame for each tag of the group `template_entity`, and read `Facing` of each frame. Put one block in each of the sections 4, 5 and 6 of the column 0 0. Stop the server. In the record of that column, change `Y` of these sections, and write one entry of `block_ticks` for each tag of `block_tick`. Also write a structure start with one `mscrossing` piece for each tag of `structure_piece`. Start the server, test the three blocks, stop the server and read the record. | The output is `docs/spec/fixtures/nbt-narrow-fields.json`. Each result is the value that the server holds or writes. The results of `t` have the ticks of the run added again. |
 | E17 | SAVE-CHUNK-001, SAVE-FILE-003, SAVE-DEV-024, `item-stack.md` STK-CNT-006 | Place a template with one `minecraft:chest_minecart` for each tag of the group `template_minecart`, and read `LootTableSeed` of each entity. Place five chests, five lecterns and four creaking hearts in one column. Stop the server. In the record of the column, give each chest three stacks with the counts 2, the tag of `chest_stack` and 3. Give each lectern a `Book` with the count of `lectern_book`, and each heart a `creaking` of `uuid`. Start the server and read each block with `data get block`. | The output is in `docs/spec/fixtures/nbt-narrow-fields.json`. The game gives the count 1 to each wrong count and keeps the other stacks. |
+| E18 | SAVE-FORCED-001 | Start the server jar that `tools/vanilla-server/run.sh fetch` gets, in a new folder, with no player. Save. Run `forceload add` for columns with positive and negative coordinates in the overworld and in the nether. Save and stop. Start the server again and let a pig go through a nether portal. Save. Run `forceload remove all` in each dimension, wait 20 seconds and save. Read `chunk_tickets.dat` after each save. Then write a file with three forced columns and change one entry. Start the server and run `forceload query`. | The list `saves` of the fixture has the content of each file. After the second start, each forced column is still forced. The portal gives an entry with `ticks_left` in the nether. The list `reads` has the forced columns after each changed entry. |
+| E19 | SAVE-CHUNK-001 | Start the server as in E18, with a simulation distance of 10. Move two players to x 8 and z 8. Set a block in each column from -9 to 9 on the row z 0, and run `save-all flush`. Wait and repeat these two steps. Do this again with one spectator and with two spectators. Then remove `InhabitedTime` from one record, load the column with no player and change a block. | The value of each column from -7 to 7 increases by the increase of `LastUpdate`, with one player and with two. The columns -9, -8, 8 and 9 stay at 0. With two spectators, no value increases. A column with no block change keeps its first record, with the value 0. The record with no key gets the value 0. |
 
 ## Unresolved
 

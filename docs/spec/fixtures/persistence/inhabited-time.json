@@ -1,0 +1,12 @@
+{
+  "column_x": [-9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "saves": [
+    {"case": "start", "last_update": [686], "inhabited_time": [0, 0, 146, 149, 161, 170, 183, 183, 183, 183, 183, 178, 174, 170, 162, 151, 145, 137, 0], "unchanged_column": {"last_update": 503, "inhabited_time": 0}},
+    {"case": "two players in survival mode at x 8, z 8", "last_update": [994], "inhabited_time": [0, 0, 454, 457, 469, 478, 491, 491, 491, 491, 491, 486, 482, 478, 470, 459, 453, 445, 0], "unchanged_column": {"last_update": 503, "inhabited_time": 0}},
+    {"case": "one player becomes a spectator", "last_update": [1060], "inhabited_time": [0, 0, 520, 523, 535, 544, 557, 557, 557, 557, 557, 552, 548, 544, 536, 525, 519, 511, 0], "unchanged_column": {"last_update": 503, "inhabited_time": 0}},
+    {"case": "one of the two players is a spectator", "last_update": [1268], "inhabited_time": [0, 0, 728, 731, 743, 752, 765, 765, 765, 765, 765, 760, 756, 752, 744, 733, 727, 719, 0], "unchanged_column": {"last_update": 503, "inhabited_time": 0}},
+    {"case": "the other player becomes a spectator", "last_update": [1334], "inhabited_time": [0, 0, 753, 756, 768, 777, 790, 790, 790, 790, 790, 785, 781, 777, 769, 758, 752, 744, 0], "unchanged_column": {"last_update": 503, "inhabited_time": 0}},
+    {"case": "the two players are spectators", "last_update": [1542], "inhabited_time": [0, 0, 753, 756, 768, 777, 790, 790, 790, 790, 790, 785, 781, 777, 769, 758, 752, 744, 0], "unchanged_column": {"last_update": 503, "inhabited_time": 0}}
+  ],
+  "absent_key": {"saved_before": 53, "saved_after_a_load_with_no_key_and_no_player": 0}
+}

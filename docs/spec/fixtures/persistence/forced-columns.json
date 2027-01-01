@@ -1,0 +1,18 @@
+{
+  "saves": [
+    {"case": "no column was ever forced", "minecraft:overworld": "{DataVersion: 5136, data: {}}", "minecraft:the_nether": "{DataVersion: 5136, data: {}}"},
+    {"case": "forced columns", "minecraft:overworld": "{DataVersion: 5136, data: {tickets: [{chunk_pos: [I; 0, 0], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; -30000, 30000], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; 100, -200], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; -1, -1], level: 31, type: \"minecraft:forced\"}]}}", "minecraft:the_nether": "{DataVersion: 5136, data: {tickets: [{chunk_pos: [I; 0, 0], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; 50, -3], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; -1, -1], level: 31, type: \"minecraft:forced\"}]}}"},
+    {"case": "forced columns, and an entity went through a portal", "minecraft:overworld": "{DataVersion: 5136, data: {tickets: [{chunk_pos: [I; 0, 0], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; -30000, 30000], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; 100, -200], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; -1, -1], level: 31, type: \"minecraft:forced\"}]}}", "minecraft:the_nether": "{DataVersion: 5136, data: {tickets: [{chunk_pos: [I; 0, 0], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; 50, -3], level: 31, type: \"minecraft:forced\"}, {chunk_pos: [I; -1, 0], level: 30, ticks_left: 229L, type: \"minecraft:portal\"}, {chunk_pos: [I; -1, -1], level: 31, type: \"minecraft:forced\"}]}}"},
+    {"case": "no column is forced any more", "minecraft:overworld": "{DataVersion: 5136, data: {}}", "minecraft:the_nether": "{DataVersion: 5136, data: {}}"}
+  ],
+  "reads": [
+    {"entry_of_5_6": "the entry of the game", "forced_after_load": "[1, 2], [5, 6], [7, 8]"},
+    {"entry_of_5_6": "ticks_left is 0L", "forced_after_load": "[1, 2], [5, 6], [7, 8]"},
+    {"entry_of_5_6": "no level", "forced_after_load": "[1, 2], [7, 8]"},
+    {"entry_of_5_6": "no type", "forced_after_load": "[1, 2], [7, 8]"},
+    {"entry_of_5_6": "no chunk_pos", "forced_after_load": "[1, 2], [7, 8]"},
+    {"entry_of_5_6": "the type is mcrs:x", "forced_after_load": "[1, 2], [7, 8]"},
+    {"entry_of_5_6": "chunk_pos is a long", "forced_after_load": "[1, 2], [7, 8]"},
+    {"entry_of_5_6": "chunk_pos is a list of ints", "forced_after_load": "[1, 2], [5, 6], [7, 8]"}
+  ]
+}
