@@ -2,7 +2,6 @@ mod arguments;
 mod chunk_mask;
 mod commit;
 mod dimension;
-mod forced_chunks;
 mod inhabited_time;
 mod leftovers;
 mod prune;
@@ -13,7 +12,7 @@ use std::env;
 use std::process::ExitCode;
 
 use anyhow::ensure;
-use mcrs_minecraft_save::SaveLock;
+use mcrs_minecraft_save::{SaveLock, read_forced_columns};
 
 use crate::arguments::{Arguments, Mode};
 use crate::dimension::Dimension;
@@ -46,10 +45,10 @@ fn run() -> anyhow::Result<ExitCode> {
     }
     let mut status = ExitCode::SUCCESS;
     for dimension in &dimensions {
-        match forced_chunks::read(dimension) {
+        match read_forced_columns(&dimension.directory) {
             Ok(forced) => println!("{}", prune::prune(dimension, &arguments, &forced)?),
             Err(error) => {
-                eprintln!("Error: {}: {error:#}", dimension.name);
+                eprintln!("Error: {}: {error}", dimension.name);
                 status = ExitCode::FAILURE;
             }
         }

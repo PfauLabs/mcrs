@@ -2,6 +2,7 @@ mod delete_world;
 mod deleted_dimension;
 mod dimension_file;
 mod folder_id;
+mod forced_columns;
 mod level;
 mod new_world;
 mod player;
@@ -17,6 +18,7 @@ pub use deleted_dimension::{
 };
 pub use dimension_file::{DimensionFile, read_dimension_file, write_dimension_file};
 pub(crate) use folder_id::trim_name;
+pub use forced_columns::read_forced_columns;
 pub use level::{
     DataPacks, GameRules, LEVEL_FORMAT_VERSION, LevelDat, LevelVersion, RespawnData, SaveError,
     WeatherData, WorldClockStates, WorldGenSettings, read_birth_clock, read_game_rules,

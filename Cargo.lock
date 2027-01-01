@@ -12558,6 +12558,7 @@ dependencies = [
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_world_preset",
+ "mcrs_voxel",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
