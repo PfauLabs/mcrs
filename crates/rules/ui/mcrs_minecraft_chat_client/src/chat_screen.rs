@@ -56,7 +56,6 @@ impl ChatScreen {
         self.recall = Recall::default();
         self.draft = style == InputStyle::Draft;
         self.closed = None;
-        self.commands.hide_list();
         self.refresh_quiet(cx, request_ids);
     }
 

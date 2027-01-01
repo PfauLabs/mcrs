@@ -1,7 +1,7 @@
 use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct EditBoxFrame<'a, H = EditBoxHint<'a>> {
+pub struct EditBoxFrame<'a, H = ()> {
     pub rect: GuiRect,
     pub now_ms: u64,
     pub hint: Option<H>,
@@ -28,19 +28,11 @@ pub enum EditBoxHighlight {
     On,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct EditBoxHint<'a> {
-    pub text: &'a str,
-    pub color: u32,
-}
-
-impl EditBoxHint<'_> {
-    pub const DEFAULT_COLOR: u32 = 0xFF55_5555;
-}
+pub const HINT_COLOR: u32 = 0xFF55_5555;
 
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum EditBoxPart<'a, H = EditBoxHint<'a>> {
+pub enum EditBoxPart<'a, H = ()> {
     Frame {
         rect: GuiRect,
         highlighted: bool,

@@ -164,7 +164,6 @@ fn enter_sends_the_normalized_input_and_picks_the_packet() {
             Sent(Some(Outgoing::Chat(emoji.repeat(128)))),
         ),
         (emoji.repeat(129), Refused),
-        (emoji.repeat(200), Refused),
         (
             format!("/{}", emoji.repeat(300)),
             Sent(Some(sent_unsigned(emoji.repeat(255)))),

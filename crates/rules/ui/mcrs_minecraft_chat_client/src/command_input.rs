@@ -280,10 +280,6 @@ impl CommandInput {
         self.refresh(input, caret, cx, request_ids)
     }
 
-    pub fn hide_list(&mut self) {
-        self.list = None;
-    }
-
     pub fn hints(&self) -> &[Hint] {
         if self.list.is_some() {
             &[]
@@ -532,8 +528,6 @@ impl CommandInput {
     }
 
     fn build_hints<L: VanillaLookup>(&mut self, cx: &Context<'_, L>) {
-        self.hints.clear();
-        self.usage.clear();
         let len = self.input.len();
         let mut trailing = false;
         if self.caret == len {
