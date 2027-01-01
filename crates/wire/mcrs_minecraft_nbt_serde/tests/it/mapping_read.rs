@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::{self as nbt_serde, List};
 use serde::de::{SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -212,6 +214,116 @@ fn a_wrapped_list_element_reads_as_the_value_it_wraps() {
             ],
         },
     );
+}
+
+#[test]
+fn a_wrapped_compound_of_a_list_reads_as_the_compound_it_wraps() {
+    let cases: [(&str, &[&str], Option<&[&str]>); 12] = [
+        (
+            "ordinary",
+            &["0100016101 00", "0100016202 00"],
+            Some(&["0100016101 00", "0100016202 00"]),
+        ),
+        (
+            "wrapped",
+            &["0a0000 0100016101 00 00", "0a0000 0100016202 00 00"],
+            Some(&["0100016101 00", "0100016202 00"]),
+        ),
+        (
+            "mixed",
+            &["0100016101 00", "0a0000 0100016202 00 00", "00"],
+            Some(&["0100016101 00", "0100016202 00", "00"]),
+        ),
+        ("a wrapped empty compound", &["0a0000 00 00"], Some(&["00"])),
+        (
+            "two wrappers",
+            &["0a0000 0a0000 0100016101 00 00 00"],
+            Some(&["0a0000 0100016101 00 00"]),
+        ),
+        (
+            "a repeated empty key",
+            &["01000005 0a0000 0100016101 00 00"],
+            Some(&["0100016101 00"]),
+        ),
+        (
+            "an empty key before another key",
+            &["0a0000 00 0100016101 00"],
+            Some(&["0a0000 00 0100016101 00"]),
+        ),
+        (
+            "an empty key after another key",
+            &["0100016101 0a0000 00 00"],
+            Some(&["0100016101 0a0000 00 00"]),
+        ),
+        ("a wrapped number", &["01000005 00"], None),
+        (
+            "a wrapped number after a compound",
+            &["0100016101 00", "01000005 00"],
+            None,
+        ),
+        ("a wrapped list", &["090000 0000000000 00"], None),
+        (
+            "a repeated empty key that ends with a number",
+            &["0a0000 00 01000005 00"],
+            None,
+        ),
+    ];
+    for (name, elements, expected) in cases {
+        let bytes = [
+            hex("0a 09000161 0a 000000"),
+            vec![elements.len() as u8],
+            hex(&elements.concat()),
+            hex("00"),
+        ]
+        .concat();
+        let expected = expected.map(|compounds| {
+            let compounds = compounds.iter().map(|entries| hex(&format!("0a{entries}")));
+            compounds
+                .map(|bytes| from_tree::<AnyCompound>(&bytes).expect("a compound"))
+                .collect::<Vec<_>>()
+        });
+        let reads = each_source::<Field<Vec<AnyCompound>>>(&bytes);
+        let [_, _, (_, tree)] = &reads;
+        for (source, read) in &reads {
+            assert_eq!(read, tree, "{name}: {source}");
+            assert_eq!(
+                read.as_ref().ok().map(|field| &field.a),
+                expected.as_ref(),
+                "{name}: {source}"
+            );
+        }
+        let lent = nbt_serde::from_network::<Field<List<'_, AnyCompound>>>(
+            &mut &bytes[..],
+            &mut Budget::unlimited(),
+        );
+        assert_eq!(
+            lent.ok().map(|field| field.a.iter().collect::<Vec<_>>()),
+            expected,
+            "{name}: a list that the input lends"
+        );
+    }
+}
+
+#[test]
+fn a_compound_outside_a_list_keeps_the_form_of_a_wrapper() {
+    let wrapper = "0a0000 0100016101 00 00";
+    let expected = tag_of(&hex(&format!("0a{wrapper}")));
+    for (source, read) in each_source::<AnyCompound>(&hex(&format!("0a{wrapper}"))) {
+        assert_eq!(
+            read.map(AnyTag::Compound).as_ref(),
+            Ok(&expected),
+            "{source}"
+        );
+    }
+    for (source, read) in
+        each_source::<Field<AnyCompound>>(&hex(&format!("0a 0a000161 {wrapper} 00")))
+    {
+        assert_eq!(
+            read.map(|field| AnyTag::Compound(field.a)).as_ref(),
+            Ok(&expected),
+            "{source}"
+        );
+    }
 }
 
 #[test]

@@ -772,6 +772,12 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
         let lent = match name {
             NBT_LIST_TAG if id != LIST_ID => return self.other(),
             NBT_LIST_TAG => true,
+            NBT_COMPOUND_TAG
+                if id == COMPOUND_ID
+                    && matches!(self.cur.input, [BYTE_ID..=LONG_ARRAY_ID, 0, 0, ..]) =>
+            {
+                return self.other();
+            }
             NBT_COMPOUND_TAG => id == COMPOUND_ID,
             _ => false,
         };
