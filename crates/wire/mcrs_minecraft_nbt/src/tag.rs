@@ -788,6 +788,18 @@ impl<'t> TagRef<'t> {
         }
     }
 
+    #[inline]
+    #[must_use]
+    pub fn encoded(self) -> Option<EncodedTag<'t>> {
+        match self {
+            Self::List(ListRef(ListForm::Encoded(c)))
+            | Self::Compound(CompoundRef(CompoundForm::Encoded(c))) => {
+                Some(c.view(self.kind()).encoded())
+            }
+            _ => None,
+        }
+    }
+
     pub fn write(self, out: &mut Vec<u8>) -> Result<(), WriteError> {
         let start = out.len();
         out.push(self.kind().id());
@@ -1657,11 +1669,10 @@ fn digest(t: TagRef<'_>) -> u64 {
     }
 }
 
-fn same_payload(a: Container<'_>, b: Container<'_>, kind: Kind) -> bool {
-    a.view(kind).encoded().payload() == b.view(kind).encoded().payload()
-}
-
 fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
+    if a.encoded().is_some_and(|a| b.encoded() == Some(a)) {
+        return true;
+    }
     match (a, b) {
         (TagRef::Compound(a), TagRef::Compound(b)) => same_compound(a, b),
         (TagRef::List(a), TagRef::List(b)) => same_list(a, b),
@@ -1685,21 +1696,11 @@ fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
 
 #[inline(never)]
 fn same_list(a: ListRef<'_>, b: ListRef<'_>) -> bool {
-    if let (ListForm::Encoded(a), ListForm::Encoded(b)) = (a.0, b.0)
-        && same_payload(a, b, Kind::List)
-    {
-        return true;
-    }
     a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
 }
 
 #[inline(never)]
 fn same_compound(a: CompoundRef<'_>, b: CompoundRef<'_>) -> bool {
-    if let (CompoundForm::Encoded(a), CompoundForm::Encoded(b)) = (a.0, b.0)
-        && same_payload(a, b, Kind::Compound)
-    {
-        return true;
-    }
     let (mut left, mut right) = (a.iter(), b.iter());
     let mut held = 0;
     loop {
@@ -1922,12 +1923,11 @@ fn put_body(out: &mut impl Output, compound: &Compound, depth: u32) -> Result<()
 }
 
 fn put_ref(out: &mut impl Output, tag: TagRef<'_>) -> Result<(), WriteError> {
+    if let Some(encoded) = tag.encoded() {
+        out.put_bytes(encoded.payload());
+        return Ok(());
+    }
     match tag {
-        TagRef::List(ListRef(ListForm::Encoded(c)))
-        | TagRef::Compound(CompoundRef(CompoundForm::Encoded(c))) => {
-            out.put_bytes(c.view(tag.kind()).encoded().payload());
-            Ok(())
-        }
         TagRef::List(ListRef(ListForm::Owned(v))) => put_list(out, v, 0),
         TagRef::List(ListRef(ListForm::Patched(p))) => put_patched(out, p, 0),
         TagRef::Compound(CompoundRef(CompoundForm::Owned(v))) => put_compound(out, v, 0),

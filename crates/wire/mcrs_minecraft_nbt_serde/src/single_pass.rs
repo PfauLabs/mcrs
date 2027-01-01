@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG,
-    NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number, SHORT_ID, STRING_ID, StrRef,
+    NBT_COMPOUND_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number, SHORT_ID, STRING_ID, StrRef,
 };
 use serde::de::{self, Deserialize, DeserializeSeed, Visitor};
 use serde::forward_to_deserialize_any;
@@ -769,10 +769,13 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
         visitor: V,
     ) -> R<V::Value> {
         let id = self.id;
-        if name == NBT_LIST_TAG {
-            if id != LIST_ID {
-                return self.other();
-            }
+        let lent = match name {
+            NBT_LIST_TAG if id != LIST_ID => return self.other(),
+            NBT_LIST_TAG => true,
+            NBT_COMPOUND_TAG => id == COMPOUND_ID,
+            _ => false,
+        };
+        if lent {
             let before = self.cur.input;
             self.cur.skip(id, self.level)?;
             let length = before.len() - self.cur.input.len();

@@ -4,6 +4,8 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::encoded_tag::EncodedTag;
+use crate::kind::Kind;
 use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::tag::{Compound, CompoundRef, ListRef, Tag, TagRef};
 
@@ -11,6 +13,7 @@ pub const NBT_ARRAY_TAG: &str = "__nbt_array";
 pub const NBT_INT_ARRAY_TAG: &str = "__nbt_int_array";
 pub const NBT_LONG_ARRAY_TAG: &str = "__nbt_long_array";
 pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
+pub const NBT_COMPOUND_TAG: &str = "__nbt_compound";
 
 impl Serialize for Tag {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -186,8 +189,22 @@ impl<'de> Deserialize<'de> for Compound {
                 }
                 Ok(nodes.into_iter().collect())
             }
+
+            fn visit_bytes<E: serde::de::Error>(self, payload: &[u8]) -> Result<Self::Value, E> {
+                match Tag::from_encoded(EncodedTag::from_parts(Kind::Compound, payload)) {
+                    Ok(Tag::Compound(compound)) => Ok(compound),
+                    _ => Err(E::custom("the bytes are not an NBT compound")),
+                }
+            }
+
+            fn visit_newtype_struct<D: serde::Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<Self::Value, D::Error> {
+                deserializer.deserialize_map(self)
+            }
         }
 
-        deserializer.deserialize_map(CompoundVisitor)
+        deserializer.deserialize_newtype_struct(NBT_COMPOUND_TAG, CompoundVisitor)
     }
 }

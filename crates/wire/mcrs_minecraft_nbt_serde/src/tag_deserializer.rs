@@ -5,8 +5,8 @@ use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 
 use mcrs_minecraft_nbt::{
-    CompoundRef, Error, Kind, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
-    NBT_LONG_ARRAY_TAG, Number, TagRef, TextRef,
+    CompoundRef, Error, Kind, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_COMPOUND_TAG,
+    NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number, TagRef, TextRef,
 };
 
 use crate::number::NumberDeserializer;
@@ -67,10 +67,15 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<CompoundRef<'de>> {
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
         self,
-        _name: &'static str,
+        name: &'static str,
         visitor: V,
     ) -> Result<V::Value> {
-        visitor.visit_newtype_struct(self)
+        match TagRef::Compound(self.0).encoded() {
+            Some(encoded) if name == NBT_COMPOUND_TAG => {
+                visitor.visit_borrowed_bytes(encoded.payload())
+            }
+            _ => visitor.visit_newtype_struct(self),
+        }
     }
 
     fn is_human_readable(&self) -> bool {
@@ -160,6 +165,11 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<TagRef<'de>> {
         name: &'static str,
         visitor: V,
     ) -> Result<V::Value> {
+        if let TagRef::Compound(held) = self.0
+            && name == NBT_COMPOUND_TAG
+        {
+            return TagDeserializer(held).deserialize_newtype_struct(name, visitor);
+        }
         match array_name(name, self.0.kind()) {
             Some(variant) => visitor.visit_enum(ArrayAccess {
                 tag: self.0,

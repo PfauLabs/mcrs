@@ -1,5 +1,6 @@
 use mcrs_minecraft_nbt::{
-    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, TagRef,
+    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_COMPOUND_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
+    TagRef,
 };
 use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, SeqAccess, Unexpected, Visitor};
@@ -245,6 +246,13 @@ impl<'de> Deserializer<'de> for Reader<'_> {
     ) -> Result<V::Value, ReadError> {
         if name == HELD {
             return visitor.visit_some(self);
+        }
+        if name == NBT_COMPOUND_TAG
+            && self.0.hidden.is_none()
+            && let Source::Nbt(held @ TagRef::Compound(_)) = self.0.source
+            && let Some(encoded) = held.encoded()
+        {
+            return visitor.visit_bytes(encoded.payload());
         }
         let array = match self.0.source {
             Source::Nbt(TagRef::ByteArray(_)) => NBT_BYTE_ARRAY_TAG,
