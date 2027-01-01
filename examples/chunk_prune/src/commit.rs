@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::{self, ErrorKind, Read, Seek};
+use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
@@ -66,7 +66,12 @@ impl RegionSource {
             self.header
                 .pack(bytes)
                 .map_err(anyhow::Error::from)
-                .and_then(|()| Ok(replace_file(&self.path, bytes)?))
+                .and_then(|()| {
+                    Ok(replace_file(&self.path, |file| {
+                        file.write_all(bytes)?;
+                        file.sync_all()
+                    })?)
+                })
         };
         committed.with_context(|| self.path.display().to_string())
     }

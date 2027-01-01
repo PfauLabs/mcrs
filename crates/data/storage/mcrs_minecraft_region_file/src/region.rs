@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use mcrs_atomic_file::{force_directory, temp_path};
+use mcrs_atomic_file::{force_directory, replace_file};
 
 use crate::directory_entry::DirectoryEntry;
 use crate::record_payload::RecordPayload;
@@ -490,20 +490,14 @@ impl RegionFile {
             path: target.clone(),
             kind: RegionErrorKind::Io(source),
         };
-        let temp = temp_path(&target).map_err(at)?;
-        let written = File::create(&temp)
-            .and_then(|mut file| {
-                file.write_all(payload)?;
-                if sync == SynchronousWrites::On {
-                    file.sync_all()?;
-                }
-                Ok(())
-            })
-            .and_then(|()| fs::rename(&temp, &target));
-        if let Err(error) = written {
-            let _ = fs::remove_file(&temp);
-            return Err(at(error));
-        }
+        replace_file(&target, |file| {
+            file.write_all(payload)?;
+            if sync == SynchronousWrites::On {
+                file.sync_all()?;
+            }
+            Ok(())
+        })
+        .map_err(at)?;
         if sync == SynchronousWrites::On {
             force_directory(self.directory()).map_err(at)?;
         }

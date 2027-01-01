@@ -7,7 +7,7 @@ use crate::force_directory;
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
-pub fn temp_path(path: &Path) -> io::Result<PathBuf> {
+fn temp_path(path: &Path) -> io::Result<PathBuf> {
     let mut name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?
@@ -27,21 +27,28 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = parent {
         fs::create_dir_all(parent)?;
     }
-    replace_file(path, bytes)?;
+    replace_file(path, |file| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    })?;
     force_directory(parent.unwrap_or(Path::new(".")))
 }
 
-pub fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let tmp = temp_path(path)?;
-    let written = File::create(&tmp).and_then(|mut file| {
-        file.write_all(bytes)?;
-        file.sync_all()
-    });
-    if let Err(err) = written.and_then(|()| fs::rename(&tmp, path)) {
-        let _ = fs::remove_file(&tmp);
-        return Err(err);
-    }
-    Ok(())
+pub fn replace_file(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
+    let temp = temp_path(path)?;
+    File::create(&temp)
+        .and_then(|mut file| write(&mut file))
+        .and_then(|()| fs::rename(&temp, path))
+        .map_err(|error| match fs::remove_file(&temp) {
+            Err(removal) if removal.kind() != io::ErrorKind::NotFound => io::Error::new(
+                error.kind(),
+                format!("{error}; {} stays: {removal}", temp.display()),
+            ),
+            _ => error,
+        })
 }
 
 #[cfg(test)]

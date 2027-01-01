@@ -351,6 +351,8 @@ Determination 15 asks for a witness for each pair:
   of the keys, and `worldgen_builtin` is in the list of both users of `piece`. Thus the keys stay
   in `structure_piece` in this RFD. Open question 2 asks about this.
 - New `pub` items: 1. `temp_path` is `pub(crate)` today, and `record_write.rs` calls it.
+  **Superseded**: `temp_path` is not public. `replace_file` takes the writer as a closure, so the
+  temporary name stays private. A public name invited copies of the sequence.
 - No test module of `tests/it` moves. The unit tests of `atomic.rs` move with the file.
 - **The remainder stays open.** 26 entries are above the limit, and the `wide-directory` line
   stays. `region.rs` and `record_payload.rs` read `lz4-java-wrc`, but determination 16 rejects
@@ -405,6 +407,8 @@ behaviour. The order inside the list is free, except where an item says "after".
    `DragStage::from_button` `pub`.
 8. **`refactor(anvil): move the atomic file write into its own crate`.** After step 3 of RFD 14.
    Move the two files. Make `temp_path` `pub`. `save` and `region_disk` take the new crate.
+   **Superseded**: `temp_path` stays private, because `replace_file` takes the writer as a closure.
+   A public name invited copies of the sequence.
 9. **`refactor(anvil): move the saved structure piece into its own crate`.** After step 3 of RFD
    14. Move `piece.rs` and the two generated files. `worldgen_feature` and `worldgen_structure`
    take the new crate in place of `anvil`. `region_disk` and `vanilla_worldgen` take `SavedPiece`
