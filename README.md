@@ -1,202 +1,260 @@
-# [mc.rs](https://mc.rs)
+<p align="center">
+  <a href="https://mc.rs"><img src="assets/mcrs-banner.webp" width="900" alt="mc.rs — Minecraft in Rust. Server, client and crates."></a>
+</p>
 
-[Documentation](https://mc.rs/docs/en/start/what-is-mcrs/)
+<p align="center">
+  <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/Rust-nightly-ea580c?style=flat-square" alt="Rust nightly"></a>
+  <a href="https://bevyengine.org"><img src="https://img.shields.io/badge/Bevy-ECS-41454d?style=flat-square" alt="Bevy ECS"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-287d76?style=flat-square" alt="MIT or Apache 2.0"></a>
+  <a href="https://discord.gg/ged3nMRzwG"><img src="https://img.shields.io/badge/Discord-join-5865f2?style=flat-square" alt="Join Discord"></a>
+</p>
 
-**Minecraft Java Edition in Rust: a set of crates, a server and a client, built on [Bevy](https://bevyengine.org) ECS.**
+<p align="center">
+  <a href="#build-with-mcrs">Crates</a> ·
+  <a href="#inside-a-tick">The tick</a> ·
+  <a href="#vanilla-as-plugins">Plugins</a> ·
+  <a href="#what-we-check">Tests</a> ·
+  <a href="#scale-and-benchmarks">Benchmarks</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="https://mc.rs/docs/en/start/what-is-mcrs/">Docs</a>
+</p>
 
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
-[![Minecraft 26.4](https://img.shields.io/badge/minecraft-26.4-62b47a.svg)](assets/minecraft/version.json)
-[![Bevy 0.20](https://img.shields.io/badge/bevy-0.20-232326.svg)](https://bevyengine.org)
-[![Discord](https://img.shields.io/badge/discord-join-5865F2.svg?logo=discord&logoColor=white)](https://discord.gg/ged3nMRzwG)
+# Minecraft, built as crates.
 
-mcrs is a server and a client for the latest Minecraft snapshot, and the crates
-both of them are made of. Those crates are meant to be taken on their own: a
-proxy, a bot, a minigame server, a world map or a structure viewer should take
-only the layers it needs and pay for nothing above them.
+**mc.rs is a set of Rust libraries for building Minecraft Java Edition software.**
+We use them to build a [server](src/main.rs) and a [client](crates/app/mcrs_minecraft_client/).
+You can use the same world generator to draw a map, the same network stack to query a
+server, or the same game rules to build a minigame.
 
-> **Status: early development.** The world generator, the renderer and the
-> protocol are well along; the public library API is not stable yet. See
-> [Status](#status).
+<p align="center"><strong>Built with mc.rs · In production</strong></p>
+<p align="center">
+  <a href="https://funtime.su/"><img src="assets/funtime.svg" width="320" alt="FunTime — Minecraft lobby servers"></a>
+  <a href="https://pfaumc.io/"><img src="assets/pfaumc.svg" width="320" alt="PfauMC — browser editor and schematic viewer"></a>
+</p>
 
-## Documentation
+Our [goal](docs/rfd/0002-mission-principles-values.md) is for the next person building
+a Minecraft tool to spend their time on what makes it different. They should be able
+to read a chunk, inspect its blocks and render it without translating between three
+different definitions of a block.
 
-Four ways in, at [mc.rs/docs](https://mc.rs/docs/en/start/what-is-mcrs/):
+**Early development.** Gameplay is incomplete and the library APIs are changing.
+[Run the server](#get-started) · [Browse working examples](examples/) · [Check compatibility](#compatibility)
 
-- Coming from Paper or another JVM server: [mcrs for plugin developers](https://mc.rs/docs/en/plugins/not-paper/).
-- Want to send a PR: [contributing](https://mc.rs/docs/en/contributing/).
-- Want to take crates: [crates overview](https://mc.rs/docs/en/crates/overview/).
-- Want to know what this is and what works today: [what is mcrs](https://mc.rs/docs/en/start/what-is-mcrs/).
+## Build with mc.rs
 
-## Why mcrs
+Take world generation. The server asks for terrain as players explore.
+A data pack author wants to see how a change affects the coastline before opening the game.
+Both can call the [same generator](crates/rules/worldgen/mcrs_minecraft_worldgen_generator/).
 
-A new Minecraft server in Rust is announced about twice a year; there is a
-[counter](https://dayssincelastrustmcserver.com/) for it, and a
-[tracker](https://areweminecraftyet.com/) that still answers "not yet" for all
-of them. Most follow the same recipe: take the Java server's classes, rewrite
-them as Rust structs behind `Arc<Mutex<…>>`, keep the single game-tick thread,
-and put async tasks around it. That is Java's object graph with a borrow
-checker. It inherits the design that makes the vanilla server slow, and adds
-locks and deadlocks of its own.
+The [preview tool](examples/worldgen_preview/) writes a heightmap, a biome map,
+a surface map and a vertical slice. It runs without Bevy, a server or a client.
+Run it from the [repository root](#get-started).
 
-A new language does not fix that, and neither does a prompt that says
-"rewrite Minecraft in Rust, make no mistakes". The hard part is deciding how
-the game should be built once the Java is gone, and that is most of the work in
-this repository. mcrs starts with the engine.
-
-- **The ECS is the engine.** World state is components and resources; behaviour
-  is systems, each one transformation over every entity that has the data it
-  names. Dimensions tick at the same time, and a system with much work splits
-  its entities across threads. Inside one dimension, systems run one after the
-  other; with `MCRS_DIMENSION_EXECUTOR=multi`, Bevy's scheduler runs systems
-  with separate data at the same time. Nobody writes a lock for that.
-  The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the
-  hot path; this is WIP, see
-  [#566](https://github.com/PfauLabs/mcrs/issues/566).
-- **Parallel by what the work touches.** Java server forks move one job at a
-  time off the main thread and sell it as a feature: async pathfinding, async
-  entity tracking, parallel world ticking, sometimes as a paid jar. Folia goes
-  further and cuts the world into regions, but a crowded spot still ends up on
-  one thread. mcrs looks at what each piece of work reads and writes. The
-  design target: a mob farm and the redstone that drives it sit in the same
-  chunks, yet mob AI and redstone can run at the same time, and so can two
-  farms at opposite ends of a base. Redstone does not exist yet.
-  Work that really interacts stays together and runs in order, and the goal
-  is the same result on any number of threads.
-- **Work is proportional to change.** A resting entity and an untouched section
-  cost nothing.
-- **Specified before it is built.** Each domain is written from a
-  specification in [`docs/spec/`](docs/spec) under
-  [clean-room rules](docs/clean-room.md).
-  Vanilla is the authority on data and observable behaviour; the shape of the
-  code is ours.
-- **Parity is declared and tested.** Every subsystem is `exact` (protocol,
-  saves, player movement, world generation), `semantic` (redstone, fluids,
-  block updates) or an intentional deviation that is written down. Exact parts
-  are compared with output of the game; world generation already matches in
-  parity tests.
-- **A toolkit, not a monolith.** Most Minecraft crates do one job: read NBT,
-  open region files, parse a schematic, draw a map. There are many NBT crates
-  alone, each with its own types, and gluing two of them together means
-  converting between those types. mcrs crates can be taken one at a time in the
-  same way, and they share their types: a block state read from a save is the
-  same value the renderer meshes and the world generator places. Nothing
-  below the engine needs Bevy, and only the network layer needs tokio.
-- **Data-driven at run time.** Registries, biomes, dimensions, world
-  generation and environment attributes are read from the vanilla data pack. A
-  data pack that adds a biome or a dimension is picked up without a rebuild.
-  Serde types read the data pack JSON, write the NBT of a save and cross the
-  network, the way vanilla's `Codec` does.
-- **Tracks the newest snapshot.** One version at a time, currently
-  `26.4`. Data and reports are regenerated from the game jar by a
-  single command, so moving to the next snapshot is mostly a data update.
-
-## Layers
-
-See [AGENTS.md](AGENTS.md#layers).
-
-## Status
-
-| Area | State |
-|---|---|
-| World generation (noise, surface, carvers, features, structures) | Matches vanilla in parity tests |
-| Lighting (sky, block and coloured light) | Working |
-| Client rendering (terrain, sky, clouds, light) | Working |
-| Anvil saves | Loading and saving; changed chunks go back to the region files, and a clean shutdown saves the world |
-| Protocol | Status, login, configuration and play; about half the packets typed |
-| Gameplay | Joining, chat, game modes and a plain flight stub; the rest returns from specifications |
-| Online mode, encryption, proxy forwarding | Working in the server, both login forms; the proxy library is planned ([#296](https://github.com/PfauLabs/mcrs/issues/296)) |
-| Crates usable without Bevy | Layers 1 to 3 with default features off, except `assets` |
-| Library examples (proxy, bot, lobby server, map renderer) | Planned ([#287](https://github.com/PfauLabs/mcrs/issues/287)) |
-
-## Quick start
-
-mcrs builds with a nightly Rust toolchain, which [`rust-toolchain.toml`](rust-toolchain.toml)
-selects for you.
-
-Run a server on a new world, or on an existing Java Edition save:
-
-```bash
-cargo run --release
-cargo run --release -- "<path to a world folder>"
+```sh
+cargo run --release -p mcrs_minecraft_worldgen_preview -- \
+  --assets assets --seed 2 --from -4,-4 --to 3,3 --out preview --slice x=0
 ```
 
-On x86-64 Linux and Windows the build targets `x86-64-v3`, so the binary needs a CPU with AVX2
-and FMA and does not start on an older one. For an older CPU, replace the flags of
-`.cargo/config.toml` through the environment:
+| Build | Start with | What you can leave out |
+| --- | --- | --- |
+| A server monitor | [Status ping](examples/status_ping/) uses the protocol and network crates. | Bevy and game simulation |
+| A save inspector | [Inventory viewer](examples/inventory_save_viewer/) reads a player's saved inventory. | A running server and Bevy |
+| A data pack checker | [Loot validation](examples/loot_validate/) checks loot tables. | The game engine |
+| An inventory minigame | [Inventory plugins](examples/inventory_minigame/) run game logic locally. | Inventory packet decoding and client sync |
 
-```bash
-RUSTFLAGS="-C target-cpu=x86-64" cargo run --release
+The [data crates](crates/data/) define the values. The [rules](crates/rules/) operate
+on them. Both the [engine](crates/engine/) and the [renderer](crates/render/) can use those
+layers independently. We draw a [crate boundary](docs/rfd/0051-crate-boundaries.md)
+where it lets a developer use one capability without taking on the cost of another.
+
+[Crate guide](https://mc.rs/docs/en/crates/overview/) · [Workspace layers](AGENTS.md#layers) · [Explore the modules](https://mc.rs/#modules)
+
+## Inside a tick
+
+**What can still run in parallel when every player is in the same chunk?**
+
+Consider two mobs pushing each other. If the first moves before the second looks
+for neighbours, they see different positions. mc.rs computes pushes while positions
+are still fixed. Then workers can move different entities at the same time, even
+when those entities stand next to each other.
+
+[![The host runs dimensions concurrently. In the Overworld, the push pass precedes parallel batches of motion updates and collection of the results.](assets/parallel-tick.svg)](https://mc.rs/#tick)
+
+The highlights show execution order. Batch sizes and timings vary by workload.
+
+In [Bevy ECS](https://bevyengine.org/), an entity is an ID, components hold its state,
+and a system processes the entities that match its query. That gives the engine three
+places to divide the work.
+
+| Level | What can overlap | What keeps it correct |
+| --- | --- | --- |
+| **Within a system** | [Motion](crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_step.rs), [mob AI](crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/think_mobs.rs) and [navigation](crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/navigate_mobs.rs) each split queries into batches. | In the motion pass, workers read shared blocks and write each entity's own motion state. |
+| **Between systems** | Ready systems with compatible access can run together in `multi` mode. | Bevy checks reads and writes. Explicit dependencies define which results a later system needs. |
+| **Between dimensions** | Each active dimension ticks its own Bevy world. | The [host](crates/engine/host/mcrs_minecraft_engine_cells/src/dim_cells.rs) routes inputs and collects outputs. |
+
+For example, two systems can both read a position. A system that writes that position
+must run separately. When the order matters, the plugin declares it. The
+[server motion plugin](crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_pass_plugin.rs)
+chains the two systems in this order.
+
+```rust
+(push_entities::<S>, step_server_entities::<S>)
+    .chain()
+    .in_set(MotionSteps)
 ```
 
-In PowerShell:
+The default executor, `single`, runs systems in each dimension in sequence.
+Parallel batches and independent dimensions still work. Set
+`MCRS_DIMENSION_EXECUTOR=multi` to let independent systems overlap too.
+The extra scheduling work can outweigh the benefit on some workloads.
 
-```powershell
-$env:RUSTFLAGS = "-C target-cpu=x86-64"
-cargo run --release
+<details>
+<summary>Follow a player from the Overworld to the Nether</summary>
+
+At the end of tick N, the Overworld extracts the player's state, removes its local
+entity and sends a departure to the host. The host routes it to the Nether.
+On tick N + 1, the Nether creates the arriving player. Neither world needs to
+mutate the other's entities. [Cross-world commands](docs/command-dimensions.md)
+also send effects through the host.
+
+</details>
+
+<details>
+<summary>Draw the actual system graph for one dimension</summary>
+
+With Graphviz <code>dot</code> on your path, run the schedule tool.
+
+```sh
+cargo run -p mcrs_minecraft_schedule_graph -- --schedule FixedUpdate
 ```
 
-Run the client, which starts its own server for the world you give it:
+Open `target/schedule-graph/index.html`. The [graph](tools/schedule-graph/) shows
+the embedded server's ordering constraints and sync points. Runtime overlap depends
+on the workload, executor and available workers.
 
-```bash
-cargo run --release -p mcrs_minecraft_client -- "<path to a world folder>"
+</details>
+
+[Step through a tick](https://mc.rs/#tick) · [Parallelism and determinism](https://mc.rs/docs/en/concepts/parallel-tick/)
+
+## Vanilla as plugins
+
+The engine owns the simulation schedule. [Vanilla plugins](crates/vanilla/) supply
+game behaviour. You choose how much to change.
+
+**For the whole server**, the [lobby benchmark](tools/lobby-server/src/server.rs)
+builds the standard server group and switches off the parts its scenario leaves out.
+
+```rust
+let mut group = plugins.build();
+if !setup.join_messages {
+    group = group.disable::<JoinAnnouncerPlugin>();
+}
+if !setup.mob_ai {
+    group = VanillaMobsPlugins::disable_in(group);
+}
 ```
 
-The client reads textures and models from the official game jar; the
-repository ships no Mojang art. A vanilla client of the same snapshot can also
-join the server. The server checks its account with Mojang, unless you set
-`MCRS_ONLINE_MODE=off`.
+**For one mob**, the [Pets plugin](examples/pets/src/pets_plugin.rs) changes
+one goal. The pig named `Stays` stops wandering but can still turn to look at a player.
 
-Look at block models without a world:
-
-```bash
-cargo run --release -p mcrs_minecraft_client --example block_viewer --features pbr
+```rust
+commands.spawn((pig("Pet", 0.0), Pet::default()));
+commands.spawn(pig("Stays", -3.0)).remove_goal(STROLL);
+commands.spawn(pig("Ordinary", 3.0));
 ```
 
-## Development
+**On the client**, the [block outline example](examples/block_outline/) highlights
+an entire ore vein when you aim at one block. It keeps the existing terrain renderer.
 
-```bash
-cargo nextest run -p <crate>        # one crate
-cargo clippy -p <crate> --all-targets -- -D warnings
-cargo nextest run --profile full    # plus the exhaustive sweeps
+[For Paper developers](https://mc.rs/docs/en/plugins/not-paper/) · [Who steers a mob](docs/rfd/0086-who-steers-a-mob.md) · [More examples](examples/)
+
+## What we check
+
+We specify what a player sees, what a client receives and what a save contains.
+The [clean-room process](docs/clean-room.md) leaves the implementation free to use
+different algorithms. [Behaviour specifications](docs/spec/) give the tests their expected results.
+
+| Question | Evidence |
+| --- | --- |
+| Does a seed produce the expected biomes? | [Biome parity tests](crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/it/biome/biome_parity.rs) compare generated data with recorded fixtures. |
+| Does thread count change the physics result? | The [state hash example](crates/engine/entity/mcrs_minecraft_engine_physics/examples/state_hash.rs) runs a fixed scene with 50,000 walkers and 50,000 items. |
+| Where can behaviour differ? | The [compatibility policy](docs/rfd/0002-mission-principles-values.md#values) distinguishes exact behaviour, equivalent outcomes and documented deviations. |
+
+<details>
+<summary>Compare the physics scene on one and eight threads</summary>
+
+```sh
+cargo run --release -p mcrs_minecraft_engine_physics --example state_hash -- 1 100
+cargo run --release -p mcrs_minecraft_engine_physics --example state_hash -- 8 100
 ```
 
-Updating to a new snapshot is one command; the procedure is in
-[`tools/mcrs_minecraft_update/README.md`](tools/mcrs_minecraft_update/README.md).
+Compare the final hashes. A match covers this scene after 100 ticks. Other systems
+and workloads need their own checks.
 
-### World generation benchmark
+</details>
 
-```bash
-cargo run -p genbench --release -- --radius 64 --reps 3 --json genbench.json
+## Scale and benchmarks
+
+Our [design target](docs/rfd/0002-mission-principles-values.md#mission) is **10,000 players
+in one dimension** using unmodified Java Edition clients and **100,000 or more simulated
+entities at 20 TPS**. These are engineering goals. The workloads below measure specific
+parts of the server.
+
+One way to reduce tick cost is to make work follow changes. When a player moves an
+item, [inventory sync](docs/rfd/0064-inventory-sync-by-change.md) tracks changed slots
+instead of comparing every slot of every open menu. A resting entity can skip its
+full physics step until something wakes it.
+
+| Workload | What to measure |
+| --- | --- |
+| [Lobby restart](benchmarks/lobby-bench/) | Join latency, failed connections, tick times, queue depth and memory during a burst of 2,090 attempted joins in six seconds. |
+| [World generation](benchmarks/genbench.md) | Completed columns per second, CPU time per column, peak RSS and tick times on a fixed seed. |
+
+```sh
+cargo build --profile profiling -p mcrs_minecraft_lobby_bench
+./target/profiling/lobby-bench run --preset restart
 ```
 
-The tool lives in `tools/genbench`. It builds the release `mcrs`, or takes `--bin`. For each
-repetition it starts a server on a fresh world with a fixed seed and waits until the server is quiet. It then sends
-`tick freeze` and `forceload add` for every 16 by 16 chunk slice of the square from `-R` to `R`
-chunks. Generation ends at the first one-second window with less than 0.1 CPU-seconds after
-activity, sampled every 25 ms from the CPU time of the process. The server then stops with
-SIGTERM, and the tool reads the region files of the square.
+The default lobby setup uses loopback and skips authentication, encryption and proxies.
+Check the run's validity and failed joins before comparing results.
 
-A result is valid only when every chunk of the square has the status `minecraft:full` and the
-server stopped cleanly. The tool reports columns per second, CPU-milliseconds per column,
-average busy cores, peak RSS, the tick time p50 and p99 that `tick query` reports, and the page faults on Linux.
-It also reads the `column_supply` lines of the server log and writes their sums and maximums to
-the JSON:
+## Get started
 
-- for the generator: `generator_lines`, `interval_us`, `busy_us`, `receive_us`, `finish_us`,
-  `dispatch_us`, `pack_tasks`, `pack_work_us`, `in_flight_max`, `queued_max`, `ready_max`,
-  `parked_max`, `staged_bytes_max`, `staged_max`, `staged_bytes_per_entry`, `fill_columns`,
-  `refills` and `evicted`;
-- for the cells: `cell_lines`, `cell_landed`, `cell_landed_max`, `cell_held_gets_max` and
-  `cell_deferred_max`.
+Install [rustup](https://rustup.rs/). The repository selects its [nightly toolchain](rust-toolchain.toml).
 
-The server writes these lines at the level `DEBUG`; the tool turns them on with `RUST_LOG`.
+```sh
+git clone https://github.com/PfauLabs/mcrs.git
+cd mcrs
+cargo run --release -p mcrs
+```
 
-`--cpus 0-3` pins the server with `taskset` on Linux.
+Join with a Java Edition client matching the [pinned game version](assets/minecraft/version.json).
+Run these commands from the repository root in a second terminal as needed.
 
-## Community
+| Task | Command |
+| --- | --- |
+| Query the local server | `cargo run -p mcrs_minecraft_status_ping -- localhost 25565` |
+| Start the native client | `cargo run --release -p mcrs_minecraft_client` |
 
-Questions, ideas and progress reports: [Discord](https://discord.gg/ged3nMRzwG).
-Issues and pull requests are welcome.
+### Compatibility
+
+- **Clients.** The [network edge](crates/data/protocol/mcrs_minecraft_protocol_translation/) translates older protocols within the range enabled in the [build](Cargo.toml).
+- **Saves.** The world's `DataVersion` must match the pinned game data. There is no save upgrader. To open an existing world, use `cargo run --release -p mcrs -- "/path/to/world-copy"` with a copy of the folder.
+- **Assets.** The client reads models and textures from the official game jar.
+- **CPU.** The [Linux GNU and Windows MSVC builds](.cargo/config.toml) target `x86-64-v3` on x86-64. Older CPUs can use `RUSTFLAGS="-C target-cpu=x86-64"`.
+
+## Contributing
+
+Start with the [contributor guide](https://mc.rs/docs/en/contributing/).
+The [specifications](docs/spec/) describe behaviour. The [design decisions](docs/rfd/)
+explain why the code is organised this way.
+
+```sh
+cargo nextest run -p mcrs_minecraft_status_ping
+cargo clippy -p mcrs_minecraft_status_ping --all-targets -- -D warnings
+```
+
+[Updating game data](tools/mcrs_minecraft_update/README.md) · [Issues](https://github.com/PfauLabs/mcrs/issues) · [Discord](https://discord.gg/ged3nMRzwG)
 
 ## License
 
