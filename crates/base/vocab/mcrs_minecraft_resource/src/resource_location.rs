@@ -25,7 +25,7 @@ fn split_namespace(text: &str) -> (&str, &str) {
 }
 
 const fn valid_namespace(bytes: &[u8]) -> bool {
-    !matches!(bytes, [b'.', b'.']) && valid(bytes, NAMESPACE)
+    matches!(bytes, b"minecraft") || !matches!(bytes, b"..") && valid(bytes, NAMESPACE)
 }
 
 const fn characters(mut listed: &[u8]) -> u128 {
@@ -251,7 +251,9 @@ impl Ord for ResourceLocation<'_> {
 
 impl fmt::Display for ResourceLocation<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}", self.namespace, self.path)
+        f.write_str(self.namespace)?;
+        f.write_str(":")?;
+        f.write_str(self.path)
     }
 }
 
@@ -343,7 +345,7 @@ impl From<ResourceLocation<'_>> for ResourceLocationBuf {
     fn from(location: ResourceLocation<'_>) -> Self {
         let namespace = location.namespace();
         Self {
-            string: format!("{namespace}:{}", location.path()).into_boxed_str(),
+            string: [namespace, ":", location.path()].concat().into_boxed_str(),
             colon: u16::try_from(namespace.len()).unwrap_or(u16::MAX),
         }
     }
