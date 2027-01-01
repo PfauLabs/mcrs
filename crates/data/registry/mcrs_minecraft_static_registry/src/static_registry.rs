@@ -10,11 +10,11 @@ macro_rules! static_registry {
         impl $name {
             pub fn get(location: ::mcrs_minecraft_resource::ResourceLocation<'_>) -> Option<$name> {
                 static INDEX: ::std::sync::LazyLock<
-                    ::std::collections::HashMap<::mcrs_minecraft_resource::ResourceLocation<'static>, $name>,
+                    $crate::__FxHashMap<::mcrs_minecraft_resource::ResourceLocation<'static>, $name>,
                 > = ::std::sync::LazyLock::new(|| {
                     $name::ALL.iter().map(|&entry| (entry.location(), entry)).collect()
                 });
-                let index: &::std::collections::HashMap<::mcrs_minecraft_resource::ResourceLocation<'_>, $name> = &INDEX;
+                let index: &$crate::__FxHashMap<::mcrs_minecraft_resource::ResourceLocation<'_>, $name> = &INDEX;
                 index.get(&location).copied()
             }
 

@@ -18,5 +18,8 @@ pub use mcrs_minecraft_resource::rl as __rl;
 pub use mcrs_minecraft_wire as __wire;
 #[cfg(feature = "std")]
 #[doc(hidden)]
+pub use rustc_hash::FxHashMap as __FxHashMap;
+#[cfg(feature = "std")]
+#[doc(hidden)]
 pub use serde as __serde;
 pub use static_entry::StaticEntry;
