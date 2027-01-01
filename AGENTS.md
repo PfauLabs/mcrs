@@ -351,6 +351,8 @@ same pull request.
 
 - A pull request that adds a server setting adds its row to
   `reference/env-vars.mdx` of `docs-site/` in both languages.
+- A pull request that adds an example adds it to `concepts/layers.mdx` and
+  `crates/overview.mdx` of `docs-site/` in both languages.
 - A pull request that changes a crate `*client*`, `*render*`, `mesh` or `model` needs a run of
   the skill `run-client` before you report it as done.
 - A release, a tag and a version commit belong to the owner.

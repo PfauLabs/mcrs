@@ -60,7 +60,7 @@ Search these crates before you write a helper.
 - Resource location and resource key parsing: `mcrs_minecraft_resource`; `ResourceLocation::read`, `str::parse` into `ResourceKeyBuf`.
 - Var-int: `mcrs_minecraft_wire`; `VarInt`.
 - Random sources: `mcrs_minecraft_random`; `Random`.
-- Atomic file write: `mcrs_atomic_file`; `write_atomic`.
+- Atomic file write: `mcrs_atomic_file`; `write_atomic`. Without the sync of the directory: `replace_file`.
 - Format codes after a section sign: `mcrs_minecraft_text`; `FormatCode::from_char`.
 - Yaw and pitch: `Look` of `mcrs_minecraft_core` for raw angles, `Rotation` of `mcrs_minecraft_motion_state` for a limited rotation. Do not add a third type.
 
