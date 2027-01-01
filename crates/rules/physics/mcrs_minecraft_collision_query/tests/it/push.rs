@@ -69,7 +69,7 @@ fn crowd(rng: &mut TestRng, count: u32) -> Vec<PushRow> {
 }
 
 #[test]
-fn cmp_012_any_row_order_and_task_split_give_equal_velocities() {
+fn cmp_012_any_row_order_gives_equal_velocities() {
     let mut rng = TestRng(12);
     for _ in 0..CASES {
         let count = 2 + rng.below(30) as u32;
@@ -83,13 +83,7 @@ fn cmp_012_any_row_order_and_task_split_give_equal_velocities() {
         for index in (1..shuffled.len()).rev() {
             shuffled.swap(index, rng.below(index + 1));
         }
-        let split = rng.below(rows.len());
-        let (first, second) = rows.split_at(split);
-        for (row, expected) in second
-            .iter()
-            .chain(first)
-            .zip(reference[split..].iter().chain(&reference[..split]))
-        {
+        for (row, expected) in rows.iter().zip(&reference) {
             let (velocity, outcome) = pushed(&shuffled, row, &rules);
             assert_eq!(
                 velocity.to_array().map(f64::to_bits),

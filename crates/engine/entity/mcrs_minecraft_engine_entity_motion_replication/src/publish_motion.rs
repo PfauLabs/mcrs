@@ -5,7 +5,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem};
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
@@ -16,7 +16,6 @@ use mcrs_minecraft_entity_kind::{
 };
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::{BodyState, Rotation};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
@@ -29,6 +28,7 @@ use uuid::Uuid;
 use crate::Appearance;
 use crate::PublishedTile;
 use crate::assign_ids::Assigned;
+use crate::assign_ids::viewed;
 use crate::departures::DepartureKind;
 use crate::departures::Departures;
 use crate::mob_news::MobNews;
@@ -136,9 +136,7 @@ pub(crate) fn publish_motion(
             tile,
             subject.id,
             viewed(
-                &state,
-                kinematics.look(),
-                head_yaw(&kinematics),
+                &kinematics,
                 &outcome.map_or_else(TickOutcome::default, |outcome| outcome.kernel),
             ),
         );
@@ -157,12 +155,7 @@ pub(crate) fn publish_motion(
         if let Ok(((_, kinematics), _, _, published)) = entities.get(first.subject.entity)
             && let Some(tile) = published.tile()
         {
-            let view = viewed(
-                &kinematics.state(),
-                kinematics.look(),
-                head_yaw(&kinematics),
-                &TickOutcome::default(),
-            );
+            let view = viewed(&kinematics, &TickOutcome::default());
             push_move(&mut events, tile, first.subject.id, view);
         }
     }
@@ -206,16 +199,11 @@ fn publish_releases(
             tracing::warn!(entity = ?subject.entity, "a moving entity has no kind; it spawns for no viewer");
             continue;
         };
-        let tile = TileKey::at(release.state.position);
+        let tile = TileKey::at(release.view.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
-            viewed(
-                &release.state,
-                release.look,
-                release.head_yaw,
-                &TickOutcome::default(),
-            ),
+            release.view,
             release.spawn_data.map_or_else(
                 || appearance.look.clone(),
                 |data| SpawnLook::Custom { data },
@@ -246,17 +234,12 @@ fn publish_mob_spawns(
         if published.tile().is_some() {
             continue;
         }
-        let state = kinematics.state();
-        let tile = TileKey::at(state.position);
+        let view = viewed(&kinematics, &TickOutcome::default());
+        let tile = TileKey::at(view.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
-            viewed(
-                &state,
-                kinematics.look(),
-                head_yaw(&kinematics),
-                &TickOutcome::default(),
-            ),
+            view,
             SpawnLook::Mob(looks.cloned().unwrap_or_default()),
             entries,
         );
@@ -284,33 +267,4 @@ fn push_signal(events: &mut TileEvents, tile: TileKey, id: EntityId, signal: Mob
 
 fn push_move(events: &mut TileEvents, tile: TileKey, id: EntityId, state: MobState) {
     events.push(tile, id, EntityEvent::Move(MobReport::Move(state).into()));
-}
-
-fn head_yaw(kinematics: &KinematicsItem) -> Option<f32> {
-    kinematics
-        .orientation()
-        .map(|orientation| orientation.head_yaw)
-}
-
-fn viewed(
-    state: &BodyState,
-    look: Rotation,
-    head_yaw: Option<f32>,
-    outcome: &TickOutcome,
-) -> MobState {
-    let mut view = MobState {
-        position: state.position,
-        velocity: state.velocity,
-        on_ground: state.flags.on_ground,
-        horizontal_collision: state.flags.horizontal_collision,
-        vertical_collision: state.flags.vertical_collision,
-        bounced: outcome.bounced,
-        yaw: look.yaw(),
-        pitch: look.pitch(),
-        ..MobState::default()
-    };
-    if let Some(head_yaw) = head_yaw {
-        view.head_yaw = head_yaw;
-    }
-    view
 }

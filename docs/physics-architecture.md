@@ -838,7 +838,7 @@ pub fn query_colliders<W: CollisionWorld, B: EntityColliders>(
 /// flag, the candidates are `x` clipped, `z` clipped and both clipped.
 pub fn observed_velocity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, start: &PlayerState, observation: &Observation,
-) -> VelocityCandidates;                    // up to three, and whether `y` is known
+) -> VelocityCandidates;                    // up to three
 
 /// PHY-SRV-010: apply a `player_position` packet; rotation values are f32.
 pub fn apply_teleport(state: &mut PlayerState, rotation: &mut PlayerRotation, packet: &Teleport);

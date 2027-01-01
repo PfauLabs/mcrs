@@ -166,6 +166,20 @@ fn spawn_kind(app: &mut App, entity_type: EntityType, index: u32, start: BodySta
     entity
 }
 
+fn player(app: &mut App, index: u128, position: DVec3) {
+    app.world_mut().spawn((
+        Player,
+        PlayerGameMode(GameMode::Survival),
+        Owner(PlayerSession(1)),
+        EntityUuid::from_u128(index),
+        Transform {
+            translation: position,
+            ..Transform::IDENTITY
+        },
+        Pose::Standing,
+    ));
+}
+
 fn push_east(app: &mut App, target: Entity) {
     let mut velocity = (app.world_mut().get_mut::<Velocity>(target)).expect("a moving entity");
     velocity.0 += DVec3::X;
@@ -256,17 +270,7 @@ fn push_from(neighbour: Neighbour, climbable: bool) -> DVec3 {
             mob(&mut app, 1, at);
         }
         Neighbour::Player => {
-            app.world_mut().spawn((
-                Player,
-                PlayerGameMode(GameMode::Survival),
-                Owner(PlayerSession(1)),
-                EntityUuid::from_u128(1),
-                Transform {
-                    translation: at,
-                    ..Transform::IDENTITY
-                },
-                Pose::Standing,
-            ));
+            player(&mut app, 1, at);
         }
     }
     tick(&mut app);
@@ -325,17 +329,7 @@ fn a_mob_is_pushed_by_each_neighbour_that_a_section_of_its_reach_holds() {
             }
             Neighbour::Player => {
                 shrink(&mut app, pushed);
-                app.world_mut().spawn((
-                    Player,
-                    PlayerGameMode(GameMode::Survival),
-                    Owner(PlayerSession(1)),
-                    EntityUuid::from_u128(2),
-                    Transform {
-                        translation: other,
-                        ..Transform::IDENTITY
-                    },
-                    Pose::Standing,
-                ));
+                player(&mut app, 2, other);
             }
         }
         tick(&mut app);
@@ -466,11 +460,11 @@ fn a_dying_entity_falls_as_a_walker_without_input() {
         ..Steering::default()
     };
     let cases = [
-        ("no gravity flag", false, None, walker),
-        ("without AI", true, None, walker),
-        ("with input", false, Some(steering), walker),
+        ("no gravity flag", false, None),
+        ("without AI", true, None),
+        ("with input", false, Some(steering)),
     ];
-    for (name, no_ai, steering, expected) in cases {
+    for (name, no_ai, steering) in cases {
         let mut app = app(Crowding::default());
         let entity = spawn_mob(&mut app, 1, start(DVec3::new(0.5, 64.0, 0.5)));
         let mut spawned = app.world_mut().entity_mut(entity);
@@ -487,7 +481,7 @@ fn a_dying_entity_falls_as_a_walker_without_input() {
                 state(&app, entity).velocity
             })
             .collect();
-        let expected: Vec<DVec3> = expected.map(|y| DVec3::new(0.0, y, 0.0)).into();
+        let expected: Vec<DVec3> = walker.map(|y| DVec3::new(0.0, y, 0.0)).into();
         assert_eq!(velocities, expected, "{name}");
     }
 }
@@ -590,13 +584,7 @@ fn an_entity_at_rest_for_a_step_shows_no_change() {
         app.world_mut().commands().entity(item),
         EntityUuid::from_u128(2),
         EntityType::Item,
-        BodyStart {
-            no_gravity: true,
-            ..BodyStart::new(BodyState {
-                position: resting,
-                ..BodyState::default()
-            })
-        },
+        start(resting),
     );
     app.world_mut().flush();
     for _ in 0..TICKS_UNTIL_A_MOB_RESTS {

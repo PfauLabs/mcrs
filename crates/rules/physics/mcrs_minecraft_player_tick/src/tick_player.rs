@@ -184,17 +184,15 @@ fn flight_steps<W: CollisionWorld, B: EntityColliders>(
 ) -> bool {
     let flight = flight_state(start, out, keys, &input.facts);
     if flight && !start.flight0 && out.body.flags.on_ground {
-        let mut body = out.body;
         let sprint_yaw = sprint.then_some(input.rotation.yaw);
         let strength = out.attributes.jump_strength;
         jump(
             view,
-            &mut body,
+            &mut out.body,
             strength,
             out.effects.jump_boost,
             sprint_yaw,
         );
-        out.body = body;
     }
     if flight && side == Side::OwnClient {
         out.body.velocity.y += flight_impulse(keys, out.flight_speed);

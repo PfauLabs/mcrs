@@ -59,9 +59,7 @@ pub fn server_part<B: EntityColliders, W: CollisionWorld>(
         updates_fall: false,
         weaving: state.effects.weaving,
     };
-    let mut body = state.body;
-    block_effects::apply(view, &context, &mut body, None, actions);
-    state.body = body;
+    block_effects::apply(view, &context, &mut state.body, None, actions);
     push_entity(
         view.colliders,
         row,
@@ -77,15 +75,13 @@ pub fn server_jump<W: CollisionWorld, B: EntityColliders>(
     state: &mut PlayerState,
     yaw: f32,
 ) {
-    let mut body = state.body;
     let attributes = &state.attributes;
     let sprint_yaw = state.sprint0.then_some(yaw);
     jump(
         view,
-        &mut body,
+        &mut state.body,
         attributes.jump_strength,
         state.effects.jump_boost,
         sprint_yaw,
     );
-    state.body = body;
 }

@@ -8,10 +8,10 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
-use mcrs_minecraft_engine_entity_motion::{Contacts, Kinematics};
+use mcrs_minecraft_engine_entity_motion::{Contacts, Kinematics, KinematicsItem};
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_motion_state::{BodyState, Rotation};
-use mcrs_minecraft_replication::ReportedEntry;
+use mcrs_minecraft_entity_tick::TickOutcome;
+use mcrs_minecraft_replication::{MobState, ReportedEntry};
 
 use crate::Appearance;
 use crate::network_ids::NetworkIds;
@@ -27,9 +27,7 @@ pub(crate) struct Assigned(pub(crate) Vec<Release>);
 #[derive(Clone, Debug)]
 pub(crate) struct Release {
     pub(crate) subject: Subject,
-    pub(crate) state: BodyState,
-    pub(crate) look: Rotation,
-    pub(crate) head_yaw: Option<f32>,
+    pub(crate) view: MobState,
     pub(crate) spawn_data: Option<i32>,
     pub(crate) entries: Vec<ReportedEntry>,
 }
@@ -68,13 +66,29 @@ pub(crate) fn release_newcomers(
         };
         assigned.0.push(Release {
             subject: Subject { id: id.0, entity },
-            state: kinematics.state(),
-            look: kinematics.look(),
-            head_yaw: kinematics
-                .orientation()
-                .map(|orientation| orientation.head_yaw),
+            view: viewed(&kinematics, &TickOutcome::default()),
             spawn_data: None,
             entries: Vec::new(),
         });
     }
+}
+
+pub(crate) fn viewed(kinematics: &KinematicsItem, outcome: &TickOutcome) -> MobState {
+    let state = kinematics.state();
+    let look = kinematics.look();
+    let mut view = MobState {
+        position: state.position,
+        velocity: state.velocity,
+        on_ground: state.flags.on_ground,
+        horizontal_collision: state.flags.horizontal_collision,
+        vertical_collision: state.flags.vertical_collision,
+        bounced: outcome.bounced,
+        yaw: look.yaw(),
+        pitch: look.pitch(),
+        ..MobState::default()
+    };
+    if let Some(orientation) = kinematics.orientation() {
+        view.head_yaw = orientation.head_yaw;
+    }
+    view
 }

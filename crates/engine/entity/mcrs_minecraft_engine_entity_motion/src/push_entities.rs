@@ -14,7 +14,6 @@ use bevy_ecs::system::StaticSystemParam;
 use bevy_ecs::system::SystemParam;
 use bevy_utils::Parallel;
 use glam::DVec3;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::NoEntities;
@@ -33,7 +32,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_engine_player_state::{PlayerShape, player_network_id};
 use mcrs_minecraft_engine_section::InSection;
 use mcrs_minecraft_engine_section::LargestEntity;
@@ -55,8 +53,8 @@ use crate::BlockPass;
 use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Gait;
+use crate::entity_dimensions::entity_dimensions;
 use crate::living_flags::{liveness, living_flags};
-use crate::motion_row::motion_row;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Crowding {
@@ -107,8 +105,7 @@ impl<W: CollisionWorld> PushSides<'_, '_, '_, '_, W> {
         if let Ok((&key, outcome, &entity_type, id, attributes, dying, gait)) =
             neighbours.mobs.get(entity)
         {
-            let scale = attribute_value(attributes, Attribute::Scale);
-            let dimensions = motion_row(entity_type)?.dimensions.scaled(scale as f32);
+            let dimensions = entity_dimensions(entity_type, attributes)?;
             let previous = if outcome.path.end == position {
                 outcome.path.start
             } else {

@@ -8,19 +8,12 @@ use mcrs_minecraft_motion_row::StuckIgnore;
 use mcrs_minecraft_pose::Dimensions;
 
 #[must_use]
-pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
-    match entity_type {
-        EntityType::Player => None,
-        _ => type_row(entity_type),
-    }
-}
-
-#[must_use]
 pub fn moves_as_living(entity_type: EntityType) -> bool {
     motion_row(entity_type).is_some_and(|row| row.category.is_living())
 }
 
-fn type_row(entity_type: EntityType) -> Option<MotionRow> {
+#[must_use]
+pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
     let size = EntitySize::of(entity_type);
     let dimensions = Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height);
     let row = match entity_type {
@@ -40,6 +33,7 @@ fn type_row(entity_type: EntityType) -> Option<MotionRow> {
             pushed_by_current: false,
             ..walker(entity_type, dimensions)
         },
+        EntityType::Player => return None,
         _ if is_living(entity_type) => walker(entity_type, dimensions),
         _ => return None,
     };
