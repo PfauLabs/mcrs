@@ -201,7 +201,6 @@ fn component(stored: &StoredText) -> Text<Named> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub spans: Vec<Span>,
-    pub width: i32,
     pub origin: IVec2,
 }
 
@@ -232,7 +231,6 @@ pub fn lines(
             Line {
                 origin: line_origin(index as i32, height, width),
                 spans,
-                width,
             }
         })
         .collect()
@@ -244,7 +242,6 @@ pub struct SignQuad {
     pub glyph: char,
     pub source: ImageSource,
     pub color: u32,
-    pub light: u32,
 }
 
 const OUTLINE_OFFSETS: [IVec2; 8] = [
@@ -266,15 +263,7 @@ pub fn quads(font: &Font, lines: &[Line], matrix: &DMat4, paint: &Paint, out: &m
             .flat_map(|color| OUTLINE_OFFSETS.map(|shift| (shift, 0.0, Some(color))));
         for (shift, lift, forced) in outline.chain([(IVec2::ZERO, LINE_LIFT, None)]) {
             let start = (line.origin + shift).as_vec2();
-            span_quads(
-                font,
-                &line.spans,
-                start,
-                forced,
-                lift,
-                (matrix, paint.light),
-                out,
-            );
+            span_quads(font, &line.spans, start, forced, lift, matrix, out);
         }
     }
 }
@@ -285,7 +274,7 @@ pub fn span_quads(
     start: Vec2,
     forced: Option<u32>,
     lift: f64,
-    (matrix, light): (&DMat4, u32),
+    matrix: &DMat4,
     out: &mut Vec<SignQuad>,
 ) {
     let mut glyphs = Vec::new();
@@ -329,7 +318,6 @@ pub fn span_quads(
             glyph,
             source: image.source,
             color,
-            light,
         });
     }
 }
@@ -645,8 +633,9 @@ mod tests {
                 corpus_language(),
             );
             assert_eq!(got.len(), 4);
-            assert_eq!(got[0].width, font.str_width("Hello"));
-            assert!(got[1].width <= 90 && got[1].width > 60, "{}", got[1].width);
+            assert_eq!(font.width(&got[0].spans), font.str_width("Hello"));
+            let wrapped = font.width(&got[1].spans);
+            assert!(wrapped <= 90 && wrapped > 60, "{wrapped}");
             assert_eq!(got[2].spans, []);
             assert_eq!(got[2].origin, IVec2::new(0, 0));
             let hanging = lines(
@@ -657,7 +646,7 @@ mod tests {
                 font,
                 corpus_language(),
             );
-            assert!(hanging[1].width <= 60);
+            assert!(font.width(&hanging[1].spans) <= 60);
         }
 
         #[test]
@@ -718,7 +707,6 @@ mod tests {
             let font = corpus_font();
             let line = Line {
                 spans: vec![Span::new("a", 0xFF00_0000)],
-                width: 0,
                 origin: IVec2::ZERO,
             };
             let paint = Paint {
@@ -749,7 +737,6 @@ mod tests {
                     Span::new("a\u{e000}", 0xFF00_00FF),
                     Span::new("ж", 0xFF00_00FF).bold(),
                 ],
-                width: 0,
                 origin: IVec2::ZERO,
             };
             let paint = Paint {
@@ -782,7 +769,7 @@ mod tests {
                 Vec2::ZERO,
                 None,
                 0.0,
-                (&DMat4::IDENTITY, 0),
+                &DMat4::IDENTITY,
                 &mut upright,
             );
             span_quads(
@@ -791,7 +778,7 @@ mod tests {
                 Vec2::ZERO,
                 None,
                 0.0,
-                (&DMat4::IDENTITY, 0),
+                &DMat4::IDENTITY,
                 &mut italic,
             );
             assert_eq!(upright.len(), 1);

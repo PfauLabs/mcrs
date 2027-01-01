@@ -22,7 +22,6 @@ use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_player_holders::restore_holders;
 
 pub(crate) fn add_observers(app: &mut App) {
-    app.world_mut().register_system_cached(restore_holders);
     app.add_observer(on_joined).add_observer(on_respawn);
 }
 

@@ -303,15 +303,7 @@ fn sync_name_tags(
         let spans = text_spans(text, &language, WHITE);
         let tag = layout(font.width(&spans) as f32);
         glyphs.clear();
-        span_quads(
-            &font,
-            &spans,
-            tag.line_origin,
-            None,
-            0.0,
-            (&matrix, 0),
-            glyphs,
-        );
+        span_quads(&font, &spans, tag.line_origin, None, 0.0, &matrix, glyphs);
         let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
         let placed = pieces(draw, &tag, &matrix, glyphs, light, BACKGROUND_OPACITY);
         let at = anchor(
@@ -502,7 +494,6 @@ mod tests {
             glyph: 'a',
             source: ImageSource::Missing,
             color,
-            light: 0,
         }
     }
 
