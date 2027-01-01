@@ -9,8 +9,9 @@ use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_region_file::{
     RecordCompression, RecordPayload, RecordRead, RegionError, RegionFile, SECTOR_BYTES,
+    region_file_name,
 };
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{ColumnPos, RegionPos};
 
 pub(crate) const GZIP: u8 = 1;
 pub(crate) const ZLIB: u8 = 2;
@@ -31,7 +32,7 @@ impl Fixture {
     }
 
     pub(crate) fn region(&self, x: i32, z: i32, slots: &[(i32, i32, u8, Vec<u8>)]) -> PathBuf {
-        let path = self.dir.join(format!("r.{x}.{z}.mca"));
+        let path = self.dir.join(region_file_name(RegionPos::new(x, z)));
         std::fs::write(&path, build_region(slots)).unwrap();
         path
     }

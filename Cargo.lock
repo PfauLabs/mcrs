@@ -4850,6 +4850,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_chunk_prune"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "mcrs_atomic_file",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_region_file",
+ "mcrs_minecraft_save",
+ "mcrs_voxel",
+ "rayon",
+]
+
+[[package]]
 name = "mcrs_minecraft_cipher"
 version = "0.6.0"
 dependencies = [
@@ -12544,6 +12558,7 @@ dependencies = [
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_world_preset",
+ "mcrs_voxel",
  "serde",
  "serde_json",
  "thiserror 2.0.18",

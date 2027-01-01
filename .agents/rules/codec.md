@@ -59,5 +59,7 @@ crosses the wire without a second parser.
 - **A check at the entry of external data proves the whole decode.** A check of the id alone is not
   sufficient.
 - **A shared type goes to the lowest crate that needs it,** not beside its first user.
+- **The reader of a file of the save lives in `mcrs_minecraft_save`,** also when an example is its
+  first user. `read_forced_columns` is the model.
 - An unknown field in a data pack file is ignored. A missing or malformed known field is a loud
   error at load. Do not put `deny_unknown_fields` on a type read from a data pack.

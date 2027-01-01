@@ -1,5 +1,5 @@
 use std::fs::{self, File, OpenOptions};
-use std::io::{ErrorKind, Read, Seek, SeekFrom};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -347,7 +347,7 @@ impl<P: FnMut(&str) -> bool> Download<P> {
                 tracing::warn!("{status}");
                 status
             });
-            save_ranges(&fetching.sidecar, fetching.plan.record());
+            save_ranges(&fetching.sidecar, &fetching.plan.record());
         }
         let mut stepped = Stepped::default();
         let file = &fetching.file;
@@ -716,9 +716,9 @@ fn remove_leftover(path: &Path) {
     }
 }
 
-fn save_ranges(path: &Path, text: String) {
-    let temporary = with_suffix(path, ".tmp");
-    if let Err(error) = fs::write(&temporary, text).and_then(|()| fs::rename(&temporary, path)) {
+fn save_ranges(path: &Path, text: &str) {
+    if let Err(error) = mcrs_atomic_file::replace_file(path, |file| file.write_all(text.as_bytes()))
+    {
         tracing::warn!("cannot record the download in {}: {error}", path.display());
     }
 }

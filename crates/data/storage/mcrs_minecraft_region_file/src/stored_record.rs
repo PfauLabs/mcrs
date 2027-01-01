@@ -1,10 +1,9 @@
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-use flate2::read::{GzDecoder, ZlibDecoder};
-use lz4_java_wrc::Lz4BlockInput;
 use mcrs_voxel::ColumnPos;
 
+use crate::record_decoder::RecordDecoder;
 use crate::record_method::{MethodRecovery, RecordMethod};
 use crate::record_read::RecordRead;
 use crate::region_error::{RegionError, RegionErrorKind};
@@ -126,13 +125,8 @@ pub(crate) fn decompress(
     z: i32,
 ) -> Result<Vec<u8>, RegionErrorKind> {
     let capacity = first_capacity(method, payload);
-    let result = match method {
-        RecordMethod::Gzip => drain(GzDecoder::new(payload), capacity),
-        RecordMethod::Zlib => drain(ZlibDecoder::new(payload), capacity),
-        RecordMethod::Uncompressed => drain(payload, capacity),
-        RecordMethod::Lz4 => drain(Lz4BlockInput::new(payload), capacity),
-    };
-    result.map_err(|source| RegionErrorKind::Decompress { x, z, source })
+    drain(RecordDecoder::default().read(method, payload), capacity)
+        .map_err(|source| RegionErrorKind::Decompress { x, z, source })
 }
 
 fn drain(mut reader: impl Read, capacity: usize) -> io::Result<Vec<u8>> {

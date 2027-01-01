@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_chunk_prune"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "mcrs_minecraft_chunk_prune"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+mcrs_atomic_file.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_region_file.workspace = true
+mcrs_minecraft_save.workspace = true
+mcrs_voxel.workspace = true
+rayon.workspace = true

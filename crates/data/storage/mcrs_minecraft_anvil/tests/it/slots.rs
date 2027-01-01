@@ -13,7 +13,7 @@ fn an_empty_slot_reads_as_absent() {
     let fixture = Fixture::new("absent");
     let path = fixture.region(0, 0, &single_slot(ZLIB, &chunk_nbt(0, 0, Vec::new())));
     let region = RegionFile::open(&path).unwrap();
-    assert_eq!(region.present().count(), 1);
+    assert_eq!(region.header().present().count(), 1);
     assert!(
         read_region_record(
             &region,
@@ -105,6 +105,7 @@ fn a_record_of_no_sectors_is_a_damaged_slot() {
     let region = RegionFile::open(&path).unwrap();
     assert!(
         region
+            .header()
             .damaged_slots()
             .any(|(pos, _)| pos == ColumnPos::new(0, 0))
     );

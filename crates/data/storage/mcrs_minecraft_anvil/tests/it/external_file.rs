@@ -23,7 +23,7 @@ fn external_chunks_come_from_the_mcc_file() {
 
     let region = RegionFile::open(&path).unwrap();
     assert_eq!(
-        region.present().collect::<Vec<_>>(),
+        region.header().present().collect::<Vec<_>>(),
         vec![ColumnPos::new(33, 2)]
     );
     let chunk = read_region_record(

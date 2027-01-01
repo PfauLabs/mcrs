@@ -334,7 +334,7 @@ fn load(
         let Ok(region) = RegionFile::open(&path) else {
             continue;
         };
-        for pos in region.present().collect::<Vec<_>>() {
+        for pos in region.header().present().collect::<Vec<_>>() {
             if !area.contains(pos) {
                 continue;
             }

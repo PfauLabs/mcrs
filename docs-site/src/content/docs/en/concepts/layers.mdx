@@ -29,6 +29,7 @@ sources:
   - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/stages.rs
   - crates/rules/worldgen/mcrs_minecraft_worldgen_terrain/src/terrain_plan.rs
   - examples/worldgen_preview/README.md
+  - examples/chunk_prune/README.md
   - docs/rfd/0005-gui-crates.md
   - crates/render/gui/mcrs_minecraft_font/Cargo.toml
 verified:
@@ -93,6 +94,7 @@ The first library examples live in [`examples/`](https://github.com/PfauLabs/mcr
 | `inventory_save_viewer` | reads a player file without Bevy |
 | `player_attributes` | prints and edits the attributes in a player file without Bevy or the engine |
 | `loot_validate` | checks the loot tables of a data pack without the engine |
+| `chunk_prune` | removes the chunks with the lowest inhabited time from a world without Bevy or the engine |
 | `inventory_minigame` | runs the inventory plugins without the packet edge of the inventory |
 | `inventory_bot_click` | joins a server as a bot without a window, a renderer or a GUI crate, and clicks in its inventory menu |
 | `worldgen_preview` | generates an area from data packs and writes PNG maps and slices without a server or client |

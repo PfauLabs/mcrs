@@ -13,7 +13,10 @@ use crate::dimension_file::{dimension_file_path, read_dimension_file};
 use crate::level::{SaveError, read_world_gen_settings};
 use crate::start_dimensions::read_start_dimensions;
 
-const RECORD_FOLDERS: [&str; 3] = ["region", "entities", "poi"];
+pub const REGION_FOLDER: &str = "region";
+pub const ENTITIES_FOLDER: &str = "entities";
+pub const POI_FOLDER: &str = "poi";
+const RECORD_FOLDERS: [&str; 3] = [REGION_FOLDER, ENTITIES_FOLDER, POI_FOLDER];
 const DATA_FOLDER: &str = "data";
 
 pub const DIMENSION_FOLDERS: [&str; 4] = [
