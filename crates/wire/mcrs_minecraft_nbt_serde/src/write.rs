@@ -15,6 +15,8 @@ use crate::fast_writer::{self, SLACK};
 use crate::probe::fail;
 use crate::size_walk::size_of_root;
 
+const SMALL_TREE: usize = 512;
+
 pub fn write_network<T: Serialize + ?Sized>(
     value: &T,
     out: &mut Vec<u8>,
@@ -114,14 +116,16 @@ pub fn levels_of<T: Serialize + ?Sized>(
 }
 
 pub fn to_nbt_tag<T: Serialize + ?Sized>(value: &T) -> Result<Tag, mcrs_minecraft_nbt::Error> {
-    let mut bytes = Vec::new();
-    write_network(value, &mut bytes).map_err(tree_error)?;
-    Tag::read(
-        &mut bytes.as_slice(),
-        &mut Budget::unlimited(),
-        &mut Index::default(),
-    )
-    .map_err(|error| tree_error(SerializeError::custom(error)))
+    let mut small = [0; SMALL_TREE];
+    let mut large = Vec::new();
+    let mut bytes = if fast_writer::write_root(value, &mut small, Head::Network).is_ok() {
+        small.as_slice()
+    } else {
+        write_network(value, &mut large).map_err(tree_error)?;
+        large.as_slice()
+    };
+    Tag::read(&mut bytes, &mut Budget::unlimited(), &mut Index::default())
+        .map_err(|error| tree_error(SerializeError::custom(error)))
 }
 
 pub fn to_nbt_compound<T: Serialize + ?Sized>(

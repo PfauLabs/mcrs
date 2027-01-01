@@ -1,3 +1,4 @@
+use core::fmt::{self, Write as _};
 use core::iter;
 
 use serde::ser::{self, Impossible, Serialize, Serializer};
@@ -34,6 +35,16 @@ fn long_text_size(text: &[u8]) -> usize {
     text.iter().fold(2 + text.len(), |size, &byte| {
         size + usize::from(byte == 0) + 2 * usize::from(byte >= 0xF0)
     })
+}
+
+struct ShownSize(usize);
+
+impl fmt::Write for ShownSize {
+    #[inline]
+    fn write_str(&mut self, part: &str) -> fmt::Result {
+        self.0 += text_size(part);
+        Ok(())
+    }
 }
 
 struct Size;
@@ -79,6 +90,15 @@ impl Serializer for Size {
     #[inline(always)]
     fn serialize_str(self, value: &str) -> Fast<usize> {
         Ok(text_size(value))
+    }
+
+    #[inline(always)]
+    fn collect_str<T: fmt::Display + ?Sized>(self, value: &T) -> Fast<usize> {
+        let mut size = ShownSize(LENGTH);
+        match write!(size, "{value}") {
+            Ok(()) => Ok(size.0),
+            Err(_) => fail(),
+        }
     }
 
     #[inline(always)]

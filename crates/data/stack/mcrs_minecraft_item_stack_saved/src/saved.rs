@@ -1,5 +1,4 @@
 use alloc::format;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_codec::strict;
@@ -148,7 +147,7 @@ pub fn write_saved<L: NameIds + IdNames>(
     let count = stack.count.get();
     check_saved_depth(stack.patch(), names)?;
     let mut saved = Compound::new();
-    saved.insert(ID, Tag::from(item.to_string()));
+    saved.insert(ID, Tag::from(item.to_buf().as_str()));
     saved.insert(COUNT, Tag::Int(i32::from(count)));
     let mut patch = Compound::new();
     for entry in stack.patch() {

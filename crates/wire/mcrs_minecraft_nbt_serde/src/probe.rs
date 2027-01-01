@@ -1,4 +1,4 @@
-use core::fmt;
+use core::fmt::{self, Write as _};
 
 use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
@@ -14,6 +14,38 @@ pub(crate) const OPTIONAL: u8 = 0x40;
 pub(crate) const SHORT_TEXT: usize = 32;
 
 const LONGEST_KEY: usize = 64;
+
+const SHOWN: usize = 128;
+
+struct Shown {
+    bytes: [u8; SHOWN],
+    len: usize,
+}
+
+impl fmt::Write for Shown {
+    #[inline]
+    fn write_str(&mut self, part: &str) -> fmt::Result {
+        let end = self.len + part.len();
+        let room = self.bytes.get_mut(self.len..end).ok_or(fmt::Error)?;
+        room.copy_from_slice(part.as_bytes());
+        self.len = end;
+        Ok(())
+    }
+}
+
+#[inline]
+pub(crate) fn with_text<T: fmt::Display + ?Sized, R>(value: &T, read: impl FnOnce(&str) -> R) -> R {
+    let mut shown = Shown {
+        bytes: [0; SHOWN],
+        len: 0,
+    };
+    let written = write!(shown, "{value}");
+    let text = shown.bytes.get(..shown.len).map(core::str::from_utf8);
+    match (written, text) {
+        (Ok(()), Some(Ok(text))) => read(text),
+        _ => read(&value.to_string()),
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct Fail;

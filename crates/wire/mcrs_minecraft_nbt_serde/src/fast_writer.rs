@@ -1,3 +1,4 @@
+use core::fmt;
 use core::marker::PhantomData;
 use core::mem;
 
@@ -11,7 +12,7 @@ use crate::ArrayKind;
 use crate::exact_writer::Head;
 use crate::probe::{
     Fail, Fast, OPTIONAL, REFUSED, SHORT_TEXT, answer, array_id, array_kind, fail, is_plain_key,
-    kind_of, open, pass_through, refuse_containers, refuse_variants,
+    kind_of, open, pass_through, refuse_containers, refuse_variants, with_text,
 };
 use crate::size_walk::ArraySize;
 
@@ -452,6 +453,11 @@ impl<'b, const KIND: u8, G: Give<'b>, S: Start> Serializer for Payload<'b, KIND,
     }
 
     #[inline(always)]
+    fn collect_str<T: fmt::Display + ?Sized>(self, value: &T) -> Fast<G::Ok> {
+        with_text(value, |text| self.serialize_str(text))
+    }
+
+    #[inline(always)]
     fn serialize_bytes(mut self, value: &[u8]) -> Fast<G::Ok> {
         self.check(BYTE_ARRAY_ID)?;
         self.start.held().flush(&mut self.out)?;
@@ -818,6 +824,11 @@ impl<'b> Serializer for Key<'b> {
             return fail();
         }
         put_text(self.out, key)
+    }
+
+    #[inline(always)]
+    fn collect_str<T: fmt::Display + ?Sized>(self, key: &T) -> Fast<Out<'b>> {
+        with_text(key, |text| self.serialize_str(text))
     }
 
     #[inline(always)]
