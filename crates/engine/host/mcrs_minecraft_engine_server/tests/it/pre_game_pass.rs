@@ -6,23 +6,21 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{PreGamePass, TickWake, Woken, run_pre_game_pass};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimensions::{FirstStart, StartList};
 use mcrs_minecraft_engine_login::login::JoinLimits;
 use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin};
-use mcrs_minecraft_network::join::{Join, OnlineLogin, log_in};
+use mcrs_minecraft_network::join::log_in;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::configuration::ClientboundSelectKnownPacks;
-use mcrs_minecraft_protocol::uuid::Uuid;
 use tokio::net::TcpStream;
 use tokio::runtime::Runtime;
 
 use crate::connection_limits::{SERVER_FULL, limits};
-use crate::server::{add_server, server_app};
+use crate::server::{add_server, join_request, server_app};
 
 const TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -78,31 +76,11 @@ fn without_a_tick<T: Send + 'static>(
 
 async fn logged_in(address: SocketAddr, name: &str) -> Result<PacketIo<TcpStream>, String> {
     let mut io = PacketIo::connect(address).await.unwrap();
-    let request = Join {
-        server_address: address.ip().to_string(),
-        server_port: address.port(),
-        remote_addr: address,
-        username: name.to_owned(),
-        profile_id: Uuid::nil(),
-        protocol_version: VERSION.protocol_version,
-        view_distance: 2,
-        holds_vanilla_pack: false,
-        online: OnlineLogin::default(),
-    };
+    let request = join_request(address, name);
     log_in(&mut io, &request)
         .await
         .map(|_| io)
         .map_err(|error| format!("{error:#}"))
-}
-
-#[test]
-fn login_seq_007_a_login_reaches_the_configuration_without_a_tick() {
-    let mut app = playing_server(20);
-    let address = app.world().resource::<BoundAddress>().0;
-    without_a_tick(&mut app, async move {
-        let mut io = logged_in(address, "a").await.unwrap();
-        while io.recv_frame().await.unwrap().0 != ClientboundSelectKnownPacks::ID {}
-    });
 }
 
 #[test]

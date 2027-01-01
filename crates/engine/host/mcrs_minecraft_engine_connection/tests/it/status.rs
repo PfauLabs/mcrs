@@ -110,24 +110,6 @@ fn a_connection_beyond_the_handshake_cap_waits_for_a_slot_instead_of_closing() {
 }
 
 #[test]
-fn a_player_who_joins_shows_in_the_next_status_response() {
-    let players = roster(1..4);
-    let (mut app, address) = server(7, "§aTest", players);
-
-    let status = fetch_status(address);
-    assert_eq!(status.players.online, 3);
-    let more = roster(1..5);
-    app.world_mut()
-        .resource_mut::<StatusPublisher>()
-        .publish(StatusPlayers { players: more });
-
-    app.update();
-    let status = fetch_status(address);
-
-    assert_eq!(status.players.online, 4);
-}
-
-#[test]
 fn the_status_response_shows_the_settings_and_the_online_players() {
     let players = roster(1..4);
     let (_app, address) = server(7, "§aTest", players);

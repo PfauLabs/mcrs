@@ -1,19 +1,17 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
-use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_login::login::{JoinLimits, JoinRate};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
-use mcrs_minecraft_network::join::{Join, Joined, join};
+use mcrs_minecraft_network::join::{Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::Upstream;
-use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 
-use crate::server::RunningServer;
+use crate::server::{RunningServer, join_request};
 
 const SEVEN: &str = "203.0.113.7";
 const EIGHT: &str = "203.0.113.8";
@@ -32,21 +30,7 @@ async fn join_from(
     if let Some(source) = source {
         send_proxy_header(&mut stream, source).await;
     }
-    let joined = join(
-        PacketIo::new(stream),
-        Join {
-            server_address: address.ip().to_string(),
-            server_port: address.port(),
-            remote_addr: address,
-            username: name.to_owned(),
-            profile_id: Uuid::nil(),
-            protocol_version: VERSION.protocol_version,
-            view_distance: 2,
-            holds_vanilla_pack: false,
-            online: mcrs_minecraft_network::join::OnlineLogin::default(),
-        },
-    )
-    .await;
+    let joined = join(PacketIo::new(stream), join_request(address, name)).await;
     joined.map_err(|error| format!("{error:#}"))
 }
 

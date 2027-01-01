@@ -1,4 +1,5 @@
 use crate::empty_noise::empty_noise;
+use crate::server::core;
 use bevy_app::{App, AppExit};
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
@@ -7,9 +8,7 @@ use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_dimensions::{FirstStart, StartList};
 use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError, WorldStateWriter};
 use mcrs_minecraft_engine_login::ShutdownPlugin;
-use mcrs_minecraft_engine_server::{
-    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder, runner,
-};
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, runner};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -44,25 +43,7 @@ fn plays(app: &App) -> bool {
 
 fn assembled_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
     app.insert_resource(empty_noise());
-    app.add_plugins((
-        ServerCorePlugin {
-            owns_task_pools: false,
-            asset_path: Some(
-                std::fs::canonicalize("../../../..")
-                    .unwrap()
-                    .join("assets")
-                    .display()
-                    .to_string(),
-            ),
-            data_pack: DataPack::Pack(
-                mcrs_minecraft_client_jar::installed_vanilla()
-                    .expect("the vanilla data pack is installed")
-                    .clone(),
-            ),
-            ..Default::default()
-        },
-        worlds,
-    ));
+    app.add_plugins((core(), worlds));
     app.finish();
     app.cleanup();
     app

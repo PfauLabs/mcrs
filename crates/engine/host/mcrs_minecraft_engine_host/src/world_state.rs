@@ -587,6 +587,11 @@ mod tests {
                 "data/minecraft/game_rules.dat",
                 b"not rules".as_slice(),
             ),
+            (
+                "clocks",
+                "data/minecraft/world_clocks.dat",
+                b"not clocks".as_slice(),
+            ),
         ] {
             let dir = temp_dir(&format!("unreadable_{name}"));
             let _ = std::fs::remove_dir_all(&dir);
@@ -595,6 +600,7 @@ mod tests {
             std::fs::write(&path, bytes).unwrap();
 
             let mut world = world(&dir);
+            world.insert_resource(CurrentRegistries::new(test_registries().clone()));
             world.run_system_once(autosave_world_state).unwrap();
             world.resource_mut::<WorldStateWriter>().reap();
 
@@ -608,7 +614,7 @@ mod tests {
     }
 
     #[test]
-    fn unreadable_game_rules_keep_the_defaults_and_stay_on_disk() {
+    fn unreadable_game_rules_keep_the_defaults() {
         let dir = temp_dir("corrupt_game_rules");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("data/minecraft")).unwrap();
@@ -624,30 +630,6 @@ mod tests {
             "a corrupt game rules file must not change the rules of this run"
         );
 
-        world.run_system_once(autosave_world_state).unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"not rules");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn unreadable_world_clocks_stay_on_disk() {
-        let dir = temp_dir("corrupt_world_clocks");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("data/minecraft")).unwrap();
-        let path = dir.join("data/minecraft/world_clocks.dat");
-        std::fs::write(&path, b"not clocks").unwrap();
-
-        let registries = test_registries();
-        assert!(
-            registries.registry::<WorldClock>().is_some(),
-            "the test registries declare world clocks, so the load reads the file"
-        );
-        let mut world = world(&dir);
-        world.insert_resource(CurrentRegistries::new(registries.clone()));
-        world.run_system_once(load_world_state).unwrap();
-
-        world.run_system_once(autosave_world_state).unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"not clocks");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
