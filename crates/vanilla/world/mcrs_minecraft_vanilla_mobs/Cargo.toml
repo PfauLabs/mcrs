@@ -14,7 +14,6 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-glam = { workspace = true, features = ["nostd-libm"] }
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
@@ -43,6 +42,7 @@ mcrs_voxel.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+glam = { workspace = true, features = ["nostd-libm"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_goals = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_mob_navigation.workspace = true

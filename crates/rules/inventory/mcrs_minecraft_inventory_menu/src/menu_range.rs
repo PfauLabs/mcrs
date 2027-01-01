@@ -1,5 +1,3 @@
-use core::ops::Range;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MenuOrder {
     Ascending,
@@ -19,28 +17,11 @@ impl MenuRange {
         Self { start, end, order }
     }
 
-    #[must_use]
-    pub fn iter(&self) -> MenuRangeIter {
-        MenuRangeIter {
-            indices: self.start..self.end,
-            order: self.order,
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct MenuRangeIter {
-    indices: Range<u16>,
-    order: MenuOrder,
-}
-
-impl Iterator for MenuRangeIter {
-    type Item = u16;
-
-    fn next(&mut self) -> Option<u16> {
-        match self.order {
-            MenuOrder::Ascending => self.indices.next(),
-            MenuOrder::Descending => self.indices.next_back(),
-        }
+    pub fn iter(self) -> impl Iterator<Item = u16> {
+        let mut indices = self.start..self.end;
+        core::iter::from_fn(move || match self.order {
+            MenuOrder::Ascending => indices.next(),
+            MenuOrder::Descending => indices.next_back(),
+        })
     }
 }
