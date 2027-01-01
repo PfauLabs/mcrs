@@ -39,6 +39,8 @@ prescribe an architecture.
   (NBQ-CHG-001). It is not the charge of STK-SHP-076. A charge is not a count of bytes on the wire.
 - **Budget**: two limits and two totals: the byte limit with the charge total, and the tag limit
   with the tag total.
+- **Component quota**: the limit of 2097152 for one network NBT of a component (`item-stack.md`,
+  STK-SHP-076). It has its own charge, the **component charge**. It is not the budget.
 - **Decode unit**: the input that one budget covers (NBQ-UNIT-001).
 - **Quota error**: the decode error that the reader gives when a total of the budget is larger
   than its limit.
@@ -180,6 +182,13 @@ Wiki. Kind: semantic. Confidence: high.
   INV-CRE-003. A player who is not in creative mode thus gets the same refusal.
 - **Behavior:** the limits that the start of this document lists apply together with the budget.
   The first limit that fails gives the decode error.
+- **Behavior:** the component quota is part of the decode, so it applies before the budget of a packet. It
+  applies also when the caller gives a budget with no limit. Its refusal of a packet is that of
+  NBQ-REF-002.
+- **Behavior:** with the defaults of NBQ-CFG-001, one network NBT of a component cannot exceed the
+  budget. Its charge is at most three times its component charge, thus at most 6 291 456. Its tag total is
+  at most 161 320, because each tag in a List or in a Compound has a component charge of at least 13. Only
+  the sum of more than one network NBT can exceed the default budget.
 - **Example:** a library user gives a byte limit of 2 097 152. A stack holds a container with two
   stacks. Each of the two stacks has a `minecraft:custom_data` with a charge of 1 100 000. Each
   charge is less than the byte limit, but the sum is larger. The stack is refused (NBQ-VEC-010).
@@ -330,7 +339,7 @@ on the Minecraft Wiki. The String (n) form is that of `login.md`, section 0.2. T
 ## 6. Intentional deviations
 
 - **Rule:** NBQ-UNIT-001 and NBQ-CHG-001.
-  - **Reference:** for a text of an item, the vanilla server limits each network NBT alone. It uses
+  - **Reference:** for a component of a stack, the vanilla server limits each network NBT alone. It uses
     the charge of STK-SHP-076 (`item-stack.md`), which differs from the charge of NBQ-CHG-001. A
     limit on the sum of a packet is not known.
   - **Reason:** a limit for each NBT alone lets one packet hold many NBT at that limit. The work
@@ -338,8 +347,8 @@ on the Minecraft Wiki. The String (n) form is that of `login.md`, section 0.2. T
   - **Visible to the client:** only for a packet with a charge larger than the byte limit, or with
     more tags than the tag limit. The player gets the disconnect of NBQ-REF-002. A stack of
     survival play never gets it (NBQ-CFG-002). A stack from a command can get it when the player
-    moves it in creative mode, for example a `minecraft:custom_data` with a List of more than
-    262 144 elements.
+    moves it in creative mode, for example a container with two stacks that each have a
+    `minecraft:custom_data` with a List of 150 000 Bytes (NBQ-VEC-021).
   - **Bug reference:** none.
   - **Test:** a differential test does not send a stack with more than 100 000 tags, or with a
     charge above 16 000 000.
@@ -352,7 +361,8 @@ question for an implementer.
 1. **The defaults** (NBQ-CFG-001). Default: a byte limit of `33554432` and a tag limit of `262144`.
    With these values, the tag limit refuses most hostile NBT that fits in one packet. A declared
    length past the data fails without an allocation (NBQ-CHG-002). Inside one packet, the tag
-   limit refuses a List of small elements before the byte limit does.
+   limit refuses many Lists of small elements before the byte limit does. The component quota refuses one
+   such List of a component before the tag limit does (NBQ-VEC-019).
 2. **A budget in the client.** Default: a client that decodes a clientbound stack gives a new
    default budget to the read of each top-level stack. The whole packet has no budget. Reason: a
    clientbound packet, for example `container_set_content`, can hold many large stacks that the
@@ -388,12 +398,21 @@ question for an implementer.
 
 The budget of each vector is one of these:
 
-- NBQ-VEC-001 to NBQ-VEC-015: a byte limit of `2097152` that the test gives, and the default tag
-  limit. A reader vector gives it as a library user (NBQ-CFG-001). A packet vector sets it in the
-  plugin. With this byte limit, the vectors stay small. A stack at the default byte limit does not
-  fit in one packet.
+- NBQ-VEC-001 to NBQ-VEC-006 and NBQ-VEC-009 to NBQ-VEC-012: a byte limit of `2097152` that the test
+  gives, and the default tag limit.
+- NBQ-VEC-007, NBQ-VEC-008 and NBQ-VEC-013 to NBQ-VEC-015: a byte limit of `1048576`, and the default
+  tag limit.
 - NBQ-VEC-016: a byte limit of `1000000` in the plugin.
-- NBQ-VEC-017 to NBQ-VEC-020: the defaults of NBQ-CFG-001.
+- NBQ-VEC-017 to NBQ-VEC-023: the defaults of NBQ-CFG-001.
+- NBQ-VEC-024: a budget with no limit.
+
+A reader vector gives its byte limit as a library user (NBQ-CFG-001). A packet vector sets it in the
+plugin. With a small byte limit, the vectors stay small. A stack at the default byte limit does not
+fit in one packet.
+
+NBQ-VEC-001 to NBQ-VEC-006 are not the value of a component, so the component quota does not apply to
+them. In each other vector, each network NBT is within the component quota, except in NBQ-VEC-019 and
+NBQ-VEC-024. The budget thus decides the result of each vector that tests it.
 
 ### NBQ-VEC-001 to NBQ-VEC-006: Reader, one network NBT
 
@@ -409,33 +428,40 @@ The budget of each vector is one of these:
 ### NBQ-VEC-007 to NBQ-VEC-011: Reader, one wire stack
 
 Each stack is one `minecraft:stone` unless the row states a different item. `{"a": [B; N]}` is a
-Compound with one entry with the name `a` and a Byte array of `N` bytes. Its charge is `N + 4`.
+Compound with one entry with the name `a` and a Byte array of `N` bytes. Its charge is `N + 4`. Its
+component charge is `48 + (28 + 2 + 36) + (24 + N) = N + 138`. The fixture
+`docs/spec/fixtures/nbt-binary.json` confirms the limit: the game accepts `N = 2097014` and refuses
+`N = 2097015`. The column "Component charge" gives the charge of the largest network NBT of the stack.
 
-| Id | Stack | Charge | Tags | Result |
-|----|-------|--------|------|--------|
-| NBQ-VEC-007 | `minecraft:custom_data` = `{"a": [B; 2097148]}` | 2 097 152 | 2 | passes |
-| NBQ-VEC-008 | `minecraft:custom_data` = `{"a": [B; 2097149]}` | 2 097 153 | 2 | quota error |
-| NBQ-VEC-009 | `minecraft:container` with two stacks, each with `minecraft:custom_data` = `{"a": [B; 1048572]}` | 2 097 152 | 4 | passes |
-| NBQ-VEC-010 | as NBQ-VEC-009, with `N = 1048573` in each | 2 097 154 | 4 | quota error in the second nested stack |
-| NBQ-VEC-011 | `minecraft:written_book` with `minecraft:written_book_content`: title `t`, author `a`, 100 pages, each page a String text of 10 486 ASCII characters, no filtered text | 2 097 200 | 100 | quota error |
+| Id | Stack | Charge | Tags | Component charge | Result |
+|----|-------|--------|------|------------------|--------|
+| NBQ-VEC-007 | `minecraft:custom_data` = `{"a": [B; 1048572]}` | 1 048 576 | 2 | 1 048 710 | passes |
+| NBQ-VEC-008 | `minecraft:custom_data` = `{"a": [B; 1048573]}` | 1 048 577 | 2 | 1 048 711 | quota error |
+| NBQ-VEC-009 | `minecraft:container` with two stacks, each with `minecraft:custom_data` = `{"a": [B; 1048572]}` | 2 097 152 | 4 | 1 048 710 | passes |
+| NBQ-VEC-010 | as NBQ-VEC-009, with `N = 1048573` in each | 2 097 154 | 4 | 1 048 711 | quota error in the second nested stack |
+| NBQ-VEC-011 | `minecraft:written_book` with `minecraft:written_book_content`: title `t`, author `a`, 100 pages, each page a String text of 10 486 ASCII characters, no filtered text | 2 097 200 | 100 | 21 008 | quota error |
+| NBQ-VEC-024 | `minecraft:custom_data` = `{"a": [B; 2097015]}` | 2 097 019 | 2 | 2 097 153 | the decode error of the component quota |
 
 - NBQ-VEC-011 with 10 485 characters in each page has the charge 2 097 000 and passes. Each page
-  alone has the charge 20 972, far below the quota for one text. Thus only the budget refuses
-  NBQ-VEC-011.
+  of NBQ-VEC-011 has the charge 20 972 and the component charge 21 008, far below the component quota.
+  Thus only the budget refuses NBQ-VEC-011.
 - NBQ-VEC-012: `minecraft:written_book_content` with 262 145 pages, each page an empty String
   text. The charge is 0. The tag total is 262 145. The result is a quota error.
 
-### NBQ-VEC-013 to NBQ-VEC-019: Packet
+### NBQ-VEC-013 to NBQ-VEC-019, and NBQ-VEC-021 to NBQ-VEC-023: Packet
 
 | Id | Packet | Result |
 |----|--------|--------|
 | NBQ-VEC-013 | the stack of NBQ-VEC-008 in a `set_creative_mode_slot` packet, slot 36 | `disconnect` of PLAY with `disconnect.genericReason`, then the close. Slot 36 does not change. The server does not panic, and the next tick runs. |
 | NBQ-VEC-014 | the stack of NBQ-VEC-007 in the same packet | slot 36 holds the stack. The connection stays open. |
 | NBQ-VEC-015 | the stack of NBQ-VEC-007, two times, in two packets | both pass, because each packet has its own budget |
-| NBQ-VEC-016 | the stack of NBQ-VEC-007 | the refusal of NBQ-VEC-013 |
+| NBQ-VEC-016 | the stack of NBQ-VEC-023, with the charge 2 097 018 | the refusal of NBQ-VEC-013 |
 | NBQ-VEC-017 | an `edit_book` packet with 101 pages of 1 character | the refusal of NBQ-VEC-013 |
 | NBQ-VEC-018 | the stack of NBQ-VEC-020 with 13 books and no names, slot 36 | slot 36 holds the stack. The connection stays open. |
-| NBQ-VEC-019 | `minecraft:custom_data` = `{"a": [List of Byte, N = 300000]}`, with the data, slot 36 | the refusal of NBQ-VEC-013. The tag total at the head of the List is 300 002 |
+| NBQ-VEC-019 | `minecraft:custom_data` = `{"a": [List of Byte, N = 300000]}`, with the data, slot 36 | the refusal of NBQ-VEC-013. The component quota is the cause: the component charge is `150 + 13 × N` = 3 900 150. The result is the same with no budget |
+| NBQ-VEC-021 | `minecraft:container` with two stacks, each with `minecraft:custom_data` = `{"a": [List of Byte, N = 150000]}`, slot 36 | the refusal of NBQ-VEC-013. The tag limit is the cause: the tag total is 300 004. The component charge of each NBT is 1 950 150 |
+| NBQ-VEC-022 | one `minecraft:custom_data` of NBQ-VEC-021, slot 36 | slot 36 holds the stack. The tag total is 150 002 |
+| NBQ-VEC-023 | `minecraft:custom_data` = `{"a": [B; 2097014]}`, slot 36 | slot 36 holds the stack. The component charge is 2 097 152, equal to the component quota |
 
 - NBQ-VEC-018 is the shulker box of a player in creative mode (NBQ-CFG-002). Its charge is
   15 974 400 and its tag total is 2 600. The packet has about 7 996 500 bytes, less than the limit
