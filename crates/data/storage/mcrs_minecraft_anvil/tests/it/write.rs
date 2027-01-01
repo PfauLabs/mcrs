@@ -212,6 +212,7 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
     let dst = Fixture::new(&format!("{name}_dst"));
     let mut region = fixture_region(&src, chunks);
     let mut originals: Vec<(ColumnPos, Named)> = region
+        .header()
         .present()
         .map(|pos| (pos, read_named(&region, pos)))
         .collect();
@@ -420,6 +421,7 @@ fn an_edited_chunk_drops_its_saved_light_and_heightmaps() {
     let (src, dst) = (Fixture::new("stale_src"), Fixture::new("stale_dst"));
     let mut region = fixture_region(&src, 8);
     let lit = region
+        .header()
         .present()
         .find(|&pos| {
             let n = read_named(&region, pos);
@@ -547,7 +549,7 @@ fn a_second_write_to_a_new_relative_path_keeps_the_first() {
 
     let reopened = RegionFile::open(fixture.dir.join("r.0.0.mca")).unwrap();
     assert_eq!(
-        reopened.present().collect::<Vec<_>>(),
+        reopened.header().present().collect::<Vec<_>>(),
         [ColumnPos::new(0, 0), ColumnPos::new(1, 0)]
     );
 }

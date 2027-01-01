@@ -43,7 +43,7 @@ pub fn verify(world: &Path, radius: i32) -> Result<Verification, BenchError> {
             continue;
         }
         let file = RegionFile::open(entry.path())?;
-        for pos in file.present().filter(|&pos| inside(pos)) {
+        for pos in file.header().present().filter(|&pos| inside(pos)) {
             match file.read_nbt(pos) {
                 Ok(Some(nbt)) => match status_of(&nbt) {
                     Some(status) if status == "minecraft:full" || status == "full" => {

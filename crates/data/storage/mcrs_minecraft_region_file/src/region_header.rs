@@ -1,27 +1,22 @@
 use std::fs::File;
-use std::io;
+use std::io::{self, Read};
 
+use mcrs_minecraft_numeric::SortedVec;
 use mcrs_voxel::{ColumnPos, RegionPos};
 
 use crate::record_method::RecordMethod;
 use crate::region_error::RegionErrorKind;
 use crate::region_layout::{
-    CHUNK_HEADER_BYTES, HEADER_BYTES, HEADER_SECTORS, Record, RecordFrame, SECTOR_BYTES, SLOTS,
-    Stored, be_i32, put_be, read_header, sectors_of, slot_column, slot_index,
+    BySector, CHUNK_HEADER_BYTES, HEADER_BYTES, HEADER_SECTORS, Record, RecordFrame, SECTOR_BYTES,
+    SLOTS, Stored, be_i32, put_be, sectors_of, slot_column, slot_index,
 };
 use crate::stored_record::record_method;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RegionHeader {
+    pos: RegionPos,
+    bytes: Vec<u8>,
     file_bytes: u64,
-    records: Vec<HeaderRecord>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct HeaderRecord {
-    pos: ColumnPos,
-    record: Record,
-    timestamp: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,87 +34,47 @@ pub enum RawPayload<'a> {
 impl RegionHeader {
     #[must_use]
     pub fn of_region(pos: RegionPos, region: &[u8]) -> Self {
-        Self::new(pos, region, region.len() as u64)
+        let header = region.get(..HEADER_BYTES).unwrap_or(region);
+        Self::padded(pos, header.to_vec(), region.len() as u64)
     }
 
     pub fn load(pos: RegionPos, file: &File) -> io::Result<Self> {
-        let mut header = Vec::with_capacity(HEADER_BYTES);
-        let file_bytes = read_header(file, &mut header)?;
-        Ok(Self::new(pos, &header, file_bytes))
+        let file_bytes = file.metadata()?.len();
+        let mut bytes = Vec::with_capacity(HEADER_BYTES);
+        file.take(HEADER_BYTES as u64).read_to_end(&mut bytes)?;
+        Ok(Self::padded(pos, bytes, file_bytes))
     }
 
-    fn new(pos: RegionPos, header: &[u8], file_bytes: u64) -> Self {
-        let mut records: Vec<_> = (0..SLOTS)
-            .filter_map(|slot| {
-                let at = slot * 4;
-                let entry = be_i32(header, at).filter(|&entry| entry != 0)?;
-                Some(HeaderRecord {
-                    pos: slot_column(pos, slot),
-                    record: Record::from_entry(entry.cast_unsigned()),
-                    timestamp: be_i32(header, SECTOR_BYTES + at).unwrap_or(0),
-                })
-            })
-            .collect();
-        records.sort_unstable_by_key(|held| held.record.sector);
+    pub(crate) fn empty(pos: RegionPos) -> Self {
+        Self::padded(pos, Vec::new(), HEADER_BYTES as u64)
+    }
+
+    pub(crate) fn unfilled(pos: RegionPos) -> Self {
         Self {
+            pos,
+            bytes: Vec::new(),
+            file_bytes: 0,
+        }
+    }
+
+    pub(crate) fn copy_from(&mut self, source: &Self) {
+        self.pos = source.pos;
+        self.file_bytes = source.file_bytes;
+        self.bytes.clone_from(&source.bytes);
+    }
+
+    fn padded(pos: RegionPos, mut bytes: Vec<u8>, file_bytes: u64) -> Self {
+        bytes.resize(HEADER_BYTES, 0);
+        Self {
+            pos,
+            bytes,
             file_bytes,
-            records,
         }
-    }
-
-    pub fn check(&self) -> Result<(), RegionErrorKind> {
-        if self.file_bytes < HEADER_BYTES as u64 {
-            return Err(RegionErrorKind::Io(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                "the file is shorter than its header",
-            )));
-        }
-        let sectors = sectors_of(self.file_bytes);
-        for held in &self.records {
-            held.record.within(sectors, held.pos)?;
-        }
-        let next = self.records.iter().skip(1);
-        match self
-            .records
-            .iter()
-            .zip(next)
-            .find(|(held, next)| held.record.end() > next.record.sector)
-        {
-            Some((held, next)) => Err(RegionErrorKind::Overlap {
-                x: next.pos.x,
-                z: next.pos.z,
-                other_x: held.pos.x,
-                other_z: held.pos.z,
-            }),
-            None => Ok(()),
-        }
-    }
-
-    pub fn present(&self) -> impl Iterator<Item = ColumnPos> + '_ {
-        self.records.iter().map(|held| held.pos)
-    }
-
-    pub fn records<'a>(
-        &'a self,
-        region: &'a [u8],
-    ) -> impl Iterator<Item = (ColumnPos, Result<RawRecord<'a>, RegionErrorKind>)> {
-        let sectors = sectors_of(self.file_bytes);
-        self.records.iter().map(move |held| {
-            let record = held
-                .record
-                .within(sectors, held.pos)
-                .and_then(|record| RawRecord::read(region, record, held.pos));
-            (held.pos, record)
-        })
-    }
-
-    pub fn retain(&mut self, mut keep: impl FnMut(ColumnPos) -> bool) {
-        self.records.retain(|held| keep(held.pos));
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.records.is_empty()
+    pub fn pos(&self) -> RegionPos {
+        self.pos
     }
 
     #[must_use]
@@ -127,36 +82,173 @@ impl RegionHeader {
         self.file_bytes
     }
 
-    #[must_use]
-    pub fn packed_bytes(&self) -> u64 {
-        HEADER_BYTES as u64 + sector_bytes(&self.records)
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.bytes
     }
 
-    pub fn pack(&self, region: &mut Vec<u8>) -> Result<(), RegionErrorKind> {
-        self.check()?;
-        let cut = || RegionErrorKind::Io(io::ErrorKind::UnexpectedEof.into());
-        let padded = region.len().checked_next_multiple_of(SECTOR_BYTES);
-        region.resize(padded.ok_or_else(cut)?, 0);
-        let (sectors, _) = region.as_chunks_mut::<SECTOR_BYTES>();
-        let mut header = [0; HEADER_BYTES];
-        let mut sector = HEADER_SECTORS;
-        for held in &self.records {
-            let at = slot_index(held.pos) * 4;
-            let count = held.record.count;
-            put_be(&mut header, at, Record { sector, count }.entry());
-            put_be(
-                &mut header,
-                SECTOR_BYTES + at,
-                held.timestamp.cast_unsigned(),
-            );
-            for (to, from) in (sector..).zip(held.record.sector..held.record.end()) {
-                let moved = *sectors.get(from as usize).ok_or_else(cut)?;
-                *sectors.get_mut(to as usize).ok_or_else(cut)? = moved;
-            }
-            sector += count;
+    pub(crate) fn sectors(&self) -> u64 {
+        sectors_of(self.file_bytes)
+    }
+
+    pub fn present(&self) -> impl Iterator<Item = ColumnPos> + '_ {
+        self.entries().map(|(pos, _)| pos)
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries().next().is_none()
+    }
+
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (ColumnPos, Record)> + '_ {
+        (0..SLOTS).filter_map(|slot| {
+            let pos = slot_column(self.pos, slot);
+            self.entry(pos).map(|record| (pos, record))
+        })
+    }
+
+    pub(crate) fn entry(&self, pos: ColumnPos) -> Option<Record> {
+        be_i32(&self.bytes, slot_index(pos) * 4)
+            .filter(|&entry| entry != 0)
+            .map(|entry| Record::from_entry(entry.cast_unsigned()))
+    }
+
+    fn timestamp(&self, pos: ColumnPos) -> u32 {
+        be_i32(&self.bytes, SECTOR_BYTES + slot_index(pos) * 4).map_or(0, i32::cast_unsigned)
+    }
+
+    pub(crate) fn set(&mut self, pos: ColumnPos, record: Record, timestamp: u32) {
+        let at = slot_index(pos) * 4;
+        put_be(&mut self.bytes, at, record.entry());
+        put_be(&mut self.bytes, SECTOR_BYTES + at, timestamp);
+    }
+
+    pub(crate) fn clear(&mut self, pos: ColumnPos) {
+        put_be(&mut self.bytes, slot_index(pos) * 4, 0);
+    }
+
+    pub(crate) fn grow_to(&mut self, file_bytes: u64) {
+        self.file_bytes = self.file_bytes.max(file_bytes);
+    }
+
+    pub(crate) fn with_file_bytes(&self, file_bytes: u64) -> Self {
+        Self {
+            file_bytes,
+            ..self.clone()
         }
-        *region.first_chunk_mut().ok_or_else(cut)? = header;
-        region.truncate(sector as usize * SECTOR_BYTES);
+    }
+
+    pub(crate) fn check_pos(&self, pos: ColumnPos) -> Result<(), RegionErrorKind> {
+        let region = RegionPos::from(pos);
+        if region == self.pos {
+            return Ok(());
+        }
+        Err(RegionErrorKind::WrongRegion {
+            x: pos.x,
+            z: pos.z,
+            chunk_region_x: region.x,
+            chunk_region_z: region.z,
+            region_x: self.pos.x,
+            region_z: self.pos.z,
+        })
+    }
+
+    pub(crate) fn record(&self, pos: ColumnPos) -> Result<Option<Record>, RegionErrorKind> {
+        self.check_pos(pos)?;
+        self.entry(pos)
+            .map(|record| record.within(self.sectors(), pos))
+            .transpose()
+    }
+
+    pub fn damaged_slots(&self) -> impl Iterator<Item = (ColumnPos, RegionErrorKind)> + '_ {
+        let sectors = self.sectors();
+        self.entries()
+            .filter(move |(_, record)| record.is_damaged(sectors))
+            .filter_map(move |(pos, record)| Some((pos, record.within(sectors, pos).err()?)))
+    }
+
+    pub fn check(&self) -> Result<(), RegionErrorKind> {
+        self.checked_by_sector().map(|_| ())
+    }
+
+    fn checked_by_sector(
+        &self,
+    ) -> Result<SortedVec<(ColumnPos, Record), BySector>, RegionErrorKind> {
+        if self.file_bytes < HEADER_BYTES as u64 {
+            return Err(RegionErrorKind::Io(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "the file is shorter than its header",
+            )));
+        }
+        let records: SortedVec<_, BySector> = self.entries().collect();
+        for &(pos, record) in &records {
+            record.within(self.sectors(), pos)?;
+        }
+        let next = records.iter().skip(1);
+        match records
+            .iter()
+            .zip(next)
+            .find(|((_, record), (_, next))| record.end() > next.sector)
+        {
+            Some((&(other, _), &(pos, _))) => Err(RegionErrorKind::Overlap {
+                x: pos.x,
+                z: pos.z,
+                other_x: other.x,
+                other_z: other.z,
+            }),
+            None => Ok(records),
+        }
+    }
+
+    pub fn records<'a>(
+        &'a self,
+        region: &'a [u8],
+    ) -> impl Iterator<Item = (ColumnPos, Result<RawRecord<'a>, RegionErrorKind>)> {
+        let sectors = self.sectors();
+        self.entries().map(move |(pos, record)| {
+            let record = record
+                .within(sectors, pos)
+                .and_then(|record| RawRecord::read(region, record, pos));
+            (pos, record)
+        })
+    }
+
+    pub fn retain(&mut self, mut keep: impl FnMut(ColumnPos) -> bool) {
+        for slot in 0..SLOTS {
+            let pos = slot_column(self.pos, slot);
+            if self.entry(pos).is_some() && !keep(pos) {
+                self.clear(pos);
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn packed_bytes(&self) -> u64 {
+        let sectors: u64 = self
+            .entries()
+            .map(|(_, record)| u64::from(record.count))
+            .sum();
+        HEADER_BYTES as u64 + sectors * SECTOR_BYTES as u64
+    }
+
+    pub fn pack(&self, region: &[u8], out: &mut Vec<u8>) -> Result<(), RegionErrorKind> {
+        let records = self.checked_by_sector()?;
+        let mut packed = Self::empty(self.pos);
+        let mut sector = HEADER_SECTORS;
+        for &(pos, record) in &records {
+            packed.set(pos, Record { sector, ..record }, self.timestamp(pos));
+            sector += record.count;
+        }
+        out.clear();
+        out.extend_from_slice(&packed.bytes);
+        for (_, record) in &records {
+            let held = record.bytes();
+            let end = held.end.min(self.file_bytes);
+            let bytes = region
+                .get(held.start as usize..end as usize)
+                .ok_or_else(|| RegionErrorKind::Io(io::ErrorKind::UnexpectedEof.into()))?;
+            out.extend_from_slice(bytes);
+            out.resize(out.len() + (held.end - end) as usize, 0);
+        }
         Ok(())
     }
 }
@@ -181,11 +273,4 @@ impl<'a> RawRecord<'a> {
             },
         })
     }
-}
-
-fn sector_bytes(records: &[HeaderRecord]) -> u64 {
-    records
-        .iter()
-        .map(|held| u64::from(held.record.count) * SECTOR_BYTES as u64)
-        .sum()
 }

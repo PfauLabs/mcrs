@@ -11,19 +11,17 @@ use crate::directory_entry::DirectoryEntry;
 use crate::record_payload::RecordPayload;
 use crate::record_write::{RegionRecord, SynchronousWrites, WrittenBatch};
 use crate::region_error::{RegionError, RegionErrorKind};
+use crate::region_header::RegionHeader;
 use crate::region_layout::BySector;
 use crate::region_layout::PlacedRecord;
 use crate::region_layout::Record;
+use crate::region_layout::RecordFrame;
 use crate::region_layout::Stored;
 use crate::region_layout::external_file_name;
 use crate::region_layout::region_file_pos;
-use crate::region_layout::sectors_of;
-use crate::region_layout::slot_index;
 use crate::region_layout::{
-    CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES, SLOTS,
+    CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_SECTORS, SECTOR_BYTES,
 };
-use crate::region_layout::{RecordFrame, be_i32, put_be};
-use crate::region_layout::{read_header, slot_column};
 use crate::stored_record::{
     RecordLocation, StoredPayload, StoredRecord, decompress, record_method,
 };
@@ -39,23 +37,20 @@ impl std::fmt::Debug for RegionFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RegionFile")
             .field("path", &self.path)
-            .field("pos", &self.pos)
-            .field("bytes", &self.bytes.len())
+            .field("pos", &self.header.pos())
             .finish()
     }
 }
 
 pub struct RegionFile {
     path: PathBuf,
-    pos: RegionPos,
-    bytes: Vec<u8>,
-    len: u64,
+    header: RegionHeader,
+    next_header: RegionHeader,
     handle: Handle,
     used: SortedVec<Record, BySector>,
-    damaged: Vec<usize>,
+    damaged: Vec<ColumnPos>,
     placed: Vec<PlacedRecord>,
     failed: Vec<PlacedRecord>,
-    next_header: Vec<u8>,
     directory_entry: DirectoryEntry,
 }
 
@@ -84,21 +79,17 @@ impl RegionFile {
         let pos = region_file_pos(path).ok_or_else(|| at(RegionErrorKind::FileName))?;
         let file =
             File::open(path).map_err(|source| at(RegionErrorKind::Io(absence_or(source, path))))?;
-        let mut bytes = Vec::with_capacity(HEADER_BYTES);
-        let len =
-            read_header(&file, &mut bytes).map_err(|source| at(RegionErrorKind::Io(source)))?;
-        bytes.resize(HEADER_BYTES, 0);
+        let header =
+            RegionHeader::load(pos, &file).map_err(|source| at(RegionErrorKind::Io(source)))?;
         Ok(Self {
             path: path.to_path_buf(),
-            pos,
-            bytes,
-            len,
+            header,
+            next_header: RegionHeader::unfilled(pos),
             handle: Handle::Read(file),
             used: SortedVec::new(),
             damaged: Vec::new(),
             placed: Vec::new(),
             failed: Vec::new(),
-            next_header: Vec::new(),
             directory_entry: DirectoryEntry::Forced,
         })
     }
@@ -106,15 +97,13 @@ impl RegionFile {
     pub fn create(pos: RegionPos, path: impl AsRef<Path>) -> Self {
         Self {
             path: path.as_ref().to_path_buf(),
-            pos,
-            bytes: vec![0; HEADER_BYTES],
-            len: HEADER_BYTES as u64,
+            header: RegionHeader::empty(pos),
+            next_header: RegionHeader::unfilled(pos),
             handle: Handle::New,
             used: SortedVec::new(),
             damaged: Vec::new(),
             placed: Vec::new(),
             failed: Vec::new(),
-            next_header: Vec::new(),
             directory_entry: DirectoryEntry::Unforced,
         }
     }
@@ -128,27 +117,8 @@ impl RegionFile {
         !is_absent(&self.path)
     }
 
-    pub fn pos(&self) -> RegionPos {
-        self.pos
-    }
-
-    #[cfg(test)]
-    pub fn bytes_held(&self) -> usize {
-        self.bytes.len()
-    }
-
-    pub fn damaged_slots(&self) -> impl Iterator<Item = (ColumnPos, RegionErrorKind)> + '_ {
-        let file_sectors = self.file_sectors();
-        self.present()
-            .filter(move |&pos| {
-                Record::from_entry(self.header_entry(slot_index(pos)) as u32)
-                    .is_damaged(file_sectors)
-            })
-            .filter_map(|pos| self.record(pos).err().map(|damage| (pos, damage)))
-    }
-
-    fn file_sectors(&self) -> u64 {
-        sectors_of(self.len)
+    pub fn header(&self) -> &RegionHeader {
+        &self.header
     }
 
     pub fn external_columns(&self) -> io::Result<Vec<ColumnPos>> {
@@ -156,8 +126,8 @@ impl RegionFile {
         let Some(file) = self.handle.file() else {
             return Ok(externals);
         };
-        for pos in self.present() {
-            let Ok(Some(record)) = self.record(pos) else {
+        for pos in self.header.present() {
+            let Ok(Some(record)) = self.header.record(pos) else {
                 continue;
             };
             if record.read_stored(file)? == Some(Stored::External) {
@@ -167,12 +137,6 @@ impl RegionFile {
         Ok(externals)
     }
 
-    pub fn present(&self) -> impl Iterator<Item = ColumnPos> + '_ {
-        (0..SLOTS)
-            .filter(move |&slot| self.header_entry(slot) != 0)
-            .map(move |slot| slot_column(self.pos, slot))
-    }
-
     pub fn stored_record(&self, pos: ColumnPos) -> Result<Option<StoredRecord>, RegionError> {
         self.stored_payload(pos)
             .map(|stored| stored.map(|stored| StoredRecord::new(self.path.clone(), pos, stored)))
@@ -180,33 +144,6 @@ impl RegionFile {
                 path: self.path.clone(),
                 kind,
             })
-    }
-
-    fn header_entry(&self, slot: usize) -> i32 {
-        be_i32(&self.bytes, slot * 4).unwrap_or(0)
-    }
-
-    pub(crate) fn record(&self, pos: ColumnPos) -> Result<Option<Record>, RegionErrorKind> {
-        let ColumnPos { x, z } = pos;
-        let chunk_region = RegionPos::from(pos);
-        if chunk_region != self.pos {
-            return Err(RegionErrorKind::WrongRegion {
-                x,
-                z,
-                chunk_region_x: chunk_region.x,
-                chunk_region_z: chunk_region.z,
-                region_x: self.pos.x,
-                region_z: self.pos.z,
-            });
-        }
-
-        let entry = self.header_entry(slot_index(pos));
-        if entry == 0 {
-            return Ok(None);
-        }
-        Record::from_entry(entry as u32)
-            .within(self.file_sectors(), pos)
-            .map(Some)
     }
 
     fn record_span(&self, record: Record) -> Result<Vec<u8>, RegionErrorKind> {
@@ -229,7 +166,7 @@ impl RegionFile {
 
     fn stored_payload(&self, pos: ColumnPos) -> Result<Option<StoredPayload>, RegionErrorKind> {
         let ColumnPos { x, z } = pos;
-        let Some(record) = self.record(pos)? else {
+        let Some(record) = self.header.record(pos)? else {
             return Ok(None);
         };
         let span = self.record_span(record)?;
@@ -326,17 +263,9 @@ impl RegionFile {
         self.placed.clear();
         self.collect_used();
         for RegionRecord { pos, payload } in records {
-            let region = RegionPos::from(pos);
-            if region != self.pos {
-                return Err(self.error(RegionErrorKind::WrongRegion {
-                    x: pos.x,
-                    z: pos.z,
-                    chunk_region_x: region.x,
-                    chunk_region_z: region.z,
-                    region_x: self.pos.x,
-                    region_z: self.pos.z,
-                }));
-            }
+            self.header
+                .check_pos(pos)
+                .map_err(|kind| self.error(kind))?;
             let (stored, count) = if payload.is_external() {
                 (Stored::External, 1)
             } else {
@@ -351,7 +280,6 @@ impl RegionFile {
                 .ok_or_else(|| self.error(RegionErrorKind::Io(region_full())))?;
             self.used.insert(record, OnEqual::After);
             self.placed.push(PlacedRecord {
-                slot: slot_index(pos),
                 pos,
                 record,
                 stored,
@@ -372,7 +300,7 @@ impl RegionFile {
         }
         self.writable()
             .map_err(|source| self.error(RegionErrorKind::Io(source)))?;
-        let mut end = self.len;
+        let mut end = 0;
         let written = self.handle.file().map_or_else(
             || Err(no_handle()),
             |file| {
@@ -386,7 +314,7 @@ impl RegionFile {
                 Ok(())
             },
         );
-        self.len = end;
+        self.header.grow_to(end);
         written.map_err(|source| self.error(RegionErrorKind::Io(source)))
     }
 
@@ -397,22 +325,17 @@ impl RegionFile {
                 u32::try_from(duration.as_secs()).unwrap_or(u32::MAX)
             });
         let created = self.directory_entry == DirectoryEntry::Unforced;
-        self.next_header.clone_from(&self.bytes);
-        for &slot in &self.damaged {
-            put_be(&mut self.next_header, slot * 4, 0);
+        self.next_header.copy_from(&self.header);
+        for &pos in &self.damaged {
+            self.next_header.clear(pos);
         }
         for placed in &self.placed {
-            put_be(
-                &mut self.next_header,
-                placed.slot * 4,
-                placed.record.entry(),
-            );
-            put_be(&mut self.next_header, SECTOR_BYTES + placed.slot * 4, now);
+            self.next_header.set(placed.pos, placed.record, now);
         }
-        let header = self.handle.file().map_or_else(
+        let written = self.handle.file().map_or_else(
             || Err(no_handle()),
             |file| {
-                write_at(file, 0, &self.next_header)?;
+                write_header(file, &self.next_header)?;
                 if sync == SynchronousWrites::On {
                     file.sync_all()?;
                     if created {
@@ -422,12 +345,12 @@ impl RegionFile {
                 Ok(())
             },
         );
-        header.map_err(|source| self.error(RegionErrorKind::Io(source)))?;
-        mem::swap(&mut self.bytes, &mut self.next_header);
+        written.map_err(|source| self.error(RegionErrorKind::Io(source)))?;
+        mem::swap(&mut self.header, &mut self.next_header);
         self.damaged.clear();
         let placed = mem::take(&mut self.placed);
         self.failed
-            .retain(|failed| placed.iter().all(|placed| placed.slot != failed.slot));
+            .retain(|failed| placed.iter().all(|placed| placed.pos != failed.pos));
         self.directory_entry = DirectoryEntry::Forced;
         let mut removed = false;
         let mut external = false;
@@ -514,7 +437,7 @@ impl RegionFile {
                     .create(true)
                     .truncate(false)
                     .open(&self.path)?;
-                file.write_all(&self.bytes)?;
+                file.write_all(self.header.bytes())?;
                 Handle::ReadWrite(file)
             }
             Handle::Read(file) => {
@@ -532,19 +455,14 @@ impl RegionFile {
     }
 
     fn collect_used(&mut self) {
-        let file_sectors = self.file_sectors();
+        let sectors = self.header.sectors();
         let mut used = mem::take(&mut self.used);
         let mut damaged = mem::take(&mut self.damaged);
         used.clear();
         damaged.clear();
-        let headed = (0..SLOTS).filter_map(|slot| {
-            let entry = self.header_entry(slot) as u32;
-            let record = Record::from_entry(entry);
-            if entry == 0 {
-                return None;
-            }
-            if record.is_damaged(file_sectors) {
-                damaged.push(slot);
+        let headed = self.header.entries().filter_map(|(pos, record)| {
+            if record.is_damaged(sectors) {
+                damaged.push(pos);
                 return None;
             }
             Some(record)
@@ -598,9 +516,9 @@ fn no_handle() -> io::Error {
     io::Error::new(io::ErrorKind::NotFound, "the region file is not open")
 }
 
-fn write_at(mut file: &File, offset: usize, bytes: &[u8]) -> io::Result<()> {
-    file.seek(SeekFrom::Start(offset as u64))?;
-    file.write_all(bytes)
+fn write_header(mut file: &File, header: &RegionHeader) -> io::Result<()> {
+    file.rewind()?;
+    file.write_all(header.bytes())
 }
 
 fn write_record_bytes(
@@ -634,7 +552,7 @@ fn write_record_bytes(
 #[derive(Debug)]
 pub struct HeldHeader {
     path: PathBuf,
-    bytes: Vec<u8>,
+    header: RegionHeader,
     failed: Vec<PlacedRecord>,
     directory_entry: DirectoryEntry,
 }
@@ -643,7 +561,7 @@ impl From<RegionFile> for HeldHeader {
     fn from(region: RegionFile) -> Self {
         Self {
             path: region.path,
-            bytes: region.bytes,
+            header: region.header,
             failed: region.failed,
             directory_entry: region.directory_entry,
         }
@@ -654,7 +572,7 @@ impl HeldHeader {
     pub fn reopen(&self) -> Result<RegionFile, RegionError> {
         let mut region = RegionFile::open(&self.path)?;
         region.directory_entry = self.directory_entry;
-        region.bytes.clone_from(&self.bytes);
+        region.header = self.header.with_file_bytes(region.header.file_bytes());
         region.failed.clone_from(&self.failed);
         Ok(region)
     }
@@ -663,6 +581,7 @@ impl HeldHeader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::region_layout::{HEADER_BYTES, put_be, slot_index};
     use crate::{HeldHeader, RecordPayload, RegionRecord, SynchronousWrites};
 
     fn deflated(nbt: &[u8]) -> RecordPayload {
@@ -689,11 +608,7 @@ mod tests {
     }
 
     fn entry(region: &RegionFile, pos: ColumnPos) -> Record {
-        let entry = region.header_entry(slot_index(pos)) as u32;
-        Record {
-            sector: entry >> 8,
-            count: entry & 0xff,
-        }
+        region.header.entry(pos).unwrap()
     }
 
     #[test]
@@ -724,7 +639,7 @@ mod tests {
         assert_eq!(region.read_nbt(kept).unwrap(), Some(vec![7]));
         assert_eq!(region.read_nbt(replaced).unwrap(), Some(vec![1]));
         assert_eq!(entry(&region, replaced).sector, HEADER_SECTORS + 1);
-        assert_eq!(region.header_entry(slot_index(broken)), 0);
+        assert_eq!(region.header.entry(broken), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -766,10 +681,10 @@ mod tests {
         region
             .write_record(first, &deflated(&noise(5_000, 3)), SynchronousWrites::On)
             .unwrap();
-        assert_eq!(region.bytes_held(), 2 * SECTOR_BYTES);
+        assert_eq!(region.header.bytes().len(), 2 * SECTOR_BYTES);
 
         let reopened = RegionFile::open(&path).unwrap();
-        assert_eq!(reopened.bytes_held(), 2 * SECTOR_BYTES);
+        assert_eq!(reopened.header.bytes().len(), 2 * SECTOR_BYTES);
         assert_eq!(reopened.read_nbt(first).unwrap(), Some(noise(5_000, 3)));
         assert_eq!(reopened.read_nbt(second).unwrap(), Some(noise(6_000, 2)));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1009,7 +924,7 @@ mod tests {
         for len in [0, 100, SECTOR_BYTES, HEADER_BYTES - 1] {
             std::fs::write(&path, vec![0u8; len]).unwrap();
             let mut region = RegionFile::open(&path).unwrap();
-            assert_eq!(region.present().count(), 0, "{len} bytes");
+            assert_eq!(region.header.present().count(), 0, "{len} bytes");
             assert_eq!(region.read_nbt(pos).unwrap(), None, "{len} bytes");
 
             region

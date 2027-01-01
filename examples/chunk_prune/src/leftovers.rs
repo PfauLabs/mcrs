@@ -37,10 +37,7 @@ pub fn unreferenced(
         {
             continue;
         }
-        let present: ChunkMask = source
-            .iter()
-            .flat_map(|source| source.header.present())
-            .collect();
+        let present: ChunkMask = source.iter().flat_map(RegionSource::present).collect();
         let removed = removals.get(&region);
         for (pos, path) in files {
             if !present.contains(pos) || removed.is_some_and(|removed| removed.contains(pos)) {

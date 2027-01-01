@@ -118,6 +118,14 @@ impl SortKey<'_, Record> for BySector {
     }
 }
 
+impl SortKey<'_, (ColumnPos, Record)> for BySector {
+    type Key = u32;
+
+    fn key((_, record): &(ColumnPos, Record)) -> u32 {
+        record.sector
+    }
+}
+
 impl Record {
     pub(crate) fn read_stored(self, mut file: &File) -> io::Result<Option<Stored>> {
         file.seek(SeekFrom::Start(self.bytes().start + 4))?;
@@ -132,7 +140,6 @@ impl Record {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PlacedRecord {
-    pub(crate) slot: usize,
     pub(crate) pos: ColumnPos,
     pub(crate) record: Record,
     pub(crate) stored: Stored,
@@ -211,12 +218,6 @@ pub(crate) fn put_be(bytes: &mut [u8], at: usize, value: u32) {
     if let Some(slot) = bytes.get_mut(at..).and_then(<[u8]>::first_chunk_mut) {
         *slot = value.to_be_bytes();
     }
-}
-
-pub(crate) fn read_header(file: &File, header: &mut Vec<u8>) -> io::Result<u64> {
-    let file_bytes = file.metadata()?.len();
-    file.take(HEADER_BYTES as u64).read_to_end(header)?;
-    Ok(file_bytes)
 }
 
 pub(crate) fn slot_column(region: RegionPos, slot: usize) -> ColumnPos {

@@ -401,6 +401,7 @@ impl RegionDisk {
         written: impl Iterator<Item = ColumnPos>,
     ) -> Result<RegionDamage, RegionDiskError> {
         let mut damage: Vec<DamagedColumn> = region
+            .header()
             .damaged_slots()
             .filter(|(column, _)| self.fates.get(column) != Some(&ColumnFate::Quarantined))
             .map(|(column, kind)| DamagedColumn {

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Context;
 use mcrs_atomic_file::replace_file;
 use mcrs_minecraft_region_file::{RegionHeader, region_file_name};
-use mcrs_voxel::RegionPos;
+use mcrs_voxel::{ColumnPos, RegionPos};
 
 use crate::chunk_mask::ChunkMask;
 use crate::report::UntouchedRegion;
@@ -13,7 +13,7 @@ use crate::report::UntouchedRegion;
 pub struct RegionSource {
     path: PathBuf,
     file: File,
-    pub header: RegionHeader,
+    header: RegionHeader,
 }
 
 impl RegionSource {
@@ -25,6 +25,10 @@ impl RegionSource {
         };
         let (header, file) = opened.with_context(|| path.display().to_string())?;
         Ok(Some(Self { path, file, header }))
+    }
+
+    pub fn present(&self) -> impl Iterator<Item = ColumnPos> + '_ {
+        self.header.present()
     }
 
     pub fn damage(&self) -> Option<UntouchedRegion> {
@@ -59,16 +63,16 @@ impl RegionSource {
         read_whole(&self.file, bytes).with_context(|| self.path.display().to_string())
     }
 
-    pub fn commit(&self, bytes: &mut Vec<u8>) -> anyhow::Result<()> {
+    pub fn commit(&self, region: &[u8], packed: &mut Vec<u8>) -> anyhow::Result<()> {
         let committed = if self.header.is_empty() {
             fs::remove_file(&self.path).map_err(anyhow::Error::from)
         } else {
             self.header
-                .pack(bytes)
+                .pack(region, packed)
                 .map_err(anyhow::Error::from)
                 .and_then(|()| {
                     Ok(replace_file(&self.path, |file| {
-                        file.write_all(bytes)?;
+                        file.write_all(packed)?;
                         file.sync_all()
                     })?)
                 })

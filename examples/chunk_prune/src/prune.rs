@@ -17,6 +17,12 @@ use crate::scan::{RegionScan, scan};
 
 const FOLDERS: [&str; 3] = [ENTITIES_FOLDER, POI_FOLDER, REGION_FOLDER];
 
+#[derive(Default)]
+struct Workspace {
+    region: Vec<u8>,
+    packed: Vec<u8>,
+}
+
 type Removals = BTreeMap<RegionPos, ChunkMask>;
 
 pub fn prune(
@@ -70,7 +76,7 @@ fn rewrite(
 ) -> anyhow::Result<u64> {
     let (returned, free) = mpsc::channel();
     for _ in 0..rayon::current_num_threads() + 2 {
-        returned.send((Vec::new(), anyhow::Ok(())))?;
+        returned.send((Workspace::default(), anyhow::Ok(())))?;
     }
     let mut freed = 0;
     let planned = rayon::in_place_scope(|scope| {
@@ -86,13 +92,13 @@ fn rewrite(
                 if mode == Mode::Report {
                     continue;
                 }
-                let (mut bytes, committed) = free.recv()?;
+                let (mut workspace, committed) = free.recv()?;
                 committed?;
-                edit.read(&mut bytes)?;
+                edit.read(&mut workspace.region)?;
                 let returned = returned.clone();
                 scope.spawn(move |_| {
-                    let committed = edit.commit(&mut bytes);
-                    let _ = returned.send((bytes, committed));
+                    let committed = edit.commit(&workspace.region, &mut workspace.packed);
+                    let _ = returned.send((workspace, committed));
                 });
             }
         }
