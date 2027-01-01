@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use mcrs_minecraft_codec::{ArgbInt, CutIntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
-use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::{STRING_ID, StrRef, Tag};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
@@ -368,6 +368,13 @@ impl<I: TextSerde> Encode for Text<I> {
 
 impl<I: TextSerde> Decode<'_> for Text<I> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
+        if let Some((&STRING_ID, mut rest)) = r.split_first()
+            && let Ok(text) = StrRef::read(&mut rest)
+            && let Ok(text) = text.to_str()
+        {
+            *r = rest;
+            return Ok(Self::text(text.into_owned()));
+        }
         let value = DataValue::from(Tag::decode(r)?);
         Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::from)
     }
