@@ -1,8 +1,8 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
-use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
+use mcrs_minecraft_nbt::ARRAY_MARKER;
+use mcrs_minecraft_nbt::INT_ARRAY_MARKER;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
@@ -355,9 +355,9 @@ impl<L: NameIds + IdNames> Serialize for Value<'_, L> {
                     return self.int_list(&ints, serializer);
                 }
                 serializer.serialize_newtype_variant(
-                    NBT_ARRAY_TAG,
+                    ARRAY_MARKER,
                     0,
-                    NBT_INT_ARRAY_TAG,
+                    INT_ARRAY_MARKER,
                     &self.at(At::IntList(ints)),
                 )
             }

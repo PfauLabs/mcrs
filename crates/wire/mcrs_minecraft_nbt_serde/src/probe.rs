@@ -1,8 +1,8 @@
 use core::fmt::{self, Write as _};
 
 use mcrs_minecraft_nbt::{
-    BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    LIST_ID, LONG_ARRAY_ID, LONG_ID, NBT_ARRAY_TAG, SHORT_ID, STRING_ID,
+    ARRAY_MARKER, BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID,
+    INT_ID, LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
 use serde::ser::{self, Impossible, Serialize, Serializer};
 
@@ -88,7 +88,7 @@ pub(crate) fn kind_of<T: Serialize + ?Sized>(value: &T) -> u8 {
 pub(crate) fn array_kind(name: &str, variant: &str) -> Option<ArrayKind> {
     [ArrayKind::Byte, ArrayKind::Int, ArrayKind::Long]
         .into_iter()
-        .find(|kind| name == NBT_ARRAY_TAG && variant == kind.variant())
+        .find(|kind| name == ARRAY_MARKER && variant == kind.marker())
 }
 
 #[inline(always)]

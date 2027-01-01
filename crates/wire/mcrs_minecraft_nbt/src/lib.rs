@@ -30,10 +30,10 @@ pub use kind::{
 };
 pub use number::{Number, double_identity, float_identity};
 #[cfg(feature = "serde")]
-pub use serde::{NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
+pub use serde::{ARRAY_MARKER, BYTE_ARRAY_MARKER, INT_ARRAY_MARKER, LONG_ARRAY_MARKER};
 pub use string::{StrRef, TagString, TextRef};
 #[cfg(feature = "serde")]
-pub use tag::NBT_COMPOUND_TAG;
+pub use tag::COMPOUND_MARKER;
 pub use tag::{Compound, CompoundRef, List, ListRef, Tag, TagRef, unite_repeated_keys};
 pub use view::{Compare, CompoundView, Content, Entry, ListView, TagView, same_value};
 pub use writer::{Done, Held, LARGEST_NUMBER, ListHead, Writer, is_plain_pair};

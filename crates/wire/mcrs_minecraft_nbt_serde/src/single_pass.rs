@@ -3,14 +3,14 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_nbt::{
-    BYTE_ARRAY_ID, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    LIST_ID, LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG,
-    NBT_COMPOUND_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number, SHORT_ID, STRING_ID, StrRef,
+    ARRAY_MARKER, BYTE_ARRAY_ID, BYTE_ARRAY_MARKER, BYTE_ID, Budget, COMPOUND_ID, COMPOUND_MARKER,
+    DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ARRAY_MARKER, INT_ID, LIST_ID, LONG_ARRAY_ID,
+    LONG_ARRAY_MARKER, LONG_ID, MAX_DEPTH, Number, SHORT_ID, STRING_ID, StrRef,
 };
 use serde::de::{self, Deserialize, DeserializeSeed, Visitor};
 use serde::forward_to_deserialize_any;
 
-use crate::nbt_array::NBT_LIST_TAG;
+use crate::nbt_array::LIST_MARKER;
 use crate::number::{NumberDeserializer, size, split_number};
 
 #[derive(Debug)]
@@ -770,15 +770,15 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
     ) -> R<V::Value> {
         let id = self.id;
         let lent = match name {
-            NBT_LIST_TAG if id != LIST_ID => return self.other(),
-            NBT_LIST_TAG => true,
-            NBT_COMPOUND_TAG
+            LIST_MARKER if id != LIST_ID => return self.other(),
+            LIST_MARKER => true,
+            COMPOUND_MARKER
                 if id == COMPOUND_ID
                     && matches!(self.cur.input, [BYTE_ID..=LONG_ARRAY_ID, 0, 0, ..]) =>
             {
                 return self.other();
             }
-            NBT_COMPOUND_TAG => id == COMPOUND_ID,
+            COMPOUND_MARKER => id == COMPOUND_ID,
             _ => false,
         };
         if lent {
@@ -787,13 +787,13 @@ impl<'de, const C: bool> de::Deserializer<'de> for De<'_, 'de, C> {
             let length = before.len() - self.cur.input.len();
             return visitor.visit_borrowed_bytes(before.get(..length).ok_or(Dropped)?);
         }
-        if name != NBT_ARRAY_TAG {
+        if name != ARRAY_MARKER {
             return visitor.visit_newtype_struct(self);
         }
         let (variant, element) = match id {
-            BYTE_ARRAY_ID => (NBT_BYTE_ARRAY_TAG, BYTE_ID),
-            INT_ARRAY_ID => (NBT_INT_ARRAY_TAG, INT_ID),
-            LONG_ARRAY_ID => (NBT_LONG_ARRAY_TAG, LONG_ID),
+            BYTE_ARRAY_ID => (BYTE_ARRAY_MARKER, BYTE_ID),
+            INT_ARRAY_ID => (INT_ARRAY_MARKER, INT_ID),
+            LONG_ARRAY_ID => (LONG_ARRAY_MARKER, LONG_ID),
             _ => return visitor.visit_newtype_struct(self),
         };
         let payload = self.cur.array(size(id))?;

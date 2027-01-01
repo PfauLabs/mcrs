@@ -1,43 +1,22 @@
-use serde::de;
+use serde::{Deserialize, Serialize, de};
 
-use mcrs_minecraft_nbt::{
-    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
-};
+use mcrs_minecraft_nbt::{ARRAY_MARKER, BYTE_ARRAY_MARKER, INT_ARRAY_MARKER, LONG_ARRAY_MARKER};
 
-pub(crate) const NBT_LIST_TAG: &str = "__nbt_list";
+pub(crate) const LIST_MARKER: &str = "nbt:list";
 
-macro_rules! impl_array {
-    ($name:ident, $variant:expr) => {
-        pub fn $name<T: serde::Serialize, S: serde::Serializer>(
-            input: T,
-            serializer: S,
-        ) -> Result<S::Ok, S::Error> {
-            serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, $variant, &input)
-        }
-    };
-}
-
-impl_array!(nbt_int_array, NBT_INT_ARRAY_TAG);
-impl_array!(nbt_long_array, NBT_LONG_ARRAY_TAG);
-impl_array!(nbt_byte_array, NBT_BYTE_ARRAY_TAG);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
-#[serde(variant_identifier)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArrayKind {
-    #[serde(rename = "__nbt_byte_array")]
     Byte,
-    #[serde(rename = "__nbt_int_array")]
     Int,
-    #[serde(rename = "__nbt_long_array")]
     Long,
 }
 
 impl ArrayKind {
-    pub const fn variant(self) -> &'static str {
+    pub const fn marker(self) -> &'static str {
         match self {
-            ArrayKind::Byte => NBT_BYTE_ARRAY_TAG,
-            ArrayKind::Int => NBT_INT_ARRAY_TAG,
-            ArrayKind::Long => NBT_LONG_ARRAY_TAG,
+            ArrayKind::Byte => BYTE_ARRAY_MARKER,
+            ArrayKind::Int => INT_ARRAY_MARKER,
+            ArrayKind::Long => LONG_ARRAY_MARKER,
         }
     }
 
@@ -46,6 +25,65 @@ impl ArrayKind {
             ArrayKind::Byte => 1,
             ArrayKind::Int => 4,
             ArrayKind::Long => 8,
+        }
+    }
+
+    pub fn serialize<T: Serialize + ?Sized, S: serde::Serializer>(
+        self,
+        items: &T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_newtype_variant(ARRAY_MARKER, 0, self.marker(), items)
+    }
+}
+
+pub fn as_byte_array<T: Serialize + ?Sized, S: serde::Serializer>(
+    items: &T,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    ArrayKind::Byte.serialize(items, serializer)
+}
+
+pub fn as_int_array<T: Serialize + ?Sized, S: serde::Serializer>(
+    items: &T,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    ArrayKind::Int.serialize(items, serializer)
+}
+
+pub fn as_long_array<T: Serialize + ?Sized, S: serde::Serializer>(
+    items: &T,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    ArrayKind::Long.serialize(items, serializer)
+}
+
+impl<'de> Deserialize<'de> for ArrayKind {
+    #[inline]
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_identifier(MarkerVisitor)
+    }
+}
+
+struct MarkerVisitor;
+
+impl de::Visitor<'_> for MarkerVisitor {
+    type Value = ArrayKind;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("the marker of an NBT array")
+    }
+
+    #[inline]
+    fn visit_str<E: de::Error>(self, marker: &str) -> Result<ArrayKind, E> {
+        match marker {
+            BYTE_ARRAY_MARKER => Ok(ArrayKind::Byte),
+            INT_ARRAY_MARKER => Ok(ArrayKind::Int),
+            LONG_ARRAY_MARKER => Ok(ArrayKind::Long),
+            other => Err(E::unknown_variant(
+                other,
+                &[BYTE_ARRAY_MARKER, INT_ARRAY_MARKER, LONG_ARRAY_MARKER],
+            )),
         }
     }
 }
@@ -75,7 +113,7 @@ where
     D: serde::Deserializer<'de>,
     V: ArrayVisitor<'de>,
 {
-    deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, Tagged(visitor))
+    deserializer.deserialize_newtype_struct(ARRAY_MARKER, Tagged(visitor))
 }
 
 struct Tagged<V>(V);

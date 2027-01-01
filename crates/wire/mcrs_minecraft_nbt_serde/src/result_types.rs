@@ -5,7 +5,7 @@ use mcrs_minecraft_nbt::BigEndian;
 use serde::de::{Deserialize, Deserializer, Error, SeqAccess, Visitor};
 
 use crate::error::MISMATCH;
-use crate::nbt_array::{ArrayKind, ArrayVisitor, NBT_LIST_TAG, nbt_array};
+use crate::nbt_array::{ArrayKind, ArrayVisitor, LIST_MARKER, nbt_array};
 use crate::read::item;
 
 #[derive(Clone, Debug, Default)]
@@ -238,6 +238,6 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for ListVisitor<T> {
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for List<'de, T> {
     #[inline(always)]
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_newtype_struct(NBT_LIST_TAG, ListVisitor(PhantomData))
+        deserializer.deserialize_newtype_struct(LIST_MARKER, ListVisitor(PhantomData))
     }
 }

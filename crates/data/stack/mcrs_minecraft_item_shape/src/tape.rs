@@ -3,10 +3,10 @@ use core::fmt;
 use core::fmt::Display;
 use core::ops::Range;
 
-use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
-use mcrs_minecraft_nbt::NBT_BYTE_ARRAY_TAG;
-use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
-use mcrs_minecraft_nbt::NBT_LONG_ARRAY_TAG;
+use mcrs_minecraft_nbt::ARRAY_MARKER;
+use mcrs_minecraft_nbt::BYTE_ARRAY_MARKER;
+use mcrs_minecraft_nbt::INT_ARRAY_MARKER;
+use mcrs_minecraft_nbt::LONG_ARRAY_MARKER;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
 use mcrs_minecraft_wire::VarInt;
@@ -48,7 +48,7 @@ pub(crate) const ARRAY: u8 = 18;
 const HEAD: usize = 2 * U32_BYTES;
 pub(crate) const U32_BYTES: usize = 4;
 
-pub(crate) const ARRAYS: [&str; 3] = [NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG];
+pub(crate) const ARRAYS: [&str; 3] = [BYTE_ARRAY_MARKER, INT_ARRAY_MARKER, LONG_ARRAY_MARKER];
 const BAD_TAPE: &str = "the tape is malformed";
 
 fn malformed() -> de::value::Error {
@@ -326,7 +326,7 @@ impl<'o> Serializer for Recorder<'o> {
         variant: &'static str,
         value: &T,
     ) -> Result<(), ShapeError> {
-        if name != NBT_ARRAY_TAG {
+        if name != ARRAY_MARKER {
             return Err(ShapeError::Malformed);
         }
         let index = ARRAYS
@@ -550,7 +550,7 @@ impl Serialize for TextTape<'_> {
                 let [index] = chunk(input).ok_or_else(bad)?;
                 let variant = ARRAYS.get(usize::from(index)).ok_or_else(bad)?;
                 serializer.serialize_newtype_variant(
-                    NBT_ARRAY_TAG,
+                    ARRAY_MARKER,
                     u32::from(index),
                     variant,
                     &TextTape(input, self.1),
@@ -790,7 +790,7 @@ impl<'de> Deserializer<'de> for TextTape<'de> {
     ) -> Result<V::Value, de::value::Error> {
         let bare = self.bare();
         match bare.token().map_err(de::Error::custom)? {
-            Token::Array(array) if name == NBT_ARRAY_TAG => visitor.visit_enum(array),
+            Token::Array(array) if name == ARRAY_MARKER => visitor.visit_enum(array),
             _ => visitor.visit_newtype_struct(bare),
         }
     }

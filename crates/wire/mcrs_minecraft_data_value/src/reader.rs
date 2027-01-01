@@ -1,6 +1,5 @@
 use mcrs_minecraft_nbt::{
-    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_COMPOUND_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
-    TagRef,
+    ARRAY_MARKER, BYTE_ARRAY_MARKER, COMPOUND_MARKER, INT_ARRAY_MARKER, LONG_ARRAY_MARKER, TagRef,
 };
 use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, SeqAccess, Unexpected, Visitor};
@@ -247,7 +246,7 @@ impl<'de> Deserializer<'de> for Reader<'_> {
         if name == HELD {
             return visitor.visit_some(self);
         }
-        if name == NBT_COMPOUND_TAG
+        if name == COMPOUND_MARKER
             && self.0.hidden.is_none()
             && let Source::Nbt(held @ TagRef::Compound(_)) = self.0.source
             && let Some(encoded) = held.encoded()
@@ -255,12 +254,12 @@ impl<'de> Deserializer<'de> for Reader<'_> {
             return visitor.visit_bytes(encoded.payload());
         }
         let array = match self.0.source {
-            Source::Nbt(TagRef::ByteArray(_)) => NBT_BYTE_ARRAY_TAG,
-            Source::Nbt(TagRef::IntArray(_)) => NBT_INT_ARRAY_TAG,
-            Source::Nbt(TagRef::LongArray(_)) => NBT_LONG_ARRAY_TAG,
+            Source::Nbt(TagRef::ByteArray(_)) => BYTE_ARRAY_MARKER,
+            Source::Nbt(TagRef::IntArray(_)) => INT_ARRAY_MARKER,
+            Source::Nbt(TagRef::LongArray(_)) => LONG_ARRAY_MARKER,
             _ => return visitor.visit_newtype_struct(self),
         };
-        if name == NBT_ARRAY_TAG {
+        if name == ARRAY_MARKER {
             return visitor.visit_enum(Chosen::entry(array.into(), self.0));
         }
         visitor.visit_newtype_struct(self)

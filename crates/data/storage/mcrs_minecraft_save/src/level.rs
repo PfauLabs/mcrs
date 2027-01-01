@@ -7,7 +7,7 @@ use mcrs_minecraft_codec::default_true;
 use mcrs_minecraft_core::{VERSION, WorldDifficulty};
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt_serde::as_int_array;
 use mcrs_minecraft_numeric::{ByFirst, OnEqual, SortedVec};
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
@@ -586,7 +586,7 @@ fn int_array_option<S: serde::Serializer>(
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     match value {
-        Some(ints) => nbt_int_array(ints, serializer),
+        Some(ints) => as_int_array(ints, serializer),
         None => serializer.serialize_none(),
     }
 }
@@ -595,7 +595,7 @@ fn int_array_option<S: serde::Serializer>(
 #[serde(deny_unknown_fields)]
 struct RawRespawnData {
     dimension: ResourceKeyBuf<Dimension>,
-    #[serde(serialize_with = "nbt_int_array")]
+    #[serde(serialize_with = "as_int_array")]
     pos: Vec<i32>,
     yaw: f32,
     pitch: f32,

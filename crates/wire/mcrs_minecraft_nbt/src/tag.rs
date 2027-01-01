@@ -1816,7 +1816,7 @@ impl From<Number> for Tag {
 }
 
 #[cfg(feature = "serde")]
-pub const NBT_COMPOUND_TAG: &str = "__nbt_compound";
+pub const COMPOUND_MARKER: &str = "nbt:compound";
 
 #[cfg(feature = "serde")]
 impl<'de> Deserialize<'de> for Compound {
@@ -1849,7 +1849,7 @@ impl<'de> Deserialize<'de> for Compound {
             }
         }
 
-        deserializer.deserialize_newtype_struct(NBT_COMPOUND_TAG, CompoundVisitor)
+        deserializer.deserialize_newtype_struct(COMPOUND_MARKER, CompoundVisitor)
     }
 }
 

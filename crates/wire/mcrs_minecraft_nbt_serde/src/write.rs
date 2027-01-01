@@ -167,7 +167,7 @@ mod tests {
     use serde::ser::{SerializeMap, SerializeSeq, SerializeStruct, SerializeTuple};
 
     use super::*;
-    use crate::{nbt_byte_array, nbt_int_array, nbt_long_array};
+    use crate::{as_byte_array, as_int_array, as_long_array};
 
     fn exact<T: Serialize>(value: &T, head: Head) -> Result<Vec<u8>, SerializeError> {
         let mut out = Vec::new();
@@ -341,9 +341,9 @@ mod tests {
                     map.end()
                 }
                 Self::Optional(value) => value.serialize(serializer),
-                Self::Bytes(items) => nbt_byte_array(items, serializer),
-                Self::Ints(items) => nbt_int_array(items, serializer),
-                Self::Longs(items) => nbt_long_array(items, serializer),
+                Self::Bytes(items) => as_byte_array(items, serializer),
+                Self::Ints(items) => as_int_array(items, serializer),
+                Self::Longs(items) => as_long_array(items, serializer),
                 Self::Skipped => serializer.serialize_unit(),
             }
         }

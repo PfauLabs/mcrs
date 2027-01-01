@@ -6,8 +6,8 @@ use mcrs_minecraft_nbt::{Budget, Error, NetworkTag, ReadError, WriteError};
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde as nbt_serde;
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, from_network_seed, from_tag, nbt_array,
-    nbt_byte_array, nbt_int_array, nbt_long_array, to_gzip_bytes_vec, to_nbt_tag, write_file,
+    ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, as_byte_array, as_int_array, as_long_array,
+    from_network_seed, from_tag, nbt_array, to_gzip_bytes_vec, to_nbt_tag, write_file,
     write_gzip_compound_tag_to_bytes, write_network,
 };
 use mcrs_minecraft_wire::Decode;
@@ -216,19 +216,19 @@ pub(crate) struct LongArray(pub(crate) Vec<i64>);
 impl Serialize for ByteArray {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let bytes: Vec<u8> = self.0.iter().map(|&byte| byte as u8).collect();
-        nbt_byte_array(&bytes, serializer)
+        as_byte_array(&bytes, serializer)
     }
 }
 
 impl Serialize for IntArray {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        nbt_int_array(&self.0, serializer)
+        as_int_array(&self.0, serializer)
     }
 }
 
 impl Serialize for LongArray {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        nbt_long_array(&self.0, serializer)
+        as_long_array(&self.0, serializer)
     }
 }
 

@@ -7,10 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::number::{positive_zero_f32, positive_zero_f64};
 use crate::tag::{Compound, CompoundRef, ListRef, Tag, TagRef};
 
-pub const NBT_ARRAY_TAG: &str = "__nbt_array";
-pub const NBT_INT_ARRAY_TAG: &str = "__nbt_int_array";
-pub const NBT_LONG_ARRAY_TAG: &str = "__nbt_long_array";
-pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
+pub const ARRAY_MARKER: &str = "nbt:array";
+pub const INT_ARRAY_MARKER: &str = "nbt:ints";
+pub const LONG_ARRAY_MARKER: &str = "nbt:longs";
+pub const BYTE_ARRAY_MARKER: &str = "nbt:bytes";
 
 impl Serialize for Tag {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -30,18 +30,18 @@ impl Serialize for TagRef<'_> {
             Self::Double(v) => serializer.serialize_f64(positive_zero_f64(*v)),
             Self::ByteArray(v) if plain_lists => serializer.collect_seq(v.iter().map(|b| *b as i8)),
             Self::ByteArray(v) => {
-                serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_BYTE_ARRAY_TAG, v)
+                serializer.serialize_newtype_variant(ARRAY_MARKER, 0, BYTE_ARRAY_MARKER, v)
             }
             Self::String(v) => serializer.serialize_str(&v.as_str()),
             Self::List(v) => v.serialize(serializer),
             Self::Compound(v) => v.serialize(serializer),
             Self::IntArray(v) if plain_lists => serializer.collect_seq(v.iter()),
             Self::IntArray(v) => {
-                serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_INT_ARRAY_TAG, v)
+                serializer.serialize_newtype_variant(ARRAY_MARKER, 0, INT_ARRAY_MARKER, v)
             }
             Self::LongArray(v) if plain_lists => serializer.collect_seq(v.iter()),
             Self::LongArray(v) => {
-                serializer.serialize_newtype_variant(NBT_ARRAY_TAG, 0, NBT_LONG_ARRAY_TAG, v)
+                serializer.serialize_newtype_variant(ARRAY_MARKER, 0, LONG_ARRAY_MARKER, v)
             }
         }
     }
@@ -148,19 +148,19 @@ impl<'de> Deserialize<'de> for Tag {
                 use serde::de::VariantAccess;
                 let (variant, access): (String, _) = data.variant()?;
                 match variant.as_str() {
-                    NBT_BYTE_ARRAY_TAG => Ok(Tag::ByteArray(
+                    BYTE_ARRAY_MARKER => Ok(Tag::ByteArray(
                         access.newtype_variant::<Vec<u8>>()?.into_boxed_slice(),
                     )),
-                    NBT_INT_ARRAY_TAG => Ok(Tag::from(access.newtype_variant::<Vec<i32>>()?)),
-                    NBT_LONG_ARRAY_TAG => Ok(Tag::from(access.newtype_variant::<Vec<i64>>()?)),
+                    INT_ARRAY_MARKER => Ok(Tag::from(access.newtype_variant::<Vec<i32>>()?)),
+                    LONG_ARRAY_MARKER => Ok(Tag::from(access.newtype_variant::<Vec<i64>>()?)),
                     other => Err(serde::de::Error::unknown_variant(
                         other,
-                        &[NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG],
+                        &[BYTE_ARRAY_MARKER, INT_ARRAY_MARKER, LONG_ARRAY_MARKER],
                     )),
                 }
             }
         }
 
-        deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, TagVisitor)
+        deserializer.deserialize_newtype_struct(ARRAY_MARKER, TagVisitor)
     }
 }

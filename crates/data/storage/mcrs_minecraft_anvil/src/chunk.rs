@@ -435,10 +435,10 @@ impl Serialize for PackedData<'_> {
         match self {
             PackedData::Longs(longs) => {
                 let words: Vec<i64> = longs.iter().map(|&w| i64::from_be_bytes(w)).collect();
-                mcrs_minecraft_nbt_serde::nbt_long_array(words, serializer)
+                mcrs_minecraft_nbt_serde::as_long_array(&words, serializer)
             }
             PackedData::Words(words) => {
-                mcrs_minecraft_nbt_serde::nbt_long_array(&**words, serializer)
+                mcrs_minecraft_nbt_serde::as_long_array(&**words, serializer)
             }
         }
     }
@@ -495,7 +495,7 @@ pub(crate) struct RawLight<'a>(pub(crate) Cow<'a, [u8]>);
 
 impl Serialize for RawLight<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        mcrs_minecraft_nbt_serde::nbt_byte_array(&*self.0, serializer)
+        mcrs_minecraft_nbt_serde::as_byte_array(&*self.0, serializer)
     }
 }
 

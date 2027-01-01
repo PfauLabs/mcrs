@@ -2,17 +2,17 @@ use std::borrow::Cow;
 use std::fmt;
 
 use mcrs_minecraft_nbt::{
-    BYTE_ARRAY_ID, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID, END_ID, EncodedTag, FLOAT_ID,
-    INT_ARRAY_ID, INT_ID, Kind, LIST_ID, LONG_ARRAY_ID, LONG_ID, MAX_DEPTH, NBT_ARRAY_TAG,
-    NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number, ReadError, SHORT_ID,
-    STRING_ID, StrRef,
+    ARRAY_MARKER, BYTE_ARRAY_ID, BYTE_ARRAY_MARKER, BYTE_ID, Budget, COMPOUND_ID, DOUBLE_ID,
+    END_ID, EncodedTag, FLOAT_ID, INT_ARRAY_ID, INT_ARRAY_MARKER, INT_ID, Kind, LIST_ID,
+    LONG_ARRAY_ID, LONG_ARRAY_MARKER, LONG_ID, MAX_DEPTH, Number, ReadError, SHORT_ID, STRING_ID,
+    StrRef,
 };
 use serde::de::value::BorrowedBytesDeserializer;
 use serde::de::{self, Deserialize, DeserializeSeed, SeqAccess, Visitor};
 use serde::forward_to_deserialize_any;
 
 use crate::error::Error;
-use crate::nbt_array::NBT_LIST_TAG;
+use crate::nbt_array::LIST_MARKER;
 use crate::number::{NumberDeserializer, size, split_number};
 
 #[cold]
@@ -599,17 +599,17 @@ impl<'de> de::Deserializer<'de> for Value<'_, 'de> {
         name: &'static str,
         visitor: V,
     ) -> Result<V::Value, Error> {
-        if name == NBT_LIST_TAG {
+        if name == LIST_MARKER {
             let list = (self.id == LIST_ID).then_some(self.reader.input);
             return self.deserialize_seq(Lending { visitor, list });
         }
-        if name != NBT_ARRAY_TAG {
+        if name != ARRAY_MARKER {
             return visitor.visit_newtype_struct(self);
         }
         let (variant, element) = match self.id {
-            BYTE_ARRAY_ID => (NBT_BYTE_ARRAY_TAG, BYTE_ID),
-            INT_ARRAY_ID => (NBT_INT_ARRAY_TAG, INT_ID),
-            LONG_ARRAY_ID => (NBT_LONG_ARRAY_TAG, LONG_ID),
+            BYTE_ARRAY_ID => (BYTE_ARRAY_MARKER, BYTE_ID),
+            INT_ARRAY_ID => (INT_ARRAY_MARKER, INT_ID),
+            LONG_ARRAY_ID => (LONG_ARRAY_MARKER, LONG_ID),
             _ => return visitor.visit_newtype_struct(self),
         };
         let (reader, _) = self.claim();

@@ -11,7 +11,7 @@ use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_value::FrozenTicks;
 use mcrs_minecraft_nbt::Compound;
-use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt_serde::as_int_array;
 use mcrs_minecraft_text::Text;
 use serde::de::{DeserializeOwned, Error as _, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -75,7 +75,7 @@ pub struct Ints<const N: usize>(pub [i32; N]);
 
 impl<const N: usize> Serialize for Ints<N> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        nbt_int_array(self.0.as_slice(), serializer)
+        as_int_array(self.0.as_slice(), serializer)
     }
 }
 

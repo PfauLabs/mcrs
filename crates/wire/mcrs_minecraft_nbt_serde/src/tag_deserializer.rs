@@ -5,8 +5,8 @@ use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 
 use mcrs_minecraft_nbt::{
-    CompoundRef, Error, Kind, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_COMPOUND_TAG,
-    NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number, TagRef, TextRef,
+    ARRAY_MARKER, BYTE_ARRAY_MARKER, COMPOUND_MARKER, CompoundRef, Error, INT_ARRAY_MARKER, Kind,
+    LONG_ARRAY_MARKER, Number, TagRef, TextRef,
 };
 
 use crate::number::NumberDeserializer;
@@ -71,7 +71,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<CompoundRef<'de>> {
         visitor: V,
     ) -> Result<V::Value> {
         match TagRef::Compound(self.0).encoded() {
-            Some(encoded) if name == NBT_COMPOUND_TAG => {
+            Some(encoded) if name == COMPOUND_MARKER => {
                 visitor.visit_borrowed_bytes(encoded.payload())
             }
             _ => visitor.visit_newtype_struct(self),
@@ -166,7 +166,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<TagRef<'de>> {
         visitor: V,
     ) -> Result<V::Value> {
         if let TagRef::Compound(held) = self.0
-            && name == NBT_COMPOUND_TAG
+            && name == COMPOUND_MARKER
         {
             return TagDeserializer(held).deserialize_newtype_struct(name, visitor);
         }
@@ -249,12 +249,12 @@ fn visit_text<'de, V: Visitor<'de>>(text: TextRef<'de>, visitor: V) -> Result<V:
 
 fn array_name(name: &str, kind: Kind) -> Option<&'static str> {
     let variant = match kind {
-        Kind::ByteArray => NBT_BYTE_ARRAY_TAG,
-        Kind::IntArray => NBT_INT_ARRAY_TAG,
-        Kind::LongArray => NBT_LONG_ARRAY_TAG,
+        Kind::ByteArray => BYTE_ARRAY_MARKER,
+        Kind::IntArray => INT_ARRAY_MARKER,
+        Kind::LongArray => LONG_ARRAY_MARKER,
         _ => return None,
     };
-    (name == NBT_ARRAY_TAG).then_some(variant)
+    (name == ARRAY_MARKER).then_some(variant)
 }
 
 struct ArrayAccess<'de> {

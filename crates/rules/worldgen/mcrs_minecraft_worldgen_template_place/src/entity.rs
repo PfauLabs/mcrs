@@ -8,7 +8,7 @@ use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_nbt::CompoundRef;
-use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt_serde::as_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -24,7 +24,7 @@ pub struct GeneratedEntity {
     pub pos: [f64; 3],
     #[serde(rename = "Rotation")]
     pub rotation: [f32; 2],
-    #[serde(rename = "UUID", serialize_with = "nbt_int_array")]
+    #[serde(rename = "UUID", serialize_with = "as_int_array")]
     pub uuid: [i32; 4],
     #[serde(flatten)]
     pub kind: GeneratedKind,

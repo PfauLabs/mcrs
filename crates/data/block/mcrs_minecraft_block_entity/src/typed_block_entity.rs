@@ -9,7 +9,7 @@ use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
-use mcrs_minecraft_nbt_serde::{from_tag, nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{as_int_array, from_tag, nbt_flag};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
 use mcrs_voxel::BlockPos;
@@ -109,14 +109,10 @@ pub enum TypedBlockEntity {
         z: i32,
         #[serde(rename = "Items", default)]
         items: Vec<Compound>,
-        #[serde(rename = "CookingTimes", default, serialize_with = "nbt_int_array")]
+        #[serde(rename = "CookingTimes", default, serialize_with = "as_int_array")]
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         cooking_times: [i32; CAMPFIRE_SLOTS],
-        #[serde(
-            rename = "CookingTotalTimes",
-            default,
-            serialize_with = "nbt_int_array"
-        )]
+        #[serde(rename = "CookingTotalTimes", default, serialize_with = "as_int_array")]
         #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         cooking_total_times: [i32; CAMPFIRE_SLOTS],
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -560,4 +556,4 @@ pub struct SpawnData {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct Uuid(#[serde(serialize_with = "nbt_int_array")] pub [i32; 4]);
+pub struct Uuid(#[serde(serialize_with = "as_int_array")] pub [i32; 4]);

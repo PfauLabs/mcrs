@@ -2,7 +2,7 @@ use mcrs_minecraft_codec::cut_int_value;
 use mcrs_minecraft_core::{HeightmapName, Mirror, Rotation, mirror, rotation};
 use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_nbt::Compound;
-use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{as_byte_array, as_int_array};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -286,7 +286,7 @@ pub enum SavedPiece {
     },
     #[data_value(Btp)]
     BuriedTreasure {
-        #[serde(rename = "BB", serialize_with = "nbt_int_array")]
+        #[serde(rename = "BB", serialize_with = "as_int_array")]
         bounds: [i32; 6],
         #[serde(rename = "O", default)]
         orientation: i32,
@@ -687,7 +687,7 @@ struct IntArray<'a>(&'a [i32; 6]);
 
 impl Serialize for IntArray<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        nbt_int_array(self.0, serializer)
+        as_int_array(self.0, serializer)
     }
 }
 
@@ -737,9 +737,9 @@ pub struct MonumentBuildingTag {
 #[serde(deny_unknown_fields)]
 pub struct MonumentRoomTag {
     pub index: i32,
-    #[serde(serialize_with = "nbt_byte_array")]
+    #[serde(serialize_with = "as_byte_array")]
     pub openings: [i8; 6],
-    #[serde(serialize_with = "nbt_int_array")]
+    #[serde(serialize_with = "as_int_array")]
     pub connections: [i32; 6],
 }
 
@@ -748,60 +748,60 @@ pub struct MonumentRoomTag {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MonumentChildTag {
     Entry {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     Core {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     DoubleX {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     #[serde(rename = "double_xy")]
     DoubleXY {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     DoubleY {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     #[serde(rename = "double_yz")]
     DoubleYZ {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     DoubleZ {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     Simple {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
         design: i32,
     },
     SimpleTop {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     Wing {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         design: i32,
     },
     Penthouse {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
     },
 }
@@ -810,7 +810,7 @@ pub enum MonumentChildTag {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GridTag {
-    #[serde(rename = "BB", serialize_with = "nbt_int_array")]
+    #[serde(rename = "BB", serialize_with = "as_int_array")]
     pub bounds: [i32; 6],
     #[serde(rename = "O", default)]
     pub orientation: i32,

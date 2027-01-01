@@ -9,8 +9,8 @@ use mcrs_minecraft_nbt::{
     Budget, COMPONENT_QUOTA, Compare, Content, Index, NetworkTag, TagRef, TagView, same_value,
 };
 use mcrs_minecraft_nbt_serde::{
-    ArrayKind, ArrayVisitor, from_file, from_file_in_place, from_network, from_network_in_place,
-    nbt_array, nbt_byte_array, nbt_long_array, overwrite_file, overwrite_network, to_nbt_tag,
+    ArrayKind, ArrayVisitor, as_byte_array, as_long_array, from_file, from_file_in_place,
+    from_network, from_network_in_place, nbt_array, overwrite_file, overwrite_network, to_nbt_tag,
     write_file, write_network,
 };
 use mcrs_minecraft_wire::{Decode, Encode};
@@ -34,14 +34,14 @@ struct Properties {
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct BlockStates {
     palette: Vec<State>,
-    #[serde(serialize_with = "nbt_long_array")]
+    #[serde(serialize_with = "as_long_array")]
     data: Vec<i64>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Biomes {
     palette: Vec<String>,
-    #[serde(serialize_with = "nbt_long_array")]
+    #[serde(serialize_with = "as_long_array")]
     data: Vec<i64>,
 }
 
@@ -53,13 +53,13 @@ struct Section {
     biomes: Biomes,
     #[serde(
         default,
-        serialize_with = "nbt_byte_array",
+        serialize_with = "as_byte_array",
         skip_serializing_if = "Vec::is_empty"
     )]
     block_light: Vec<i8>,
     #[serde(
         default,
-        serialize_with = "nbt_byte_array",
+        serialize_with = "as_byte_array",
         skip_serializing_if = "Vec::is_empty"
     )]
     sky_light: Vec<i8>,
@@ -67,9 +67,9 @@ struct Section {
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Heightmaps {
-    #[serde(rename = "MOTION_BLOCKING", serialize_with = "nbt_long_array")]
+    #[serde(rename = "MOTION_BLOCKING", serialize_with = "as_long_array")]
     motion_blocking: Vec<i64>,
-    #[serde(rename = "WORLD_SURFACE", serialize_with = "nbt_long_array")]
+    #[serde(rename = "WORLD_SURFACE", serialize_with = "as_long_array")]
     world_surface: Vec<i64>,
 }
 
@@ -141,7 +141,7 @@ struct Entry {
 
 #[derive(Serialize, Deserialize)]
 struct Longs {
-    #[serde(serialize_with = "nbt_long_array")]
+    #[serde(serialize_with = "as_long_array")]
     data: Vec<i64>,
 }
 
@@ -210,7 +210,7 @@ struct PropertiesRef<'a> {
 struct BlockStatesRef<'a> {
     #[serde(borrow)]
     palette: Vec<StateRef<'a>>,
-    #[serde(serialize_with = "nbt_long_array", deserialize_with = "words_field")]
+    #[serde(serialize_with = "as_long_array", deserialize_with = "words_field")]
     data: Vec<i64>,
 }
 
@@ -218,7 +218,7 @@ struct BlockStatesRef<'a> {
 struct BiomesRef<'a> {
     #[serde(borrow)]
     palette: Vec<&'a str>,
-    #[serde(serialize_with = "nbt_long_array", deserialize_with = "words_field")]
+    #[serde(serialize_with = "as_long_array", deserialize_with = "words_field")]
     data: Vec<i64>,
 }
 
@@ -232,13 +232,13 @@ struct SectionRef<'a> {
     biomes: BiomesRef<'a>,
     #[serde(
         default,
-        serialize_with = "nbt_byte_array",
+        serialize_with = "as_byte_array",
         skip_serializing_if = "<[u8]>::is_empty"
     )]
     block_light: &'a [u8],
     #[serde(
         default,
-        serialize_with = "nbt_byte_array",
+        serialize_with = "as_byte_array",
         skip_serializing_if = "<[u8]>::is_empty"
     )]
     sky_light: &'a [u8],
@@ -248,13 +248,13 @@ struct SectionRef<'a> {
 struct HeightmapsRef {
     #[serde(
         rename = "MOTION_BLOCKING",
-        serialize_with = "nbt_long_array",
+        serialize_with = "as_long_array",
         deserialize_with = "words_field"
     )]
     motion_blocking: Vec<i64>,
     #[serde(
         rename = "WORLD_SURFACE",
-        serialize_with = "nbt_long_array",
+        serialize_with = "as_long_array",
         deserialize_with = "words_field"
     )]
     world_surface: Vec<i64>,

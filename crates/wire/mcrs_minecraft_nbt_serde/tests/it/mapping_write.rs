@@ -314,7 +314,7 @@ struct Longs<const HINT: usize>(Vec<i64>);
 
 impl<const HINT: usize> Serialize for Longs<HINT> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        mcrs_minecraft_nbt_serde::nbt_long_array(Hinted::<_, HINT>(self.0.clone()), serializer)
+        mcrs_minecraft_nbt_serde::as_long_array(&Hinted::<_, HINT>(self.0.clone()), serializer)
     }
 }
 

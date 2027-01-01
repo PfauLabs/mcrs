@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt_serde::{nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{as_int_array, nbt_flag};
 use serde::{Deserialize, Serialize, Serializer};
 
 fn exit_portal_array<S: Serializer>(
@@ -6,7 +6,7 @@ fn exit_portal_array<S: Serializer>(
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     match exit_portal {
-        Some(position) => nbt_int_array(&position[..], serializer),
+        Some(position) => as_int_array(&position[..], serializer),
         None => serializer.serialize_none(),
     }
 }

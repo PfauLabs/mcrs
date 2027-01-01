@@ -3,7 +3,7 @@ use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_nbt_serde::{
-    from_compound, from_file, nbt_int_array, nbt_long_array, to_nbt_compound, write_file,
+    as_int_array, as_long_array, from_compound, from_file, to_nbt_compound, write_file,
 };
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource::{RegistryKey, rl};
@@ -143,9 +143,9 @@ enum Wide {
         float: f32,
         double: f64,
         text: String,
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         ints: Vec<i32>,
-        #[serde(serialize_with = "nbt_long_array")]
+        #[serde(serialize_with = "as_long_array")]
         longs: Vec<i64>,
         tags: Compound,
     },

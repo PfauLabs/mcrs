@@ -16,7 +16,7 @@ mod write;
 
 pub use error::{Error, SerializeError};
 pub use nbt_array::{
-    ArrayKind, ArrayVisitor, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array,
+    ArrayKind, ArrayVisitor, as_byte_array, as_int_array, as_long_array, nbt_array,
 };
 pub use number::{NumberDeserializer, nbt_flag, whole};
 pub use read::{

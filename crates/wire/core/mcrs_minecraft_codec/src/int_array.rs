@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt_serde::as_int_array;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -13,7 +13,7 @@ impl<const N: usize> Serialize for IntArray<N> {
         if s.is_human_readable() {
             self.0[..].serialize(s)
         } else {
-            nbt_int_array(&self.0[..], s)
+            as_int_array(&self.0[..], s)
         }
     }
 }

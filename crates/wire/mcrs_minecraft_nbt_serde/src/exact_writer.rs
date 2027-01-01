@@ -1,10 +1,9 @@
 use std::mem;
 
 use mcrs_minecraft_nbt::{
-    BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, Done, END_ID, FLOAT_ID, Held, INT_ARRAY_ID,
-    INT_ID, LARGEST_NUMBER, LONG_ARRAY_ID, LONG_ID, ListHead, MAX_DEPTH, NBT_ARRAY_TAG,
-    NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID, WriteError,
-    Writer,
+    ARRAY_MARKER, BYTE_ARRAY_ID, BYTE_ARRAY_MARKER, BYTE_ID, COMPOUND_ID, DOUBLE_ID, Done, END_ID,
+    FLOAT_ID, Held, INT_ARRAY_ID, INT_ARRAY_MARKER, INT_ID, LARGEST_NUMBER, LONG_ARRAY_ID,
+    LONG_ARRAY_MARKER, LONG_ID, ListHead, MAX_DEPTH, SHORT_ID, STRING_ID, WriteError, Writer,
 };
 use serde::ser::{self, Impossible, Serialize};
 
@@ -257,10 +256,10 @@ impl<'w> ser::Serializer for Value<'w> {
         value: &T,
     ) -> Result<Done, Failure> {
         let (element, kind) = match variant {
-            _ if name != NBT_ARRAY_TAG => return Err(Error::Unsupported.into()),
-            NBT_BYTE_ARRAY_TAG => (ArrayKind::Byte, BYTE_ARRAY_ID),
-            NBT_INT_ARRAY_TAG => (ArrayKind::Int, INT_ARRAY_ID),
-            NBT_LONG_ARRAY_TAG => (ArrayKind::Long, LONG_ARRAY_ID),
+            _ if name != ARRAY_MARKER => return Err(Error::Unsupported.into()),
+            BYTE_ARRAY_MARKER => (ArrayKind::Byte, BYTE_ARRAY_ID),
+            INT_ARRAY_MARKER => (ArrayKind::Int, INT_ARRAY_ID),
+            LONG_ARRAY_MARKER => (ArrayKind::Long, LONG_ARRAY_ID),
             _ => return Err(Error::Unsupported.into()),
         };
         let start = self.at().wrapping_add(4);
