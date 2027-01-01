@@ -190,6 +190,26 @@ fn read_by_shape(case: &Recorded, bytes: &mut Vec<u8>) {
     black_box(stack);
 }
 
+fn read_entry(case: &Recorded) {
+    let mut input = case.wire.get(5..).unwrap_or_default();
+    let mut value = Vec::new();
+    sink(shape_codec::read_wire(
+        &SHAPES,
+        case.component,
+        &mut input,
+        VALUE_LEVEL,
+        &Names,
+        &mut value,
+        &mut Budget::default(),
+    ));
+    let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
+    stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
+        case.component,
+        value,
+    )));
+    black_box(stack);
+}
+
 fn per_stack(cases: &[Recorded], mut operation: impl FnMut(&Recorded)) -> f64 {
     for case in cases {
         operation(case);
@@ -206,28 +226,7 @@ fn report(cases: &[Recorded]) {
     let mut scratch = HashScratch::default();
     let mut bytes = Vec::with_capacity(SHAPED_CAPACITY);
     let rows = [
-        (
-            "entry by shape",
-            per_stack(cases, |case| {
-                let mut input = case.wire.get(5..).unwrap_or_default();
-                let mut value = Vec::new();
-                sink(shape_codec::read_wire(
-                    &SHAPES,
-                    case.component,
-                    &mut input,
-                    VALUE_LEVEL,
-                    &Names,
-                    &mut value,
-                    &mut Budget::default(),
-                ));
-                let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
-                stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
-                    case.component,
-                    value,
-                )));
-                black_box(stack);
-            }),
-        ),
+        ("entry by shape", per_stack(cases, read_entry)),
         (
             "wire read",
             per_stack(cases, |case| {
