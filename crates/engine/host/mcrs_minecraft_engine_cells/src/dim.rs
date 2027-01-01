@@ -25,7 +25,8 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         .get_resource_mut::<DimCells>()
         .map(|mut cells| cells.take_outputs())
         .unwrap_or_default();
-    let mut merged: Vec<DimTicked> = Vec::new();
+    let mut rest = DimOutput::default();
+    let mut called = Vec::new();
     for DimTicked { label, mut output } in taken {
         if !output.traces.is_empty()
             && let Some(sink) = world.get_resource::<ColumnTraceSender>()
@@ -45,15 +46,6 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
             };
             roster.report(label, players);
         }
-        match merged.iter_mut().find(|dim| dim.label == label) {
-            Some(dim) => dim.output.merge(output),
-            None => merged.push(DimTicked { label, output }),
-        }
-    }
-    let mut rest = DimOutput::default();
-    let mut called = Vec::new();
-    for DimTicked { label, mut output } in merged {
-        output.client.tiles.coalesce();
         let orders = mem::take(&mut output.dimension_orders);
         if !orders.is_empty() {
             called.push((label, orders));

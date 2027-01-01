@@ -64,23 +64,6 @@ pub struct ClientOutput {
     pub columns: DimColumns,
 }
 
-impl ClientOutput {
-    pub fn append(&mut self, other: Self) {
-        self.packets.extend(other.packets);
-        self.left.extend(other.left);
-        self.released.extend(other.released);
-        self.tab.append(other.tab);
-        self.tiles.tiles.extend(other.tiles.tiles);
-        self.orders.extend(other.orders);
-        self.handoffs.extend(other.handoffs);
-        self.columns.views.extend(other.columns.views);
-        self.columns.versions.extend(other.columns.versions);
-        self.columns.changes.extend(other.columns.changes);
-        self.columns.positions.extend(other.columns.positions);
-        self.columns.acks.extend(other.columns.acks);
-    }
-}
-
 pub struct RoutedDeparture {
     pub departure: Departure,
     pub destination: Option<Entity>,

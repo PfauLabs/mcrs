@@ -14,7 +14,7 @@ use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
-use mcrs_engine_cell::{Cells, Tick};
+use mcrs_engine_cell::Cells;
 use mcrs_engine_link::StageHost;
 use mcrs_engine_store::{
     ChunkVersion, FlushTicket, SharedStore, StoreInput, StoreOutput, VersionedChunk,
@@ -35,6 +35,7 @@ use crate::dim_tick::{DimInput, DimOutput, DimWorld};
 use crate::dimension_door::{WorldSpawn, evicted_to};
 use crate::dimension_stats::{DimensionStats, Measure};
 use crate::roster::PlayerRoster;
+use crate::tick::Tick;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
 use mcrs_minecraft_engine_channel::{ChooseSpawn, OnlinePlayers, RosterRow, RoutedInput};
@@ -545,9 +546,7 @@ impl DimCells {
     }
 
     pub(crate) fn holds_writes(&self, label: Entity) -> bool {
-        self.dims.contains_key(&label)
-            || self.retiring.contains_key(&label)
-            || self.closing.iter().any(|closing| closing.label == label)
+        self.holds(label) || self.closing.iter().any(|closing| closing.label == label)
     }
 
     pub(crate) fn take_outputs(&mut self) -> Vec<DimTicked> {
@@ -634,7 +633,7 @@ impl DimCells {
         let phase = self.save;
         let tick = self.tick;
         let next_tick = Tick(tick.0.wrapping_add(1));
-        let ticked = block_on(worlds.cells.tick(tick, &self.awake, |label| {
+        let ticked = block_on(worlds.cells.tick(&self.awake, |label| {
             let saves_last = retiring
                 .get(&label)
                 .is_some_and(|retiring| retiring.stage != RetireStage::Leaving);
@@ -734,11 +733,6 @@ impl DimCells {
             for input in puts {
                 dim.put(input);
             }
-        }
-        for ticked in &mut self.outputs {
-            let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, ticked.label) else {
-                continue;
-            };
             for input in mem::take(&mut ticked.output.store_inputs) {
                 dim.store.send(input);
             }
@@ -1030,18 +1024,26 @@ mod tests {
         Dim::new(key, store, Tick(0), layout)
     }
 
+    fn cells_with(label: Entity, layout: ColumnLayout, store: Placement) -> DimCells {
+        let mut cells = DimCells::default();
+        let store = SharedStore::new(Backing::None, store);
+        cells.add(label, SubApp::new(), Placement::Inline, dim(layout, store));
+        cells
+    }
+
+    fn tick(cells: &mut DimCells, globals: &Globals) {
+        cells.tick(
+            |_| None,
+            |_, unsent_from, save| globals.input(unsent_from, None, None, save, None, None),
+        );
+        cells.take_outputs();
+    }
+
     #[test]
     fn a_save_of_one_dimension_asks_it_once_and_answers_once() {
         let mut host = World::new();
         let label = host.spawn_empty().id();
-        let mut cells = DimCells::default();
-        let store = SharedStore::new(Backing::None, Placement::Inline);
-        cells.add(
-            label,
-            SubApp::new(),
-            Placement::Inline,
-            dim(one_section(), store),
-        );
+        let mut cells = cells_with(label, one_section(), Placement::Inline);
         cells.request_save(label);
         assert_eq!(cells.saved(label), None, "no tick wrote the player files");
         let globals = Globals::read(&host, cells.note_changes(&host));
@@ -1112,18 +1114,14 @@ mod tests {
         let store = SharedStore::new(Backing::None, Placement::Inline);
         cells.add(label, world, Placement::Inline, dim(one_section(), store));
         let globals = Globals::read(&host, cells.note_changes(&host));
-        let tick = |cells: &mut DimCells| {
-            cells.tick(
-                |_| None,
-                |_, unsent_from, save| globals.input(unsent_from, None, None, save, None, None),
-            );
-            cells.take_outputs();
+        let ticked = |cells: &mut DimCells| {
+            tick(cells, &globals);
             cells.saved(label)
         };
         let answer = |cells: &mut DimCells| {
             let deadline = Instant::now() + Duration::from_secs(10);
             loop {
-                let saved = tick(cells);
+                let saved = ticked(cells);
                 if saved.is_some() || Instant::now() >= deadline {
                     return saved;
                 }
@@ -1132,9 +1130,9 @@ mod tests {
         };
 
         hold_the_disk_until(early_opened);
-        tick(&mut cells);
+        ticked(&mut cells);
         cells.request_save(label);
-        assert_eq!(tick(&mut cells), None, "its own write has not ended");
+        assert_eq!(ticked(&mut cells), None, "its own write has not ended");
         early.send(()).expect("a held disk");
         assert_eq!(answer(&mut cells), Some(true));
 
@@ -1164,17 +1162,7 @@ mod tests {
     fn an_idle_dimension_gets_no_input_until_a_routed_input_wakes_it() {
         let mut host = World::new();
         let label = host.spawn_empty().id();
-        let mut cells = DimCells::default();
-        cells.add(
-            label,
-            SubApp::new(),
-            Placement::Inline,
-            dim(
-                one_section(),
-                SharedStore::new(Backing::None, Placement::Inline),
-            ),
-        );
-        host.insert_resource(cells);
+        host.insert_resource(cells_with(label, one_section(), Placement::Inline));
         MessageRegistry::register_message::<RoutedInput>(&mut host);
         let ticked = |host: &mut World| {
             tick_dimensions(host);
@@ -1212,11 +1200,8 @@ mod tests {
     fn a_removed_dimension_holds_the_writes_of_its_key_until_its_flush_ends() {
         let mut labels = World::new();
         let label = labels.spawn_empty().id();
-        let mut cells = DimCells::default();
-        let store = SharedStore::new(Backing::None, Placement::Thread);
-        let dim = dim(one_section(), store);
-        let key = dim.key.clone();
-        cells.add(label, SubApp::new(), Placement::Inline, dim);
+        let mut cells = cells_with(label, one_section(), Placement::Thread);
+        let key = cells.key(label).cloned().expect("the dimension");
 
         assert!(cells.remove(label), "the dimension had an entry");
         for retiring in cells.retiring.values_mut() {
@@ -1254,17 +1239,10 @@ mod tests {
                 ),
             );
             let globals = Globals::read(&host, cells.note_changes(&host));
-            let tick = |cells: &mut DimCells| {
-                cells.tick(
-                    |_| None,
-                    |_, unsent_from, save| globals.input(unsent_from, None, None, save, None, None),
-                );
-                cells.take_outputs();
-            };
-            tick(&mut cells);
+            tick(&mut cells, &globals);
             if close {
                 assert!(cells.remove(label), "the dimension had an entry");
-                tick(&mut cells);
+                tick(&mut cells, &globals);
             } else {
                 cells.request_last_save();
             }
@@ -1278,7 +1256,7 @@ mod tests {
                 };
                 cells.deliver_generated(label, answer);
             }
-            tick(&mut cells);
+            tick(&mut cells, &globals);
 
             let store = if close {
                 cells.retire_saved(None);
@@ -1323,16 +1301,7 @@ mod tests {
         for (name, outcome, waited, stored) in cases {
             let mut labels = World::new();
             let label = labels.spawn_empty().id();
-            let mut cells = DimCells::default();
-            cells.add(
-                label,
-                SubApp::new(),
-                Placement::Inline,
-                dim(
-                    one_section(),
-                    SharedStore::new(Backing::None, Placement::Thread),
-                ),
-            );
+            let mut cells = cells_with(label, one_section(), Placement::Thread);
             let key = ColumnPos::new(3, 4);
             let answer = GenerationAnswer {
                 column: key,
@@ -1371,16 +1340,8 @@ mod tests {
             (-1, 2, false),
         ] {
             let label = Entity::PLACEHOLDER;
-            let mut cells = DimCells::default();
-            cells.add(
-                label,
-                SubApp::new(),
-                Placement::Inline,
-                dim(
-                    ColumnLayout::new(0, 2).expect("a column extent"),
-                    SharedStore::new(Backing::None, Placement::Inline),
-                ),
-            );
+            let layout = ColumnLayout::new(0, 2).expect("a column extent");
+            let mut cells = cells_with(label, layout, Placement::Inline);
             let key = ColumnPos::new(0, 0);
             let generated = || {
                 let mut generated = column(7);
@@ -1426,16 +1387,7 @@ mod tests {
     #[test]
     fn a_want_held_with_a_get_goes_to_the_generator_only_when_the_store_misses_the_column() {
         let label = Entity::PLACEHOLDER;
-        let mut cells = DimCells::default();
-        cells.add(
-            label,
-            SubApp::new(),
-            Placement::Inline,
-            dim(
-                one_section(),
-                SharedStore::new(Backing::None, Placement::Thread),
-            ),
-        );
+        let mut cells = cells_with(label, one_section(), Placement::Thread);
         let missing = ColumnPos::new(0, 0);
         let stored = ColumnPos::new(1, 0);
         let unheld = ColumnPos::new(2, 0);

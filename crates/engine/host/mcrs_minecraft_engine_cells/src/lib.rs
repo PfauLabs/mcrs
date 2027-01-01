@@ -15,6 +15,7 @@ mod resolve_dimension;
 mod roster;
 mod start_list;
 mod sub_app_builder;
+mod tick;
 
 pub use autosave::{
     AUTOSAVE_INTERVAL, AutosaveCadence, AutosavePlugin, advance_autosave_cadence, autosave_due,
