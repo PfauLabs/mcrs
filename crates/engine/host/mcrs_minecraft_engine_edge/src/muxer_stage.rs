@@ -14,10 +14,11 @@ use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
 
 use crate::column_packing::{MeasuredPack, PackJob, job_count};
-use crate::column_views::{ColumnViews, DimColumns, DimRequests, Publication, UnpackedColumns};
+use crate::column_views::{ColumnViews, DimRequests, Publication, UnpackedColumns};
 use crate::edge_stats::EdgeStats;
 use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_channel::DimColumns;
 use mcrs_minecraft_engine_connection::TickWake;
 
 pub enum MuxerCall {
@@ -662,24 +663,8 @@ mod tests {
 
         link.send(swing_delta(1));
         block_on(link.answered());
-        link.send(MuxerCall::Dim {
-            dim,
-            columns: DimColumns {
-                views: vec![PlayerView {
-                    session: PlayerSession(2),
-                    view: Some(ChunkTrackingView::new(ColumnPos::new(1, 0), 1, 1)),
-                }],
-                changes: vec![ColumnChange {
-                    column,
-                    payload: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
-                        block_pos: BlockPos::new(1, 64, 1),
-                        block_state_id: mcrs_minecraft_wire::BlockStateNumber(1),
-                    }),
-                    audience: ColumnAudience::Everyone,
-                }],
-                ..DimColumns::default()
-            },
-        });
+        link.send(look_at(dim, 1));
+        link.send(block_change(dim, column));
         block_on(link.answered());
         assert!(
             link.outputs().next().is_none(),

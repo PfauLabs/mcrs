@@ -18,8 +18,9 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections};
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_channel::DimColumns;
 
-use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
+use crate::column_views::{DimRequests, is_scenery_ping};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use mcrs_minecraft_engine_connection::{TickWake, compression_threshold};

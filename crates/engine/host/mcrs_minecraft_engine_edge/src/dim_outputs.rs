@@ -7,7 +7,6 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_session::{PlayerSession, SessionAnchors, SessionPlacement};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::column_views::DimColumns;
 use crate::departure_routing;
 use crate::muxer_link::{self, Answers};
 use crate::tab_list_plugin;
@@ -71,11 +70,7 @@ pub fn receive_dim_outputs(world: &mut World) {
                 tiles,
                 orders: ordered,
                 handoffs: handed_off,
-                views,
-                column_versions,
-                column_changes,
-                positions,
-                block_acks,
+                columns,
             },
         departures,
         unobserved,
@@ -84,17 +79,7 @@ pub fn receive_dim_outputs(world: &mut World) {
         if let Some(mut inputs) = world.get_resource_mut::<DimInputs>() {
             inputs.set_unobserved(dim, unobserved);
         }
-        muxer_link::receive(
-            world,
-            dim,
-            DimColumns {
-                views,
-                versions: column_versions,
-                changes: column_changes,
-                positions,
-                acks: block_acks,
-            },
-        );
+        muxer_link::receive(world, dim, columns);
         orders.extend(ordered);
         handoffs.extend(handed_off);
         tab_list_plugin::change_nodes(world, dim, tab.nodes);

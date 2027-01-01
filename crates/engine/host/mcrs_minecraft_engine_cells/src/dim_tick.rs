@@ -381,11 +381,11 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
         output.dimension_orders = std::mem::take(&mut orders.0);
     }
     drain_into(world, &mut output.shutdown_requests);
-    drain_into(world, &mut output.client.views);
-    drain_into(world, &mut output.client.column_versions);
-    drain_into(world, &mut output.client.column_changes);
-    drain_into(world, &mut output.client.positions);
-    drain_into(world, &mut output.client.block_acks);
+    drain_into(world, &mut output.client.columns.views);
+    drain_into(world, &mut output.client.columns.versions);
+    drain_into(world, &mut output.client.columns.changes);
+    drain_into(world, &mut output.client.columns.positions);
+    drain_into(world, &mut output.client.columns.acks);
     if let Some(mut store) = world.get_resource_mut::<ColumnStoreLink>() {
         store.take_sent(&mut output.store_inputs);
         store.take_generation_asks(&mut output.generation_asks);

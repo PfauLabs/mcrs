@@ -494,6 +494,7 @@ impl DimCells {
             ticked
                 .output
                 .client
+                .columns
                 .views
                 .iter()
                 .map(move |view| ReportedView {
