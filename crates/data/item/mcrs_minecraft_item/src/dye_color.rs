@@ -1,7 +1,6 @@
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 use serde::de::value::{Error, StrDeserializer};
 use serde::{Deserialize, Serialize};
-use std::io::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -51,8 +50,8 @@ impl DyeColor {
 }
 
 impl Encode for DyeColor {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        VarInt(*self as i32).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(*self as i32).encode(out)
     }
 }
 

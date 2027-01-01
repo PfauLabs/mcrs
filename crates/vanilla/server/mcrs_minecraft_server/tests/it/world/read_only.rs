@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_shared::{DefaultGameMode, GameProfile, SavedSpawn};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -165,11 +165,11 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
         properties: ProfileProperties::default(),
     };
     let mut dat = PlayerDat::default();
-    dat.root.put(
+    dat.root.insert(
         "Pos",
-        NbtTag::List(IN_FILE.to_array().map(NbtTag::Double).to_vec()),
+        Tag::from(IN_FILE.to_array().map(Tag::Double).to_vec()),
     );
-    dat.root.put_int("playerGameType", GameMode::Spectator.id());
+    dat.root.insert("playerGameType", GameMode::Spectator.id());
     write_player_dat(&dir, profile.id, &dat).unwrap();
     let before = folder(&dir);
 

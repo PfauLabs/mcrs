@@ -1,16 +1,16 @@
 use crate::field_name;
 use std::borrow::Cow;
 use std::fmt;
-use std::io::Write;
 use std::ops::{self, Deref, DerefMut};
 use std::str::FromStr;
 
 use mcrs_minecraft_codec::{ArgbInt, CutIntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{STRING_ID, StrRef, Tag};
+use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result, wire_as_named};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, wire_as_named};
 use serde::de::Unexpected;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use uuid::Uuid;
@@ -65,6 +65,28 @@ impl<I: TextTypes> Deref for Text<I> {
 impl<I: TextTypes> DerefMut for Text<I> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
+    }
+}
+
+impl<I: TextSerde> fmt::Display for Text<I> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let json = if f.alternate() {
+            serde_json::to_string_pretty(self)
+        } else {
+            serde_json::to_string(self)
+        };
+        f.write_str(&json.map_err(|_| fmt::Error)?)
+    }
+}
+
+impl<I: TextSerde> FromStr for Text<I> {
+    type Err = serde_json::error::Error;
+
+    fn from_str(json: &str) -> Result<Self, Self::Err> {
+        if json.is_empty() {
+            return Ok(Self::default());
+        }
+        serde_json::from_str(json)
     }
 }
 
@@ -157,18 +179,6 @@ impl<I: TextTypes> Text<I> {
         })
     }
 
-    pub fn score(
-        name: impl Into<Cow<'static, str>>,
-        objective: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self::with_content(TextContent::ScoreboardValue {
-            score: ScoreboardValueContent {
-                name: name.into(),
-                objective: objective.into(),
-            },
-        })
-    }
-
     pub fn selector(selector: impl Into<Cow<'static, str>>, separator: Option<Text<I>>) -> Self {
         Self::with_content(TextContent::EntityNames {
             selector: selector.into(),
@@ -254,37 +264,6 @@ impl<'a, I: TextTypes> From<&'a Text<I>> for Cow<'a, Text<I>> {
     }
 }
 
-impl<I: TextSerde> FromStr for Text<I> {
-    type Err = serde_json::error::Error;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.is_empty() {
-            Ok(Text::default())
-        } else {
-            serde_json::from_str(s)
-        }
-    }
-}
-
-impl<I: TextSerde> From<Text<I>> for String {
-    fn from(value: Text<I>) -> Self {
-        format!("{value}")
-    }
-}
-
-impl<I: TextSerde> fmt::Display for Text<I> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let string = if f.alternate() {
-            serde_json::to_string_pretty(self)
-        } else {
-            serde_json::to_string(self)
-        }
-        .map_err(|_| fmt::Error)?;
-
-        f.write_str(&string)
-    }
-}
-
 impl<'de, I: TextSerde> Deserialize<'de> for Text<I> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Self::from_held(DataValue::deserialize(deserializer)?.as_ref())
@@ -294,7 +273,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for Text<I> {
 impl<I: TextSerde> Text<I> {
     fn from_held<E: de::Error>(value: DataValueRef<'_>) -> Result<Self, E> {
         if let Some(text) = value.as_str() {
-            return Ok(Text::text(text.to_owned()));
+            return Ok(Text::text(text.into_owned()));
         }
         if let Some(mut items) = value.items() {
             let first = items
@@ -382,15 +361,22 @@ where
 wire_as_named!(impl<I: TextTypes> Text<I>);
 
 impl<I: TextSerde> Encode for Text<I> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        mcrs_minecraft_nbt_serde::encode_wire(self, w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        mcrs_minecraft_nbt_serde::encode_wire(self, out)
     }
 }
 
 impl<I: TextSerde> Decode<'_> for Text<I> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        let value = DataValue::from(NbtTag::decode(r)?);
-        Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::other)
+        if let Some((&STRING_ID, mut rest)) = r.split_first()
+            && let Ok(text) = StrRef::read(&mut rest)
+            && let Ok(text) = text.to_str()
+        {
+            *r = rest;
+            return Ok(Self::text(text.into_owned()));
+        }
+        let value = DataValue::from(Tag::decode(r)?);
+        Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::from)
     }
 }
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -604,7 +590,7 @@ impl<I: TextSerde> TextContent<I> {
             let kind = kind
                 .as_str()
                 .ok_or_else(|| E::custom("'type' is not a string"))?;
-            return Self::of_kind(kind, fields);
+            return Self::of_kind(&kind, fields);
         }
         let attempt = |kind| Self::of_kind::<de::value::Error>(kind, fields).ok();
         (["text", "translatable", "keybind", "score"].into_iter())
@@ -627,7 +613,8 @@ impl<I: TextSerde> TextContent<I> {
     }
 
     fn nbt<E: de::Error>(fields: DataValueRef<'_>, separator: Option<Text<I>>) -> Result<Self, E> {
-        let nbt = required(fields, field_name::NBT)?;
+        let nbt: Cow<'static, str> = required(fields, field_name::NBT)?;
+        NbtPath::parse_text(&nbt).map_err(E::custom)?;
         let source = DataSource::from_held(fields)?;
         let interpret = lenient_flag(fields, field_name::INTERPRET);
         let plain = lenient_flag(fields, field_name::PLAIN);
@@ -653,7 +640,7 @@ impl<I: TextSerde> TextContent<I> {
                 fallback: fields
                     .get(field_name::FALLBACK)
                     .and_then(DataValueRef::as_str)
-                    .map(|fallback| Cow::Owned(fallback.to_owned())),
+                    .map(|fallback| Cow::Owned(fallback.into_owned())),
                 with: match fields.get(field_name::WITH) {
                     Some(with) => with
                         .items()
@@ -769,25 +756,25 @@ impl<I: TextTypes> Default for TextContent<I> {
 #[derive(Clone, PartialEq, Debug)]
 pub enum TranslateArg<I: TextTypes = ItemHover> {
     Bool(bool),
-    Number(NbtTag),
+    Number(Tag),
     Text(Text<I>),
 }
 
 impl<I: TextTypes> From<i32> for TranslateArg<I> {
     fn from(value: i32) -> Self {
-        TranslateArg::Number(NbtTag::Int(value))
+        TranslateArg::Number(Tag::Int(value))
     }
 }
 
 impl<I: TextTypes> From<i64> for TranslateArg<I> {
     fn from(value: i64) -> Self {
-        TranslateArg::Number(NbtTag::Long(value))
+        TranslateArg::Number(Tag::Long(value))
     }
 }
 
 impl<I: TextTypes> From<f32> for TranslateArg<I> {
     fn from(value: f32) -> Self {
-        TranslateArg::Number(NbtTag::Float(value))
+        TranslateArg::Number(Tag::Float(value))
     }
 }
 
@@ -811,7 +798,7 @@ impl<I: TextSerde> TranslateArg<I> {
     fn from_held<E: de::Error>(value: DataValueRef<'_>) -> Result<Self, E> {
         match value.kind() {
             DataKind::Bool => value.read().map(TranslateArg::Bool),
-            DataKind::Number => value.read().map(TranslateArg::Number),
+            DataKind::Number => value.read_free_nbt().map(TranslateArg::Number),
             _ => Text::from_held(value).map(TranslateArg::Text),
         }
     }
@@ -929,7 +916,7 @@ pub fn parse_hyphenated_uuid(v: &str) -> Option<Uuid> {
 
 fn read_uuid<E: de::Error>(fields: DataValueRef<'_>) -> Result<Uuid, E> {
     match fields.get(field_name::UUID).and_then(DataValueRef::as_str) {
-        Some(v) => parse_hyphenated_uuid(v)
+        Some(v) => parse_hyphenated_uuid(&v)
             .ok_or_else(|| E::custom(format_args!("Invalid UUID {v}: Invalid UUID string: {v}"))),
         None => required::<CutIntArray<4>, E>(fields, field_name::UUID)
             .map(mcrs_minecraft_profile::ints_uuid),

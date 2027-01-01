@@ -1,8 +1,7 @@
 use crate::parser_properties::{ParserProperties, decode_properties};
 use crate::suggestion_type::SuggestionType;
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 use std::borrow::Cow;
-use std::io::Write;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommandNodeKind<'a> {
@@ -40,7 +39,7 @@ pub struct CommandNode<'a> {
 }
 
 impl Encode for CommandNode<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let (kind, suggestions) = match &self.kind {
             CommandNodeKind::Root => (0, false),
             CommandNodeKind::Literal(_) => (KIND_LITERAL, false),
@@ -51,24 +50,24 @@ impl Encode for CommandNode<'_> {
             | if self.redirect.is_some() { REDIRECT } else { 0 }
             | if suggestions { SUGGESTIONS } else { 0 }
             | if self.restricted { RESTRICTED } else { 0 };
-        flags.encode(&mut w)?;
-        self.children.encode(&mut w)?;
+        flags.encode(out)?;
+        self.children.encode(out)?;
         if let Some(redirect) = self.redirect {
-            redirect.encode(&mut w)?;
+            redirect.encode(out)?;
         }
         match &self.kind {
             CommandNodeKind::Root => {}
-            CommandNodeKind::Literal(name) => name.as_ref().encode(&mut w)?,
+            CommandNodeKind::Literal(name) => name.as_ref().encode(out)?,
             CommandNodeKind::Argument {
                 name,
                 parser,
                 suggestions,
             } => {
-                name.as_ref().encode(&mut w)?;
-                parser.id.encode(&mut w)?;
-                parser.properties.encode(&mut w)?;
+                name.as_ref().encode(out)?;
+                parser.id.encode(out)?;
+                parser.properties.encode(out)?;
                 if let Some(suggestions) = suggestions {
-                    suggestions.encode(&mut w)?;
+                    suggestions.encode(out)?;
                 }
             }
         }
@@ -99,7 +98,13 @@ impl<'a> Decode<'a> for CommandNode<'a> {
                     suggestions,
                 }
             }
-            other => return Err(Error::invalid(format!("node kind {other} does not exist"))),
+            other => {
+                return Err(ErrorKind::UnknownTag {
+                    ty: "CommandNode",
+                    tag: i32::from(other),
+                }
+                .into());
+            }
         };
         Ok(Self {
             kind,

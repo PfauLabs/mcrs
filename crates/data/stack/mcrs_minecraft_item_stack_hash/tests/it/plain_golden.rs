@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
@@ -11,7 +12,9 @@ use mcrs_minecraft_item_shape_codec::write_wire;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compare;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use serde::Deserialize;
@@ -82,13 +85,13 @@ pub(crate) fn read_golden_input(
     component: ComponentType,
     kind: &str,
     input: &str,
-    saved: &NbtTag,
+    saved: &Tag,
 ) -> Result<Vec<u8>, String> {
     let read = read_json(component, input);
     if !NOT_READ_FROM_A_DATA_PACK.contains(&(kind, input)) {
         return read.map_err(|error| format!("{kind} reads {input}: {error}"));
     }
-    let saved = read_saved_value(component, TagDeserializer(saved))
+    let saved = read_saved_value(component, TagDeserializer(saved.view()))
         .map_err(|error| format!("{kind} reads the recorded form of {input}: {error}"))?;
     ensure(
         !read.is_ok_and(|read| same_value(component, &read, &saved)),
@@ -219,6 +222,7 @@ pub(crate) fn wire_read(component: ComponentType, wire: &[u8]) -> Result<Vec<u8>
         VALUE_LEVEL,
         names(),
         &mut value,
+        &mut Budget::default(),
     )?;
     assert!(input.is_empty(), "the component ends where its bytes end");
     Ok(value)
@@ -235,20 +239,20 @@ pub(crate) fn same_value(component: ComponentType, left: &[u8], right: &[u8]) ->
         ValueRef::new(&SHAPES, component, left),
         ValueRef::new(&SHAPES, component, right),
     ) {
-        (Some(left), Some(right)) => ValueView::same(left, right),
+        (Some(left), Some(right)) => ValueView::same(left, right, &mut Compare::default()),
         _ => false,
     }
 }
 
 pub(crate) fn wire_matches(kind: &str, ours: &[u8], vanilla: &[u8]) -> bool {
     if NBT_ON_THE_WIRE.contains(&kind) {
-        network_nbt_of(ours).eq_unordered(&network_nbt_of(vanilla))
+        network_nbt_of(ours) == network_nbt_of(vanilla)
     } else {
         ours == vanilla
     }
 }
 
-fn network_nbt_of(bytes: &[u8]) -> NbtTag {
+fn network_nbt_of(bytes: &[u8]) -> Tag {
     network_nbt(
         &bytes
             .iter()
@@ -257,12 +261,12 @@ fn network_nbt_of(bytes: &[u8]) -> NbtTag {
     )
 }
 
-pub(crate) fn json(text: &str) -> NbtTag {
-    serde_json::from_str(text).expect("the text is JSON")
+pub(crate) fn json(text: &str) -> Tag {
+    free_nbt(&mut serde_json::Deserializer::from_str(text)).expect("the text is JSON")
 }
 
 pub(crate) fn same_json(left: &str, right: &str) -> bool {
-    json(left).eq_unordered(&json(right))
+    json(left) == json(right)
 }
 
 pub(crate) fn hash_of(component: ComponentType, value: Vec<u8>, scratch: &mut HashScratch) -> i32 {
@@ -309,7 +313,7 @@ fn check_saved_form_and_hash(
     let name = format!("minecraft:{kind}");
     let nbt = saved_value(&shaped_stack(component, value.to_vec()), &name);
     let recorded = network_nbt(row.nbt.as_deref().expect("a persistent row has NBT"));
-    ensure(nbt.eq_unordered(&recorded), || {
+    ensure(nbt == recorded, || {
         format!("{kind} nbt of {input}: {nbt:?} is not {recorded:?}")
     })?;
     let hash = hash_of(component, value.to_vec(), scratch);
@@ -333,7 +337,7 @@ fn check_persistent(
         .iter()
         .find(|case| case.kind == kind && case.input == input)
     {
-        let value = read_saved_value(component, TagDeserializer(&json(input)))
+        let value = read_saved_value(component, TagDeserializer(json(input).view()))
             .map_err(|error| format!("{kind} reads {input}: {error}"))?;
         let written = json_of(component, &value);
         return ensure(same_json(&written, case.json), || {
@@ -453,18 +457,18 @@ fn rejected_inputs_are_rejected() {
 #[test]
 fn records_read_a_list_no_better_than_vanilla_does() {
     for (kind, tag) in [
-        ("enchantable", NbtTag::List(vec![NbtTag::Int(7)])),
-        ("enchantable", NbtTag::Int(7)),
-        ("villager_food", NbtTag::List(vec![NbtTag::Int(7)])),
-        ("attack_animation", NbtTag::List(vec![])),
+        ("enchantable", Tag::from(vec![Tag::Int(7)])),
+        ("enchantable", Tag::Int(7)),
+        ("villager_food", Tag::from(vec![Tag::Int(7)])),
+        ("attack_animation", Tag::List(vec![].into())),
         (
             "attack_animation",
-            NbtTag::List(vec![NbtTag::String("stab".into()), NbtTag::Int(10)]),
+            Tag::from(vec![Tag::String("stab".into()), Tag::Int(10)]),
         ),
-        ("interact_animation", NbtTag::Int(6)),
+        ("interact_animation", Tag::Int(6)),
     ] {
         assert!(
-            read_saved_value(type_of(kind), TagDeserializer(tag.clone())).is_err(),
+            read_saved_value(type_of(kind), TagDeserializer(tag.view())).is_err(),
             "{kind} read {tag:?}"
         );
     }
@@ -596,7 +600,9 @@ fn non_finite_floats_cross_the_wire() {
         .expect("a float above the largest float reads as infinity");
     let saved = Saved::new(SHAPES, tool, &value, names()).expect("the type is persistent");
     let nbt = to_nbt_tag(&saved).expect("an infinite speed has a saved form");
-    assert!(nbt.eq_unordered(&network_nbt(
-        "0a05001464656661756c745f6d696e696e675f73706565647f80000009000572756c6573000000000000"
-    )));
+    assert!(
+        nbt == network_nbt(
+            "0a05001464656661756c745f6d696e696e675f73706565647f80000009000572756c6573000000000000"
+        )
+    );
 }

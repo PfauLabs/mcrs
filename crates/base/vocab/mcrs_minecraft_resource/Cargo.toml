@@ -3,6 +3,11 @@ name = "mcrs_minecraft_resource"
 description = "Resource locations, resource keys, tag keys, registry keys and the enabled feature flags"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["minecraft", "resource-location", "identifier", "registry"]
+categories = ["game-development", "no-std"]
 
 [lints]
 workspace = true

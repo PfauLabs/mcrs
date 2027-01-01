@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use tracing::warn;
 
 use crate::crowd_batches::CrowdBatches;
-use crate::payload_text::{PacketBuffer, Texts};
+use crate::payload_text::{OutboundError, PacketBuffer, Texts};
 
 #[derive(Clone, Debug)]
 pub enum QueuedPacket {
@@ -137,7 +137,7 @@ pub(crate) fn encode_once(
     payload: PacketPayload,
     texts: &mut Texts<'_>,
     telemetry: &mut BridgeTelemetry,
-) -> mcrs_minecraft_protocol::Result<QueuedPacket> {
+) -> Result<QueuedPacket, OutboundError> {
     let payload = match payload {
         PacketPayload::Disconnect { cause, reason } => {
             let [scratch, ..] = &mut *texts.scratch;

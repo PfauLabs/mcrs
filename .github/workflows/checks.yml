@@ -92,6 +92,12 @@ jobs:
       - name: run clippy on the reduced server
         run: cargo clippy -p mcrs_minecraft_server --lib --no-default-features --features client-jar --config 'resolver.feature-unification="selected"' --locked -- -D warnings -D clippy::disallowed_methods
 
+      - name: check the wire crate for a target without std
+        run: |
+          for feature in "" bytes glam uuid serde voxel resource; do
+            cargo check -p mcrs_minecraft_wire --target wasm32v1-none --no-default-features --features "${feature}" --config 'resolver.feature-unification="selected"' --locked
+          done
+
   test:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, mcrs]

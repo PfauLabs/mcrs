@@ -1,4 +1,6 @@
-use std::io::Cursor;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compare;
+use mcrs_minecraft_nbt::TagRef;
 use std::num::NonZeroU8;
 
 use mcrs_minecraft_enchantment::Enchantments;
@@ -39,20 +41,14 @@ use mcrs_minecraft_item_stack_wire::strip_lengths;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_item_stack_wire::write_wire_not_empty;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_nbt::NbtQuotaExceeded;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::with_nbt_budget;
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_wire::Decode;
-use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
@@ -98,7 +94,7 @@ pub(super) fn wire(stack: Option<&ItemTemplate>) -> Vec<u8> {
 }
 
 pub(super) fn wire_with_length(stack: Option<&ItemTemplate>) -> Vec<u8> {
-    WireStackWithLength::write(stack, &IndexedNames)
+    WireStackWithLength::write(stack, &IndexedNames, &mut Vec::new())
         .expect("the test stack has a wire form")
         .bytes()
         .to_vec()
@@ -107,34 +103,17 @@ pub(super) fn wire_with_length(stack: Option<&ItemTemplate>) -> Vec<u8> {
 pub(super) fn read_wire_with_length(
     input: &mut &[u8],
     names: &IndexedNames,
+    budget: &mut Budget,
 ) -> Result<Option<ItemTemplate>, WireError> {
-    WireStackWithLength::decode(input)
-        .map_err(|error| frame_error(&error))?
-        .read(names)
-}
-
-pub(super) fn frame_error(error: &mcrs_minecraft_wire::Error) -> WireError {
-    match error.kind() {
-        ErrorKind::Other(other) => other
-            .downcast_ref::<WireError>()
-            .expect("the frame gives a wire error")
-            .clone(),
-        kind => {
-            assert!(
-                matches!(kind, ErrorKind::UnexpectedEnd),
-                "the frame gives {kind:?}"
-            );
-            WireError::UnexpectedEnd
-        }
-    }
+    WireStackWithLength::scan(input, &mut Budget::unlimited())?.read(names, budget)
 }
 
 pub(super) fn read_all<T>(
     bytes: &[u8],
-    read: impl Fn(&mut &[u8], &IndexedNames) -> Result<T, WireError>,
+    read: impl Fn(&mut &[u8], &IndexedNames, &mut Budget) -> Result<T, WireError>,
 ) -> Result<T, WireError> {
     let mut input = bytes;
-    let value = read(&mut input, &IndexedNames)?;
+    let value = read(&mut input, &IndexedNames, &mut Budget::default())?;
     assert!(input.is_empty(), "{} bytes are left", input.len());
     Ok(value)
 }
@@ -170,13 +149,13 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
     vec![
         (
             "max_stack_size",
-            with_saved(stone(), DataComponentType::MaxStackSize, &NbtTag::Int(16)),
+            with_saved(stone(), DataComponentType::MaxStackSize, &Tag::Int(16)),
             "01",
             "10",
         ),
         (
             "max_damage",
-            with_saved(stone(), DataComponentType::MaxDamage, &NbtTag::Int(1561)),
+            with_saved(stone(), DataComponentType::MaxDamage, &Tag::Int(1561)),
             "02",
             "990c",
         ),
@@ -187,7 +166,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             with_saved(
                 stone(),
                 DataComponentType::ItemModel,
-                &NbtTag::String("minecraft:stone".into()),
+                &Tag::String("minecraft:stone".into()),
             ),
             "0a",
             "0f 6d696e6563726166743a73746f6e65",
@@ -197,7 +176,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             with_saved(
                 stone(),
                 DataComponentType::Rarity,
-                &NbtTag::String("epic".into()),
+                &Tag::String("epic".into()),
             ),
             "0c",
             "03",
@@ -217,7 +196,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
         ("tooltip_display", tooltip(stone()), "12", "01 01 02 03 01"),
         (
             "repair_cost",
-            with_saved(stone(), DataComponentType::RepairCost, &NbtTag::Int(3)),
+            with_saved(stone(), DataComponentType::RepairCost, &Tag::Int(3)),
             "13",
             "03",
         ),
@@ -323,7 +302,7 @@ fn removals_follow_the_values_and_the_empty_stack_is_one_byte() {
     let air_with_patch = unhex("01 00 01 00 03 07");
     let mut input = air_with_patch.as_slice();
     assert_eq!(
-        read_wire_not_empty(&mut input, &IndexedNames),
+        read_wire_not_empty(&mut input, &IndexedNames, &mut Budget::default()),
         Err(WireError::EmptyStack)
     );
     assert!(
@@ -334,7 +313,8 @@ fn removals_follow_the_values_and_the_empty_stack_is_one_byte() {
 
 #[test]
 fn a_repeated_enchantment_on_the_wire_keeps_the_last_level() {
-    type Read = fn(&mut &[u8], &IndexedNames) -> Result<Option<ItemTemplate>, WireError>;
+    type Read =
+        fn(&mut &[u8], &IndexedNames, &mut Budget) -> Result<Option<ItemTemplate>, WireError>;
     let cases: [(&str, Read); 2] = [
         ("01 01 01 00 0d 02 21 01 21 03", read_wire),
         ("01 01 01 00 0d 05 02 21 01 21 03", read_wire_with_length),
@@ -383,7 +363,7 @@ fn same_value(
     let left: Option<Raw<'_>> = Holds::get(left);
     let right: Option<Raw<'_>> = Holds::get(right);
     left.zip(right)
-        .is_some_and(|(left, right)| ValueView::same(left.0, right.0))
+        .is_some_and(|(left, right)| ValueView::same(left.0, right.0, &mut Compare::default()))
 }
 
 struct Raw<'a>(ValueRef<'a>);
@@ -422,19 +402,26 @@ fn the_count_of_each_wire_form_follows_the_table_of_the_count_rules() {
         assert_eq!(frame.bytes(), &bytes[..end], "{count}");
         assert_eq!(frame.count(), raw, "{count}");
         let count_of = |stack: Option<ItemTemplate>| stack.map(|stack| stack.count.get());
-        assert_eq!(frame.read(&IndexedNames).map(count_of), expected, "{count}");
-        let mut input = bytes.as_slice();
         assert_eq!(
-            read_wire(&mut input, &IndexedNames).map(count_of),
+            frame
+                .read(&IndexedNames, &mut Budget::default())
+                .map(count_of),
             expected,
             "{count}"
         );
         let mut input = bytes.as_slice();
-        let read = read_wire_with_length(&mut input, &IndexedNames).map(count_of);
+        assert_eq!(
+            read_wire(&mut input, &IndexedNames, &mut Budget::default()).map(count_of),
+            expected,
+            "{count}"
+        );
+        let mut input = bytes.as_slice();
+        let read =
+            read_wire_with_length(&mut input, &IndexedNames, &mut Budget::default()).map(count_of);
         assert_eq!(read, expected, "{count}");
         let mut input = bytes.as_slice();
-        let not_empty =
-            read_wire_not_empty(&mut input, &IndexedNames).map(|stack| Some(stack.count.get()));
+        let not_empty = read_wire_not_empty(&mut input, &IndexedNames, &mut Budget::default())
+            .map(|stack| Some(stack.count.get()));
         let expected = expected.and_then(|count| count.map(Some).ok_or(WireError::EmptyStack));
         assert_eq!(not_empty, expected, "{count}");
     }
@@ -451,7 +438,7 @@ fn the_count_of_each_wire_form_follows_the_table_of_the_count_rules() {
     assert_eq!(written.count(), 7);
     assert_eq!(
         written
-            .read_not_empty(&IndexedNames)
+            .read_not_empty(&IndexedNames, &mut Budget::default())
             .map(|stack| stack.count.get()),
         Ok(7)
     );
@@ -495,10 +482,10 @@ fn an_item_template_on_the_wire_is_the_item_then_the_count_then_the_patch() {
     let read = |bytes: &str| -> Result<u8, WireError> {
         let bytes = unhex(bytes);
         let mut input = bytes.as_slice();
-        let template = WireTemplate::decode(&mut input).map_err(|error| frame_error(&error))?;
+        let template = WireTemplate::scan(&mut input, &mut Budget::default())?;
         assert!(input.is_empty(), "{} bytes are left", input.len());
         template
-            .read(&IndexedNames)
+            .read(&IndexedNames, &mut Budget::default())
             .map(|template| template.count.get())
     };
     let cases: [(&str, Result<u8, WireError>); 6] = [
@@ -514,11 +501,11 @@ fn an_item_template_on_the_wire_is_the_item_then_the_count_then_the_patch() {
     }
 }
 
-pub(super) fn saved(snbt: &str) -> NbtCompound {
+pub(super) fn saved(snbt: &str) -> Compound {
     parse_compound(snbt).expect("the test input is valid SNBT")
 }
 
-type Read = fn(&mut &[u8], &IndexedNames) -> Result<Option<ItemTemplate>, WireError>;
+type Read = fn(&mut &[u8], &IndexedNames, &mut Budget) -> Result<Option<ItemTemplate>, WireError>;
 
 fn error_reads() -> [(&'static str, Read, WireError); 16] {
     let bare: Read = read_wire;
@@ -608,19 +595,19 @@ fn each_error_names_the_rule_that_the_input_breaks() {
     for (bytes, read, expected) in error_reads() {
         let bytes = unhex(bytes);
         assert_eq!(
-            read(&mut bytes.as_slice(), &IndexedNames),
+            read(&mut bytes.as_slice(), &IndexedNames, &mut Budget::default()),
             Err(expected.clone()),
             "{expected:?}"
         );
     }
 
-    let mut entity_data = WriteAdaptor::new(Vec::new());
-    NbtTag::Compound(saved("{x:1}"))
-        .serialize(&mut entity_data)
+    let mut entity_data = Vec::new();
+    Tag::Compound(saved("{x:1}"))
+        .write(&mut entity_data)
         .expect("the compound has a network form");
     let saved_only = stack(STONE, 1).with_entry(PatchEntry::Unknown(UndecodedValue {
         name: ResourceLocationBuf::read("minecraft:entity_data").expect("an identifier"),
-        bytes: entity_data.into_inner().into_boxed_slice(),
+        bytes: entity_data.into_boxed_slice(),
     }));
     let writes: [(ItemTemplate, WireError); 2] = [
         (stack(999, 1), WireError::UnnamedId(NameTable::Item)),
@@ -630,11 +617,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         let written = write_wire(Some(&stack), &IndexedNames, &mut Vec::new());
         assert_eq!(written, Err(expected.clone()), "{expected:?}");
     }
-    let repaired = with_saved(
-        stack(STONE, 1),
-        DataComponentType::RepairCost,
-        &NbtTag::Int(1),
-    );
+    let repaired = with_saved(stack(STONE, 1), DataComponentType::RepairCost, &Tag::Int(1));
     assert_eq!(
         write_wire(Some(&repaired), &ItemsOnly, &mut Vec::new()),
         Ok(())
@@ -731,11 +714,10 @@ fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: us
         return;
     }
     let tree = |bytes: &[u8]| {
-        let mut reader = NbtReadHelper::new(Cursor::new(bytes));
-        let tag = NbtTag::deserialize(&mut reader).expect("the component is one NBT value");
-        assert_eq!(
-            reader.position().expect("a cursor knows its position"),
-            u64::try_from(bytes.len()).expect("a buffer length fits in 64 bits"),
+        let mut rest = bytes;
+        let tag = Tag::decode(&mut rest).expect("the component is one NBT value");
+        assert!(
+            rest.is_empty(),
             "{kind}: the component has no bytes after its NBT value"
         );
         tag
@@ -745,7 +727,7 @@ fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: us
     assert_eq!(hex(written_header), hex(expected_header), "{kind}");
     assert_eq!(written_tree.len(), expected_tree.len(), "{kind}");
     assert!(
-        tree(written_tree).eq_unordered(&tree(expected_tree)),
+        tree(written_tree) == tree(expected_tree),
         "{kind}: wrote {}, expected {}",
         hex(written_tree),
         hex(expected_tree)
@@ -773,11 +755,11 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
         let bare = [header.clone(), component].concat();
         if !DECODED_PLAIN.contains(&value.kind.as_str()) {
             let names = report_names().expect("the reports load");
-            let read = WireStackWithLength::decode(&mut prefixed.as_slice())
-                .map_err(|error| frame_error(&error))
-                .and_then(|stack| stack.read(names))
+            let read = WireStackWithLength::scan(&mut prefixed.as_slice(), &mut Budget::default())
+                .and_then(|stack| stack.read(names, &mut Budget::default()))
                 .expect("the game wrote it");
-            let written = WireStackWithLength::write(read.as_ref(), names)
+            let mut bytes = Vec::new();
+            let written = WireStackWithLength::write(read.as_ref(), names, &mut bytes)
                 .expect("a stack that reads writes");
             assert_same_component(
                 &value.kind,
@@ -786,7 +768,7 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
                 header.len() + length.len(),
             );
             let mut input = bare.as_slice();
-            let from_bare = read_wire(&mut input, names);
+            let from_bare = read_wire(&mut input, names, &mut Budget::default());
             assert_eq!(
                 (from_bare, input.len()),
                 (Ok(read.clone()), 0),
@@ -807,12 +789,11 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
             header.len() + length.len(),
         );
 
-        let tag = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(nbt))))
-            .expect("the golden holds one NBT value");
-        let mut patch = NbtCompound::new();
-        patch.put(&format!("minecraft:{}", value.kind), tag);
+        let tag = Tag::decode(&mut &*unhex(nbt)).expect("the golden holds one NBT value");
+        let mut patch = Compound::new();
+        patch.insert(format!("minecraft:{}", value.kind), tag);
         let mut saved = saved(r#"{id:"minecraft:stone"}"#);
-        saved.put("components", NbtTag::Compound(patch));
+        saved.insert("components", Tag::Compound(patch));
         let from_saved =
             read_saved(&saved, &IndexedNames).expect("the game saved a valid component");
         if value.kind == "lodestone_tracker" && read != Some(from_saved.clone()) {
@@ -1013,7 +994,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
  {
     let golden = fixture("item_registry_refs").text();
     let mut is_equippable = false;
-    let mut nbt: Option<NbtTag> = None;
+    let mut nbt: Option<Tag> = None;
     let mut checked = 0;
     for line in golden.lines() {
         if let Some(sample) = line.strip_prefix("sample minecraft:") {
@@ -1023,10 +1004,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             continue;
         } else if let Some(bytes) = line.strip_prefix("  nbt ") {
             let bytes = unhex(bytes);
-            nbt = Some(
-                NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(bytes)))
-                    .expect("the golden holds one NBT value"),
-            );
+            nbt = Some(Tag::decode(&mut &*bytes).expect("the golden holds one NBT value"));
         } else if let Some(component) = line.strip_prefix("  wire ") {
             let nbt = nbt
                 .take()
@@ -1035,10 +1013,10 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             let read = read_all(&bare, read_wire).expect("the game wrote it");
             assert_eq!(hex(&wire(read.as_ref())), hex(&bare), "{component}");
 
-            let mut patch = NbtCompound::new();
-            patch.put("minecraft:equippable", nbt);
+            let mut patch = Compound::new();
+            patch.insert("minecraft:equippable", nbt);
             let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-            stone.put("components", NbtTag::Compound(patch.clone()));
+            stone.insert("components", Tag::Compound(patch.clone()));
             let from_saved =
                 read_saved(&stone, &IndexedNames).expect("the game saved a valid component");
             assert_eq!(read, Some(from_saved.clone()), "{component}");
@@ -1048,7 +1026,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             assert!(
                 written
                     .get("components")
-                    .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
+                    .is_some_and(|written| TagRef::Compound(patch.view()) == written),
                 "{component}"
             );
             checked += 1;
@@ -1062,10 +1040,10 @@ fn the_frame_ends_each_recorded_stack_where_the_typed_read_ends_it() {
     for golden in golden_cases(GoldenSet::All) {
         let bytes = [with_one_component(golden.kind, &golden.wire), vec![0xff]].concat();
         let mut framed = bytes.as_slice();
-        let frame = WireStack::decode(&mut framed).map_err(|error| frame_error(&error));
+        let frame = WireStack::scan(&mut framed, &mut Budget::default());
         assert!(frame.is_ok(), "{}: {frame:?}", golden.case);
         let mut typed = bytes.as_slice();
-        let read = read_wire(&mut typed, &IndexedNames);
+        let read = read_wire(&mut typed, &IndexedNames, &mut Budget::default());
         assert!(read.is_ok(), "{}: {read:?}", golden.case);
         assert_eq!(framed, [0xff], "{}", golden.case);
         assert_eq!(typed, [0xff], "{}", golden.case);
@@ -1078,16 +1056,15 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
     for golden in golden_cases(GoldenSet::Changed) {
         let case = golden.case;
         let kind = golden.kind;
-        let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(&golden.nbt))))
-            .expect("the golden holds one NBT value");
+        let nbt = Tag::decode(&mut &*unhex(&golden.nbt)).expect("the golden holds one NBT value");
         let bare = with_one_component(kind, &golden.wire);
         let read = read_all(&bare, read_wire).expect("the game wrote it");
         assert_eq!(hex(&wire(read.as_ref())), hex(&bare), "{case}");
 
-        let mut patch = NbtCompound::new();
-        patch.put(&format!("minecraft:{kind}"), nbt);
+        let mut patch = Compound::new();
+        patch.insert(format!("minecraft:{kind}"), nbt);
         let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-        stone.put("components", NbtTag::Compound(patch.clone()));
+        stone.insert("components", Tag::Compound(patch.clone()));
         let from_saved =
             read_saved(&stone, &IndexedNames).expect("the game saved a valid component");
         assert_eq!(read, Some(from_saved.clone()), "{case}");
@@ -1097,7 +1074,7 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
         assert!(
             written
                 .get("components")
-                .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
+                .is_some_and(|written| TagRef::Compound(patch.view()) == written),
             "{case}"
         );
     }
@@ -1158,8 +1135,10 @@ fn the_stacks_of_the_inventory_packets_read_and_write_back() {
         for _ in 0..stacks {
             let before = input;
             let read = match form {
-                Form::Bare => read_wire(&mut input, &IndexedNames),
-                Form::LengthPrefixed => read_wire_with_length(&mut input, &IndexedNames),
+                Form::Bare => read_wire(&mut input, &IndexedNames, &mut Budget::default()),
+                Form::LengthPrefixed => {
+                    read_wire_with_length(&mut input, &IndexedNames, &mut Budget::default())
+                }
             };
             let stack = read.unwrap_or_else(|error| panic!("{name}: {error}"));
             let consumed = before.len() - input.len();
@@ -1241,22 +1220,26 @@ fn a_named_colour_equals_its_rgb_value_and_keeps_its_spelling() {
             .expect("the custom name has a shape")
     }
     let (named_bytes, rgb_bytes) = (shaped_bytes(&named), shaped_bytes(&rgb));
-    assert!(ValueView::same(value(&named_bytes), value(&rgb_bytes)));
+    assert!(ValueView::same(
+        value(&named_bytes),
+        value(&rgb_bytes),
+        &mut Compare::default()
+    ));
     assert_ne!(hash(&named), hash(&rgb));
     let merged_named = ItemStack::normalize(named.clone(), NO_PROTOTYPES);
     let merged_rgb = ItemStack::normalize(rgb.clone(), NO_PROTOTYPES);
-    assert!(merged_named.same_components(&merged_rgb));
+    assert!(merged_named.same_components(&merged_rgb, &mut Compare::default()));
 
     for (stack, spelling) in [(&named, "red"), (&rgb, "#FF5555")] {
         let written = write_saved(stack, &IndexedNames).expect("the name has a saved form");
-        let Some(NbtTag::Compound(patch)) = written.get("components") else {
+        let Some(TagRef::Compound(patch)) = written.get("components") else {
             panic!("the stack has a patch");
         };
-        let Some(NbtTag::Compound(name)) = patch.get("minecraft:custom_name") else {
+        let Some(TagRef::Compound(name)) = patch.get("minecraft:custom_name") else {
             panic!("the name is a map");
         };
         let color = name.get("color");
-        assert_eq!(color, Some(&NbtTag::String(spelling.into())));
+        assert_eq!(color, Some(Tag::String(spelling.into()).view()));
 
         let from_saved = read_saved(&written, &IndexedNames).expect("the written form reads");
         let from_wire = read_all(&wire(Some(stack)), read_wire)
@@ -1300,8 +1283,40 @@ fn the_hidden_components_of_a_tooltip_display_are_a_set() {
         hiding(r#""minecraft:damage""#),
     );
     assert_ne!(forward, backward);
-    assert!(ValueView::same(value(&forward), value(&backward)));
-    assert!(!ValueView::same(value(&forward), value(&other)));
+    assert!(ValueView::same(
+        value(&forward),
+        value(&backward),
+        &mut Compare::default()
+    ));
+    assert!(!ValueView::same(
+        value(&forward),
+        value(&other),
+        &mut Compare::default()
+    ));
+}
+
+#[test]
+fn stk_eq_001_two_stacks_differ_by_a_value_after_an_empty_list_of_custom_data() {
+    let stone = |nbt: &str| {
+        let read = read_all(&stone_with("custom_data", &unhex(nbt)), read_wire)
+            .expect("the custom data reads")
+            .expect("the stack is not empty");
+        ItemStack::normalize(read, NO_PROTOTYPES)
+    };
+    let held = stone("0a 0900016c0a00000000 0a00016300 0100017801 00");
+    let cases = [
+        ("0a 0900016c0a00000000 0a00016300 0100017802 00", false),
+        ("0a 0100017801 0900016c0a00000000 0a00016300 00", true),
+    ];
+    for (nbt, expected) in cases {
+        let other = stone(nbt);
+        assert_eq!(held == other, expected, "{nbt}");
+        assert_eq!(
+            held.same_components(&other, &mut Compare::default()),
+            expected,
+            "{nbt}"
+        );
+    }
 }
 
 pub(super) fn stone_with(kind: &str, value: &[u8]) -> Vec<u8> {
@@ -1328,30 +1343,30 @@ fn container_of_two(length: usize) -> Vec<u8> {
 }
 
 #[test]
-fn one_wire_stack_shares_one_nbt_budget_with_the_stacks_inside_it() {
+fn one_nbt_has_a_quota_and_a_wire_stack_shares_one_budget_with_the_stacks_inside_it() {
     let cases = [
-        (byte_array_under_a(2_097_148), true),
-        (byte_array_under_a(2_097_149), false),
+        (byte_array_under_a(2_097_014), true),
+        (byte_array_under_a(2_097_015), false),
         (container_of_two(1_048_572), true),
         (container_of_two(1_048_573), false),
     ];
-    let budget = NbtBudget {
+    let budget = Budget {
         bytes: 2_097_152,
         tags: 262_144,
     };
     for (index, (bytes, passes)) in cases.iter().enumerate() {
-        let read = with_nbt_budget(budget, || read_all(bytes, read_wire));
+        let read = read_wire(&mut bytes.as_slice(), &IndexedNames, &mut { budget });
         if *passes {
-            assert!(matches!(read, Ok(Ok(Some(_)))), "{index}");
+            assert!(matches!(read, Ok(Some(_))), "{index}");
         } else {
-            assert_eq!(read, Err(NbtQuotaExceeded), "{index}");
+            assert_eq!(read, Err(WireError::QuotaExceeded), "{index}");
         }
     }
 }
 
-fn decode_with_length(bytes: &[u8]) -> Result<Vec<u8>, WireError> {
+fn decode_with_length(bytes: &[u8], budget: &mut Budget) -> Result<Vec<u8>, WireError> {
     let mut input = bytes;
-    let frame = WireStackWithLength::decode(&mut input).map_err(|error| frame_error(&error))?;
+    let frame = WireStackWithLength::scan(&mut input, budget)?;
     assert!(input.is_empty(), "{} bytes are left", input.len());
     Ok(frame.bytes().to_vec())
 }
@@ -1389,7 +1404,11 @@ fn a_length_prefixed_frame_checks_each_value_against_the_shape_of_its_type() {
     ];
     for (index, (bytes, error)) in cases.iter().enumerate() {
         let expected = error.clone().map_or_else(|| Ok(bytes.clone()), Err);
-        assert_eq!(decode_with_length(bytes), expected, "{index}");
+        assert_eq!(
+            decode_with_length(bytes, &mut Budget::default()),
+            expected,
+            "{index}"
+        );
     }
 }
 
@@ -1420,7 +1439,8 @@ fn stripping_the_lengths_of_a_creative_slot_checks_each_length_against_its_value
     ];
     for (index, (bytes, expected)) in cases.iter().enumerate() {
         let mut out = Vec::new();
-        let stripped = strip_lengths(&SHAPES, bytes, &mut out).map(|()| out);
+        let stripped =
+            strip_lengths(&SHAPES, bytes, &mut out, &mut Budget::default()).map(|()| out);
         assert_eq!(&stripped, expected, "{index}");
     }
 }
@@ -1445,7 +1465,7 @@ fn a_length_prefixed_frame_checks_the_range_of_a_decoded_value_only() {
             Ok(Some(with_saved(
                 stack(STONE, 1),
                 DataComponentType::MaxDamage,
-                &NbtTag::Int(5),
+                &Tag::Int(5),
             ))),
         ),
         (unhex("01 00 00 00"), Ok(None)),
@@ -1453,12 +1473,16 @@ fn a_length_prefixed_frame_checks_the_range_of_a_decoded_value_only() {
     for (index, (bytes, expected)) in cases.into_iter().enumerate() {
         let frame = WireStackWithLength::decode(&mut bytes.as_slice())
             .expect("the frame checks only the shape");
-        assert_eq!(frame.read(&IndexedNames), expected, "{index}");
+        assert_eq!(
+            frame.read(&IndexedNames, &mut Budget::default()),
+            expected,
+            "{index}"
+        );
     }
 }
 
 #[test]
-fn a_length_prefixed_frame_charges_its_values_to_the_nbt_budget_in_force() {
+fn a_length_prefixed_frame_charges_its_values_to_the_nbt_budget() {
     let mut nbt = vec![10, 7, 0, 1, b'a', 0, 0, 0, 100];
     nbt.resize(nbt.len() + 100, 0);
     nbt.push(0);
@@ -1466,15 +1490,15 @@ fn a_length_prefixed_frame_charges_its_values_to_the_nbt_budget_in_force() {
     let bytes = stone_with("custom_data", &[vec![length], nbt].concat());
     let cases = [(1_024, true), (64, false)];
     for (limit, passes) in cases {
-        let budget = NbtBudget {
+        let budget = Budget {
             bytes: limit,
             tags: 262_144,
         };
-        let decoded = with_nbt_budget(budget, || decode_with_length(&bytes));
+        let decoded = decode_with_length(&bytes, &mut { budget });
         if passes {
-            assert_eq!(decoded, Ok(Ok(bytes.clone())), "{limit}");
+            assert_eq!(decoded, Ok(bytes.clone()), "{limit}");
         } else {
-            assert_eq!(decoded, Err(NbtQuotaExceeded), "{limit}");
+            assert_eq!(decoded, Err(WireError::QuotaExceeded), "{limit}");
         }
     }
 }
@@ -1518,7 +1542,7 @@ fn a_shaped_entry_allocates_only_the_bytes_that_the_patch_holds() {
     let two = unhex("01 01 02 00 01 40 3d 0b 0a00");
     let count = |bytes: &[u8]| {
         let before = allocations();
-        let read = read_wire(&mut &bytes[..], names);
+        let read = read_wire(&mut &bytes[..], names, &mut Budget::default());
         (read.is_ok(), allocations() - before)
     };
     count(&two);
@@ -1537,14 +1561,14 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
         .expect("the wire form of a block state reads")
         .expect("the stack is not empty");
     let written = write_saved(&read, &IndexedNames).expect("the stack has a saved form");
-    let Some(NbtTag::Compound(components)) = written.get("components") else {
+    let Some(TagRef::Compound(components)) = written.get("components") else {
         panic!("the stack has saved components");
     };
     let state = components
         .get("minecraft:block_state")
         .expect("the block state is saved");
     assert!(
-        state.eq_unordered(&NbtTag::Compound(saved(r#"{a:"2"}"#))),
+        TagRef::Compound(saved(r#"{a:"2"}"#).view()) == state,
         "{state:?}"
     );
 }

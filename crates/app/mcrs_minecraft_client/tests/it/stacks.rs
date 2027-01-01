@@ -19,6 +19,7 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_snbt::parse_compound;
@@ -146,8 +147,11 @@ pub(crate) fn stack_at(world: &World, holder: Entity, index: u16) -> Option<Stac
         let held: Option<Stored<'_>> = Holds::get(&view);
         let kept: Option<Stored<'_>> = Holds::get(&expected);
         assert!(
-            held.zip(kept)
-                .is_some_and(|(held, kept)| ValueView::same(held.0, kept.0)),
+            held.zip(kept).is_some_and(|(held, kept)| ValueView::same(
+                held.0,
+                kept.0,
+                &mut Compare::default()
+            )),
             "the book keeps its stored enchantments"
         );
     }

@@ -1,11 +1,9 @@
-use std::io::Write;
-
 use mcrs_minecraft_codec::{NonNegativeFloat, NonNegativeInt, PositiveFloat, is_default};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire, registry_value};
 use mcrs_minecraft_resource::RegistryValue;
 use mcrs_minecraft_sound::Sound;
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
 
 #[registry_value]
@@ -24,12 +22,12 @@ impl RegistryValue for InstrumentValue {
 }
 
 impl Encode for InstrumentValue<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.sound_event.encode(&mut w)?;
-        self.use_duration.0.encode(&mut w)?;
-        self.range.0.encode(&mut w)?;
-        VarInt(self.durability_damage.0).encode(&mut w)?;
-        self.description.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.sound_event.encode(out)?;
+        self.use_duration.0.encode(out)?;
+        self.range.0.encode(out)?;
+        VarInt(self.durability_damage.0).encode(out)?;
+        self.description.encode(out)
     }
 }
 

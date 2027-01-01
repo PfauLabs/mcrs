@@ -2,11 +2,9 @@ use core::ops::Range;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::{
-    COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, LIST_ID, double_identity, float_identity,
-    split_wire_payload,
+    Budget, Compare, NetworkTag, ReadError, double_identity, float_identity, same_value,
 };
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_wire::ErrorKind;
 use serde::Deserialize;
 
 use crate::shape::Equality;
@@ -93,7 +91,7 @@ impl<'a> ValueRef<'a> {
     }
 
     fn node_shape(&self, node: NodeId) -> Result<&'a Shape, ShapeError> {
-        self.table.node(node).ok_or(self.bad())
+        self.table.node(node).ok_or_else(|| self.bad())
     }
 
     fn bad(&self) -> ShapeError {
@@ -153,7 +151,7 @@ impl<'a> ValueRef<'a> {
     }
 
     fn predicate_child(&self, id: u16, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
-        let root = self.table.predicate_root(id).ok_or(self.bad())?;
+        let root = self.table.predicate_root(id).ok_or_else(|| self.bad())?;
         self.child(Place::Node(root), input)
     }
 
@@ -343,19 +341,23 @@ impl<'a> ValueView<'a> {
     }
 
     #[must_use]
-    pub fn same(left: ValueRef<'_>, right: ValueRef<'_>) -> bool {
+    pub fn same(left: ValueRef<'_>, right: ValueRef<'_>, compare: &mut Compare) -> bool {
         match left.same_bytes(&right) {
             Some(same) => same,
-            None => Self::walk(left, right).unwrap_or(false),
+            None => Self::walk(left, right, compare).unwrap_or(false),
         }
     }
 
     #[must_use]
-    pub fn same_saved(left: ValueRef<'_>, right: ValueRef<'_>) -> bool {
-        Self::same(left.saved_text(), right.saved_text())
+    pub fn same_saved(left: ValueRef<'_>, right: ValueRef<'_>, compare: &mut Compare) -> bool {
+        Self::same(left.saved_text(), right.saved_text(), compare)
     }
 
-    fn walk(left: ValueRef<'_>, right: ValueRef<'_>) -> Result<bool, ShapeError> {
+    fn walk(
+        left: ValueRef<'_>,
+        right: ValueRef<'_>,
+        compare: &mut Compare,
+    ) -> Result<bool, ShapeError> {
         if left.place() != right.place() {
             return Ok(false);
         }
@@ -363,18 +365,20 @@ impl<'a> ValueView<'a> {
         let same = match (ValueView::of(left)?, ValueView::of(right)?) {
             (ValueView::Leaf(left), ValueView::Leaf(right)) => left.same(right, text),
             (ValueView::Optional(left), ValueView::Optional(right)) => match (left, right) {
-                (Some(left), Some(right)) => Self::walk(left, right)?,
+                (Some(left), Some(right)) => Self::walk(left, right, compare)?,
                 (None, None) => true,
                 _ => false,
             },
-            (ValueView::Elements(left), ValueView::Elements(right)) => left.same(right)?,
-            (ValueView::Entries(left), ValueView::Entries(right)) => left.same(right)?,
+            (ValueView::Elements(left), ValueView::Elements(right)) => left.same(right, compare)?,
+            (ValueView::Entries(left), ValueView::Entries(right)) => left.same(right, compare)?,
             (ValueView::Record(left), ValueView::Record(right)) => {
-                left.values().same(right.values())?
+                left.values().same(right.values(), compare)?
             }
             (ValueView::Entry(left), ValueView::Entry(right)) => match (left, right) {
                 (EntryRef::Id(left), EntryRef::Id(right)) => left == right,
-                (EntryRef::Inline(left), EntryRef::Inline(right)) => Self::walk(left, right)?,
+                (EntryRef::Inline(left), EntryRef::Inline(right)) => {
+                    Self::walk(left, right, compare)?
+                }
                 _ => false,
             },
             (ValueView::EntrySet(left), ValueView::EntrySet(right)) => match (left, right) {
@@ -388,18 +392,16 @@ impl<'a> ValueView<'a> {
                     index: other_index,
                     value: other,
                 },
-            ) => index == other_index && Self::walk(value, other)?,
-            (ValueView::Stack(left), ValueView::Stack(right)) => left.same(&right)?,
-            (ValueView::Nbt(left), ValueView::Nbt(right)) => {
-                same_nbt(left, right).ok_or(ShapeError::Malformed)?
-            }
+            ) => index == other_index && Self::walk(value, other, compare)?,
+            (ValueView::Stack(left), ValueView::Stack(right)) => left.same(&right, compare)?,
+            (ValueView::Nbt(left), ValueView::Nbt(right)) => same_nbt(left, right, compare)?,
             (
                 ValueView::TypedNbt { entry, nbt },
                 ValueView::TypedNbt {
                     entry: other_entry,
                     nbt: other,
                 },
-            ) => entry == other_entry && same_nbt(nbt, other).ok_or(ShapeError::Malformed)?,
+            ) => entry == other_entry && same_nbt(nbt, other, compare)?,
             _ => false,
         };
         Ok(same)
@@ -573,41 +575,41 @@ impl<'a> Elements<'a> {
         }
     }
 
-    fn same(self, other: Elements<'_>) -> Result<bool, ShapeError> {
+    fn same(self, other: Elements<'_>, compare: &mut Compare) -> Result<bool, ShapeError> {
         match self.parent.shape() {
-            Some(Shape::Set { .. }) => self.same_set(other),
-            Some(Shape::Multimap { key, .. }) => self.same_groups(other, *key),
-            _ => self.same_list(other),
+            Some(Shape::Set { .. }) => self.same_set(other, compare),
+            Some(Shape::Multimap { key, .. }) => self.same_groups(other, *key, compare),
+            _ => self.same_list(other, compare),
         }
     }
 
-    fn same_list(self, other: Elements<'_>) -> Result<bool, ShapeError> {
+    fn same_list(self, other: Elements<'_>, compare: &mut Compare) -> Result<bool, ShapeError> {
         if self.len() != other.len() {
             return Ok(false);
         }
         for (left, right) in self.zip(other) {
-            if !ValueView::walk(left?, right?)? {
+            if !ValueView::walk(left?, right?, compare)? {
                 return Ok(false);
             }
         }
         Ok(true)
     }
 
-    fn contains(self, item: ValueRef<'_>) -> Result<bool, ShapeError> {
+    fn contains(self, item: ValueRef<'_>, compare: &mut Compare) -> Result<bool, ShapeError> {
         for other in self {
-            if ValueView::walk(item, other?)? {
+            if ValueView::walk(item, other?, compare)? {
                 return Ok(true);
             }
         }
         Ok(false)
     }
 
-    fn same_set(self, other: Elements<'_>) -> Result<bool, ShapeError> {
+    fn same_set(self, other: Elements<'_>, compare: &mut Compare) -> Result<bool, ShapeError> {
         if self.len() != other.len() {
             return Ok(false);
         }
         for item in self {
-            if !other.contains(item?)? {
+            if !other.contains(item?, compare)? {
                 return Ok(false);
             }
         }
@@ -621,7 +623,12 @@ impl<'a> Elements<'a> {
         }
     }
 
-    fn same_groups(self, other: Elements<'_>, key: u8) -> Result<bool, ShapeError> {
+    fn same_groups(
+        self,
+        other: Elements<'_>,
+        key: u8,
+        compare: &mut Compare,
+    ) -> Result<bool, ShapeError> {
         if self.len() != other.len() {
             return Ok(false);
         }
@@ -631,12 +638,12 @@ impl<'a> Elements<'a> {
             let item = item?;
             let group = Self::group_key(item, key)?;
             if let Some(previous) = previous
-                && ValueView::walk(previous, group)?
+                && ValueView::walk(previous, group, compare)?
             {
                 continue;
             }
             previous = Some(group);
-            if !rest.same_group(item, other, key)? {
+            if !rest.same_group(item, other, key, compare)? {
                 return Ok(false);
             }
         }
@@ -648,13 +655,14 @@ impl<'a> Elements<'a> {
         first: ValueRef<'_>,
         other: Elements<'_>,
         key: u8,
+        compare: &mut Compare,
     ) -> Result<bool, ShapeError> {
         let group = Self::group_key(first, key)?;
         let mut others = other;
         let mut start = None;
         for candidate in others.by_ref() {
             let candidate = candidate?;
-            if ValueView::walk(group, Self::group_key(candidate, key)?)? {
+            if ValueView::walk(group, Self::group_key(candidate, key)?, compare)? {
                 start = Some(candidate);
                 break;
             }
@@ -662,15 +670,15 @@ impl<'a> Elements<'a> {
         let Some(start) = start else {
             return Ok(false);
         };
-        if !ValueView::walk(first, start)? {
+        if !ValueView::walk(first, start, compare)? {
             return Ok(false);
         }
         let mut left = self;
         loop {
-            let item = left.next_in_group(group, key)?;
-            let candidate = others.next_in_group(group, key)?;
+            let item = left.next_in_group(group, key, compare)?;
+            let candidate = others.next_in_group(group, key, compare)?;
             match (item, candidate) {
-                (Some(item), Some(candidate)) if ValueView::walk(item, candidate)? => {}
+                (Some(item), Some(candidate)) if ValueView::walk(item, candidate, compare)? => {}
                 (None, None) => return Ok(true),
                 _ => return Ok(false),
             }
@@ -681,13 +689,14 @@ impl<'a> Elements<'a> {
         &mut self,
         group: ValueRef<'_>,
         key: u8,
+        compare: &mut Compare,
     ) -> Result<Option<ValueRef<'a>>, ShapeError> {
         let mut ahead = *self;
         let Some(item) = ahead.next() else {
             return Ok(None);
         };
         let item = item?;
-        if !ValueView::walk(group, Self::group_key(item, key)?)? {
+        if !ValueView::walk(group, Self::group_key(item, key)?, compare)? {
             return Ok(None);
         }
         *self = ahead;
@@ -789,60 +798,75 @@ impl<'a> Entries<'a> {
         }
     }
 
-    fn same(self, other: Entries<'_>) -> Result<bool, ShapeError> {
-        if self.distinct()? != other.distinct()? {
+    fn same(self, other: Entries<'_>, compare: &mut Compare) -> Result<bool, ShapeError> {
+        if self.distinct(compare)? != other.distinct(compare)? {
             return Ok(false);
         }
         for (index, entry) in self.enumerate() {
             let (key, value) = entry?;
-            if self.shadowed(index, key)? {
+            if self.shadowed(index, key, compare)? {
                 continue;
             }
-            let Some(other_value) = other.last_of(key)? else {
+            let Some(other_value) = other.last_of(key, compare)? else {
                 return Ok(false);
             };
-            if !ValueView::walk(value, other_value)? {
+            if !ValueView::walk(value, other_value, compare)? {
                 return Ok(false);
             }
         }
         Ok(true)
     }
 
-    fn distinct(self) -> Result<usize, ShapeError> {
+    fn distinct(self, compare: &mut Compare) -> Result<usize, ShapeError> {
         let mut count: usize = 0;
         for (index, entry) in self.enumerate() {
             let (key, _) = entry?;
-            if !self.shadowed(index, key)? {
+            if !self.shadowed(index, key, compare)? {
                 count = count.saturating_add(1);
             }
         }
         Ok(count)
     }
 
-    fn shadowed(self, index: usize, key: EntryKey<'_>) -> Result<bool, ShapeError> {
+    fn shadowed(
+        self,
+        index: usize,
+        key: EntryKey<'_>,
+        compare: &mut Compare,
+    ) -> Result<bool, ShapeError> {
         for candidate in self.skip(index.saturating_add(1)) {
             let (later, _) = candidate?;
-            if Self::same_key(key, later)? {
+            if Self::same_key(key, later, compare)? {
                 return Ok(true);
             }
         }
         Ok(false)
     }
 
-    fn last_of(self, key: EntryKey<'_>) -> Result<Option<ValueRef<'a>>, ShapeError> {
+    fn last_of(
+        self,
+        key: EntryKey<'_>,
+        compare: &mut Compare,
+    ) -> Result<Option<ValueRef<'a>>, ShapeError> {
         let mut found = None;
         for candidate in self {
             let (other_key, value) = candidate?;
-            if Self::same_key(key, other_key)? {
+            if Self::same_key(key, other_key, compare)? {
                 found = Some(value);
             }
         }
         Ok(found)
     }
 
-    fn same_key(left: EntryKey<'_>, right: EntryKey<'_>) -> Result<bool, ShapeError> {
+    fn same_key(
+        left: EntryKey<'_>,
+        right: EntryKey<'_>,
+        compare: &mut Compare,
+    ) -> Result<bool, ShapeError> {
         Ok(match (left, right) {
-            (EntryKey::Value(left), EntryKey::Value(right)) => ValueView::walk(left, right)?,
+            (EntryKey::Value(left), EntryKey::Value(right)) => {
+                ValueView::walk(left, right, compare)?
+            }
             (EntryKey::Component(left), EntryKey::Component(right)) => left == right,
             (EntryKey::Predicate(left), EntryKey::Predicate(right)) => left == right,
             _ => false,
@@ -1085,135 +1109,27 @@ impl<'a> StackRef<'a> {
         Ids::new(self.parent, self.removals, self.removal_ids)
     }
 
-    fn same(&self, other: &StackRef<'_>) -> Result<bool, ShapeError> {
+    fn same(&self, other: &StackRef<'_>, compare: &mut Compare) -> Result<bool, ShapeError> {
         if self.item != other.item || self.count != other.count {
             return Ok(false);
         }
-        if !self.values().same(other.values())? {
+        if !self.values().same(other.values(), compare)? {
             return Ok(false);
         }
         self.removals().same_set(other.removals())
     }
 }
 
-fn same_nbt(left: &[u8], right: &[u8]) -> Option<bool> {
-    let (&kind, mut left) = left.split_first()?;
-    let (&other, mut right) = right.split_first()?;
-    if kind != other {
-        return Some(false);
+fn same_nbt(mut left: &[u8], mut right: &[u8], compare: &mut Compare) -> Result<bool, ShapeError> {
+    if left == right {
+        return Ok(true);
     }
-    same_payload(kind, &mut left, &mut right)
-}
-
-fn take<'a>(input: &mut &'a [u8], count: usize) -> Option<&'a [u8]> {
-    let (head, rest) = input.split_at_checked(count)?;
-    *input = rest;
-    Some(head)
-}
-
-fn take_array<const N: usize>(input: &mut &[u8]) -> Option<[u8; N]> {
-    let (head, rest) = input.split_first_chunk::<N>()?;
-    *input = rest;
-    Some(*head)
-}
-
-fn length(input: &mut &[u8]) -> Option<usize> {
-    usize::try_from(i32::from_be_bytes(take_array(input)?)).ok()
-}
-
-fn name<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
-    let size = u16::from_be_bytes(take_array(input)?);
-    take(input, usize::from(size))
-}
-
-fn skip_payload(kind: u8, input: &mut &[u8]) -> Option<()> {
-    split_wire_payload(input, kind, 0).ok().map(drop)
-}
-
-fn same_payload(kind: u8, left: &mut &[u8], right: &mut &[u8]) -> Option<bool> {
-    match kind {
-        FLOAT_ID => {
-            let left = f32::from_be_bytes(take_array(left)?);
-            let right = f32::from_be_bytes(take_array(right)?);
-            Some(float_identity(left) == float_identity(right))
-        }
-        DOUBLE_ID => {
-            let left = f64::from_be_bytes(take_array(left)?);
-            let right = f64::from_be_bytes(take_array(right)?);
-            Some(double_identity(left) == double_identity(right))
-        }
-        LIST_ID => {
-            let [item] = take_array(left)?;
-            let [other] = take_array(right)?;
-            let count = length(left)?;
-            if count != length(right)? || (count > 0 && item != other) {
-                return Some(false);
-            }
-            let mut same = true;
-            for _ in 0..count {
-                same &= same_payload(item, left, right)?;
-            }
-            Some(same)
-        }
-        COMPOUND_ID => same_compound(left, right),
-        _ => {
-            let start = *left;
-            skip_payload(kind, left)?;
-            let other = *right;
-            skip_payload(kind, right)?;
-            let used = start.len().checked_sub(left.len())?;
-            let other_used = other.len().checked_sub(right.len())?;
-            Some(start.get(..used)? == other.get(..other_used)?)
-        }
-    }
-}
-
-fn same_compound(left: &mut &[u8], right: &mut &[u8]) -> Option<bool> {
-    let entries = *left;
-    let others = *right;
-    let count = compound_size(left)?;
-    if count != compound_size(right)? {
-        return Some(false);
-    }
-    let mut rest = entries;
-    for _ in 0..count {
-        let [kind] = take_array(&mut rest)?;
-        let key = name(&mut rest)?;
-        let value = rest;
-        skip_payload(kind, &mut rest)?;
-        if !compound_has(others, kind, key, value)? {
-            return Some(false);
-        }
-    }
-    Some(true)
-}
-
-fn compound_size(input: &mut &[u8]) -> Option<usize> {
-    let mut count: usize = 0;
-    loop {
-        let [kind] = take_array(input)?;
-        if kind == END_ID {
-            return Some(count);
-        }
-        name(input)?;
-        skip_payload(kind, input)?;
-        count = count.checked_add(1)?;
-    }
-}
-
-fn compound_has(mut entries: &[u8], kind: u8, key: &[u8], value: &[u8]) -> Option<bool> {
-    loop {
-        let [other] = take_array(&mut entries)?;
-        if other == END_ID {
-            return Some(false);
-        }
-        let other_key = name(&mut entries)?;
-        if other_key == key {
-            let mut value = value;
-            return Some(other == kind && same_payload(kind, &mut value, &mut entries)?);
-        }
-        skip_payload(other, &mut entries)?;
-    }
+    let left = NetworkTag::read(&mut left, &mut Budget::unlimited());
+    let right = NetworkTag::read(&mut right, &mut Budget::unlimited());
+    let (Ok(left), Ok(right)) = (left, right) else {
+        return Err(ShapeError::Malformed);
+    };
+    Ok(same_value(left.tag(), right.tag(), compare))
 }
 
 #[derive(Clone, Copy)]
@@ -1239,14 +1155,14 @@ impl<'t> ValueSplit<'t> {
     }
 
     fn shape(self, node: NodeId) -> Result<&'t Shape, ShapeError> {
-        self.table.node(node).ok_or(self.bad())
+        self.table.node(node).ok_or_else(|| self.bad())
     }
 
     pub fn predicate_root(self, id: i32) -> Result<NodeId, ShapeError> {
         u16::try_from(id)
             .ok()
             .and_then(|id| self.table.predicate_root(id))
-            .ok_or(self.bad())
+            .ok_or_else(|| self.bad())
     }
 
     pub fn split<'a>(self, node: NodeId, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
@@ -1270,7 +1186,7 @@ impl<'t> ValueSplit<'t> {
             Place::Nbt => self.nbt(input)?,
         }
         let used = start.len().saturating_sub(input.len());
-        start.get(..used).ok_or(self.bad())
+        start.get(..used).ok_or_else(|| self.bad())
     }
 
     pub fn defaulted_item(self, field: &Field) -> Option<NodeId> {
@@ -1293,10 +1209,10 @@ impl<'t> ValueSplit<'t> {
         record: &[u8],
     ) -> Result<Range<usize>, ShapeError> {
         let mut rest = record;
-        for field in fields.get(..index).ok_or(self.bad())? {
+        for field in fields.get(..index).ok_or_else(|| self.bad())? {
             self.split(self.value_node(field), &mut rest)?;
         }
-        let field = fields.get(index).ok_or(self.bad())?;
+        let field = fields.get(index).ok_or_else(|| self.bad())?;
         let start = record.len().saturating_sub(rest.len());
         let value = self.split(self.value_node(field), &mut rest)?;
         Ok(start..start.saturating_add(value.len()))
@@ -1315,7 +1231,7 @@ impl<'t> ValueSplit<'t> {
                 let length = usize::try_from(self.var_int(input)?).map_err(|_| self.bad())?;
                 self.bytes(input, length)
             }
-            Shape::Text => TextTape::split(input).map(drop).ok_or(self.bad()),
+            Shape::Text => TextTape::split(input).map(drop).ok_or_else(|| self.bad()),
             Shape::Nbt(_) => self.nbt(input),
             Shape::TypedNbt(_) => {
                 self.var_int(input)?;
@@ -1350,7 +1266,7 @@ impl<'t> ValueSplit<'t> {
                         usize::try_from(self.var_int(input)?).map_err(|_| self.bad())?
                     }
                 };
-                self.value(*cases.get(index).ok_or(self.bad())?, input)
+                self.value(*cases.get(index).ok_or_else(|| self.bad())?, input)
             }
             Shape::Stack => self.stack(input),
             Shape::WireStack(_) => Err(self.bad()),
@@ -1489,7 +1405,7 @@ impl<'t> ValueSplit<'t> {
         self.split_nbt(input).map(drop)
     }
 
-    pub fn split_compound<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
+    pub fn split_compound<'a>(self, input: &mut &'a [u8]) -> Result<NetworkTag<'a>, ShapeError> {
         match input.first() {
             Some(&COMPOUND_TAG) => self.split_nbt(input),
             Some(_) => Err(self.bad()),
@@ -1497,9 +1413,9 @@ impl<'t> ValueSplit<'t> {
         }
     }
 
-    pub fn split_nbt<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
-        mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
-            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+    pub fn split_nbt<'a>(self, input: &mut &'a [u8]) -> Result<NetworkTag<'a>, ShapeError> {
+        NetworkTag::read(input, &mut Budget::unlimited()).map_err(|error| match error {
+            ReadError::UnexpectedEnd => ShapeError::UnexpectedEnd,
             _ => self.bad(),
         })
     }

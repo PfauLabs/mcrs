@@ -52,8 +52,8 @@ mod tests {
 
     fn cube(min: [i32; 3], max: [i32; 3]) -> BoundingBox {
         BoundingBox {
-            min: min.into(),
-            max: max.into(),
+            min: IVec3::from_array(min).into(),
+            max: IVec3::from_array(max).into(),
         }
     }
 

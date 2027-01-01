@@ -1,9 +1,8 @@
 use core::fmt;
 use core::str::FromStr;
-use std::io::Write;
 
 use derive_more::{From, Into};
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt, bail};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 
 #[derive(
     Copy, Clone, PartialEq, Eq, Debug, Default, Encode, Decode, serde::Serialize, serde::Deserialize,
@@ -106,8 +105,8 @@ impl OptGameMode {
 }
 
 impl Encode for OptGameMode {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        VarInt(self.0.map_or(0, |gm| gm as i32 + 1)).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(self.0.map_or(0, |gm| gm as i32 + 1)).encode(out)
     }
 }
 
@@ -122,7 +121,11 @@ impl Decode<'_> for OptGameMode {
             .and_then(|index| GameMode::ALL.get(index));
         match mode {
             Some(&mode) => Ok(Self(Some(mode))),
-            None => bail!("invalid optional game mode of {id}"),
+            None => Err(ErrorKind::OutOfRange {
+                what: "optional game mode",
+                value: id,
+            }
+            .into()),
         }
     }
 }

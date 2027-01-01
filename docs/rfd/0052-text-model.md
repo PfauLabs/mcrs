@@ -208,14 +208,14 @@ Proposed: the buffer value is a small enum in `text.rs`. It is private to the cr
 enum Buffered {
     Null,
     Bool(bool),
-    Tag(NbtTag),
+    Tag(Tag),
     List(Vec<Buffered>),
     Map(Vec<(String, Buffered)>),
 }
 ```
 
 - `Null` and `Bool` keep the two JSON scalars that NBT does not have. `Tag` holds a string, a
-  number or an NBT array, as `NbtTag` reads it. `List` and `Map` keep the other values without
+  number or an NBT array, as `Tag` reads it. `List` and `Map` keep the other values without
   loss.
 - The buffer accepts each form. A wrong form stays in the buffer as a mark. The mark becomes an
   error only when the chosen kind reads the field.

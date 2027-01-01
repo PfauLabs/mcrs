@@ -1,4 +1,5 @@
 #![doc = include_str!("../README.md")]
+#![no_std]
 #![warn(
     trivial_casts,
     trivial_numeric_casts,
@@ -8,75 +9,50 @@
     clippy::dbg_macro
 )]
 
+extern crate alloc;
 extern crate self as mcrs_minecraft_wire;
 
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::{Context, Decode, Encode, Error, ErrorKind, Result, VarInt};
+    pub use crate::codec::{read, write};
+    pub use crate::{Decode, Encode, ErrorKind, Result, Sink, Site, VarInt};
     #[cfg(feature = "resource")]
     pub use mcrs_minecraft_resource_id::{Resolve, ResolveError};
 }
 
 mod bounded;
-mod check_len;
 mod codec;
 mod error;
 #[cfg(feature = "resource")]
 mod from_wire;
-mod hex;
-mod nested;
-mod raw;
-mod registry_id;
-mod take;
-mod utf16;
-mod var_int;
-mod var_long;
-#[cfg(feature = "resource")]
-mod wire_id;
-
-use std::io::Write;
-
-pub use bounded::Bounded;
+mod input;
+mod number;
 #[cfg(feature = "voxel")]
-pub use codec::BlockStateNumber;
-pub use error::{Context, Error, ErrorKind, Result};
+mod position;
+mod reservation;
+#[cfg(feature = "resource")]
+mod resource_name;
+mod sequence;
+mod single;
+mod sink;
+mod string;
+mod var_int;
+#[cfg(feature = "glam")]
+mod vector;
+
+pub use bounded::{Bounded, DecodeWithin, EncodeWithin};
+pub use codec::{Decode, Encode, decode_whole};
+pub use error::{Error, ErrorKind, Result, Site};
 #[cfg(feature = "resource")]
 pub use from_wire::{BlockStates, FromWire, WireNames};
-pub use hex::Hex;
+pub use input::{MAX_NESTING, decode_count, encode_count};
 pub use mcrs_minecraft_wire_macros::{Decode, Encode};
-pub use nested::{MAX_NESTING, nested};
-pub use raw::RawBytes;
-pub use registry_id::{decode_registry_id, encode_registry_id};
-pub use utf16::{utf16_byte_offset, utf16_len, utf16_position};
-pub use var_int::VarInt;
-pub use var_long::VarLong;
+#[cfg(feature = "voxel")]
+pub use position::BlockStateNumber;
+pub use reservation::reserved_vec;
 #[cfg(feature = "resource")]
-pub use wire_id::WireId;
-
-pub trait Encode {
-    fn encode(&self, w: impl Write) -> Result<()>;
-
-    fn encode_slice(slice: &[Self], mut w: impl Write) -> Result<()>
-    where
-        Self: Sized,
-    {
-        for value in slice {
-            value.encode(&mut w)?;
-        }
-
-        Ok(())
-    }
-}
-
-pub trait Decode<'a>: Sized {
-    fn decode(r: &mut &'a [u8]) -> Result<Self>;
-}
-
-pub fn decode_whole<'a, T: Decode<'a>>(body: &'a [u8]) -> Result<T> {
-    let mut rest = body;
-    let value = T::decode(&mut rest)?;
-    match rest.len() {
-        0 => Ok(value),
-        left => Err(ErrorKind::TrailingBytes(left).into()),
-    }
-}
+pub use resource_name::WireId;
+pub use sequence::RawBytes;
+pub use sink::Sink;
+pub use string::{Hex, utf16_byte_offset, utf16_len, utf16_position};
+pub use var_int::{VarBytes, VarInt, VarLong, decode_registry_id, encode_registry_id};

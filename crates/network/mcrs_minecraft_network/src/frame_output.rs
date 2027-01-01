@@ -5,7 +5,7 @@ use std::ops::Range;
 use bytes::{Buf, Bytes};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::frame::{DeflatedBody, FrameError, MAX_FRAME_BODY, PacketHead};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketEncoder, VarInt};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 pub(crate) const POOLED_BATCH_BYTES: usize = 16 * 1024;
@@ -79,10 +79,7 @@ impl FrameBody {
     }
 
     pub fn var_int(&mut self, value: VarInt) {
-        let mut bytes = [0; VarInt::MAX_SIZE];
-        if value.encode(&mut bytes[..]).is_ok() {
-            self.bytes(bytes.get(..value.written_size()).unwrap_or_default());
-        }
+        self.bytes(value.to_bytes().as_slice());
     }
 
     pub fn stream(&mut self) {
@@ -465,6 +462,7 @@ impl FrameChunks {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_cipher::StreamDecryptor;
+    use mcrs_minecraft_protocol::Encode;
 
     use super::*;
 

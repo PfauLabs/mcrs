@@ -22,7 +22,7 @@ use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
@@ -182,7 +182,7 @@ fn capture_pose(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let Some(transform) = world.get::<Transform>(player) else {
         return Ok(None);
     };
@@ -196,8 +196,8 @@ fn invalid_pose(error: NanPos) -> PersistedError {
     }
 }
 
-fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let pose: SavedTransform = decode_persisted("Pos", tag.clone())?;
+fn apply_pose(world: &mut World, player: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    let pose: SavedTransform = decode_persisted("Pos", tag)?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
     if let Some(translation) = pose.translation().map_err(invalid_pose)? {
         transform.translation = translation;
@@ -216,7 +216,7 @@ fn capture_frozen(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     world
         .get::<FrozenTicks>(player)
         .filter(|frozen| **frozen != FrozenTicks::default())
@@ -224,8 +224,8 @@ fn capture_frozen(
         .transpose()
 }
 
-fn apply_frozen(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let frozen: FrozenTicks = decode_persisted(FROZEN_KEY, tag.clone())?;
+fn apply_frozen(world: &mut World, player: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    let frozen: FrozenTicks = decode_persisted(FROZEN_KEY, tag)?;
     world
         .get_entity_mut(player)
         .map_err(|_| PersistedError::NoEntity(player))?
@@ -237,7 +237,7 @@ fn capture_carried_state(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     if world.get::<PlayerFood>(player).is_none() {
         return Ok(None);
     }
@@ -249,10 +249,10 @@ fn capture_carried_state(
 fn apply_carried_state(
     world: &mut World,
     player: Entity,
-    tag: &NbtTag,
+    tag: TagRef<'_>,
 ) -> Result<(), PersistedError> {
     let carried: CarriedFileState =
-        decode_persisted(std::any::type_name::<CarriedFileState>(), tag.clone())?;
+        decode_persisted(std::any::type_name::<CarriedFileState>(), tag)?;
     let mut entity = world
         .get_entity_mut(player)
         .map_err(|_| PersistedError::NoEntity(player))?;
@@ -268,15 +268,15 @@ fn capture_uuid(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let Some(profile) = world.get::<GameProfile>(player) else {
         return Ok(None);
     };
     encode_persisted("UUID", &Ints(uuid_to_int_array(profile.id))).map(Some)
 }
 
-fn apply_uuid(_: &mut World, _: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    decode_persisted::<Ints<4>>("UUID", tag.clone()).map(drop)
+fn apply_uuid(_: &mut World, _: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    decode_persisted::<Ints<4>>("UUID", tag).map(drop)
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -300,7 +300,7 @@ fn capture_health(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let Some(health) = world.get::<Health>(player).map(Health::state) else {
         return Ok(None);
     };
@@ -318,8 +318,8 @@ fn capture_health(
     .map(Some)
 }
 
-fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedHealth = decode_persisted(HEALTH_KEY, tag.clone())?;
+fn apply_health(world: &mut World, player: Entity, tag: TagRef<'_>) -> Result<(), PersistedError> {
+    let saved: SavedHealth = decode_persisted(HEALTH_KEY, tag)?;
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }
@@ -419,7 +419,7 @@ fn capture_abilities(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let (Some(mode), Some(flying)) = (
         world.get::<PlayerGameMode>(player),
         world.get::<PlayerFlying>(player),
@@ -446,8 +446,12 @@ fn capture_abilities(
     .map(Some)
 }
 
-fn apply_abilities(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedAbilities = decode_persisted(ABILITIES_KEY, tag.clone())?;
+fn apply_abilities(
+    world: &mut World,
+    player: Entity,
+    tag: TagRef<'_>,
+) -> Result<(), PersistedError> {
+    let saved: SavedAbilities = decode_persisted(ABILITIES_KEY, tag)?;
     let speeds = saved.speeds();
     let flying = PlayerFlying(saved.flying);
     world
@@ -461,11 +465,11 @@ fn capture_dimension(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     Ok(world
         .get::<InDimension>(player)
         .and_then(|dim| world.get::<ResourceKeyBuf<Dimension>>(dim.0))
-        .map(|key| NbtTag::String(key.to_string())))
+        .map(|key| Tag::from(key.to_string())))
 }
 
 #[derive(Resource, Default)]
@@ -822,7 +826,7 @@ pub fn save_player(
     };
     let root = registry.capture_file(world, player, cause)?.into_compound();
     for key in POSE_KEYS {
-        if root.get(key).is_none() {
+        if !root.contains_key(key) {
             return Err(PersistedError::Incomplete(key));
         }
     }
@@ -1070,23 +1074,18 @@ pub(crate) mod tests {
         let dat = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
         assert_eq!(dat.pos(), Some([1.0, 2.0, 3.0]));
         assert_eq!(dat.rotation(), Some([0.0, 0.0]));
-        assert_eq!(dat.get("playerGameType"), Some(&NbtTag::Int(2)));
+        assert_eq!(dat.get("playerGameType"), Some(TagRef::Int(2)));
         let abilities = dat
             .get("abilities")
-            .and_then(NbtTag::extract_compound)
+            .and_then(TagRef::as_compound)
             .expect("abilities");
         for key in ["invulnerable", "flying", "mayfly", "instabuild", "mayBuild"] {
-            assert!(abilities.get_byte(key).is_some(), "{key}");
+            assert!(matches!(abilities.get(key), Some(TagRef::Byte(_))), "{key}");
         }
         for key in ["flySpeed", "walkSpeed"] {
-            assert!(abilities.get(key).is_some(), "{key}");
+            assert!(abilities.contains_key(key), "{key}");
         }
-        let keys: Vec<&str> = dat
-            .root
-            .child_tags
-            .iter()
-            .map(|(key, _)| key.as_str())
-            .collect();
+        let keys: Vec<_> = dat.root.iter().map(|(key, _)| key.as_str()).collect();
         assert!(
             keys.iter().all(|key| !key.starts_with("mcrs:")),
             "session state in the file: {keys:?}"
@@ -1110,7 +1109,7 @@ pub(crate) mod tests {
 
         let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
 
-        assert_eq!(dat.get("OnGround"), Some(&NbtTag::Byte(1)));
+        assert_eq!(dat.get("OnGround"), Some(TagRef::Byte(1)));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1118,13 +1117,13 @@ pub(crate) mod tests {
     fn the_file_keeps_the_speeds_and_takes_the_other_abilities_from_the_game_mode() {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
-        dat.root.child_tags.clear();
-        let mut abilities = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-        abilities.put_byte("mayfly", 1);
-        abilities.put_float("flySpeed", 0.2);
-        abilities.put_float("walkSpeed", 0.3);
-        dat.root.put("abilities", NbtTag::Compound(abilities));
-        dat.root.put("playerGameType", NbtTag::Int(0));
+        dat.root.clear();
+        let mut abilities = mcrs_minecraft_nbt::Compound::new();
+        abilities.insert("mayfly", 1_i8);
+        abilities.insert("flySpeed", 0.2_f32);
+        abilities.insert("walkSpeed", 0.3_f32);
+        dat.root.insert("abilities", Tag::Compound(abilities));
+        dat.root.insert("playerGameType", Tag::Int(0));
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
 
         let mut app = persistence_test_app(&dir);
@@ -1140,23 +1139,23 @@ pub(crate) mod tests {
         load_player_file(app.world_mut(), player, &dir);
         let written = |app: &mut App| {
             let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
-            let abilities = dat.get("abilities").and_then(NbtTag::extract_compound);
-            let abilities = abilities.expect("abilities").clone();
+            let abilities = dat.get("abilities").and_then(TagRef::as_compound);
+            let abilities = abilities.expect("abilities").to_compound();
             (
-                abilities.get_byte("mayfly"),
-                abilities.get_byte("instabuild"),
-                abilities.get("flySpeed").cloned(),
-                abilities.get("walkSpeed").cloned(),
+                abilities.get("mayfly").map(TagRef::to_tag),
+                abilities.get("instabuild").map(TagRef::to_tag),
+                abilities.get("flySpeed").map(TagRef::to_tag),
+                abilities.get("walkSpeed").map(TagRef::to_tag),
             )
         };
 
         assert_eq!(
             written(&mut app),
             (
-                Some(0),
-                Some(0),
-                Some(NbtTag::Float(0.2)),
-                Some(NbtTag::Float(0.3))
+                Some(Tag::Byte(0)),
+                Some(Tag::Byte(0)),
+                Some(Tag::Float(0.2)),
+                Some(Tag::Float(0.3))
             )
         );
 
@@ -1166,10 +1165,10 @@ pub(crate) mod tests {
         assert_eq!(
             written(&mut app),
             (
-                Some(1),
-                Some(1),
-                Some(NbtTag::Float(0.2)),
-                Some(NbtTag::Float(0.3))
+                Some(Tag::Byte(1)),
+                Some(Tag::Byte(1)),
+                Some(Tag::Float(0.2)),
+                Some(Tag::Float(0.3))
             )
         );
         let _ = std::fs::remove_dir_all(dir);
@@ -1213,7 +1212,7 @@ pub(crate) mod tests {
         for key in ["SomeVanillaKey", "mcrs:not_registered"] {
             let dir = temp_world_dir().unwrap();
             let mut dat = PlayerDat::default();
-            dat.root.put_string(key, "value".to_owned());
+            dat.root.insert(key, "value".to_owned());
             write_player_dat(&dir, test_profile().id, &dat).unwrap();
 
             let mut app = persistence_test_app(&dir);
@@ -1226,10 +1225,7 @@ pub(crate) mod tests {
 
             write_player(app.world_mut(), player, CaptureCause::Autosave);
             let unchanged = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
-            assert_eq!(
-                unchanged.get(key).and_then(NbtTag::extract_string),
-                Some("value")
-            );
+            assert_eq!(unchanged.get(key), Some(Tag::from("value").view()));
             let _ = std::fs::remove_dir_all(dir);
         }
     }
@@ -1237,7 +1233,7 @@ pub(crate) mod tests {
     #[test]
     fn the_error_of_an_unknown_key_names_the_file_and_the_key() {
         let mut dat = PlayerDat::default();
-        dat.root.put_string("SomeVanillaKey", "value".to_owned());
+        dat.root.insert("SomeVanillaKey", "value".to_owned());
         let path = std::path::Path::new("world/players/data/x.dat");
         let mut app = persistence_test_app(&temp_world_dir().unwrap());
         let registry = app.world_mut().resource::<PersistedRegistry>();
@@ -1254,7 +1250,7 @@ pub(crate) mod tests {
     fn a_file_without_pos_rotation_and_state_keys_loads_with_the_defaults() {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
-        dat.root.child_tags.clear();
+        dat.root.clear();
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
 
         let mut app = persistence_test_app(&dir);
@@ -1550,7 +1546,7 @@ pub(crate) mod tests {
     fn join_applies_the_host_parsed_snapshot_without_rereading_the_file() {
         let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
-        dat.root.put("TestMarker", NbtTag::Int(7));
+        dat.root.insert("TestMarker", Tag::Int(7));
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
         let mut app = persistence_test_app(&dir);
         let path = player_dat_path(&dir, test_profile().id);
@@ -1578,11 +1574,11 @@ pub(crate) mod tests {
     fn a_joining_player_gets_the_limited_pose_of_its_file() {
         use bevy_math::DVec3;
 
-        fn doubles(values: &[f64]) -> NbtTag {
-            NbtTag::List(values.iter().copied().map(NbtTag::Double).collect())
+        fn doubles(values: &[f64]) -> Tag {
+            Tag::List(values.iter().copied().map(Tag::Double).collect())
         }
-        fn floats(values: &[f32]) -> NbtTag {
-            NbtTag::List(values.iter().copied().map(NbtTag::Float).collect())
+        fn floats(values: &[f32]) -> Tag {
+            Tag::List(values.iter().copied().map(Tag::Float).collect())
         }
 
         let at = |x, y, z| Some(DVec3::new(x, y, z));
@@ -1600,13 +1596,13 @@ pub(crate) mod tests {
             ),
             (doubles(&[1.0, 2.0, 3.0, 4.0]), Ok(at(1.0, 2.0, 3.0))),
             (doubles(&[1.0, 2.0]), Ok(None)),
-            (NbtTag::String("here".to_owned()), Ok(None)),
+            (Tag::from("here".to_owned()), Ok(None)),
             (
-                NbtTag::List(vec![
-                    NbtTag::String("a".to_owned()),
-                    NbtTag::Int(1),
-                    NbtTag::Byte(2),
-                    NbtTag::Long(3),
+                Tag::from(vec![
+                    Tag::from("a".to_owned()),
+                    Tag::Int(1),
+                    Tag::Byte(2),
+                    Tag::Long(3),
                 ]),
                 Ok(at(1.0, 2.0, 3.0)),
             ),
@@ -1631,8 +1627,8 @@ pub(crate) mod tests {
         for (key, tag, expected) in pos_cases.into_iter().chain(rotation_cases) {
             let case = format!("SAVE-PLAYER-002: {key} {tag:?}");
             let mut dat = PlayerDat::default();
-            dat.root.child_tags.clear();
-            dat.root.put(key, tag);
+            dat.root.clear();
+            dat.root.insert(key, tag);
             let registry = app.world().resource::<PersistedRegistry>();
             let path = player_dat_path(&dir, test_profile().id);
             let snapshot = PersistedSnapshot::from_dat(dat, registry, &path).unwrap();

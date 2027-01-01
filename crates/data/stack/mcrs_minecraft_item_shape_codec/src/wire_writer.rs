@@ -1,8 +1,10 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_nbt_serde::write_network;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
+use serde::Serialize;
 
 use crate::saved::Saved;
 use crate::text_writer::listed_tape;
@@ -21,7 +23,37 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::WireRead;
+use mcrs_minecraft_item_shape::check_component_quota;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::COMPONENT_QUOTA;
+use mcrs_minecraft_nbt::NetworkTag;
+
+const MOST_CHARGE_PER_BYTE: usize = 256;
+pub(crate) const SMALL_NBT: usize = COMPONENT_QUOTA as usize / MOST_CHARGE_PER_BYTE;
+
+pub(crate) fn check_written(output: &[u8], start: usize) -> Result<(), ShapeError> {
+    let mut nbt = output.get(start..).unwrap_or_default();
+    if nbt.len() <= SMALL_NBT {
+        return Ok(());
+    }
+    let nbt =
+        NetworkTag::read(&mut nbt, &mut Budget::unlimited()).map_err(|_| ShapeError::Malformed)?;
+    check_component_quota(nbt)
+}
+
+pub(crate) fn check_network<T: Serialize + ?Sized>(
+    root: RootId,
+    value: &T,
+    scratch: &mut Vec<u8>,
+) -> Result<(), ShapeError> {
+    let start = scratch.len();
+    let checked = write_network(value, scratch)
+        .map_err(|_| ShapeError::bad_shape(root))
+        .and_then(|()| check_written(scratch, start));
+    scratch.truncate(start);
+    checked
+}
 
 pub fn write_wire<L: NameIds + IdNames>(
     table: &ShapeTable<'_>,
@@ -477,11 +509,13 @@ impl<'t, L: NameIds + IdNames> WireWriter<'t, L> {
         let held = *input;
         let value = TextTape::split(input).ok_or(self.bad())?;
         let used = held.len().saturating_sub(input.len());
+        let start = output.len();
         match listed_tape(held.get(..used).ok_or(self.bad())?, self.names) {
-            Some(text) => mcrs_minecraft_nbt_serde::encode_wire_bytes(&text, output),
-            None => mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output),
+            Some(text) => write_network(&text, output),
+            None => write_network(&value, output),
         }
-        .map_err(|_| self.bad())
+        .map_err(|_| self.bad())?;
+        check_written(output, start)
     }
 
     fn saved_nbt(
@@ -492,16 +526,20 @@ impl<'t, L: NameIds + IdNames> WireWriter<'t, L> {
     ) -> Result<(), ShapeError> {
         let value = self.splitter().split(item, input)?;
         let saved = Saved::of_node(self.table, self.root, self.names, item, value);
-        mcrs_minecraft_nbt_serde::encode_wire_bytes(&saved, output).map_err(|_| self.bad())
+        let start = output.len();
+        write_network(&saved, output).map_err(|_| self.bad())?;
+        check_written(output, start)
     }
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(self.splitter().split_compound(input)?);
-        Ok(())
+        let start = output.len();
+        output.extend_from_slice(self.splitter().split_compound(input)?.as_bytes());
+        check_written(output, start)
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(self.splitter().split_nbt(input)?);
-        Ok(())
+        let start = output.len();
+        output.extend_from_slice(self.splitter().split_nbt(input)?.as_bytes());
+        check_written(output, start)
     }
 }

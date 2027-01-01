@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_wire::ErrorKind;
+use mcrs_minecraft_nbt::Budget;
 
 use crate::WireError;
 use crate::var_int::read_var_int;
@@ -82,20 +82,22 @@ impl FrameBytes {
 #[derive(Clone, Debug)]
 pub(crate) struct WireFrame {
     bytes: FrameBytes,
-    count: i32,
-    item: i32,
+    head: WireHead,
 }
 
 impl WireFrame {
     pub(crate) const EMPTY: Self = Self {
         bytes: FrameBytes::EMPTY,
-        count: 0,
-        item: 0,
+        head: WireHead { count: 0, item: 0 },
     };
 
-    pub(crate) fn scan(input: &mut &[u8], entries: Entries) -> Result<Self, WireError> {
+    pub(crate) fn scan(
+        input: &mut &[u8],
+        entries: Entries,
+        budget: &mut Budget,
+    ) -> Result<Self, WireError> {
         let start = *input;
-        let head = scan_stack(input, entries)?;
+        let head = scan_stack(input, entries, budget)?;
         let length = start.len().saturating_sub(input.len());
         let bytes = start.get(..length).ok_or(WireError::Malformed)?;
         Ok(Self::new(head, FrameBytes::copied(bytes)))
@@ -112,11 +114,7 @@ impl WireFrame {
     }
 
     fn new(head: WireHead, bytes: FrameBytes) -> Self {
-        Self {
-            bytes,
-            count: head.count,
-            item: head.item,
-        }
+        Self { bytes, head }
     }
 
     pub(crate) fn bytes(&self) -> &[u8] {
@@ -124,18 +122,15 @@ impl WireFrame {
     }
 
     pub(crate) fn count(&self) -> i32 {
-        self.count
+        self.head.count
     }
 
     pub(crate) fn kind(&self) -> Option<Kind> {
-        if self.count <= 0 {
-            return None;
-        }
-        u16::try_from(self.item).ok().map(Kind)
+        self.head.kind()
     }
 
     pub(crate) fn set_count(&mut self, count: Count) -> Result<(), WireError> {
-        if self.count <= 0 {
+        if self.head.count <= 0 {
             return Err(WireError::EmptyStack);
         }
         let mut input = self.bytes();
@@ -143,7 +138,7 @@ impl WireFrame {
         read_var_int(&mut input, WireError::of_frame)?;
         let width = before.saturating_sub(input.len());
         self.bytes.replace_head(width, count.get());
-        self.count = i32::from(count.get());
+        self.head.count = i32::from(count.get());
         Ok(())
     }
 
@@ -171,12 +166,5 @@ impl Eq for WireFrame {}
 impl Hash for WireFrame {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.bytes().hash(state);
-    }
-}
-
-pub(crate) fn codec_error(error: WireError) -> mcrs_minecraft_wire::Error {
-    match error {
-        WireError::UnexpectedEnd => ErrorKind::UnexpectedEnd.into(),
-        other => mcrs_minecraft_wire::Error::other(other),
     }
 }

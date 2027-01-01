@@ -1,8 +1,9 @@
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_wire::Decode;
 use std::error::Error;
 use std::fmt;
 use std::fmt::Debug;
 use std::hint::black_box;
-use std::io::Cursor;
 
 use criterion::Criterion;
 use mcrs_minecraft_fixtures::unhex;
@@ -23,9 +24,9 @@ use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt_serde::from_file;
 use mcrs_test_alloc::CountingAllocator;
 use mcrs_test_alloc::allocations;
 
@@ -37,8 +38,9 @@ static GLOBAL: CountingAllocator = CountingAllocator;
 
 struct Recorded {
     wire: Vec<u8>,
-    saved: NbtCompound,
-    value: NbtTag,
+    file: Vec<u8>,
+    saved: Compound,
+    value: Tag,
     stack: ItemTemplate,
     shaped: ItemTemplate,
     component: ComponentType,
@@ -68,18 +70,22 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
             .and_then(|id| u8::try_from(id).ok())
             .ok_or_else(|| failed("type id", golden.kind))?;
         let wire = [unhex("01 01 01 00"), vec![type_id], unhex(&golden.wire)].concat();
-        let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(&golden.nbt))))
-            .map_err(|error| failed("nbt", error))?;
-        let mut patch = NbtCompound::new();
-        patch.put(&format!("minecraft:{}", golden.kind), nbt.clone());
-        let mut saved = NbtCompound::new();
-        saved.put("id", NbtTag::String("minecraft:stone".into()));
-        saved.put("components", NbtTag::Compound(patch));
+        let nbt = Tag::decode(&mut &*unhex(&golden.nbt)).map_err(|error| failed("nbt", error))?;
+        let mut patch = Compound::new();
+        patch.insert(format!("minecraft:{}", golden.kind), nbt.clone());
+        let mut saved = Compound::new();
+        saved.insert("id", Tag::String("minecraft:stone".into()));
+        saved.insert("components", Tag::Compound(patch));
         let stack = read_saved(&saved, &Names).map_err(|error| failed("saved read", error))?;
         let component = ComponentType(u16::from(type_id));
         let shaped = shaped(&stack, component)?;
+        let mut file = Vec::new();
+        saved
+            .write_file(&mut file, "")
+            .map_err(|error| failed("file write", error))?;
         cases.push(Recorded {
             wire,
+            file,
             saved,
             value: nbt,
             stack,
@@ -111,6 +117,7 @@ fn shaped(stack: &ItemTemplate, component: ComponentType) -> Result<ItemTemplate
         VALUE_LEVEL,
         &Names,
         &mut value,
+        &mut Budget::default(),
     )
     .map_err(|error| failed("shape read", error))?;
     let mut shaped = ItemTemplate::new(stack.kind, stack.count);
@@ -124,7 +131,8 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
     let mut shaped_wire = Vec::new();
     for case in cases {
         let mut input = case.wire.as_slice();
-        read_wire(&mut input, &Names).map_err(|error| failed("wire read", error))?;
+        read_wire(&mut input, &Names, &mut Budget::default())
+            .map_err(|error| failed("wire read", error))?;
         output.clear();
         write_wire(Some(&case.stack), &Names, &mut output)
             .map_err(|error| failed("wire write", error))?;
@@ -135,6 +143,9 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
             return Err(failed("wire write by shape", &case.saved));
         }
         read_saved(&case.saved, &Names).map_err(|error| failed("saved read", error))?;
+        if read_file(&case.file).as_ref() != Some(&case.stack) {
+            return Err(failed("file read", &case.saved));
+        }
         read_saved_bytes(case.component, &case.value, &Names, &mut Vec::new())
             .map_err(|error| failed("saved read by shape", error))?
             .ok_or_else(|| failed("saved read by shape", case.component.0))?;
@@ -161,6 +172,18 @@ fn sink<T, E>(result: Result<T, E>) {
     drop(black_box(result));
 }
 
+fn read_file(bytes: &[u8]) -> Option<ItemTemplate> {
+    let saved: Compound = from_file(bytes, &mut Budget::unlimited()).ok()?;
+    read_saved(&saved, &Names).ok()
+}
+
+fn write_file(stack: &ItemTemplate) -> Option<Vec<u8>> {
+    let mut file = Vec::new();
+    let saved = write_saved(stack, &Names).ok()?;
+    saved.write_file(&mut file, "").ok()?;
+    Some(file)
+}
+
 fn read_by_shape(case: &Recorded, bytes: &mut Vec<u8>) {
     bytes.clear();
     let Ok(Some(value)) = read_saved_bytes(case.component, &case.value, &Names, bytes) else {
@@ -170,6 +193,26 @@ fn read_by_shape(case: &Recorded, bytes: &mut Vec<u8>) {
     stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         case.component,
         value.to_vec(),
+    )));
+    black_box(stack);
+}
+
+fn read_entry(case: &Recorded) {
+    let mut input = case.wire.get(5..).unwrap_or_default();
+    let mut value = Vec::new();
+    sink(shape_codec::read_wire(
+        &SHAPES,
+        case.component,
+        &mut input,
+        VALUE_LEVEL,
+        &Names,
+        &mut value,
+        &mut Budget::default(),
+    ));
+    let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
+    stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
+        case.component,
+        value,
     )));
     black_box(stack);
 }
@@ -190,32 +233,12 @@ fn report(cases: &[Recorded]) {
     let mut scratch = HashScratch::default();
     let mut bytes = Vec::with_capacity(SHAPED_CAPACITY);
     let rows = [
-        (
-            "entry by shape",
-            per_stack(cases, |case| {
-                let mut input = case.wire.get(5..).unwrap_or_default();
-                let mut value = Vec::new();
-                sink(shape_codec::read_wire(
-                    &SHAPES,
-                    case.component,
-                    &mut input,
-                    VALUE_LEVEL,
-                    &Names,
-                    &mut value,
-                ));
-                let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
-                stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
-                    case.component,
-                    value,
-                )));
-                black_box(stack);
-            }),
-        ),
+        ("entry by shape", per_stack(cases, read_entry)),
         (
             "wire read",
             per_stack(cases, |case| {
                 let mut input = case.wire.as_slice();
-                sink(read_wire(&mut input, &Names));
+                sink(read_wire(&mut input, &Names, &mut Budget::default()));
             }),
         ),
         (
@@ -232,9 +255,21 @@ fn report(cases: &[Recorded]) {
             }),
         ),
         (
+            "file read",
+            per_stack(cases, |case| {
+                black_box(read_file(&case.file));
+            }),
+        ),
+        (
             "saved write",
             per_stack(cases, |case| {
                 sink(write_saved(&case.stack, &Names));
+            }),
+        ),
+        (
+            "file write",
+            per_stack(cases, |case| {
+                black_box(write_file(&case.stack));
             }),
         ),
         (
@@ -291,7 +326,7 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         bench.iter(|| {
             for case in cases {
                 let mut input = case.wire.as_slice();
-                sink(read_wire(&mut input, &Names));
+                sink(read_wire(&mut input, &Names, &mut Budget::default()));
             }
         });
     });
@@ -311,6 +346,13 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
             }
         });
     });
+    group.bench_function("file_read", |bench| {
+        bench.iter(|| {
+            for case in cases {
+                black_box(read_file(&case.file));
+            }
+        });
+    });
     group.bench_function("saved_read_by_shape", |bench| {
         let mut bytes = Vec::with_capacity(SHAPED_CAPACITY);
         bench.iter(|| {
@@ -323,6 +365,13 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         bench.iter(|| {
             for case in cases {
                 sink(write_saved(&case.stack, &Names));
+            }
+        });
+    });
+    group.bench_function("file_write", |bench| {
+        bench.iter(|| {
+            for case in cases {
+                black_box(write_file(&case.stack));
             }
         });
     });

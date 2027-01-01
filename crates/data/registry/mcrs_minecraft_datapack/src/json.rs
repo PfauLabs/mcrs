@@ -89,7 +89,10 @@ mod tests {
     use super::*;
 
     #[derive(Debug, serde::Deserialize)]
-    struct Nested(#[expect(dead_code, reason = "only the decode is tested")] Vec<Nested>);
+    #[serde(transparent)]
+    struct Nested {
+        _children: Vec<Nested>,
+    }
 
     #[test]
     fn a_decoded_value_nests_at_most_128_levels() {

@@ -1,4 +1,5 @@
 use core::fmt;
+use mcrs_minecraft_protocol::nbt::Budget;
 
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
@@ -828,7 +829,7 @@ impl<'t, V> Walker<'t, V> {
                 let count = length(input)?;
                 Ok(take(input, count).map(drop)?)
             }
-            Layout::Nbt => Ok(nbt::split_wire(input)
+            Layout::Nbt => Ok(nbt::NetworkTag::read(input, &mut nbt::Budget::unlimited())
                 .map(drop)
                 .map_err(|_| LayoutError::Nbt)?),
             Layout::HolderSet => Ok(holder_set(input)?),
@@ -1001,6 +1002,7 @@ impl<'t, V> Walker<'t, V> {
             input,
             &mut |kind, _| visitor.component(kind.0),
             &mut |_| {},
+            &mut Budget::default(),
         )
         .map(drop)
         .map_err(|error| LayoutError::Stack(error).into())

@@ -1,10 +1,9 @@
 use bitfield_struct::bitfield;
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_wire::{Decode, Encode};
+use serde::{Deserialize, Serialize};
 
-#[derive(
-    Copy, Clone, PartialEq, Eq, Default, Debug, Encode, Decode, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Copy, Clone, PartialEq, Eq, Default, Debug, Encode, Decode, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChatMode {
     Enabled,
@@ -14,7 +13,7 @@ pub enum ChatMode {
 }
 
 #[bitfield(u8)]
-#[derive(PartialEq, Eq, Encode, Decode, serde::Serialize, serde::Deserialize)]
+#[derive(PartialEq, Eq, Encode, Decode, Serialize, Deserialize)]
 pub struct DisplayedSkinParts {
     pub cape: bool,
     pub jacket: bool,
@@ -23,7 +22,7 @@ pub struct DisplayedSkinParts {
     pub left_pants_leg: bool,
     pub right_pants_leg: bool,
     pub hat: bool,
-    _pad: bool,
+    _unnamed: bool,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]

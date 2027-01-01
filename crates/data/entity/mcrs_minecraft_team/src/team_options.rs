@@ -13,8 +13,8 @@ pub struct TeamOptions {
 
 #[cfg(feature = "wire")]
 impl mcrs_minecraft_wire::Encode for TeamOptions {
-    fn encode(&self, w: impl std::io::Write) -> mcrs_minecraft_wire::Result<()> {
-        self.into_bits().encode(w)
+    fn encode(&self, out: &mut impl mcrs_minecraft_wire::Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.into_bits().encode(out)
     }
 }
 

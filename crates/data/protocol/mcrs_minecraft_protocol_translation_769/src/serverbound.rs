@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Part, Remaps, TranslateError,
 };
@@ -105,6 +106,7 @@ fn stack<'a>(
         &mut rest,
         &mut |_, _| patched = patched.saturating_add(1),
         &mut |_| removed = removed.saturating_add(1),
+        &mut Budget::default(),
     )
     .map_err(TranslateError::from)?;
     let stack = e.read_to(rest)?;

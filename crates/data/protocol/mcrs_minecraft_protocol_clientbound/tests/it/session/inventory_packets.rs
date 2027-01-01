@@ -18,13 +18,15 @@ use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_hash::matches_hashed;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_wire::HashedStack;
+use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::WireItemCost;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::*;
 use mcrs_minecraft_protocol_clientbound::trade::MerchantOffer;
@@ -106,7 +108,7 @@ fn sword_stack(fixture: &Fixture, names: &RegistryNames<'_>) -> ItemTemplate {
     let mut name = Vec::new();
     read_saved_bytes(
         ComponentType(DataComponentType::CustomName.id().number()),
-        &NbtTag::String("named".into()),
+        &Tag::String("named".into()),
         names,
         &mut name,
     )
@@ -283,7 +285,10 @@ fn serverbound_container_packets_are_the_games_bytes() {
     let (packet, bytes) = decode::<ServerboundSetCreativeModeSlot>(f, "set_creative_mode_slot");
     assert_eq!(encoded(&packet), bytes);
     assert_eq!(packet.slot, 36);
-    assert_eq!(packet.item.read(&names), Ok(Some(sword_stack(f, &names))));
+    assert_eq!(
+        packet.item.read(&names, &mut Budget::default()),
+        Ok(Some(sword_stack(f, &names)))
+    );
     check(
         f,
         "set_creative_mode_slot_empty",
@@ -383,7 +388,7 @@ fn offers(f: &Fixture) -> Vec<MerchantOffer> {
     let mut x = Vec::new();
     read_saved_bytes(
         ComponentType(DataComponentType::CustomName.id().number()),
-        &NbtTag::String("x".into()),
+        &Tag::String("x".into()),
         &names,
         &mut x,
     )
@@ -488,7 +493,11 @@ fn an_item_cost_refuses_air_a_count_out_of_range_and_a_repeated_type() {
         let bytes = crate::common::hex(hex);
         let refused = WireItemCost::decode(&mut bytes.as_slice())
             .map_err(drop)
-            .and_then(|cost| cost.read(&names).map(drop).map_err(drop));
+            .and_then(|cost| {
+                cost.read(&names, &mut Budget::default())
+                    .map(drop)
+                    .map_err(drop)
+            });
         assert!(refused.is_err(), "{case}");
     }
 
@@ -688,6 +697,15 @@ fn byte_array_under_a(length: usize) -> Vec<u8> {
     nbt
 }
 
+fn byte_list_under_a(length: usize) -> Vec<u8> {
+    let declared = i32::try_from(length).expect("the test lengths fit in 32 bits");
+    let mut nbt = vec![10, 9, 0, 1, b'a', 1];
+    nbt.extend_from_slice(&declared.to_be_bytes());
+    nbt.resize(nbt.len() + length, 0);
+    nbt.push(0);
+    nbt
+}
+
 fn with_component(kind: usize, value: &[u8]) -> Vec<u8> {
     [var_int(1), var_int(0), var_int(kind), value.to_vec()].concat()
 }
@@ -703,12 +721,12 @@ fn creative_slot(kind: usize, value: &[u8]) -> Vec<u8> {
     .concat()
 }
 
-fn container_of_two(length: usize) -> Vec<u8> {
+fn container_of_two(custom_data: &[u8]) -> Vec<u8> {
     let template = [
         vec![1],
         var_int(1),
         var_int(1),
-        with_component(0, &byte_array_under_a(length)),
+        with_component(CUSTOM_DATA, custom_data),
     ]
     .concat();
     [var_int(2), template.clone(), template].concat()
@@ -750,19 +768,27 @@ fn book_of(pages: usize, page: &str, filtered: bool) -> Vec<u8> {
 fn a_creative_slot_packet_shares_one_nbt_budget_across_its_stack() {
     let cases = [
         (
-            creative_slot(CUSTOM_DATA, &byte_array_under_a(2_097_148)),
+            1_048_576,
+            creative_slot(CUSTOM_DATA, &byte_array_under_a(1_048_572)),
             true,
         ),
         (
-            creative_slot(CUSTOM_DATA, &byte_array_under_a(2_097_149)),
-            false,
-        ),
-        (creative_slot(CONTAINER, &container_of_two(1_048_572)), true),
-        (
-            creative_slot(CONTAINER, &container_of_two(1_048_573)),
+            1_048_576,
+            creative_slot(CUSTOM_DATA, &byte_array_under_a(1_048_573)),
             false,
         ),
         (
+            2_097_152,
+            creative_slot(CONTAINER, &container_of_two(&byte_array_under_a(1_048_572))),
+            true,
+        ),
+        (
+            2_097_152,
+            creative_slot(CONTAINER, &container_of_two(&byte_array_under_a(1_048_573))),
+            false,
+        ),
+        (
+            2_097_152,
             creative_slot(
                 WRITTEN_BOOK_CONTENT,
                 &book_of(100, &"x".repeat(10_485), false),
@@ -770,6 +796,7 @@ fn a_creative_slot_packet_shares_one_nbt_budget_across_its_stack() {
             true,
         ),
         (
+            2_097_152,
             creative_slot(
                 WRITTEN_BOOK_CONTENT,
                 &book_of(100, &"x".repeat(10_486), false),
@@ -777,24 +804,61 @@ fn a_creative_slot_packet_shares_one_nbt_budget_across_its_stack() {
             false,
         ),
         (
+            2_097_152,
             creative_slot(WRITTEN_BOOK_CONTENT, &book_of(262_145, "", false)),
             false,
         ),
     ];
-    let budget = NbtBudget {
-        bytes: 2_097_152,
-        tags: 262_144,
-    };
-    for (index, (bytes, passes)) in cases.iter().enumerate() {
-        let read = mcrs_minecraft_nbt::with_nbt_budget(budget, || {
-            ServerboundSetCreativeModeSlot::decode(&mut bytes.as_slice()).map(|_| ())
-        });
-        if *passes {
-            assert!(matches!(read, Ok(Ok(()))), "{index}: {read:?}");
-        } else {
-            assert!(matches!(read, Err(NbtQuotaExceeded)), "{index}: {read:?}");
-        }
+    for (index, (limit, bytes, passes)) in cases.iter().enumerate() {
+        let budget = Budget {
+            bytes: *limit,
+            tags: 262_144,
+        };
+        assert_eq!(creative_fits(bytes, budget), *passes, "{index}");
     }
+}
+
+fn creative_fits(mut bytes: &[u8], mut budget: Budget) -> bool {
+    ServerboundSetCreativeModeSlot::decode(&mut bytes)
+        .expect("the packet has the right structure")
+        .charge_nbt(&mut budget)
+        .is_ok()
+}
+
+fn charges_of<'a, P: Packet + Decode<'a>>(mut bytes: &'a [u8]) -> [bool; 2] {
+    let packet = P::decode(&mut bytes).expect("the packet has the right structure");
+    [4, 3].map(|bytes| {
+        packet
+            .charge_nbt(&mut Budget {
+                bytes,
+                tags: 262_144,
+            })
+            .is_ok()
+    })
+}
+
+#[test]
+fn each_serverbound_packet_with_nbt_is_charged_through_its_table_row() {
+    let click = b"\x03a:b\x05\x03\x00\x00\x00\x07";
+    let creative = creative_slot(CUSTOM_NAME, &text("ab"));
+    let rows = [
+        charges_of::<ServerboundCustomClickAction>(click),
+        charges_of::<mcrs_minecraft_protocol::configuration::ServerboundCustomClickAction>(click),
+        charges_of::<ServerboundSetCreativeModeSlot>(&creative),
+    ];
+    assert_eq!(rows, [[true, false]; 3]);
+}
+
+#[test]
+fn a_hostile_creative_packet_of_nested_false_counts_allocates_nothing_large() {
+    let mut nbt = [&[9_u8][..], &[9, 0, 0, 0x9c, 0x40].repeat(500)].concat();
+    nbt.resize(200_000, 0);
+    let bytes = creative_slot(CUSTOM_DATA, &[&[10, 9, 0, 0][..], &nbt[1..]].concat());
+    let (read, largest) = mcrs_test_alloc::largest_request(|| {
+        ServerboundSetCreativeModeSlot::decode(&mut bytes.as_slice()).is_ok()
+    });
+    assert!(!read);
+    assert!(largest < 1024, "{largest}");
 }
 
 fn named_patch(name: Option<&str>, kind: usize, value: &[u8]) -> Vec<u8> {
@@ -824,30 +888,30 @@ fn shulker_of_books(books: usize, name: Option<&str>) -> Vec<u8> {
     [var_int(books), book.repeat(books)].concat()
 }
 
-fn at_default_budget(read: impl FnOnce() -> bool) -> Result<bool, NbtQuotaExceeded> {
-    mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), read)
-}
-
 #[test]
 fn a_survival_shulker_of_books_passes_and_a_long_list_is_refused_at_the_default_budget() {
-    let creative = |bytes: &[u8]| ServerboundSetCreativeModeSlot::decode(&mut &*bytes).is_ok();
     let thirteen_books = creative_slot(CONTAINER, &shulker_of_books(13, None));
-    assert_eq!(
-        at_default_budget(|| creative(&thirteen_books)),
-        Ok(true),
+    assert!(
+        creative_fits(&thirteen_books, Budget::default()),
         "NBQ-VEC-018"
     );
 
-    let mut list = vec![10, 9, 0, 1, b'a', 1];
-    list.extend_from_slice(&300_000i32.to_be_bytes());
-    list.resize(list.len() + 300_000, 0);
-    list.push(0);
-    let long_list = creative_slot(CUSTOM_DATA, &list);
+    let long_list = [
+        var_int(1),
+        var_int(1),
+        with_component(CUSTOM_DATA, &byte_list_under_a(300_000)),
+    ]
+    .concat();
     assert_eq!(
-        at_default_budget(|| creative(&long_list)),
-        Err(NbtQuotaExceeded),
-        "NBQ-VEC-019"
+        WireStack::scan(&mut long_list.as_slice(), &mut Budget::unlimited()),
+        Err(WireError::QuotaExceeded),
+        "the quota of one component refuses NBQ-VEC-019 with no budget"
     );
+    let list = byte_list_under_a(150_000);
+    let one_list = creative_slot(CUSTOM_DATA, &list);
+    let two_lists = creative_slot(CONTAINER, &container_of_two(&list));
+    assert!(creative_fits(&one_list, Budget::default()));
+    assert!(!creative_fits(&two_lists, Budget::default()));
 
     let name = "\u{3042}".repeat(50);
     let full_shulker = [
@@ -857,19 +921,17 @@ fn a_survival_shulker_of_books_passes_and_a_long_list_is_refused_at_the_default_
     ]
     .concat();
     assert_eq!(
-        at_default_budget(|| WireStack::decode(&mut full_shulker.as_slice()).is_ok()),
-        Ok(true),
+        WireStack::scan(&mut full_shulker.as_slice(), &mut Budget::default()).err(),
+        None,
         "NBQ-VEC-020"
     );
-    let one_short = NbtBudget {
+    let mut one_short = Budget {
         bytes: 33_185_999,
         tags: 262_144,
     };
     assert_eq!(
-        mcrs_minecraft_nbt::with_nbt_budget(one_short, || {
-            WireStack::decode(&mut full_shulker.as_slice()).is_ok()
-        }),
-        Err(NbtQuotaExceeded),
+        WireStack::scan(&mut full_shulker.as_slice(), &mut one_short),
+        Err(WireError::QuotaExceeded),
         "the charge of NBQ-VEC-020 is 33 186 000"
     );
 }

@@ -1,0 +1,84 @@
+{
+  "entity": [
+    {"key": "Fire", "tag": "40000", "result": "-25536s"},
+    {"key": "Fire", "tag": "4294967301L", "result": "5s"},
+    {"key": "Fire", "tag": "-1.5f", "result": "-2s"},
+    {"key": "Fire", "tag": "40000.0d", "result": "32767s"},
+    {"key": "Fire", "tag": "7.9d", "result": "7s"},
+    {"key": "Air", "tag": "40000", "result": "-25536s"},
+    {"key": "Air", "tag": "40000.0d", "result": "-25536s"},
+    {"key": "Air", "tag": "-1.5d", "result": "-2s"},
+    {"key": "HurtTime", "tag": "65541", "result": "5s"},
+    {"key": "HurtTime", "tag": "40000.0d", "result": "32767s"},
+    {"key": "PortalCooldown", "tag": "4294967301L", "result": "5"},
+    {"key": "PortalCooldown", "tag": "3000000000.0d", "result": "2147483647"},
+    {"key": "PortalCooldown", "tag": "-1.5d", "result": "-2"}
+  ],
+  "effect": [
+    {"key": "amplifier", "tag": "257", "result": "1b"},
+    {"key": "amplifier", "tag": "-1", "result": "-1b"},
+    {"key": "amplifier", "tag": "300.7d", "result": "44b"},
+    {"key": "duration", "tag": "4294967396L", "result": "100"},
+    {"key": "duration", "tag": "3000000000.0d", "result": "2147483647"},
+    {"key": "duration", "tag": "99.9d", "result": "99"}
+  ],
+  "template_entity": [
+    {"key": "Facing", "tag": "3b", "result": "3b"},
+    {"key": "Facing", "tag": "-3b", "result": "3b"},
+    {"key": "Facing", "tag": "9b", "result": "3b"},
+    {"key": "Facing", "tag": "257", "result": "1b"},
+    {"key": "Facing", "tag": "300", "result": "2b"},
+    {"key": "Facing", "tag": "2.9d", "result": "2b"},
+    {"key": "Facing", "tag": "300.0d", "result": "2b"},
+    {"key": "Facing", "tag": "4294967299L", "result": "3b"}
+  ],
+  "section": [
+    {"key": "Y", "tag": "260", "result": "section 4"},
+    {"key": "Y", "tag": "5.9d", "result": "section 5"},
+    {"key": "Y", "tag": "300.0d", "result": "absent"}
+  ],
+  "block_tick": [
+    {"key": "p", "tag": "5", "result": "3"},
+    {"key": "p", "tag": "4294967297L", "result": "1"},
+    {"key": "t", "tag": "4294967396L", "result": "100"},
+    {"key": "t", "tag": "3000000000.0d", "result": "2147483647"},
+    {"key": "x", "tag": "7.9d", "result": "7"}
+  ],
+  "structure_piece": [
+    {"key": "D", "tag": "129", "result": "3"},
+    {"key": "D", "tag": "-3b", "result": "3"},
+    {"key": "D", "tag": "5", "result": "1"},
+    {"key": "D", "tag": "2.9d", "result": "2"},
+    {"key": "D", "tag": "300.0d", "result": "0"},
+    {"key": "D", "tag": "4294967299L", "result": "3"},
+    {"key": "D", "tag": "130", "result": "2"}
+  ],
+  "template_minecart": [
+    {"key": "LootTableSeed", "tag": "7.9d", "result": "7L"},
+    {"key": "LootTableSeed", "tag": "-1.5d", "result": "-2L"},
+    {"key": "LootTableSeed", "tag": "1.0E19d", "result": "9223372036854775807L"},
+    {"key": "LootTableSeed", "tag": "-1.5f", "result": "-2L"},
+    {"key": "LootTableSeed", "tag": "-1", "result": "-1L"},
+    {"key": "LootTableSeed", "tag": "5s", "result": "5L"}
+  ],
+  "chest_stack": [
+    {"key": "count of slot 1", "tag": "0", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "100", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "-1", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "256", "result": "slot 0: 2, slot 1: 1, slot 2: 3"},
+    {"key": "count of slot 1", "tag": "\"x\"", "result": "slot 0: 2, slot 1: 1, slot 2: 3"}
+  ],
+  "lectern_book": [
+    {"key": "count of Book", "tag": "0", "result": "1"},
+    {"key": "count of Book", "tag": "100", "result": "1"},
+    {"key": "count of Book", "tag": "-1", "result": "1"},
+    {"key": "count of Book", "tag": "256", "result": "1"},
+    {"key": "count of Book", "tag": "\"x\"", "result": "1"}
+  ],
+  "uuid": [
+    {"key": "creaking", "tag": "[1L,2L,3L,4294967300L]", "result": "[I;1,2,3,4]"},
+    {"key": "creaking", "tag": "[1.0d,2.0d,3.0d,3.0E9d]", "result": "[I;1,2,3,2147483647]"},
+    {"key": "creaking", "tag": "[1.0d,2.0d,3.0d,-1.5d]", "result": "[I;1,2,3,-1]"},
+    {"key": "creaking", "tag": "[1,2,3]", "result": "absent"}
+  ]
+}

@@ -4,10 +4,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use serde::de::{Error as _, MapAccess, Visitor};
-use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
 
@@ -16,42 +15,40 @@ use crate::level::{SaveError, check_data_version};
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerDat {
     pub data_version: i32,
-    pub root: NbtCompound,
+    pub root: Compound,
 }
 
 impl PlayerDat {
-    pub fn new(data_version: i32, root: NbtCompound) -> Self {
+    pub fn new(data_version: i32, root: Compound) -> Self {
         Self { data_version, root }
     }
 
-    pub fn get(&self, key: &str) -> Option<&NbtTag> {
+    pub fn get(&self, key: &str) -> Option<TagRef<'_>> {
         self.root.get(key)
     }
 
     pub fn pos(&self) -> Option<[f64; 3]> {
-        let list = self.get(POS)?.extract_list()?;
-        let [x, y, z] = list else {
-            return None;
+        let list = self.get(POS)?.as_list()?;
+        let double = |index| match list.get(index)? {
+            TagRef::Double(value) => Some(value),
+            _ => None,
         };
-        Some([
-            x.extract_double()?,
-            y.extract_double()?,
-            z.extract_double()?,
-        ])
+        (list.len() == 3).then_some([double(0)?, double(1)?, double(2)?])
     }
 
     pub fn rotation(&self) -> Option<[f32; 2]> {
-        let list = self.get(ROTATION)?.extract_list()?;
-        let [yaw, pitch] = list else {
-            return None;
+        let list = self.get(ROTATION)?.as_list()?;
+        let float = |index| match list.get(index)? {
+            TagRef::Float(value) => Some(value),
+            _ => None,
         };
-        Some([yaw.extract_float()?, pitch.extract_float()?])
+        (list.len() == 2).then_some([float(0)?, float(1)?])
     }
 
     pub fn dimension(
         &self,
     ) -> Option<ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>> {
-        let text = self.get(DIMENSION)?.extract_string()?;
+        let text = self.get(DIMENSION)?.as_str()?.as_str();
         let location = text.parse::<ResourceLocationBuf>().ok()?;
         Some(ResourceKeyBuf::from_location(location))
     }
@@ -59,22 +56,15 @@ impl PlayerDat {
 
 impl Default for PlayerDat {
     fn default() -> Self {
-        let mut root = NbtCompound::new();
-        root.put(
+        let mut root = Compound::new();
+        root.insert(
             POS,
-            NbtTag::List(vec![
-                NbtTag::Double(0.0),
-                NbtTag::Double(0.0),
-                NbtTag::Double(0.0),
-            ]),
+            Tag::from(vec![Tag::Double(0.0), Tag::Double(0.0), Tag::Double(0.0)]),
         );
-        root.put(
-            ROTATION,
-            NbtTag::List(vec![NbtTag::Float(0.0), NbtTag::Float(0.0)]),
-        );
-        root.put(
+        root.insert(ROTATION, Tag::from(vec![Tag::Float(0.0), Tag::Float(0.0)]));
+        root.insert(
             DIMENSION,
-            NbtTag::String(
+            Tag::from(
                 mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD
                     .to_buf()
                     .to_string(),
@@ -94,12 +84,19 @@ const DIMENSION: &str = "Dimension";
 
 impl Serialize for PlayerDat {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut map = s.serialize_map(None)?;
-        map.serialize_entry(DATA_VERSION, &self.data_version)?;
-        for (key, tag) in &self.root.child_tags {
-            map.serialize_entry(key, tag)?;
+        #[derive(Serialize)]
+        struct Dat<'a> {
+            #[serde(rename = "DataVersion")]
+            data_version: i32,
+            #[serde(flatten)]
+            root: &'a Compound,
         }
-        map.end()
+
+        Dat {
+            data_version: self.data_version,
+            root: &self.root,
+        }
+        .serialize(s)
     }
 }
 
@@ -116,13 +113,13 @@ impl<'de> Deserialize<'de> for PlayerDat {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<PlayerDat, A::Error> {
                 let mut data_version = None;
-                let mut root = NbtCompound::new();
+                let mut root = Compound::new();
                 while let Some(key) = map.next_key::<String>()? {
                     if key == DATA_VERSION {
                         data_version = Some(map.next_value()?);
                     } else {
-                        let tag: NbtTag = map.next_value()?;
-                        root.put(&key, tag);
+                        let tag: Tag = map.next_value()?;
+                        root.insert(&key, tag);
                     }
                 }
                 let data_version =
@@ -160,9 +157,9 @@ pub fn parse_player_dat(bytes: &[u8], path: &Path) -> Result<PlayerDat, SaveErro
             field: DIMENSION,
             value: dat
                 .get(DIMENSION)
-                .and_then(NbtTag::extract_string)
-                .unwrap_or_default()
-                .to_owned(),
+                .and_then(TagRef::as_str)
+                .map(|name| name.as_str().into_owned())
+                .unwrap_or_default(),
             expected: "a resource location",
         });
     }
@@ -176,11 +173,9 @@ pub fn write_player_dat(world: &Path, player: Uuid, dat: &PlayerDat) -> Result<(
         source,
     };
     let bytes =
-        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(dat).map_err(|source| {
-            SaveError::Nbt {
-                path: path.clone(),
-                source,
-            }
+        mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(dat).map_err(|source| SaveError::Nbt {
+            path: path.clone(),
+            source,
         })?;
     mcrs_atomic_file::write_atomic(&path, &bytes).map_err(io)
 }

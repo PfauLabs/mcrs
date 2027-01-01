@@ -5,6 +5,7 @@ use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_nbt::Compare;
 
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
@@ -32,7 +33,9 @@ impl ComponentHolder<'_> {
         let held = self.value(component);
         let expected = ValueRef::new(&SHAPES, component, expected);
         match (held, expected) {
-            (Some(held), Some(expected)) => ValueView::same(held, expected),
+            (Some(held), Some(expected)) => {
+                ValueView::same(held, expected, &mut Compare::default())
+            }
             _ => false,
         }
     }

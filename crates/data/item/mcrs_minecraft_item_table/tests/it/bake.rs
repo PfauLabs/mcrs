@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Compare;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -89,7 +90,7 @@ fn holds_bytes(
         Values::value(view, component),
         ValueRef::new(&SHAPES, component, expected),
     ) {
-        (Some(held), Some(expected)) => ValueView::same(held, expected),
+        (Some(held), Some(expected)) => ValueView::same(held, expected, &mut Compare::default()),
         _ => false,
     }
 }

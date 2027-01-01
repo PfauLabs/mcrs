@@ -13,7 +13,7 @@ use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 
 use mcrs_minecraft_core::VERSION;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 
 use mcrs_minecraft_resource::rl;
 
@@ -533,9 +533,9 @@ fn a_list_imposes_its_projection_on_every_member() {
 }
 
 fn template_with_a_jigsaw_to(pool: &str) -> Template {
-    let mut nbt = NbtCompound::new();
-    nbt.put("id", "minecraft:jigsaw");
-    nbt.put("pool", pool);
+    let mut nbt = Compound::new();
+    nbt.insert("id", "minecraft:jigsaw");
+    nbt.insert("pool", pool);
     Template {
         size: [1, 1, 1],
         entities: vec![],

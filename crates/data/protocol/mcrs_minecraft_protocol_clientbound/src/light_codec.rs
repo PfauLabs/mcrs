@@ -1,6 +1,6 @@
 use crate::chunk::{LightChunk, LightData};
-use mcrs_minecraft_protocol::Result;
-use mcrs_minecraft_protocol::wire::{Context, bail, ensure};
+use mcrs_minecraft_protocol::wire::Site;
+use mcrs_minecraft_protocol::{Error, Result};
 use std::slice;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,14 +53,24 @@ pub fn unpack_light_data(data: LightData<'_>, rows: usize) -> Result<ColumnLight
         data.sky_light_arrays.len(),
         states.iter_mut().map(|[sky, _]| sky),
     )
-    .context("sky light")?;
+    .map_err(|error| {
+        error.at(&Site {
+            owner: "LightData",
+            field: "sky light",
+        })
+    })?;
     unpack_layer(
         &data.block_light_mask,
         &data.empty_block_light_mask,
         data.block_light_arrays.len(),
         states.iter_mut().map(|[_, block]| block),
     )
-    .context("block light")?;
+    .map_err(|error| {
+        error.at(&Site {
+            owner: "LightData",
+            field: "block light",
+        })
+    })?;
     Ok(ColumnLight {
         states,
         sky: data.sky_light_arrays.into_owned(),
@@ -75,17 +85,20 @@ fn unpack_layer<'s>(
     layer: impl ExactSizeIterator<Item = &'s mut RowState>,
 ) -> Result<()> {
     let rows = layer.len();
-    ensure!(
-        !any_bit_from(mask, rows) && !any_bit_from(empty_mask, rows),
-        "a mask bit is set past the column's {rows} rows"
-    );
+    if any_bit_from(mask, rows) || any_bit_from(empty_mask, rows) {
+        return Err(Error::invalid(
+            "a mask bit is set past the rows of the column",
+        ));
+    }
 
     let mut taken = 0usize;
     for (bit_idx, state) in layer.enumerate() {
         *state = match (bit_is_set(mask, bit_idx), bit_is_set(empty_mask, bit_idx)) {
-            (true, true) => bail!("row {bit_idx} is both populated and empty"),
+            (true, true) => return Err(Error::invalid("a row is both populated and empty")),
             (true, false) => {
-                ensure!(taken < payloads, "row {bit_idx} has no payload");
+                if taken >= payloads {
+                    return Err(Error::invalid("a populated row has no payload"));
+                }
                 taken += 1;
                 RowState::Filled
             }
@@ -94,11 +107,11 @@ fn unpack_layer<'s>(
         };
     }
 
-    ensure!(
-        taken == payloads,
-        "{} payloads left over after {taken} populated rows",
-        payloads - taken
-    );
+    if taken != payloads {
+        return Err(Error::invalid(
+            "payloads are left over after the populated rows",
+        ));
+    }
     Ok(())
 }
 

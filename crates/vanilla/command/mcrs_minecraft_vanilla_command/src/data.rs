@@ -11,9 +11,10 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_shared::CaptureCause;
 use mcrs_minecraft_engine_shared::PersistedError;
 use mcrs_minecraft_engine_shared::PersistedRegistry;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_path::Number;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::CompoundRef;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
@@ -175,21 +176,21 @@ fn report(
     invocation: &Invocation,
     output: &mut CommandOutput,
     holder: Holder,
-    data: NbtCompound,
+    data: Compound,
     path: Option<NbtPathValue>,
     scale: Option<f64>,
 ) -> CommandResult {
-    let data = NbtTag::Compound(data);
+    let data = Tag::Compound(data);
     let Some(path) = path else {
-        output.success(invocation, holder.query(&data), Feedback::Source);
+        output.success(invocation, holder.query(data.view()), Feedback::Source);
         return Ok(1);
     };
-    let value = single_value(&data, &path)?;
+    let value = single_value(data.view(), &path)?;
     let Some(scale) = scale else {
-        output.success(invocation, holder.query(&value), Feedback::Source);
-        return Ok(result_of(&value));
+        output.success(invocation, holder.query(value.view()), Feedback::Source);
+        return Ok(result_of(value.view()));
     };
-    let number = Number::of(&value).ok_or_else(|| {
+    let number = value.as_number().ok_or_else(|| {
         CommandFailure::translate("commands.data.get.invalid", vec![path.text.clone().into()])
     })?;
     let result = floor_to_int(number.to_f64() * scale);
@@ -202,7 +203,7 @@ fn report(
 }
 
 impl Holder {
-    fn query(self, data: &NbtTag) -> Text {
+    fn query(self, data: TagRef<'_>) -> Text {
         let data = text_form(data).into_text();
         match self {
             Self::Entity(name) => Text::translate("commands.data.entity.query", vec![name, data]),
@@ -239,7 +240,7 @@ impl Holder {
     }
 }
 
-fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFailure> {
+fn player_data(world: &World, player: Entity) -> Result<Compound, CommandFailure> {
     let mut data = world
         .get_resource::<PersistedRegistry>()
         .ok_or(PersistedError::NoRegistry)
@@ -249,50 +250,49 @@ fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFail
             CommandFailure::failed()
         })?
         .into_compound();
-    if let Some(item) = selected_item(&data) {
-        data.put_component("SelectedItem", item);
+    if let Some(item) = selected_item(data.view()) {
+        data.insert("SelectedItem", item);
     }
     Ok(data)
 }
 
-fn selected_item(data: &NbtCompound) -> Option<NbtCompound> {
-    let slot = data.get_int("SelectedItemSlot")?;
+fn selected_item(data: CompoundRef<'_>) -> Option<Compound> {
+    let Some(TagRef::Int(slot)) = data.get("SelectedItemSlot") else {
+        return None;
+    };
     let mut item = data
         .get_list("Inventory")?
         .iter()
-        .find_map(|entry| match entry {
-            NbtTag::Compound(entry) if entry.get_byte("Slot").map(i32::from) == Some(slot) => {
-                Some(entry.clone())
-            }
-            _ => None,
-        })?;
-    item.child_tags.retain(|(key, _)| key != "Slot");
+        .filter_map(TagRef::as_compound)
+        .find(|entry| matches!(entry.get("Slot"), Some(TagRef::Byte(held)) if i32::from(held) == slot))?
+        .to_compound();
+    item.retain(|key, _| key != "Slot");
     Some(item)
 }
 
-fn snapshot_data(view: EntitySnapshot<'_>) -> NbtCompound {
+fn snapshot_data(view: EntitySnapshot<'_>) -> Compound {
     let position = view.position();
     let look = view.look();
-    let mut data = NbtCompound::new();
-    data.put_list(
+    let mut data = Compound::new();
+    data.insert(
         "Pos",
         vec![
-            NbtTag::Double(position.x),
-            NbtTag::Double(position.y),
-            NbtTag::Double(position.z),
+            Tag::Double(position.x),
+            Tag::Double(position.y),
+            Tag::Double(position.z),
         ],
     );
-    data.put_list(
+    data.insert(
         "Rotation",
-        vec![NbtTag::Float(look.yaw), NbtTag::Float(look.pitch)],
+        vec![Tag::Float(look.yaw), Tag::Float(look.pitch)],
     );
     if let Some(health) = view.health {
-        data.put_float("Health", health.health);
+        data.insert("Health", health.health);
     }
     data
 }
 
-fn single_value(data: &NbtTag, path: &NbtPathValue) -> Result<NbtTag, CommandFailure> {
+fn single_value(data: TagRef<'_>, path: &NbtPathValue) -> Result<Tag, CommandFailure> {
     let mut selected = Vec::new();
     path.path
         .try_select(data, &mut selected)
@@ -313,17 +313,17 @@ fn single_value(data: &NbtTag, path: &NbtPathValue) -> Result<NbtTag, CommandFai
     }
 }
 
-fn result_of(value: &NbtTag) -> i32 {
-    if let Some(number) = Number::of(value) {
+fn result_of(value: TagRef<'_>) -> i32 {
+    if let Some(number) = value.as_number() {
         return floor_to_int(number.to_f64());
     }
     let count = match value {
-        NbtTag::ByteArray(elements) => elements.len(),
-        NbtTag::IntArray(elements) => elements.len(),
-        NbtTag::LongArray(elements) => elements.len(),
-        NbtTag::List(elements) => elements.len(),
-        NbtTag::Compound(compound) => compound.child_tags.len(),
-        NbtTag::String(text) => text.encode_utf16().count(),
+        TagRef::ByteArray(elements) => elements.len(),
+        TagRef::IntArray(elements) => elements.len(),
+        TagRef::LongArray(elements) => elements.len(),
+        TagRef::List(elements) => elements.len(),
+        TagRef::Compound(compound) => compound.len(),
+        TagRef::String(text) => text.as_str().encode_utf16().count(),
         _ => 0,
     };
     i32::try_from(count).unwrap_or(i32::MAX)

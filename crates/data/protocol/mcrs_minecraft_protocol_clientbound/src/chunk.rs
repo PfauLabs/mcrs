@@ -5,16 +5,16 @@ use mcrs_minecraft_chunk::{
     ContainerError, PalettedContainer, SectionEntry, SectionKind, VoxelId, decode_container,
     direct_bits, encode_container,
 };
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::END_ID;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol::wire::{Context, bail, ensure};
 use mcrs_minecraft_protocol::{
-    Decode as DecodeTrait, Encode as EncodeTrait, Result, VarInt, VarLong,
+    Decode as DecodeTrait, Encode as EncodeTrait, Error, ErrorKind, Result, VarInt, VarLong,
 };
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, reserved_vec};
+
 use std::borrow::Cow;
 use std::hash::Hash;
-use std::io::Write;
 
 #[derive(Clone, PartialEq, Debug, Encode, Decode)]
 pub struct ChunkData<'a> {
@@ -82,9 +82,9 @@ impl From<[u8; 2048]> for LightChunk {
 }
 
 impl EncodeTrait for LightChunk {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        VarInt(2048).encode(&mut w)?;
-        w.write_all(&self.0)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(2048).encode(out)?;
+        out.put(&self.0);
         Ok(())
     }
 }
@@ -92,19 +92,22 @@ impl EncodeTrait for LightChunk {
 impl<'a> DecodeTrait<'a> for LightChunk {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         let len = VarInt::decode(r)?.0;
-        ensure!(len == 2048, "expected light section length 2048, got {len}");
+        if len != 2048 {
+            return Err(ErrorKind::OutOfRange {
+                what: "light section length",
+                value: len,
+            }
+            .into());
+        }
         let Some((bytes, rest)) = r.split_first_chunk::<2048>() else {
-            bail!(
-                "not enough data to decode light section (need 2048, have {})",
-                r.len()
-            );
+            return Err(ErrorKind::UnexpectedEnd.into());
         };
         *r = rest;
         Ok(LightChunk(*bytes))
     }
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Default, Debug)]
 pub struct LightData<'a> {
     pub sky_light_mask: Cow<'a, [u64]>,
     pub block_light_mask: Cow<'a, [u64]>,
@@ -138,7 +141,7 @@ impl LightData<'_> {
     }
 }
 
-fn encode_bit_set(words: &[u64], mut w: impl Write) -> Result<()> {
+fn encode_bit_set(words: &[u64], out: &mut impl Sink) -> Result<()> {
     let used = words
         .iter()
         .enumerate()
@@ -147,12 +150,12 @@ fn encode_bit_set(words: &[u64], mut w: impl Write) -> Result<()> {
         .map_or(0, |(index, &word)| {
             index * 8 + (8 - word.leading_zeros() as usize / 8)
         });
-    VarInt(used as i32).encode(&mut w)?;
+    VarInt(used as i32).encode(out)?;
     let mut left = used;
     for word in words {
         let take = left.min(8);
         if let Some(bytes) = word.to_le_bytes().get(..take) {
-            w.write_all(bytes)?;
+            out.put(bytes);
         }
         left -= take;
     }
@@ -176,13 +179,13 @@ fn decode_bit_set<'a>(r: &mut &'a [u8]) -> Result<Cow<'a, [u64]>> {
 }
 
 impl EncodeTrait for LightData<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        encode_bit_set(&self.sky_light_mask, &mut w)?;
-        encode_bit_set(&self.block_light_mask, &mut w)?;
-        encode_bit_set(&self.empty_sky_light_mask, &mut w)?;
-        encode_bit_set(&self.empty_block_light_mask, &mut w)?;
-        self.sky_light_arrays.encode(&mut w)?;
-        self.block_light_arrays.encode(&mut w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        encode_bit_set(&self.sky_light_mask, out)?;
+        encode_bit_set(&self.block_light_mask, out)?;
+        encode_bit_set(&self.empty_sky_light_mask, out)?;
+        encode_bit_set(&self.empty_block_light_mask, out)?;
+        self.sky_light_arrays.encode(out)?;
+        self.block_light_arrays.encode(out)
     }
 }
 
@@ -199,36 +202,23 @@ impl<'a> DecodeTrait<'a> for LightData<'a> {
     }
 }
 
-impl Default for LightData<'_> {
-    fn default() -> Self {
-        Self {
-            sky_light_mask: Cow::Borrowed(&[]),
-            block_light_mask: Cow::Borrowed(&[]),
-            empty_sky_light_mask: Cow::Borrowed(&[]),
-            empty_block_light_mask: Cow::Borrowed(&[]),
-            sky_light_arrays: Cow::Borrowed(&[]),
-            block_light_arrays: Cow::Borrowed(&[]),
-        }
-    }
-}
-
 #[derive(Clone, PartialEq, Debug)]
 pub struct ChunkDataBlockEntity<'a> {
     pub packed_xz: i8,
     pub y: i16,
     pub kind: BlockEntityType,
-    pub data: Cow<'a, NbtCompound>,
+    pub data: Cow<'a, Compound>,
 }
 
 impl EncodeTrait for ChunkDataBlockEntity<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.packed_xz.encode(&mut w)?;
-        self.y.encode(&mut w)?;
-        self.kind.encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.packed_xz.encode(out)?;
+        self.y.encode(out)?;
+        self.kind.encode(out)?;
         if self.data.is_empty() {
-            END_ID.encode(w)
+            END_ID.encode(out)
         } else {
-            self.data.encode(w)
+            self.data.encode(out)
         }
     }
 }
@@ -241,9 +231,9 @@ impl<'a> DecodeTrait<'a> for ChunkDataBlockEntity<'a> {
         let data = match r.split_first() {
             Some((&END_ID, rest)) => {
                 *r = rest;
-                NbtCompound::new()
+                Compound::new()
             }
-            _ => NbtCompound::decode(r)?,
+            _ => Compound::decode(r)?,
         };
         Ok(Self {
             packed_xz,
@@ -269,8 +259,8 @@ pub struct ChunkBlockUpdateEntry {
 }
 
 impl mcrs_minecraft_protocol::Encode for ChunkBlockUpdateEntry {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        VarLong(self.0 as _).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarLong(self.0 as _).encode(out)
     }
 }
 
@@ -313,7 +303,7 @@ pub fn encode_section<B: SectionEntry<Section = Blocks> + Hash + Eq>(
     biomes: &PalettedContainer<u8, { Biomes::SIZE }>,
     direct_bits: SectionDirectBits,
     kind_of: impl Fn(B) -> CellKind,
-    mut w: impl Write,
+    out: &mut impl Sink,
 ) -> Result<(), ContainerError> {
     let mut not_air = 0u16;
     let mut fluid = 0u16;
@@ -327,11 +317,10 @@ pub fn encode_section<B: SectionEntry<Section = Blocks> + Hash + Eq>(
     };
     blocks.for_each_counted(&mut tally);
     for count in [not_air, fluid] {
-        w.write_all(&count.to_be_bytes())
-            .map_err(|error| ContainerError::Write(error.kind()))?;
+        out.put(&count.to_be_bytes());
     }
-    encode_container(blocks, direct_bits.blocks, &mut w)?;
-    encode_container(biomes, direct_bits.biomes, w)
+    encode_container(blocks, direct_bits.blocks, out)?;
+    encode_container(biomes, direct_bits.biomes, out)
 }
 
 impl ChunkSection {
@@ -342,6 +331,16 @@ impl ChunkSection {
             biomes: decode_container(r, direct_bits.biomes)?,
         })
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, thiserror::Error)]
+pub enum SectionsError {
+    #[error("chunk section {index}: {error}")]
+    Blocks { index: usize, error: Error },
+    #[error("biomes of chunk section {index}: {error}")]
+    Biomes { index: usize, error: Error },
+    #[error("{0} bytes follow the chunk sections")]
+    TrailingBytes(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Encode, Decode)]
@@ -356,21 +355,21 @@ impl ColumnBiomesData<'_> {
         &self,
         section_count: usize,
         biome_registry_len: usize,
-    ) -> Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>> {
+    ) -> std::result::Result<Vec<PalettedContainer<u8, { Biomes::SIZE }>>, SectionsError> {
         let direct_bits = direct_bits(biome_registry_len);
         let mut r = self.data;
-        let sections = (0..section_count)
-            .map(|index| {
-                decode_container(&mut r, direct_bits)
-                    .map_err(mcrs_minecraft_protocol::Error::from)
-                    .with_context(|| format!("biomes of chunk section {index}"))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        ensure!(
-            r.is_empty(),
-            "{} bytes left over after the biomes of {section_count} chunk sections",
-            r.len()
-        );
+        let mut sections = reserved_vec(section_count.min(r.len()));
+        for index in 0..section_count {
+            let section =
+                decode_container(&mut r, direct_bits).map_err(|error| SectionsError::Biomes {
+                    index,
+                    error: error.into(),
+                })?;
+            sections.push(section);
+        }
+        if !r.is_empty() {
+            return Err(SectionsError::TrailingBytes(r.len()));
+        }
         Ok(sections)
     }
 }
@@ -381,21 +380,19 @@ impl ChunkData<'_> {
         section_count: usize,
         block_state_count: usize,
         biome_registry_len: usize,
-    ) -> Result<Vec<ChunkSection>> {
+    ) -> std::result::Result<Vec<ChunkSection>, SectionsError> {
         let direct_bits =
             SectionDirectBits::of_block_states_and_biomes(block_state_count, biome_registry_len);
         let mut r = self.data;
-        let sections = (0..section_count)
-            .map(|index| {
-                ChunkSection::read(&mut r, direct_bits)
-                    .with_context(|| format!("chunk section {index}"))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        ensure!(
-            r.is_empty(),
-            "{} bytes left over after {section_count} chunk sections",
-            r.len()
-        );
+        let mut sections = reserved_vec(section_count.min(r.len()));
+        for index in 0..section_count {
+            let section = ChunkSection::read(&mut r, direct_bits)
+                .map_err(|error| SectionsError::Blocks { index, error })?;
+            sections.push(section);
+        }
+        if !r.is_empty() {
+            return Err(SectionsError::TrailingBytes(r.len()));
+        }
         Ok(sections)
     }
 }

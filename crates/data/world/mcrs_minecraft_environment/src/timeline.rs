@@ -15,7 +15,7 @@ use mcrs_minecraft_environment_attribute::info;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 fn positive_period<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
-    match Option::<i64>::deserialize(d)? {
+    match mcrs_minecraft_codec::strict::<D, Option<i64>>(d)? {
         Some(period) if period > 0 => u32::try_from(period)
             .map(Some)
             .map_err(|_| D::Error::custom(format!("period_ticks {period} is too large"))),

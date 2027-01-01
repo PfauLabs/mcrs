@@ -1,4 +1,5 @@
 use core::array;
+use mcrs_minecraft_nbt::Compare;
 
 use bevy::prelude::Resource;
 use mcrs_minecraft_creative_content::BuiltCreativeContent;
@@ -115,7 +116,7 @@ impl CreativeTabContent {
                     .lists
                     .tab_search_list(tab.id())
                     .iter()
-                    .any(|held| held.same_components(stack))
+                    .any(|held| held.same_components(stack, &mut Compare::default()))
         })
     }
 

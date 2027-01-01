@@ -11,7 +11,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_snbt::parse_compound;
@@ -176,7 +176,8 @@ fn inv_cre_004_the_creative_packet_sets_a_stack_with_its_patch() {
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    let stack = WireStackWithLength::write(Some(patched_stone().as_template()), &names)
+    let mut bytes = Vec::new();
+    let stack = WireStackWithLength::write(Some(patched_stone().as_template()), &names, &mut bytes)
         .expect("the stack encodes");
     body.extend_from_slice(stack.bytes());
     world.trigger(Received::<ServerboundSetCreativeModeSlot>::new(
@@ -220,7 +221,7 @@ fn inv_cre_007_a_stack_whose_name_hovers_an_unreadable_item_disconnects() {
         let player = joined(world);
         world.entity_mut(player).insert(PlayerGameMode(mode));
         let mut text = Vec::new();
-        NbtTag::Compound(parse_compound(&name).expect("a text"))
+        Tag::Compound(parse_compound(&name).expect("a text"))
             .encode(&mut text)
             .expect("the text encodes");
         let kind = DataComponentType::CustomName.id().number();

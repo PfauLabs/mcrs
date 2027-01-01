@@ -5,9 +5,11 @@ use glam::{DVec3, IVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt_serde::from_compound;
-use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::{BlockPos, BoundingBox};
@@ -39,14 +41,14 @@ pub struct Template {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nbt: Option<NbtCompound>,
+    pub nbt: Option<Compound>,
     pub pos: [i32; 3],
     pub state: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateEntity {
-    pub nbt: NbtCompound,
+    pub nbt: Compound,
     #[serde(rename = "blockPos")]
     pub block_pos: [i32; 3],
     pub pos: [f64; 3],
@@ -102,7 +104,7 @@ pub struct FrozenPalette {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FrozenBlockEntity {
-    pub compound: NbtCompound,
+    pub compound: Compound,
     pub front: JigsawFront,
 }
 
@@ -149,7 +151,7 @@ fn report_block_entity(
     template: &ResourceLocationBuf,
     pos: [u16; 3],
     resolved: &ResolvedState,
-    nbt: &NbtCompound,
+    nbt: &Compound,
     definitions: &BlockDefinitions,
 ) {
     let Some(kind) = resolved.block_entity else {
@@ -518,7 +520,7 @@ impl Template {
         id: &ResourceLocationBuf,
         size: [u16; 3],
         expected: usize,
-    ) -> Result<Vec<([u16; 3], usize, Option<&NbtCompound>)>, TemplateError> {
+    ) -> Result<Vec<([u16; 3], usize, Option<&Compound>)>, TemplateError> {
         let mut blocks = Vec::with_capacity(self.blocks.len());
         for (index, block) in self.blocks.iter().enumerate() {
             let inside = |p: i32, size: u16| (p >= 0 && p < i32::from(size)).then_some(p as u16);
@@ -579,7 +581,7 @@ struct PaletteFreeze {
 
 fn freeze_palette(
     report_as: Option<&ResourceLocationBuf>,
-    blocks: &[([u16; 3], usize, Option<&NbtCompound>)],
+    blocks: &[([u16; 3], usize, Option<&Compound>)],
     states: &[(&PaletteState, ResolvedState)],
     definitions: &BlockDefinitions,
 ) -> PaletteFreeze {
@@ -597,7 +599,7 @@ fn freeze_palette(
     let mut markers = Vec::new();
     for &(pos, entry, resolved, nbt) in &placed {
         if entry.id.as_str() == Block::StructureBlock.as_static_str() {
-            markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt)));
+            markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt.view())));
         } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
             jigsaws.extend(jigsaw_block(report_as, pos, resolved, nbt, definitions));
         }
@@ -624,10 +626,10 @@ fn freeze_palette(
     }
 }
 
-fn data_marker(pos: [u16; 3], nbt: &NbtCompound) -> Option<DataMarker> {
-    (nbt.get_string("mode") == Some("DATA")).then(|| DataMarker {
+fn data_marker(pos: [u16; 3], nbt: CompoundRef<'_>) -> Option<DataMarker> {
+    (nbt.get_str("mode").as_deref() == Some("DATA")).then(|| DataMarker {
         pos,
-        metadata: nbt.get_string("metadata").unwrap_or_default().to_owned(),
+        metadata: nbt.get_str("metadata").unwrap_or_default().into_owned(),
     })
 }
 
@@ -635,7 +637,7 @@ fn jigsaw_block(
     report_as: Option<&ResourceLocationBuf>,
     pos: [u16; 3],
     state: ResolvedState,
-    nbt: Option<&NbtCompound>,
+    nbt: Option<&Compound>,
     blocks: &BlockDefinitions,
 ) -> Option<JigsawBlock> {
     let warn = |error: &str| {
@@ -847,7 +849,8 @@ pub enum TemplateFileError {
 }
 
 pub fn decode_template(bytes: &[u8]) -> Result<Template, TemplateFileError> {
-    let template: Template = from_gzip_bytes(bytes)?;
+    let template: Template = from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited())
+        .map_err(mcrs_minecraft_nbt_serde::Error::into_error)?;
     if template.data_version != VERSION.world_version {
         return Err(TemplateFileError::DataVersion {
             found: template.data_version,
@@ -860,7 +863,7 @@ pub fn decode_template(bytes: &[u8]) -> Result<Template, TemplateFileError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource::rl;
     use mcrs_voxel::BlockPos;
@@ -877,21 +880,21 @@ mod tests {
         }
     }
 
-    fn block(pos: [i32; 3], state: i32, nbt: Option<NbtCompound>) -> TemplateBlock {
+    fn block(pos: [i32; 3], state: i32, nbt: Option<Compound>) -> TemplateBlock {
         TemplateBlock { nbt, pos, state }
     }
 
-    fn jigsaw_nbt(entries: &[(&str, NbtTag)]) -> NbtCompound {
-        let mut nbt = NbtCompound::new();
-        nbt.put_string("id", "minecraft:jigsaw".to_owned());
+    fn jigsaw_nbt(entries: &[(&str, Tag)]) -> Compound {
+        let mut nbt = Compound::new();
+        nbt.insert("id", "minecraft:jigsaw".to_owned());
         for (k, v) in entries {
-            nbt.put(k, v.clone());
+            nbt.insert(*k, v.clone());
         }
         nbt
     }
 
-    fn s(text: &str) -> NbtTag {
-        NbtTag::String(text.to_owned())
+    fn s(text: &str) -> Tag {
+        Tag::from(text.to_owned())
     }
 
     fn resolve(state: &PaletteState) -> Option<ResolvedState> {
@@ -913,9 +916,9 @@ mod tests {
         rl!("minecraft:test").to_buf()
     }
 
-    fn chest_nbt() -> NbtCompound {
-        let mut nbt = NbtCompound::new();
-        nbt.put_string("id", "minecraft:chest".to_owned());
+    fn chest_nbt() -> Compound {
+        let mut nbt = Compound::new();
+        nbt.insert("id", "minecraft:chest".to_owned());
         nbt
     }
 
@@ -1012,10 +1015,10 @@ mod tests {
                     0,
                     Some(jigsaw_nbt(&[
                         ("joint", s("loose")),
-                        ("name", NbtTag::Int(1)),
+                        ("name", Tag::Int(1)),
                         ("pool", s("Pool")),
                         ("target", s("a b")),
-                        ("placement_priority", NbtTag::List(Vec::new())),
+                        ("placement_priority", Tag::List(Vec::new().into())),
                         ("selection_priority", s("7")),
                     ])),
                 ),
@@ -1027,8 +1030,8 @@ mod tests {
                         ("name", s("minecraft:a")),
                         ("pool", s("minecraft:b")),
                         ("target", s("minecraft:c")),
-                        ("placement_priority", NbtTag::Short(2)),
-                        ("selection_priority", NbtTag::Long(3)),
+                        ("placement_priority", Tag::Short(2)),
+                        ("selection_priority", Tag::Long(3)),
                         (
                             "final_state",
                             s("minecraft:acacia_fence[east=false,north=false]]"),
@@ -1256,9 +1259,9 @@ mod tests {
             ("minecraft:redstone_lamp[lit=odd]", FinalState::NoState),
         ]
         .map(|(text, want)| (Some(jigsaw_nbt(&[("final_state", s(text))])), Some(want)));
-        let mut wrong_id = jigsaw_nbt(&[("final_state", NbtTag::Int(1))]);
-        wrong_id.put_string("id", "minecraft:test".to_owned());
-        wrong_id.put("components", NbtTag::Int(5));
+        let mut wrong_id = jigsaw_nbt(&[("final_state", Tag::Int(1))]);
+        wrong_id.insert("id", "minecraft:test".to_owned());
+        wrong_id.insert("components", Tag::Int(5));
         for (nbt, want) in cases
             .into_iter()
             .chain([(Some(wrong_id), Some(air)), (None, None)])
@@ -1279,8 +1282,8 @@ mod tests {
                 0,
                 Some(jigsaw_nbt(&[
                     ("name", s("a")),
-                    ("placement_priority", NbtTag::Float(-0.5)),
-                    ("selection_priority", NbtTag::Double(1.5)),
+                    ("placement_priority", Tag::Float(-0.5)),
+                    ("selection_priority", Tag::Double(1.5)),
                 ])),
             )],
         );
@@ -1293,9 +1296,9 @@ mod tests {
         );
     }
 
-    fn structure_block(pos: [i32; 3], entries: &[(&str, NbtTag)]) -> TemplateBlock {
+    fn structure_block(pos: [i32; 3], entries: &[(&str, Tag)]) -> TemplateBlock {
         let mut nbt = jigsaw_nbt(entries);
-        nbt.put("id", NbtTag::String("minecraft:structure_block".to_owned()));
+        nbt.insert("id", Tag::from("minecraft:structure_block".to_owned()));
         block(pos, 0, Some(nbt))
     }
 
@@ -1374,7 +1377,7 @@ mod tests {
         for entries in [
             &[][..],
             &[("mode", s("data"))],
-            &[("mode", NbtTag::Int(2)), ("metadata", NbtTag::Int(3))],
+            &[("mode", Tag::Int(2)), ("metadata", Tag::Int(3))],
         ] {
             let t = template(
                 vec![state("minecraft:structure_block", &[])],
@@ -1385,7 +1388,7 @@ mod tests {
         }
     }
 
-    fn entity(nbt: NbtCompound) -> TemplateEntity {
+    fn entity(nbt: Compound) -> TemplateEntity {
         TemplateEntity {
             nbt,
             block_pos: [1, 0, 2],
@@ -1399,14 +1402,14 @@ mod tests {
             ("id", s("minecraft:villager")),
             (
                 "Rotation",
-                NbtTag::List(vec![NbtTag::Float(90.0), NbtTag::Float(-5.0)]),
+                Tag::from(vec![Tag::Float(90.0), Tag::Float(-5.0)]),
             ),
-            ("Health", NbtTag::Float(20.0)),
+            ("Health", Tag::Float(20.0)),
             (
                 "VillagerData",
-                NbtTag::Compound(jigsaw_nbt(&[
+                Tag::Compound(jigsaw_nbt(&[
                     ("profession", s("minecraft:cleric")),
-                    ("level", NbtTag::Int(2)),
+                    ("level", Tag::Int(2)),
                 ])),
             ),
         ]);

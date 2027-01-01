@@ -3,10 +3,14 @@ name = "mcrs_minecraft_wire_macros"
 description = "Derive macros for the codec traits of mcrs_minecraft_wire"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["minecraft", "protocol", "derive", "codec"]
+categories = ["encoding", "game-development"]
 
 [lib]
 test = false
-doctest = false
 proc-macro = true
 
 [lints]
@@ -16,3 +20,6 @@ workspace = true
 proc-macro2.workspace = true
 quote.workspace = true
 syn = { workspace = true, features = ["full"] }
+
+[dev-dependencies]
+mcrs_minecraft_wire = { path = "../mcrs_minecraft_wire" }

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::table::{Decoded, TABLES, Table};
-use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
+use mcrs_minecraft_protocol::{BodyError, ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
@@ -100,7 +100,7 @@ enum Outcome {
     Failed(String),
 }
 
-fn outcome<P>(result: mcrs_minecraft_protocol::Result<Decoded<P>>, left: usize) -> Outcome {
+fn outcome<P>(result: Result<Decoded<P>, BodyError>, left: usize) -> Outcome {
     match result {
         Ok(Decoded::Packet(_)) => Outcome::Packet,
         Ok(Decoded::NotImplemented(name)) => Outcome::NotImplemented { name, left },
@@ -123,7 +123,7 @@ macro_rules! decode_in {
 
 macro_rules! decode_each_id {
     ($($table:ident: $enum:ident $(<$tlt:lifetime>)?, $state:ident, $side:ident in ($($module:tt)*) {
-        $($name:literal $(=> $ty:ident $(<$lt:lifetime>)?)?,)*
+        $($name:literal $(=> $ty:ident $(<$lt:lifetime>)? $([$charge:ident])?)?,)*
     })*) => {
         fn decode_each_id(body: &[u8]) -> Vec<(&'static str, i32, Outcome)> {
             let mut outcomes = Vec::new();

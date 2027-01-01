@@ -3,7 +3,7 @@ use crate::fixture::{
     chunk_parser, compress, container, nbt_bytes, read_region_record, section,
 };
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_region_file::{MethodRecovery, RecordMethod, RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 
@@ -13,9 +13,9 @@ fn external_chunks_come_from_the_mcc_file() {
     let root = chunk_nbt(
         33,
         2,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             1,
-            container(vec![NbtTag::Compound(block("minecraft:deepslate"))], None),
+            container(vec![Tag::Compound(block("minecraft:deepslate"))], None),
         ))],
     );
     fixture.external(33, 2, &compress(ZLIB, &nbt_bytes(&root)));

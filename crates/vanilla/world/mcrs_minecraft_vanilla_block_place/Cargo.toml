@@ -37,7 +37,6 @@ mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_location_predicate.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
@@ -49,7 +48,6 @@ mcrs_minecraft_vanilla_swing.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
-serde.workspace = true
 tracing.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true

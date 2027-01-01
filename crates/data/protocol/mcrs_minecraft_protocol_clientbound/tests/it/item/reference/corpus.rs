@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape_codec::{ItemPredicateFile, Saved, SavedSeed};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, read_saved_template, write_saved};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag, TagRef};
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use serde::Deserialize;
@@ -26,36 +26,36 @@ struct Family {
     failures: Vec<String>,
 }
 
-fn json_tree(json: &str) -> Result<NbtTag, String> {
+fn json_tree(json: &str) -> Result<Tag, String> {
     serde_json::from_str(json).map_err(|error| error.to_string())
 }
 
-fn as_json(tree: &NbtTag) -> Result<NbtTag, String> {
+fn as_json(tree: &Tag) -> Result<Tag, String> {
     json_tree(&serde_json::to_string(tree).map_err(|error| error.to_string())?)
 }
 
-fn with_count(template: &NbtTag) -> NbtTag {
+fn with_count(template: &Tag) -> Tag {
     let mut saved = match template {
-        NbtTag::String(id) => {
-            let mut saved = NbtCompound::new();
-            saved.put("id", NbtTag::String(id.clone()));
+        Tag::String(id) => {
+            let mut saved = Compound::new();
+            saved.insert("id", Tag::from(id.clone()));
             saved
         }
-        NbtTag::Compound(saved) => saved.clone(),
+        Tag::Compound(saved) => saved.clone(),
         other => return other.clone(),
     };
-    if saved.get("count").is_none() {
-        saved.put("count", NbtTag::Int(1));
+    if !saved.contains_key("count") {
+        saved.insert("count", Tag::Int(1));
     }
-    NbtTag::Compound(saved)
+    Tag::Compound(saved)
 }
 
 fn names(items: &ItemTable) -> RegistryNames<'_> {
     RegistryNames::new(test_registries(), items)
 }
 
-fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
-    let NbtTag::Compound(saved) = source else {
+fn patch_round_trip(source: &Tag, items: &ItemTable) -> Result<Tag, String> {
+    let Tag::Compound(saved) = source else {
         return Err("the patch is not an object".to_owned());
     };
     let names = names(items);
@@ -72,36 +72,36 @@ fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String
     let written = write_saved(&carrier, &names).map_err(|error| format!("{error:?}"))?;
     Ok(written
         .get("components")
-        .cloned()
-        .unwrap_or_else(|| NbtTag::Compound(NbtCompound::new())))
+        .map_or_else(|| Tag::Compound(Compound::new()), TagRef::to_tag))
 }
 
-fn predicate_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
+fn predicate_round_trip(source: &Tag, items: &ItemTable) -> Result<Tag, String> {
     let names = names(items);
-    let file = ItemPredicateFile::deserialize(TagDeserializer(source))
+    let file = ItemPredicateFile::deserialize(TagDeserializer(source.view()))
         .map_err(|error| error.to_string())?;
     BakedItemPredicate::read(&file, &names, test_registries())
         .map_err(|error| format!("{error:?}"))?;
     let mut bytes = Vec::new();
     SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, &names, &mut bytes)
         .ok_or("the item predicate has a saved seed")?
-        .deserialize(TagDeserializer(source))
+        .deserialize(TagDeserializer(source.view()))
         .map_err(|error| error.to_string())?;
     let saved = Saved::at_root(SHAPES, ITEM_PREDICATE_ROOT, &bytes, &names)
         .ok_or("the item predicate has a saved form")?;
     json_tree(&serde_json::to_string(&saved).map_err(|error| error.to_string())?)
 }
 
-fn template_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
+fn template_round_trip(source: &Tag, items: &ItemTable) -> Result<Tag, String> {
     let names = names(items);
     let template = read_saved_template(source, &names).map_err(|error| format!("{error:?}"))?;
     write_saved(&template, &names)
-        .map(NbtTag::Compound)
+        .map(Tag::Compound)
         .map_err(|error| format!("{error:?}"))
 }
 
 impl Family {
-    fn check(&mut self, form: Form, file: &str, at: &str, source: &NbtTag) {
+    fn check(&mut self, form: Form, file: &str, at: &str, source: TagRef<'_>) {
+        let source = &source.to_tag();
         self.values += 1;
         let items = test_item_table();
         let back = match form {
@@ -114,7 +114,7 @@ impl Family {
             Form::Patch | Form::ItemPredicate => source.clone(),
         };
         match back.and_then(|back| Ok((as_json(&back)?, as_json(&expected)?))) {
-            Ok((back, expected)) if back.eq_unordered(&expected) => {}
+            Ok((back, expected)) if back == expected => {}
             Ok((back, expected)) => self.failures.push(format!(
                 "{file} {at}: re-serialised as {back:?} but the asset has {expected:?}"
             )),
@@ -137,31 +137,24 @@ impl Family {
     }
 }
 
-fn run(name: &str, visit: impl Fn(&mut Family, &str, &NbtCompound)) -> Vec<String> {
+fn run(name: &str, visit: impl Fn(&mut Family, &str, CompoundRef<'_>)) -> Vec<String> {
     let mut family = Family::default();
     for file in vanilla_files(name, ".json").unwrap() {
         let text = String::from_utf8(vanilla_file(&file).unwrap()).unwrap();
         let root = json_tree(&text).unwrap_or_else(|e| panic!("{file}: {e}"));
-        let NbtTag::Compound(root) = root else {
+        let Tag::Compound(root) = root else {
             panic!("{file}: the root is not an object");
         };
         family.files += 1;
-        visit(&mut family, &file, &root);
+        visit(&mut family, &file, root.view());
     }
     family.finish(name)
 }
 
-fn string<'a>(map: &'a NbtCompound, key: &str) -> Option<&'a str> {
-    match map.get(key) {
-        Some(NbtTag::String(text)) => Some(text),
-        _ => None,
-    }
-}
-
-fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
+fn walk(family: &mut Family, file: &str, at: &str, value: TagRef<'_>) {
     let map = match value {
-        NbtTag::Compound(map) => map,
-        NbtTag::List(items) => {
+        TagRef::Compound(map) => map,
+        TagRef::List(items) => {
             for (i, item) in items.iter().enumerate() {
                 walk(family, file, &format!("{at}[{i}]"), item);
             }
@@ -169,7 +162,7 @@ fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
         }
         _ => return,
     };
-    let field = match string(map, "type") {
+    let field = match map.get_str("type").as_deref() {
         Some("minecraft:set_components") => Some((Form::Patch, "components")),
         Some("minecraft:match_tool") => Some((Form::ItemPredicate, "predicate")),
         Some("minecraft:filtered") => Some((Form::ItemPredicate, "item_filter")),
@@ -180,8 +173,8 @@ fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
     {
         family.check(form, file, &format!("{at}.{field}"), value);
     }
-    if map.get("trigger").is_some()
-        && let Some(NbtTag::Compound(conditions)) = map.get("conditions")
+    if map.contains_key("trigger")
+        && let Some(TagRef::Compound(conditions)) = map.get("conditions")
     {
         for field in ["item", "rod", "fired_from_weapon"] {
             if let Some(predicate) = conditions.get(field) {
@@ -190,7 +183,7 @@ fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
             }
         }
         for field in ["items", "ingredients"] {
-            if let Some(NbtTag::List(predicates)) = conditions.get(field) {
+            if let Some(TagRef::List(predicates)) = conditions.get(field) {
                 for (i, predicate) in predicates.iter().enumerate() {
                     let at = format!("{at}.conditions.{field}[{i}]");
                     family.check(Form::ItemPredicate, file, &at, predicate);
@@ -199,19 +192,19 @@ fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
         }
     }
     for field in ["minecraft:equipment", "minecraft:slots"] {
-        if let Some(NbtTag::Compound(slots)) = map.get(field) {
-            for (slot, predicate) in &slots.child_tags {
+        if let Some(TagRef::Compound(slots)) = map.get(field) {
+            for (slot, predicate) in slots.iter() {
                 let at = format!("{at}.{field}.{slot}");
                 family.check(Form::ItemPredicate, file, &at, predicate);
             }
         }
     }
-    if let Some(NbtTag::Compound(display)) = map.get("display")
+    if let Some(TagRef::Compound(display)) = map.get("display")
         && let Some(icon) = display.get("icon")
     {
         family.check(Form::Template, file, &format!("{at}.display.icon"), icon);
     }
-    for (key, child) in &map.child_tags {
+    for (key, child) in map.iter() {
         walk(family, file, &format!("{at}.{key}"), child);
     }
 }
@@ -221,8 +214,8 @@ mod exhaustive {
 
     fn recipe_results_are_item_stack_templates() -> Vec<String> {
         run("recipe", |family, file, root| {
-            let kind = string(root, "type").unwrap();
-            let field = match kind {
+            let kind = root.get_str("type").unwrap();
+            let field = match &*kind {
                 "minecraft:brewing" => "output",
                 _ => "result",
             };
@@ -230,12 +223,12 @@ mod exhaustive {
                 return;
             };
             let transmute = matches!(
-                kind,
+                &*kind,
                 "minecraft:crafting_transmute" | "minecraft:crafting_special_mapextending"
             );
-            if let NbtTag::Compound(result) = result
+            if let TagRef::Compound(result) = result
                 && transmute
-                && result.get("id").is_none()
+                && !result.contains_key("id")
             {
                 if let Some(components) = result.get("components") {
                     family.check(
@@ -253,7 +246,7 @@ mod exhaustive {
 
     fn loot_table_patches_and_predicates_round_trip() -> Vec<String> {
         run("loot_table", |family, file, root| {
-            walk(family, file, "", &NbtTag::Compound(root.clone()));
+            walk(family, file, "", TagRef::Compound(root));
         })
     }
 
@@ -263,7 +256,7 @@ mod exhaustive {
                 family.check(Form::Template, file, "gives", gives);
             }
             for field in ["wants", "additional_wants"] {
-                if let Some(NbtTag::Compound(cost)) = root.get(field)
+                if let Some(TagRef::Compound(cost)) = root.get(field)
                     && let Some(components) = cost.get("components")
                 {
                     family.check(
@@ -274,19 +267,19 @@ mod exhaustive {
                     );
                 }
             }
-            walk(family, file, "", &NbtTag::Compound(root.clone()));
+            walk(family, file, "", TagRef::Compound(root));
         })
     }
 
     fn predicate_files_hold_item_predicates() -> Vec<String> {
         run("predicate", |family, file, root| {
-            walk(family, file, "", &NbtTag::Compound(root.clone()));
+            walk(family, file, "", TagRef::Compound(root));
         })
     }
 
     fn advancement_icons_and_item_predicates_round_trip() -> Vec<String> {
         run("advancement", |family, file, root| {
-            walk(family, file, "", &NbtTag::Compound(root.clone()));
+            walk(family, file, "", TagRef::Compound(root));
         })
     }
 

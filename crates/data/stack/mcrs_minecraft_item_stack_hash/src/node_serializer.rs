@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use core::fmt;
 
-use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
+use mcrs_minecraft_nbt::ARRAY_MARKER;
 use serde::Serialize;
 use serde::ser;
 use serde::ser::Impossible;
@@ -142,7 +142,7 @@ impl<'scratch> ser::Serializer for NodeSerializer<'scratch> {
         variant: &'static str,
         value: &T,
     ) -> Result<Node, Unhashable> {
-        if name != NBT_ARRAY_TAG {
+        if name != ARRAY_MARKER {
             return Err(Unhashable);
         }
         array_hash(variant, value).map(Some)

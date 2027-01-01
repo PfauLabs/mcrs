@@ -1,7 +1,5 @@
-use std::io::Write;
-
 use glam::DVec3;
-use mcrs_minecraft_wire::{Decode, Encode, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink};
 
 #[derive(Copy, Clone, PartialEq, Default, Debug, Encode, Decode)]
 pub struct Look {
@@ -125,8 +123,8 @@ impl RelativeFlags {
 }
 
 impl Encode for RelativeFlags {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.bits().encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.bits().encode(out)
     }
 }
 

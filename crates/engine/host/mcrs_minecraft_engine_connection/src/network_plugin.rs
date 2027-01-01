@@ -8,7 +8,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_network::{FramingJob, KeepAliveSource};
 use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{
@@ -33,7 +33,7 @@ pub struct NetworkPlugin {
     pub hide_online_players: bool,
     pub enable_status: bool,
     pub rate_limit: InboundRateLimit,
-    pub nbt_budget: NbtBudget,
+    pub nbt_budget: Budget,
     pub login_mode: LoginMode,
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
@@ -54,7 +54,7 @@ impl Default for NetworkPlugin {
             hide_online_players: false,
             enable_status: true,
             rate_limit: InboundRateLimit::default(),
-            nbt_budget: NbtBudget::default(),
+            nbt_budget: Budget::default(),
             login_mode: LoginMode::default(),
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),

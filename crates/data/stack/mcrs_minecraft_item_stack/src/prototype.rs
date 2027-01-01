@@ -1,4 +1,5 @@
 use alloc::boxed::Box;
+use mcrs_minecraft_nbt::Compare;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ValueRef;
@@ -49,7 +50,7 @@ impl Prototype {
             ValueRef::new(&SHAPES, component, bytes),
             ValueRef::new(&SHAPES, component, base),
         ) {
-            (Some(value), Some(base)) => ValueView::same(value, base),
+            (Some(value), Some(base)) => ValueView::same(value, base, &mut Compare::default()),
             _ => false,
         }
     }

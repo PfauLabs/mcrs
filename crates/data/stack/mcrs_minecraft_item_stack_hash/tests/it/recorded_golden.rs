@@ -289,7 +289,7 @@ fn check(row: &Recorded, scratch: &mut HashScratch) -> Result<(), String> {
     let value = match &row.input {
         Some(input) => read_golden_input(component, kind, input, &json(&row.json))
             .map_err(|error| format!("{case}: {error}"))?,
-        None => read_saved_value(component, TagDeserializer(&recorded))
+        None => read_saved_value(component, TagDeserializer(recorded.view()))
             .map_err(|error| format!("{case}: reads the recorded NBT: {error}"))?,
     };
     let written = json_of(component, &value);
@@ -310,10 +310,10 @@ fn check(row: &Recorded, scratch: &mut HashScratch) -> Result<(), String> {
         )
     };
     let nbt = saved(&value);
-    ensure(nbt.eq_unordered(&recorded), || {
+    ensure(nbt == recorded, || {
         format!("{case}: nbt {nbt:?} is not {recorded:?}")
     })?;
-    let from_nbt = read_saved_value(component, TagDeserializer(&recorded))
+    let from_nbt = read_saved_value(component, TagDeserializer(recorded.view()))
         .map_err(|error| format!("{case}: reads the recorded NBT: {error}"))?;
     let expected = if row.json.contains("-0.0") {
         let positive_zero = row.json.replace("-0.0", "0.0");

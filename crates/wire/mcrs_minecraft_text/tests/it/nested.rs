@@ -1,27 +1,27 @@
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::encode_wire;
 use mcrs_minecraft_text::{DataSource, HoverEvent, Text};
 use mcrs_minecraft_wire::Decode;
 
 const DEPTH: usize = 200;
 
-fn map(entries: impl IntoIterator<Item = (&'static str, NbtTag)>) -> NbtTag {
-    let child_tags = entries
+fn map(entries: impl IntoIterator<Item = (&'static str, Tag)>) -> Tag {
+    let compound: Compound = entries
         .into_iter()
         .map(|(key, tag)| (key.to_owned(), tag))
         .collect();
-    NbtTag::Compound(NbtCompound { child_tags })
+    Tag::Compound(compound)
 }
 
-fn string(text: &str) -> NbtTag {
-    NbtTag::String(text.to_owned())
+fn string(text: &str) -> Tag {
+    Tag::from(text.to_owned())
 }
 
 type Nest<T> = fn(T) -> T;
 
 #[test]
 fn a_text_nested_to_depth_200_decodes_to_the_text_built_in_code() {
-    let rows: [(&str, Nest<NbtTag>, Nest<Text>); 2] = [
+    let rows: [(&str, Nest<Tag>, Nest<Text>); 2] = [
         (
             "hover_event",
             |value| {
@@ -37,7 +37,7 @@ fn a_text_nested_to_depth_200_decodes_to_the_text_built_in_code() {
         (
             "extra",
             |child| {
-                let extra = NbtTag::List(vec![child]);
+                let extra = Tag::from(vec![child]);
                 map([("text", string("a")), ("extra", extra)])
             },
             |child| Text::text("a") + child,

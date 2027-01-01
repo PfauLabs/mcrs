@@ -258,6 +258,7 @@ pub enum Feature {
     },
     EndGateway {
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         exit: Option<[i32; 3]>,
         exact: bool,
     },
@@ -273,6 +274,7 @@ pub enum Feature {
         #[serde(default, skip_serializing_if = "is_default")]
         crystal_invulnerable: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         crystal_beam_target: Option<[i32; 3]>,
     },
     FallenTree {
@@ -315,6 +317,7 @@ pub enum Feature {
         max_gen_offset: IntOr<16>,
         #[serde(default = "d_chance_0_05", skip_serializing_if = "is_chance_0_05")]
         noise_multiplier: UnitDouble,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         invalid_blocks_threshold: i32,
     },
     HugeBrownMushroom {
@@ -605,12 +608,16 @@ pub struct BlockColumnLayer {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EndSpike {
     #[serde(rename = "centerX", default, skip_serializing_if = "is_default")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub center_x: i32,
     #[serde(rename = "centerZ", default, skip_serializing_if = "is_default")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub center_z: i32,
     #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub radius: i32,
     #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub height: i32,
     #[serde(default, skip_serializing_if = "is_default")]
     pub guarded: bool,
@@ -714,6 +721,7 @@ pub enum StructureProcessor {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         heightmap: Option<HeightmapName>,
         #[serde(default, skip_serializing_if = "is_default")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         offset: i32,
     },
     JigsawReplacement,
@@ -758,8 +766,10 @@ pub struct LinearPos {
     #[serde(default, skip_serializing_if = "is_default")]
     pub max_chance: f64,
     #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub min_dist: i32,
     #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub max_dist: i32,
 }
 

@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NoiseSettings {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub min_y: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub height: NonZeroU32,
 }
 

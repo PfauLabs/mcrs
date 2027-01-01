@@ -4,8 +4,9 @@ mod vanilla_server;
 use anyhow::Context;
 use anyhow::bail;
 use mcrs_minecraft_fixtures::free_port;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt_serde::nbt_compress;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_probe_trace::Host;
 use mcrs_minecraft_probe_trace::PlayerBan;
 use mcrs_minecraft_probe_trace::Scenario;
@@ -131,13 +132,17 @@ impl Host for VanillaHost {
         Ok(serde_json::from_str(&text)?)
     }
 
-    fn read_player_file(&mut self, player: &str) -> anyhow::Result<NbtCompound> {
+    fn read_player_file(&mut self, player: &str) -> anyhow::Result<Compound> {
         let path = self
             .directory
             .join(PLAYER_DATA)
             .join(format!("{}.dat", operator::offline_profile_id(player)));
         let file = fs::File::open(&path).with_context(|| format!("no player file at {path:?}"))?;
-        Ok(nbt_compress::read_gzip_compound_tag(file)?)
+        Ok(from_gzip(
+            file,
+            DEFAULT_INFLATE_LIMIT,
+            &mut Budget::unlimited(),
+        )?)
     }
 
     fn console(&mut self, lines: &[String]) -> anyhow::Result<Vec<String>> {

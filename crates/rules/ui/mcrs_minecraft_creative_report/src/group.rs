@@ -1,8 +1,8 @@
 use core::fmt;
 
 use mcrs_minecraft_keys::creative_mode_tab;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::CompoundRef;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 
@@ -98,20 +98,19 @@ impl Group {
     }
 
     #[must_use]
-    pub(crate) fn holds(self, saved: &NbtCompound) -> bool {
-        let Some(NbtTag::String(id)) = saved.get("id") else {
+    pub(crate) fn holds(self, saved: CompoundRef<'_>) -> bool {
+        let Some(TagRef::String(id)) = saved.get("id") else {
             return false;
         };
-        if ResourceLocation::read(id).ok() != Some(self.item()) {
+        if ResourceLocation::read(&id.as_str()).ok() != Some(self.item()) {
             return false;
         }
-        let Some(NbtTag::Compound(components)) = saved.get("components") else {
+        let Some(TagRef::Compound(components)) = saved.get("components") else {
             return false;
         };
         components
-            .child_tags
             .iter()
-            .any(|(key, _)| ResourceLocation::read(key).ok() == Some(self.component()))
+            .any(|(key, _)| ResourceLocation::read(&key.as_str()).ok() == Some(self.component()))
     }
 }
 

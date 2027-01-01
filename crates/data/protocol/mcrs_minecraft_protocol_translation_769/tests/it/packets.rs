@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 
 use crate::run::{NEWER, OLDER, Run, encoded, id, item, stack, var};
@@ -25,7 +25,7 @@ fn direct_pattern() -> Vec<u8> {
     [
         var(0),
         encoded("minecraft:coast"),
-        encoded(NbtTag::String("t".to_string())),
+        encoded(Tag::from("t".to_string())),
         vec![0],
     ]
     .concat()
@@ -101,7 +101,7 @@ fn recipes_list_each_item_one_time() {
 #[test]
 fn an_advancement_packet_loses_its_last_boolean() {
     for (shows, degraded) in [(1, 0), (0, 1)] {
-        let text = || encoded(NbtTag::String("t".to_string()));
+        let text = || encoded(Tag::from("t".to_string()));
         let packet = |protocol, dyed: Vec<u8>, tail: Vec<u8>| {
             [
                 vec![0, 1],

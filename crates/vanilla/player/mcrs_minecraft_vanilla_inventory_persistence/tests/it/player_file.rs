@@ -1,3 +1,5 @@
+use mcrs_minecraft_nbt::TagRef;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use bevy_ecs::hierarchy::Children;
@@ -9,8 +11,8 @@ use mcrs_minecraft_engine_player_flow::apply_join_snapshot;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_snbt::parse_compound;
 
 use crate::fixture::DIRT;
@@ -70,7 +72,7 @@ fn inv_sav_001_002_a_file_loads_into_its_slots_and_an_autosave_writes_it_back() 
 
         let written = capture_file(world, player, CaptureCause::Autosave);
         let main = written
-            .get_as::<Vec<NbtCompound>>(&["Inventory"])
+            .get_as::<Vec<Compound>>(&["Inventory"])
             .expect("the inventory decodes")
             .expect("the inventory");
         let main: Vec<_> = main.iter().map(by_key).collect();
@@ -80,7 +82,7 @@ fn inv_sav_001_002_a_file_loads_into_its_slots_and_an_autosave_writes_it_back() 
             "the main slots: Slot, id and count, and no components"
         );
         let worn = written
-            .get_as::<BTreeMap<String, NbtCompound>>(&["equipment"])
+            .get_as::<BTreeMap<String, Compound>>(&["equipment"])
             .expect("the equipment decodes")
             .expect("the equipment");
         let worn: BTreeMap<_, _> = worn
@@ -103,9 +105,9 @@ fn inv_sav_001_002_a_file_loads_into_its_slots_and_an_autosave_writes_it_back() 
     }
 }
 
-fn components(saved: &NbtCompound) -> Option<BTreeMap<&str, &NbtTag>> {
+fn components(saved: &Compound) -> Option<BTreeMap<Cow<'_, str>, TagRef<'_>>> {
     match saved.get("components") {
-        Some(NbtTag::Compound(components)) => Some(by_key(components)),
+        Some(TagRef::Compound(components)) => Some(by_key(components)),
         _ => None,
     }
 }
@@ -123,7 +125,7 @@ fn inv_sav_001_002_a_stack_keeps_its_patch_through_the_file() {
 
     let file = capture_file(saving, player, CaptureCause::Autosave);
     let main = file
-        .get_as::<Vec<NbtCompound>>(&["Inventory"])
+        .get_as::<Vec<Compound>>(&["Inventory"])
         .expect("the inventory decodes")
         .expect("the inventory");
     let [written] = main.as_slice() else {
@@ -198,9 +200,9 @@ fn a_file_with_a_stack_that_does_not_load_is_unreadable() {
             r#"{{"minecraft:custom_name": {{text: "x", hover_event: {{action: "show_item", id: "{id}"}}}}}}"#
         );
         let mut stack = slotted(1, "stone", 1);
-        stack.put(
+        stack.insert(
             "components",
-            NbtTag::Compound(parse_compound(&components).expect("the components")),
+            Tag::Compound(parse_compound(&components).expect("the components")),
         );
         stack
     };

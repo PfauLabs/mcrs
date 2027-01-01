@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::SerializeMap;
@@ -124,11 +124,11 @@ fn read_entry(
 
 pub fn fold_layers<'a>(
     attribute: EnvironmentAttribute,
-    layers: impl IntoIterator<Item = &'a NbtCompound>,
+    layers: impl IntoIterator<Item = impl Into<CompoundRef<'a>>>,
 ) -> Result<AttributeValue, AttributeReadError> {
     let key = attribute.as_static_str();
     let mut value = default_value(attribute);
-    for tag in layers.into_iter().filter_map(|layer| layer.get(key)) {
+    for tag in layers.into_iter().filter_map(|layer| layer.into().get(key)) {
         value = read_entry(attribute, tag.into(), Form::Network)?.apply(value);
     }
     Ok(value.sanitized(attribute))
@@ -139,7 +139,8 @@ fn read_operation(source: Option<DataValueRef<'_>>) -> Result<Operation, Attribu
     let name = source
         .as_str()
         .ok_or(AttributeReadError::ModifierNotString)?;
-    Operation::from_name(name).ok_or_else(|| AttributeReadError::UnknownModifier(name.to_owned()))
+    Operation::from_name(&name)
+        .ok_or_else(|| AttributeReadError::UnknownModifier(name.into_owned()))
 }
 
 impl Serialize for ModifierEntry {

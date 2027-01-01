@@ -11,11 +11,8 @@ use crate::error::UpdateError;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReportBlock {
-    #[expect(
-        dead_code,
-        reason = "the report is read with deny_unknown_fields, so the field is declared and never read"
-    )]
-    properties: Option<IgnoredAny>,
+    #[serde(rename = "properties")]
+    _properties: Option<IgnoredAny>,
     states: Vec<ReportState>,
 }
 

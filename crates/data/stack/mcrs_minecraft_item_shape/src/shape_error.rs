@@ -28,6 +28,7 @@ pub enum ShapeError {
         name: Option<ResourceLocationBuf>,
     },
     TooDeep,
+    QuotaExceeded,
     TooManyNestedEvents {
         max: u8,
     },
@@ -141,6 +142,7 @@ impl fmt::Display for ShapeError {
                     None => Ok(()),
                 }
             }
+            Self::QuotaExceeded => formatter.write_str("the network NBT exceeds its budget"),
             Self::TooDeep => formatter.write_str("the value is deeper than 512 levels"),
             Self::TooManyNestedEvents { max } => {
                 write!(formatter, "the value nests more than {max} events")

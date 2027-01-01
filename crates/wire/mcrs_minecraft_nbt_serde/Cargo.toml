@@ -3,21 +3,34 @@ name = "mcrs_minecraft_nbt_serde"
 description = "The serde format of NBT over the binary form and the tag tree, the gzip files and serde values on the wire"
 version.workspace = true
 edition.workspace = true
-
-[lib]
-doctest = false
+license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["minecraft", "nbt", "serde", "serialization"]
+categories = ["encoding", "game-development"]
 
 [lints]
 workspace = true
 
 [dependencies]
 serde.workspace = true
-mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt = { workspace = true, features = ["serde", "wire"] }
 mcrs_minecraft_wire.workspace = true
 
 flate2.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_test_alloc.workspace = true
+criterion = { workspace = true }
+serde_derive = { version = "1", features = ["deserialize_in_place"] }
+
+[[bench]]
+name = "nbt"
+harness = false
+
+[[bench]]
+name = "tree"
+harness = false

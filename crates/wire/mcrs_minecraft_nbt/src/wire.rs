@@ -1,148 +1,128 @@
-use std::io::{self, Cursor, Seek, SeekFrom, Write};
+use alloc::vec::Vec;
 
-use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result};
+#[cfg(feature = "wire")]
+use mcrs_minecraft_wire::Sink;
 
-use crate::nbt_read_helper::NbtReadHelper;
-use crate::nbt_tag::{NbtTag, Step, skip_run};
+use crate::error::{MAX_DEPTH, WriteError};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WireString<'a> {
-    Key(&'a [u8]),
-    Value(&'a [u8]),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WireNbt<'a>(pub &'a [u8]);
-
-impl<'a> Decode<'a> for WireNbt<'a> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        split_wire(r).map(Self)
-    }
-}
-
-impl Encode for WireNbt<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        Ok(w.write_all(self.0)?)
-    }
-}
-
-pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
-    split_wire_below(r, 0)
-}
-
-pub fn split_wire_below<'a>(r: &mut &'a [u8], level: u32) -> Result<&'a [u8]> {
-    split(r, level, &mut skip_run)
-}
-
-pub fn split_wire_strings<'a>(
-    r: &mut &'a [u8],
-    mut visit: impl FnMut(WireString<'a>),
-) -> Result<&'a [u8]> {
-    split(r, 0, &mut |reader, step| match step {
-        Step::Key(len) => lend(reader, len).map(|key| visit(WireString::Key(key))),
-        Step::String(len) => lend(reader, len).map(|value| visit(WireString::Value(value))),
-        Step::Run(_) => skip_run(reader, step),
-    })
-}
-
-pub fn split_wire_payload<'a>(r: &mut &'a [u8], tag_id: u8, level: u32) -> Result<&'a [u8]> {
-    split_payload(r, tag_id, level, Root::Payload, &mut skip_run)
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Root {
-    Tag,
-    Payload,
-}
-
-fn split<'a, F>(r: &mut &'a [u8], level: u32, step: &mut F) -> Result<&'a [u8]>
-where
-    F: FnMut(&mut NbtReadHelper<Cursor<&'a [u8]>>, Step) -> std::result::Result<(), crate::Error>,
-{
-    let Some(&tag_id) = r.first() else {
-        return Err(ErrorKind::UnexpectedEnd.into());
-    };
-    if tag_id == crate::END_ID {
-        return Err(Error::invalid("a network NBT tag must not be TAG_End"));
-    }
-    split_payload(r, tag_id, level, Root::Tag, step)
-}
-
-fn split_payload<'a, F>(
-    r: &mut &'a [u8],
-    tag_id: u8,
-    level: u32,
-    root: Root,
-    step: &mut F,
-) -> Result<&'a [u8]>
-where
-    F: FnMut(&mut NbtReadHelper<Cursor<&'a [u8]>>, Step) -> std::result::Result<(), crate::Error>,
-{
-    let input = *r;
-    let mut reader = NbtReadHelper::new(Cursor::new(input)).below_level(level);
-    if root == Root::Tag {
-        reader.read_root_kind().map_err(Error::other)?;
-    }
-    NbtTag::walk_data(&mut reader, tag_id, step).map_err(Error::other)?;
-    let end = usize::try_from(reader.reader.position())
-        .map_err(|_| Error::from(ErrorKind::UnexpectedEnd))?;
-    let (tag, rest) = input
-        .split_at_checked(end)
-        .ok_or(ErrorKind::UnexpectedEnd)?;
-    *r = rest;
-    Ok(tag)
-}
-
-pub fn positive_zero_in_place(tag: &mut [u8]) -> Result<()> {
-    let Some(&tag_id) = tag.first() else {
-        return Err(ErrorKind::UnexpectedEnd.into());
-    };
-    crate::without_nbt_budget(|| {
-        let mut reader = NbtReadHelper::new(Cursor::new(tag));
-        reader.read_root_kind()?;
-        NbtTag::walk_data(&mut reader, tag_id, &mut positive_zero_run)
-    })
-    .map_err(Error::other)
-}
-
-fn lend<'a>(
-    reader: &mut NbtReadHelper<Cursor<&'a [u8]>>,
-    len: usize,
-) -> std::result::Result<&'a [u8], crate::Error> {
-    let input: &'a [u8] = reader.reader.get_ref();
-    let bytes = usize::try_from(reader.reader.position())
-        .ok()
-        .and_then(|start| input.get(start..start.checked_add(len)?))
-        .ok_or_else(|| crate::Error::Incomplete(io::ErrorKind::UnexpectedEof.into()))?;
-    reader.skip_bytes(len as i64)?;
-    Ok(bytes)
-}
-
-fn positive_zero_run(
-    reader: &mut NbtReadHelper<Cursor<&mut [u8]>>,
-    step: Step,
-) -> std::result::Result<(), crate::Error> {
-    let Step::Run(run) = step else {
-        return skip_run(reader, step);
-    };
-    let zero: &[u8] = match run.kind {
-        crate::FLOAT_ID => &[0; 4],
-        crate::DOUBLE_ID => &[0; 8],
-        _ => return reader.skip_bytes(run.count as i64 * run.size),
-    };
-    for _ in 0..run.count {
-        let negative_zero = if run.kind == crate::FLOAT_ID {
-            reader.get_i32()? == i32::MIN
-        } else {
-            reader.get_i64()? == i64::MIN
-        };
-        if negative_zero {
-            reader
-                .reader
-                .seek(SeekFrom::Current(-run.size))
-                .and_then(|_| reader.reader.write_all(zero))
-                .map_err(crate::Error::Incomplete)?;
+#[cfg(feature = "wire")]
+impl From<crate::error::ReadError> for mcrs_minecraft_wire::Error {
+    #[cold]
+    fn from(error: crate::error::ReadError) -> Self {
+        use crate::error::ReadError;
+        use mcrs_minecraft_wire::ErrorKind;
+        match error {
+            ReadError::UnexpectedEnd => ErrorKind::UnexpectedEnd,
+            ReadError::TooDeep => ErrorKind::TooDeep {
+                max: crate::error::MAX_DEPTH,
+            },
+            ReadError::NegativeLength(length) => ErrorKind::NegativeLength(length),
+            ReadError::UnknownKind(tag) => ErrorKind::UnknownTag {
+                ty: "NBT kind",
+                tag: tag.into(),
+            },
+            ReadError::EndRoot => ErrorKind::Invalid("a network NBT tag must not be TAG_End"),
+            ReadError::RootKind(_) => {
+                ErrorKind::Invalid("the root of a file NBT is not a compound")
+            }
+            ReadError::EndList(_) => ErrorKind::Invalid("a list of TAG_End has a length above 0"),
+            ReadError::TooLarge => ErrorKind::Invalid("an NBT list or compound is too large"),
+            ReadError::Text => ErrorKind::InvalidUtf8,
+            ReadError::Budget => ErrorKind::Invalid("the network NBT exceeds its budget"),
         }
+        .into()
     }
+}
+
+#[cfg(feature = "wire")]
+impl From<crate::error::MalformedString> for mcrs_minecraft_wire::Error {
+    #[cold]
+    fn from(_: crate::error::MalformedString) -> Self {
+        mcrs_minecraft_wire::ErrorKind::InvalidUtf8.into()
+    }
+}
+
+pub(crate) trait Output {
+    fn reserve_bytes(&mut self, additional: usize);
+    fn put_bytes(&mut self, bytes: &[u8]);
+    fn put_padded<const N: usize>(&mut self, bytes: &[u8; N], len: usize);
+}
+
+impl Output for Vec<u8> {
+    #[inline(always)]
+    fn reserve_bytes(&mut self, additional: usize) {
+        self.reserve(additional);
+    }
+
+    #[inline(always)]
+    fn put_bytes(&mut self, bytes: &[u8]) {
+        self.extend_from_slice(bytes);
+    }
+
+    #[inline(always)]
+    fn put_padded<const N: usize>(&mut self, bytes: &[u8; N], len: usize) {
+        let end = self.len() + len;
+        self.extend_from_slice(bytes);
+        self.truncate(end);
+    }
+}
+
+#[cfg(feature = "wire")]
+pub(crate) struct SinkOutput<'a, S>(pub(crate) &'a mut S);
+
+#[cfg(feature = "wire")]
+impl<S: Sink> Output for SinkOutput<'_, S> {
+    #[inline]
+    fn reserve_bytes(&mut self, _additional: usize) {}
+
+    #[inline]
+    fn put_bytes(&mut self, bytes: &[u8]) {
+        self.0.put(bytes);
+    }
+
+    #[inline(always)]
+    fn put_padded<const N: usize>(&mut self, bytes: &[u8; N], len: usize) {
+        self.0.put_prefix(bytes, len);
+    }
+}
+
+#[inline]
+pub(crate) fn check_level(level: u32) -> Result<(), WriteError> {
+    if level > MAX_DEPTH {
+        Err(WriteError::TooDeep)
+    } else {
+        Ok(())
+    }
+}
+
+pub(crate) fn check_length(
+    out: &mut Vec<u8>,
+    start: usize,
+    result: Result<(), WriteError>,
+) -> Result<(), WriteError> {
+    let result = result.and_then(|()| {
+        if out.len() - start > i32::MAX as usize {
+            Err(WriteError::TooLarge)
+        } else {
+            Ok(())
+        }
+    });
+    if result.is_err() {
+        out.truncate(start);
+    }
+    result
+}
+
+#[inline(always)]
+pub(crate) fn count(length: usize) -> Result<[u8; 4], WriteError> {
+    i32::try_from(length)
+        .map(i32::to_be_bytes)
+        .map_err(|_| WriteError::TooLarge)
+}
+
+#[inline(always)]
+pub(crate) fn array(out: &mut impl Output, bytes: &[u8], size: usize) -> Result<(), WriteError> {
+    out.put_bytes(&count(bytes.len() / size)?);
+    out.put_bytes(bytes);
     Ok(())
 }

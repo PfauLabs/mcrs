@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{TagReference, tag_reference};
 use mcrs_minecraft_protocol::frame::TransformFault;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::TagRef;
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_core::{
@@ -91,29 +91,27 @@ impl<'a> ShortTags<'a> {
         }
         let ClientboundRegistryData { entries, .. } = decode_registry_data(body)?;
         for data in entries.iter().filter_map(|entry| entry.data.as_deref()) {
-            self.walk("", data, None);
+            self.walk("", data.view(), None);
         }
         Ok(())
     }
 
-    fn walk(&mut self, field: &str, tag: &NbtTag, kind: Option<&str>) {
+    fn walk(&mut self, field: &str, tag: TagRef<'_>, kind: Option<&str>) {
         match tag {
-            NbtTag::Compound(compound) => {
-                let kind = match compound.get("type") {
-                    Some(NbtTag::String(kind)) => Some(kind.as_str()),
-                    _ => None,
-                };
-                for (field, tag) in &compound.child_tags {
+            TagRef::Compound(compound) => {
+                let kind = compound.get_str("type");
+                for (field, tag) in compound.iter() {
+                    self.walk(&field.as_str(), tag, kind.as_deref());
+                }
+            }
+            TagRef::List(list) => {
+                for tag in list.iter() {
                     self.walk(field, tag, kind);
                 }
             }
-            NbtTag::List(list) => {
-                for tag in list {
-                    self.walk(field, tag, kind);
-                }
-            }
-            NbtTag::String(text) => {
-                self.referenced.extend(tag_reference(field, text, kind));
+            TagRef::String(text) => {
+                self.referenced
+                    .extend(tag_reference(field, &text.as_str(), kind));
             }
             _ => {}
         }

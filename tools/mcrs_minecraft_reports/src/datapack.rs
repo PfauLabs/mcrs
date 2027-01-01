@@ -7,27 +7,22 @@ use serde::de::IgnoredAny;
 
 use crate::ReportError;
 
-#[expect(
-    dead_code,
-    reason = "the datapack listing is read with deny_unknown_fields, so its other registries key is declared and never read"
-)]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Datapack {
-    others: IgnoredAny,
+    #[serde(rename = "others")]
+    _others: IgnoredAny,
     pub registries: BTreeMap<String, Flags>,
 }
 
-#[expect(
-    dead_code,
-    reason = "the flags are read with deny_unknown_fields, so the stable and tags keys are declared and never read"
-)]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Flags {
     pub elements: bool,
-    stable: bool,
-    tags: bool,
+    #[serde(rename = "stable")]
+    _stable: bool,
+    #[serde(rename = "tags")]
+    _tags: bool,
 }
 
 impl Datapack {

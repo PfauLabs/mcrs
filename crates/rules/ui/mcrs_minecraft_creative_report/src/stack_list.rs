@@ -1,11 +1,11 @@
 use crate::{Group, ListKind, ReportError};
 use core::ops::Range;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Clone, Debug)]
 pub struct StackList {
-    stacks: Vec<NbtCompound>,
+    stacks: Vec<Compound>,
     spans: Vec<GroupSpan>,
 }
 
@@ -13,14 +13,14 @@ impl StackList {
     pub(crate) fn locate(
         tab: ResourceLocation<'_>,
         list: ListKind,
-        stacks: Vec<NbtCompound>,
+        stacks: Vec<Compound>,
     ) -> Result<Self, ReportError> {
         let mut spans: Vec<GroupSpan> = Vec::new();
         for group in Group::of_list(tab, list) {
             let mut members = stacks
                 .iter()
                 .enumerate()
-                .filter(|(_, saved)| group.holds(saved))
+                .filter(|(_, saved)| group.holds(saved.view()))
                 .map(|(index, _)| index);
             let Some(start) = members.next() else {
                 continue;
@@ -46,7 +46,7 @@ impl StackList {
     }
 
     #[must_use]
-    pub fn stacks(&self) -> &[NbtCompound] {
+    pub fn stacks(&self) -> &[Compound] {
         &self.stacks
     }
 

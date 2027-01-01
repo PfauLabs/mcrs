@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_registries::Registries;
 
 use crate::case_links::CaseLinks;
@@ -280,7 +281,7 @@ impl Evaluator<'_> {
         };
         case.wire.as_deref().is_some_and(|bytes| {
             ValueRef::new(&SHAPES, component, bytes)
-                .is_some_and(|case| ValueView::same_saved(case, wire))
+                .is_some_and(|case| ValueView::same_saved(case, wire, &mut Compare::default()))
         })
     }
 

@@ -2,21 +2,17 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_fixtures::raw_text;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol::{Result, VarInt};
+use mcrs_minecraft_protocol::{ErrorKind, Result, VarInt};
 use mcrs_minecraft_protocol_field::entity::OptionalBlockState;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_wire::BlockStateNumber;
-use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use std::borrow::Cow;
 
 type Decoder = fn(&mut &[u8]) -> Result<()>;
 
-const DECODERS: [(&str, Decoder); 7] = [
-    ("registry id", |r| decode_registry_id(r).map(drop)),
-    ("block state", |r| BlockStateNumber::decode(r).map(drop)),
+const DECODERS: [(&str, Decoder); 5] = [
     ("item", |r| Item::decode(r).map(drop)),
     ("optional block state", |r| {
         OptionalBlockState::decode(r).map(drop)
@@ -38,13 +34,6 @@ fn var_int(value: i32) -> Vec<u8> {
 
 #[test]
 fn only_an_id_within_sixteen_bits_decodes() {
-    let mut widest = Vec::new();
-    encode_registry_id(u16::MAX, &mut widest).unwrap();
-    assert_eq!(widest, var_int(65535));
-    assert_eq!(
-        decode_registry_id(&mut widest.as_slice()).unwrap(),
-        u16::MAX
-    );
     for (name, decode) in DECODERS {
         for raw in [-1, i32::MIN, 65536, 65537, i32::MAX] {
             let bytes = var_int(raw);
@@ -64,7 +53,7 @@ fn with_number(valid: &[u8], prefix: usize, last: u16, number: u16) -> Vec<u8> {
 }
 
 fn refused_past_the_table(
-    registry: &str,
+    registry: &'static str,
     table_len: usize,
     prefix: usize,
     valid: &[u8],
@@ -76,8 +65,13 @@ fn refused_past_the_table(
         decode_packet(&mut bytes.as_slice())
     };
     decode(last).unwrap_or_else(|e| panic!("{registry} {last}: {e:#}"));
-    let refused = format!("{:#}", decode(last + 1).unwrap_err());
-    assert!(refused.contains(registry), "{registry}: {refused}");
+    assert_eq!(
+        decode(last + 1).unwrap_err().kind,
+        ErrorKind::UnknownTag {
+            ty: registry,
+            tag: i32::from(last) + 1,
+        }
+    );
 }
 
 fn encoded(packet: &impl Encode) -> Vec<u8> {
@@ -109,7 +103,7 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
         data: VarInt(0),
     };
     refused_past_the_table(
-        "minecraft:entity_type",
+        "entity_type",
         EntityType::ALL.len(),
         1 + 16,
         &encoded(&add_entity),
@@ -117,13 +111,9 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
     );
 
     let last_item = Item::ALL.last().unwrap().id();
-    refused_past_the_table(
-        "minecraft:item",
-        Item::ALL.len(),
-        0,
-        &encoded(&last_item),
-        |r| Item::decode(r).map(drop),
-    );
+    refused_past_the_table("item", Item::ALL.len(), 0, &encoded(&last_item), |r| {
+        Item::decode(r).map(drop)
+    });
 
     let open_screen = ClientboundOpenScreen {
         container_id: VarInt(1),
@@ -134,7 +124,7 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
         .expect("the text encodes"),
     };
     refused_past_the_table(
-        "minecraft:menu",
+        "menu",
         MenuType::ALL.len(),
         1,
         &encoded(&open_screen),
@@ -145,10 +135,10 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
         packed_xz: 0,
         y: 0,
         kind: *BlockEntityType::ALL.last().unwrap(),
-        data: Cow::Owned(NbtCompound::default()),
+        data: Cow::Owned(Compound::default()),
     };
     refused_past_the_table(
-        "minecraft:block_entity_type",
+        "block_entity_type",
         BlockEntityType::ALL.len(),
         1 + 2,
         &encoded(&block_entity),

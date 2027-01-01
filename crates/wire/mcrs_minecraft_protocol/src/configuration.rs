@@ -4,7 +4,7 @@ use crate::common::{
     ServerboundPayload,
 };
 use derive_more::From;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_wire::{Decode, Encode};
 use std::borrow::Cow;
@@ -12,7 +12,7 @@ use std::borrow::Cow;
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct Entry<'a> {
     pub id: ResourceLocation<'a>,
-    pub data: Option<Cow<'a, NbtTag>>,
+    pub data: Option<Cow<'a, Tag>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Encode, Decode)]
@@ -60,7 +60,7 @@ pub struct ClientboundSelectKnownPacks<'a> {
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundShowDialog {
-    pub dialog: NbtCompound,
+    pub dialog: Compound,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -113,6 +113,15 @@ pub struct ServerboundSelectKnownPacks<'a> {
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundCustomClickAction<'a>(pub CustomClickAction<'a>);
+
+impl ServerboundCustomClickAction<'_> {
+    pub(crate) fn charge_held_nbt(&self, budget: &mut crate::nbt::Budget) -> crate::Result<()> {
+        if let Some(payload) = self.0.payload {
+            payload.tag().charge(budget)?;
+        }
+        Ok(())
+    }
+}
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundAcceptCodeOfConduct;

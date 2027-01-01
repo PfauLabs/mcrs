@@ -1,5 +1,7 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NoNames;
@@ -11,10 +13,9 @@ use mcrs_minecraft_item_shape::shapes::{
 };
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_item_shape_codec::read_wire;
+use mcrs_minecraft_item_shape_codec::{read_wire, write_wire};
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::BinaryReadGuard;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_wire::{Decode, Encode};
@@ -54,9 +55,8 @@ fn from_json(kind: &str, json: &str) -> Option<Result<Vec<u8>, String>> {
 
 fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
     let bytes = unhex(nbt);
-    let tag = NbtTag::decode(&mut &bytes[..]).expect("the sample is network NBT");
-    let _binary = BinaryReadGuard::enter();
-    saved_read(kind, TagDeserializer(tag))
+    let tag = Tag::decode(&mut &bytes[..]).expect("the sample is network NBT");
+    saved_read(kind, TagDeserializer(tag.view()))
 }
 
 fn wire_read(kind: &str, wire: &str) -> Vec<u8> {
@@ -72,11 +72,12 @@ fn wire_read_bytes(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
         VALUE_LEVEL,
         report_names().unwrap(),
         &mut value,
+        &mut Budget::default(),
     )?;
     Ok(value)
 }
 
-fn saved_tree(kind: &str, value: &[u8]) -> Option<NbtTag> {
+fn saved_tree(kind: &str, value: &[u8]) -> Option<Tag> {
     let saved = Saved::new(SHAPES, component(kind), value, report_names().unwrap())?;
     to_nbt_tag(&saved).ok()
 }
@@ -85,7 +86,7 @@ fn same_value(kind: &str, value: &[u8], expected: &[u8]) -> bool {
     value == expected
         || saved_tree(kind, value)
             .zip(saved_tree(kind, expected))
-            .is_some_and(|(left, right)| left.eq_unordered(&right))
+            .is_some_and(|(left, right)| left == right)
 }
 
 #[test]
@@ -278,8 +279,8 @@ fn assert_accepted(cases: &[(RootId, impl AsRef<str>, bool)]) {
     for (root, json, accepted) in cases {
         let json = json.as_ref();
         let from_json = root_read(*root, &mut serde_json::Deserializer::from_str(json));
-        let tag: NbtTag = serde_json::from_str(json).expect(json);
-        let from_tag = root_read(*root, TagDeserializer(tag));
+        let tag: Tag = free_nbt(&mut serde_json::Deserializer::from_str(json)).expect(json);
+        let from_tag = root_read(*root, TagDeserializer(tag.view()));
         assert_eq!(from_json.is_some(), *accepted, "{json}");
         assert_eq!(from_tag, from_json, "{json}");
     }
@@ -401,7 +402,7 @@ fn dlg_dev_009_a_text_reads_with_sixteen_nested_events_and_no_more() {
         for (levels, accepted) in [(NESTED_EVENTS, true), (NESTED_EVENTS + 1, false)] {
             let text = nested(levels, "a");
             let tag = mcrs_minecraft_snbt::parse_tag(&text).expect(&text);
-            let saved = saved_read("minecraft:custom_name", TagDeserializer(tag)).unwrap();
+            let saved = saved_read("minecraft:custom_name", TagDeserializer(tag.view())).unwrap();
             assert_eq!(saved.is_ok(), accepted, "saved, chain {chain}, {levels}");
             let wire = wire_read_bytes("minecraft:custom_name", &network_nbt(&text));
             assert_eq!(wire.is_ok(), accepted, "wire, chain {chain}, {levels}");
@@ -528,5 +529,126 @@ fn stk_shp_072_a_written_page_reads_a_bare_text_as_its_raw_value() {
         assert_eq!(named, page_read(report_names().unwrap(), &map), "{bare}");
         assert_eq!(page_read(&NoNames, &bare), named, "{bare}");
         assert_eq!(page_read(&NoNames, &map), named, "{map}");
+    }
+}
+
+#[test]
+fn stk_shp_075_the_saved_reader_refuses_a_string_above_65535_bytes_of_the_wire_form() {
+    let predicate = r#"{"predicates":{"minecraft:custom_data":{"a":""#;
+    let cases = [
+        (
+            "minecraft:custom_name",
+            r#"{"text":""#,
+            r#""}"#,
+            "x",
+            65_535,
+        ),
+        (
+            "minecraft:custom_name",
+            r#"{"text":""#,
+            r#""}"#,
+            "\u{30a2}",
+            21_845,
+        ),
+        ("minecraft:custom_data", r#"{"a":""#, r#""}"#, "x", 65_535),
+        ("minecraft:can_break", predicate, r#""}}}"#, "x", 65_529),
+        (
+            "minecraft:can_break",
+            predicate,
+            r#"","b":""}}}"#,
+            "x",
+            65_524,
+        ),
+        ("minecraft:lock", predicate, r#""}}}"#, "x", 65_529),
+    ];
+    for (kind, before, after, unit, longest) in cases {
+        for (count, fits) in [(longest, true), (longest + 1, false)] {
+            let json = format!("{before}{}{after}", unit.repeat(count));
+            let read = from_json(kind, &json).expect("the component has a shape");
+            assert_eq!(
+                read.is_ok(),
+                fits,
+                "{kind} from JSON with {count} of {unit}"
+            );
+            let tag: Tag = serde_json::from_str(&json).unwrap();
+            let read = saved_read(kind, TagDeserializer(tag.view())).unwrap();
+            assert_eq!(read.is_ok(), fits, "{kind} from NBT with {count} of {unit}");
+        }
+    }
+}
+
+const PADDING_STRINGS: usize = 1100;
+
+fn padding(length: usize) -> String {
+    let each = length.div_ceil(PADDING_STRINGS);
+    let strings: Vec<String> = (0..PADDING_STRINGS)
+        .map(|index| "x".repeat(each.min(length - (index * each).min(length))))
+        .collect();
+    serde_json::to_string(&strings).unwrap()
+}
+
+#[test]
+fn stk_shp_076_each_network_nbt_of_a_component_has_a_quota_of_2097152() {
+    let cases: [(&str, &str, &str, usize); 4] = [
+        ("minecraft:custom_data", r#"{"a":"#, "}", 1_026_501),
+        (
+            "minecraft:custom_name",
+            r#"{"text":"","extra":"#,
+            "}",
+            1_026_443,
+        ),
+        (
+            "minecraft:lock",
+            r#"{"components":{"minecraft:custom_data":{"a":"#,
+            "}}}",
+            1_026_358,
+        ),
+        (
+            "minecraft:can_break",
+            r#"{"predicates":{"minecraft:writable_book_content":{"pages":{"contains":"#,
+            "}}}}",
+            1_026_433,
+        ),
+    ];
+    for (kind, before, after, longest) in cases {
+        for (length, fits) in [(longest, true), (longest + 1, false)] {
+            let json = format!("{before}{}{after}", padding(length));
+            let tag: Tag = serde_json::from_str(&json).unwrap();
+            let read = from_json(kind, &json).expect("the component has a shape");
+            assert_eq!(
+                read.is_ok(),
+                fits,
+                "{kind} from JSON at {length}: {:?}",
+                read.err()
+            );
+            let read = saved_read(kind, TagDeserializer(tag.view())).unwrap();
+            assert_eq!(
+                read.is_ok(),
+                fits,
+                "{kind} from NBT at {length}: {:?}",
+                read.err()
+            );
+            if kind == "minecraft:can_break" {
+                continue;
+            }
+            let mut wire = Vec::new();
+            tag.encode(&mut wire).unwrap();
+            let refused = |result: Result<(), ShapeError>| match result {
+                Ok(()) => false,
+                Err(ShapeError::QuotaExceeded) => true,
+                Err(error) => panic!("{kind} at {length}: {error:?}"),
+            };
+            let read = wire_read_bytes(kind, &wire).map(drop);
+            assert_eq!(refused(read), !fits, "{kind} from the wire at {length}");
+
+            let mut value = Vec::new();
+            let names = report_names().unwrap();
+            SavedSeed::new(SHAPES, component(kind), names, &mut value)
+                .unwrap()
+                .write(&tag)
+                .unwrap();
+            let written = write_wire(&SHAPES, component(kind), &value, names, &mut Vec::new());
+            assert_eq!(refused(written), !fits, "{kind} to the wire at {length}");
+        }
     }
 }

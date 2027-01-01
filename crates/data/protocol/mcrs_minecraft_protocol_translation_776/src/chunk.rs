@@ -4,8 +4,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::{BIT_SET_WORD_BYTES, LIGHT_BIT_SETS, POSITION_BYTES};
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
@@ -50,9 +49,9 @@ pub(crate) fn block_entity_data(
         .map(Handled::edited)
 }
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     match tag {
-        NbtTag::Compound(compound) => body::NBT_RULES.saved_compound(compound),
+        Tag::Compound(compound) => body::NBT_RULES.saved_compound(compound),
         _ => 0,
     }
 }
@@ -62,8 +61,7 @@ fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError>
     if rest.first() == Some(&END_TAG) {
         return e.bytes(1).map(drop);
     }
-    let mut compound =
-        without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
+    let mut compound = Compound::decode(&mut rest).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
     *degraded = degraded.saturating_add(body::NBT_RULES.saved_compound(&mut compound));
     e.replace_changed(&field, &compound)

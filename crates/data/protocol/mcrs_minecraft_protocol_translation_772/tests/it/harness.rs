@@ -1,3 +1,4 @@
+use mcrs_minecraft_protocol::nbt::Budget;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::{SHAPES_772, SHAPES_773, ShapeTable};
@@ -219,7 +220,7 @@ pub fn counted(dropped: u64, degraded: u64) -> Counters {
 fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    match add_lengths(table, stack, &mut out) {
+    match add_lengths(table, stack, &mut out, &mut Budget::default()) {
         Ok(()) => out,
         Err(_) => body.to_vec(),
     }
@@ -228,6 +229,6 @@ fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
 fn unlengthed(body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    strip_lengths(&SHAPES_773, stack, &mut out).unwrap();
+    strip_lengths(&SHAPES_773, stack, &mut out, &mut Budget::default()).unwrap();
     out
 }

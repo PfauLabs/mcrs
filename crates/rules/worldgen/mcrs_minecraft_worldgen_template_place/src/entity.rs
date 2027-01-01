@@ -1,14 +1,14 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_trig::wrap_degrees;
-use std::io::Cursor;
+
+use mcrs_minecraft_codec::cut_int_value;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
-use mcrs_minecraft_nbt::Nbt;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt::CompoundRef;
+use mcrs_minecraft_nbt_serde::as_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -24,7 +24,7 @@ pub struct GeneratedEntity {
     pub pos: [f64; 3],
     #[serde(rename = "Rotation")]
     pub rotation: [f32; 2],
-    #[serde(rename = "UUID", serialize_with = "nbt_int_array")]
+    #[serde(rename = "UUID", serialize_with = "as_int_array")]
     pub uuid: [i32; 4],
     #[serde(flatten)]
     pub kind: GeneratedKind,
@@ -119,7 +119,10 @@ use mcrs_minecraft_item_key::item_keys::Item;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemStack {
     pub id: Item,
-    #[serde(default = "mcrs_minecraft_block_entity::one")]
+    #[serde(
+        default = "mcrs_minecraft_block_entity::one",
+        deserialize_with = "mcrs_minecraft_item::saved_count"
+    )]
     pub count: i32,
 }
 
@@ -136,10 +139,10 @@ fn facing_id<S: serde::Serializer>(facing: &Direction, serializer: S) -> Result<
 fn facing_from_id<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Direction, D::Error> {
-    let id = i8::deserialize(deserializer)?;
+    let id = (cut_int_value(deserializer)? as i8).unsigned_abs() % 6;
     Direction::ALL
         .into_iter()
-        .find(|direction| *direction as usize == id as usize)
+        .find(|direction| *direction as u8 == id)
         .ok_or_else(|| serde::de::Error::custom(format!("no direction has the id {id}")))
 }
 
@@ -165,9 +168,10 @@ impl GeneratedEntity {
         )
     }
 
-    pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        let bytes = Nbt::new(String::new(), compound.clone()).write_unnamed()?;
-        mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes))
+    pub fn from_compound<'a>(
+        compound: impl Into<CompoundRef<'a>>,
+    ) -> Result<Self, mcrs_minecraft_nbt::Error> {
+        mcrs_minecraft_nbt_serde::from_compound(compound)
     }
 
     pub fn from_template(
@@ -934,9 +938,9 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for entity in all {
             let compound = to_nbt_compound(&entity).unwrap();
-            let id = compound.get_string("id").unwrap();
+            let id = compound.get_str("id").unwrap();
             assert_eq!(entity.kind.kind().as_static_str(), id);
-            seen.insert(id.to_owned());
+            seen.insert(id.clone().into_owned());
             assert_eq!(
                 GeneratedEntity::from_compound(&compound).unwrap(),
                 entity,

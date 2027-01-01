@@ -285,6 +285,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   - A number place accepts each numeric tag: Byte, Short, Int, Long, Float and Double.
   - An int place takes the integer part of a Float or a Double, toward zero. Thus Double `-0.5` gives 0. A NaN, or a number outside the range of the place after the cut, fails the decode (ARG-LOOT-008 and ARG-LOOT-DEV-001).
   - The range of a place is the range of its integer type: 8, 16, 32 or 64 bits. A place for an unsigned byte reads a Byte tag as its 8 bits, thus Byte `-1` gives 255. It reads each other numeric tag by the item above, in the range 0 to 255.
+  - The type of the place makes this check, and the reader of the tag does not (`nbt.md`, NBT-NUM-010). The result is the same from bytes and from a tree.
   - A float place takes the f32 nearest to the number.
   - A boolean place accepts each numeric tag. A zero is `false`, and each other number is `true`. REG-FLD-013 states the JSON form.
   - A list place accepts a List tag and each numeric array tag.
@@ -1874,7 +1875,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none.
 - **Write form notes:**
   - `radius` is a required float. The write always writes it.
-  - In the file form and in the NBT form, the value is finite and is 0 or more. The value 0 is valid. A negative value, a NaN or an infinity fails the decode. The value `-0.0` fails the decode.
+  - In the file form and in the NBT form, the value is finite and is 0 or more. The value 0 is valid. A negative value, a NaN or an infinity fails the decode. In the JSON form, the value `-0.0` fails the decode. The NBT form never holds `-0.0` (NBT-NUM-001).
   - The network form of the options is one 4-byte float, `radius`, after the particle type id. The network form has no check of the range (PTO-NET-002).
 - **Nested types:** none.
 
@@ -1892,7 +1893,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 
 - **Write form notes:**
   - `pop_chance` is an optional float.
-  - In the file form and in the NBT form, the value is in the range 0.0 to 1.0. The two bounds are valid. A value outside the range fails the decode. It does not decode as the default. The value `-0.0` fails the decode.
+  - In the file form and in the NBT form, the value is in the range 0.0 to 1.0. The two bounds are valid. A value outside the range fails the decode. It does not decode as the default. In the JSON form, the value `-0.0` fails the decode. The NBT form never holds `-0.0` (NBT-NUM-001).
   - The network form of the options is one 4-byte float, `pop_chance`, after the particle type id. The network form always writes the value. It has no check of the range (PTO-NET-002).
 - **Nested types:** none.
 

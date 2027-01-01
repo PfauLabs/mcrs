@@ -339,6 +339,7 @@ pub(crate) fn request_menu_item_tooltip(
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+    use mcrs_minecraft_nbt::Budget;
     use std::num::NonZeroU8;
     use std::time::Duration;
 
@@ -394,7 +395,9 @@ mod tests {
             b'k',
         ];
         let names = RegistryNames::new(test_registries(), items);
-        let template = read_wire(&mut wire.as_slice(), &names).unwrap().unwrap();
+        let template = read_wire(&mut wire.as_slice(), &names, &mut Budget::default())
+            .unwrap()
+            .unwrap();
         ItemStack::normalize(template, items)
     }
 

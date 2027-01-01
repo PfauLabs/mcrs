@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag, TagRef};
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -14,24 +14,21 @@ fn location(text: &'static str) -> ResourceLocation<'static> {
     ResourceLocation::read(text).unwrap()
 }
 
-fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
-    NbtTag::Compound(NbtCompound {
-        child_tags: fields
-            .into_iter()
-            .map(|(key, tag)| (key.to_owned(), tag))
-            .collect(),
-    })
+fn compound(fields: Vec<(&str, Tag)>) -> Tag {
+    Tag::Compound(Compound::from_iter(
+        fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)),
+    ))
 }
 
-fn string(text: &str) -> NbtTag {
-    NbtTag::String(text.to_owned())
+fn string(text: &str) -> Tag {
+    Tag::from(text.to_owned())
 }
 
-fn list(items: Vec<NbtTag>) -> NbtTag {
-    NbtTag::List(items)
+fn list(items: Vec<Tag>) -> Tag {
+    Tag::from(items)
 }
 
-fn translate_body(registry: &'static str, body: NbtTag) -> NbtTag {
+fn translate_body(registry: &'static str, body: Tag) -> Tag {
     let mut driver = Driver::configuration();
     let input = packet(
         clientbound_v778::configuration_clientbound::REGISTRY_DATA,
@@ -56,12 +53,12 @@ fn translate_body(registry: &'static str, body: NbtTag) -> NbtTag {
     data.entries.pop().unwrap().data.unwrap().into_owned()
 }
 
-fn at<'a>(tag: &'a NbtTag, path: &str) -> Option<&'a NbtTag> {
+fn at<'a>(tag: TagRef<'a>, path: &str) -> Option<TagRef<'a>> {
     path.split('.')
         .filter(|step| !step.is_empty())
         .try_fold(tag, |tag, step| match tag {
-            NbtTag::Compound(compound) => compound.get(step),
-            NbtTag::List(items) => items.get(step.parse::<usize>().ok()?),
+            TagRef::Compound(compound) => compound.get(step),
+            TagRef::List(items) => items.get(step.parse::<usize>().ok()?),
             _ => None,
         })
 }
@@ -69,12 +66,12 @@ fn at<'a>(tag: &'a NbtTag, path: &str) -> Option<&'a NbtTag> {
 struct BodyCase {
     name: &'static str,
     registry: &'static str,
-    input: NbtTag,
-    present: Vec<(&'static str, NbtTag)>,
+    input: Tag,
+    present: Vec<(&'static str, Tag)>,
     absent: Vec<&'static str>,
 }
 
-fn state(name: &str, properties: Vec<(&str, &str)>) -> NbtTag {
+fn state(name: &str, properties: Vec<(&str, &str)>) -> Tag {
     let properties = properties
         .into_iter()
         .map(|(key, value)| (key, string(value)))
@@ -85,7 +82,7 @@ fn state(name: &str, properties: Vec<(&str, &str)>) -> NbtTag {
     ])
 }
 
-fn effect(block_state: NbtTag) -> NbtTag {
+fn effect(block_state: Tag) -> Tag {
     compound(vec![(
         "effects",
         compound(vec![(
@@ -130,28 +127,28 @@ fn plain_body_cases() -> Vec<BodyCase> {
         BodyCase {
             name: "trim material with a palette that is not a string",
             registry: "minecraft:trim_material",
-            input: compound(vec![("palette_id", NbtTag::Int(3))]),
-            present: vec![("palette_id", NbtTag::Int(3))],
+            input: compound(vec![("palette_id", Tag::Int(3))]),
+            present: vec![("palette_id", Tag::Int(3))],
             absent: vec!["asset_name"],
         },
         BodyCase {
             name: "instrument with a use duration of 0",
             registry: "minecraft:instrument",
             input: compound(vec![
-                ("use_duration", NbtTag::Float(0.0)),
-                ("range", NbtTag::Float(256.0)),
+                ("use_duration", Tag::Float(0.0)),
+                ("range", Tag::Float(256.0)),
             ]),
             present: vec![
-                ("use_duration", NbtTag::Float(0.05)),
-                ("range", NbtTag::Float(256.0)),
+                ("use_duration", Tag::Float(0.05)),
+                ("range", Tag::Float(256.0)),
             ],
             absent: vec![],
         },
         BodyCase {
             name: "instrument with a use duration above 0",
             registry: "minecraft:instrument",
-            input: compound(vec![("use_duration", NbtTag::Float(7.0))]),
-            present: vec![("use_duration", NbtTag::Float(7.0))],
+            input: compound(vec![("use_duration", Tag::Float(7.0))]),
+            present: vec![("use_duration", Tag::Float(7.0))],
             absent: vec![],
         },
         BodyCase {
@@ -174,7 +171,7 @@ fn plain_body_cases() -> Vec<BodyCase> {
                             ("argument", string("#112233")),
                         ]),
                     ),
-                    ("minecraft:gameplay/straw_bed_rule", NbtTag::Byte(1)),
+                    ("minecraft:gameplay/straw_bed_rule", Tag::Byte(1)),
                 ]),
             )]),
             present: vec![
@@ -198,7 +195,7 @@ fn attribute_body_cases() -> Vec<BodyCase> {
                 "attributes",
                 compound(vec![
                     ("minecraft:visual/fog_color", string("#112233")),
-                    ("minecraft:gameplay/straw_bed_rule", NbtTag::Byte(1)),
+                    ("minecraft:gameplay/straw_bed_rule", Tag::Byte(1)),
                 ]),
             )]),
             present: vec![("attributes.minecraft:visual/fog_color", string("#112233"))],
@@ -211,7 +208,7 @@ fn attribute_body_cases() -> Vec<BodyCase> {
                 "tracks",
                 compound(vec![
                     ("minecraft:visual/fog_color", string("#112233")),
-                    ("minecraft:gameplay/straw_bed_rule", NbtTag::Byte(1)),
+                    ("minecraft:gameplay/straw_bed_rule", Tag::Byte(1)),
                 ]),
             )]),
             present: vec![("tracks.minecraft:visual/fog_color", string("#112233"))],
@@ -246,7 +243,7 @@ fn condition_body_case() -> BodyCase {
                                                 "tags",
                                                 list(vec![compound(vec![
                                                     ("id", string("#minecraft:is_fire")),
-                                                    ("expected", NbtTag::Byte(1)),
+                                                    ("expected", Tag::Byte(1)),
                                                 ])]),
                                             )]),
                                         ),
@@ -410,7 +407,7 @@ fn key_body_cases() -> Vec<BodyCase> {
             )]),
             present: vec![
                 ("particle.type", string("minecraft:tinted_leaves")),
-                ("particle.color", NbtTag::Int(0xFFFF_483Au32.cast_signed())),
+                ("particle.color", Tag::Int(0xFFFF_483Au32.cast_signed())),
             ],
             absent: vec![],
         },
@@ -491,7 +488,7 @@ fn bodies_take_the_form_of_26_2() {
     for case in body_cases() {
         let output = translate_body(case.registry, case.input);
         for (path, expected) in case.present {
-            let actual = at(&output, path);
+            let actual = at(output.view(), path);
             assert!(
                 actual.is_some_and(|actual| expected.matches(actual)),
                 "{}: {path} is {actual:?}, expected {expected:?}",
@@ -500,7 +497,7 @@ fn bodies_take_the_form_of_26_2() {
         }
         for path in case.absent {
             assert!(
-                at(&output, path).is_none(),
+                at(output.view(), path).is_none(),
                 "{}: {path} is present",
                 case.name
             );
@@ -510,7 +507,7 @@ fn bodies_take_the_form_of_26_2() {
 
 #[test]
 fn a_potion_predicate_of_an_enchantment_has_the_count_of_one_in_a_stack() {
-    let body = |predicates: Vec<NbtTag>| {
+    let body = |predicates: Vec<Tag>| {
         let tests = predicates.into_iter().map(|potion| {
             compound(vec![(
                 "predicates",
@@ -539,7 +536,7 @@ fn a_potion_predicate_of_an_enchantment_has_the_count_of_one_in_a_stack() {
     let (_, sent) = driver.send(&input).unwrap().pop().unwrap();
     let mut sent = ClientboundRegistryData::decode(&mut sent.as_slice()).unwrap();
     let emptied = compound(vec![("predicates", compound(vec![]))]);
-    let kept = |value: NbtTag| {
+    let kept = |value: Tag| {
         compound(vec![(
             "predicates",
             compound(vec![("minecraft:potion_contents", value)]),

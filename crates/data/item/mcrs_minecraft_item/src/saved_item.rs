@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, cut_bounded, is_default};
@@ -9,10 +10,12 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, InternedNames, Saved};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::CompoundRef;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -21,14 +24,14 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub struct SavedItem {
     id: ResourceLocationBuf,
     count: Count,
-    components: NbtCompound,
+    components: Compound,
 }
 
 impl SavedItem {
     pub fn new(
         id: ResourceLocationBuf,
         count: Count,
-        components: NbtCompound,
+        components: Compound,
     ) -> Result<Self, SavedItemError> {
         if is_air(id.as_location()) {
             return Err(SavedItemError::AirItem);
@@ -51,7 +54,7 @@ impl SavedItem {
     }
 
     #[must_use]
-    pub fn components(&self) -> &NbtCompound {
+    pub fn components(&self) -> &Compound {
         &self.components
     }
 }
@@ -76,18 +79,26 @@ impl fmt::Display for SavedItemError {
 
 impl core::error::Error for SavedItemError {}
 
+pub fn saved_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i32, D::Error> {
+    cut_bounded::<D, 1, 99, 1>(deserializer).map(i32::from)
+}
+
+fn default_count() -> i32 {
+    1
+}
+
 #[derive(Deserialize)]
 struct SavedItemRepr {
     id: ResourceLocationBuf,
-    #[serde(default, deserialize_with = "cut_bounded")]
-    count: Bounded<1, 99, 1>,
+    #[serde(default = "default_count", deserialize_with = "saved_count")]
+    count: i32,
     #[serde(default)]
     components: ComponentPatchFile,
 }
 
 impl SavedItemRepr {
     fn item(self) -> Result<SavedItem, SavedItemError> {
-        let count = u8::try_from(self.count.0)
+        let count = u8::try_from(self.count)
             .ok()
             .and_then(Count::new)
             .ok_or(SavedItemError::CountOutOfRange)?;
@@ -109,13 +120,13 @@ impl Serialize for SavedItem {
         SavedItemOut {
             id: &self.id,
             count: Bounded(i32::from(self.count.get())),
-            components: ShapedComponents(&self.components),
+            components: ShapedComponents(self.components.view()),
         }
         .serialize(serializer)
     }
 }
 
-struct ShapedComponents<'a>(&'a NbtCompound);
+struct ShapedComponents<'a>(CompoundRef<'a>);
 
 impl ShapedComponents<'_> {
     fn is_empty(&self) -> bool {
@@ -127,16 +138,17 @@ impl Serialize for ShapedComponents<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let names = interned_names(self.0);
         let mut bytes = Vec::new();
-        let mut map = serializer.serialize_map(Some(self.0.child_tags.len()))?;
-        for (key, value) in &self.0.child_tags {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (key, value) in self.0.iter() {
+            let key = key.as_str();
             if key.starts_with(REMOVAL_MARKER) {
-                map.serialize_entry(key, &NbtCompound::new())?;
+                map.serialize_entry(&key, &Compound::new())?;
                 continue;
             }
             bytes.clear();
-            let (_, saved) = shaped(key, value, &names, &mut bytes)
-                .ok_or_else(|| S::Error::custom(SavedItemError::Component(key.clone())))?;
-            map.serialize_entry(key, &saved)?;
+            let (_, saved) = shaped(&key, value, &names, &mut bytes)
+                .ok_or_else(|| S::Error::custom(SavedItemError::Component(key.to_string())))?;
+            map.serialize_entry(&key, &saved)?;
         }
         map.end()
     }
@@ -144,48 +156,62 @@ impl Serialize for ShapedComponents<'_> {
 
 const REMOVAL_MARKER: char = '!';
 
-fn interned_names(components: &NbtCompound) -> InternedNames {
-    let entries = &components.child_tags;
+fn interned_names(components: CompoundRef<'_>) -> InternedNames<'_> {
     InternedNames::of(
-        entries.iter().map(|(key, _)| key.as_str()),
-        entries.iter().map(|(_, value)| value.into()),
+        components.iter().map(|(key, _)| key.as_str()),
+        components.iter().map(|(_, value)| value.into()),
     )
 }
 
-fn canonical(components: NbtCompound) -> Result<NbtCompound, SavedItemError> {
-    let names = interned_names(&components);
+fn canonical(components: Compound) -> Result<Compound, SavedItemError> {
+    let names = interned_names(components.view());
     let mut bytes = Vec::new();
-    let mut child_tags: Vec<(String, NbtTag)> = Vec::with_capacity(components.child_tags.len());
-    for (key, value) in &components.child_tags {
+    let mut canonical_form = Compound::new();
+    for (key, value) in components.iter() {
+        let key = key.as_str();
         bytes.clear();
-        let entry = canonical_entry(key, value, &names, &mut bytes)
-            .filter(|(canonical, _)| !child_tags.iter().any(|(known, _)| known == canonical))
-            .ok_or_else(|| SavedItemError::Component(key.clone()))?;
-        child_tags.push(entry);
+        let (key, value) = canonical_entry(&key, value, &names, &mut bytes)
+            .filter(|(canonical, _)| !canonical_form.contains_key(canonical))
+            .ok_or_else(|| SavedItemError::Component(key.to_string()))?;
+        canonical_form.insert(key, value);
     }
-    Ok(NbtCompound { child_tags })
+    Ok(canonical_form)
 }
 
 #[must_use]
-pub fn canonical_component(key: &str, value: &NbtTag) -> Option<(String, NbtTag)> {
-    let names = InternedNames::of([key], [value.into()]);
+pub fn canonical_component(key: &str, value: TagRef<'_>) -> Option<(String, Tag)> {
+    let names = InternedNames::of([Cow::Borrowed(key)], [value.into()]);
     canonical_entry(key, value, &names, &mut Vec::new())
+}
+
+#[must_use]
+pub fn reads_component(key: &str, value: TagRef<'_>, bytes: &mut Vec<u8>) -> bool {
+    if let Some(removed) = key.strip_prefix(REMOVAL_MARKER) {
+        return component_type(removed).is_some() && matches!(value, TagRef::Compound(_));
+    }
+    let Some(kind) = component_type(key) else {
+        return false;
+    };
+    let names = InternedNames::of([], [value.into()]);
+    bytes.clear();
+    read_saved_bytes(ComponentType(kind.id().number()), value, &names, bytes)
+        .is_ok_and(|read| read.is_some())
 }
 
 fn canonical_entry(
     key: &str,
-    value: &NbtTag,
-    names: &InternedNames,
+    value: TagRef<'_>,
+    names: &InternedNames<'_>,
     bytes: &mut Vec<u8>,
-) -> Option<(String, NbtTag)> {
+) -> Option<(String, Tag)> {
     if let Some(removed) = key.strip_prefix(REMOVAL_MARKER) {
         let kind = component_type(removed)?;
-        let NbtTag::Compound(_) = value else {
+        let TagRef::Compound(_) = value else {
             return None;
         };
         return Some((
             format!("{REMOVAL_MARKER}{}", kind.location()),
-            NbtTag::Compound(NbtCompound::new()),
+            Tag::Compound(Compound::new()),
         ));
     }
     let (kind, saved) = shaped(key, value, names, bytes)?;
@@ -193,16 +219,16 @@ fn canonical_entry(
 }
 
 fn component_type(key: &str) -> Option<DataComponentType> {
-    let kind = DataComponentType::get(ResourceLocation::read(key).ok()?)?;
+    let kind = DataComponentType::read(key)?;
     kind.is_persistent().then_some(kind)
 }
 
 fn shaped<'a>(
     key: &str,
-    value: &NbtTag,
-    names: &'a InternedNames,
+    value: TagRef<'_>,
+    names: &'a InternedNames<'a>,
     bytes: &'a mut Vec<u8>,
-) -> Option<(DataComponentType, Saved<'a, InternedNames>)> {
+) -> Option<(DataComponentType, Saved<'a, InternedNames<'a>>)> {
     let kind = component_type(key)?;
     let component = ComponentType(kind.id().number());
     let read = read_saved_bytes(component, value, names, bytes).ok()??;
@@ -215,7 +241,7 @@ impl<'de> Deserialize<'de> for SavedItem {
         let value = DataValue::deserialize(deserializer)?;
         if value.as_ref().as_str().is_some() {
             let id = value.read::<ResourceLocationBuf, D::Error>()?;
-            return SavedItem::new(id, Count::ONE, NbtCompound::new()).map_err(D::Error::custom);
+            return SavedItem::new(id, Count::ONE, Compound::new()).map_err(D::Error::custom);
         }
         if value.as_ref().kind() != DataKind::Map {
             return Err(D::Error::custom("expected an item id or an item stack"));

@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::nbt::Compound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 
@@ -180,7 +180,7 @@ fn a_variant_of_a_cat_a_frog_and_a_wolf_gets_the_older_id() {
     for (kind, index, serializer, sent, target, expected, degraded) in cases {
         let mut run = Run::new();
         for (registry, known) in [("cat_variant", "all_black"), ("frog_variant", "cold")] {
-            let entries = [(known, NbtCompound::new()), ("unknown", NbtCompound::new())];
+            let entries = [(known, Compound::new()), ("unknown", Compound::new())];
             run.register(registry, &entries);
         }
         spawn(&mut run, kind);

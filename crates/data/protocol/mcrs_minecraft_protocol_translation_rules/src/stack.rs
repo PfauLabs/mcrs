@@ -13,7 +13,6 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::StackSite;
-use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
@@ -24,15 +23,14 @@ use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatch;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_item_table::DefaultValue;
-use mcrs_minecraft_nbt::split_wire_below;
+use mcrs_minecraft_nbt::{Budget, EncodedTag, NetworkTag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::Entry;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::nbt::Compound;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -226,7 +224,15 @@ fn keyed_or_entry(shapes: &ShapeTable<'_>, component: u16) -> bool {
     shapes
         .component_root(ComponentType(component))
         .and_then(|root| shapes.node(root))
-        .is_some_and(|shape| matches!(shape, Shape::Choice { tag: Tag::Bool, .. }))
+        .is_some_and(|shape| {
+            matches!(
+                shape,
+                Shape::Choice {
+                    tag: mcrs_minecraft_item_shape::Tag::Bool,
+                    ..
+                }
+            )
+        })
 }
 
 const EMPTY_STACK: u8 = 0;
@@ -348,6 +354,7 @@ pub(crate) fn check_source(
         &mut probe,
         &mut |_, _| {},
         &mut |_| {},
+        &mut Budget::default(),
     )
     .map(drop)
     .map_err(TranslateError::from)
@@ -382,6 +389,7 @@ fn splice_required(
                     component,
                     &mut rest,
                     STACK_COMPONENTS_LEVEL.saturating_add(1),
+                    &mut Budget::unlimited(),
                 )
                 .map_err(TranslateError::from)?;
             e.read_to(rest)?;
@@ -762,8 +770,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        needed: impl FnOnce(&[u8]) -> bool,
-        rewrite: impl FnOnce(&mut NbtCompound) -> Option<u64>,
+        needed: impl FnOnce(EncodedTag<'_>) -> bool,
+        rewrite: impl FnOnce(&mut Compound) -> Option<u64>,
     ) -> Result<(), ShapeError> {
         if let Some(Shape::TypedNbt(table)) = walk.node(root) {
             let at = *input;
@@ -771,16 +779,16 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             self.entry(*table, id, IdForm::Plain, Token { at, rest: input })?;
         }
         let at = *input;
-        let span =
-            split_wire_below(input, level.saturating_sub(1)).map_err(|_| self.fail(malformed()))?;
+        let read = NetworkTag::read_below(input, level.saturating_sub(1), &mut Budget::unlimited())
+            .map_err(|_| self.fail(malformed()))?;
+        let span = read.as_bytes();
         if span.first() != Some(&NBT_COMPOUND) {
             return Err(self.fail(malformed()));
         }
-        if !needed(span) {
+        if !needed(read.tag()) {
             return Ok(());
         }
-        let mut compound = without_nbt_budget(|| NbtCompound::decode(&mut &*span))
-            .map_err(|_| self.fail(malformed()))?;
+        let mut compound = Compound::decode(&mut &*span).map_err(|_| self.fail(malformed()))?;
         let Some(dropped) = rewrite(&mut compound) else {
             return Ok(());
         };
@@ -796,8 +804,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         node: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        needed: &impl Fn(&[u8]) -> bool,
-        rewrite: &mut impl FnMut(&mut NbtCompound) -> Option<u64>,
+        needed: &impl Fn(EncodedTag<'_>) -> bool,
+        rewrite: &mut impl FnMut(&mut Compound) -> Option<u64>,
     ) -> Result<(), ShapeError> {
         match walk.node(node) {
             Some(Shape::TypedNbt(_) | Shape::Nbt(_)) => {
@@ -822,7 +830,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                         self.rewrite_leaves(walk, field.shape, input, level, needed, rewrite)?;
                     } else {
                         let rest = core::slice::from_ref(field);
-                        walk.fields(rest, input, level, &mut CheckOnly)?;
+                        walk.fields(rest, input, level, &mut CheckOnly(&mut Budget::unlimited()))?;
                     }
                 }
                 Ok(())
@@ -854,16 +862,16 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let rules = self.rules.nbt;
         let hop = self.direction();
         let mut refused = false;
-        let mut rewrite = |compound: &mut NbtCompound| {
-            let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
+        let mut rewrite = |compound: &mut Compound| {
+            let mut tag = Tag::Compound(core::mem::replace(compound, Compound::new()));
             let lost = rules.convert_component(hop, Some(place), &mut tag).ok();
             refused |= lost.is_none();
-            if let NbtTag::Compound(converted) = tag {
+            if let Tag::Compound(converted) = tag {
                 *compound = converted;
             }
             lost
         };
-        let needed = |span: &[u8]| rules.reacts(hop, span);
+        let needed = |tag: EncodedTag<'_>| rules.reacts(hop, tag);
         self.rewrite_leaves(walk, root, input, level, &needed, &mut rewrite)?;
         Ok(if refused { Fate::Removed } else { Fate::Kept })
     }
@@ -908,10 +916,10 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             level,
             |_| true,
             |compound| {
-                let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
+                let mut tag = Tag::Compound(core::mem::replace(compound, Compound::new()));
                 let lost = rules.debug_stick(Direction::Down, &mut tag);
                 rejected = lost.is_err();
-                if let NbtTag::Compound(state) = tag {
+                if let Tag::Compound(state) = tag {
                     *compound = state;
                 }
                 lost.ok()
@@ -920,14 +928,14 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         Ok(if rejected { Fate::Removed } else { Fate::Kept })
     }
 
-    pub fn saved_tag(&mut self, nbt: Token<'a>) -> Result<NbtTag, ShapeError> {
+    pub fn saved_tag(&mut self, nbt: Token<'a>) -> Result<Tag, ShapeError> {
         let span = nbt
             .at
             .len()
             .checked_sub(nbt.rest.len())
             .and_then(|len| nbt.at.get(..len))
             .ok_or_else(|| self.fail(TranslateError::Internal))?;
-        without_nbt_budget(|| NbtTag::decode(&mut &*span)).map_err(|_| self.fail(malformed()))
+        Tag::decode(&mut &*span).map_err(|_| self.fail(malformed()))
     }
 
     pub fn saved_nbt_down(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError> {
@@ -987,7 +995,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let dropped = self
             .rules
             .nbt
-            .text(self.editor, &field)
+            .span_text(self.editor, &field)
             .map_err(|error| self.fail(error))?;
         self.count(dropped);
         Ok(())

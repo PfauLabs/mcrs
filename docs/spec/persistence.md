@@ -271,6 +271,49 @@ Provenance: `design`. Kind: durability. Confidence: high. The reason: a field th
 drops in silence loses the data of the player at the next save. The game also keeps a backup file
 with the suffix `_old`. The server does not.
 
+## SAVE-FILE-003: Numbers of a save file
+
+This rule applies to each integer key of `level.dat`, a saved data file, a column record, a structure
+start, a player file and a structure template. It does not apply to these parts:
+
+- the compound of a block entity in a column or in a structure template (SAVE-CHUNK-001);
+- an item stack (`item-stack.md`, STK-SAV-010 and STK-SHP-087);
+- a value with the format of a data pack file, such as the part `dimensions` (REG-FLD-012).
+
+The type of a key in a table of this document gives the width of the field: 8 bits for a byte, 16 for a
+short, 32 for an int and 64 for a long. The reader accepts each numeric tag and converts it to that width
+by the value conversion (`nbt.md`, NBT-NUM-003). A number out of range is not an error. A key that
+is not a number stays an error of its file. The next save writes the converted value.
+
+Some keys have a range. The reader converts such a key to 32 bits and then applies the range:
+
+| Key | Range | Result out of the range |
+| --- | --- | --- |
+| `p` of a scheduled tick (SAVE-TICK-001) | -3 to 3 | the nearest end |
+| `SelectedItemSlot` (`inventory.md`) | 0 to 8 | 0 |
+| the three ints of `warden_spawn_tracker` (SAVE-PLAYER-001) | 0 and more | an error |
+| the value of an integer game rule (SAVE-DATA-001) | the range of the rule | an error |
+
+Two keys hold a direction in a byte. SAVE-COLUMN-003 states `D`, and `still-entity-data.md`, SED-FRM-006,
+states `Facing`.
+
+| Key | Tag | Result |
+| --- | --- | --- |
+| `Fire`, a short | Int 40000 | -25536 |
+| `HurtTime`, a short | Int 65541 | 5 |
+| `PortalCooldown`, an int | Long 4294967301 | 5 |
+| `PortalCooldown`, an int | Double 3000000000 | 2147483647 |
+| `Y` of a section, a byte | Int 260 | 4 |
+| `t` of a scheduled tick, an int | Long 4294967396 | 100 |
+| `p` of a scheduled tick | Int 5 | 3 |
+| `p` of a scheduled tick | Long 4294967297 | 1 |
+
+A Float or a Double can give another value than in the game (SAVE-DEV-024).
+
+Provenance: `source_suggested_black_box_confirmed` for the table of examples, by
+`docs/spec/fixtures/nbt-narrow-fields.json` (experiment E16). `design` for the errors and for the use of
+one conversion. Kind: file format. Confidence: high.
+
 ## SAVE-LOCK-001: The lock of a save directory in the game
 
 The file `<save>/session.lock` marks a save directory that a process has open. While the game has
@@ -1377,6 +1420,11 @@ The reader keeps each other key of the compound as written. A numeric key reads 
 of BES-KEY-003 (SAVE-DEV-021). This applies also to `x`, `y` and `z`, and the writer writes them as
 ints. No compound of the list fails the column or quarantines the region.
 
+A UUID of a block entity is a sequence of four integers. The value conversion applies to each element
+(`nbt.md`, NBT-NUM-003 and NBT-NUM-007), so a number out of range is not an error. Example: the Long
+4294967300 gives 4. A sequence with another number of elements does not decode. Each other sequence of
+integers, for example `CookingTimes`, reads by REG-FLD-012.
+
 An `x` or a `z` can be outside the column. The entry then belongs to the block of this column with the
 same low 4 bits of the coordinate. Example: in the column 0 0, the `x` 27 reads as 11. The server logs a
 warning with the `id` and the position, and the next save has the new position.
@@ -1390,13 +1438,26 @@ An entry in one of these cases is a **kept entry**. It gives no block entity in 
 5. The server cannot decode a key of the type that it never sends to a client
    (`block-entity-sync.md`, BES-KEY-001 and BES-KEY-002). An example is a chest with `LootTable` and
    a stack. A `LootTable` with a stack in `item` is also this case (`container-loot.md`,
-   CTL-HLD-002).
+   CTL-HLD-002). A stack that does not decode is not this case.
 6. The server does not support the block entity type.
 
 The server keeps the compound, and the writer writes that compound again. In the cases 1 to 5, the
 server logs a warning with the `id` and the position, as far as the entry has them. The server never
 sends a key of a kept entry to a client. `block-entity-sync.md`, BES-NET-003, states what the client
 gets for its block.
+
+A stack that does not decode never makes a kept entry. An example is a stack with the count 0, 100 or -1
+(`item-stack.md`, STK-CNT-006). This applies to an element of `Items` and to a key that holds one stack,
+such as `Book` of a lectern:
+
+- The block entity is in the world, and its other keys and its other stacks load.
+- The slot or the key of that stack is empty. The server logs a warning with the `id` and the position.
+- The next save has the compound of the stack as it is written, while the server does not change
+  the value of the key.
+
+Example: a chest has a stack of dirt, a stack with the count 100 and a stack of apples. The chest has the
+dirt and the apples, and the save keeps the three compounds. Provenance: `design`. D23 of
+`item-stack.md` records the reference.
 
 The load of a column never removes a kept entry. After the load, a kept entry of the cases 1, 4, 5
 and 6 with a position leaves in two events. Another block replaces the block at the position, or the
@@ -1600,8 +1661,11 @@ that no table lists, or with a key outside its table, fails the load (SAVE-FILE-
 such a piece. The game also skips a piece that it cannot read, and it drops a start that has no
 readable piece.
 
-The key `D` is a byte: 0 south, 1 west, 2 north, 3 east. The writer writes a byte. The game reads a
-number of any type, and it uses the absolute value of the remainder of the division by 4.
+The key `D` is a byte: 0 south, 1 west, 2 north, 3 east. The writer writes a byte. The
+reader accepts each numeric tag. It takes the low 8 bits as a signed number (`nbt.md`, NBT-NUM-003). The
+direction is the absolute value of the remainder of the division of that number by 4. Thus Int 129 is -127
+and gives 3, Byte -3 gives 3, Int 5 gives 1, and Double 300 gives 0. Provenance of this paragraph:
+`source_suggested_black_box_confirmed` by `docs/spec/fixtures/nbt-narrow-fields.json`, `structure_piece`.
 
 The enumeration values are strings in upper case: a rotation is `NONE`, `CLOCKWISE_90`,
 `CLOCKWISE_180` or `COUNTERCLOCKWISE_90`. A mirror is `NONE`, `LEFT_RIGHT` or `FRONT_BACK`.
@@ -2912,6 +2976,8 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E13 | SAVE-NEW-004 | Repeat the start of E11 for each row of the table of dimensions of SAVE-NEW-004, except the row of the plugin type. Then start a world with a dimension type whose `min_y` is 80. Its noise settings give only water up to y 100. In the world with the generator of the nether, read the blocks at `0 65 0` and `0 66 0`. | `spawn.pos` has the value of the table. In the world of water, the y of `spawn.pos` is 80, and the block there is `minecraft:water`. In the world of the nether, the two blocks are `minecraft:netherrack`: the scan starts at y 65, and item 4 of PLD-RSP-005 does not apply. |
 | E14 | SAVE-NEW-004 | In a world of E11, run `setworldspawn 100 100 100`. Stop the server and start it again. Read `level.dat`. Then set `initialized` to 0 in `level.dat` and start the server again. | After the second start, `spawn.pos` is `100 100 100`. After the third start, it is the position of the first start again. |
 | E15 | SAVE-NEW-004, `generation-stages.md` GEN-DEV-004 | Repeat the start of E11 for each case of the fixture list `spawns`, each time in a new folder. Use different numbers of processors from 1 to 8, with the option `-XX:ActiveProcessorCount` of Java. Start each case with a `spawn_target` four times, and each other case at least eight times. Read `spawn`, and find the tree above the grass of that block column. | The start column, `column_index`, x and z have the value of the fixture in each start. The y has more than one value in four worlds. `minecraft:normal` with the seed 1 gives 70, 74 and 78. With the seed 12345 it gives 142, 145 and 146. With the seed -7517531312216179592 it gives 66, 69 and 70. `minecraft:large_biomes` with the seed 42 gives 108, 110, 111 and 115. Each other case gives one y. With the seed 1, the y 78 comes from a birch with its lowest log at `160 70 161`. The y 74 comes from an oak with its lowest log at `158 70 161`. With the y 70, no tree is over the block column. |
+| E16 | SAVE-FILE-003, SAVE-COLUMN-003, SAVE-DEV-024, `still-entity-data.md` SED-FRM-006, `item-stack.md` STK-SHP-034 | On a flat world, run `tick freeze`. Summon a pig for each tag of the groups `entity` and `effect`, and read the key with `data get entity`. Place a template with one item frame for each tag of the group `template_entity`, and read `Facing` of each frame. Put one block in each of the sections 4, 5 and 6 of the column 0 0. Stop the server. In the record of that column, change `Y` of these sections, and write one entry of `block_ticks` for each tag of `block_tick`. Also write a structure start with one `mscrossing` piece for each tag of `structure_piece`. Start the server, test the three blocks, stop the server and read the record. | The output is `docs/spec/fixtures/nbt-narrow-fields.json`. Each result is the value that the server holds or writes. The results of `t` have the ticks of the run added again. |
+| E17 | SAVE-CHUNK-001, SAVE-FILE-003, SAVE-DEV-024, `item-stack.md` STK-CNT-006 | Place a template with one `minecraft:chest_minecart` for each tag of the group `template_minecart`, and read `LootTableSeed` of each entity. Place five chests, five lecterns and four creaking hearts in one column. Stop the server. In the record of the column, give each chest three stacks with the counts 2, the tag of `chest_stack` and 3. Give each lectern a `Book` with the count of `lectern_book`, and each heart a `creaking` of `uuid`. Start the server and read each block with `data get block`. | The output is in `docs/spec/fixtures/nbt-narrow-fields.json`. The game gives the count 1 to each wrong count and keeps the other stacks. |
 
 ## Unresolved
 
@@ -2930,8 +2996,10 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 
 - **U7.** `Items` of a block entity with no client data, for example a chest, can have a stack that
   gets no slot. Its slot is after the last slot, or a later stack has the same slot (`item-stack.md`,
-  STK-SAV-010). The game loads the other stacks, and the next save does not have that stack. No rule
-  states whether mcrs loses the stack or makes a kept entry of the compound (SAVE-CHUNK-001, case 5).
+  STK-SAV-010). The stack can also be a stack that does not decode. The block entity loads, and the save
+  keeps the compound while `Items` does not change (SAVE-CHUNK-001). No rule states whether the compound
+  stays when the server changes another slot. BES-KEY-007 (`block-entity-sync.md`) states that it is lost
+  for a campfire and a shelf.
 
 ## Intentional deviations
 
@@ -3257,3 +3325,18 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Visible to the client:** yes. The first position of the player is near the world spawn.
 - **Bug reference:** `none`.
 - **Test:** a differential test uses no player file with a dimension that the server does not have.
+
+### SAVE-DEV-024: One conversion reads each integer of a save file
+
+- **Rule:** SAVE-FILE-003.
+- **Reference:** most keys of an entity, a section and a structure piece round a Float or a Double
+  down, and clamp it to the width of the field. The other keys use the value conversion. Example: `Fire`
+  with Double 40000 is 32767, and with Float -1.5 it is -2. The two conversions agree for each integer
+  tag.
+- **Reason:** one rule reads each integer of a save file. The game writes each such key as an integer tag,
+  so a save of the game gives the same value.
+- **mcrs:** `Fire` with Double 40000 is -25536, and with Float -1.5 it is -1.
+- **Visible to the client:** no for a save of the game. Yes for a Float or a Double that a tool wrote with
+  a negative fraction or out of range.
+- **Bug reference:** `none`.
+- **Test:** a differential test writes each such key as an integer tag.

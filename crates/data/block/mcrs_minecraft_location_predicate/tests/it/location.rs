@@ -7,7 +7,7 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::{Compound, CompoundRef};
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
 };
@@ -32,7 +32,7 @@ fn bake(json: &str) -> BakedLocationPredicate {
 }
 
 fn passes<W: LocationView>(json: &str, world: &W) -> bool {
-    bake(json).matches(world, AT, smoke(), &mut NbtCompound::default())
+    bake(json).matches(world, AT, smoke(), &mut Compound::default())
 }
 
 fn column(at: &str, below: &[BlockStateId]) -> Grid {
@@ -73,8 +73,8 @@ fn each_field_of_the_location_predicate_adds_its_test_pred_loc_002() {
     let forest = registry_id("minecraft:worldgen/biome", "minecraft:forest");
     let village = registry_id("minecraft:worldgen/structure", "minecraft:village_plains");
     let water = FluidState::source_of(Fluid::Water.id());
-    let mut saved = NbtCompound::new();
-    saved.put_string("CustomName", "Box".to_owned());
+    let mut saved = Compound::new();
+    saved.insert("CustomName", "Box".to_owned());
 
     let cases: Vec<(&str, &str, Grid, bool)> = vec![
         (
@@ -356,7 +356,7 @@ fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
             dimension: Some(Id::checked(number, 2).unwrap()),
             ..Grid::default()
         };
-        let passes = baked.matches(&world, AT, smoke(), &mut NbtCompound::default());
+        let passes = baked.matches(&world, AT, smoke(), &mut Compound::default());
         assert_eq!(passes, expected, "the world answers dimension {number}");
     }
 }
@@ -364,22 +364,22 @@ fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
 fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
     let stone = block_state("minecraft:stone", &[]);
     let dirt = block_state("minecraft:dirt", &[]);
-    let mut saved = NbtCompound::new();
-    saved.put_string("CustomName", "Box".to_owned());
-    let cases: [(&str, BlockStateId, Option<&NbtCompound>, bool); 5] = [
+    let mut saved = Compound::new();
+    saved.insert("CustomName", "Box".to_owned());
+    let cases: [(&str, BlockStateId, Option<CompoundRef<'_>>, bool); 5] = [
         (r#"{"blocks": "minecraft:stone"}"#, dirt, None, false),
         (r#"{"blocks": "minecraft:stone"}"#, stone, None, true),
         (r#"{"nbt": "{CustomName: \"Box\"}"}"#, stone, None, false),
         (
             r#"{"nbt": "{CustomName: \"Box\"}"}"#,
             stone,
-            Some(&saved),
+            Some(saved.view()),
             true,
         ),
         (
             r#"{"predicates": {"minecraft:damage": {}}}"#,
             stone,
-            Some(&saved),
+            Some(saved.view()),
             false,
         ),
     ];

@@ -159,8 +159,14 @@ pub fn write_chunk(
                     .as_ref()
                     .map(|c| pack::<NoiseBiomes, _, _>(c, biomes, y, "noise_biomes"))
                     .transpose()?,
-                block_light: section.block_light.as_ref().map(|l| RawLight(l.0.to_vec())),
-                sky_light: section.sky_light.as_ref().map(|l| RawLight(l.0.to_vec())),
+                block_light: section
+                    .block_light
+                    .as_ref()
+                    .map(|l| RawLight(Cow::Borrowed(&*l.0))),
+                sky_light: section
+                    .sky_light
+                    .as_ref()
+                    .map(|l| RawLight(Cow::Borrowed(&*l.0))),
             })
         })
         .collect::<Result<_, ChunkError>>()?;
@@ -194,7 +200,7 @@ pub fn write_chunk(
         },
     };
     let mut out = Vec::new();
-    mcrs_minecraft_nbt_serde::to_bytes(&raw, &mut out)?;
+    mcrs_minecraft_nbt_serde::write_file(&raw, &mut out)?;
     Ok(out)
 }
 
@@ -203,13 +209,13 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
     names: &PaletteNames<V>,
     y: i8,
     field: &'static str,
-) -> Result<RawPalettedContainer, ChunkError> {
+) -> Result<RawPalettedContainer<'static, BlockStateList>, ChunkError> {
     const { assert!(DIM == K::SIZE) };
     let (listed, data) = match container {
         PalettedContainer::Homogeneous(value) => (names.list([*value]), None),
         PalettedContainer::Heterogeneous(data) => {
             let packed = K::storage_bits(data.entries().len())
-                .map(|bits| PackedData(data.packed_indices(bits)));
+                .map(|bits| PackedData::Words(data.packed_indices(bits)));
             (
                 names.list(data.entries().iter().map(|entry| entry.value)),
                 packed,

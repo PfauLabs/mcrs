@@ -2,9 +2,10 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registries::Named;
+use serde::Deserialize;
 use serde_json::Value;
 
 use mcrs_minecraft_environment::{ClockTime, ClockTimeMarker};
@@ -31,39 +32,39 @@ fn rows(value: &Value) -> &Vec<Value> {
     value.as_array().unwrap()
 }
 
-fn view(tag: &NbtTag) -> DataValue {
-    DataValue::from(tag.clone())
+fn json(value: &Value) -> DataValue {
+    DataValue::deserialize(value).unwrap()
 }
 
-fn tag(value: &Value) -> NbtTag {
+fn tag(value: &Value) -> Tag {
     match value {
-        Value::Bool(value) => NbtTag::Byte(i8::from(*value)),
-        Value::Number(number) if number.is_f64() => NbtTag::Float(number.as_f64().unwrap() as f32),
-        Value::Number(number) => NbtTag::Long(number.as_i64().unwrap()),
-        Value::String(text) => NbtTag::String(text.clone()),
-        Value::Array(items) => NbtTag::List(items.iter().map(tag).collect()),
+        Value::Bool(value) => Tag::Byte(i8::from(*value)),
+        Value::Number(number) if number.is_f64() => Tag::Float(number.as_f64().unwrap() as f32),
+        Value::Number(number) => Tag::Long(number.as_i64().unwrap()),
+        Value::String(text) => Tag::from(text.clone()),
+        Value::Array(items) => Tag::List(items.iter().map(tag).collect()),
         Value::Object(fields) => {
-            let mut compound = NbtCompound::new();
+            let mut compound = Compound::new();
             for (name, field) in fields {
-                compound.put(name, tag(field));
+                compound.insert(name, tag(field));
             }
-            NbtTag::Compound(compound)
+            Tag::Compound(compound)
         }
-        Value::Null => NbtTag::End,
+        Value::Null => panic!("NBT has no null"),
     }
 }
 
-fn particle_tag(value: &Value) -> NbtTag {
+fn particle_tag(value: &Value) -> Tag {
     let mut list = Vec::new();
     for item in rows(value) {
-        let mut particle = NbtCompound::new();
-        particle.put("type", tag(&item["particle"]));
-        let mut entry = NbtCompound::new();
-        entry.put("particle", NbtTag::Compound(particle));
-        entry.put("probability", tag(&item["probability"]));
-        list.push(NbtTag::Compound(entry));
+        let mut particle = Compound::new();
+        particle.insert("type", tag(&item["particle"]));
+        let mut entry = Compound::new();
+        entry.insert("particle", Tag::Compound(particle));
+        entry.insert("probability", tag(&item["probability"]));
+        list.push(Tag::Compound(entry));
     }
-    NbtTag::List(list)
+    Tag::from(list)
 }
 
 fn kind(name: &str) -> AttributeType {
@@ -81,12 +82,11 @@ fn kind(name: &str) -> AttributeType {
 }
 
 fn value(kind: AttributeType, value: &Value) -> AttributeValue {
-    let tag = match kind {
-        AttributeType::AmbientParticles => particle_tag(value),
-        AttributeType::Integer => NbtTag::Int(value.as_i64().unwrap() as i32),
-        _ => tag(value),
+    let data = match kind {
+        AttributeType::AmbientParticles => particle_tag(value).into(),
+        _ => json(value),
     };
-    AttributeValue::read(kind, view(&tag).as_ref()).unwrap()
+    AttributeValue::read(kind, data.as_ref()).unwrap()
 }
 
 fn floats(value: &AttributeValue) -> Vec<f32> {
@@ -127,7 +127,7 @@ fn the_modifiers_agree_with_the_artefact() {
                     _ => read_argument(
                         attribute.unwrap(),
                         modifier,
-                        view(&tag(&case["argument"])).as_ref(),
+                        json(&case["argument"]).as_ref(),
                     )
                     .unwrap(),
                 };
@@ -305,8 +305,7 @@ fn the_vanilla_timelines_sample_as_the_artefact() {
                 .fold(0.0f32, |largest, float| largest.max(float.abs()));
             for sample in rows(&track["samples"]) {
                 let ticks = sample[0].as_i64().unwrap();
-                let wanted =
-                    read_argument(attribute, modifier, view(&tag(&sample[1])).as_ref()).unwrap();
+                let wanted = read_argument(attribute, modifier, json(&sample[1]).as_ref()).unwrap();
                 let got = actual.sample(ticks).unwrap();
                 let context = format!("{name} {attribute_name} at {ticks}");
                 if eased {

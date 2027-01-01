@@ -17,6 +17,7 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -254,7 +255,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             if !plain_side(input).map_err(|error| self.core.fail(error))? {
                 self.core.count(1);
             }
-            walk.nested(*stack, input, inner, &mut CheckOnly)?;
+            walk.nested(
+                *stack,
+                input,
+                inner,
+                &mut CheckOnly(&mut Budget::unlimited()),
+            )?;
         }
         self.core.remove(start, input)
     }
@@ -427,7 +433,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 self.floor_use_duration(input)?;
                 walk.fields(core::slice::from_ref(range), input, level, &mut self.sink())?;
                 let at = *input;
-                walk.fields(core::slice::from_ref(damage), input, level, &mut CheckOnly)?;
+                walk.fields(
+                    core::slice::from_ref(damage),
+                    input,
+                    level,
+                    &mut CheckOnly(&mut Budget::unlimited()),
+                )?;
                 let mut removed = at;
                 if VarInt::decode(&mut removed)
                     .map_err(|_| self.core.fail(MALFORMED))?
@@ -511,7 +522,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     ) -> Result<(), ShapeError> {
         if self.hop == Direction::Up {
             let at = *input;
-            walk.fields(fields, input, level, &mut CheckOnly)?;
+            walk.fields(
+                fields,
+                input,
+                level,
+                &mut CheckOnly(&mut Budget::unlimited()),
+            )?;
             let teleport = self.core.field(at, input)?;
             return self
                 .core
@@ -528,7 +544,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             &mut self.sink(),
         )?;
         let at = *input;
-        walk.fields(particles, input, level, &mut CheckOnly)?;
+        walk.fields(
+            particles,
+            input,
+            level,
+            &mut CheckOnly(&mut Budget::unlimited()),
+        )?;
         if at.first() == Some(&0) {
             self.core.count(1);
         }

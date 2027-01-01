@@ -19,7 +19,7 @@ pub fn server_text(raw: &RawText<'_>) -> Option<Text<Named>> {
 
 fn convert<A: Serialize, B: DeserializeOwned>(value: &A) -> Result<B, ResolveError> {
     to_nbt_tag(value)
-        .and_then(from_tag)
+        .and_then(|tag| from_tag(&tag))
         .map_err(|error| ResolveError::new(error.to_string()))
 }
 

@@ -100,6 +100,7 @@ pub enum BlockPredicate<M: Refs = Resolved> {
     True,
     Unobstructed {
         #[serde(default, skip_serializing_if = "is_default")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         offset: [i32; 3],
     },
     HeightRange {
@@ -141,21 +142,18 @@ validated!(VolumeMatch<Named>);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 
     #[test]
     fn an_offset_is_an_int_array_in_nbt_and_a_list_in_json() {
         let offset = Offset([1, -2, 3]);
 
-        assert_eq!(
-            to_nbt_tag(&offset).unwrap(),
-            NbtTag::IntArray(vec![1, -2, 3])
-        );
+        assert_eq!(to_nbt_tag(&offset).unwrap(), Tag::from(vec![1, -2, 3]));
         assert_eq!(serde_json::to_string(&offset).unwrap(), "[1,-2,3]");
 
         assert_eq!(
-            from_tag::<Offset>(NbtTag::IntArray(vec![1, -2, 3])).unwrap(),
+            from_tag::<Offset>(&Tag::from(vec![1, -2, 3])).unwrap(),
             offset
         );
         assert_eq!(serde_json::from_str::<Offset>("[1,-2,3]").unwrap(), offset);
@@ -171,7 +169,7 @@ mod tests {
             assert_eq!(serde_json::to_string(&written).unwrap(), text, "{text}");
             let nbt = to_nbt_tag(&written).unwrap();
             assert_eq!(
-                from_tag::<BlockPredicate<Named>>(nbt).unwrap(),
+                from_tag::<BlockPredicate<Named>>(&nbt).unwrap(),
                 written,
                 "{text}"
             );

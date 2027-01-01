@@ -1,10 +1,12 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::NumberTag;
+use std::borrow::Cow;
+
+use mcrs_minecraft_nbt::{Error, Number, TagRef, TextRef};
+use mcrs_minecraft_nbt_serde::NumberDeserializer;
 use serde::de;
 use serde::{Deserialize, Deserializer};
 
 use crate::data_kind::DataKind;
-use crate::json::Json;
+use crate::json::{FreeNbt, Json, free_nbt};
 use crate::node::{Format, Node};
 use crate::read_error::ReadError;
 use crate::reader::Reader;
@@ -36,23 +38,25 @@ impl<'a> DataValueRef<'a> {
         }
     }
 
-    pub(crate) fn number(self) -> Option<NumberTag> {
+    pub(crate) fn number(self) -> Option<NumberDeserializer<Error>> {
         match self.source {
             Source::Json(_) | Source::Rest(..) => None,
-            Source::Nbt(tag) => NumberTag::of(tag),
-            Source::ArrayElement(element) => Some(match element {
-                Element::Byte(value) => NumberTag::Byte(value),
-                Element::Int(value) => NumberTag::Int(value),
-                Element::Long(value) => NumberTag::Long(value),
-            }),
+            Source::Nbt(tag) => tag.as_number().map(NumberDeserializer::new),
+            Source::ArrayElement(element) => Some(NumberDeserializer::new(match element {
+                Element::Byte(value) => Number::Byte(value),
+                Element::Int(value) => Number::Int(value),
+                Element::Long(value) => Number::Long(value),
+            })),
         }
     }
 
-    pub(crate) fn entry_iter(self) -> Option<EntryIter<'a>> {
+    pub(crate) fn entry_iter(
+        self,
+    ) -> Option<EntryIter<'a, impl ExactSizeIterator<Item = (TextRef<'a>, TagRef<'a>)>>> {
         match self.source {
             Source::Json(Json::Map(entries)) => Some(EntryIter::Json(entries.iter(), self.hidden)),
-            Source::Nbt(NbtTag::Compound(compound)) => {
-                Some(EntryIter::Nbt(compound.child_tags.iter(), self.hidden))
+            Source::Nbt(TagRef::Compound(compound)) => {
+                Some(EntryIter::Nbt(compound.iter(), self.hidden))
             }
             Source::Rest(entries, _) => Some(EntryIter::Rest(entries.iter(), self.hidden)),
             _ => None,
@@ -71,19 +75,18 @@ impl<'a> DataValueRef<'a> {
                 Json::Map(_) => DataKind::Map,
             },
             Source::Nbt(tag) => match tag {
-                NbtTag::End => DataKind::Null,
-                NbtTag::Byte(_)
-                | NbtTag::Short(_)
-                | NbtTag::Int(_)
-                | NbtTag::Long(_)
-                | NbtTag::Float(_)
-                | NbtTag::Double(_) => DataKind::Number,
-                NbtTag::String(_) => DataKind::String,
-                NbtTag::ByteArray(_)
-                | NbtTag::IntArray(_)
-                | NbtTag::LongArray(_)
-                | NbtTag::List(_) => DataKind::List,
-                NbtTag::Compound(_) => DataKind::Map,
+                TagRef::Byte(_)
+                | TagRef::Short(_)
+                | TagRef::Int(_)
+                | TagRef::Long(_)
+                | TagRef::Float(_)
+                | TagRef::Double(_) => DataKind::Number,
+                TagRef::String(_) => DataKind::String,
+                TagRef::ByteArray(_)
+                | TagRef::IntArray(_)
+                | TagRef::LongArray(_)
+                | TagRef::List(_) => DataKind::List,
+                TagRef::Compound(_) => DataKind::Map,
             },
             Source::ArrayElement(_) => DataKind::Number,
             Source::Rest(..) => DataKind::Map,
@@ -92,6 +95,10 @@ impl<'a> DataValueRef<'a> {
 
     pub fn read<'de, T: Deserialize<'de>, E: de::Error>(self) -> Result<T, E> {
         T::deserialize(Reader(self)).map_err(E::custom)
+    }
+
+    pub fn read_free_nbt<'de, T: Deserialize<'de> + FreeNbt, E: de::Error>(self) -> Result<T, E> {
+        free_nbt(self.into_deserializer()).map_err(E::custom)
     }
 
     #[must_use]
@@ -103,6 +110,12 @@ impl<'a> DataValueRef<'a> {
 
     #[must_use]
     pub fn get(self, key: &str) -> Option<Self> {
+        if self.hidden.is_some_and(|hidden| hidden.hides(key)) {
+            return None;
+        }
+        if let Source::Nbt(tag) = self.source {
+            return Some(Self::of(Source::Nbt(tag.as_compound()?.get(key)?)));
+        }
         self.entries()?
             .find(|(name, _)| *name == key)
             .map(|(_, value)| value)
@@ -110,7 +123,7 @@ impl<'a> DataValueRef<'a> {
     }
 
     #[must_use]
-    pub fn entries(self) -> Option<impl Iterator<Item = (&'a str, Self)>> {
+    pub fn entries(self) -> Option<impl Iterator<Item = (Cow<'a, str>, Self)>> {
         Some(
             self.entry_iter()?
                 .map(|(key, value)| (key, Self::of(value))),
@@ -122,21 +135,22 @@ impl<'a> DataValueRef<'a> {
         Some(self.item_iter()?.map(Self::of))
     }
 
-    pub(crate) fn item_iter(self) -> Option<Items<'a>> {
+    pub(crate) fn item_iter(self) -> Option<Items<'a, impl ExactSizeIterator<Item = TagRef<'a>>>> {
         Some(match self.source {
             Source::Json(Json::List(items)) => Items::Json(items.iter()),
-            Source::Nbt(NbtTag::List(items)) => Items::Nbt(items.iter()),
-            Source::Nbt(NbtTag::ByteArray(bytes)) => Items::Bytes(bytes.iter()),
-            Source::Nbt(NbtTag::IntArray(values)) => Items::Ints(values.iter()),
-            Source::Nbt(NbtTag::LongArray(values)) => Items::Longs(values.iter()),
+            Source::Nbt(TagRef::List(items)) => Items::Nbt(items.iter()),
+            Source::Nbt(TagRef::ByteArray(bytes)) => Items::Bytes(bytes.iter()),
+            Source::Nbt(TagRef::IntArray(values)) => Items::Ints(values.as_chunks().iter()),
+            Source::Nbt(TagRef::LongArray(values)) => Items::Longs(values.as_chunks().iter()),
             _ => return None,
         })
     }
 
     #[must_use]
-    pub fn as_str(self) -> Option<&'a str> {
+    pub fn as_str(self) -> Option<Cow<'a, str>> {
         match self.source {
-            Source::Json(Json::String(text)) | Source::Nbt(NbtTag::String(text)) => Some(text),
+            Source::Json(Json::String(text)) => Some(text.into()),
+            Source::Nbt(TagRef::String(text)) => Some(text.as_str()),
             _ => None,
         }
     }
@@ -145,10 +159,10 @@ impl<'a> DataValueRef<'a> {
     pub fn integer(self) -> Option<i64> {
         match self.source {
             Source::Json(json) => json.integer(),
-            Source::Nbt(&NbtTag::Byte(value)) => Some(value.into()),
-            Source::Nbt(&NbtTag::Short(value)) => Some(value.into()),
-            Source::Nbt(&NbtTag::Int(value)) => Some(value.into()),
-            Source::Nbt(&NbtTag::Long(value)) => Some(value),
+            Source::Nbt(TagRef::Byte(value)) => Some(value.into()),
+            Source::Nbt(TagRef::Short(value)) => Some(value.into()),
+            Source::Nbt(TagRef::Int(value)) => Some(value.into()),
+            Source::Nbt(TagRef::Long(value)) => Some(value),
             Source::Nbt(_) | Source::Rest(..) => None,
             Source::ArrayElement(Element::Byte(value)) => Some(value.into()),
             Source::ArrayElement(Element::Int(value)) => Some(value.into()),
@@ -160,14 +174,14 @@ impl<'a> DataValueRef<'a> {
     pub fn float(self) -> Option<f64> {
         match self.source {
             Source::Json(json) => json.float(),
-            Source::Nbt(&NbtTag::Float(value)) => Some(value.into()),
-            Source::Nbt(&NbtTag::Double(value)) => Some(value),
+            Source::Nbt(TagRef::Float(value)) => Some(value.into()),
+            Source::Nbt(TagRef::Double(value)) => Some(value),
             _ => self.integer().map(|value| value as f64),
         }
     }
 
     #[must_use]
-    pub fn as_nbt(self) -> Option<&'a NbtTag> {
+    pub fn as_nbt(self) -> Option<TagRef<'a>> {
         match self.source {
             Source::Nbt(tag) => Some(tag),
             Source::Json(_) | Source::ArrayElement(_) | Source::Rest(..) => None,
@@ -175,8 +189,8 @@ impl<'a> DataValueRef<'a> {
     }
 }
 
-impl<'a> From<&'a NbtTag> for DataValueRef<'a> {
-    fn from(tag: &'a NbtTag) -> Self {
-        Self::of(Source::Nbt(tag))
+impl<'a, T: Into<TagRef<'a>>> From<T> for DataValueRef<'a> {
+    fn from(tag: T) -> Self {
+        Self::of(Source::Nbt(tag.into()))
     }
 }

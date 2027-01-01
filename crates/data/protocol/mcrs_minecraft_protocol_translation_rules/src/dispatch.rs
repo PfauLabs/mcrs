@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::Part;
@@ -323,7 +323,7 @@ pub fn block_entity_data(
     hop: &HopContext,
     session: &mut SessionState,
     target: i32,
-    saved: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut Tag) -> u64,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
@@ -348,7 +348,7 @@ pub fn block_entity_data(
 pub fn block_entity_data_counted<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    saved: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut Tag) -> u64,
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let session = &mut *c.session;

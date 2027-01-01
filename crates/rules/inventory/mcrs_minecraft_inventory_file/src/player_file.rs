@@ -1,15 +1,15 @@
 use mcrs_minecraft_inventory_player::{ArmourSlot, OFF_HAND};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct PlayerFile {
     #[serde(rename = "Inventory", default)]
-    pub(crate) inventory: Vec<NbtCompound>,
+    pub(crate) inventory: Vec<Compound>,
     #[serde(rename = "SelectedItemSlot", default)]
     pub(crate) selected_item_slot: i32,
-    #[serde(default, skip_serializing_if = "NbtCompound::is_empty")]
-    pub(crate) equipment: NbtCompound,
+    #[serde(default, skip_serializing_if = "Compound::is_empty")]
+    pub(crate) equipment: Compound,
 }
 
 pub const INVENTORY_KEY: &str = "Inventory";

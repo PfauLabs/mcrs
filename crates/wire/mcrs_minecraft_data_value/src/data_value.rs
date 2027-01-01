@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use serde::de;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -40,8 +40,8 @@ impl Serialize for DataValue {
     }
 }
 
-impl From<NbtTag> for DataValue {
-    fn from(tag: NbtTag) -> Self {
+impl From<Tag> for DataValue {
+    fn from(tag: Tag) -> Self {
         Self(Node::Nbt(tag))
     }
 }

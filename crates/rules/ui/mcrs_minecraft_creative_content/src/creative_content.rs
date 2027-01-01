@@ -4,6 +4,7 @@ use mcrs_minecraft_creative_report::{CreativeReport, ItemsTab, ListKind};
 use mcrs_minecraft_item_shape::{IdNames, NameIds, NameTable};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 
 #[derive(Clone, Debug, Default)]
@@ -126,7 +127,7 @@ pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {
                 keep.get(other).copied().unwrap_or_default()
                     && stacks
                         .get(other)
-                        .is_some_and(|other| other.same_components(stack))
+                        .is_some_and(|other| other.same_components(stack, &mut Compare::default()))
             });
             if repeated && let Some(flag) = keep.get_mut(index) {
                 *flag = false;

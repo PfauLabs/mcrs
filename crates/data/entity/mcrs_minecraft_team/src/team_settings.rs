@@ -1,6 +1,5 @@
 use mcrs_minecraft_text::{NamedColor, RawText};
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
-use std::io::Write;
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 
 use crate::collision_rule::CollisionRule;
 use crate::name_tag_visibility::NameTagVisibility;
@@ -18,16 +17,14 @@ pub struct TeamSettings<'a> {
 }
 
 impl Encode for TeamSettings<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.display_name.encode(&mut w)?;
-        self.prefix.encode(&mut w)?;
-        self.suffix.encode(&mut w)?;
-        self.name_tag_visibility.encode(&mut w)?;
-        self.collision_rule.encode(&mut w)?;
-        self.color
-            .map(|color| VarInt(color as i32))
-            .encode(&mut w)?;
-        self.options.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.display_name.encode(out)?;
+        self.prefix.encode(out)?;
+        self.suffix.encode(out)?;
+        self.name_tag_visibility.encode(out)?;
+        self.collision_rule.encode(out)?;
+        self.color.map(|color| VarInt(color as i32)).encode(out)?;
+        self.options.encode(out)
     }
 }
 

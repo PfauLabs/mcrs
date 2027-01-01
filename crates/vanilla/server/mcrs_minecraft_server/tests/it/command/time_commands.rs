@@ -8,7 +8,7 @@ use mcrs_minecraft_registries::Named;
 
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundSetTime, ClockUpdate};
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -387,7 +387,7 @@ fn a_change_from_the_nether_reaches_every_player(server: &mut PlayServer, op: En
         panic!("{message:?}");
     };
     assert_eq!(translate, "commands.time.query.gametime");
-    let [TranslateArg::Number(NbtTag::Long(game_time))] = with.as_slice() else {
+    let [TranslateArg::Number(Tag::Long(game_time))] = with.as_slice() else {
         panic!("{with:?}");
     };
     assert!((before..=after).contains(game_time), "{game_time}");

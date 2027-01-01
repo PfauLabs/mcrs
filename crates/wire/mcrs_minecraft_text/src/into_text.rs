@@ -8,6 +8,12 @@ use super::{ClickEvent, Color, HoverEvent, ItemHover, Text, TextTypes};
 pub trait IntoText<I: TextTypes = ItemHover>: Sized {
     fn into_text(self) -> Text<I>;
 
+    fn add_child(self, text: impl IntoText<I>) -> Text<I> {
+        let mut value = self.into_text();
+        value.extra.push(text.into_text());
+        value
+    }
+
     fn color(self, color: impl Into<Color>) -> Text<I> {
         let mut value = self.into_text();
         value.style.color = Some(color.into());
@@ -112,12 +118,6 @@ pub trait IntoText<I: TextTypes = ItemHover>: Sized {
         value.style.hover_event = Some(HoverEvent::ShowText {
             value: text.into_text(),
         });
-        value
-    }
-
-    fn add_child(self, text: impl IntoText<I>) -> Text<I> {
-        let mut value = self.into_text();
-        value.extra.push(text.into_text());
         value
     }
 }

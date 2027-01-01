@@ -1,168 +1,84 @@
-use proc_macro2::{Ident, Span, TokenStream};
+use proc_macro2::{Literal, TokenStream};
 use quote::quote;
-use syn::spanned::Spanned;
-use syn::{Data, DeriveInput, Error, Fields, LitInt, Result, parse2};
+use syn::Ident;
+use syn::ext::IdentExt;
 
-use crate::derive_input::{add_trait_bounds, pair_variants_with_discriminants};
+use crate::shape::{Body, Shape, Slot, local, site};
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the whole Encode expansion for structs and enums sits in one place"
-)]
-pub(super) fn derive_encode(item: TokenStream) -> Result<TokenStream> {
-    let mut input = parse2::<DeriveInput>(item)?;
-
-    let input_name = input.ident;
-
-    add_trait_bounds(
-        &mut input.generics,
-        &input.data,
-        quote!(::mcrs_minecraft_wire::__private::Encode),
-    );
-
-    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
-
-    match input.data {
-        Data::Struct(struct_) => {
-            let encode_fields = match &struct_.fields {
-                Fields::Named(fields) => fields
-                    .named
-                    .iter()
-                    .filter_map(|f| f.ident.as_ref())
-                    .map(|name| {
-                        let ctx = format!("failed to encode field `{name}` in `{input_name}`");
-                        quote! {
-                            self.#name.encode(&mut _w).context(#ctx)?;
-                        }
-                    })
-                    .collect(),
-                Fields::Unnamed(fields) => (0..fields.unnamed.len())
-                    .map(|i| {
-                        let lit = LitInt::new(&i.to_string(), Span::call_site());
-                        let ctx = format!("failed to encode field `{lit}` in `{input_name}`");
-                        quote! {
-                            self.#lit.encode(&mut _w).context(#ctx)?;
-                        }
-                    })
-                    .collect(),
-                Fields::Unit => TokenStream::new(),
+pub(crate) fn expand(shape: &Shape) -> TokenStream {
+    let out = local("out");
+    let (parameter, body) = match &shape.body {
+        Body::Struct(slots) => {
+            let fields = pattern(slots);
+            let writes = writes(&shape.owner(), slots, &out);
+            let parameter = if slots.is_empty() {
+                quote!(_)
+            } else {
+                quote!(#out)
             };
-
-            Ok(quote! {
-                impl #impl_generics ::mcrs_minecraft_wire::__private::Encode for #input_name #ty_generics
-                #where_clause
-                {
-                    fn encode(&self, mut _w: impl ::std::io::Write) -> ::mcrs_minecraft_wire::__private::Result<()> {
-                        use ::mcrs_minecraft_wire::__private::{Encode, Context};
-
-                        #encode_fields
-
-                        Ok(())
+            (
+                parameter,
+                quote! {
+                    let Self #fields = self;
+                    #writes
+                },
+            )
+        }
+        Body::Enum(cases) => {
+            let arms = cases.iter().map(|case| {
+                let variant = &case.name;
+                let fields = pattern(&case.slots);
+                let tag = Literal::i32_unsuffixed(case.tag);
+                let owner = format!("{}::{}", shape.owner(), variant.unraw());
+                let writes = writes(&owner, &case.slots, &out);
+                quote! {
+                    Self::#variant #fields => {
+                        ::mcrs_minecraft_wire::__private::Encode::encode(
+                            &::mcrs_minecraft_wire::__private::VarInt(#tag),
+                            #out,
+                        )?;
+                        #writes
                     }
                 }
-            })
+            });
+            (quote!(#out), quote!(match self { #(#arms)* }))
         }
-        Data::Enum(enum_) => {
-            let variants = pair_variants_with_discriminants(enum_.variants)?;
+    };
 
-            let encode_arms = variants
-                .iter()
-                .map(|(disc, variant)| {
-                    let variant_name = &variant.ident;
-
-                    let disc_ctx = format!(
-                        "failed to encode enum discriminant {disc} for variant `{variant_name}` \
-                         in `{input_name}`",
-                    );
-
-                    match &variant.fields {
-                        Fields::Named(fields) => {
-                            let field_names = fields
-                                .named
-                                .iter()
-                                .filter_map(|f| f.ident.as_ref())
-                                .collect::<Vec<_>>();
-
-                            let encode_fields = field_names
-                                .iter()
-                                .map(|name| {
-                                    let ctx = format!(
-                                        "failed to encode field `{name}` in variant \
-                                         `{variant_name}` in `{input_name}`",
-                                    );
-
-                                    quote! {
-                                        #name.encode(&mut _w).context(#ctx)?;
-                                    }
-                                })
-                                .collect::<TokenStream>();
-
-                            quote! {
-                                Self::#variant_name { #(#field_names,)* } => {
-                                    VarInt(#disc).encode(&mut _w).context(#disc_ctx)?;
-
-                                    #encode_fields
-                                    Ok(())
-                                }
-                            }
-                        }
-                        Fields::Unnamed(fields) => {
-                            let field_names = (0..fields.unnamed.len())
-                                .map(|i| Ident::new(&format!("_{i}"), Span::call_site()))
-                                .collect::<Vec<_>>();
-
-                            let encode_fields = field_names
-                                .iter()
-                                .map(|name| {
-                                    let ctx = format!(
-                                        "failed to encode field `{name}` in variant \
-                                         `{variant_name}` in `{input_name}`"
-                                    );
-
-                                    quote! {
-                                        #name.encode(&mut _w).context(#ctx)?;
-                                    }
-                                })
-                                .collect::<TokenStream>();
-
-                            quote! {
-                                Self::#variant_name(#(#field_names,)*) => {
-                                    VarInt(#disc).encode(&mut _w).context(#disc_ctx)?;
-
-                                    #encode_fields
-                                    Ok(())
-                                }
-                            }
-                        }
-                        Fields::Unit => quote! {
-                            Self::#variant_name => Ok(
-                                VarInt(#disc)
-                                    .encode(&mut _w)
-                                    .context(#disc_ctx)?
-                            ),
-                        },
-                    }
-                })
-                .collect::<TokenStream>();
-
-            Ok(quote! {
-                impl #impl_generics ::mcrs_minecraft_wire::__private::Encode for #input_name #ty_generics
-                #where_clause
-                {
-                    fn encode(&self, mut _w: impl ::std::io::Write) -> ::mcrs_minecraft_wire::__private::Result<()> {
-                        use ::mcrs_minecraft_wire::__private::{Encode, VarInt, Context};
-
-                        match self {
-                            #encode_arms
-                            _ => unreachable!(),
-                        }
-                    }
-                }
-            })
+    let name = &shape.name;
+    let generics = shape.bounded_generics(&quote!(::mcrs_minecraft_wire::__private::Encode));
+    let (impl_generics, _, where_clause) = generics.split_for_impl();
+    let (_, type_generics, _) = shape.generics.split_for_impl();
+    quote! {
+        #[automatically_derived]
+        impl #impl_generics ::mcrs_minecraft_wire::__private::Encode for #name #type_generics
+        #where_clause
+        {
+            #[inline]
+            fn encode(
+                &self,
+                #parameter: &mut impl ::mcrs_minecraft_wire::__private::Sink,
+            ) -> ::mcrs_minecraft_wire::__private::Result<()> {
+                #body
+                ::core::result::Result::Ok(())
+            }
         }
-        Data::Union(u) => Err(Error::new(
-            u.union_token.span(),
-            "cannot derive `Encode` on unions",
-        )),
     }
+}
+
+fn pattern(slots: &[Slot]) -> TokenStream {
+    let members = slots.iter().map(|slot| &slot.member);
+    let bindings = slots.iter().map(|slot| &slot.binding);
+    quote!({ #(#members: #bindings),* })
+}
+
+fn writes(owner: &str, slots: &[Slot], out: &Ident) -> TokenStream {
+    slots
+        .iter()
+        .map(|slot| {
+            let binding = &slot.binding;
+            let site = site(owner, &slot.member);
+            quote!(::mcrs_minecraft_wire::__private::write(#binding, #out, #site)?;)
+        })
+        .collect()
 }

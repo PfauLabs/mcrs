@@ -1,11 +1,9 @@
-use std::io::Write;
-
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_codec::BoundedString;
 use mcrs_minecraft_data_value::{DataKind, DataValue};
-use mcrs_minecraft_wire::{Bounded, Decode, Encode};
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, Sink};
 
 use crate::{MAX_PROPERTIES, ProfileError};
 
@@ -86,7 +84,7 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
                 return Err(D::Error::custom(ProfileError::TooManyProperties(count)));
             }
             properties.extend(values.into_iter().map(|value| Property {
-                name: name.to_owned(),
+                name: name.as_ref().to_owned(),
                 value,
                 signature: None,
             }));
@@ -98,10 +96,10 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
 }
 
 impl<S: Encode> Encode for Property<S> {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.name.encode(&mut w)?;
-        self.value.encode(&mut w)?;
-        self.signature.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.name.encode(out)?;
+        self.value.encode(out)?;
+        self.signature.encode(out)
     }
 }
 
@@ -122,10 +120,10 @@ pub(crate) struct WireProperty<'a> {
 }
 
 impl Encode for WireProperty<'_> {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
-        self.name.encode(&mut w)?;
-        self.value.encode(&mut w)?;
-        self.signature.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
+        self.name.encode(out)?;
+        self.value.encode(out)?;
+        self.signature.encode(out)
     }
 }
 
@@ -141,7 +139,7 @@ impl<'a> Decode<'a> for WireProperty<'a> {
 
 pub(crate) fn encode_properties(
     properties: &[Property],
-    w: impl Write,
+    out: &mut impl Sink,
 ) -> mcrs_minecraft_wire::Result<()> {
     let wire = properties
         .iter()
@@ -151,5 +149,5 @@ pub(crate) fn encode_properties(
             signature: property.signature.as_deref().map(Bounded),
         })
         .collect();
-    Bounded::<Vec<WireProperty>, MAX_PROPERTIES>(wire).encode(w)
+    Bounded::<Vec<WireProperty>, MAX_PROPERTIES>(wire).encode(out)
 }

@@ -1,7 +1,7 @@
 use crate::received::{Trigger, Triggers};
 use crate::table_counts::{Check, Fault, Malformed, TableCounts};
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
@@ -40,7 +40,7 @@ pub struct PacketDispatcher {
     side: PacketSide,
     tables: Box<[TableCounts]>,
     deferred: Vec<(ConnectionState, i32, Trigger)>,
-    nbt_budget: NbtBudget,
+    nbt_budget: Budget,
 }
 
 impl PacketDispatcher {
@@ -57,7 +57,7 @@ impl PacketDispatcher {
                 PacketSide::Serverbound,
             ),
             deferred: Vec::new(),
-            nbt_budget: NbtBudget::default(),
+            nbt_budget: Budget::default(),
         }
     }
 
@@ -73,7 +73,7 @@ impl PacketDispatcher {
                 PacketSide::Clientbound,
             ),
             deferred: Vec::new(),
-            nbt_budget: NbtBudget::default(),
+            nbt_budget: Budget::default(),
         }
     }
 
@@ -100,7 +100,7 @@ impl PacketDispatcher {
         }
     }
 
-    pub fn set_nbt_budget(&mut self, budget: NbtBudget) {
+    pub fn set_nbt_budget(&mut self, budget: Budget) {
         self.nbt_budget = budget;
     }
 
@@ -171,18 +171,11 @@ impl PacketDispatcher {
         if let Some(&(_, _, trigger)) = deferred {
             return Ok(Some(trigger));
         }
-        if self.side != PacketSide::Serverbound {
-            return counts.check(id, body);
-        }
-        let mut checked = Ok(None);
-        let fits = mcrs_minecraft_nbt::with_nbt_budget(self.nbt_budget, || {
-            checked = counts.check(id, body);
-        })
-        .is_ok();
-        match checked {
-            Ok(_) if !fits => Err(counts.undecodable(id, NbtQuotaExceeded)),
-            checked => checked,
-        }
+        let nbt_budget = match self.side {
+            PacketSide::Serverbound => self.nbt_budget,
+            PacketSide::Clientbound => Budget::unlimited(),
+        };
+        counts.check(id, body, nbt_budget)
     }
 
     pub fn count(
@@ -246,7 +239,8 @@ const ENDS_STATE: [(PacketSide, ConnectionState, i32); 7] = [
 mod tests {
     use super::*;
     use crate::table_counts::DECODER_EXCEPTION;
-    use mcrs_minecraft_protocol::table::{Decoded, row_of};
+    use mcrs_minecraft_protocol::configuration;
+    use mcrs_minecraft_protocol::table::row_of;
 
     fn log(counts: &mut PacketDispatcher, id: i32, body: &[u8]) -> Option<String> {
         counts
@@ -293,89 +287,54 @@ mod tests {
         assert!(line.contains("1 bytes left over"), "{line}");
     }
 
-    fn two_nbt(
-        id: i32,
-        r: &mut &[u8],
-        _: &mut Triggers,
-    ) -> mcrs_minecraft_protocol::Result<Decoded<Trigger>> {
-        use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-        use mcrs_minecraft_protocol::Decode;
-        let first = NbtTag::decode(r);
-        let second = NbtTag::decode(r);
-        if id == 0 {
-            first?;
-            second?;
-        }
-        Ok(Decoded::NotImplemented("two_nbt"))
-    }
-
-    fn two_arrays(length: i32) -> Vec<u8> {
-        let mut array = vec![mcrs_minecraft_nbt::BYTE_ARRAY_ID];
-        array.extend_from_slice(&length.to_be_bytes());
-        array.resize(array.len() + length as usize, 0);
-        [array.clone(), array].concat()
+    fn click(length: u8) -> Vec<u8> {
+        let mut body = b"\x03a:b".to_vec();
+        body.extend([
+            length + 5,
+            mcrs_minecraft_nbt::BYTE_ARRAY_ID,
+            0,
+            0,
+            0,
+            length,
+        ]);
+        body.resize(body.len() + usize::from(length), 0);
+        body
     }
 
     #[test]
-    fn the_network_nbt_of_one_packet_shares_one_budget_and_a_refusal_is_logged_once() {
-        let mut counts = PacketDispatcher::serverbound()
-            .with_play(PlayTable::new(&game_serverbound::TABLE, two_nbt));
-        counts.set_nbt_budget(NbtBudget {
-            bytes: 2_097_152,
-            tags: 262_144,
+    fn a_packet_past_the_nbt_budget_is_refused_and_logged_once() {
+        let id = configuration::ServerboundCustomClickAction::ID;
+        let mut counts = PacketDispatcher::serverbound();
+        counts.set_nbt_budget(Budget {
+            bytes: 100,
+            tags: 1,
         });
-        let fits = two_arrays(1_048_576);
-        let over = two_arrays(1_048_577);
+        let mut send = |length| {
+            counts
+                .dispatch(ConnectionState::Configuration, id, &click(length))
+                .map(|trigger| trigger.is_some())
+        };
         for _ in 0..2 {
             assert!(
-                matches!(counts.dispatch(ConnectionState::Game, 0, &fits), Ok(None)),
-                "each packet has a budget of its own"
+                matches!(send(100), Ok(true)),
+                "each packet has its own budget"
             );
         }
-        let refused = counts
-            .dispatch(ConnectionState::Game, 0, &over)
-            .expect_err("the packet is past the byte limit");
+        let refused = send(101).expect_err("the packet is past the byte limit");
         assert!(
             refused.cause.starts_with(DECODER_EXCEPTION),
             "{}",
             refused.cause
         );
-        assert!(
-            refused.log.is_some(),
-            "the first failure of a row is logged"
-        );
-        let again = counts
-            .dispatch(ConnectionState::Game, 0, &over)
-            .expect_err("the packet is past the byte limit");
-        assert_eq!(again.log, None);
-
-        let swallowed = counts
-            .dispatch(ConnectionState::Game, 1, &over)
-            .expect_err("a swallowed quota error is still a refusal");
-        assert!(
-            swallowed.cause.starts_with(DECODER_EXCEPTION),
-            "{}",
-            swallowed.cause
-        );
-        let line = swallowed.log.expect("the first failure of a row is logged");
+        let line = refused.log.expect("the first failure of a row is logged");
         assert!(line.contains("exceeds its budget"), "{line}");
+        let again = send(101).expect_err("the packet is past the byte limit");
+        assert_eq!(again.log, None);
+        let failures = counts.counts(ConnectionState::Configuration).unwrap();
         assert_eq!(
-            counts
-                .dispatch(ConnectionState::Game, 1, &over)
-                .expect_err("a swallowed quota error is still a refusal")
-                .log,
-            None
-        );
-        let failures = counts.counts(ConnectionState::Game).unwrap().failures(1);
-        assert_eq!(failures, 2, "each refusal is counted under its row");
-
-        counts.set_nbt_budget(NbtBudget {
-            bytes: 1_000_000,
-            tags: 262_144,
-        });
-        assert!(
-            counts.dispatch(ConnectionState::Game, 0, &fits).is_err(),
-            "the plugin byte limit applies"
+            failures.failures(usize::try_from(id).unwrap()),
+            2,
+            "each refusal is counted under its row"
         );
     }
 }

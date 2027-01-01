@@ -7,7 +7,7 @@ use mcrs_minecraft_inventory_file::{FileError, INVENTORY_KEY, PlayerInventoryFil
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, ListRef, Tag, TagRef};
 use mcrs_minecraft_player_holders::restore_holders;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -15,7 +15,7 @@ pub(crate) fn capture_player_file(
     world: &World,
     player: Entity,
     _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     let names = registry_names(world).map_err(|missing| encode_error(INVENTORY_KEY, missing))?;
     let Some(items) = capture_holders(world, player) else {
         return Ok(None);
@@ -27,24 +27,24 @@ pub(crate) fn capture_player_file(
             .map(|kept| kept.0.clone())
             .unwrap_or_default(),
     };
-    let mut compound = NbtCompound::new();
+    let mut compound = Compound::new();
     mcrs_minecraft_inventory_file::write(&file, &names, &mut compound)
         .map_err(|error| encode_error(file_key(error), error))?;
-    Ok(Some(NbtTag::Compound(compound)))
+    Ok(Some(Tag::Compound(compound)))
 }
 
 pub(crate) fn apply_player_file(
     world: &mut World,
     player: Entity,
-    tag: &NbtTag,
+    tag: TagRef<'_>,
 ) -> Result<(), PersistedError> {
     let names = registry_names(world).map_err(|missing| decode_error(INVENTORY_KEY, missing))?;
-    let NbtTag::Compound(compound) = tag else {
+    let TagRef::Compound(compound) = tag else {
         return Err(decode_error(INVENTORY_KEY, FileError::NotACompound));
     };
     let file = mcrs_minecraft_inventory_file::read(compound, &names)
         .map_err(|error| decode_error(file_key(error), error))?;
-    let saved = compound.get_list(INVENTORY_KEY).map_or(0, <[NbtTag]>::len);
+    let saved = compound.get_list(INVENTORY_KEY).map_or(0, ListRef::len);
     let loaded = file
         .items
         .slots
@@ -103,4 +103,4 @@ fn file_key(error: FileError) -> &'static str {
 }
 
 #[derive(Component, Clone, Debug, Default, PartialEq)]
-pub(crate) struct KeptEquipment(pub(crate) NbtCompound);
+pub(crate) struct KeptEquipment(pub(crate) Compound);

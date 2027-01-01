@@ -158,7 +158,7 @@ fn scan_visits_x_fastest_then_y_then_z() {
         (0, 1, 1),
         (1, 1, 1),
     ]
-    .map(BlockPos::from)
+    .map(|(x, y, z)| BlockPos::new(x, y, z))
     .to_vec();
     assert_eq!(order, expected);
 }

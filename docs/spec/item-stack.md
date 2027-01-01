@@ -131,6 +131,8 @@ states the shape of eight values that are not components (standalone roots).
   three block entities (experiment E9 of `block-entity-sync.md`).
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
   E42.
+- `docs/spec/fixtures/item-saved-numbers.json`: numbers of an item template in NBT, in range and out
+  of range, with the result of the game (experiment E48).
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
@@ -347,7 +349,7 @@ form. The writer reports an error and writes no stack for it.
 99. Reason: the client cannot send that stack back in a `set_creative_mode_slot` packet, and the
 client cannot save it.
 
-**STK-CNT-006** (`source_suggested`, semantic). A count field in a saved stack is an error when it
+**STK-CNT-006** (`source_suggested_black_box_confirmed`, semantic). A count field in a saved stack is an error when it
 is out of `1..99` or is not a number. The partial result is the stack with the count 1. The two
 kinds of reader are those of STK-SAV-006:
 
@@ -356,10 +358,17 @@ kinds of reader are those of STK-SAV-006:
   `nbt` of `summon` and the block entity data of `setblock` have the same reader.
 - Each other reader refuses the stack.
 
-Experiment: run `summon item` with `Item:{id:"stone",count:200}`. Run `setblock` with
+E17 of `persistence.md` confirms the reader of a chunk for the counts 0, 100, -1, 256 and `"x"`
+(`docs/spec/fixtures/nbt-narrow-fields.json`, `chest_stack` and `lectern_book`). The statements about
+`summon`, `setblock` and each other reader have the label `source_suggested`.
+
+These two bullets state the reference. In mcrs, no reader gives the count 1 to such a stack: deviation
+D23 states the result.
+
+Experiment for `summon` and `setblock`: run `summon item` with `Item:{id:"stone",count:200}`. Run `setblock` with
 `chest{Items:[{Slot:0b,id:"stone",count:200},{Slot:1b,id:"dirt",count:2}]}`. Read both with
 `data get`. The stone has the count 1 in both, and the dirt has the count 2. The counts 0 and `"x"`
-give the same result. Deviation D23 states what the server does.
+give the same result.
 
 **STK-CNT-007** (`source_suggested`, semantic). These places reject a stack with a count larger than
 its maximum stack size, or limit the count:
@@ -449,10 +458,23 @@ The same rule applies to two double values. Equality does not use the numeric co
 IEEE 754. Thus each NaN is equal to each other NaN, with each payload and each sign. Thus `0.0`
 and `-0.0` are not equal. This rule applies to STK-PAT-004, STK-PAT-006, STK-EQ-001 and STK-EQ-004.
 
-**STK-EQ-006** (`source_suggested`, semantic). In free NBT (STK-TYP-004), two numbers of different
+**STK-EQ-006** (`source_suggested_black_box_confirmed`, semantic). In free NBT (STK-TYP-004), two numbers of different
 tag kinds are not equal. For example, `{a:1}` and `{a:1b}` are not equal. Two float tags or two
-double tags are equal as STK-EQ-005 states. A field with a known number kind is different: its
+double tags are equal as NBT-EQ-001 (`nbt.md`) states. A field with a known number kind is different: its
 reader gives one number kind, and equality compares the values after the decode.
+
+A tag never holds `-0.0` (NBT-NUM-001). Each source of a tag gives `+0.0`: the bytes of a save or of a
+packet, SNBT, JSON and a command. Thus the two zeros differ only in a value that is not a tag:
+
+| Left | Right | Equal |
+|------|-------|-------|
+| `custom_data` from the bytes of `-0.0` | `custom_data={v:0.0d}` or `custom_data={v:-0.0d}` of a command | yes |
+| `custom_data={v:-0.0d}` of a command | `custom_data={v:0.0d}` of a command | yes |
+| `custom_model_data={floats:[-0.0f]}` of a command | the same component with `0.0f` | yes: the reader gets the tag `0.0f` |
+| a float field of a component from JSON or from the wire form, with `-0.0` | the same component with `0.0` | no (STK-EQ-005) |
+
+The last row has the label `source_suggested`. A save in NBT makes its two values equal (STK-SHP-083).
+Experiment E49 confirms the other rows.
 
 ## 6. Formats
 
@@ -905,9 +927,9 @@ of the stack in NBT. That saved form is the tree that the writer of the saved st
 
 Only a Compound tag and a List tag count. A tag of each other kind adds no level, also an array
 tag. An empty Compound tag and an empty List tag count. A List tag counts also when its elements add
-no level (STK-TPL-011). A wrapper of `text-component.md`,
-TXT-NBT-002, is a Compound tag, thus it counts. The NBT reader counts in the same way. It refuses a
-Compound tag or a List tag at a level above 512 (TXT-NBT-005).
+no level (STK-TPL-011). A wrapper of `nbt.md`,
+NBT-LIST-004, is a Compound tag, thus it counts. The NBT reader counts in the same way. It refuses a
+Compound tag or a List tag at a level above 512 (NBT-DEP-001).
 
 The writer writes the map form of each value, also when the input has a short form. Thus the string
 form of an item template (STK-TPL-002) counts as a map with the key `id`. Each kind of nesting adds
@@ -2607,7 +2629,7 @@ NBT. The game gives it no meaning:
 | `(value)` | an NBT compound | each compound | necessary | one network NBT of the compound |
 
 The value is a tree of NBT tags. A list of the tree can hold elements of different tag kinds
-(`snbt.md`, SNBT-GR-003). The binary NBT of such a list follows `text-component.md`, TXT-NBT-002.
+(`snbt.md`, SNBT-GR-003). The binary NBT of such a list follows `nbt.md`, NBT-LIST-004.
 The saved form in NBT is the Compound tag. The reader of the saved form also accepts a string. It
 reads the string as SNBT (`snbt.md`, SNBT-ARG-004). The result must be a compound. Thus `"{}"` gives
 the empty compound, and `"[1,2]"` and `"{a:"` are errors. A number and a list are errors. The
@@ -2633,11 +2655,11 @@ provenance `source_suggested`, except the cases of experiment E28.
 
 The hash node of each tag kind is the node of STK-HSH-005 with the same name. A Compound tag is a
 map node, and a List tag is a list node. A list node holds the elements without the wrapper of
-TXT-NBT-002. For example, `{mixed:[1b,"a",{}]}` has the hash 767856123. The wire form is the
+NBT-LIST-004. For example, `{mixed:[1b,"a",{}]}` has the hash 767856123. The wire form is the
 network NBT of the compound, with the limits of STK-SHP-004.
 
 Equality: two values are equal when their trees are equal, with the tag kinds. Thus `1b` and `1`
-are not equal. Float tags and Double tags are equal as STK-EQ-005 states. Prototypes: no prototype
+are not equal. Float tags and Double tags are equal as STK-EQ-006 states. Prototypes: no prototype
 has this component.
 
 `minecraft:bucket_entity_data` has the same shape as `minecraft:custom_data`. Each statement of
@@ -3534,14 +3556,24 @@ units, the identifier has 32767 code units and is valid.
 `typed_nbt` of the shape file is part of one network NBT. The same applies to each string of a
 text (STK-SHP-004) and of the value of an entry of `predicates` of a block predicate. The wire form
 of such a string is a String tag. A String tag holds at most 65535 bytes of modified UTF-8
-(`text-component.md`, TXT-NBT-006). The limit is a number of bytes, not of code units. One UTF-16
+(`nbt.md`, NBT-STR-005). The limit is a number of bytes, not of code units. One UTF-16
 code unit takes 1 to 3 bytes. These statements apply to such a string in a component of a stack:
 
-1. The wire form and the saved form in NBT cannot hold a longer string, because the length of a
-   String tag is an unsigned 16-bit number.
-2. The reader of the saved form in JSON refuses a value with a longer string. This is deviation
-   D17.
-3. A writer must not write a longer string.
+1. The wire form and the bytes of the saved form in NBT cannot hold a longer string, because the
+   length of a String tag is an unsigned 16-bit number.
+2. The reader of the saved form refuses a value whose wire form has a longer string. This applies to
+   JSON, to NBT and to the tree of a command. This is deviation D17.
+3. A writer must not write a longer string. It gives an error, and it does not shorten the string.
+
+The limit applies to the string that the writer of the wire form writes, not to the input. The predicate
+`minecraft:custom_data` shows the difference. Its saved form can be a compound, and its writer writes the
+whole compound as one string of SNBT (REG-FLD-602). A compound with three strings of 30000 letters `x` is
+valid NBT. Its SNBT has 90016 bytes, so the reader of the saved form refuses the component. The same
+applies to each component that holds such a predicate, for example `minecraft:can_break`,
+`minecraft:can_place_on` and `minecraft:lock`.
+
+A saved stack with such a component is a stack that does not decode. D23 and SAVE-CHUNK-001
+(`persistence.md`) state the result for a player file and for a block entity.
 
 For example, a key of `minecraft:map_decorations` with 21846 code units `U+30A2` has 65538 bytes,
 and the reader of the saved form refuses it. TXT-NBT-006 applies outside a stack, for example to a
@@ -3564,7 +3596,14 @@ is the sum of the charges of its parts in this table:
 | a Long array with `N` elements | `24 + 8 × N` |
 | a List tag with `N` elements | `36 + 4 × N`, and the charge of each element |
 | a Compound tag | 48, and the charge of each entry |
-| an entry of a Compound tag, with a name of `K` UTF-16 code units | `28 + 2 × K + 36`, and the charge of its value |
+| the first entry of a Compound tag with a name of `K` UTF-16 code units | `28 + 2 × K + 36`, and the charge of its value |
+| each later entry of that Compound tag with the same name | `28 + 2 × K`, and the charge of its value |
+
+A name that occurs again thus adds its charge and the charge of its value, although the last value
+replaces the values before it (`nbt.md`, NBT-CMP-002). Only the number 36 is not repeated. For
+example, `{a:1,a:2}` with the entry `a` two times has the charge `48 + (28 + 2 + 36) + 12 + (28 + 2)
++ 12 = 168`. The fixture `docs/spec/fixtures/nbt-binary.json` holds this case. A wrapper of
+NBT-LIST-004 has the charge of a Compound tag with one entry.
 
 `L` and `K` count code units, not bytes. The charge of a network NBT starts at 0. It does not
 include the charge of another network NBT of the same stack. These statements apply:
@@ -3574,7 +3613,8 @@ include the charge of another network NBT of the same stack. These statements ap
 2. The reader of the saved form of a stack calculates the charge of each network NBT that the
    writer of the wire form writes for the stack. The reader refuses the stack when one charge is
    larger than 2097152, in NBT and in JSON. This is deviation D17.
-3. A writer must not write a network NBT with a charge larger than 2097152.
+3. The quota applies also to a write. A writer of the wire form gives an error for a network NBT with
+   a charge larger than 2097152, and it writes no such NBT.
 
 For example, the wire form of `minecraft:custom_data` is one network NBT. The value
 `{aaaaaaaaaaaaaaaaaaaaaaaaaa:[{},{},…]}` has a name of 26 code units and a list of 40326 empty
@@ -3791,6 +3831,45 @@ they are the same key, and two lists are equal when they have equal elements in 
 key and a list are never equal, also when the list has the elements of the entry that the key
 names. Thus two stacks that differ in this form do not stack. Prototypes: each prototype has this
 component. Most of them have the key `minecraft:default`.
+
+**STK-SHP-087** (`source_suggested_black_box_confirmed`, wire). Some numbers of a stack have a check
+of their range, and some have none. The value conversion of NBT-NUM-003 (`nbt.md`) gives no error
+for a number out of range. Thus a reader must do the check of this table itself:
+
+| Number | Saved form | Wire form |
+|--------|------------|-----------|
+| the count of a saved stack | an error out of `1..99` (STK-CNT-006) | STK-CNT-003, STK-CNT-009 |
+| the count of an item template | an error out of `1..99` (STK-TPL-002) | STK-CNT-003, STK-CNT-009 |
+| the count of an item cost | no saved form | STK-CST-005 |
+| `Slot` | an error out of `0..255` (STK-SAV-010, deviation D24) | no wire form |
+| an `int` or a `float` of the shape file with a limit | an error out of the range (STK-SHP-001) | no check in the reader of the component, or a decode error with `wire: checked` (STK-SHP-080) |
+| a `byte` of the shape file: the amplifier of an effect and `flight_duration` | no check: the low 8 bits (STK-SHP-034) | a decode error, or the nearest limit with `wire: clamp` (STK-SHP-085) |
+| an `int`, a `long` or a `float` of the shape file with no limit | no check | no check |
+
+The reader of the wire stack also refuses a stack with a component that has no valid saved form
+(STK-NET-009). This applies to a number that the reader of the component does not check.
+
+A number with a check of the saved form is an int of 32 bits, or a float. The reader converts the
+tag to that form and then compares it with the range (STK-SHP-002). It must not first reduce the
+number to 8 or 16 bits, also when the range fits in 8 bits. The conversion of `Slot` is that of
+STK-SAV-010. A VarInt also keeps its 32 bits until the check.
+
+| Number | Tag | Result |
+|--------|-----|--------|
+| count | Int 300, Short 300 or Double 300 | an error, not 44 |
+| count | Int 257 | an error, not 1 |
+| count | Int 256, Byte -1 | an error |
+| count | Long 4294967297 | 1: the low 32 bits |
+| count | Long 4294967596 | an error: the low 32 bits are 300 |
+| count | Float 64.5 | 64 |
+| `minecraft:max_stack_size` | Int 300, Int 257 | an error |
+| a level of `minecraft:enchantments` | Int 256, Int 257 | an error |
+| `minecraft:ominous_bottle_amplifier` | Int 256 | an error |
+| amplifier of an effect, `flight_duration` | Int 300 or Double 300 | 44 |
+| amplifier of an effect, `flight_duration` | Int 256 | 0 |
+
+Experiment E48 confirms the second table, with the count of an item template. The count of a saved
+stack has the provenance of STK-CNT-006.
 
 ### 8.13 The wire form of each kind of node
 
@@ -4107,12 +4186,16 @@ row is `source_suggested`.
     form applies the limits 32767, 32767 and 64.
   - each string with the wire form String (32767) and without a `max` in the shape file
     (STK-SHP-074).
-  - in JSON, each string of a network NBT (STK-SHP-075).
+  - each string of a network NBT (STK-SHP-075), from JSON, from a command and as the SNBT of a
+    predicate `minecraft:custom_data`.
   - each network NBT with a charge larger than the quota (STK-SHP-076).
 
   Thus a value above a limit is a valid saved form. For a value of the first three kinds, the
   reference writer of the wire form gives an error. For a string of a network NBT, the reference
-  writer of the saved form in NBT also gives an error. For a network NBT above the quota, the
+  writer of the wire form gives an error, and the connection of the player closes. The save
+  succeeds, but the file has the empty string in place of the long string (NBT-DEV-003 of `nbt.md`). The next
+  load of a custom name is then empty. The next load of a predicate `minecraft:custom_data` drops the
+  predicate, so a `minecraft:can_break` accepts more blocks than before. E49 confirms these results. For a network NBT above the quota, the
   reference writer of the wire form writes it, and the reference reader of the wire form gives a
   decode error.
 - **mcrs**: the reader of the saved form of a stack refuses each value above a limit. Thus the
@@ -4221,8 +4304,8 @@ row is `source_suggested`.
   sign (STK-SAV-006). It drops a stack with an unknown item. The next save writes the file without
   the values that it dropped or repaired.
 - **mcrs**: the reader refuses the stack. An unreadable stack makes the player file unreadable
-  (SAVE-PLAYER-001), and no later save writes over that file. A block entity keeps the compound of
-  its stack as it is written. Reason: a load must not lose an item of a player with only a line in
+  (SAVE-PLAYER-001), and no later save writes over that file. A block entity loads
+  with no stack in that slot, and keeps the compound of the stack as it is written (SAVE-CHUNK-001). Reason: a load must not lose an item of a player with only a line in
   the log.
 - **Visible to the client**: yes. The player joins as a new player, and the log names the file.
 - **Bug reference**: none.
@@ -5201,3 +5284,46 @@ Results:
 - The script writes the fixture. It stops when an absent field gives a value that no entry explains.
 - No field with `none` holds a value, in the text or in the NBT.
 - `{}` of `minecraft:rarity` is an error in each release.
+
+**E48.** Rules: STK-SHP-002, STK-SHP-034 and STK-SHP-087.
+
+1. Run the task `dumpGolden` of `tools/vanilla-oracle` with the golden `text_nbt` and the input
+   `docs/spec/fixtures/item-saved-numbers.json`. Each case is a text with a `show_item` hover event.
+   The event holds an item template with one number.
+2. The codec of the game reads the NBT of each text. The output replaces the input file.
+
+Results:
+
+- Each count out of `1..99` after the conversion to 32 bits is an error, and the text has no value.
+- `minecraft:max_stack_size`, the level of an enchantment and `minecraft:ominous_bottle_amplifier`
+  give the same kind of error.
+- The amplifier and `flight_duration` give the low 8 bits: 300 gives `44b`, and 256 gives 0. The
+  writer omits the value 0.
+
+**E49.** Rules: STK-EQ-006, STK-SHP-075 and D17.
+
+Start the server with the scripts of `tools/vanilla-server/experiments/`. Each stack is a stick in slot 0 of a
+chest.
+
+1. Put sticks with `custom_data={v:-0.0d,f:-0.0f}`, `custom_data={v:0.0d,f:0.0f}` and
+   `custom_model_data={floats:[-0.0f]}` into chests with `item replace`. Compare each with the other zero with
+   `execute if items block`.
+2. Put a stick with a `custom_name` of 70000 letters `x` into a chest. Put a stick with a `can_break`
+   into a second chest. Its predicate `minecraft:custom_data` has three strings of 30000 letters `x`.
+3. Join with `bot.py`. Copy a stick of step 2 to the hotbar with `item replace entity … from block`.
+4. Stop the server and read the column. Write the bytes of `-0.0` into the `custom_data` of a stick.
+   Write the `can_break` of step 2 into a chest, with the predicate as a compound.
+5. Start the server. Repeat the compare of step 1 for the changed stick. Read each chest with
+   `data get block`. Repeat step 3 for the changed chest.
+
+Results:
+
+- Each compare of the two zeros passes, also after the read of the bytes `-0.0`.
+- The commands of step 2 succeed, and `data get block` shows the full values.
+- In step 3, the server logs an encode error for the packet of the slot: 70000 bytes for the name and 90016
+  bytes for the predicate. The player gets a disconnect with `disconnect.genericReason`. With three
+  strings of 10 letters, the player stays.
+- The column has the empty string for the name and for the predicate. After the load, the name is empty
+  and `can_break` has no predicate.
+- The chest of step 4 loads with the full predicate. Its stick also closes the connection, and the next
+  save has the empty string.

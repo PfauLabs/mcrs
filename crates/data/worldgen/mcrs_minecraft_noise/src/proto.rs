@@ -28,6 +28,7 @@ const PERLIN_STANDARD_DEVIATION: f64 = 0.2702247831245211;
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct NoiseParam {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub base_octave: i32,
     #[serde(default = "default_base_amplitude", skip_serializing_if = "is_one")]
     pub base_amplitude: HashableF64,

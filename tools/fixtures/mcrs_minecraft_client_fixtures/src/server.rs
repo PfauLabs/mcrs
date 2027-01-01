@@ -96,14 +96,21 @@ impl Server {
     pub fn each_before<P: Packet + for<'a> Decode<'a>, Marker: Packet>(
         &mut self,
     ) -> anyhow::Result<Vec<P>> {
-        let mut packets = Vec::new();
+        self.bodies_before::<P, Marker>()?
+            .iter()
+            .map(|body| Ok(P::decode(&mut &body[..])?))
+            .collect()
+    }
+
+    pub fn bodies_before<P: Packet, Marker: Packet>(&mut self) -> anyhow::Result<Vec<Vec<u8>>> {
+        let mut bodies = Vec::new();
         loop {
             let frame = self.next_frame()?;
             if frame.id == Marker::ID {
-                return Ok(packets);
+                return Ok(bodies);
             }
             if frame.id == P::ID {
-                packets.push(P::decode(&mut &frame.body[..])?);
+                bodies.push(frame.body.to_vec());
             }
         }
     }

@@ -1,7 +1,6 @@
 use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_wire::{Bounded, Decode, Encode, ErrorKind};
-use std::io::Write;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, Sink};
 use uuid::Uuid;
 
 use serde::de::Error as _;
@@ -160,7 +159,7 @@ impl<'de> Deserialize<'de> for Profile {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = DataValue::deserialize(d)?;
         if let Some(name) = value.as_ref().as_str() {
-            return Profile::named(name).map_err(D::Error::custom);
+            return Profile::named(&name).map_err(D::Error::custom);
         }
         if value.as_ref().kind() != DataKind::Map {
             return Err(D::Error::custom("expected a profile or a player name"));
@@ -172,11 +171,13 @@ impl<'de> Deserialize<'de> for Profile {
     }
 }
 
-fn encode_grouped(properties: &[Property], w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+fn encode_grouped(properties: &[Property], out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
     if !is_grouped_by_name(properties) {
-        return Err(ErrorKind::Invalid("properties are not grouped by name".into()).into());
+        return Err(mcrs_minecraft_wire::Error::invalid(
+            "properties are not grouped by name",
+        ));
     }
-    encode_properties(properties, w)
+    encode_properties(properties, out)
 }
 
 fn decode_properties(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Vec<Property>> {
@@ -193,32 +194,32 @@ fn decode_properties(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Vec<Property>
 }
 
 impl Encode for Profile {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         match &self.profile {
             ProfileIdentity::Full(profile) => {
-                true.encode(&mut w)?;
-                profile.id.encode(&mut w)?;
-                profile.name.encode(&mut w)?;
-                encode_grouped(&profile.properties, &mut w)?;
+                true.encode(out)?;
+                profile.id.encode(out)?;
+                profile.name.encode(out)?;
+                encode_grouped(&profile.properties, out)?;
             }
             ProfileIdentity::Partial {
                 name,
                 id,
                 properties,
             } => {
-                false.encode(&mut w)?;
-                name.encode(&mut w)?;
-                id.encode(&mut w)?;
-                encode_grouped(properties, &mut w)?;
+                false.encode(out)?;
+                name.encode(out)?;
+                id.encode(out)?;
+                encode_grouped(properties, out)?;
             }
         }
-        self.skin.texture.encode(&mut w)?;
-        self.skin.cape.encode(&mut w)?;
-        self.skin.elytra.encode(&mut w)?;
+        self.skin.texture.encode(out)?;
+        self.skin.cape.encode(out)?;
+        self.skin.elytra.encode(out)?;
         self.skin
             .model
             .map(|model| model == PlayerModelType::Slim)
-            .encode(w)
+            .encode(out)
     }
 }
 

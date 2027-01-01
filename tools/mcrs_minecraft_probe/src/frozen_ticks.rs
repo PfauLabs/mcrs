@@ -65,7 +65,7 @@ fn game_time(output: &[String]) -> anyhow::Result<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt::Compound;
     use mcrs_minecraft_probe_trace::PlayerBan;
     use std::time::Instant;
 
@@ -76,7 +76,7 @@ mod tests {
             anyhow::bail!("unexpected ban file read")
         }
 
-        fn read_player_file(&mut self, _player: &str) -> anyhow::Result<NbtCompound> {
+        fn read_player_file(&mut self, _player: &str) -> anyhow::Result<Compound> {
             anyhow::bail!("unexpected player file read")
         }
 

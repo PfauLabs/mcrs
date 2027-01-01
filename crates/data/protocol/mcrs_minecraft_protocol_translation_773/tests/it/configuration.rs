@@ -5,8 +5,7 @@ use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
@@ -76,12 +75,12 @@ fn newer_configuration() -> Packets {
 
 struct Decoded {
     registry: String,
-    entries: Vec<(String, Option<NbtTag>)>,
+    entries: Vec<(String, Option<Tag>)>,
 }
 
 fn decoded(body: &[u8]) -> Decoded {
     let mut input = body;
-    let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input)).unwrap();
+    let packet = ClientboundRegistryData::decode(&mut input).unwrap();
     assert!(input.is_empty());
     Decoded {
         registry: packet.registry.to_string(),
@@ -169,7 +168,7 @@ fn finish() -> (i32, Vec<u8>) {
     )
 }
 
-fn bodies(packets: &Packets, registry: &str) -> Vec<NbtTag> {
+fn bodies(packets: &Packets, registry: &str) -> Vec<Tag> {
     packets
         .iter()
         .filter(|(id, _)| *id == clientbound_v773::configuration_clientbound::REGISTRY_DATA)
@@ -280,7 +279,7 @@ fn a_biome_takes_its_effects_from_the_attributes() {
     assert_eq!(session.counters().pruned, 1);
 }
 
-fn effects_of(biome: &str) -> NbtTag {
+fn effects_of(biome: &str) -> Tag {
     let mut session = Session::new();
     let got = released(
         &mut session,
@@ -288,60 +287,60 @@ fn effects_of(biome: &str) -> NbtTag {
         finish(),
     );
     let mut bodies = bodies(&got, BIOME);
-    let Some(NbtTag::Compound(root)) = bodies.pop() else {
+    let Some(Tag::Compound(root)) = bodies.pop() else {
         panic!("no biome body");
     };
-    root.get("effects").cloned().unwrap()
+    root.get("effects").unwrap().to_tag()
 }
 
 #[test]
 fn tr773_cfg_009_the_climate_folds_and_sanitizes_the_entries() {
-    let cases: [(&str, &str, &str, NbtTag); 6] = [
+    let cases: [(&str, &str, &str, Tag); 6] = [
         (
             "ENVA-DEV-003 sanitizes an added music volume to 1",
             r#"{"minecraft:audio/music_volume": {modifier: "add", argument: 0.8f}}"#,
             "music_volume",
-            NbtTag::Float(1.0),
+            Tag::Float(1.0),
         ),
         (
             "ENVA-DEV-003 sanitizes a subtracted music volume to 0",
             r#"{"minecraft:audio/music_volume": {modifier: "subtract", argument: 4.0f}}"#,
             "music_volume",
-            NbtTag::Float(0.0),
+            Tag::Float(0.0),
         ),
         (
             "ENVA-MOD-003 a minimum below the default",
             r#"{"minecraft:audio/music_volume": {modifier: "minimum", argument: -0.0f}}"#,
             "music_volume",
-            NbtTag::Float(0.0),
+            Tag::Float(0.0),
         ),
         (
             "ENVA-TYPE-002 an alpha_blend colour argument of 8 digits",
             r##"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: "#ffff0000"}}"##,
             "fog_color",
-            NbtTag::Int(0xff_0000),
+            Tag::Int(0xff_0000),
         ),
         (
             "ENVA-TYPE-002 an alpha_blend colour argument as an Int",
             r#"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: -16776961}}"#,
             "fog_color",
-            NbtTag::Int(0xff),
+            Tag::Int(0xff),
         ),
         (
             "ENVA-TYPE-002 an alpha_blend colour argument as a list of 4",
             r#"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: [0.0f, 1.0f, 0.0f, 1.0f]}}"#,
             "fog_color",
-            NbtTag::Int(0xff00),
+            Tag::Int(0xff00),
         ),
     ];
     for (name, attributes, field, expected) in cases {
         let effects = effects_of(&format!("{{effects: {{}}, attributes: {attributes}}}"));
-        let NbtTag::Compound(effects) = effects else {
+        let Tag::Compound(effects) = effects else {
             panic!("{name}");
         };
-        let got = effects.get(field).cloned().unwrap();
+        let got = effects.get(field).unwrap().to_tag();
         match (&got, &expected) {
-            (NbtTag::Float(got), NbtTag::Float(expected)) => {
+            (Tag::Float(got), Tag::Float(expected)) => {
                 assert_eq!(got.to_bits(), expected.to_bits(), "{name}");
             }
             _ => assert_eq!(got, expected, "{name}"),

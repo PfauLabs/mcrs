@@ -1,5 +1,5 @@
 use mcrs_minecraft_codec::Validate;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
@@ -15,7 +15,7 @@ pub struct RetroGen {
         default,
         deserialize_with = "missing_bedrock",
         skip_serializing_if = "Vec::is_empty",
-        serialize_with = "mcrs_minecraft_nbt_serde::nbt_long_array"
+        serialize_with = "mcrs_minecraft_nbt_serde::as_long_array"
     )]
     pub missing_bedrock: Vec<i64>,
 }
@@ -46,23 +46,21 @@ pub(crate) struct Words(pub(crate) Option<Vec<i64>>);
 
 impl<'de> Deserialize<'de> for Words {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let word = |tag: &NbtTag| match *tag {
-            NbtTag::Byte(v) => Some(i64::from(v)),
-            NbtTag::Short(v) => Some(i64::from(v)),
-            NbtTag::Int(v) => Some(i64::from(v)),
-            NbtTag::Long(v) => Some(v),
-            NbtTag::Float(v) => Some(v as i64),
-            NbtTag::Double(v) => Some(v as i64),
+        let word = |tag: TagRef<'_>| match tag {
+            TagRef::Byte(v) => Some(i64::from(v)),
+            TagRef::Short(v) => Some(i64::from(v)),
+            TagRef::Int(v) => Some(i64::from(v)),
+            TagRef::Long(v) => Some(v),
+            TagRef::Float(v) => Some(v as i64),
+            TagRef::Double(v) => Some(v as i64),
             _ => None,
         };
         Ok(Words(
-            match <NbtTag as Deserialize>::deserialize(deserializer)? {
-                NbtTag::ByteArray(bytes) => {
-                    Some(bytes.iter().map(|&b| i64::from(b as i8)).collect())
-                }
-                NbtTag::IntArray(ints) => Some(ints.into_iter().map(i64::from).collect()),
-                NbtTag::LongArray(longs) => Some(longs),
-                NbtTag::List(tags) => tags.iter().map(word).collect(),
+            match <Tag as Deserialize>::deserialize(deserializer)? {
+                Tag::ByteArray(bytes) => Some(bytes.iter().map(|&b| i64::from(b as i8)).collect()),
+                Tag::IntArray(ints) => Some(ints.iter().map(i64::from).collect()),
+                Tag::LongArray(longs) => Some(longs.iter().collect()),
+                Tag::List(tags) => tags.view().iter().map(word).collect(),
                 _ => None,
             },
         ))

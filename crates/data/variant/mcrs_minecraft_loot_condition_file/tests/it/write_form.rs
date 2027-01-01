@@ -17,7 +17,7 @@ fn check<T: DeserializeOwned + Serialize>(cases: &[(&str, &str)]) {
             "{read}"
         );
         let tag = to_nbt_tag(&file).unwrap_or_else(|error| panic!("{read}: {error}"));
-        let back: T = from_tag(tag.clone()).unwrap_or_else(|error| panic!("{read}: {error}"));
+        let back: T = from_tag(&tag).unwrap_or_else(|error| panic!("{read}: {error}"));
         let rewritten = to_nbt_tag(&back).unwrap_or_else(|error| panic!("{read}: {error}"));
         assert_eq!(rewritten, tag, "{read}");
     }
@@ -351,7 +351,7 @@ fn each_vanilla_requirement_reads_back_from_nbt() {
             let file = ConditionFile::deserialize(requirement.into_deserializer())
                 .unwrap_or_else(|error| panic!("{path}: {error}"));
             let tag = to_nbt_tag(&file).expect("the condition writes as NBT");
-            let back: ConditionFile = from_tag(tag).expect("the written condition reads");
+            let back: ConditionFile = from_tag(&tag).expect("the written condition reads");
             assert_eq!(back, file, "{path}");
             checked += 1;
         }

@@ -187,9 +187,7 @@ impl PacketHead {
 
     #[must_use]
     pub fn new(id: i32, field: VarInt) -> Self {
-        let mut bytes = [0; Self::MAX_BYTES];
-        let width = put_var_int(&mut bytes, 0, id as u32 as usize);
-        let width = put_var_int(&mut bytes, width, field.0 as u32 as usize);
+        let ([bytes @ .., _, _, _, _, _, _], width) = joined(VarInt(id), field);
         Self {
             id,
             bytes,
@@ -306,33 +304,26 @@ fn check_body(len: usize) -> Result<(), FrameError> {
     Ok(())
 }
 
-type Prefix = ([u8; MAX_LENGTH_BYTES + MAX_DATA_LENGTH_BYTES], usize);
+type Joined = ([u8; 16], usize);
 
-fn body_prefix(body: usize, data_length: Option<usize>) -> Prefix {
-    let mut prefix = [0u8; MAX_LENGTH_BYTES + MAX_DATA_LENGTH_BYTES];
-    let mut width = put_var_int(&mut prefix, 0, body);
+fn body_prefix(body: usize, data_length: Option<usize>) -> Joined {
+    let body = VarInt(body as i32);
     if let Some(data_length) = data_length {
-        width = put_var_int(&mut prefix, width, data_length);
+        return joined(body, VarInt(data_length as i32));
     }
-    (prefix, width)
+    let bytes = body.to_bytes();
+    let prefix = u128::from(bytes.word()).to_le_bytes();
+    (prefix, bytes.as_slice().len())
 }
 
-fn put_var_int(dst: &mut [u8], mut at: usize, mut value: usize) -> usize {
-    loop {
-        let low = (value & 0x7f) as u8;
-        value >>= 7;
-        let last = value == 0;
-        if let Some(byte) = dst.get_mut(at) {
-            *byte = if last { low } else { low | 0x80 };
-        }
-        at += 1;
-        if last {
-            return at;
-        }
-    }
+fn joined(first: VarInt, second: VarInt) -> Joined {
+    let (first, second) = (first.to_bytes(), second.to_bytes());
+    let split = first.as_slice().len();
+    let word = u128::from(first.word()) | u128::from(second.word()) << (8 * split);
+    (word.to_le_bytes(), split + second.as_slice().len())
 }
 
-fn insert_before_packet(buf: &mut Vec<u8>, start: usize, (prefix, width): Prefix) {
+fn insert_before_packet(buf: &mut Vec<u8>, start: usize, (prefix, width): Joined) {
     let end = buf.len();
     buf.resize(end + width, 0);
     buf.copy_within(start..end, start + width);

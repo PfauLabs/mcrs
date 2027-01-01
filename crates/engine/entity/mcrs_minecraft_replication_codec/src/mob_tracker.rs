@@ -2,7 +2,7 @@ use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_kind::{ClientMotion, PreciseSync, TracksVelocity, UpdateInterval};
-use mcrs_minecraft_protocol::{Result, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundRotateHead,
     ClientboundSetEntityData, ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep,
@@ -98,7 +98,11 @@ impl MobTracker {
         self.latest.position.to_array()
     }
 
-    pub(crate) fn spawn_extras(&self, id: VarInt, attributes: &SubjectAttributes) -> Result<Bytes> {
+    pub(crate) fn spawn_extras(
+        &self,
+        id: VarInt,
+        attributes: &SubjectAttributes,
+    ) -> Result<Bytes, PacketError> {
         mob_bundle::spawn_extras(id, &self.sent_entries, attributes)
     }
 
@@ -179,7 +183,7 @@ impl MobTracker {
         tick: u64,
         attributes: &mut SubjectAttributes,
         bytes: &mut BytesMut,
-    ) -> Result<()> {
+    ) -> Result<(), PacketError> {
         let mut start = self.start;
         let mut interval_ends = false;
         if let UpdateInterval::Ticks(interval) = self.update_interval {
@@ -223,7 +227,7 @@ impl MobTracker {
         dirty: bool,
         attributes: &SubjectAttributes,
         bytes: &mut BytesMut,
-    ) -> Result<()> {
+    ) -> Result<(), PacketError> {
         let state = self.latest;
         let change = (state.velocity - self.sent.velocity).length_squared();
         let velocity_changed =
@@ -285,7 +289,7 @@ impl MobTracker {
         yaw: ByteAngle,
         pitch: ByteAngle,
         bytes: &mut BytesMut,
-    ) -> Result<()> {
+    ) -> Result<(), PacketError> {
         let state = self.latest;
         self.since_sync = self.since_sync.saturating_add(1);
         let precise = self.client_motion == ClientMotion::Simulated(PreciseSync::AfterCollision)
@@ -344,7 +348,7 @@ impl MobTracker {
         id: VarInt,
         attributes: &SubjectAttributes,
         bytes: &mut BytesMut,
-    ) -> Result<()> {
+    ) -> Result<(), PacketError> {
         let sent = &self.sent;
         let mut entries = self.sent_entries.all();
         entries.retain(|entry| !self.restart_indices.contains(entry.index));
@@ -399,7 +403,12 @@ impl MobTracker {
         })
     }
 
-    fn sync(&mut self, id: VarInt, resync: Resync, bytes: &mut BytesMut) -> Result<()> {
+    fn sync(
+        &mut self,
+        id: VarInt,
+        resync: Resync,
+        bytes: &mut BytesMut,
+    ) -> Result<(), PacketError> {
         let state = self.latest;
         let position = match self.open_ticks() {
             0 => PositionPath::Linear(state.position),

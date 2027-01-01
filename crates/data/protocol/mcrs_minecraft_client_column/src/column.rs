@@ -85,7 +85,7 @@ impl Column {
                     i32::from(entry.y),
                     origin.z + i32::from(packed & 15),
                 );
-                let texts = SignTexts::from_compound(&entry.data).ok()?;
+                let texts = SignTexts::from_compound(&*entry.data).ok()?;
                 Some(SignEntity { pos, texts })
             })
             .collect();
@@ -103,40 +103,39 @@ impl Column {
         block_state_count: usize,
         biome_count: usize,
     ) -> Result<Column, ColumnDecodeError> {
-        let sections = data
+        let read = data
             .sections(
                 layout.sections().get() as usize,
                 block_state_count,
                 biome_count,
             )
-            .map_err(ColumnDecodeError::Sections)?
-            .into_iter()
-            .map(|section| {
-                let biomes = biome_ids(section.biomes, biome_count)?;
-                if section.blocks == PalettedContainer::Homogeneous(VoxelId::from(AIR)) {
-                    return Ok(Section {
-                        biomes,
-                        blocks: None,
-                    });
-                }
-                let state =
-                    |id: VoxelId| BlockStateId::checked(id.0, block_state_count).unwrap_or(AIR);
-                let mut cells = Box::new([AIR; LocalPos::COUNT]);
-                expand(&section.blocks, cells.as_mut_slice(), state);
-                let states = match &section.blocks {
-                    PalettedContainer::Homogeneous(id) => vec![state(*id)],
-                    PalettedContainer::Heterogeneous(data) => data
-                        .entries()
-                        .iter()
-                        .map(|entry| state(entry.value))
-                        .collect(),
-                };
-                Ok(Section {
+            .map_err(ColumnDecodeError::Sections)?;
+        let mut sections = Vec::with_capacity(read.len());
+        for section in read {
+            let biomes = biome_ids(section.biomes, biome_count)?;
+            if section.blocks == PalettedContainer::Homogeneous(VoxelId::from(AIR)) {
+                sections.push(Section {
                     biomes,
-                    blocks: Some(StoredBlocks { cells, states }),
-                })
-            })
-            .collect::<Result<_, ColumnDecodeError>>()?;
+                    blocks: None,
+                });
+                continue;
+            }
+            let state = |id: VoxelId| BlockStateId::checked(id.0, block_state_count).unwrap_or(AIR);
+            let mut cells = Box::new([AIR; LocalPos::COUNT]);
+            expand(&section.blocks, cells.as_mut_slice(), state);
+            let states = match &section.blocks {
+                PalettedContainer::Homogeneous(id) => vec![state(*id)],
+                PalettedContainer::Heterogeneous(data) => data
+                    .entries()
+                    .iter()
+                    .map(|entry| state(entry.value))
+                    .collect(),
+            };
+            sections.push(Section {
+                biomes,
+                blocks: Some(StoredBlocks { cells, states }),
+            });
+        }
 
         let mut column = Column::unlit(layout.min_section_y(), sections);
         let light = unpack_light_data(light, (layout.sections().get() as usize).saturating_add(2))

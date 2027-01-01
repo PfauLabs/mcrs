@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -69,7 +70,12 @@ fn the_check_bounds_each_recorded_value_and_refuses_each_recorded_decode_error()
     for (kind, wire) in valid {
         let bytes = [unhex(wire), vec![0xff]].concat();
         let mut input = bytes.as_slice();
-        let value = SHAPES.check(component(kind), &mut input, VALUE_LEVEL);
+        let value = SHAPES.check(
+            component(kind),
+            &mut input,
+            VALUE_LEVEL,
+            &mut Budget::default(),
+        );
         assert_eq!(value.map(<[u8]>::len), Ok(bytes.len() - 1), "{kind} {wire}");
         assert_eq!(input, [0xff], "{kind} {wire}");
     }
@@ -77,7 +83,12 @@ fn the_check_bounds_each_recorded_value_and_refuses_each_recorded_decode_error()
     let reads: WireReads = fixture("item-component-wire-reads.json");
     for read in &reads.decodes {
         let bytes = unhex(&read.wire);
-        let checked = SHAPES.check(component(&read.kind), &mut bytes.as_slice(), VALUE_LEVEL);
+        let checked = SHAPES.check(
+            component(&read.kind),
+            &mut bytes.as_slice(),
+            VALUE_LEVEL,
+            &mut Budget::default(),
+        );
         assert!(checked.is_err(), "{} {}", read.kind, read.wire);
     }
 }
@@ -90,7 +101,7 @@ fn the_check_counts_no_level_of_a_field_that_the_saved_writer_omits_as_its_defau
         (&[1, 0x3f, 0x80, 0, 0, 0, 0, 0], Err(ShapeError::TooDeep)),
     ];
     for (wire, expected) in cases {
-        let checked = SHAPES.check(kind, &mut &wire[..], MAX_DEPTH);
+        let checked = SHAPES.check(kind, &mut &wire[..], MAX_DEPTH, &mut Budget::default());
         assert_eq!(checked.map(<[u8]>::len), expected, "{wire:02x?}");
     }
 }

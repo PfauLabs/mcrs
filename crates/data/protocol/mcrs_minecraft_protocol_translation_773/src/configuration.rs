@@ -151,7 +151,7 @@ fn climates(packets: &[ClientboundRegistryData<'_>]) -> Result<Vec<Climate>, Tra
         .iter()
         .map(|entry| {
             let data = entry.data.as_ref().ok_or(TranslateError::Unsupported)?;
-            Ok(Climate::of(&entry.id.to_string(), data))
+            Ok(Climate::of(&entry.id.to_string(), data.view()))
         })
         .collect()
 }

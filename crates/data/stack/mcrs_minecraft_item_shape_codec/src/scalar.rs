@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::whole;
 
 #[derive(Clone, Copy)]
@@ -12,14 +12,14 @@ pub(crate) enum Scalar<'s> {
 }
 
 impl<'s> Scalar<'s> {
-    pub(crate) fn of_tag(tag: &NbtTag) -> Option<Self> {
+    pub(crate) fn of_tag(tag: TagRef<'_>) -> Option<Self> {
         match tag {
-            NbtTag::Byte(value) => Some(Self::Int(i64::from(*value))),
-            NbtTag::Short(value) => Some(Self::Int(i64::from(*value))),
-            NbtTag::Int(value) => Some(Self::Int(i64::from(*value))),
-            NbtTag::Long(value) => Some(Self::Int(*value)),
-            NbtTag::Float(value) => Some(Self::Float(f64::from(*value))),
-            NbtTag::Double(value) => Some(Self::Float(*value)),
+            TagRef::Byte(value) => Some(Self::Int(i64::from(value))),
+            TagRef::Short(value) => Some(Self::Int(i64::from(value))),
+            TagRef::Int(value) => Some(Self::Int(i64::from(value))),
+            TagRef::Long(value) => Some(Self::Int(value)),
+            TagRef::Float(value) => Some(Self::Float(f64::from(value))),
+            TagRef::Double(value) => Some(Self::Float(value)),
             _ => None,
         }
     }

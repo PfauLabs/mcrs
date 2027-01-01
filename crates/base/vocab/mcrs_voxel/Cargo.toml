@@ -1,8 +1,13 @@
 [package]
 name = "mcrs_voxel"
-description = "Owns the block, section, local and column positions, the block box and the block state id of a voxel world; the chunk position type is ColumnPos"
+description = "Block, section, local and column positions, the block box and the block state id of a voxel world"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["voxel", "minecraft", "coordinates", "block"]
+categories = ["game-development", "data-structures", "no-std"]
 
 [lints]
 workspace = true
@@ -13,4 +18,5 @@ bevy_ecs = { workspace = true, optional = true }
 
 [features]
 default = []
+std = ["glam/std"]
 bevy = ["dep:bevy_ecs"]

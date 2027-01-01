@@ -1,6 +1,7 @@
 use crate::{ItemsTab, ListKind, ReportError, StackList};
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_keys::creative_mode_tab;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation, ResourceLocationBuf};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -82,6 +83,8 @@ pub(crate) struct RawReport {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawTab {
     pub(crate) needs_operator: bool,
-    pub(crate) tab_list: Vec<NbtCompound>,
-    pub(crate) search_list: Vec<NbtCompound>,
+    #[serde(deserialize_with = "free_nbt")]
+    pub(crate) tab_list: Vec<Compound>,
+    #[serde(deserialize_with = "free_nbt")]
+    pub(crate) search_list: Vec<Compound>,
 }

@@ -1,5 +1,5 @@
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_protocol::{Result, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 
@@ -184,7 +184,7 @@ pub(crate) fn spawn_extras(
     id: VarInt,
     entries: &Entries,
     attributes: &SubjectAttributes,
-) -> Result<Bytes> {
+) -> Result<Bytes, PacketError> {
     let metadata = match entries {
         Entries::Living(listed) | Entries::Custom(listed) => listed.at_spawn(),
         Entries::FallingBlock(NO_START) => Vec::new(),

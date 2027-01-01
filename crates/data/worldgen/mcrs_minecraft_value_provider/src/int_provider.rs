@@ -89,20 +89,28 @@ pub enum DispatchedIntProvider {
         value: i32,
     },
     Uniform {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
     BiasedToBottom {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
     VeryBiasedToBottom {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
     Clamped {
         source: Box<IntProvider>,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
     WeightedList {
@@ -111,12 +119,17 @@ pub enum DispatchedIntProvider {
     ClampedNormal {
         mean: f32,
         deviation: f32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
     Trapezoid {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         plateau: i32,
     },
 }

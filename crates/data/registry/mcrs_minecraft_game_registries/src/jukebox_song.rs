@@ -1,11 +1,9 @@
-use std::io::Write;
-
 use mcrs_minecraft_codec::{Bounded, PositiveFloat};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire, registry_value};
 use mcrs_minecraft_resource::RegistryValue;
 use mcrs_minecraft_sound::Sound;
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
 
 #[registry_value]
@@ -22,11 +20,11 @@ impl RegistryValue for JukeboxSong {
 }
 
 impl Encode for JukeboxSong<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.sound_event.encode(&mut w)?;
-        self.description.encode(&mut w)?;
-        self.length_in_seconds.0.encode(&mut w)?;
-        VarInt(self.comparator_output.0).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.sound_event.encode(out)?;
+        self.description.encode(out)?;
+        self.length_in_seconds.0.encode(out)?;
+        VarInt(self.comparator_output.0).encode(out)
     }
 }
 

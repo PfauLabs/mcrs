@@ -5,7 +5,7 @@ use crate::fixture::{
 use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::NoiseBiomes;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_region_file::RegionErrorKind;
 
 #[test]
@@ -19,7 +19,7 @@ fn a_section_reads_its_noise_biomes_at_the_quart_size() {
     let chunk = read_one(
         &fixture,
         ZLIB,
-        &chunk_at("minecraft:terrain", vec![NbtTag::Compound(section)]),
+        &chunk_at("minecraft:terrain", vec![Tag::Compound(section)]),
     )
     .unwrap();
     let noise = chunk.sections[0].noise_biomes.as_ref().unwrap();
@@ -38,7 +38,7 @@ fn a_full_chunk_keeps_no_noise_biomes() {
     let chunk = read_one(
         &fixture,
         ZLIB,
-        &chunk_at("minecraft:full", vec![NbtTag::Compound(section)]),
+        &chunk_at("minecraft:full", vec![Tag::Compound(section)]),
     )
     .unwrap();
     assert!(chunk.sections[0].noise_biomes.is_none());
@@ -49,8 +49,8 @@ fn a_malformed_noise_biomes_container_is_a_load_error() {
     let fixture = Fixture::new("noise_biomes_malformed");
     let short = container(
         vec![
-            NbtTag::String("minecraft:plains".to_string()),
-            NbtTag::String("minecraft:desert".to_string()),
+            Tag::from("minecraft:plains".to_string()),
+            Tag::from("minecraft:desert".to_string()),
         ],
         Some(vec![0, 0]),
     );
@@ -59,7 +59,7 @@ fn a_malformed_noise_biomes_container_is_a_load_error() {
         let err = read_one(
             &fixture,
             ZLIB,
-            &chunk_at(status, vec![NbtTag::Compound(section)]),
+            &chunk_at(status, vec![Tag::Compound(section)]),
         )
         .unwrap_err();
         assert!(

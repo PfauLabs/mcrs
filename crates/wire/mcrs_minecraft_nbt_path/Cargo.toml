@@ -4,10 +4,13 @@ description = "An NBT path read from text, and its selection, get-or-create and 
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["minecraft", "nbt", "nbt-path", "query"]
+categories = ["parser-implementations", "game-development", "no-std"]
 
 [lib]
 test = false
-doctest = false
 
 [lints]
 workspace = true

@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::{Bytes, BytesMut};
 use core::ops::Range;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::frame::PacketLife;
@@ -86,10 +86,10 @@ pub fn send_own_entity_state(
     packet: &(impl Packet + Encode),
     subject: &str,
 ) {
-    let mut bytes = BytesMut::new().writer();
+    let mut bytes = BytesMut::new();
     match packet.encode_with_id(&mut bytes) {
         Ok(()) => {
-            let packet = bytes.into_inner().freeze();
+            let packet = bytes.freeze();
             writer.write(to(session, PacketPayload::OwnEntityState(packet)));
         }
         Err(error) => {

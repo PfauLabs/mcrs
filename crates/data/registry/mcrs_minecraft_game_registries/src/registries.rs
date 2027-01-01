@@ -221,7 +221,7 @@ pub fn declarations(
     let mut fixed = Vec::new();
     for &(key, names) in mcrs_minecraft_registry_catalog::STATIC_REGISTRIES {
         let names = match names {
-            Names::Listed(names) => names.iter().map(|&name| name.into()).collect(),
+            Names::Listed { names, .. } => names.iter().map(|&name| name.into()).collect(),
             Names::Reported => names_by_protocol_id(&reported, key)?,
         };
         fixed.push(Declaration::fixed(key.into(), names));

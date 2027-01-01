@@ -1,5 +1,5 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkDataBlockEntity;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEntityData;
@@ -25,7 +25,7 @@ fn a_sign_update_round_trips() {
     let pos = BlockPos::new(1, 2, 3);
     let packet = ClientboundBlockEntityData {
         pos,
-        data: Some((BlockEntityType::Sign, NbtCompound::new())),
+        data: Some((BlockEntityType::Sign, Compound::new())),
     };
     let mut buf = Vec::new();
     packet.encode(&mut buf).expect("encode");
@@ -37,7 +37,7 @@ fn a_frame_the_client_cannot_read_decodes_without_data() {
     let pos = BlockPos::new(4, 5, 6);
     let unknown_type = frame(pos, |buf| {
         VarInt(100_000).encode(&mut *buf).expect("encode");
-        NbtCompound::new().encode(&mut *buf).expect("encode");
+        Compound::new().encode(&mut *buf).expect("encode");
     });
     let bad_nbt = frame(pos, |buf| {
         BlockEntityType::Sign.encode(&mut *buf).expect("encode");
@@ -52,7 +52,7 @@ fn a_frame_the_client_cannot_read_decodes_without_data() {
     }
 }
 
-fn chest_entry(data: NbtCompound) -> ChunkDataBlockEntity<'static> {
+fn chest_entry(data: Compound) -> ChunkDataBlockEntity<'static> {
     ChunkDataBlockEntity {
         packed_xz: 0x2c,
         y: -24,
@@ -66,11 +66,11 @@ fn a_chunk_entry_data_is_a_compound_or_the_end_tag() {
     let cases: [(&[u8], Option<ChunkDataBlockEntity>); 4] = [
         (
             &[0x2c, 0xff, 0xe8, 0x01, 0x00],
-            Some(chest_entry(NbtCompound::new())),
+            Some(chest_entry(Compound::new())),
         ),
         (
             &[0x2c, 0xff, 0xe8, 0x01, 0x0a, 0x00],
-            Some(chest_entry(NbtCompound::new())),
+            Some(chest_entry(Compound::new())),
         ),
         (&[0x2c, 0xff, 0xe8, 0x01, 0x08, 0x00, 0x00], None),
         (&[0x2c, 0xff, 0xe8, 0x01], None),
@@ -87,10 +87,10 @@ fn a_chunk_entry_data_is_a_compound_or_the_end_tag() {
 
 #[test]
 fn a_chunk_entry_writes_the_end_tag_only_for_data_without_keys() {
-    let mut keyed = NbtCompound::new();
-    keyed.put_int("Delay", 20);
+    let mut keyed = Compound::new();
+    keyed.insert("Delay", 20);
     let mut empty = Vec::new();
-    chest_entry(NbtCompound::new())
+    chest_entry(Compound::new())
         .encode(&mut empty)
         .expect("encode");
     assert_eq!(empty, [0x2c, 0xff, 0xe8, 0x01, 0x00]);

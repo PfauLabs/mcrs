@@ -11,12 +11,8 @@ pub enum EncodeError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Packet(#[from] PacketError),
-}
-
-impl From<mcrs_minecraft_protocol::Error> for EncodeError {
-    fn from(error: mcrs_minecraft_protocol::Error) -> Self {
-        Self::Packet(error.into())
-    }
+    #[error(transparent)]
+    Text(mcrs_minecraft_protocol::Error),
 }
 
 #[derive(Debug, Error)]

@@ -1,15 +1,14 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::HashMap;
-use std::io::Cursor;
 
 use crate::fault::{Checked, Fault};
 
 use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::Nbt;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::{Budget, EncodedTag};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
@@ -38,15 +37,22 @@ pub(crate) struct DumpCase {
     pub dimension: String,
     pub structure: String,
     pub chunk: ColumnPos,
-    pub start: Option<(BoundingBox, Vec<NbtCompound>)>,
+    pub start: Option<(BoundingBox, Vec<Compound>)>,
 }
 
-pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> Checked<NbtCompound> {
+pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> Checked<Compound> {
     let len = r.get_u32_le() as usize;
     let bytes = r.copy_to_bytes(len);
-    let nbt = Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
-        .map_err(|e| Fault::new(format!("{label}: {e}")))?;
-    Ok(nbt.root_tag)
+    file_compound(&bytes).map_err(|e| Fault::new(format!("{label}: {e}")))
+}
+
+pub(crate) fn file_compound(mut bytes: &[u8]) -> Result<Compound, String> {
+    let (_, root) = EncodedTag::read_file(&mut bytes, &mut Budget::unlimited())
+        .map_err(|error| error.to_string())?;
+    match Tag::from_encoded(root).map_err(|error| error.to_string())? {
+        Tag::Compound(compound) => Ok(compound),
+        other => Err(format!("not a compound: {other:?}")),
+    }
 }
 
 pub(crate) fn read_box(r: &mut impl Buf) -> BoundingBox {
@@ -58,7 +64,7 @@ pub(crate) fn read_box(r: &mut impl Buf) -> BoundingBox {
     }
 }
 
-fn read_start(r: &mut bytes::Bytes, structure: &str) -> Checked<(BoundingBox, Vec<NbtCompound>)> {
+fn read_start(r: &mut bytes::Bytes, structure: &str) -> Checked<(BoundingBox, Vec<Compound>)> {
     let bounds = read_box(r);
     let count = r.get_u32_le();
     let mut pieces = Vec::new();
@@ -95,16 +101,14 @@ fn read_dump() -> Checked<Vec<DumpCase>> {
     Ok(cases)
 }
 
-pub(crate) fn comparable(piece: &NbtCompound) -> NbtCompound {
-    let id = piece.get_string("id").unwrap_or_default();
+pub(crate) fn comparable(piece: &Compound) -> Compound {
+    let id = piece.get_str("id").unwrap_or_default();
     let dropped = PLACEMENT_FIXED_FIELDS
         .iter()
         .find(|(piece_id, _)| *piece_id == id)
         .map_or(&[][..], |(_, fields)| fields);
     let mut piece = piece.clone();
-    piece
-        .child_tags
-        .retain(|(key, _)| !dropped.contains(&key.as_str()));
+    piece.retain(|key, _| !dropped.contains(&key));
     canonical(&piece)
 }
 

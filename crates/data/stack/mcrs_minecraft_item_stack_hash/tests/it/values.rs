@@ -1,3 +1,5 @@
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compare;
 use std::fs;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -32,8 +34,8 @@ use crate::shaped::component;
 use crate::shaped::names;
 use crate::shaped::workspace;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 
 fn count() -> Count {
     Count::new(1).expect("one is a count")
@@ -76,6 +78,7 @@ fn sample_values() -> Vec<(String, ComponentType, Vec<Vec<u8>>)> {
                     VALUE_LEVEL,
                     names(),
                     &mut value,
+                    &mut Budget::default(),
                 )
                 .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
                 value
@@ -90,7 +93,7 @@ fn same(held: Option<ValueRef<'_>>, expected: Option<&[u8]>, component: Componen
     match (held, expected) {
         (None, None) => true,
         (Some(held), Some(expected)) => ValueRef::new(&SHAPES, component, expected)
-            .is_some_and(|expected| ValueView::same(held, expected)),
+            .is_some_and(|expected| ValueView::same(held, expected, &mut Compare::default())),
         _ => false,
     }
 }
@@ -107,7 +110,7 @@ fn a_byte_value_reads_from_the_patch_then_the_removal_then_the_prototype() {
                     ValueRef::new(&SHAPES, *component, other),
                     ValueRef::new(&SHAPES, *component, value),
                 ),
-                (Some(left), Some(right)) if !ValueView::same(left, right)
+                (Some(left), Some(right)) if !ValueView::same(left, right, &mut Compare::default())
             )
         });
         let held = shaped_stack(*component, value.clone());
@@ -150,7 +153,7 @@ fn normalize_drops_a_byte_entry_that_equals_the_prototype_and_keeps_the_others()
                     ValueRef::new(&SHAPES, *component, other),
                     ValueRef::new(&SHAPES, *component, value),
                 ),
-                (Some(left), Some(right)) if !ValueView::same(left, right)
+                (Some(left), Some(right)) if !ValueView::same(left, right, &mut Compare::default())
             )
         });
         if let Some(other) = other_value {
@@ -248,15 +251,18 @@ fn compared(left: ItemTemplate, right: ItemTemplate) -> [bool; 2] {
     let table = [Prototype::new(Box::new([]))];
     let left = ItemStack::normalize(left, &table[..]);
     let right = ItemStack::normalize(right, &table[..]);
-    [left.same_components(&right), left == right]
+    [
+        left.same_components(&right, &mut Compare::default()),
+        left == right,
+    ]
 }
 
-fn compound(entries: &[(&str, NbtTag)]) -> NbtTag {
-    let mut compound = NbtCompound::new();
+fn compound(entries: &[(&str, Tag)]) -> Tag {
+    let mut compound = Compound::new();
     for (key, value) in entries {
-        compound.put(key, value.clone());
+        compound.insert(*key, value.clone());
     }
-    NbtTag::Compound(compound)
+    Tag::Compound(compound)
 }
 
 #[test]
@@ -268,46 +274,46 @@ fn stk_eq_005_and_006_compare_by_the_value_of_the_shape() {
         shaped_stack(component("minecraft:food"), bytes)
     };
     let custom_data = |entries: [(&str, i32); 2]| {
-        let inner = compound(&entries.map(|(key, value)| (key, NbtTag::Int(value))));
+        let inner = compound(&entries.map(|(key, value)| (key, Tag::Int(value))));
         with_saved_named(
             ItemTemplate::new(Kind(0), count()),
             DataComponentType::CustomData,
-            &compound(&[("x", inner), ("y", NbtTag::Byte(1))]),
+            &compound(&[("x", inner), ("y", Tag::Byte(1))]),
             names(),
         )
     };
-    let bee = |data: &[(&str, NbtTag)]| {
-        let mut entity_data = vec![("id", NbtTag::String("minecraft:pig".into()))];
+    let bee = |data: &[(&str, Tag)]| {
+        let mut entity_data = vec![("id", Tag::String("minecraft:pig".into()))];
         entity_data.extend_from_slice(data);
         let occupant = compound(&[
             ("entity_data", compound(&entity_data)),
-            ("ticks_in_hive", NbtTag::Int(0)),
-            ("min_ticks_in_hive", NbtTag::Int(0)),
+            ("ticks_in_hive", Tag::Int(0)),
+            ("min_ticks_in_hive", Tag::Int(0)),
         ]);
         with_saved_named(
             ItemTemplate::new(Kind(0), count()),
             DataComponentType::Bees,
-            &NbtTag::List(vec![occupant]),
+            &Tag::from(vec![occupant]),
             names(),
         )
     };
-    let instrument = |description: NbtTag| {
+    let instrument = |description: Tag| {
         with_saved_named(
             ItemTemplate::new(Kind(0), count()),
             DataComponentType::Instrument,
             &compound(&[
                 (
                     "sound_event",
-                    NbtTag::String("minecraft:item.shears.snip".into()),
+                    Tag::String("minecraft:item.shears.snip".into()),
                 ),
-                ("use_duration", NbtTag::Float(1.0)),
-                ("range", NbtTag::Float(2.0)),
+                ("use_duration", Tag::Float(1.0)),
+                ("range", Tag::Float(2.0)),
                 ("description", description),
             ]),
             names(),
         )
     };
-    let plain = || NbtTag::String("horn".into());
+    let plain = || Tag::String("horn".into());
     let cases = [
         (
             "two NaNs with other bits",
@@ -330,18 +336,12 @@ fn stk_eq_005_and_006_compare_by_the_value_of_the_shape() {
         (
             "bee entity data in another key order at any depth",
             bee(&[
-                ("a", NbtTag::Int(1)),
-                (
-                    "b",
-                    compound(&[("x", NbtTag::Int(1)), ("y", NbtTag::Float(0.5))]),
-                ),
+                ("a", Tag::Int(1)),
+                ("b", compound(&[("x", Tag::Int(1)), ("y", Tag::Float(0.5))])),
             ]),
             bee(&[
-                (
-                    "b",
-                    compound(&[("y", NbtTag::Float(0.5)), ("x", NbtTag::Int(1))]),
-                ),
-                ("a", NbtTag::Int(1)),
+                ("b", compound(&[("y", Tag::Float(0.5)), ("x", Tag::Int(1))])),
+                ("a", Tag::Int(1)),
             ]),
             [true, true],
         ),
@@ -365,16 +365,16 @@ fn stk_eq_005_and_006_compare_by_the_value_of_the_shape() {
 
 #[test]
 fn a_tool_rule_takes_a_speed_above_zero_and_below_infinity_and_a_food_takes_a_nan() {
-    let read = |component: &str, saved: &NbtTag| {
+    let read = |component: &str, saved: &Tag| {
         read_saved_bytes(self::component(component), saved, names(), &mut Vec::new())
             .is_ok_and(|read| read.is_some())
     };
     let tool = |speed: f32| {
         let rule = compound(&[
-            ("blocks", NbtTag::String("minecraft:stone".into())),
-            ("speed", NbtTag::Float(speed)),
+            ("blocks", Tag::String("minecraft:stone".into())),
+            ("speed", Tag::Float(speed)),
         ]);
-        compound(&[("rules", NbtTag::List(vec![rule]))])
+        compound(&[("rules", Tag::from(vec![rule]))])
     };
     let cases = [
         ("speed 0", 0.0, false),
@@ -391,8 +391,8 @@ fn a_tool_rule_takes_a_speed_above_zero_and_below_infinity_and_a_food_takes_a_na
         assert_eq!(read("minecraft:tool", &tool(speed)), accepted, "{name}");
     }
     let food = compound(&[
-        ("nutrition", NbtTag::Int(0)),
-        ("saturation", NbtTag::Float(f32::NAN)),
+        ("nutrition", Tag::Int(0)),
+        ("saturation", Tag::Float(f32::NAN)),
     ]);
     assert!(read("minecraft:food", &food));
 }

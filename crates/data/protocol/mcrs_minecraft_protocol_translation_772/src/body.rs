@@ -1,8 +1,6 @@
-use alloc::string::ToString;
-
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -48,46 +46,44 @@ static CONVERSIONS: [ValueRule; 3] = [
     },
 ];
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     NBT_RULES.saved_data(Direction::Down, tag)
 }
 
-fn skin_patch(hop: Direction, profile: &mut NbtTag) -> Result<u64, Refused> {
-    let NbtTag::Compound(profile) = profile else {
+fn skin_patch(hop: Direction, profile: &mut Tag) -> Result<u64, Refused> {
+    let Tag::Compound(profile) = profile else {
         return Ok(0);
     };
     Ok(u64::from(hop == Direction::Down && remove_skin(profile)))
 }
 
-fn remove_skin(profile: &mut NbtCompound) -> bool {
-    let listed = profile.child_tags.len();
-    profile
-        .child_tags
-        .retain(|(key, _)| !SKIN_PATCH.contains(&key.as_str()));
-    profile.child_tags.len() != listed
+fn remove_skin(profile: &mut Compound) -> bool {
+    let listed = profile.len();
+    profile.retain(|key, _| !SKIN_PATCH.contains(&key));
+    profile.len() != listed
 }
 
-fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
-    let NbtTag::List(occupants) = bees else {
+fn typed_occupants(hop: Direction, bees: &mut Tag) -> Result<u64, Refused> {
+    let Tag::List(occupants) = bees else {
         return Ok(0);
     };
     if hop == Direction::Down {
         return Ok(0);
     }
     let listed = occupants.len();
-    occupants.retain(|occupant| {
-        matches!(occupant, NbtTag::Compound(occupant) if occupant
+    occupants.items_mut().retain(|occupant| {
+        matches!(occupant, Tag::Compound(occupant) if occupant
             .get_compound(ENTITY_DATA)
-            .is_some_and(|entity| entity.get_string(ID).is_some()))
+            .is_some_and(|entity| entity.get_str(ID).is_some()))
     });
     Ok(listed.saturating_sub(occupants.len()) as u64)
 }
 
-fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
-    let NbtTag::Compound(state) = state else {
+fn renamed_blocks(hop: Direction, state: &mut Tag) -> Result<u64, Refused> {
+    let Tag::Compound(state) = state else {
         return Ok(0);
     };
-    for (block, _) in &mut state.child_tags {
+    state.rename_keys(|block, _| {
         let full = full_key(block);
         let rename = KEY_RENAMES
             .iter()
@@ -96,9 +92,7 @@ fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
                 Direction::Down => (row.substitute == full).then_some(row.key),
                 Direction::Up => (row.key == full).then_some(row.substitute),
             });
-        if let Some(rename) = rename {
-            *block = rename.to_string();
-        }
-    }
+        rename.map(Into::into)
+    });
     Ok(0)
 }

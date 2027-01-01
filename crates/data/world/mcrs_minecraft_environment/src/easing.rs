@@ -3,7 +3,7 @@ use std::fmt;
 
 use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_attribute::read_float;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
@@ -300,7 +300,7 @@ pub(crate) fn list_items(
     value: DataValueRef<'_>,
 ) -> Option<impl ExactSizeIterator<Item = DataValueRef<'_>>> {
     match value.as_nbt() {
-        Some(NbtTag::ByteArray(_) | NbtTag::IntArray(_) | NbtTag::LongArray(_)) => None,
+        Some(TagRef::ByteArray(_) | TagRef::IntArray(_) | TagRef::LongArray(_)) => None,
         _ => value.items(),
     }
 }

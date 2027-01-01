@@ -3,7 +3,7 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_protocol::{Result, VarInt};
+use mcrs_minecraft_protocol::{PacketError, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSetEntityMotion,
     ClientboundSwingAnimation, ClientboundTakeItemEntity, ClientboundTeleportEntity,
@@ -65,7 +65,7 @@ impl MobSignal {
         !matches!(self, Self::Swing { .. })
     }
 
-    pub fn encode(self, subject: EntityId) -> Result<Option<Bytes>> {
+    pub fn encode(self, subject: EntityId) -> Result<Option<Bytes>, PacketError> {
         let entity_id = wire_id(subject);
         let event = |entity_status| {
             record(&ClientboundEntityEvent {

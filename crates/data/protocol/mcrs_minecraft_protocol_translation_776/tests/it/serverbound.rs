@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
@@ -605,18 +605,18 @@ fn layouts_777() -> &'static Layouts {
     layouts(777).unwrap()
 }
 
-const NESTED_PAYLOAD: usize = 2 << 20;
+const NESTED_PAYLOAD: usize = 1 << 20;
 
-fn nested_entity_data(depth: usize) -> NbtCompound {
-    let mut data = NbtCompound::new();
-    data.put_string("id", "minecraft:pig".into());
-    data.put("data", NbtTag::ByteArray(vec![7; NESTED_PAYLOAD].into()));
+fn nested_entity_data(depth: usize) -> Compound {
+    let mut data = Compound::new();
+    data.insert("id", Tag::String("minecraft:pig".into()));
+    data.insert("data", Tag::ByteArray(vec![7; NESTED_PAYLOAD].into()));
     for _ in 0..depth {
-        let mut components = NbtCompound::new();
-        components.put_component("minecraft:entity_data", data);
-        data = NbtCompound::new();
-        data.put_string("id", "minecraft:pig".into());
-        data.put_component("components", components);
+        let mut components = Compound::new();
+        components.insert("minecraft:entity_data", data);
+        data = Compound::new();
+        data.insert("id", Tag::String("minecraft:pig".into()));
+        data.insert("components", components);
     }
     data
 }

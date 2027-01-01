@@ -1,8 +1,9 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::TagString;
 
 use crate::error::IntegerType;
 use crate::text::StrText;
@@ -100,55 +101,48 @@ fn string(text: StrText<'_>) -> String {
 }
 
 impl Build for Tags {
-    type Value = NbtTag;
-    type Compound = NbtCompound;
-    type List = Vec<NbtTag>;
+    type Value = Tag;
+    type Compound = Vec<(TagString, Tag)>;
+    type List = Vec<Tag>;
     type Array = TagArray;
 
-    fn scalar(&mut self, scalar: Scalar) -> NbtTag {
+    fn scalar(&mut self, scalar: Scalar) -> Tag {
         match scalar {
-            Scalar::Byte(v) => NbtTag::Byte(v),
-            Scalar::Short(v) => NbtTag::Short(v),
-            Scalar::Int(v) => NbtTag::Int(v),
-            Scalar::Long(v) => NbtTag::Long(v),
-            Scalar::Float(v) => NbtTag::float(v),
-            Scalar::Double(v) => NbtTag::double(v),
+            Scalar::Byte(v) => Tag::Byte(v),
+            Scalar::Short(v) => Tag::Short(v),
+            Scalar::Int(v) => Tag::Int(v),
+            Scalar::Long(v) => Tag::Long(v),
+            Scalar::Float(v) => Tag::float(v),
+            Scalar::Double(v) => Tag::double(v),
         }
     }
 
-    fn string(&mut self, text: StrText<'_>) -> NbtTag {
-        NbtTag::String(string(text))
+    fn string(&mut self, text: StrText<'_>) -> Tag {
+        Tag::from(string(text))
     }
 
-    fn compound(&mut self) -> NbtCompound {
-        NbtCompound::new()
-    }
-
-    fn insert(&mut self, compound: &mut NbtCompound, key: StrText<'_>, value: NbtTag) {
-        match compound
-            .child_tags
-            .iter_mut()
-            .find(|(k, _)| key.chars().eq(k.chars()))
-        {
-            Some(entry) => entry.1 = value,
-            None => compound.child_tags.push((string(key), value)),
-        }
-    }
-
-    fn finish_compound(&mut self, compound: NbtCompound) -> NbtTag {
-        NbtTag::Compound(compound)
-    }
-
-    fn list(&mut self) -> Vec<NbtTag> {
+    fn compound(&mut self) -> Self::Compound {
         Vec::new()
     }
 
-    fn push(&mut self, list: &mut Vec<NbtTag>, value: NbtTag) {
+    fn insert(&mut self, compound: &mut Self::Compound, key: StrText<'_>, value: Tag) {
+        compound.push((string(key).into(), value));
+    }
+
+    fn finish_compound(&mut self, compound: Self::Compound) -> Tag {
+        Tag::Compound(Compound::from_iter(compound))
+    }
+
+    fn list(&mut self) -> Vec<Tag> {
+        Vec::new()
+    }
+
+    fn push(&mut self, list: &mut Vec<Tag>, value: Tag) {
         list.push(value);
     }
 
-    fn finish_list(&mut self, list: Vec<NbtTag>) -> NbtTag {
-        NbtTag::List(list)
+    fn finish_list(&mut self, list: Vec<Tag>) -> Tag {
+        Tag::from(list)
     }
 
     fn array(&mut self, kind: ArrayKind) -> TagArray {
@@ -167,11 +161,11 @@ impl Build for Tags {
         }
     }
 
-    fn finish_array(&mut self, array: TagArray) -> NbtTag {
+    fn finish_array(&mut self, array: TagArray) -> Tag {
         match array {
-            TagArray::Byte(values) => NbtTag::ByteArray(values.into_boxed_slice()),
-            TagArray::Int(values) => NbtTag::IntArray(values),
-            TagArray::Long(values) => NbtTag::LongArray(values),
+            TagArray::Byte(values) => Tag::ByteArray(values.into_boxed_slice()),
+            TagArray::Int(values) => Tag::from(values),
+            TagArray::Long(values) => Tag::from(values),
         }
     }
 }

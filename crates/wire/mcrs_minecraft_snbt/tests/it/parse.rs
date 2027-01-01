@@ -1,31 +1,30 @@
-use std::io::Cursor;
-
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 
 use crate::golden::GOLDEN;
 use mcrs_minecraft_snbt::*;
 
-fn hex(tag: &NbtTag) -> String {
+fn hex(tag: &Tag) -> String {
     let mut bytes = Vec::new();
     mcrs_minecraft_nbt_serde::encode_wire(tag, &mut bytes).unwrap();
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn decode(bytes: &[u8]) -> NbtTag {
-    mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes)).unwrap()
+fn decode(mut bytes: &[u8]) -> Tag {
+    mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut Budget::unlimited()).unwrap()
 }
 
-fn no_compound_has_two_keys(tag: &NbtTag) -> bool {
+fn no_compound_has_two_keys(tag: TagRef<'_>) -> bool {
     match tag {
-        NbtTag::Compound(compound) => {
-            compound.child_tags.len() <= 1
+        TagRef::Compound(compound) => {
+            compound.len() <= 1
                 && compound
-                    .child_tags
                     .iter()
                     .all(|(_, value)| no_compound_has_two_keys(value))
         }
-        NbtTag::List(list) => list.iter().all(no_compound_has_two_keys),
+        TagRef::List(list) => list.iter().all(no_compound_has_two_keys),
         _ => true,
     }
 }
@@ -38,7 +37,7 @@ fn parses_like_vanilla() {
         assert_validation_agrees(input);
         let tag = parse_tag(input).unwrap_or_else(|e| panic!("{input:?}: {e}"));
         assert_eq!(write(&tag), case.snbt, "snbt of {input:?}");
-        if no_compound_has_two_keys(&tag) {
+        if no_compound_has_two_keys(tag.view()) {
             assert_eq!(hex(&tag), case.hex, "bytes written for {input:?}");
         }
         assert_eq!(
@@ -74,7 +73,7 @@ fn formats_numbers_like_java() {
 #[test]
 fn json_numbers_are_typed_like_json_ops() {
     for case in &GOLDEN.json_typing {
-        let tag: NbtTag = serde_json::from_str(&case.json).unwrap();
+        let tag: Tag = free_nbt(&mut serde_json::Deserializer::from_str(&case.json)).unwrap();
         assert_eq!(write(&tag), case.tag, "{}", case.json);
     }
 }
@@ -128,7 +127,7 @@ fn the_text_form_spaces_entries_and_folds_deep_and_long_values() {
 
 fn assert_validation_agrees(input: &str) {
     match read_tag(input, 0) {
-        Ok((NbtTag::Compound(_), end)) => {
+        Ok((Tag::Compound(_), end)) => {
             assert_eq!(check_compound(input, 0), Ok(end), "validation of {input:?}");
         }
         Ok(_) => assert!(check_compound(input, 0).is_err(), "validation of {input:?}"),
@@ -443,7 +442,7 @@ fn a_tag_deeper_than_512_levels_is_rejected_at_the_opening_of_level_513() {
     }
     assert_eq!(
         read_tag(&calls(512), 0).map(|(tag, _)| tag),
-        Ok(NbtTag::Byte(1))
+        Ok(Tag::Byte(1))
     );
 }
 
@@ -468,7 +467,7 @@ fn a_tag_matches_when_the_actual_tag_holds_it() {
     for (expected, actual, result) in cases {
         let (expected_tag, actual_tag) = (parse_tag(expected).unwrap(), parse_tag(actual).unwrap());
         assert_eq!(
-            expected_tag.matches(&actual_tag),
+            expected_tag.matches(actual_tag.view()),
             result,
             "{expected} in {actual}"
         );

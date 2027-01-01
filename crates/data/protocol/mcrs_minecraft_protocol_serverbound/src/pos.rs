@@ -2,6 +2,7 @@ use bitfield_struct::bitfield;
 use derive_more::Deref;
 use glam::DVec3;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
+use mcrs_minecraft_wire::Sink;
 use mcrs_voxel::ColumnPos;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, Deref)]
@@ -26,9 +27,9 @@ impl From<Position> for DVec3 {
 }
 
 impl Encode for Position {
-    fn encode(&self, mut w: impl std::io::Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let pos = self.0;
-        pos.encode(&mut w)?;
+        pos.encode(out)?;
         Ok(())
     }
 }
@@ -49,8 +50,8 @@ pub struct MoveFlags {
 }
 
 impl Encode for MoveFlags {
-    fn encode(&self, mut w: impl std::io::Write) -> Result<()> {
-        self.0.encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.0.encode(out)?;
         Ok(())
     }
 }

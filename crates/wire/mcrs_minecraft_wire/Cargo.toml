@@ -4,13 +4,21 @@ description = "Encode and decode traits, variable-length integers, hex digits, p
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["minecraft", "protocol", "varint", "codec"]
+categories = ["encoding", "game-development", "no-std"]
 
 [lints]
 workspace = true
 
 [dependencies]
 mcrs_minecraft_wire_macros.workspace = true
-glam = { workspace = true, features = ["std"], optional = true }
+arrayvec.workspace = true
+bytemuck.workspace = true
+bytes = { workspace = true, optional = true }
+glam = { workspace = true, features = ["nostd-libm"], optional = true }
 serde = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 mcrs_voxel = { workspace = true, optional = true }
@@ -19,9 +27,18 @@ mcrs_minecraft_resource_id = { workspace = true, optional = true }
 derive-where = { workspace = true, optional = true }
 
 [features]
+bytes = ["dep:bytes"]
 resource = ["dep:mcrs_minecraft_resource", "dep:mcrs_minecraft_resource_id", "dep:derive-where"]
 voxel = ["dep:mcrs_voxel"]
+std = ["glam?/std", "mcrs_voxel?/std"]
 
 [dev-dependencies]
-mcrs_minecraft_wire = { path = ".", features = ["resource", "voxel"] }
-rand.workspace = true
+criterion.workspace = true
+rand_xoshiro.workspace = true
+mcrs_minecraft_wire = { path = ".", features = ["bytes", "glam", "resource", "serde", "uuid", "voxel"] }
+mcrs_test_alloc.workspace = true
+serde_json.workspace = true
+
+[[bench]]
+name = "var_int"
+harness = false

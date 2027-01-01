@@ -3,7 +3,7 @@ use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnec
 use mcrs_minecraft_engine_packet_events::{Malformed, Received};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_nbt_serde::nbt_byte_array;
+use mcrs_minecraft_nbt_serde::as_byte_array;
 use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatSessionUpdate;
 use mcrs_minecraft_text::Text;
@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Component, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ChatSession {
     expires_at: i64,
-    #[serde(serialize_with = "nbt_byte_array")]
+    #[serde(serialize_with = "as_byte_array")]
     public_key: Vec<u8>,
-    #[serde(serialize_with = "nbt_byte_array")]
+    #[serde(serialize_with = "as_byte_array")]
     key_signature: Vec<u8>,
 }
 

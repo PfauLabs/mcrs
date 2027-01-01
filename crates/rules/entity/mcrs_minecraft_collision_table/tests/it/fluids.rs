@@ -1,4 +1,5 @@
 use glam::DVec3;
+use glam::IVec3;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
@@ -40,7 +41,8 @@ type Fill<'a> = ([i32; 3], [i32; 3], &'a str);
 fn world(fills: &[Fill<'_>]) -> TestWorld {
     let mut world = TestWorld::new();
     for &(min, max, block) in fills {
-        world.fill(BlockPos::from(min), BlockPos::from(max), state_of(block));
+        let [min, max] = [min, max].map(|corner| BlockPos::from(IVec3::from_array(corner)));
+        world.fill(min, max, state_of(block));
     }
     world
 }

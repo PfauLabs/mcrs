@@ -1,13 +1,14 @@
 use std::borrow::Cow;
-use std::io::Write;
 
 use derive_more::Into;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{Budget, END_ID, NetworkTag};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::Text;
 use uuid::Uuid;
 
-use crate::{Bounded, Decode, Encode, RawBytes, VarInt};
+use crate::wire::{decode_count, encode_count};
+use crate::{Bounded, Decode, Encode, RawBytes};
+use mcrs_minecraft_wire::Sink;
 
 pub const BRAND_CHANNEL: ResourceLocation<'static> = rl!("minecraft:brand");
 pub const MOD_LIST_CHANNEL: ResourceLocation<'static> = rl!("minecraft:mod_list");
@@ -26,7 +27,7 @@ pub struct Brand<'a> {
 #[derive(Clone, PartialEq, Eq, Debug, Encode, Decode)]
 pub struct ClientboundRawPayload<'a> {
     pub channel: ResourceLocation<'a>,
-    pub data: Bounded<Cow<'a, RawBytes<'a>>, MAX_CLIENTBOUND_PAYLOAD>,
+    pub data: Bounded<RawBytes<'a>, MAX_CLIENTBOUND_PAYLOAD>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -36,19 +37,17 @@ pub enum ClientboundPayload<'a> {
 }
 
 impl Encode for ClientboundPayload<'_> {
-    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
         match self {
             ClientboundPayload::Brand(brand) => {
-                BRAND_CHANNEL.encode(&mut w)?;
-                brand.encode(w)
+                BRAND_CHANNEL.encode(out)?;
+                brand.encode(out)
             }
             ClientboundPayload::Raw(raw) => {
-                crate::wire::ensure!(
-                    raw.channel != BRAND_CHANNEL,
-                    "the channel {} is a typed payload",
-                    raw.channel
-                );
-                raw.encode(w)
+                if raw.channel == BRAND_CHANNEL {
+                    return Err(crate::Error::invalid("the channel is a typed payload"));
+                }
+                raw.encode(out)
             }
         }
     }
@@ -94,24 +93,12 @@ pub struct PropertyMap<'a>(pub Vec<(ResourceLocation<'a>, &'a str)>);
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ModList<'a>(pub Vec<(ResourceLocation<'a>, PropertyMap<'a>)>);
 
-fn write_count(w: impl Write, len: usize, max: usize, what: &str) -> crate::Result<()> {
-    crate::wire::ensure!(len <= max, "{what} of {len} entries exceeds {max}");
-    VarInt(len as i32).encode(w)
-}
-
-fn read_count(r: &mut &[u8], max: usize, what: &str) -> crate::Result<usize> {
-    let len = VarInt::decode(r)?.0;
-    crate::wire::ensure!(len >= 0, "{what} has a negative length");
-    crate::wire::ensure!(len as usize <= max, "{what} of {len} entries exceeds {max}");
-    Ok(len as usize)
-}
-
 impl Encode for PropertyMap<'_> {
-    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-        write_count(&mut w, self.0.len(), MAX_PROPERTIES, "a property map")?;
+    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+        encode_count(self.0.len(), MAX_PROPERTIES, out)?;
         for (key, value) in &self.0 {
-            key.encode(&mut w)?;
-            Bounded::<_, MAX_PROPERTY_CHARS>(*value).encode(&mut w)?;
+            key.encode(out)?;
+            Bounded::<_, MAX_PROPERTY_CHARS>(*value).encode(out)?;
         }
         Ok(())
     }
@@ -119,8 +106,8 @@ impl Encode for PropertyMap<'_> {
 
 impl<'a> Decode<'a> for PropertyMap<'a> {
     fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
-        let len = read_count(r, MAX_PROPERTIES, "a property map")?;
-        let mut pairs = Vec::with_capacity(len.min(r.len()));
+        let len = decode_count(r, MAX_PROPERTIES)?;
+        let mut pairs = Vec::with_capacity(len);
         for _ in 0..len {
             let key = ResourceLocation::decode(r)?;
             let Bounded(value) = Bounded::<&str, MAX_PROPERTY_CHARS>::decode(r)?;
@@ -131,11 +118,11 @@ impl<'a> Decode<'a> for PropertyMap<'a> {
 }
 
 impl Encode for ModList<'_> {
-    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-        write_count(&mut w, self.0.len(), MAX_MOD_ENTRIES, "a mod list")?;
+    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+        encode_count(self.0.len(), MAX_MOD_ENTRIES, out)?;
         for (key, properties) in &self.0 {
-            key.encode(&mut w)?;
-            properties.encode(&mut w)?;
+            key.encode(out)?;
+            properties.encode(out)?;
         }
         Ok(())
     }
@@ -143,8 +130,8 @@ impl Encode for ModList<'_> {
 
 impl<'a> Decode<'a> for ModList<'a> {
     fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
-        let len = read_count(r, MAX_MOD_ENTRIES, "a mod list")?;
-        let mut entries = Vec::with_capacity(len.min(r.len()));
+        let len = decode_count(r, MAX_MOD_ENTRIES)?;
+        let mut entries = Vec::with_capacity(len);
         for _ in 0..len {
             entries.push((ResourceLocation::decode(r)?, PropertyMap::decode(r)?));
         }
@@ -160,23 +147,21 @@ pub enum ServerboundPayload<'a> {
 }
 
 impl Encode for ServerboundPayload<'_> {
-    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
         match self {
             ServerboundPayload::Brand(brand) => {
-                BRAND_CHANNEL.encode(&mut w)?;
-                brand.encode(w)
+                BRAND_CHANNEL.encode(out)?;
+                brand.encode(out)
             }
             ServerboundPayload::ModList(mods) => {
-                MOD_LIST_CHANNEL.encode(&mut w)?;
-                mods.encode(w)
+                MOD_LIST_CHANNEL.encode(out)?;
+                mods.encode(out)
             }
             ServerboundPayload::Raw(raw) => {
-                crate::wire::ensure!(
-                    raw.channel != BRAND_CHANNEL && raw.channel != MOD_LIST_CHANNEL,
-                    "the channel {} is a typed payload",
-                    raw.channel
-                );
-                raw.encode(w)
+                if raw.channel == BRAND_CHANNEL || raw.channel == MOD_LIST_CHANNEL {
+                    return Err(crate::Error::invalid("the channel is a typed payload"));
+                }
+                raw.encode(out)
             }
         }
     }
@@ -226,26 +211,23 @@ pub const MAX_CLICK_PAYLOAD: usize = 65536;
 #[derive(Clone, PartialEq, Debug)]
 pub struct CustomClickAction<'a> {
     pub id: ResourceLocation<'a>,
-    pub payload: Option<NbtTag>,
+    pub payload: Option<NetworkTag<'a>>,
 }
 
 impl Encode for CustomClickAction<'_> {
-    fn encode(&self, mut w: impl std::io::Write) -> crate::Result<()> {
-        self.id.encode(&mut w)?;
-        let mut body = Vec::new();
-        match &self.payload {
-            None => body.push(NbtTag::End.get_type_id()),
-            Some(NbtTag::End) => {
-                crate::wire::bail!("a click action payload cannot be an end tag")
+    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+        self.id.encode(out)?;
+        let body = self
+            .payload
+            .map_or(&[END_ID][..], |payload| payload.as_bytes());
+        if body.len() > MAX_CLICK_PAYLOAD {
+            return Err(crate::ErrorKind::TooLong {
+                len: body.len(),
+                max: MAX_CLICK_PAYLOAD,
             }
-            Some(tag) => tag.encode(&mut body)?,
+            .into());
         }
-        crate::wire::ensure!(
-            body.len() <= MAX_CLICK_PAYLOAD,
-            "a click action payload of {} bytes exceeds {MAX_CLICK_PAYLOAD}",
-            body.len()
-        );
-        body.as_slice().encode(w)
+        body.encode(out)
     }
 }
 
@@ -253,15 +235,10 @@ impl<'a> Decode<'a> for CustomClickAction<'a> {
     fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
         let id = ResourceLocation::decode(r)?;
         let Bounded(mut body) = Bounded::<&[u8], MAX_CLICK_PAYLOAD>::decode(r)?;
-        let payload = match NbtTag::decode(&mut body)? {
-            NbtTag::End => None,
-            tag => Some(tag),
-        };
-        crate::wire::ensure!(
-            body.is_empty(),
-            "{} bytes follow a click action payload",
-            body.len()
-        );
+        let payload = NetworkTag::read_optional(&mut body, &mut Budget::unlimited())?;
+        if !body.is_empty() {
+            return Err(crate::ErrorKind::TrailingBytes(body.len()).into());
+        }
         Ok(Self { id, payload })
     }
 }

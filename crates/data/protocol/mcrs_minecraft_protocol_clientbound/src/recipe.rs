@@ -3,18 +3,17 @@ use mcrs_minecraft_recipe::Ingredient;
 use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
-use std::io::Write;
 
 use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire};
 use mcrs_minecraft_trim::TrimPatternRef;
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{Decode, Encode, Sink, reserved_vec};
 
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::wire::nested;
+use mcrs_minecraft_protocol::wire::{ErrorKind, MAX_NESTING, decode_count};
 use mcrs_minecraft_protocol_field::entity::OptionalUnsignedInt;
 
 #[derive(Clone, Debug, PartialEq, FromWire)]
@@ -74,86 +73,99 @@ impl<M: Refs> SlotDisplay<M> {
 }
 
 impl mcrs_minecraft_protocol::Encode for SlotDisplay<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        let w: &mut dyn Write = &mut w;
-        self.kind().encode(&mut *w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.kind().encode(out)?;
         match self {
             Self::Empty | Self::AnyFuel => Ok(()),
-            Self::WithAnyPotion { contents } => contents.encode(w),
+            Self::WithAnyPotion { contents } => contents.encode(out),
             Self::OnlyWithComponent {
                 contents,
                 component,
             } => {
-                contents.encode(&mut *w)?;
-                component.encode(w)
+                contents.encode(out)?;
+                component.encode(out)
             }
-            Self::Item { item } => item.encode(w),
-            Self::ItemStack { item } => item.encode(w),
-            Self::Tag { tag } => tag.encode(w),
+            Self::Item { item } => item.encode(out),
+            Self::ItemStack { item } => item.encode(out),
+            Self::Tag { tag } => tag.encode(out),
             Self::Dyed { dye, target } => {
-                dye.encode(&mut *w)?;
-                target.encode(w)
+                dye.encode(out)?;
+                target.encode(out)
             }
             Self::SmithingTrim {
                 base,
                 material,
                 pattern,
             } => {
-                base.encode(&mut *w)?;
-                material.encode(&mut *w)?;
-                pattern.encode(w)
+                base.encode(out)?;
+                material.encode(out)?;
+                pattern.encode(out)
             }
             Self::WithRemainder { input, remainder } => {
-                input.encode(&mut *w)?;
-                remainder.encode(w)
+                input.encode(out)?;
+                remainder.encode(out)
             }
-            Self::Composite { contents } => contents.encode(w),
+            Self::Composite { contents } => contents.encode(out),
         }
     }
 }
 
 impl mcrs_minecraft_protocol::Decode<'_> for SlotDisplay<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        nested(|| {
-            let boxed = |r: &mut &[u8]| SlotDisplay::decode(r).map(Box::new);
-            Ok(match SlotDisplayType::decode(r)? {
-                SlotDisplayType::Empty => Self::Empty,
-                SlotDisplayType::AnyFuel => Self::AnyFuel,
-                SlotDisplayType::WithAnyPotion => Self::WithAnyPotion {
-                    contents: boxed(r)?,
-                },
-                SlotDisplayType::OnlyWithComponent => Self::OnlyWithComponent {
-                    contents: boxed(r)?,
-                    component: DataComponentType::decode(r)?,
-                },
-                SlotDisplayType::Item => Self::Item {
-                    item: mcrs_minecraft_protocol::Decode::decode(r)?,
-                },
-                SlotDisplayType::ItemStack => Self::ItemStack {
-                    item: ItemValue::decode(r)?,
-                },
-                SlotDisplayType::Tag => Self::Tag {
-                    tag: mcrs_minecraft_protocol::Decode::decode(r)?,
-                },
-                SlotDisplayType::Dyed => Self::Dyed {
-                    dye: boxed(r)?,
-                    target: boxed(r)?,
-                },
-                SlotDisplayType::SmithingTrim => Self::SmithingTrim {
-                    base: boxed(r)?,
-                    material: boxed(r)?,
-                    pattern: mcrs_minecraft_protocol::Decode::decode(r)?,
-                },
-                SlotDisplayType::WithRemainder => Self::WithRemainder {
-                    input: boxed(r)?,
-                    remainder: boxed(r)?,
-                },
-                SlotDisplayType::Composite => Self::Composite {
-                    contents: Vec::decode(r)?,
-                },
-            })
-        })
+        decode_slot_display(r, MAX_NESTING)
     }
+}
+
+fn decode_slot_display(r: &mut &[u8], depth: u32) -> Result<SlotDisplay<Wire>> {
+    let Some(depth) = depth.checked_sub(1) else {
+        return Err(ErrorKind::TooDeep { max: MAX_NESTING }.into());
+    };
+    let boxed = |r: &mut &[u8]| decode_slot_display(r, depth).map(Box::new);
+    Ok(match SlotDisplayType::decode(r)? {
+        SlotDisplayType::Empty => SlotDisplay::Empty,
+        SlotDisplayType::AnyFuel => SlotDisplay::AnyFuel,
+        SlotDisplayType::WithAnyPotion => SlotDisplay::WithAnyPotion {
+            contents: boxed(r)?,
+        },
+        SlotDisplayType::OnlyWithComponent => SlotDisplay::OnlyWithComponent {
+            contents: boxed(r)?,
+            component: DataComponentType::decode(r)?,
+        },
+        SlotDisplayType::Item => SlotDisplay::Item {
+            item: mcrs_minecraft_protocol::Decode::decode(r)?,
+        },
+        SlotDisplayType::ItemStack => SlotDisplay::ItemStack {
+            item: ItemValue::decode(r)?,
+        },
+        SlotDisplayType::Tag => SlotDisplay::Tag {
+            tag: mcrs_minecraft_protocol::Decode::decode(r)?,
+        },
+        SlotDisplayType::Dyed => SlotDisplay::Dyed {
+            dye: boxed(r)?,
+            target: boxed(r)?,
+        },
+        SlotDisplayType::SmithingTrim => SlotDisplay::SmithingTrim {
+            base: boxed(r)?,
+            material: boxed(r)?,
+            pattern: mcrs_minecraft_protocol::Decode::decode(r)?,
+        },
+        SlotDisplayType::WithRemainder => SlotDisplay::WithRemainder {
+            input: boxed(r)?,
+            remainder: boxed(r)?,
+        },
+        SlotDisplayType::Composite => SlotDisplay::Composite {
+            contents: decode_slot_displays(r, depth)?,
+        },
+    })
+}
+
+fn decode_slot_displays(r: &mut &[u8], depth: u32) -> Result<Vec<SlotDisplay<Wire>>> {
+    let count = decode_count(r, usize::MAX)?;
+    let mut displays = reserved_vec(count.min(r.len()));
+    for _ in 0..count {
+        displays.push(decode_slot_display(r, depth)?);
+    }
+    Ok(displays)
 }
 
 #[derive(Clone, Debug, PartialEq, FromWire)]
@@ -206,6 +218,12 @@ impl<M: Refs> RecipeDisplay<M> {
 
 impl<M: Refs> Validate for RecipeDisplay<M> {
     fn validate(&self) -> Result<(), String> {
+        self.check().map_err(String::from)
+    }
+}
+
+impl<M: Refs> RecipeDisplay<M> {
+    fn check(&self) -> std::result::Result<(), &'static str> {
         if let Self::CraftingShaped {
             width,
             height,
@@ -214,26 +232,26 @@ impl<M: Refs> Validate for RecipeDisplay<M> {
         } = self
             && ingredients.len() as i64 != i64::from(*width) * i64::from(*height)
         {
-            return Err("Invalid shaped recipe display contents".into());
+            return Err("Invalid shaped recipe display contents");
         }
         Ok(())
     }
 }
 
 impl mcrs_minecraft_protocol::Encode for RecipeDisplay<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.validate()
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.check()
             .map_err(mcrs_minecraft_protocol::Error::invalid)?;
-        self.kind().encode(&mut w)?;
+        self.kind().encode(out)?;
         match self {
             Self::CraftingShapeless {
                 ingredients,
                 result,
                 crafting_station,
             } => {
-                ingredients.encode(&mut w)?;
-                result.encode(&mut w)?;
-                crafting_station.encode(w)
+                ingredients.encode(out)?;
+                result.encode(out)?;
+                crafting_station.encode(out)
             }
             Self::CraftingShaped {
                 width,
@@ -242,11 +260,11 @@ impl mcrs_minecraft_protocol::Encode for RecipeDisplay<Wire> {
                 result,
                 crafting_station,
             } => {
-                VarInt(*width).encode(&mut w)?;
-                VarInt(*height).encode(&mut w)?;
-                ingredients.encode(&mut w)?;
-                result.encode(&mut w)?;
-                crafting_station.encode(w)
+                VarInt(*width).encode(out)?;
+                VarInt(*height).encode(out)?;
+                ingredients.encode(out)?;
+                result.encode(out)?;
+                crafting_station.encode(out)
             }
             Self::Furnace {
                 ingredient,
@@ -256,21 +274,21 @@ impl mcrs_minecraft_protocol::Encode for RecipeDisplay<Wire> {
                 duration,
                 experience,
             } => {
-                ingredient.encode(&mut w)?;
-                fuel.encode(&mut w)?;
-                result.encode(&mut w)?;
-                crafting_station.encode(&mut w)?;
-                VarInt(*duration).encode(&mut w)?;
-                experience.encode(w)
+                ingredient.encode(out)?;
+                fuel.encode(out)?;
+                result.encode(out)?;
+                crafting_station.encode(out)?;
+                VarInt(*duration).encode(out)?;
+                experience.encode(out)
             }
             Self::Stonecutter {
                 input,
                 result,
                 crafting_station,
             } => {
-                input.encode(&mut w)?;
-                result.encode(&mut w)?;
-                crafting_station.encode(w)
+                input.encode(out)?;
+                result.encode(out)?;
+                crafting_station.encode(out)
             }
             Self::Smithing {
                 template,
@@ -279,11 +297,11 @@ impl mcrs_minecraft_protocol::Encode for RecipeDisplay<Wire> {
                 result,
                 crafting_station,
             } => {
-                template.encode(&mut w)?;
-                base.encode(&mut w)?;
-                addition.encode(&mut w)?;
-                result.encode(&mut w)?;
-                crafting_station.encode(w)
+                template.encode(out)?;
+                base.encode(out)?;
+                addition.encode(out)?;
+                result.encode(out)?;
+                crafting_station.encode(out)
             }
         }
     }
@@ -327,7 +345,7 @@ impl mcrs_minecraft_protocol::Decode<'_> for RecipeDisplay<Wire> {
             },
         };
         display
-            .validate()
+            .check()
             .map_err(mcrs_minecraft_protocol::Error::invalid)?;
         Ok(display)
     }
@@ -349,13 +367,13 @@ impl RecipeBookEntry {
 }
 
 impl mcrs_minecraft_protocol::Encode for RecipeBookEntry<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.id.encode(&mut w)?;
-        self.display.encode(&mut w)?;
-        OptionalUnsignedInt(self.group).encode(&mut w)?;
-        self.category.encode(&mut w)?;
-        self.crafting_requirements.encode(&mut w)?;
-        self.flags.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.id.encode(out)?;
+        self.display.encode(out)?;
+        OptionalUnsignedInt(self.group).encode(out)?;
+        self.category.encode(out)?;
+        self.crafting_requirements.encode(out)?;
+        self.flags.encode(out)
     }
 }
 

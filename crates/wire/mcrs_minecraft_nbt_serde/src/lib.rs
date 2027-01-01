@@ -1,28 +1,31 @@
-mod array_writer;
-mod depth_serializer;
-pub mod deserializer;
-mod flag;
-mod key_writer;
-mod nbt_array;
-pub mod nbt_compress;
-mod number_tag;
-pub mod serializer;
-pub mod tag_deserializer;
-pub mod tag_serializer;
-mod wire;
-mod wire_bytes;
-mod wire_bytes_error;
+#![doc = include_str!("../README.md")]
 
-pub use depth_serializer::depth_of;
-pub use deserializer::{from_bytes, from_bytes_unnamed};
-pub use flag::nbt_flag;
+mod error;
+mod exact;
+mod exact_writer;
+mod fast_writer;
+mod nbt_array;
+mod number;
+mod probe;
+mod read;
+mod result_types;
+mod single_pass;
+mod size_walk;
+pub mod tag_deserializer;
+mod write;
+
+pub use error::{Error, SerializeError};
 pub use nbt_array::{
-    ArrayKind, ArrayVisitor, nbt_array, nbt_byte_array, nbt_int_array, nbt_long_array,
+    ArrayKind, ArrayVisitor, as_byte_array, as_int_array, as_long_array, nbt_array,
 };
-pub use number_tag::{NumberTag, whole};
-pub use serializer::to_bytes;
-pub use tag_deserializer::{ArrayAccess, from_compound, from_tag};
-pub use tag_serializer::{to_nbt_compound, to_nbt_tag};
-pub use wire::{WireDeserializer, encode_wire, read_wire};
-pub use wire_bytes::encode_wire_bytes;
-pub use wire_bytes_error::WireBytesError;
+pub use number::{NumberDeserializer, nbt_flag, whole};
+pub use read::{
+    DEFAULT_INFLATE_LIMIT, from_file, from_file_in_place, from_file_seed, from_gzip, from_network,
+    from_network_in_place, from_network_seed, from_stream,
+};
+pub use result_types::{List, ListIter, LongVec, Longs, Slot};
+pub use tag_deserializer::{from_compound, from_tag};
+pub use write::{
+    encode_wire, levels_of, overwrite_file, overwrite_network, to_gzip_bytes_vec, to_nbt_compound,
+    to_nbt_tag, write_file, write_gzip_compound_tag_to_bytes, write_network,
+};

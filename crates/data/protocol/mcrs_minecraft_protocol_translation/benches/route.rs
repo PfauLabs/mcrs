@@ -6,7 +6,7 @@ use criterion::{BenchmarkGroup, BenchmarkId, Criterion, Throughput};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::{v769, v773, v777};
@@ -84,33 +84,33 @@ fn system_chat() -> anyhow::Result<Vec<u8>> {
     .concat())
 }
 
-fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
-    let mut compound = NbtCompound::new();
+fn compound(fields: Vec<(&str, Tag)>) -> Tag {
+    let mut compound = Compound::new();
     for (name, value) in fields {
-        compound.put(name, value);
+        compound.insert(name, value);
     }
-    NbtTag::Compound(compound)
+    Tag::Compound(compound)
 }
 
-fn string(value: &str) -> NbtTag {
-    NbtTag::String(value.to_string())
+fn string(value: &str) -> Tag {
+    Tag::from(value.to_string())
 }
 
-fn hover_text() -> NbtTag {
+fn hover_text() -> Tag {
     let components = compound(vec![
         ("minecraft:custom_name", string("Blade of the long road")),
-        ("minecraft:damage", NbtTag::Int(3)),
-        ("minecraft:max_damage", NbtTag::Int(1561)),
+        ("minecraft:damage", Tag::Int(3)),
+        ("minecraft:max_damage", Tag::Int(1561)),
         (
             "minecraft:enchantments",
             compound(vec![
-                ("minecraft:sharpness", NbtTag::Int(3)),
-                ("minecraft:unbreaking", NbtTag::Int(2)),
+                ("minecraft:sharpness", Tag::Int(3)),
+                ("minecraft:unbreaking", Tag::Int(2)),
             ]),
         ),
         (
             "minecraft:lore",
-            NbtTag::List(vec![string("first line"), string("second line")]),
+            Tag::from(vec![string("first line"), string("second line")]),
         ),
         (
             "minecraft:custom_data",
@@ -120,7 +120,7 @@ fn hover_text() -> NbtTag {
     let hover = compound(vec![
         ("action", string("show_item")),
         ("id", string("minecraft:diamond_sword")),
-        ("count", NbtTag::Int(1)),
+        ("count", Tag::Int(1)),
         ("components", components),
     ]);
     compound(vec![("text", string("look")), ("hover_event", hover)])
@@ -149,21 +149,21 @@ fn hover_container() -> anyhow::Result<Vec<u8>> {
     Ok(packet)
 }
 
-fn chest(component: (&str, NbtTag)) -> NbtTag {
+fn chest(component: (&str, Tag)) -> Tag {
     let items = (0..CHEST_SLOTS)
         .map(|slot| {
             compound(vec![
-                ("Slot", NbtTag::Byte(slot)),
+                ("Slot", Tag::Byte(slot)),
                 ("id", string("minecraft:stone")),
-                ("count", NbtTag::Int(1)),
+                ("count", Tag::Int(1)),
                 ("components", compound(vec![component.clone()])),
             ])
         })
-        .collect();
-    compound(vec![("Items", NbtTag::List(items))])
+        .collect::<Vec<_>>();
+    compound(vec![("Items", Tag::from(items))])
 }
 
-fn block_entity_stack(data: &NbtTag) -> anyhow::Result<Vec<u8>> {
+fn block_entity_stack(data: &Tag) -> anyhow::Result<Vec<u8>> {
     let component = i32::from(DataComponentType::BlockEntityData.id().number());
     let mut stack = Vec::new();
     for value in [1, 1, 1, 0, component, CHEST_BLOCK_ENTITY] {
@@ -173,7 +173,7 @@ fn block_entity_stack(data: &NbtTag) -> anyhow::Result<Vec<u8>> {
     Ok(stack)
 }
 
-fn block_entity_container(data: &NbtTag) -> anyhow::Result<Vec<u8>> {
+fn block_entity_container(data: &Tag) -> anyhow::Result<Vec<u8>> {
     let mut packet = var_int(clientbound_v778::play_clientbound::CONTAINER_SET_CONTENT)?;
     for value in [1, 0, CONTAINER_ITEMS] {
         packet.extend(var_int(value)?);
@@ -189,7 +189,7 @@ fn creative_slot(
     pipeline: &mut Pipeline,
     protocol: u32,
     id: i32,
-    data: &NbtTag,
+    data: &Tag,
 ) -> anyhow::Result<PacketFrame> {
     let mut slot = var_int(clientbound_v778::play_clientbound::CONTAINER_SET_SLOT)?;
     slot.extend([1, 0, 0, 5]);
@@ -374,7 +374,7 @@ fn bench_route(c: &mut Criterion) -> anyhow::Result<()> {
     let data = [
         (
             "block_entity_data",
-            chest(("minecraft:damage", NbtTag::Int(3))),
+            chest(("minecraft:damage", Tag::Int(3))),
         ),
         (
             "block_entity_consumable",

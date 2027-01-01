@@ -3,7 +3,7 @@ use std::{fmt, io};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, CloseClass, FrameError, TransformFault};
 use mcrs_minecraft_protocol::{
-    ConnectionState, Encode, Packet, PacketError, record_packets, write_raw_record,
+    BodyError, ConnectionState, Encode, Packet, PacketError, record_packets, write_raw_record,
 };
 
 #[non_exhaustive]
@@ -66,12 +66,6 @@ impl fmt::Display for SendError {
 
 impl std::error::Error for SendError {}
 
-impl From<mcrs_minecraft_protocol::Error> for SendError {
-    fn from(error: mcrs_minecraft_protocol::Error) -> Self {
-        Self::Encode(error.into())
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct ConnectionPackets {
     pub disconnect: DisconnectBodies,
@@ -95,9 +89,11 @@ impl DisconnectBodies {
         mut self,
         class: CloseClass,
         packet: &P,
-    ) -> mcrs_minecraft_protocol::Result<Self> {
+    ) -> Result<Self, PacketError> {
         let mut row = row_key(P::STATE, class).to_vec();
-        packet.encode_with_id(&mut row)?;
+        packet
+            .encode_with_id(&mut row)
+            .map_err(BodyError::of::<P>)?;
         let mut rows = BytesMut::from(self.rows);
         write_raw_record(&mut rows, &row)?;
         self.rows = rows.freeze();

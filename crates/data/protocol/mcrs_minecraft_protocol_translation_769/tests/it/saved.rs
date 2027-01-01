@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SET_CURSOR_ITEM;
 use mcrs_minecraft_registry_fixtures::sorted;
 
@@ -271,7 +271,7 @@ fn a_hover_item_of_a_creative_stack_gets_the_newer_saved_form() {
         let text = encoded(tag(&older_hover(row.item, &row.older)));
         let value = creative_value(&mut run, "custom_name", text);
         assert_eq!(
-            sorted(NbtTag::decode(&mut value.as_slice()).unwrap()),
+            sorted(Tag::decode(&mut value.as_slice()).unwrap()),
             sorted(tag(&newer_hover(row.item, &row.newer)))
         );
         assert_eq!(run.session.counters.pruned, row.lost, "{}", row.older);

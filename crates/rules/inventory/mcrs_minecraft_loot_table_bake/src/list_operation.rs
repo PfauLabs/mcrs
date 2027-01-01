@@ -9,11 +9,14 @@ pub enum ListOperation {
     ReplaceAll,
     ReplaceSection {
         #[serde(default)]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         offset: i32,
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         size: Option<i32>,
     },
     Insert {
         #[serde(default)]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         offset: i32,
     },
     Append,

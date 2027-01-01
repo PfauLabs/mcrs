@@ -1,3 +1,4 @@
+use mcrs_minecraft_protocol::nbt::Budget;
 use std::borrow::Cow;
 
 use glam::DVec3;
@@ -12,7 +13,6 @@ use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, Subjects, TransformFault, TransformSelector, Translated,
 };
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{
@@ -209,7 +209,7 @@ fn owned(packet: &[u8]) -> Packet {
 }
 
 fn registry_data(mut body: &[u8]) -> ClientboundRegistryData<'_> {
-    without_nbt_budget(|| ClientboundRegistryData::decode(&mut body)).unwrap()
+    ClientboundRegistryData::decode(&mut body).unwrap()
 }
 
 fn var(value: i32) -> Vec<u8> {
@@ -326,7 +326,7 @@ fn a_creative_stack_with_a_holder_by_key_reads_like_the_same_holder_by_id() {
             &[(component(774, component_key), holder)],
         );
         let mut out = 7i16.to_be_bytes().to_vec();
-        add_lengths(&SHAPES_774, &bare, &mut out).unwrap();
+        add_lengths(&SHAPES_774, &bare, &mut out, &mut Budget::default()).unwrap();
         out
     };
     let mut by_ids = Vec::new();

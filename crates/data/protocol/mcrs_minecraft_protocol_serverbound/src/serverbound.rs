@@ -15,6 +15,7 @@ use mcrs_minecraft_protocol_field::player::{
     ChatSession, CommandArgumentSignature, MessageSignature, PlayerAction,
 };
 use mcrs_minecraft_protocol_field::{Hand, LpVec3, RecipeBookType};
+use mcrs_minecraft_wire::Sink;
 
 use mcrs_voxel::BlockPos;
 
@@ -61,8 +62,8 @@ pub struct ServerboundPlayerAbilities {
 const ABILITIES_FLYING: u8 = 2;
 
 impl Encode for ServerboundPlayerAbilities {
-    fn encode(&self, w: impl std::io::Write) -> mcrs_minecraft_protocol::Result<()> {
-        (if self.flying { ABILITIES_FLYING } else { 0 }).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+        (if self.flying { ABILITIES_FLYING } else { 0 }).encode(out)
     }
 }
 
@@ -106,8 +107,8 @@ pub struct PlayerInputFlags {
 }
 
 impl Encode for PlayerInputFlags {
-    fn encode(&self, w: impl std::io::Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.into_bits().encode(w)
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+        self.into_bits().encode(out)
     }
 }
 
@@ -155,6 +156,18 @@ pub struct ServerboundResourcePack(pub ResourcePack);
 #[derive(Clone, Debug, PartialEq, Encode, Decode, From)]
 pub struct ServerboundCustomClickAction<'a>(pub CustomClickAction<'a>);
 
+impl ServerboundCustomClickAction<'_> {
+    pub(crate) fn charge_held_nbt(
+        &self,
+        budget: &mut mcrs_minecraft_protocol::nbt::Budget,
+    ) -> mcrs_minecraft_protocol::Result<()> {
+        if let Some(payload) = self.0.payload {
+            payload.tag().charge(budget)?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ServerboundAcceptTeleportation {
     pub teleport_id: VarInt,
@@ -201,6 +214,15 @@ pub struct ServerboundCommandSuggestion<'a> {
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
+pub struct ServerboundChat<'a> {
+    pub message: Bounded<&'a str, 256>,
+    pub timestamp: u64,
+    pub salt: u64,
+    pub signature: Option<&'a [u8; 256]>,
+    pub last_seen_messages: MessageSignature,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
 pub struct ServerboundChatCommand<'a> {
     pub command: Bounded<&'a str, 32767>,
 }
@@ -211,15 +233,6 @@ pub struct ServerboundChatCommandSigned<'a> {
     pub timestamp: u64,
     pub salt: u64,
     pub argument_signatures: Vec<CommandArgumentSignature<'a>>,
-    pub last_seen_messages: MessageSignature,
-}
-
-#[derive(Clone, Debug, Encode, Decode)]
-pub struct ServerboundChat<'a> {
-    pub message: Bounded<&'a str, 256>,
-    pub timestamp: u64,
-    pub salt: u64,
-    pub signature: Option<&'a [u8; 256]>,
     pub last_seen_messages: MessageSignature,
 }
 
@@ -369,9 +382,18 @@ pub struct ServerboundSetCarriedItem {
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
-pub struct ServerboundSetCreativeModeSlot {
+pub struct ServerboundSetCreativeModeSlot<'a> {
     pub slot: i16,
-    pub item: WireStackWithLength,
+    pub item: WireStackWithLength<'a>,
+}
+
+impl ServerboundSetCreativeModeSlot<'_> {
+    pub(crate) fn charge_held_nbt(
+        &self,
+        budget: &mut mcrs_minecraft_protocol::nbt::Budget,
+    ) -> mcrs_minecraft_protocol::Result<()> {
+        Ok(self.item.charge(budget)?)
+    }
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

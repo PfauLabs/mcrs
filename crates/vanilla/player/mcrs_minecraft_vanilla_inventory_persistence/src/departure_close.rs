@@ -20,6 +20,7 @@ use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_vanilla_inventory::PlayerInventories;
@@ -102,7 +103,7 @@ impl DepartureClose<'_, '_> {
         }
         let world = self.world;
         let place = |from, index| close_place(world, player, *player_holders, from, index);
-        let moves = close_inventory_menu(&values, &self.table, place);
+        let moves = close_inventory_menu(&values, &self.table, &mut Compare::default(), place);
         let rests = apply_close_moves(&mut values, &moves);
         apply_close(self.commands.reborrow(), player, *player_holders, &values);
         for rest in rests {

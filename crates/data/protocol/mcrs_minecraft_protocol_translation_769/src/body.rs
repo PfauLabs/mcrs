@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, Tag, TagRef};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -44,16 +44,12 @@ pub(crate) static NBT_RULES: NbtRules = NbtRules {
     ..NbtRules::EMPTY
 };
 
-fn from_json(text: &mut NbtTag) -> u64 {
-    let NbtTag::String(json) = text else {
+fn from_json(text: &mut Tag) -> u64 {
+    let Tag::String(json) = text else {
         return 0;
     };
-    let parsed = json_to_text(json).filter(|tag| {
-        matches!(
-            tag,
-            NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)
-        )
-    });
+    let parsed = json_to_text(json)
+        .filter(|tag| matches!(tag, Tag::String(_) | Tag::Compound(_) | Tag::List(_)));
     let Some(parsed) = parsed else {
         return 1;
     };
@@ -62,25 +58,25 @@ fn from_json(text: &mut NbtTag) -> u64 {
     NBT_RULES.tree(Direction::Up, text)
 }
 
-pub(crate) fn json(text: &mut NbtTag) -> u64 {
+pub(crate) fn json(text: &mut Tag) -> u64 {
     NBT_RULES.json(text).unwrap_or(1)
 }
 
-pub(crate) fn compound(compound: &mut NbtCompound, position: Position) -> u64 {
-    if is_stack(compound) {
+pub(crate) fn compound(compound: &mut Compound, position: Position) -> u64 {
+    if is_stack(compound.view()) {
         return stack(compound);
     }
     NBT_RULES.apply_blocks(compound, position);
-    let fields = position.fields(compound);
+    let fields = position.fields(compound.view());
     let mut lost = 0u64;
-    for (name, child) in &mut compound.child_tags {
-        lost = lost.saturating_add(match name.as_str() {
+    for (name, child) in compound.iter_mut() {
+        lost = lost.saturating_add(match name {
             name if TEXTS.contains(&name) => NBT_RULES.tree(Direction::Down, child),
             name => {
                 let at = if position == Position::Entity && OLDER_ITEM_FIELDS.contains(&name) {
                     Position::Item
                 } else {
-                    fields(name, child)
+                    fields(name, child.view())
                 };
                 NBT_RULES.body_field(name, child, at, &mut self::compound)
             }
@@ -89,25 +85,25 @@ pub(crate) fn compound(compound: &mut NbtCompound, position: Position) -> u64 {
     lost
 }
 
-fn is_stack(compound: &NbtCompound) -> bool {
+fn is_stack(compound: CompoundRef<'_>) -> bool {
     let counted = matches!(
         compound.get(COUNT),
-        Some(NbtTag::Byte(_) | NbtTag::Short(_) | NbtTag::Int(_) | NbtTag::Long(_))
+        Some(TagRef::Byte(_) | TagRef::Short(_) | TagRef::Int(_) | TagRef::Long(_))
     );
-    let patched = matches!(compound.get(COMPONENTS), Some(NbtTag::Compound(_)));
+    let patched = matches!(compound.get(COMPONENTS), Some(TagRef::Compound(_)));
     (counted || patched)
         && PAIR.is_some_and(|pair| {
             compound
-                .get_string(ID)
-                .is_some_and(|item| component_form::item_id(pair.newer, item).is_some())
+                .get_str(ID)
+                .is_some_and(|item| component_form::item_id(pair.newer, &item).is_some())
         })
 }
 
-pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {
+pub(crate) fn stack(stack: &mut Compound) -> u64 {
     NBT_RULES
         .stack(Direction::Down, stack)
         .unwrap_or_else(|Refused| {
-            stack.child_tags.retain(|(name, _)| name != COMPONENTS);
+            stack.retain(|name, _| name != COMPONENTS);
             1
         })
 }

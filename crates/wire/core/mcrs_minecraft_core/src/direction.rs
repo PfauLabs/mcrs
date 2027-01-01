@@ -1,8 +1,7 @@
 use glam::IVec3;
-use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
 use std::fmt::Debug;
-use std::io::Write;
 use std::ops::BitAndAssign;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -239,8 +238,8 @@ impl BitAndAssign for DirectionSet {
 }
 
 impl Encode for Direction {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        VarInt(*self as i32).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(*self as i32).encode(out)
     }
 }
 

@@ -1,6 +1,6 @@
 use mcrs_minecraft_codec::cut_int_value;
-use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_data_value::{data_value, free_nbt};
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
@@ -15,8 +15,12 @@ pub struct ItemHover {
         skip_serializing_if = "is_one"
     )]
     pub count: i32,
-    #[serde(default, skip_serializing_if = "NbtCompound::is_empty")]
-    pub components: NbtCompound,
+    #[serde(
+        default,
+        deserialize_with = "free_nbt",
+        skip_serializing_if = "Compound::is_empty"
+    )]
+    pub components: Compound,
 }
 
 impl TextTypes for ItemHover {
@@ -39,5 +43,5 @@ fn is_one(count: &i32) -> bool {
 #[serde(untagged)]
 pub enum DialogRef {
     Reference(ResourceLocationBuf),
-    Inline(NbtCompound),
+    Inline(#[serde(deserialize_with = "free_nbt")] Compound),
 }

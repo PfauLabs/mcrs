@@ -22,10 +22,12 @@ mcrs_minecraft_noise::bounded_float! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum IntRange {
-    Point(i32),
-    Pair([i32; 2]),
+    Point(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] i32),
+    Pair(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] [i32; 2]),
     Named {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
 }
@@ -143,12 +145,14 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
         source: BlockStateProvider<M>,
     },
     Noise {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         seed: i64,
         noise: NoiseParam,
         scale: PositiveFloat,
         states: NonEmpty<BlockState>,
     },
     NoiseThreshold {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         seed: i64,
         noise: NoiseParam,
         scale: PositiveFloat,
@@ -163,6 +167,7 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
         variety: IntRange,
         slow_noise: NoiseParam,
         slow_scale: PositiveFloat,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         seed: i64,
         noise: NoiseParam,
         scale: PositiveFloat,

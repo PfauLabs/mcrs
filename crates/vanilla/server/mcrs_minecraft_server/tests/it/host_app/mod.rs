@@ -606,7 +606,7 @@ pub fn admit_with_file(
 ) -> Entity {
     let mut snapshot = file.clone();
     for (key, tag) in joining_snapshot(arrival).iter() {
-        snapshot.insert(key, tag.clone());
+        snapshot.insert(key, tag.to_tag());
     }
     admit_snapshot(app, dim, arrival, snapshot)
 }

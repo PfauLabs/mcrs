@@ -1,17 +1,16 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{Compound, Tag};
 
-pub fn sorted(tag: NbtTag) -> NbtTag {
+pub fn sorted(tag: Tag) -> Tag {
     match tag {
-        NbtTag::Compound(mut compound) => {
-            compound.child_tags = compound
-                .child_tags
+        Tag::Compound(compound) => {
+            let mut entries: Vec<_> = compound
                 .into_iter()
                 .map(|(key, value)| (key, sorted(value)))
                 .collect();
-            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(compound)
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            Tag::Compound(Compound::from_iter(entries))
         }
-        NbtTag::List(list) => NbtTag::List(list.into_iter().map(sorted).collect()),
+        Tag::List(list) => Tag::List(list.into_items().into_iter().map(sorted).collect()),
         other => other,
     }
 }

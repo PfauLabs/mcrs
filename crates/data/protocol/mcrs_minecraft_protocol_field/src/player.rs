@@ -53,18 +53,18 @@ pub enum PlayerAction {
     Stab,
 }
 
-#[derive(Copy, Clone, Debug, Encode, Decode)]
-pub struct CommandArgumentSignature<'a> {
-    pub argument_name: Bounded<&'a str, 16>,
-    pub signature: &'a [u8; 256],
-}
-
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ChatSession<'a> {
     pub session_id: Uuid,
     pub expires_at: i64,
     pub public_key: Bounded<&'a [u8], 512>,
     pub key_signature: Bounded<&'a [u8], 4096>,
+}
+
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct CommandArgumentSignature<'a> {
+    pub argument_name: Bounded<&'a str, 16>,
+    pub signature: &'a [u8; 256],
 }
 
 #[derive(Copy, Clone, Debug, Encode, Decode)]

@@ -137,15 +137,15 @@ pub fn put_raw(buf: &mut impl BufMut, packet: &[u8]) -> Result<(), TranslateErro
 }
 
 pub fn put_record(buf: &mut impl BufMut, id: i32, body: &[u8]) -> Result<(), TranslateError> {
-    let length = VarInt(id)
-        .written_size()
+    let id = VarInt(id).to_bytes();
+    let id = id.as_slice();
+    let length = id
+        .len()
         .checked_add(body.len())
         .and_then(|length| u32::try_from(length).ok())
         .ok_or(TranslateError::Internal)?;
     buf.put_u32(length);
-    VarInt(id)
-        .encode(buf.writer())
-        .map_err(|_| TranslateError::Internal)?;
+    buf.put_slice(id);
     buf.put_slice(body);
     Ok(())
 }

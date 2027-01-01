@@ -1,7 +1,7 @@
 use alloc::format;
-use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use mcrs_minecraft_codec::strict;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::Count;
@@ -11,12 +11,14 @@ use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::NumberTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::CompoundRef;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::TagRef;
+use mcrs_minecraft_nbt::TextRef;
+use mcrs_minecraft_nbt_serde::NumberDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
-use serde::Deserialize;
 
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
@@ -30,6 +32,7 @@ use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_nbt::MAX_DEPTH;
+use mcrs_minecraft_nbt::Number;
 
 const ID: &str = "id";
 const COUNT: &str = "count";
@@ -43,8 +46,12 @@ pub struct SlotStack<S> {
     pub stack: S,
 }
 
-pub fn read_saved<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
-    if saved.depth(MAX_DEPTH) > MAX_DEPTH {
+pub fn read_saved<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
+    names: &L,
+) -> Result<ItemTemplate, SavedError> {
+    let saved = saved.into();
+    if saved.is_deeper_than(MAX_DEPTH) {
         return Err(SavedError::TooDeep);
     }
     let stack = read_stack(saved, names)?;
@@ -63,11 +70,15 @@ fn read_item<L: NameIds>(id: &str, names: &L) -> Result<Kind, SavedError> {
         .ok_or(SavedError::UnknownItem)
 }
 
-fn read_stack<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
-    let Some(NbtTag::String(id)) = saved.get(ID) else {
+pub fn read_saved_unpatched<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
+    names: &L,
+) -> Result<ItemTemplate, SavedError> {
+    let saved = saved.into();
+    let Some(TagRef::String(id)) = saved.get(ID) else {
         return Err(SavedError::BadItemId);
     };
-    let kind = read_item(id, names)?;
+    let kind = read_item(&id.as_str(), names)?;
     let count = match saved.get(COUNT) {
         None => 1,
         Some(count) => TagNumber::of(count).ok_or(SavedError::BadCount)?.to_int(),
@@ -76,17 +87,25 @@ fn read_stack<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate
         .ok()
         .and_then(Count::new)
         .ok_or(SavedError::BadCount)?;
-    let mut stack = ItemTemplate::new(kind, count);
+    Ok(ItemTemplate::new(kind, count))
+}
+
+fn read_stack<L: NameIds>(saved: CompoundRef<'_>, names: &L) -> Result<ItemTemplate, SavedError> {
+    let mut stack = read_saved_unpatched(saved, names)?;
     match saved.get(COMPONENTS) {
         None => {}
-        Some(NbtTag::Compound(patch)) => read_entries(patch, names, stack.patch_mut())?,
+        Some(TagRef::Compound(patch)) => read_entries(patch, names, stack.patch_mut())?,
         Some(_) => return Err(SavedError::BadPatch),
     }
     Ok(stack)
 }
 
-pub fn read_saved_patch<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<Patch, SavedError> {
-    if saved.depth(MAX_DEPTH) > MAX_DEPTH {
+pub fn read_saved_patch<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
+    names: &L,
+) -> Result<Patch, SavedError> {
+    let saved = saved.into();
+    if saved.is_deeper_than(MAX_DEPTH) {
         return Err(SavedError::TooDeep);
     }
     let mut patch = Patch::default();
@@ -96,16 +115,21 @@ pub fn read_saved_patch<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<Pa
 }
 
 fn read_entries<L: NameIds>(
-    saved: &NbtCompound,
+    saved: CompoundRef<'_>,
     names: &L,
     patch: &mut Patch,
 ) -> Result<(), SavedError> {
-    for (index, (key, value)) in saved.child_tags.iter().enumerate() {
-        let key = SavedKey::read(key)?;
-        if key.is_repeated(saved.child_tags.get(..index).unwrap_or_default()) {
+    for (index, (key, value)) in saved.iter().enumerate() {
+        let key = key.as_str();
+        let key = SavedKey::read(&key)?;
+        let before = patch.len();
+        let read = read_entry(key, value, names).map(|entry| patch.put_entry(entry));
+        if patch.len() == before
+            && key.is_repeated(saved.iter().take(index).map(|(earlier, _)| earlier))
+        {
             return Err(SavedError::RepeatedKey);
         }
-        patch.put_entry(read_entry(key, value, names)?);
+        read?;
     }
     Ok(())
 }
@@ -113,7 +137,7 @@ fn read_entries<L: NameIds>(
 pub fn write_saved<L: NameIds + IdNames>(
     stack: &ItemTemplate,
     names: &L,
-) -> Result<NbtCompound, SavedError> {
+) -> Result<Compound, SavedError> {
     let item = names
         .name(NameTable::Item, stack.kind.0)
         .ok_or(SavedError::UnnamedId(NameTable::Item))?;
@@ -122,34 +146,38 @@ pub fn write_saved<L: NameIds + IdNames>(
     }
     let count = stack.count.get();
     check_saved_depth(stack.patch(), names)?;
-    let mut saved = NbtCompound::new();
-    saved.put(ID, NbtTag::String(item.to_string()));
-    saved.put(COUNT, NbtTag::Int(i32::from(count)));
-    let mut patch = NbtCompound::new();
+    let mut saved = Compound::new();
+    saved.insert(ID, Tag::from(item.to_buf().as_str()));
+    saved.insert(COUNT, Tag::Int(i32::from(count)));
+    let mut patch = Compound::new();
     for entry in stack.patch() {
         write_entry(entry, names, &mut patch)?;
     }
     if !patch.is_empty() {
-        saved.put(COMPONENTS, NbtTag::Compound(patch));
+        saved.insert(COMPONENTS, Tag::Compound(patch));
     }
     Ok(saved)
 }
 
-pub fn read_saved_template<L: NameIds>(
-    saved: &NbtTag,
+pub fn read_saved_template<'a, L: NameIds>(
+    saved: impl Into<TagRef<'a>>,
     names: &L,
 ) -> Result<ItemTemplate, SavedError> {
-    match saved {
-        NbtTag::String(id) => Ok(ItemTemplate::new(read_item(id, names)?, Count::ONE)),
-        NbtTag::Compound(saved) => read_saved(saved, names),
+    match saved.into() {
+        TagRef::String(id) => Ok(ItemTemplate::new(
+            read_item(&id.as_str(), names)?,
+            Count::ONE,
+        )),
+        TagRef::Compound(saved) => read_saved(saved, names),
         _ => Err(SavedError::BadItemId),
     }
 }
 
-pub fn read_saved_optional<L: NameIds>(
-    saved: &NbtCompound,
+pub fn read_saved_optional<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
     names: &L,
 ) -> Result<Option<ItemTemplate>, SavedError> {
+    let saved = saved.into();
     if saved.is_empty() {
         Ok(None)
     } else {
@@ -160,21 +188,27 @@ pub fn read_saved_optional<L: NameIds>(
 pub fn write_saved_optional<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
-) -> Result<NbtCompound, SavedError> {
+) -> Result<Compound, SavedError> {
     match stack {
         Some(stack) => write_saved(stack, names),
-        None => Ok(NbtCompound::new()),
+        None => Ok(Compound::new()),
     }
 }
 
-pub fn read_saved_with_slot<L: NameIds>(
-    saved: &NbtCompound,
+pub fn read_slot(number: Number) -> Option<u8> {
+    strict(NumberDeserializer::<mcrs_minecraft_nbt::Error>::new(number)).ok()
+}
+
+pub fn read_saved_with_slot<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
     names: &L,
 ) -> Result<SlotStack<ItemTemplate>, SavedError> {
+    let saved = saved.into();
     let slot = match saved.get(SLOT) {
         None => 0,
-        Some(tag) => NumberTag::of(tag)
-            .and_then(|number| u8::deserialize(number).ok())
+        Some(tag) => tag
+            .as_number()
+            .and_then(read_slot)
             .ok_or(SavedError::BadSlot)?,
     };
     let stack = read_saved(saved, names)?;
@@ -185,15 +219,15 @@ pub fn write_saved_with_slot<L: NameIds + IdNames>(
     slot: u8,
     stack: &ItemTemplate,
     names: &L,
-) -> Result<NbtCompound, SavedError> {
+) -> Result<Compound, SavedError> {
     let mut saved = write_saved(stack, names)?;
-    saved.put(SLOT, NbtTag::Byte(slot.cast_signed()));
+    saved.insert(SLOT, Tag::Byte(slot.cast_signed()));
     Ok(saved)
 }
 
 fn read_entry<L: NameIds>(
     key: SavedKey<'_>,
-    value: &NbtTag,
+    value: TagRef<'_>,
     names: &L,
 ) -> Result<PatchEntry, SavedError> {
     let name = key.name;
@@ -214,7 +248,7 @@ fn read_entry<L: NameIds>(
 fn read_shaped<L: NameIds>(
     name: ResourceLocation<'_>,
     kind: Option<DataComponentType>,
-    value: &NbtTag,
+    value: TagRef<'_>,
     names: &L,
 ) -> Result<PatchEntry, SavedError> {
     let Some(kind) = kind else {
@@ -229,8 +263,11 @@ fn read_shaped<L: NameIds>(
 }
 
 #[inline(never)]
-fn read_removal(kind: Option<DataComponentType>, value: &NbtTag) -> Result<PatchEntry, SavedError> {
-    if !matches!(value, NbtTag::Compound(_)) {
+fn read_removal(
+    kind: Option<DataComponentType>,
+    value: TagRef<'_>,
+) -> Result<PatchEntry, SavedError> {
+    if !matches!(value, TagRef::Compound(_)) {
         return Err(SavedError::BadRemovalValue);
     }
     kind.map(|kind| PatchEntry::Removal(ComponentType(kind.id().number())))
@@ -238,7 +275,7 @@ fn read_removal(kind: Option<DataComponentType>, value: &NbtTag) -> Result<Patch
 }
 
 #[inline(never)]
-fn read_undecoded(name: ResourceLocation<'_>, value: &NbtTag) -> Result<PatchEntry, SavedError> {
+fn read_undecoded(name: ResourceLocation<'_>, value: TagRef<'_>) -> Result<PatchEntry, SavedError> {
     Ok(PatchEntry::Unknown(UndecodedValue {
         name: name.to_buf(),
         bytes: encode(value)?,
@@ -248,11 +285,11 @@ fn read_undecoded(name: ResourceLocation<'_>, value: &NbtTag) -> Result<PatchEnt
 fn write_entry<L: NameIds + IdNames>(
     entry: &PatchEntry,
     names: &L,
-    patch: &mut NbtCompound,
+    patch: &mut Compound,
 ) -> Result<(), SavedError> {
     let (component, value) = match entry {
         PatchEntry::Unknown(value) => {
-            patch.put(value.name.as_str(), decode(&value.bytes)?);
+            patch.insert(value.name.as_str(), decode(&value.bytes)?);
             return Ok(());
         }
         PatchEntry::Removal(component) => (*component, None),
@@ -271,11 +308,11 @@ fn write_entry<L: NameIds + IdNames>(
     match value {
         None => {
             let key = format!("{REMOVAL_MARKER}{}", kind.location());
-            patch.put(&key, NbtTag::Compound(NbtCompound::new()));
+            patch.insert(&key, Tag::Compound(Compound::new()));
         }
         Some(value) => {
             let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;
-            patch.put(
+            patch.insert(
                 kind.as_static_str(),
                 to_nbt_tag(&saved).map_err(|_| refused)?,
             );
@@ -308,10 +345,8 @@ impl<'key> SavedKey<'key> {
         Ok(Self { kind, name })
     }
 
-    fn is_repeated(self, earlier: &[(String, NbtTag)]) -> bool {
-        earlier
-            .iter()
-            .any(|(key, _)| SavedKey::read(key).is_ok_and(|key| key == self))
+    fn is_repeated<'earlier>(self, mut earlier: impl Iterator<Item = TextRef<'earlier>>) -> bool {
+        earlier.any(|key| SavedKey::read(&key.as_str()).is_ok_and(|key| key == self))
     }
 }
 
@@ -323,14 +358,14 @@ enum TagNumber {
 }
 
 impl TagNumber {
-    fn of(tag: &NbtTag) -> Option<Self> {
+    fn of(tag: TagRef<'_>) -> Option<Self> {
         match tag {
-            NbtTag::Byte(value) => Some(Self::Integer(i64::from(*value))),
-            NbtTag::Short(value) => Some(Self::Integer(i64::from(*value))),
-            NbtTag::Int(value) => Some(Self::Integer(i64::from(*value))),
-            NbtTag::Long(value) => Some(Self::Integer(*value)),
-            NbtTag::Float(value) => Some(Self::Float(*value)),
-            NbtTag::Double(value) => Some(Self::Double(*value)),
+            TagRef::Byte(value) => Some(Self::Integer(i64::from(value))),
+            TagRef::Short(value) => Some(Self::Integer(i64::from(value))),
+            TagRef::Int(value) => Some(Self::Integer(i64::from(value))),
+            TagRef::Long(value) => Some(Self::Integer(value)),
+            TagRef::Float(value) => Some(Self::Float(value)),
+            TagRef::Double(value) => Some(Self::Double(value)),
             _ => None,
         }
     }

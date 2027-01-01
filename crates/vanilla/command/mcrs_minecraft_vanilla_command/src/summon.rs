@@ -32,9 +32,12 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::default_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_path::Number;
+use mcrs_minecraft_nbt::BigEndian;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::ListRef;
+use mcrs_minecraft_nbt::Number;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::{Named, Registries};
@@ -135,9 +138,10 @@ fn summon_entity(
         .transpose()
         .map_err(|_| failed())?;
     let registries = context.lookup().registry_lookup().registries;
-    let stated = nbt
-        .as_ref()
-        .and_then(|nbt| uuid_of(nbt.get_int_array("UUID")?));
+    let stated = nbt.as_ref().and_then(|nbt| match nbt.get("UUID")? {
+        TagRef::IntArray(words) => uuid_of(words),
+        _ => None,
+    });
     if stated.is_some_and(|uuid| context.lookup().is_uuid_taken(uuid)) {
         return Err(CommandFailure::translate(
             "commands.summon.failed.uuid",
@@ -214,26 +218,26 @@ impl<'a> Summoned<'a> {
         }
     }
 
-    fn read_key(&mut self, key: &str, tag: NbtTag) -> Option<()> {
+    fn read_key(&mut self, key: &str, tag: Tag) -> Option<()> {
         match (key, tag) {
-            ("Rotation", tag) => self.transform.rotation = rotation(&tag),
+            ("Rotation", tag) => self.transform.rotation = rotation(tag.view()),
             ("Motion", tag) => {
-                self.entity.insert(Velocity(velocity(&tag)));
+                self.entity.insert(Velocity(velocity(tag.view())));
             }
             ("OnGround", tag) => {
-                self.entity.insert(OnGround(boolean(&tag)));
+                self.entity.insert(OnGround(boolean(tag.view())));
             }
             ("CustomName", tag) => {
-                if let Ok(name) = from_tag::<mcrs_minecraft_item::Text<Named>>(tag) {
+                if let Ok(name) = from_tag::<mcrs_minecraft_item::Text<Named>>(&tag) {
                     self.name = name.map(&ItemHoverMap).ok();
                     self.entity.insert(CustomName(Some(name)));
                 }
             }
-            ("Tags", NbtTag::List(tags)) => {
+            ("Tags", Tag::List(tags)) => {
                 let tags = tags
                     .into_iter()
                     .filter_map(|tag| match tag {
-                        NbtTag::String(tag) => Some(tag),
+                        Tag::String(tag) => Some(tag.into()),
                         _ => None,
                     })
                     .collect();
@@ -247,7 +251,7 @@ impl<'a> Summoned<'a> {
 
     fn read_mob(
         &mut self,
-        compound: NbtCompound,
+        compound: Compound,
         entity_type: EntityType,
         registries: Option<&Registries>,
     ) -> Option<()> {
@@ -256,9 +260,9 @@ impl<'a> Summoned<'a> {
         for (key, tag) in compound {
             match (key.as_str(), tag) {
                 ("NoAI", tag) => {
-                    self.entity.insert(NoAi(boolean(&tag)));
+                    self.entity.insert(NoAi(boolean(tag.view())));
                 }
-                ("DeathLootTable", NbtTag::String(table)) => {
+                ("DeathLootTable", Tag::String(table)) => {
                     if let Some(table) = ResourceLocation::parse(&table) {
                         let tables = registries?.entries::<LootTable>()?;
                         loot.table = tables
@@ -267,11 +271,13 @@ impl<'a> Summoned<'a> {
                     }
                 }
                 ("DeathLootTableSeed", seed) => {
-                    loot.seed = Number::of(&seed).and_then(|seed| NonZeroI64::new(seed.to_i64()));
+                    loot.seed = seed
+                        .as_number()
+                        .and_then(|seed| NonZeroI64::new(seed.floor_to_i64()));
                 }
                 ("PersistenceRequired" | "DeathLootTable", _) => {}
                 (key, tag) => looks
-                    .read(key, &tag, entity_type, registries)
+                    .read(key, tag.view(), entity_type, registries)
                     .or_else(|| self.read_key(key, tag))?,
             }
         }
@@ -288,7 +294,7 @@ impl<'a> Summoned<'a> {
 
     fn read_item(
         &mut self,
-        compound: NbtCompound,
+        compound: Compound,
         table: &ItemTable,
         registries: &Registries,
     ) -> Option<()> {
@@ -297,22 +303,22 @@ impl<'a> Summoned<'a> {
         let mut values = ItemEntity::default();
         for (key, tag) in compound {
             match (key.as_str(), tag) {
-                ("Item", NbtTag::Compound(saved)) => {
+                ("Item", Tag::Compound(saved)) => {
                     stack = Some(ItemStack::normalize(
                         read_saved(&saved, &names).ok()?,
                         table,
                     ));
                 }
-                ("Age", tag) => set_short(&mut values.age, &tag),
-                ("PickupDelay", tag) => set_short(&mut values.pickup_delay, &tag),
-                ("Health", tag) => set_short(&mut values.health, &tag),
-                ("Owner", NbtTag::IntArray(words)) => {
-                    if let Some(owner) = uuid_of(&words) {
+                ("Age", tag) => set_short(&mut values.age, tag.view()),
+                ("PickupDelay", tag) => set_short(&mut values.pickup_delay, tag.view()),
+                ("Health", tag) => set_short(&mut values.health, tag.view()),
+                ("Owner", Tag::IntArray(words)) => {
+                    if let Some(owner) = uuid_of(words.view()) {
                         self.entity.insert(Owner(owner));
                     }
                 }
-                ("Thrower", NbtTag::IntArray(words)) => {
-                    if let Some(thrower) = uuid_of(&words) {
+                ("Thrower", Tag::IntArray(words)) => {
+                    if let Some(thrower) = uuid_of(words.view()) {
                         self.entity.insert(Thrower(thrower));
                     }
                 }
@@ -329,11 +335,7 @@ impl<'a> Summoned<'a> {
         Some(())
     }
 
-    fn read_falling_block(
-        &mut self,
-        compound: NbtCompound,
-        blocks: &BlockDefinitions,
-    ) -> Option<()> {
+    fn read_falling_block(&mut self, compound: Compound, blocks: &BlockDefinitions) -> Option<()> {
         let mut fall = Fall {
             carried: blocks.default_state_of(Block::Sand.id()),
             item_drop: ItemDrop::Allowed,
@@ -344,19 +346,19 @@ impl<'a> Summoned<'a> {
         for (key, tag) in compound {
             match (key.as_str(), tag) {
                 ("BlockState", tag) => {
-                    let state = from_tag::<BlockState>(tag).ok();
+                    let state = from_tag::<BlockState>(&tag).ok();
                     if let Some(state) = state.and_then(|state| try_resolve_state(blocks, &state)) {
                         fall.carried = state;
                     }
                 }
-                ("Time", tag) => start_age = Number::of(&tag).map_or(0, Number::to_i32),
+                ("Time", tag) => start_age = tag.as_number().map_or(0, Number::floor_to_i32),
                 ("DropItem", tag) => {
-                    if Number::of(&tag).is_some_and(|drop| !drop.to_bool()) {
+                    if tag.as_number().is_some_and(|drop| !drop.floor_to_bool()) {
                         fall.item_drop = ItemDrop::Cancelled;
                     }
                 }
                 ("CancelDrop", tag) => {
-                    if boolean(&tag) {
+                    if boolean(tag.view()) {
                         fall.at_landing = AtLanding::Break;
                     }
                 }
@@ -377,15 +379,15 @@ impl<'a> Summoned<'a> {
     }
 }
 
-fn set_short(value: &mut i16, tag: &NbtTag) {
-    if let Some(number) = Number::of(tag) {
-        *value = number.to_i16();
+fn set_short(value: &mut i16, tag: TagRef<'_>) {
+    if let Some(number) = tag.as_number() {
+        *value = number.floor_to_i16();
     }
 }
 
 const MAX_SAVED_SPEED: f64 = 10.0;
 
-fn velocity(tag: &NbtTag) -> DVec3 {
+fn velocity(tag: TagRef<'_>) -> DVec3 {
     let mut axes = numbers(tag).map(Number::to_f64);
     let (Some(x), Some(y), Some(z)) = (axes.next(), axes.next(), axes.next()) else {
         return DVec3::ZERO;
@@ -398,15 +400,14 @@ fn velocity(tag: &NbtTag) -> DVec3 {
     DVec3::select(kept, velocity, DVec3::ZERO)
 }
 
-fn numbers(tag: &NbtTag) -> impl Iterator<Item = Number> {
-    let entries = match tag {
-        NbtTag::List(entries) => entries.as_slice(),
-        _ => &[],
-    };
-    entries.iter().filter_map(Number::of)
+fn numbers(tag: TagRef<'_>) -> impl Iterator<Item = Number> {
+    tag.as_list()
+        .into_iter()
+        .flat_map(ListRef::iter)
+        .filter_map(TagRef::as_number)
 }
 
-fn rotation(tag: &NbtTag) -> Rotation {
+fn rotation(tag: TagRef<'_>) -> Rotation {
     let mut angles = numbers(tag).map(Number::to_f32);
     match (angles.next(), angles.next()) {
         (Some(yaw), Some(pitch)) => Rotation::default().store(Look { yaw, pitch }.remainder_yaw()),
@@ -414,10 +415,7 @@ fn rotation(tag: &NbtTag) -> Rotation {
     }
 }
 
-fn uuid_of(words: &[i32]) -> Option<u128> {
-    let [a, b, c, d] = words[..] else {
-        return None;
-    };
-    let word = |value: i32| u128::from(value.cast_unsigned());
-    Some(word(a) << 96 | word(b) << 64 | word(c) << 32 | word(d))
+fn uuid_of(words: BigEndian<'_, 4>) -> Option<u128> {
+    let bytes = words.as_chunks().as_flattened().try_into().ok()?;
+    Some(u128::from_be_bytes(bytes))
 }

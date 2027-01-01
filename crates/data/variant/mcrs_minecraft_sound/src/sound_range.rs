@@ -1,7 +1,6 @@
 use core::fmt;
-use std::io::Write;
 
-use mcrs_minecraft_wire::{Decode, Encode, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink};
 use serde::de::{IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -88,8 +87,8 @@ impl<'de> Deserialize<'de> for SoundRange {
 }
 
 impl Encode for SoundRange {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.0.encode(out)
     }
 }
 

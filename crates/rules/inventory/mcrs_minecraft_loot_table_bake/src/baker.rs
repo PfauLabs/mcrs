@@ -27,7 +27,7 @@ use mcrs_minecraft_loot_table::{
     CountIncrease, Entry, EntryKind, LootTables, Modifier, ModifierOp, Pool, SetAttribute,
     SetLevel, Span, Table, name_key,
 };
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{CompoundRef, TagRef};
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
@@ -871,10 +871,12 @@ impl Baker<'_, '_> {
             ModifierKind::Sequence { functions } => {
                 ModifierOp::Sequence(self.modifiers(Some(functions), &format!("{path}.functions")))
             }
-            ModifierKind::SetBannerPattern { patterns, .. } => self.banner_patterns(patterns, path),
+            ModifierKind::SetBannerPattern { patterns, .. } => {
+                self.banner_patterns(patterns.view(), path)
+            }
             ModifierKind::SetWrittenBookPages { pages, .. } => self.written_pages(pages, path),
             ModifierKind::SetComponents { components } => {
-                self.set_components(components.compound(), path)
+                self.set_components(components.compound().view(), path)
             }
             kind => self.pending(kind, path),
         };
@@ -899,7 +901,7 @@ impl Baker<'_, '_> {
         ModifierOp::Pending
     }
 
-    fn banner_patterns(&mut self, patterns: &NbtTag, path: &str) -> ModifierOp {
+    fn banner_patterns(&mut self, patterns: TagRef<'_>, path: &str) -> ModifierOp {
         let component = ComponentType(DataComponentType::BannerPatterns.id().number());
         let read =
             read_saved_bytes(component, patterns, self.load.names, &mut Vec::new()).map(|_| ());
@@ -916,7 +918,7 @@ impl Baker<'_, '_> {
         self.saved_value(read, path)
     }
 
-    fn set_components(&mut self, components: &NbtCompound, path: &str) -> ModifierOp {
+    fn set_components(&mut self, components: CompoundRef<'_>, path: &str) -> ModifierOp {
         let read = read_saved_patch(components, self.load.names).map(|_| ());
         self.saved_value(read, path)
     }

@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_voxel::BlockStateId;
@@ -22,7 +22,7 @@ pub struct LootContext<'a, E> {
     pub interacting_entity: Option<E>,
     pub tool: Option<Tool<'a>>,
     pub block_state: Option<BlockStateId>,
-    pub block_entity: Option<&'a NbtCompound>,
+    pub block_entity: Option<CompoundRef<'a>>,
     pub explosion_radius: Option<f32>,
     pub enchantment_level: Option<i32>,
     pub damage_source: Option<DamageSource<E>>,

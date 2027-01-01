@@ -1,12 +1,13 @@
 use crate::common::encoded;
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_nbt::NetworkTag;
 use std::collections::BTreeMap;
 use std::sync::{LazyLock, OnceLock};
 
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::CookieResponse;
 use mcrs_minecraft_protocol::common::ResourcePackStatus;
@@ -183,6 +184,7 @@ fn every_play_packet_decodes_the_games_bytes() {
 
 #[test]
 fn every_common_packet_decodes_the_games_bytes() {
+    let mut bytes = Vec::new();
     {
         let key = rl!("minecraft:session");
         check(
@@ -211,14 +213,17 @@ fn every_common_packet_decodes_the_games_bytes() {
     );
     {
         let id = rl!("example:action");
-        let mut payload = NbtCompound::new();
-        payload.put_string("name", "ok".into());
-        payload.put_int("count", 3);
+        let mut payload = Compound::new();
+        payload.insert("name", Tag::String("ok".into()));
+        payload.insert("count", 3);
+        Tag::Compound(payload)
+            .encode(&mut bytes)
+            .expect("the payload is network NBT");
         check(
             "custom_click_action",
             ServerboundCustomClickAction(CustomClickAction {
                 id,
-                payload: Some(NbtTag::Compound(payload)),
+                payload: Some(NetworkTag::decode(&mut &*bytes.leak()).expect("the payload reads")),
             }),
         );
         check(

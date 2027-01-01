@@ -5,7 +5,7 @@ use mcrs_minecraft_command_tree::{NumberRange, ParserProperties, SuggestionType}
 use mcrs_minecraft_keys::command_argument_type as argument;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -45,20 +45,17 @@ fn play() -> Driver {
     Driver::play(Settings::default())
 }
 
-pub(crate) fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
-    NbtTag::Compound(NbtCompound {
-        child_tags: fields
-            .into_iter()
-            .map(|(key, tag)| (key.to_owned(), tag))
-            .collect(),
-    })
+pub(crate) fn compound(fields: Vec<(&str, Tag)>) -> Tag {
+    Tag::Compound(Compound::from_iter(
+        fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)),
+    ))
 }
 
-fn string(text: &str) -> NbtTag {
-    NbtTag::String(text.to_owned())
+fn string(text: &str) -> Tag {
+    Tag::from(text.to_owned())
 }
 
-pub(crate) fn registry_data(registry: &'static str, body: NbtTag) -> Vec<u8> {
+pub(crate) fn registry_data(registry: &'static str, body: Tag) -> Vec<u8> {
     packet(
         clientbound_v778::configuration_clientbound::REGISTRY_DATA,
         &ClientboundRegistryData {
@@ -71,7 +68,7 @@ pub(crate) fn registry_data(registry: &'static str, body: NbtTag) -> Vec<u8> {
     )
 }
 
-fn decoded_registry(packet: &[u8]) -> (String, NbtTag) {
+fn decoded_registry(packet: &[u8]) -> (String, Tag) {
     let mut input = packet;
     assert_eq!(
         VarInt::decode(&mut input).unwrap().0,
@@ -82,7 +79,7 @@ fn decoded_registry(packet: &[u8]) -> (String, NbtTag) {
     (data.registry.to_string(), entry.data.unwrap().into_owned())
 }
 
-type RegistryCase = (Vec<u8>, Vec<(&'static str, NbtTag)>);
+type RegistryCase = (Vec<u8>, Vec<(&'static str, Tag)>);
 
 fn registry_cases() -> Vec<RegistryCase> {
     let mut cases = Vec::from(variant_and_dimension_cases());
@@ -134,7 +131,7 @@ fn variant_and_dimension_cases() -> [RegistryCase; 6] {
                 compound(vec![(
                     "attributes",
                     compound(vec![
-                        ("minecraft:visual/has_sky_occluder", NbtTag::Byte(1)),
+                        ("minecraft:visual/has_sky_occluder", Tag::Byte(1)),
                         ("minecraft:visual/sky_color", string("#000000")),
                     ]),
                 )]),
@@ -194,7 +191,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
         (
             registry_data(
                 "minecraft:enchantment",
-                NbtTag::List(vec![
+                Tag::from(vec![
                     compound(vec![
                         ("fluids", string("minecraft:water")),
                         ("state", compound(vec![("source", string("false"))])),
@@ -210,7 +207,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
             ),
             vec![(
                 "minecraft:enchantment",
-                NbtTag::List(vec![
+                Tag::from(vec![
                     compound(vec![("fluids", string("minecraft:flowing_water"))]),
                     compound(vec![
                         ("fluids", string("minecraft:lava")),
@@ -233,7 +230,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
                         compound(vec![
                             ("minecraft:dispense_behavior", compound(vec![])),
                             ("!minecraft:dispense_behavior", compound(vec![])),
-                            ("minecraft:max_stack_size", NbtTag::Int(1)),
+                            ("minecraft:max_stack_size", Tag::Int(1)),
                         ]),
                     ),
                     (
@@ -251,7 +248,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
                     ),
                     (
                         "sounds",
-                        NbtTag::List(vec![
+                        Tag::from(vec![
                             string("minecraft:music_disc.flurry"),
                             string("minecraft:entity.chicken_picky.step"),
                         ]),
@@ -268,7 +265,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
                     ("effect", string("minecraft:slowness")),
                     (
                         "components",
-                        compound(vec![("minecraft:max_stack_size", NbtTag::Int(1))]),
+                        compound(vec![("minecraft:max_stack_size", Tag::Int(1))]),
                     ),
                     (
                         "block",
@@ -279,7 +276,7 @@ fn enchantment_cases() -> [RegistryCase; 2] {
                     ),
                     (
                         "sounds",
-                        NbtTag::List(vec![
+                        Tag::from(vec![
                             direct("minecraft:music_disc.flurry"),
                             direct("minecraft:entity.chicken.step"),
                         ]),
@@ -294,12 +291,12 @@ fn enchantment_cases() -> [RegistryCase; 2] {
 fn registry_data_takes_the_order_and_the_bodies_of_the_target() {
     let mut session = configuration();
     for (input, expected) in registry_cases() {
-        let output: Vec<(String, NbtTag)> = send(&mut session, &input)
+        let output: Vec<(String, Tag)> = send(&mut session, &input)
             .unwrap()
             .iter()
             .map(|packet| decoded_registry(packet))
             .collect();
-        let expected: Vec<(String, NbtTag)> = expected
+        let expected: Vec<(String, Tag)> = expected
             .into_iter()
             .map(|(name, tag)| (name.to_owned(), tag))
             .collect();
@@ -332,7 +329,7 @@ fn a_body_maps_a_source_only_sound_to_its_substitute_or_the_direct_form() {
         ("kept", string("minecraft:item.armor.equip_copper")),
     ]);
 
-    let output: Vec<(String, NbtTag)> = send(&mut session, &input)
+    let output: Vec<(String, Tag)> = send(&mut session, &input)
         .unwrap()
         .iter()
         .map(|packet| decoded_registry(packet))

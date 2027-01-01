@@ -5,7 +5,7 @@
 **Minecraft Java Edition in Rust: a set of crates, a server and a client, built on [Bevy](https://bevyengine.org) ECS.**
 
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
-[![Minecraft 26.4-snapshot-7](https://img.shields.io/badge/minecraft-26.4--snapshot--7-62b47a.svg)](assets/minecraft/version.json)
+[![Minecraft 26.4](https://img.shields.io/badge/minecraft-26.4-62b47a.svg)](assets/minecraft/version.json)
 [![Bevy 0.20](https://img.shields.io/badge/bevy-0.20-232326.svg)](https://bevyengine.org)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2.svg?logo=discord&logoColor=white)](https://discord.gg/ged3nMRzwG)
 
@@ -87,7 +87,7 @@ this repository. mcrs starts with the engine.
   Serde types read the data pack JSON, write the NBT of a save and cross the
   network, the way vanilla's `Codec` does.
 - **Tracks the newest snapshot.** One version at a time, currently
-  `26.4-snapshot-7`. Data and reports are regenerated from the game jar by a
+  `26.4`. Data and reports are regenerated from the game jar by a
   single command, so moving to the next snapshot is mostly a data update.
 
 ## Layers
@@ -201,9 +201,7 @@ Issues and pull requests are welcome.
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
-[MIT license](LICENSE-MIT) at your option. Code adapted from
-[valence](https://github.com/valence-rs/valence) keeps its own
-[MIT notice](LICENSE-VALENCE-MIT).
+[MIT license](LICENSE-MIT) at your option.
 
 mcrs is not affiliated with Mojang or Microsoft. Minecraft is a trademark of
 Mojang Synergies AB.

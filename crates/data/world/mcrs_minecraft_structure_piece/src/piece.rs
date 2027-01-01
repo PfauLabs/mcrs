@@ -1,7 +1,8 @@
+use mcrs_minecraft_codec::cut_int_value;
 use mcrs_minecraft_core::{HeightmapName, Mirror, Rotation, mirror, rotation};
 use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_int_array};
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt_serde::{as_byte_array, as_int_array};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -118,7 +119,7 @@ fn read_registry_id<E: serde::de::Error>(key: &str, text: &str) -> Result<Regist
 #[derive(Debug, Clone, PartialEq)]
 pub enum SavedProcessors {
     Reference(RegistryId),
-    Inline(Vec<NbtCompound>),
+    Inline(Vec<Compound>),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -140,12 +141,12 @@ impl<'de> Deserialize<'de> for SavedProcessors {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = DataValue::deserialize(deserializer)?;
         if let Some(text) = value.as_ref().as_str() {
-            return read_registry_id("processors", text).map(Self::Reference);
+            return read_registry_id("processors", &text).map(Self::Reference);
         }
         match value.as_ref().kind() {
             DataKind::List => value.read::<_, D::Error>().map(Self::Inline),
             DataKind::Map => value
-                .read::<WrappedProcessors<Vec<NbtCompound>>, D::Error>()
+                .read::<WrappedProcessors<Vec<Compound>>, D::Error>()
                 .map(|wrapped| Self::Inline(wrapped.processors)),
             _ => Err(D::Error::custom(
                 "expected `processors` as a registry id, a compound with the list `processors` or a list",
@@ -196,27 +197,7 @@ fn serialize_byte<S: Serializer>(value: &u8, serializer: S) -> Result<S::Ok, S::
 }
 
 fn deserialize_direction<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
-    struct Direction;
-    impl serde::de::Visitor<'_> for Direction {
-        type Value = u8;
-
-        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("a number")
-        }
-
-        fn visit_i64<E>(self, value: i64) -> Result<u8, E> {
-            Ok(u8::try_from((value % 4).abs()).unwrap_or(0))
-        }
-
-        fn visit_u64<E>(self, value: u64) -> Result<u8, E> {
-            Ok(u8::try_from(value % 4).unwrap_or(0))
-        }
-
-        fn visit_f64<E>(self, value: f64) -> Result<u8, E> {
-            Ok(((value as i64) % 4).unsigned_abs() as u8)
-        }
-    }
-    deserializer.deserialize_any(Direction)
+    Ok((cut_int_value(deserializer)? as i8).unsigned_abs() % 4)
 }
 
 #[data_value(registry = crate::structure_piece_keys::StructurePieceType, key = "id")]
@@ -305,7 +286,7 @@ pub enum SavedPiece {
     },
     #[data_value(Btp)]
     BuriedTreasure {
-        #[serde(rename = "BB", serialize_with = "nbt_int_array")]
+        #[serde(rename = "BB", serialize_with = "as_int_array")]
         bounds: [i32; 6],
         #[serde(rename = "O", default)]
         orientation: i32,
@@ -706,7 +687,7 @@ struct IntArray<'a>(&'a [i32; 6]);
 
 impl Serialize for IntArray<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        nbt_int_array(self.0, serializer)
+        as_int_array(self.0, serializer)
     }
 }
 
@@ -756,9 +737,9 @@ pub struct MonumentBuildingTag {
 #[serde(deny_unknown_fields)]
 pub struct MonumentRoomTag {
     pub index: i32,
-    #[serde(serialize_with = "nbt_byte_array")]
+    #[serde(serialize_with = "as_byte_array")]
     pub openings: [i8; 6],
-    #[serde(serialize_with = "nbt_int_array")]
+    #[serde(serialize_with = "as_int_array")]
     pub connections: [i32; 6],
 }
 
@@ -767,60 +748,60 @@ pub struct MonumentRoomTag {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MonumentChildTag {
     Entry {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     Core {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     DoubleX {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     #[serde(rename = "double_xy")]
     DoubleXY {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     DoubleY {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     #[serde(rename = "double_yz")]
     DoubleYZ {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     DoubleZ {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     Simple {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
         design: i32,
     },
     SimpleTop {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         room: i32,
     },
     Wing {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
         design: i32,
     },
     Penthouse {
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         bounds: [i32; 6],
     },
 }
@@ -829,7 +810,7 @@ pub enum MonumentChildTag {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GridTag {
-    #[serde(rename = "BB", serialize_with = "nbt_int_array")]
+    #[serde(rename = "BB", serialize_with = "as_int_array")]
     pub bounds: [i32; 6],
     #[serde(rename = "O", default)]
     pub orientation: i32,
@@ -840,52 +821,51 @@ pub struct GridTag {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
+    use mcrs_minecraft_nbt::TagRef;
 
-    fn piece(id: &str, keys: Vec<(&str, NbtTag)>) -> NbtCompound {
-        let mut piece = NbtCompound::new();
-        piece.put_string("id", id.to_owned());
-        piece.put("BB", NbtTag::IntArray(vec![0, 1, 2, 3, 4, 5]));
+    fn piece(id: &str, keys: Vec<(&str, Tag)>) -> Compound {
+        let mut piece = Compound::new();
+        piece.insert("id", id.to_owned());
+        piece.insert("BB", Tag::from(vec![0, 1, 2, 3, 4, 5]));
         for (key, value) in keys {
-            piece.put(key, value);
+            piece.insert(key, value);
         }
         piece
     }
 
-    fn read(piece: NbtCompound) -> SavedPiece {
-        mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(piece)).unwrap()
+    fn read(piece: Compound) -> SavedPiece {
+        mcrs_minecraft_nbt_serde::from_compound(&piece).unwrap()
     }
 
-    fn written(piece: &SavedPiece) -> NbtCompound {
+    fn written(piece: &SavedPiece) -> Compound {
         let mut bytes = Vec::new();
-        mcrs_minecraft_nbt_serde::to_bytes(piece, &mut bytes).unwrap();
-        mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap()
+        mcrs_minecraft_nbt_serde::write_file(piece, &mut bytes).unwrap();
+        let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
+        mcrs_minecraft_nbt_serde::from_file(&bytes, budget).unwrap()
     }
 
     #[test]
     fn a_crossing_direction_of_any_number_type_reads_modulo_four_and_writes_a_byte() {
         for (tag, expected) in [
-            (NbtTag::Int(5), 1),
-            (NbtTag::Int(-6), 2),
-            (NbtTag::Long(7), 3),
-            (NbtTag::Byte(2), 2),
-            (NbtTag::Short(-4), 0),
+            (Tag::Int(5), 1),
+            (Tag::Int(-6), 2),
+            (Tag::Long(7), 3),
+            (Tag::Byte(2), 2),
+            (Tag::Short(-4), 0),
         ] {
             let saved = read(piece("minecraft:mscrossing", vec![("D", tag)]));
             let SavedPiece::MineshaftCrossing { direction, .. } = &saved else {
                 panic!("{saved:?}");
             };
             assert_eq!(*direction, expected);
-            assert_eq!(
-                written(&saved).get("D"),
-                Some(&NbtTag::Byte(expected as i8))
-            );
+            assert_eq!(written(&saved).get("D"), Some(TagRef::Byte(expected as i8)));
         }
     }
 
     #[test]
     fn a_ruined_portal_without_a_template_position_reads_zero_and_writes_every_key() {
-        let mut properties = NbtCompound::new();
+        let mut properties = Compound::new();
         for key in [
             "cold",
             "air_pocket",
@@ -893,99 +873,101 @@ mod tests {
             "vines",
             "replace_with_blackstone",
         ] {
-            properties.put_byte(key, 0);
+            properties.insert(key, 0_i8);
         }
-        properties.put("mossiness", NbtTag::Float(0.5));
+        properties.insert("mossiness", Tag::Float(0.5));
         let saved = read(piece(
             "minecraft:rupo",
             vec![
-                ("Rotation", NbtTag::String("NONE".into())),
-                ("Mirror", NbtTag::String("NONE".into())),
-                (
-                    "VerticalPlacement",
-                    NbtTag::String("on_land_surface".into()),
-                ),
-                ("Properties", NbtTag::Compound(properties)),
+                ("Rotation", Tag::String("NONE".into())),
+                ("Mirror", Tag::String("NONE".into())),
+                ("VerticalPlacement", Tag::String("on_land_surface".into())),
+                ("Properties", Tag::Compound(properties)),
             ],
         ));
         let out = written(&saved);
         for key in ["TPX", "TPY", "TPZ"] {
-            assert_eq!(out.get(key), Some(&NbtTag::Int(0)), "{key}");
+            assert_eq!(out.get(key), Some(TagRef::Int(0)), "{key}");
         }
-        assert_eq!(out.get("Template"), Some(&NbtTag::String(String::new())));
+        assert_eq!(out.get("Template"), Some(Tag::from("").view()));
     }
 
-    fn jigsaw(element: NbtCompound) -> NbtCompound {
+    fn jigsaw(element: Compound) -> Compound {
         piece(
             "minecraft:jigsaw",
             vec![
-                ("PosX", NbtTag::Int(0)),
-                ("PosY", NbtTag::Int(0)),
-                ("PosZ", NbtTag::Int(0)),
-                ("ground_level_delta", NbtTag::Int(1)),
-                ("rotation", NbtTag::String("NONE".into())),
-                ("pool_element", NbtTag::Compound(element)),
+                ("PosX", Tag::Int(0)),
+                ("PosY", Tag::Int(0)),
+                ("PosZ", Tag::Int(0)),
+                ("ground_level_delta", Tag::Int(1)),
+                ("rotation", Tag::String("NONE".into())),
+                ("pool_element", Tag::Compound(element)),
             ],
         )
     }
 
     #[test]
     fn a_saved_processor_list_round_trips_as_an_id_or_a_wrapped_inline_list() {
-        let mut processor = NbtCompound::new();
-        processor.put_string("processor_type", "minecraft:gravity".to_owned());
-        processor.put_string("heightmap", "WORLD_SURFACE_WG".to_owned());
-        processor.put_int("offset", -1);
-        let entries = vec![NbtTag::Compound(processor)];
-        let mut wrapped = NbtCompound::new();
-        wrapped.put_list("processors", entries.clone());
-        let mut empty = NbtCompound::new();
-        empty.put_list("processors", vec![]);
+        let mut processor = Compound::new();
+        processor.insert("processor_type", "minecraft:gravity".to_owned());
+        processor.insert("heightmap", "WORLD_SURFACE_WG".to_owned());
+        processor.insert("offset", -1);
+        let entries = vec![Tag::Compound(processor)];
+        let mut wrapped = Compound::new();
+        wrapped.insert("processors", entries.clone());
+        let mut empty = Compound::new();
+        empty.insert("processors", Tag::List(vec![].into()));
         for (saved, expected) in [
             (
-                NbtTag::String("minecraft:mossify_10_percent".into()),
-                NbtTag::String("minecraft:mossify_10_percent".into()),
+                Tag::String("minecraft:mossify_10_percent".into()),
+                Tag::String("minecraft:mossify_10_percent".into()),
             ),
             (
-                NbtTag::Compound(wrapped.clone()),
-                NbtTag::Compound(wrapped.clone()),
+                Tag::Compound(wrapped.clone()),
+                Tag::Compound(wrapped.clone()),
             ),
-            (NbtTag::List(entries), NbtTag::Compound(wrapped.clone())),
-            (NbtTag::List(vec![]), NbtTag::Compound(empty)),
+            (Tag::from(entries), Tag::Compound(wrapped.clone())),
+            (Tag::List(vec![].into()), Tag::Compound(empty)),
         ] {
-            let mut element = NbtCompound::new();
-            element.put_string(
+            let mut element = Compound::new();
+            element.insert(
                 "element_type",
                 "minecraft:legacy_single_pool_element".to_owned(),
             );
-            element.put_string("location", "minecraft:a".to_owned());
-            element.put_string("projection", "rigid".to_owned());
-            element.put("processors", saved.clone());
+            element.insert("location", "minecraft:a".to_owned());
+            element.insert("projection", "rigid".to_owned());
+            element.insert("processors", saved.clone());
             let out = written(&read(jigsaw(element)));
-            let Some(NbtTag::Compound(element)) = out.get("pool_element") else {
+            let Some(element) = out.get_compound("pool_element") else {
                 panic!("{out:?}");
             };
-            assert_eq!(element.get("processors"), Some(&expected), "{saved:?}");
+            assert_eq!(
+                element.get("processors"),
+                Some(expected.view()),
+                "{saved:?}"
+            );
         }
     }
 
     #[test]
     fn compound_without_its_list_fails_the_load_naming_the_key() {
         let element = |key: &str, element_type: &str| {
-            let mut element = NbtCompound::new();
-            element.put_string("element_type", element_type.to_owned());
-            element.put_string("projection", "rigid".to_owned());
+            let mut element = Compound::new();
+            element.insert("element_type", element_type.to_owned());
+            element.insert("projection", "rigid".to_owned());
             if key == "processors" {
-                element.put_string("location", "minecraft:a".to_owned());
+                element.insert("location", "minecraft:a".to_owned());
             }
-            element.put_component(key, NbtCompound::new());
+            element.insert(key, Compound::new());
             element
         };
         for (key, element_type) in [
             ("processors", "minecraft:single_pool_element"),
             ("feature", "minecraft:feature_pool_element"),
         ] {
-            let error = mcrs_minecraft_nbt_serde::from_tag::<SavedPiece>(NbtTag::Compound(jigsaw(
-                element(key, element_type),
+            let error = mcrs_minecraft_nbt_serde::from_compound::<SavedPiece>(&jigsaw(element(
+                key,
+                element_type,
             )))
             .unwrap_err();
             assert!(error.to_string().contains(key), "{error}");

@@ -5,7 +5,7 @@ use mcrs_minecraft_environment_attribute::{
     AttributeType, AttributeValue, BedRule774, fold_bed_rule_774, fold_layers,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, TagRef};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 pub(crate) const ATTRIBUTES: &str = "attributes";
@@ -14,19 +14,21 @@ const UNTRANSLATABLE: TranslateError = TranslateError::Unsupported;
 
 pub(crate) struct Climate {
     pub(crate) key: String,
-    pub(crate) attributes: Option<NbtCompound>,
+    pub(crate) attributes: Option<Compound>,
     pub(crate) end_sky: bool,
 }
 
 impl Climate {
-    pub(crate) fn of(key: &str, body: &NbtTag) -> Self {
-        let root = body.extract_compound();
+    pub(crate) fn of(key: &str, body: TagRef<'_>) -> Self {
+        let root = body.as_compound();
         Self {
             key: key.to_string(),
-            attributes: root.and_then(|root| root.get_compound(ATTRIBUTES)).cloned(),
+            attributes: root
+                .and_then(|root| root.get_compound(ATTRIBUTES))
+                .map(CompoundRef::to_compound),
             end_sky: root
-                .and_then(|root| root.get_string(SKYBOX))
-                .and_then(Skybox::from_name)
+                .and_then(|root| root.get_str(SKYBOX))
+                .and_then(|name| Skybox::from_name(&name))
                 == Some(Skybox::End),
         }
     }
@@ -34,18 +36,18 @@ impl Climate {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Layers<'a> {
-    pub(crate) dimension: Option<&'a NbtCompound>,
-    pub(crate) biome: Option<&'a NbtCompound>,
+    pub(crate) dimension: Option<CompoundRef<'a>>,
+    pub(crate) biome: Option<CompoundRef<'a>>,
 }
 
 impl<'a> Layers<'a> {
-    fn maps(self) -> impl Iterator<Item = &'a NbtCompound> {
+    fn maps(self) -> impl Iterator<Item = CompoundRef<'a>> {
         [self.dimension, self.biome].into_iter().flatten()
     }
 
     pub(crate) fn listed(self, attribute: EnvironmentAttribute) -> bool {
         self.dimension
-            .is_some_and(|map| map.get(attribute.as_static_str()).is_some())
+            .is_some_and(|map| map.contains_key(attribute.as_static_str()))
     }
 
     pub(crate) fn value(
@@ -72,7 +74,7 @@ impl<'a> Layers<'a> {
     }
 }
 
-pub(crate) fn rgb_value(tag: &NbtTag) -> Option<[f32; 3]> {
+pub(crate) fn rgb_value(tag: TagRef<'_>) -> Option<[f32; 3]> {
     AttributeValue::read_network(AttributeType::RgbColor, tag.into())
         .ok()?
         .as_rgb()

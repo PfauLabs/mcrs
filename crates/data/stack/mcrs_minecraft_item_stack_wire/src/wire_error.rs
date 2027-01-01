@@ -53,6 +53,7 @@ impl WireError {
             }
             ShapeError::UnknownComponentType(id) => Self::UnknownComponentType(id),
             ShapeError::TooDeep | ShapeError::TooManyNestedEvents { .. } => Self::TooDeep,
+            ShapeError::QuotaExceeded => Self::QuotaExceeded,
             ShapeError::UnknownEntry { component, table } => {
                 Self::UnknownWireEntry { component, table }
             }
@@ -69,9 +70,36 @@ impl WireError {
     }
 
     pub(crate) fn of_frame(error: &mcrs_minecraft_wire::Error) -> Self {
-        match error.kind() {
+        match error.kind {
             ErrorKind::UnexpectedEnd => Self::UnexpectedEnd,
             _ => Self::Malformed,
+        }
+    }
+}
+
+impl WireError {
+    const fn reason(&self) -> &'static str {
+        match self {
+            Self::UnexpectedEnd => "the input ends inside the stack",
+            Self::Malformed => "the frame of the stack is malformed",
+            Self::CountOutOfRange => "the count is larger than 99",
+            Self::EmptyStack => "the format has no form for the empty stack",
+            Self::UnknownItem(_) => "an item id names no item",
+            Self::UnknownComponentType(_) => "a type id names no component type",
+            Self::RepeatedComponentType(_) => "the patch holds a component type two times",
+            Self::BadLength(_) => "a component does not match its length prefix",
+            Self::BadShape(_) => "a component does not match its wire shape",
+            Self::TooLong => "a component or a list is too long for a VarInt",
+            Self::TooManyEntries => "a list of the hashed stack has more than 256 entries",
+            Self::UnknownWireEntry { .. } => "a component value names an unknown entry",
+            Self::UnknownWireTag { .. } => "a component value names an unknown tag",
+            Self::UnnamedId(_) => "a numeric id has no name",
+            Self::SavedValueOnly => {
+                "the patch holds an undecoded saved component, which has no wire form"
+            }
+            Self::RemovalInCost => "an item cost has no form for a removal of a component",
+            Self::TooDeep => "the saved form of the stack is nested too deep",
+            Self::QuotaExceeded => "the network NBT exceeds its budget",
         }
     }
 }
@@ -79,10 +107,6 @@ impl WireError {
 impl fmt::Display for WireError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnexpectedEnd => formatter.write_str("the input ends inside the stack"),
-            Self::Malformed => formatter.write_str("the frame of the stack is malformed"),
-            Self::CountOutOfRange => formatter.write_str("the count is larger than 99"),
-            Self::EmptyStack => formatter.write_str("the format has no form for the empty stack"),
             Self::UnknownItem(id) => write!(formatter, "the item id {id} names no item"),
             Self::UnknownComponentType(id) => {
                 write!(formatter, "the type id {id} names no component type")
@@ -102,10 +126,6 @@ impl fmt::Display for WireError {
                 "a component of type {} does not match its wire shape",
                 component_type.0
             ),
-            Self::TooLong => formatter.write_str("a component or a list is too long for a VarInt"),
-            Self::TooManyEntries => {
-                formatter.write_str("a list of the hashed stack has more than 256 entries")
-            }
             Self::UnknownWireEntry { component, table } => write!(
                 formatter,
                 "the value of component type {} names an unknown entry of {table:?}",
@@ -127,15 +147,24 @@ impl fmt::Display for WireError {
                 }
             }
             Self::UnnamedId(table) => write!(formatter, "a numeric id has no name in {table:?}"),
-            Self::SavedValueOnly => formatter
-                .write_str("the patch holds an undecoded saved component, which has no wire form"),
-            Self::RemovalInCost => {
-                formatter.write_str("an item cost has no form for a removal of a component")
-            }
-            Self::TooDeep => formatter.write_str("the saved form of the stack is nested too deep"),
-            Self::QuotaExceeded => formatter.write_str("the network NBT exceeds its budget"),
+            _ => formatter.write_str(self.reason()),
         }
     }
 }
 
 impl Error for WireError {}
+
+impl From<WireError> for mcrs_minecraft_wire::Error {
+    fn from(error: WireError) -> Self {
+        match error {
+            WireError::UnexpectedEnd => ErrorKind::UnexpectedEnd.into(),
+            WireError::UnknownItem(tag) => ErrorKind::UnknownTag { ty: "item", tag }.into(),
+            WireError::UnknownComponentType(tag) => ErrorKind::UnknownTag {
+                ty: "data_component_type",
+                tag,
+            }
+            .into(),
+            other => Self::invalid(other.reason()),
+        }
+    }
+}

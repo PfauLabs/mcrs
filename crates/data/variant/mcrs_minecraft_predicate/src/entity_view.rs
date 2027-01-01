@@ -5,7 +5,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
@@ -43,7 +43,7 @@ pub trait EntityView {
         None
     }
 
-    fn saved_data(&self, _entity: Self::Entity, _data: &mut NbtCompound) -> bool {
+    fn saved_data(&self, _entity: Self::Entity, _data: &mut Compound) -> bool {
         false
     }
 

@@ -188,7 +188,7 @@ pub fn selected(side: &SignText, filtering: bool) -> &[StoredText; 4] {
 fn component(stored: &StoredText) -> Text<Named> {
     match stored {
         StoredText::Plain(text) => Text::text(text.clone()),
-        StoredText::Rich(tag) => match mcrs_minecraft_nbt_serde::from_tag(tag.clone()) {
+        StoredText::Rich(tag) => match mcrs_minecraft_nbt_serde::from_tag(tag) {
             Ok(text) => text,
             Err(error) => {
                 warn!("a sign line is not a text component: {error}");
@@ -663,16 +663,14 @@ mod tests {
         #[test]
         fn style_colour_replaces_default_and_untranslated_key_shows_as_key() {
             let font = corpus_font();
-            let mut compound = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-            compound.put_string("text", "red".to_owned());
-            compound.put_string("color", "red".to_owned());
-            let mut translated = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-            translated.put_string("translate", "sign.x.y".to_owned());
+            let mut compound = mcrs_minecraft_nbt::Compound::new();
+            compound.insert("text", "red".to_owned());
+            compound.insert("color", "red".to_owned());
+            let mut translated = mcrs_minecraft_nbt::Compound::new();
+            translated.insert("translate", "sign.x.y".to_owned());
             let mut side = side(["", "", "", ""]);
-            side.messages[0] =
-                StoredText::Rich(mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(compound));
-            side.messages[1] =
-                StoredText::Rich(mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(translated));
+            side.messages[0] = StoredText::Rich(mcrs_minecraft_nbt::Tag::Compound(compound));
+            side.messages[1] = StoredText::Rich(mcrs_minecraft_nbt::Tag::Compound(translated));
             let lines = lines(
                 &side,
                 false,
@@ -689,25 +687,20 @@ mod tests {
         fn a_child_inherits_colour_and_bold_and_a_missing_key_shows_its_fallback() {
             let font = corpus_font();
             let nbt = |entries: &[(&str, &str)]| {
-                let mut compound = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
+                let mut compound = mcrs_minecraft_nbt::Compound::new();
                 for (key, value) in entries {
-                    compound.put_string(key, (*value).to_owned());
+                    compound.insert(*key, (*value).to_owned());
                 }
                 compound
             };
             let mut parent = nbt(&[("text", "p"), ("color", "red")]);
-            parent.put_byte("bold", 1);
+            parent.insert("bold", 1_i8);
             let child = nbt(&[("text", "c")]);
-            parent.put_list(
-                "extra",
-                vec![mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(child)],
-            );
+            parent.insert("extra", vec![mcrs_minecraft_nbt::Tag::Compound(child)]);
             let fallback = nbt(&[("translate", "sign.x.y"), ("fallback", "fallback text")]);
             let mut side = side(["", "", "", ""]);
-            side.messages[0] =
-                StoredText::Rich(mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(parent));
-            side.messages[1] =
-                StoredText::Rich(mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(fallback));
+            side.messages[0] = StoredText::Rich(mcrs_minecraft_nbt::Tag::Compound(parent));
+            side.messages[1] = StoredText::Rich(mcrs_minecraft_nbt::Tag::Compound(fallback));
             let got = lines(
                 &side,
                 false,

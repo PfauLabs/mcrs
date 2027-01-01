@@ -7,7 +7,7 @@ use mcrs_minecraft_codec::default_true;
 use mcrs_minecraft_core::{VERSION, WorldDifficulty};
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt_serde::as_int_array;
 use mcrs_minecraft_numeric::{ByFirst, OnEqual, SortedVec};
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
@@ -20,6 +20,8 @@ use mcrs_minecraft_world_preset::dimension::DimensionEntry;
 
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_environment::ClockTime;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::DEFAULT_INFLATE_LIMIT;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
@@ -408,11 +410,9 @@ pub(crate) fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(),
         data_version: VERSION.world_version,
     };
     let bytes =
-        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&file).map_err(|source| {
-            SaveError::Nbt {
-                path: path.to_path_buf(),
-                source,
-            }
+        mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&file).map_err(|source| SaveError::Nbt {
+            path: path.to_path_buf(),
+            source,
         })?;
     mcrs_atomic_file::write_atomic(path, &bytes).map_err(io)
 }
@@ -479,12 +479,11 @@ pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, SaveError> {
 }
 
 pub(crate) fn decode<T: DeserializeOwned>(bytes: &[u8], path: &Path) -> Result<T, SaveError> {
-    mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes(bytes).map_err(|source| {
-        SaveError::Nbt {
+    mcrs_minecraft_nbt_serde::from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited())
+        .map_err(|source| SaveError::Nbt {
             path: path.to_path_buf(),
-            source,
-        }
-    })
+            source: source.into_error(),
+        })
 }
 
 pub(crate) fn check_data_version(found: i32, path: &Path) -> Result<(), SaveError> {
@@ -587,7 +586,7 @@ fn int_array_option<S: serde::Serializer>(
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     match value {
-        Some(ints) => nbt_int_array(ints, serializer),
+        Some(ints) => as_int_array(ints, serializer),
         None => serializer.serialize_none(),
     }
 }
@@ -596,7 +595,7 @@ fn int_array_option<S: serde::Serializer>(
 #[serde(deny_unknown_fields)]
 struct RawRespawnData {
     dimension: ResourceKeyBuf<Dimension>,
-    #[serde(serialize_with = "nbt_int_array")]
+    #[serde(serialize_with = "as_int_array")]
     pos: Vec<i32>,
     yaw: f32,
     pitch: f32,
@@ -651,11 +650,9 @@ struct SavedDataFile<T> {
 
 fn write_gzip_compound(path: &Path, data: LevelDatFile) -> Result<(), SaveError> {
     let bytes =
-        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&data).map_err(|source| {
-            SaveError::Nbt {
-                path: path.to_path_buf(),
-                source,
-            }
+        mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&data).map_err(|source| SaveError::Nbt {
+            path: path.to_path_buf(),
+            source,
         })?;
     let io = |source| SaveError::Io {
         path: path.to_path_buf(),

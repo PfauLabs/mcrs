@@ -9,7 +9,7 @@ use mcrs_minecraft_item_shape::shapes::{
     MOB_EFFECTS_PREDICATE_ROOT, SHAPES, WRITTEN_BOOK_PAGE_ROOT,
 };
 use mcrs_minecraft_item_shape::{NameIds, RootId, TextTape};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use serde::de::{self, DeserializeSeed};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -79,16 +79,16 @@ fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value:
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
-pub struct ComponentPatchFile(NbtCompound);
+pub struct ComponentPatchFile(Compound);
 
 impl ComponentPatchFile {
     #[must_use]
-    pub fn compound(&self) -> &NbtCompound {
+    pub fn compound(&self) -> &Compound {
         &self.0
     }
 
     #[must_use]
-    pub fn into_compound(self) -> NbtCompound {
+    pub fn into_compound(self) -> Compound {
         self.0
     }
 }
@@ -100,7 +100,7 @@ impl<'de> Deserialize<'de> for ComponentPatchFile {
         if json {
             check_values(file.as_ref()).map_err(de::Error::custom)?;
         }
-        file.read().map(Self)
+        file.as_ref().read_free_nbt().map(Self)
     }
 }
 
@@ -108,7 +108,7 @@ fn check_values(patch: DataValueRef<'_>) -> Result<(), ReadError> {
     let names = InternedNames::of([], [patch]);
     let mut bytes = Vec::new();
     for (name, value) in patch.entries().into_iter().flatten() {
-        let Some(kind) = DataComponentType::read(name) else {
+        let Some(kind) = DataComponentType::read(&name) else {
             continue;
         };
         let component = ComponentType(kind.id().number());

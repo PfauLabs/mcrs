@@ -10,20 +10,20 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registries::WireId;
 use mcrs_minecraft_resource::ResourceLocation;
 
 fn wearing(fields: &[(&str, &str)]) -> ItemTemplate {
-    let mut saved = NbtCompound::new();
+    let mut saved = Compound::new();
     for (name, value) in fields {
-        saved.put(name, NbtTag::String((*value).to_owned()));
+        saved.insert(*name, Tag::from((*value).to_owned()));
     }
     let mut bytes = Vec::new();
     read_saved_bytes(
         Equippable::TYPE,
-        &NbtTag::Compound(saved),
+        &Tag::Compound(saved),
         &NoNames,
         &mut bytes,
     )

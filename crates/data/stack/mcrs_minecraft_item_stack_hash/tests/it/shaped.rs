@@ -1,8 +1,11 @@
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::TagRef;
+use mcrs_minecraft_wire::Decode;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Cursor;
 use std::str::FromStr;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -24,9 +27,8 @@ use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
@@ -74,9 +76,8 @@ pub(crate) fn component(name: &str) -> ComponentType {
     ComponentType(kind.id().number())
 }
 
-pub(crate) fn network_nbt(hex: &str) -> NbtTag {
-    NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(hex))))
-        .expect("the sample holds network NBT")
+pub(crate) fn network_nbt(hex: &str) -> Tag {
+    Tag::decode(&mut &*unhex(hex)).expect("the sample holds network NBT")
 }
 
 pub(crate) fn stone() -> ItemTemplate {
@@ -95,15 +96,15 @@ pub(crate) fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemp
     stack
 }
 
-pub(crate) fn saved_value(stack: &ItemTemplate, name: &str) -> NbtTag {
+pub(crate) fn saved_value(stack: &ItemTemplate, name: &str) -> Tag {
     let saved = write_saved(stack, names()).expect("the stack has a saved form");
-    let Some(NbtTag::Compound(components)) = saved.get("components") else {
+    let Some(TagRef::Compound(components)) = saved.get("components") else {
         panic!("{name} has a saved component");
     };
     components
         .get(name)
         .unwrap_or_else(|| panic!("{name} is saved"))
-        .clone()
+        .to_tag()
 }
 
 fn hash(stack: &ItemTemplate, scratch: &mut HashScratch) -> Vec<HashedComponent> {
@@ -135,6 +136,7 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
                 VALUE_LEVEL,
                 names(),
                 &mut value,
+                &mut Budget::default(),
             )
             .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
             let Some(saved) = Saved::new(SHAPES, component, &value, names()) else {
@@ -142,23 +144,15 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
                 continue;
             };
             let json = serde_json::to_string(&saved).expect("the walk writes JSON");
-            let json: NbtTag = serde_json::from_str(&json).expect("the walk JSON parses");
-            let expected: NbtTag =
+            let json: Tag = serde_json::from_str(&json).expect("the walk JSON parses");
+            let expected: Tag =
                 serde_json::from_str(sample.json.as_deref().expect("a saved sample has JSON"))
                     .expect("the sample JSON parses");
-            assert!(
-                json.eq_unordered(&expected),
-                "{name} {}: {json:?}",
-                sample.wire
-            );
+            assert!(json == expected, "{name} {}: {json:?}", sample.wire);
             let stack = shaped_stack(component, value);
             let nbt = saved_value(&stack, name);
             let recorded = network_nbt(sample.nbt.as_deref().expect("a saved sample has NBT"));
-            assert!(
-                nbt.eq_unordered(&recorded),
-                "{name} {}: {nbt:?}",
-                sample.wire
-            );
+            assert!(nbt == recorded, "{name} {}: {nbt:?}", sample.wire);
             if let Some(expected) = sample.hash {
                 assert_eq!(
                     hash(&stack, &mut scratch),
@@ -179,12 +173,12 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
     assert!(shaped >= 74, "each of the 74 types has a sample: {shaped}");
 }
 
-fn saved_stack(name: &str, value: NbtTag) -> NbtCompound {
-    let mut components = NbtCompound::new();
-    components.put(name, value);
-    let mut stack = NbtCompound::new();
-    stack.put("id", NbtTag::String(STONE.into()));
-    stack.put("components", NbtTag::Compound(components));
+fn saved_stack(name: &str, value: Tag) -> Compound {
+    let mut components = Compound::new();
+    components.insert(name, value);
+    let mut stack = Compound::new();
+    stack.insert("id", Tag::String(STONE.into()));
+    stack.insert("components", Tag::Compound(components));
     stack
 }
 
@@ -203,10 +197,10 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                 continue;
             };
             let recorded = network_nbt(nbt);
-            let json: Option<NbtTag> = sample
-                .saved_source
-                .is_none()
-                .then(|| serde_json::from_str(json).expect("the sample JSON parses"));
+            let json: Option<Tag> = sample.saved_source.is_none().then(|| {
+                free_nbt(&mut serde_json::Deserializer::from_str(json))
+                    .expect("the sample JSON parses")
+            });
             for saved in [Some(recorded.clone()), json].into_iter().flatten() {
                 let stack = read_saved(&saved_stack(name, saved), names())
                     .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
@@ -219,11 +213,7 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                     stack.patch()
                 );
                 let written = saved_value(&stack, name);
-                assert!(
-                    written.eq_unordered(&recorded),
-                    "{name} {}: {written:?}",
-                    sample.wire
-                );
+                assert!(written == recorded, "{name} {}: {written:?}", sample.wire);
                 read += 1;
             }
         }
@@ -234,14 +224,14 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
 #[test]
 fn a_saved_value_that_breaks_its_shape_is_an_error_of_its_type() {
     let name = "minecraft:damage_resistant";
-    let saved = saved_stack(name, NbtTag::Int(5));
+    let saved = saved_stack(name, Tag::Int(5));
     assert_eq!(
         read_saved(&saved, names()),
         Err(SavedError::BadShapedValue(component(name)))
     );
 }
 
-pub(crate) fn golden_sources() -> Vec<(String, String, NbtTag)> {
+pub(crate) fn golden_sources() -> Vec<(String, String, Tag)> {
     golden_cases(GoldenSet::All)
         .into_iter()
         .map(|golden| {
@@ -254,7 +244,7 @@ pub(crate) fn golden_sources() -> Vec<(String, String, NbtTag)> {
         .collect()
 }
 
-pub(crate) fn plain_sources() -> Vec<(String, String, NbtTag)> {
+pub(crate) fn plain_sources() -> Vec<(String, String, Tag)> {
     #[derive(Deserialize)]
     struct Plain {
         values: Vec<PlainValue>,

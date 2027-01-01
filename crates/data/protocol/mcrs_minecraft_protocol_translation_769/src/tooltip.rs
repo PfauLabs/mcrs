@@ -1,8 +1,7 @@
-use std::io::Write;
-
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::{NodeId, Shape};
+use mcrs_minecraft_protocol::wire::Sink;
 use mcrs_minecraft_protocol::wire::{Error, Result};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
@@ -138,12 +137,12 @@ impl Decode<'_> for Display {
 }
 
 impl Encode for Display {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.hides_all.encode(&mut w)?;
-        var_int(self.hidden.0.count_ones())?.encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.hides_all.encode(out)?;
+        var_int(self.hidden.0.count_ones())?.encode(out)?;
         self.hidden
             .iter()
-            .try_for_each(|id| var_int(id)?.encode(&mut w))
+            .try_for_each(|id| var_int(id)?.encode(out))
     }
 }
 
@@ -172,19 +171,19 @@ impl HiddenEntry {
         })
     }
 
-    fn modifiers(&self, modifiers: &[Modifier], mut w: impl Write) -> Result<()> {
+    fn modifiers(&self, modifiers: &[Modifier], out: &mut impl Sink) -> Result<()> {
         let attributes = self.older.attributes.ok_or(Error::invalid(NO_ID))?;
         let words = self.words().ok_or(Error::invalid(NO_ID))?;
         let count = u32::try_from(modifiers.len()).map_err(|_| Error::invalid(NO_ID))?;
-        var_int(count)?.encode(&mut w)?;
+        var_int(count)?.encode(out)?;
         for modifier in modifiers {
             let attribute = attributes.id_of(ResourceLocation::split_unchecked(modifier.attribute));
-            var_int(attribute.ok_or(Error::invalid(NO_ID))?)?.encode(&mut w)?;
-            modifier.id.encode(&mut w)?;
-            modifier.amount.encode(&mut w)?;
+            var_int(attribute.ok_or(Error::invalid(NO_ID))?)?.encode(out)?;
+            modifier.id.encode(out)?;
+            modifier.amount.encode(out)?;
             self.word(words.operation, modifier.operation)?
-                .encode(&mut w)?;
-            self.word(words.slot, modifier.slot)?.encode(&mut w)?;
+                .encode(out)?;
+            self.word(words.slot, modifier.slot)?.encode(out)?;
         }
         Ok(())
     }
@@ -233,12 +232,12 @@ struct ModifierWords {
 }
 
 impl Encode for HiddenEntry {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        var_int(self.component)?.encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        var_int(self.component)?.encode(out)?;
         match self.default {
-            HiddenValue::Modifiers(modifiers) => self.modifiers(modifiers, &mut w)?,
-            HiddenValue::Song(song) => (false, song).encode(&mut w)?,
+            HiddenValue::Modifiers(modifiers) => self.modifiers(modifiers, out)?,
+            HiddenValue::Song(song) => (false, song).encode(out)?,
         }
-        false.encode(w)
+        false.encode(out)
     }
 }

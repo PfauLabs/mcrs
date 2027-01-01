@@ -865,7 +865,7 @@ the read (SNBT-DEV-001). Experiment: section 9.
 
 The read has no limit on the length of a string, the number of entries of a compound or the
 number of elements of a list or an array. The limits of the command line apply
-(`commands-packet.md`). The binary NBT format limits a string to 65535 bytes of modified UTF-8.
+(`commands-packet.md`). The binary NBT format limits a string to 65535 bytes (`nbt.md`, NBT-STR-005).
 That limit applies when the game saves the tag, not in the read.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: run

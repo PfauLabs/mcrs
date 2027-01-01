@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop_with};
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_probe_trace::{Host, PlayerBan, Scenario, Target, Trace};
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::table::Row;
@@ -292,7 +292,7 @@ impl Host for EmbeddedHost<'_> {
         Ok(serde_json::from_slice(&std::fs::read(ban_file)?)?)
     }
 
-    fn read_player_file(&mut self, _player: &str) -> anyhow::Result<NbtCompound> {
+    fn read_player_file(&mut self, _player: &str) -> anyhow::Result<Compound> {
         anyhow::bail!("the embedded server host does not read player files")
     }
 

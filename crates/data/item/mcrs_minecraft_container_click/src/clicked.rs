@@ -43,3 +43,10 @@ impl fmt::Display for EntryOutOfRange {
 }
 
 impl Error for EntryOutOfRange {}
+
+#[cfg(feature = "wire")]
+impl From<EntryOutOfRange> for mcrs_minecraft_wire::Error {
+    fn from(_: EntryOutOfRange) -> Self {
+        Self::invalid("the clicked entry is past the largest slot index")
+    }
+}

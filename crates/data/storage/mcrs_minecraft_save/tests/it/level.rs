@@ -1,15 +1,16 @@
 use mcrs_minecraft_registry_fixtures::sorted;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_environment::ClockTime;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::nbt_compress::{
-    read_gzip_compound_tag, write_gzip_compound_tag_to_bytes,
-};
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt_serde::write_gzip_compound_tag_to_bytes;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_registries::{Registries, Resolve};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
@@ -37,10 +38,12 @@ impl World {
         std::fs::write(path, bytes).unwrap();
     }
 
-    fn compound(&self, relative: &str) -> NbtCompound {
-        read_gzip_compound_tag(std::io::Cursor::new(
-            std::fs::read(self.0.join(relative)).unwrap(),
-        ))
+    fn compound(&self, relative: &str) -> Compound {
+        from_gzip(
+            &*std::fs::read(self.0.join(relative)).unwrap(),
+            DEFAULT_INFLATE_LIMIT,
+            &mut Budget::unlimited(),
+        )
         .unwrap()
     }
 }
@@ -99,227 +102,211 @@ const OBSERVED_UUID_FILE_NAME: &str = "a6dd35d9-ff4f-46dc-b5de-808003e10e36";
 const OBSERVED_YAW: f32 = -139.949_3;
 const OBSERVED_PITCH: f32 = 8.099_984;
 
-fn gzip(compound: NbtCompound) -> Vec<u8> {
+fn gzip(compound: Compound) -> Vec<u8> {
     write_gzip_compound_tag_to_bytes(&compound).unwrap()
 }
 
-fn keys(compound: &NbtCompound) -> Vec<&str> {
-    compound
-        .child_tags
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect()
+fn keys(compound: &Compound) -> Vec<Cow<'_, str>> {
+    compound.iter().map(|(name, _)| name.as_str()).collect()
 }
 
 fn clock(id: &str) -> ResourceLocationBuf {
     ResourceLocationBuf::read(id).unwrap()
 }
 
-fn spawn_compound() -> NbtCompound {
-    let mut spawn = NbtCompound::new();
-    spawn.put("pos", NbtTag::IntArray(vec![0, 70, 64]));
-    spawn.put_float("yaw", 0.0);
-    spawn.put_float("pitch", 0.0);
-    spawn.put_string("dimension", "minecraft:overworld".to_string());
+fn spawn_compound() -> Compound {
+    let mut spawn = Compound::new();
+    spawn.insert("pos", Tag::from(vec![0, 70, 64]));
+    spawn.insert("yaw", 0.0_f32);
+    spawn.insert("pitch", 0.0_f32);
+    spawn.insert("dimension", "minecraft:overworld".to_string());
     spawn
 }
 
-fn level_data_tagged(data_version: Option<NbtTag>, with_uuid: bool) -> NbtCompound {
-    let mut data = NbtCompound::new();
+fn level_data_tagged(data_version: Option<Tag>, with_uuid: bool) -> Compound {
+    let mut data = Compound::new();
     if let Some(tag) = data_version {
-        data.put("DataVersion", tag);
+        data.insert("DataVersion", tag);
     }
-    data.put_string("LevelName", "New World".to_string());
-    data.put_long("Time", 25);
+    data.insert("LevelName", "New World".to_string());
+    data.insert("Time", 25_i64);
     if with_uuid {
-        data.put(
-            "singleplayer_uuid",
-            NbtTag::IntArray(OBSERVED_UUID_INTS.to_vec()),
-        );
+        data.insert("singleplayer_uuid", Tag::from(OBSERVED_UUID_INTS.to_vec()));
     }
-    data.put_component("spawn", spawn_compound());
+    data.insert("spawn", spawn_compound());
     data
 }
 
 fn level_dat(data_version: i32, with_uuid: bool) -> Vec<u8> {
-    level_dat_tagged(Some(NbtTag::Int(data_version)), with_uuid)
+    level_dat_tagged(Some(Tag::Int(data_version)), with_uuid)
 }
 
-fn level_dat_tagged(data_version: Option<NbtTag>, with_uuid: bool) -> Vec<u8> {
-    let mut root = NbtCompound::new();
-    root.put_component("Data", level_data_tagged(data_version, with_uuid));
+fn level_dat_tagged(data_version: Option<Tag>, with_uuid: bool) -> Vec<u8> {
+    let mut root = Compound::new();
+    root.insert("Data", level_data_tagged(data_version, with_uuid));
     gzip(root)
 }
 
-fn level_dat_with_spawn(spawn: NbtCompound) -> Vec<u8> {
-    let mut data = NbtCompound::new();
-    data.put_int("DataVersion", VERSION.world_version);
-    data.put_string("LevelName", "New World".to_string());
-    data.put_long("Time", 25);
-    data.put(
-        "singleplayer_uuid",
-        NbtTag::IntArray(OBSERVED_UUID_INTS.to_vec()),
-    );
-    data.put_component("spawn", spawn);
-    let mut root = NbtCompound::new();
-    root.put_component("Data", data);
+fn level_dat_with_spawn(spawn: Compound) -> Vec<u8> {
+    let mut data = Compound::new();
+    data.insert("DataVersion", VERSION.world_version);
+    data.insert("LevelName", "New World".to_string());
+    data.insert("Time", 25_i64);
+    data.insert("singleplayer_uuid", Tag::from(OBSERVED_UUID_INTS.to_vec()));
+    data.insert("spawn", spawn);
+    let mut root = Compound::new();
+    root.insert("Data", data);
     gzip(root)
 }
 
-fn saved_data(data_version: i32, payload: NbtCompound) -> Vec<u8> {
-    saved_data_tagged(Some(NbtTag::Int(data_version)), payload)
+fn saved_data(data_version: i32, payload: Compound) -> Vec<u8> {
+    saved_data_tagged(Some(Tag::Int(data_version)), payload)
 }
 
-fn saved_data_tagged(data_version: Option<NbtTag>, payload: NbtCompound) -> Vec<u8> {
-    let mut root = NbtCompound::new();
-    root.put_component("data", payload);
+fn saved_data_tagged(data_version: Option<Tag>, payload: Compound) -> Vec<u8> {
+    let mut root = Compound::new();
+    root.insert("data", payload);
     if let Some(tag) = data_version {
-        root.put("DataVersion", tag);
+        root.insert("DataVersion", tag);
     }
     gzip(root)
 }
 
-fn world_clocks_payload() -> NbtCompound {
-    let mut overworld = NbtCompound::new();
-    overworld.put_long("total_ticks", 1757);
-    overworld.put_float("partial_tick", 0.25);
-    overworld.put_float("rate", 2.0);
-    overworld.put_bool("paused", true);
+fn world_clocks_payload() -> Compound {
+    let mut overworld = Compound::new();
+    overworld.insert("total_ticks", 1757_i64);
+    overworld.insert("partial_tick", 0.25_f32);
+    overworld.insert("rate", 2.0_f32);
+    overworld.insert("paused", true);
 
-    let mut the_end = NbtCompound::new();
-    the_end.put_long("total_ticks", 1757);
+    let mut the_end = Compound::new();
+    the_end.insert("total_ticks", 1757_i64);
 
-    let mut payload = NbtCompound::new();
-    payload.put_component("minecraft:overworld", overworld);
-    payload.put_component("minecraft:the_end", the_end);
+    let mut payload = Compound::new();
+    payload.insert("minecraft:overworld", overworld);
+    payload.insert("minecraft:the_end", the_end);
     payload
 }
 
-fn weather_payload() -> NbtCompound {
-    let mut payload = NbtCompound::new();
-    payload.put_int("clear_weather_time", 0);
-    payload.put_int("rain_time", 90784);
-    payload.put_int("thunder_time", 163205);
-    payload.put_bool("raining", false);
-    payload.put_bool("thundering", false);
+fn weather_payload() -> Compound {
+    let mut payload = Compound::new();
+    payload.insert("clear_weather_time", 0);
+    payload.insert("rain_time", 90784);
+    payload.insert("thunder_time", 163205);
+    payload.insert("raining", false);
+    payload.insert("thundering", false);
     payload
 }
 
-fn game_rules_payload(advance_time: Option<bool>) -> NbtCompound {
-    let mut payload = NbtCompound::new();
+fn game_rules_payload(advance_time: Option<bool>) -> Compound {
+    let mut payload = Compound::new();
     if let Some(value) = advance_time {
-        payload.put_bool("minecraft:advance_time", value);
+        payload.insert("minecraft:advance_time", value);
     }
-    payload.put_bool("minecraft:advance_weather", true);
-    payload.put_int("minecraft:random_tick_speed", 3);
-    payload.put_int("minecraft:respawn_radius", 10);
+    payload.insert("minecraft:advance_weather", true);
+    payload.insert("minecraft:random_tick_speed", 3);
+    payload.insert("minecraft:respawn_radius", 10);
     payload
 }
 
 fn player_data(data_version: i32) -> Vec<u8> {
-    player_data_tagged(Some(NbtTag::Int(data_version)))
+    player_data_tagged(Some(Tag::Int(data_version)))
 }
 
-fn player_data_tagged(data_version: Option<NbtTag>) -> Vec<u8> {
-    let mut root = NbtCompound::new();
+fn player_data_tagged(data_version: Option<Tag>) -> Vec<u8> {
+    let mut root = Compound::new();
     if let Some(tag) = data_version {
-        root.put("DataVersion", tag);
+        root.insert("DataVersion", tag);
     }
-    root.put_list(
+    root.insert(
         "Pos",
         vec![
-            NbtTag::Double(48.8682436000792),
-            NbtTag::Double(73.02442408821369),
-            NbtTag::Double(-28.14235365298639),
+            Tag::Double(48.8682436000792),
+            Tag::Double(73.02442408821369),
+            Tag::Double(-28.14235365298639),
         ],
     );
-    root.put_list(
+    root.insert(
         "Rotation",
-        vec![NbtTag::Float(OBSERVED_YAW), NbtTag::Float(OBSERVED_PITCH)],
+        vec![Tag::Float(OBSERVED_YAW), Tag::Float(OBSERVED_PITCH)],
     );
-    root.put_string("Dimension", "minecraft:overworld".to_string());
-    root.put("UUID", NbtTag::IntArray(OBSERVED_UUID_INTS.to_vec()));
+    root.insert("Dimension", "minecraft:overworld".to_string());
+    root.insert("UUID", Tag::from(OBSERVED_UUID_INTS.to_vec()));
     gzip(root)
 }
 
-fn strings(values: &[&str]) -> NbtTag {
-    NbtTag::List(
+fn strings(values: &[&str]) -> Tag {
+    Tag::List(
         values
             .iter()
-            .map(|value| NbtTag::String((*value).to_owned()))
+            .map(|value| Tag::from((*value).to_owned()))
             .collect(),
     )
 }
 
-fn level_data_all_keys() -> NbtCompound {
-    let mut version = NbtCompound::new();
-    version.put_string("Name", "26.4 Snapshot 7".to_owned());
-    version.put_int("Id", VERSION.world_version);
-    version.put_bool("Snapshot", true);
-    version.put_string("Series", "main".to_owned());
-    let mut difficulty = NbtCompound::new();
-    difficulty.put_string("difficulty", "hard".to_owned());
-    difficulty.put_bool("hardcore", true);
-    difficulty.put_bool("locked", false);
-    let mut packs = NbtCompound::new();
-    packs.put("Enabled", strings(&["vanilla", "file/extra"]));
-    packs.put("Disabled", strings(&["bundle"]));
+fn level_data_all_keys() -> Compound {
+    let mut version = Compound::new();
+    version.insert("Name", "26.4 Snapshot 7".to_owned());
+    version.insert("Id", VERSION.world_version);
+    version.insert("Snapshot", true);
+    version.insert("Series", "main".to_owned());
+    let mut difficulty = Compound::new();
+    difficulty.insert("difficulty", "hard".to_owned());
+    difficulty.insert("hardcore", true);
+    difficulty.insert("locked", false);
+    let mut packs = Compound::new();
+    packs.insert("Enabled", strings(&["vanilla", "file/extra"]));
+    packs.insert("Disabled", strings(&["bundle"]));
     let mut spawn = spawn_compound();
-    spawn.put_float("yaw", -90.5);
-    spawn.put_float("pitch", 12.0);
+    spawn.insert("yaw", -90.5_f32);
+    spawn.insert("pitch", 12.0_f32);
 
-    let mut data = NbtCompound::new();
-    data.put_int("DataVersion", VERSION.world_version);
-    data.put_component("Version", version);
-    data.put(
+    let mut data = Compound::new();
+    data.insert("DataVersion", VERSION.world_version);
+    data.insert("Version", version);
+    data.insert(
         "version_history",
-        NbtTag::List(vec![NbtTag::Int(4000), NbtTag::Int(VERSION.world_version)]),
+        Tag::from(vec![Tag::Int(4000), Tag::Int(VERSION.world_version)]),
     );
-    data.put_string("LevelName", "New World".to_owned());
-    data.put_long("Time", 25);
-    data.put_long("LastPlayed", 1_700_000_000_000);
-    data.put_int("GameType", 1);
-    data.put_component("spawn", spawn);
-    data.put_component("difficulty_settings", difficulty);
-    data.put_bool("allowCommands", false);
-    data.put_bool("initialized", false);
-    data.put_int("version", 19133);
-    data.put_component("DataPacks", packs);
-    data.put(
+    data.insert("LevelName", "New World".to_owned());
+    data.insert("Time", 25_i64);
+    data.insert("LastPlayed", 1_700_000_000_000_i64);
+    data.insert("GameType", 1);
+    data.insert("spawn", spawn);
+    data.insert("difficulty_settings", difficulty);
+    data.insert("allowCommands", false);
+    data.insert("initialized", false);
+    data.insert("version", 19133);
+    data.insert("DataPacks", packs);
+    data.insert(
         "enabled_features",
         strings(&["minecraft:vanilla", "minecraft:bundle"]),
     );
-    data.put_bool("WasModded", true);
-    data.put("ServerBrands", strings(&["vanilla"]));
-    data.put("removed_features", strings(&["minecraft:trade_rebalance"]));
-    data.put(
-        "singleplayer_uuid",
-        NbtTag::IntArray(OBSERVED_UUID_INTS.to_vec()),
-    );
+    data.insert("WasModded", true);
+    data.insert("ServerBrands", strings(&["vanilla"]));
+    data.insert("removed_features", strings(&["minecraft:trade_rebalance"]));
+    data.insert("singleplayer_uuid", Tag::from(OBSERVED_UUID_INTS.to_vec()));
     data
 }
 
 #[test]
 fn level_dat_with_every_key_loads_and_writes_the_same_compound() {
-    let mut root = NbtCompound::new();
-    root.put_component("Data", level_data_all_keys());
+    let mut root = Compound::new();
+    root.insert("Data", level_data_all_keys());
     let level = parse_level_dat(&gzip(root.clone())).unwrap();
     let world = World::new();
     write_level_dat(&world.0, &level).unwrap();
     let written = world.compound("level.dat");
-    assert_eq!(
-        sorted(NbtTag::Compound(written)),
-        sorted(NbtTag::Compound(root))
-    );
+    assert_eq!(sorted(Tag::Compound(written)), sorted(Tag::Compound(root)));
 }
 
 #[test]
 fn level_dat_with_only_its_required_key_reads_the_defaults() {
-    let mut data = NbtCompound::new();
-    data.put_int("DataVersion", VERSION.world_version);
-    data.put_int("GameType", 1);
-    let mut root = NbtCompound::new();
-    root.put_component("Data", data);
+    let mut data = Compound::new();
+    data.insert("DataVersion", VERSION.world_version);
+    data.insert("GameType", 1);
+    let mut root = Compound::new();
+    root.insert("Data", data);
     let level = parse_level_dat(&gzip(root)).unwrap();
     assert_eq!(
         level,
@@ -332,16 +319,16 @@ fn level_dat_with_only_its_required_key_reads_the_defaults() {
 }
 
 fn an_unknown_key_fails_every_file_kind_by_name() {
-    let unknown = |mut compound: NbtCompound| {
-        compound.put_int("mcrs_unknown_key", 1);
+    let unknown = |mut compound: Compound| {
+        compound.insert("mcrs_unknown_key", 1);
         compound
     };
-    let mut level = NbtCompound::new();
-    level.put_component("Data", unknown(level_data_all_keys()));
+    let mut level = Compound::new();
+    level.insert("Data", unknown(level_data_all_keys()));
     let mut spawn_level = level_data_all_keys();
-    spawn_level.put_component("spawn", unknown(spawn_compound()));
-    let mut nested = NbtCompound::new();
-    nested.put_component("Data", spawn_level);
+    spawn_level.insert("spawn", unknown(spawn_compound()));
+    let mut nested = Compound::new();
+    nested.insert("Data", spawn_level);
 
     let errors = [
         parse_level_dat(&gzip(level)).unwrap_err().to_string(),
@@ -360,7 +347,7 @@ fn an_unknown_key_fails_every_file_kind_by_name() {
         .to_string(),
         parse_world_clocks(&saved_data(VERSION.world_version, {
             let mut clocks = world_clocks_payload();
-            clocks.put_component("minecraft:overworld", unknown(clocks_overworld()));
+            clocks.insert("minecraft:overworld", unknown(clocks_overworld()));
             clocks
         }))
         .unwrap_err()
@@ -386,47 +373,49 @@ fn an_unknown_key_fails_every_file_kind_by_name() {
     }
 }
 
-fn game_rules_all_keys() -> NbtCompound {
-    let mut payload = NbtCompound::new();
+fn game_rules_all_keys() -> Compound {
+    let mut payload = Compound::new();
     for &rule in GameRule::ALL {
         match GameRuleDefinition::of(rule).value {
-            GameRuleValueType::Bool { default } => payload.put_bool(rule.as_static_str(), !default),
+            GameRuleValueType::Bool { default } => {
+                payload.insert(rule.as_static_str(), !default);
+            }
             GameRuleValueType::Int { default, .. } => {
-                payload.put_int(rule.as_static_str(), default);
+                payload.insert(rule.as_static_str(), default);
             }
         }
     }
     payload
 }
 
-fn clocks_overworld() -> NbtCompound {
-    let mut overworld = NbtCompound::new();
-    overworld.put_long("total_ticks", 1757);
-    overworld.put_float("partial_tick", 0.25);
-    overworld.put_float("rate", 2.0);
-    overworld.put_bool("paused", true);
+fn clocks_overworld() -> Compound {
+    let mut overworld = Compound::new();
+    overworld.insert("total_ticks", 1757_i64);
+    overworld.insert("partial_tick", 0.25_f32);
+    overworld.insert("rate", 2.0_f32);
+    overworld.insert("paused", true);
     overworld
 }
 
-fn birth_clock_payload() -> NbtCompound {
-    let mut payload = NbtCompound::new();
-    payload.put_long("tick", 99);
+fn birth_clock_payload() -> Compound {
+    let mut payload = Compound::new();
+    payload.insert("tick", 99_i64);
     payload
 }
 
-fn written_compound(relative: &str, write: impl FnOnce(&Path)) -> NbtTag {
+fn written_compound(relative: &str, write: impl FnOnce(&Path)) -> Tag {
     let world = World::new();
     write(&world.0);
-    sorted(NbtTag::Compound(world.compound(relative)))
+    sorted(Tag::Compound(world.compound(relative)))
 }
 
 #[test]
 fn every_saved_data_file_with_every_key_loads_and_writes_the_same_compound() {
-    let reread = |payload: NbtCompound| {
-        let mut root = NbtCompound::new();
-        root.put_component("data", payload);
-        root.put_int("DataVersion", VERSION.world_version);
-        sorted(NbtTag::Compound(root))
+    let reread = |payload: Compound| {
+        let mut root = Compound::new();
+        root.insert("data", payload);
+        root.insert("DataVersion", VERSION.world_version);
+        sorted(Tag::Compound(root))
     };
 
     let payload = weather_payload();
@@ -449,7 +438,7 @@ fn every_saved_data_file_with_every_key_loads_and_writes_the_same_compound() {
 
     let payload = world_clocks_payload();
     let mut payload_all = payload.clone();
-    payload_all.put_component("minecraft:the_end", clocks_overworld());
+    payload_all.insert("minecraft:the_end", clocks_overworld());
     let clocks =
         parse_world_clocks(&saved_data(VERSION.world_version, payload_all.clone())).unwrap();
     assert_eq!(
@@ -460,7 +449,7 @@ fn every_saved_data_file_with_every_key_loads_and_writes_the_same_compound() {
     );
 
     let mut payload = world_gen_settings_payload();
-    payload.put_string("legacy_custom_options", "flat".to_owned());
+    payload.insert("legacy_custom_options", "flat".to_owned());
     let settings = parse_world_gen_settings(
         &saved_data(VERSION.world_version, payload.clone()),
         registries(),
@@ -529,10 +518,10 @@ fn a_clock_state_writes_back_only_what_the_save_held_and_round_trips() {
 
     let clocks =
         parse_world_clocks(&saved_data(VERSION.world_version, world_clocks_payload())).unwrap();
-    let mut payload = NbtCompound::new();
+    let mut payload = Compound::new();
     for (id, state) in &clocks {
-        payload.put_component(
-            &id.to_string(),
+        payload.insert(
+            id.to_string(),
             mcrs_minecraft_nbt_serde::to_nbt_compound(state).unwrap(),
         );
     }
@@ -540,23 +529,23 @@ fn a_clock_state_writes_back_only_what_the_save_held_and_round_trips() {
     assert_eq!(clocks, reread);
 }
 
-fn spawn(pos: Vec<i32>, yaw: f32, pitch: f32) -> NbtCompound {
-    let mut spawn = NbtCompound::new();
-    spawn.put("pos", NbtTag::IntArray(pos));
-    spawn.put_float("yaw", yaw);
-    spawn.put_float("pitch", pitch);
-    spawn.put_string("dimension", "minecraft:overworld".to_string());
+fn spawn(pos: Vec<i32>, yaw: f32, pitch: f32) -> Compound {
+    let mut spawn = Compound::new();
+    spawn.insert("pos", Tag::from(pos));
+    spawn.insert("yaw", yaw);
+    spawn.insert("pitch", pitch);
+    spawn.insert("dimension", "minecraft:overworld".to_string());
     spawn
 }
 
 #[test]
 fn values_outside_their_range_are_rejected() {
     for rate in [0.0, f32::NAN, f32::INFINITY] {
-        let mut overworld = NbtCompound::new();
-        overworld.put_long("total_ticks", 1757);
-        overworld.put_float("rate", rate);
-        let mut payload = NbtCompound::new();
-        payload.put_component("minecraft:overworld", overworld);
+        let mut overworld = Compound::new();
+        overworld.insert("total_ticks", 1757_i64);
+        overworld.insert("rate", rate);
+        let mut payload = Compound::new();
+        payload.insert("minecraft:overworld", overworld);
 
         let err = parse_world_clocks(&saved_data(VERSION.world_version, payload)).unwrap_err();
         assert!(
@@ -633,7 +622,7 @@ fn normal_dimensions() -> DimensionEntries {
     presets.get(id).unwrap().dimensions.clone()
 }
 
-fn world_gen_settings_payload() -> NbtCompound {
+fn world_gen_settings_payload() -> Compound {
     let settings = WorldGenSettings {
         seed: 2,
         dimensions: normal_dimensions(),
@@ -644,19 +633,19 @@ fn world_gen_settings_payload() -> NbtCompound {
     let named = settings.name(registries()).unwrap();
     let dimensions = mcrs_minecraft_nbt_serde::to_nbt_compound(&named.dimensions).unwrap();
 
-    let mut payload = NbtCompound::new();
-    payload.put_bool("bonus_chest", false);
-    payload.put_long("seed", 2);
-    payload.put_bool("generate_structures", true);
-    payload.put_component("dimensions", dimensions);
+    let mut payload = Compound::new();
+    payload.insert("bonus_chest", false);
+    payload.insert("seed", 2_i64);
+    payload.insert("generate_structures", true);
+    payload.insert("dimensions", dimensions);
     payload
 }
 
 fn every_file_kind_at(data_version: i32) -> [Result<(), SaveError>; 6] {
-    every_file_kind_tagged(Some(NbtTag::Int(data_version)))
+    every_file_kind_tagged(Some(Tag::Int(data_version)))
 }
 
-fn every_file_kind_tagged(data_version: Option<NbtTag>) -> [Result<(), SaveError>; 6] {
+fn every_file_kind_tagged(data_version: Option<Tag>) -> [Result<(), SaveError>; 6] {
     let tag = || data_version.clone();
     [
         parse_level_dat(&level_dat_tagged(tag(), true)).map(drop),
@@ -740,8 +729,8 @@ fn a_missing_file_is_distinguishable_from_a_corrupt_one() {
 
 #[test]
 fn world_gen_settings_without_dimensions_are_refused() {
-    let mut payload = NbtCompound::new();
-    payload.put_long("seed", 2);
+    let mut payload = Compound::new();
+    payload.insert("seed", 2_i64);
     let err = parse_world_gen_settings(&saved_data(VERSION.world_version, payload), registries())
         .unwrap_err();
     assert!(
@@ -796,7 +785,7 @@ struct PlayerFile<'a> {
 }
 
 fn player_file(dimension: Option<&str>) -> Vec<u8> {
-    mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&PlayerFile {
+    mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&PlayerFile {
         data_version: VERSION.world_version,
         pos: vec![1.5, 64.0, -2.5],
         rotation: vec![90.0, 0.0],
@@ -816,7 +805,7 @@ fn a_saved_dimension_keeps_its_text() {
         "minecraft:the_nether"
     );
 
-    let rewritten = mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&dat).unwrap();
+    let rewritten = mcrs_minecraft_nbt_serde::to_gzip_bytes_vec(&dat).unwrap();
     assert_eq!(rewritten, written);
 
     let error = parse_player_dat(

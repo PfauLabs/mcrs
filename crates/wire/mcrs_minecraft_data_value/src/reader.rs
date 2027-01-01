@@ -1,7 +1,7 @@
-use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
-use mcrs_minecraft_nbt_serde::{ArrayAccess, whole};
+use mcrs_minecraft_nbt::{
+    ARRAY_MARKER, BYTE_ARRAY_MARKER, COMPOUND_MARKER, INT_ARRAY_MARKER, LONG_ARRAY_MARKER, TagRef,
+};
+use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, SeqAccess, Unexpected, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
 
@@ -12,16 +12,16 @@ use crate::fields::{Fields, HELD, Nulls, Unread, has_flattened, visit_entries};
 use crate::json::Json;
 use crate::node::Format;
 use crate::read_error::ReadError;
-use crate::source::{Hidden, Items, Source};
+use crate::source::{Hidden, Source};
 
 pub(crate) struct Reader<'a>(pub(crate) DataValueRef<'a>);
 
-struct ItemAccess<'a> {
-    items: Items<'a>,
+struct ItemAccess<I> {
+    items: I,
     index: usize,
 }
 
-impl<'de> SeqAccess<'de> for ItemAccess<'_> {
+impl<'de, 'a, I: ExactSizeIterator<Item = Source<'a>>> SeqAccess<'de> for ItemAccess<I> {
     type Error = ReadError;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
@@ -43,7 +43,10 @@ impl<'de> SeqAccess<'de> for ItemAccess<'_> {
     }
 }
 
-fn visit_items<'de, V: Visitor<'de>>(items: Items<'_>, visitor: V) -> Result<V::Value, ReadError> {
+fn visit_items<'de, 'a, V: Visitor<'de>>(
+    items: impl ExactSizeIterator<Item = Source<'a>>,
+    visitor: V,
+) -> Result<V::Value, ReadError> {
     let length = items.len();
     let mut access = ItemAccess { items, index: 0 };
     let value = visitor.visit_seq(&mut access)?;
@@ -153,9 +156,8 @@ impl<'de> Deserializer<'de> for Reader<'_> {
             Source::Json(&Json::Signed(value)) => visitor.visit_i64(value),
             Source::Json(&Json::Unsigned(value)) => visitor.visit_u64(value),
             Source::Json(&Json::Float(value)) => visitor.visit_f64(value),
-            Source::Json(Json::String(value)) | Source::Nbt(NbtTag::String(value)) => {
-                visitor.visit_str(value)
-            }
+            Source::Json(Json::String(value)) => visitor.visit_str(value),
+            Source::Nbt(TagRef::String(value)) => visitor.visit_str(&value.as_str()),
             _ => match self.0.number() {
                 Some(number) => Ok(number.deserialize_any(visitor)?),
                 None => Err(ReadError::custom("null is not a value")),
@@ -182,9 +184,12 @@ impl<'de> Deserializer<'de> for Reader<'_> {
 
     fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
         match self.0.source {
-            Source::Nbt(NbtTag::ByteArray(bytes)) => visitor.visit_bytes(bytes),
-            Source::Nbt(tag @ (NbtTag::IntArray(_) | NbtTag::LongArray(_))) => {
-                Ok(TagDeserializer(tag.clone()).deserialize_bytes(visitor)?)
+            Source::Nbt(TagRef::ByteArray(bytes)) => visitor.visit_bytes(bytes),
+            Source::Nbt(TagRef::IntArray(values)) => {
+                visitor.visit_bytes(values.as_chunks().as_flattened())
+            }
+            Source::Nbt(TagRef::LongArray(values)) => {
+                visitor.visit_bytes(values.as_chunks().as_flattened())
             }
             _ => self.deserialize_any(visitor),
         }
@@ -195,16 +200,12 @@ impl<'de> Deserializer<'de> for Reader<'_> {
     }
 
     fn deserialize_unit<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
-        match self.0.source {
-            Source::Nbt(NbtTag::End) => visitor.visit_unit(),
-            _ => self.deserialize_any(visitor),
-        }
+        self.deserialize_any(visitor)
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ReadError> {
         match self.0.source {
             Source::Json(Json::Null) => Err(ReadError::custom("null is not a value")),
-            Source::Nbt(NbtTag::End) => visitor.visit_none(),
             _ => visitor.visit_some(self),
         }
     }
@@ -245,13 +246,21 @@ impl<'de> Deserializer<'de> for Reader<'_> {
         if name == HELD {
             return visitor.visit_some(self);
         }
-        if name == NBT_ARRAY_TAG
-            && let Source::Nbt(
-                tag @ (NbtTag::ByteArray(_) | NbtTag::IntArray(_) | NbtTag::LongArray(_)),
-            ) = self.0.source
-            && let Ok(array) = ArrayAccess::of(name, tag.clone())
+        if name == COMPOUND_MARKER
+            && self.0.hidden.is_none()
+            && let Source::Nbt(held @ TagRef::Compound(_)) = self.0.source
+            && let Some(encoded) = held.encoded()
         {
-            return Ok(visitor.visit_enum(array)?);
+            return visitor.visit_bytes(encoded.payload());
+        }
+        let array = match self.0.source {
+            Source::Nbt(TagRef::ByteArray(_)) => BYTE_ARRAY_MARKER,
+            Source::Nbt(TagRef::IntArray(_)) => INT_ARRAY_MARKER,
+            Source::Nbt(TagRef::LongArray(_)) => LONG_ARRAY_MARKER,
+            _ => return visitor.visit_newtype_struct(self),
+        };
+        if name == ARRAY_MARKER {
+            return visitor.visit_enum(Chosen::entry(array.into(), self.0));
         }
         visitor.visit_newtype_struct(self)
     }
@@ -290,7 +299,7 @@ impl<'de> Deserializer<'de> for Reader<'_> {
             return visitor.visit_enum(Chosen::fields(name, fields));
         }
         if let Some(name) = self.0.as_str() {
-            return visitor.visit_enum(name.into_deserializer());
+            return visitor.visit_enum(name.as_ref().into_deserializer());
         }
         let Some(mut entries) = self.0.entry_iter() else {
             return self.deserialize_any(visitor);

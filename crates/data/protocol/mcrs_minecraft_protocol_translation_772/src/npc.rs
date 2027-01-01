@@ -1,6 +1,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
 use glam::DVec3;
@@ -8,7 +9,7 @@ use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
@@ -386,8 +387,8 @@ fn spawn_npc(
         team_names(TEAM_JOIN, &[name.as_str()], out)?;
     } else {
         npcs.team_sent = true;
-        let display = NbtTag::String(String::from(TEAM));
-        let empty = NbtTag::String(String::new());
+        let display = Tag::from(String::from(TEAM));
+        let empty = Tag::from("");
         out.edit(target::SET_PLAYER_TEAM, &[], |e| {
             let here = e.here();
             e.insert(
@@ -464,6 +465,7 @@ fn store_equipment(hop: &HopContext, npcs: &mut Npcs, body: &[u8]) -> Result<(),
             &mut input,
             &mut |_, _| {},
             &mut |_| {},
+            &mut Budget::default(),
         )
         .map_err(TranslateError::from)?;
         let len = stack

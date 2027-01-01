@@ -1,9 +1,9 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_6;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema, source_only_sound};
 
-use mcrs_minecraft_protocol_translation_rules::{NbtRules, child_mut, direct_sound};
+use mcrs_minecraft_protocol_translation_rules::{NbtRules, direct_sound};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
@@ -19,18 +19,18 @@ pub(crate) static NBT_RULES: NbtRules = NbtRules {
     ..NbtRules::EMPTY
 };
 
-pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
+pub(crate) fn down(registry: &str, body: &mut Tag) -> u64 {
     if registry == JUKEBOX_SONG
-        && let NbtTag::Compound(song) = body
-        && let Some(sound) = child_mut(song, SOUND_EVENT)
-        && matches!(sound, NbtTag::String(key) if OLDER.is_some_and(|older| source_only_sound(older, key)))
-        && let NbtTag::String(key) = core::mem::replace(sound, NbtTag::Byte(0))
+        && let Tag::Compound(song) = body
+        && let Some(sound) = song.get_mut(SOUND_EVENT)
+        && matches!(sound, Tag::String(key) if OLDER.is_some_and(|older| source_only_sound(older, key)))
+        && let Tag::String(key) = core::mem::replace(sound, Tag::Byte(0))
     {
         *sound = direct_sound(key);
     }
     NBT_RULES.body(Direction::Down, body)
 }
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     NBT_RULES.saved_data(Direction::Down, tag)
 }

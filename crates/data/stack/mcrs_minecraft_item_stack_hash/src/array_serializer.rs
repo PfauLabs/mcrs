@@ -13,7 +13,7 @@ pub(crate) fn array_hash<T: Serialize + ?Sized>(
 ) -> Result<NodeHash, Unhashable> {
     let kind = [ArrayKind::Byte, ArrayKind::Int, ArrayKind::Long]
         .into_iter()
-        .find(|kind| kind.variant() == variant)
+        .find(|kind| kind.marker() == variant)
         .ok_or(Unhashable)?;
     let array = value.serialize(ArraySerializer {
         kind,

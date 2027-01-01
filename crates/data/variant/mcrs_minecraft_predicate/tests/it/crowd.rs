@@ -9,7 +9,7 @@ use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::{LocationView, SmokeTable};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{ActiveEffect, EntityView, PredicateTables};
 use mcrs_minecraft_registry_fixtures::{SWORD_TABLE, corpus, test_registries};
@@ -25,7 +25,7 @@ pub struct Mob {
     pub movement_position: Option<BlockPos>,
     pub movement: Option<DVec3>,
     pub fall_distance: Option<f64>,
-    pub saved_data: Option<NbtCompound>,
+    pub saved_data: Option<Compound>,
     pub burning: Option<bool>,
     pub pose: Option<Pose>,
     pub sprinting: Option<bool>,
@@ -123,7 +123,7 @@ impl EntityView for Crowd {
         self.mob(entity).fall_distance
     }
 
-    fn saved_data(&self, entity: usize, data: &mut NbtCompound) -> bool {
+    fn saved_data(&self, entity: usize, data: &mut Compound) -> bool {
         match &self.mob(entity).saved_data {
             Some(saved) => {
                 data.merge(saved);

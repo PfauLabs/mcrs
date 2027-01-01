@@ -124,30 +124,6 @@ impl From<DVec3> for BlockPos {
     }
 }
 
-impl From<(i32, i32, i32)> for BlockPos {
-    fn from((x, y, z): (i32, i32, i32)) -> Self {
-        BlockPos::new(x, y, z)
-    }
-}
-
-impl From<BlockPos> for (i32, i32, i32) {
-    fn from(pos: BlockPos) -> Self {
-        (pos.x, pos.y, pos.z)
-    }
-}
-
-impl From<[i32; 3]> for BlockPos {
-    fn from([x, y, z]: [i32; 3]) -> Self {
-        BlockPos::new(x, y, z)
-    }
-}
-
-impl From<BlockPos> for [i32; 3] {
-    fn from(pos: BlockPos) -> Self {
-        [pos.x, pos.y, pos.z]
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -13,7 +13,7 @@ use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use mcrs_minecraft_wire::Decode;
@@ -161,8 +161,8 @@ impl ComponentTest {
                 let ValueView::Nbt(mut bytes) = ValueView::of(value).map_err(unreadable)? else {
                     return Err(UNREADABLE);
                 };
-                let expected = NbtCompound::decode(&mut bytes).map_err(|_| UNREADABLE)?;
-                if expected.child_tags.is_empty() {
+                let expected = Compound::decode(&mut bytes).map_err(|_| UNREADABLE)?;
+                if expected.is_empty() {
                     Self::Always
                 } else {
                     Self::Never

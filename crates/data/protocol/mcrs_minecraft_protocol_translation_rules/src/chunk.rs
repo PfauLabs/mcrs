@@ -7,8 +7,7 @@ use mcrs_minecraft_chunk::{
     direct_bits,
 };
 use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LONG_ARRAY_ID};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::nbt::{Compound, Tag, TagRef};
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, Encode, PacketSide, RawBytes, VarInt, VarLong,
 };
@@ -45,18 +44,16 @@ pub struct BlockRule {
     pub mapped: &'static [MappedProperty],
 }
 
-pub fn child_mut<'a>(compound: &'a mut NbtCompound, name: &str) -> Option<&'a mut NbtTag> {
-    compound
-        .child_tags
-        .iter_mut()
-        .find(|(key, _)| key == name)
-        .map(|(_, tag)| tag)
-}
-
-pub fn retain_counted<T>(items: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> u64 {
+pub(crate) fn retain_counted(items: &mut Vec<Tag>, keep: impl FnMut(&mut Tag) -> bool) -> u64 {
     let listed = items.len();
     items.retain_mut(keep);
     u64::try_from(listed.saturating_sub(items.len())).unwrap_or(u64::MAX)
+}
+
+pub fn retain_entries(compound: &mut Compound, keep: impl FnMut(&str, &mut Tag) -> bool) -> u64 {
+    let held = compound.len();
+    compound.retain(keep);
+    u64::try_from(held.saturating_sub(compound.len())).unwrap_or(u64::MAX)
 }
 
 pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
@@ -66,11 +63,11 @@ pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
     }
 }
 
-pub(crate) fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
-    let Some(NbtTag::String(name)) = compound.get(NAME) else {
+pub(crate) fn apply_block_rules(compound: &mut Compound, rules: &[BlockRule]) {
+    let Some(TagRef::String(name)) = compound.get(NAME) else {
         return;
     };
-    if let Some(rule) = block_rule(rules, bare_key(name.as_bytes())) {
+    if let Some(rule) = block_rule(rules, bare_key(name.as_str().as_bytes())) {
         apply_rule(compound, rule);
     }
 }
@@ -80,34 +77,32 @@ pub(crate) fn block_rule<'a>(rules: &'a [BlockRule], bare: &[u8]) -> Option<&'a 
     at.ok().and_then(|at| rules.get(at))
 }
 
-fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
-    let mut values = match child_mut(compound, PROPERTIES) {
-        Some(NbtTag::Compound(values)) => core::mem::replace(values, NbtCompound::new()),
-        _ => NbtCompound::new(),
+fn apply_rule(compound: &mut Compound, rule: &BlockRule) {
+    let mut values = match compound.get_mut(PROPERTIES) {
+        Some(Tag::Compound(values)) => core::mem::replace(values, Compound::new()),
+        _ => Compound::new(),
     };
     let mapped: Vec<_> = rule
         .mapped
         .iter()
         .filter_map(|property| {
             let current = match values.get(property.source) {
-                Some(NbtTag::String(value)) => value.as_str(),
-                _ => property.default,
+                Some(TagRef::String(value)) => value.as_str(),
+                _ => property.default.into(),
             };
-            let row = property.values.iter().find(|row| row.from == current)?;
+            let row = property.values.iter().find(|row| *row.from == *current)?;
             Some((property.property, row.to))
         })
         .collect();
-    values
-        .child_tags
-        .retain(|(key, _)| !rule.dropped.contains(&key.as_str()));
+    values.retain(|key, _| !rule.dropped.contains(&key));
     for (property, value) in mapped {
-        values.put_string(property, value.to_string());
+        values.insert(property, value.to_string());
     }
     for fixed in rule.fixed {
-        values.put_string(fixed.property, fixed.value.to_string());
+        values.insert(fixed.property, fixed.value.to_string());
     }
     if !values.is_empty() {
-        compound.put(PROPERTIES, NbtTag::Compound(values));
+        compound.insert(PROPERTIES, Tag::Compound(values));
     }
 }
 
@@ -148,7 +143,7 @@ pub struct ChunkRules {
     pub direct_states: DirectStates,
     pub types: BlockEntityTypes,
     pub added: Option<AddedBlockEntity>,
-    pub saved: Option<fn(&mut NbtTag) -> u64>,
+    pub saved: Option<fn(&mut Tag) -> u64>,
     pub heightmaps: Option<&'static [(i32, &'static str)]>,
 }
 
@@ -173,7 +168,7 @@ impl ChunkRules {
 #[derive(Clone, Copy, Debug)]
 struct SavedStep {
     types: Option<Remap>,
-    saved: Option<fn(&mut NbtTag) -> u64>,
+    saved: Option<fn(&mut Tag) -> u64>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -450,7 +445,7 @@ fn block_entities(
         let kind = i32::try_from(kind).map_err(|_| TranslateError::Internal)?;
         put(entries, &(RawBytes(header), VarInt(kind)))?;
         match tag {
-            Some(NbtTag::Compound(compound)) => put(entries, &compound)?,
+            Some(Tag::Compound(compound)) => put(entries, &compound)?,
             Some(_) => return Err(TranslateError::Internal),
             None => entries.push(END_ID),
         }
@@ -461,13 +456,13 @@ fn block_entities(
     Ok(lost)
 }
 
-fn saved_tag(input: &mut &[u8]) -> Result<Option<NbtTag>, TranslateError> {
+fn saved_tag(input: &mut &[u8]) -> Result<Option<Tag>, TranslateError> {
     if input.first() == Some(&END_ID) {
         split(input, 1)?;
         return Ok(None);
     }
-    without_nbt_budget(|| NbtCompound::decode(input))
-        .map(|compound| Some(NbtTag::Compound(compound)))
+    Compound::decode(input)
+        .map(|compound| Some(Tag::Compound(compound)))
         .map_err(|_| MALFORMED)
 }
 
@@ -560,7 +555,7 @@ pub(crate) fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateErr
 pub(crate) fn block_entity_counted(
     e: &mut Editor<'_, '_>,
     degraded: &mut u64,
-    saved: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut Tag) -> u64,
 ) -> Result<(), TranslateError> {
     *degraded = degraded.saturating_add(block_entity_nbt(e, saved)?);
     Ok(())
@@ -568,18 +563,17 @@ pub(crate) fn block_entity_counted(
 
 pub(crate) fn block_entity_nbt(
     e: &mut Editor<'_, '_>,
-    saved: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut Tag) -> u64,
 ) -> Result<u64, TranslateError> {
     let mut rest = e.rest();
     if rest.first() == Some(&END_ID) {
         return e.bytes(1).map(|_| 0);
     }
-    let mut compound =
-        without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
+    let mut compound = Compound::decode(&mut rest).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
-    let mut tag = NbtTag::Compound(core::mem::replace(&mut compound, NbtCompound::new()));
+    let mut tag = Tag::Compound(core::mem::replace(&mut compound, Compound::new()));
     let dropped = saved(&mut tag);
-    if let NbtTag::Compound(mapped) = tag {
+    if let Tag::Compound(mapped) = tag {
         compound = mapped;
     }
     e.replace_changed(&field, &compound)?;
@@ -592,6 +586,7 @@ mod tests {
     use alloc::borrow::ToOwned;
     use alloc::string::String;
     use alloc::vec;
+    use mcrs_minecraft_protocol::nbt::CompoundRef;
 
     const BLOCK_NAME: &str = "Name";
     const BLOCK_PROPERTIES: &str = "Properties";
@@ -620,27 +615,26 @@ mod tests {
         }],
     };
 
-    fn state(properties: Option<&[(&str, &str)]>) -> NbtCompound {
-        let mut compound = NbtCompound::new();
-        compound.put_string(BLOCK_NAME, RULE.block.to_owned());
+    fn state(properties: Option<&[(&str, &str)]>) -> Compound {
+        let mut compound = Compound::new();
+        compound.insert(BLOCK_NAME, RULE.block.to_owned());
         if let Some(properties) = properties {
-            let mut values = NbtCompound::new();
+            let mut values = Compound::new();
             for (name, value) in properties {
-                values.put_string(name, (*value).to_owned());
+                values.insert(*name, *value);
             }
-            compound.put(BLOCK_PROPERTIES, NbtTag::Compound(values));
+            compound.insert(BLOCK_PROPERTIES, Tag::Compound(values));
         }
         compound
     }
 
-    fn properties(compound: &NbtCompound) -> Vec<(String, String)> {
-        let Some(NbtTag::Compound(values)) = compound.get(BLOCK_PROPERTIES) else {
+    fn properties(compound: CompoundRef<'_>) -> Vec<(String, String)> {
+        let Some(values) = compound.get_compound(BLOCK_PROPERTIES) else {
             return Vec::new();
         };
         let mut rows: Vec<(String, String)> = values
-            .child_tags
             .iter()
-            .filter_map(|(key, tag)| Some((key.clone(), tag.extract_string()?.to_owned())))
+            .filter_map(|(key, tag)| Some((key.to_string(), tag.as_str()?.to_string())))
             .collect();
         rows.sort();
         rows
@@ -663,7 +657,7 @@ mod tests {
         for (input, expected) in cases {
             let mut compound = state(input);
             apply_rule(&mut compound, &RULE);
-            assert_eq!(properties(&compound), expected, "{input:?}");
+            assert_eq!(properties(compound.view()), expected, "{input:?}");
         }
     }
 }

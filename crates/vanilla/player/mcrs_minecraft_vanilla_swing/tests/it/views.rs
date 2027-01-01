@@ -5,6 +5,7 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_swing::SwingAnimation;
 use mcrs_minecraft_swing::SwingKind;
 use mcrs_minecraft_vanilla_swing::AttackAnimation;
@@ -21,6 +22,7 @@ fn value(component: DataComponentType, wire: &[u8]) -> Vec<u8> {
         VALUE_LEVEL,
         &NoNames,
         &mut value,
+        &mut Budget::default(),
     )
     .expect("the wire bytes are a value of the type");
     value

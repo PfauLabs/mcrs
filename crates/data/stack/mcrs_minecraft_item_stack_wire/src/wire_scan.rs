@@ -1,7 +1,8 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_nbt::Budget;
 
 use crate::WireError;
 use crate::prefixed_value::prefixed_value;
@@ -10,23 +11,29 @@ use crate::var_int::read_var_int;
 use crate::wire::Entries;
 use crate::wire::STACK_LEVEL;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct WireHead {
     pub count: i32,
     pub item: i32,
 }
 
-pub(crate) fn scan_stack(input: &mut &[u8], entries: Entries) -> Result<WireHead, WireError> {
-    mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || {
-        scan_budgeted_stack(input, entries)
-    })
-    .unwrap_or(Err(WireError::QuotaExceeded))
+impl WireHead {
+    pub(crate) fn kind(self) -> Option<Kind> {
+        if self.count <= 0 {
+            return None;
+        }
+        u16::try_from(self.item).ok().map(Kind)
+    }
 }
 
-fn scan_budgeted_stack(input: &mut &[u8], entries: Entries) -> Result<WireHead, WireError> {
+pub(crate) fn scan_stack(
+    input: &mut &[u8],
+    entries: Entries,
+    budget: &mut Budget,
+) -> Result<WireHead, WireError> {
     let head = read_head(input)?;
     if head.count > 0 {
-        scan_patch(&SHAPES, input, entries, &mut |_, _| {}, &mut |_| {})?;
+        scan_patch(&SHAPES, input, entries, &mut |_, _| {}, &mut |_| {}, budget)?;
     }
     Ok(head)
 }
@@ -36,15 +43,13 @@ pub fn scan_wire<'a>(
     input: &mut &'a [u8],
     added: &mut impl FnMut(ComponentType, &'a [u8]),
     removed: &mut impl FnMut(ComponentType),
+    budget: &mut Budget,
 ) -> Result<WireHead, WireError> {
-    mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || {
-        let head = read_head(input)?;
-        if head.count > 0 {
-            scan_patch(table, input, Entries::Bare, added, removed)?;
-        }
-        Ok(head)
-    })
-    .unwrap_or(Err(WireError::QuotaExceeded))
+    let head = read_head(input)?;
+    if head.count > 0 {
+        scan_patch(table, input, Entries::Bare, added, removed, budget)?;
+    }
+    Ok(head)
 }
 
 pub(crate) fn read_head(input: &mut &[u8]) -> Result<WireHead, WireError> {
@@ -62,15 +67,16 @@ pub(crate) fn scan_patch<'a>(
     entries: Entries,
     added: &mut impl FnMut(ComponentType, &'a [u8]),
     removed: &mut impl FnMut(ComponentType),
+    budget: &mut Budget,
 ) -> Result<(), WireError> {
     let value_level = STACK_LEVEL + 2;
     let values = length(input)?;
     let removals = length(input)?;
     for _ in 0..values {
         let component = read_type(table, input)?;
-        let check = |value: &mut &'a [u8]| {
+        let mut check = |value: &mut &'a [u8]| {
             table
-                .check(component, value, value_level)
+                .check(component, value, value_level, budget)
                 .map_err(WireError::of_shape)
         };
         let value = match entries {

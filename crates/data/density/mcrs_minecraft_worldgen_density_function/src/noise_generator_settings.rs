@@ -106,6 +106,7 @@ pub struct NoiseGeneratorSettings {
     pub noise_router: RouterFunctions,
     pub material_rule: ResourceLocationBuf,
     pub spawn_target: Vec<SpawnTargetPoint>,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub sea_level: i32,
     pub disable_mob_generation: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

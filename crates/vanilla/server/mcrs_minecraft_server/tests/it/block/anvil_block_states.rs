@@ -4,8 +4,8 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_voxel::BlockStateId;
 
 fn text(value: &PropertyValue) -> String {
@@ -28,20 +28,20 @@ fn state_properties(block: &BlockEntry, state: BlockStateId) -> Vec<(&str, &Prop
     values
 }
 
-fn entry(name: &str, properties: &[(&str, String)]) -> NbtTag {
-    let mut entry = NbtCompound::new();
-    entry.put_string("id", name.to_string());
+fn entry(name: &str, properties: &[(&str, String)]) -> Tag {
+    let mut entry = Compound::new();
+    entry.insert("id", name.to_string());
     if !properties.is_empty() {
-        let mut props = NbtCompound::new();
+        let mut props = Compound::new();
         for (key, value) in properties {
-            props.put_string(key, value.clone());
+            props.insert(*key, value.clone());
         }
-        entry.put_component("properties", props);
+        entry.insert("properties", props);
     }
-    NbtTag::Compound(entry)
+    Tag::Compound(entry)
 }
 
-fn default_entry(block: &BlockEntry) -> NbtTag {
+fn default_entry(block: &BlockEntry) -> Tag {
     let properties: Vec<(&str, String)> = state_properties(block, block.default_state_id)
         .iter()
         .map(|(name, value)| (*name, text(value)))
@@ -49,64 +49,63 @@ fn default_entry(block: &BlockEntry) -> NbtTag {
     entry(block.identifier.as_str(), &properties)
 }
 
-fn section(y: i8, palette: Vec<NbtTag>) -> NbtTag {
+fn section(y: i8, palette: Vec<Tag>) -> Tag {
     let len = palette.len();
-    let mut states = NbtCompound::new();
-    states.put_list("palette", palette);
+    let mut states = Compound::new();
+    states.insert("palette", palette);
     if len > 1 {
         let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(4);
         let bits = mcrs_minecraft_chunk::Bits::new(bits).unwrap();
         let indices: Vec<u16> = (0..4096).map(|i| (i % len) as u16).collect();
-        states.put(
+        states.insert(
             "data",
-            NbtTag::LongArray(
+            Tag::from(
                 mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
                     .into_vec(),
             ),
         );
     }
-    let mut section = NbtCompound::new();
-    section.put_byte("Y", y);
-    section.put_component("block_states", states);
-    NbtTag::Compound(section)
+    let mut section = Compound::new();
+    section.insert("Y", y);
+    section.insert("block_states", states);
+    Tag::Compound(section)
 }
 
-fn section_with_light(y: i8, palette: Vec<NbtTag>, sky: u8, block: u8) -> NbtTag {
-    let NbtTag::Compound(mut section) = section(y, palette) else {
+fn section_with_light(y: i8, palette: Vec<Tag>, sky: u8, block: u8) -> Tag {
+    let Tag::Compound(mut section) = section(y, palette) else {
         unreachable!()
     };
-    section.put(
+    section.insert(
         "SkyLight",
-        NbtTag::ByteArray(vec![sky; LIGHT_BYTES].into_boxed_slice()),
+        Tag::ByteArray(vec![sky; LIGHT_BYTES].into_boxed_slice()),
     );
-    section.put(
+    section.insert(
         "BlockLight",
-        NbtTag::ByteArray(vec![block; LIGHT_BYTES].into_boxed_slice()),
+        Tag::ByteArray(vec![block; LIGHT_BYTES].into_boxed_slice()),
     );
-    NbtTag::Compound(section)
+    Tag::Compound(section)
 }
 
-fn chunk(sections: Vec<NbtTag>) -> Result<Chunk, ChunkError> {
+fn chunk(sections: Vec<Tag>) -> Result<Chunk, ChunkError> {
     chunk_with_y_pos(Some(-4), sections)
 }
 
-fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, ChunkError> {
-    let mut root = NbtCompound::new();
-    root.put_int("DataVersion", mcrs_minecraft_core::VERSION.world_version);
-    root.put_int("xPos", 0);
-    root.put_int("zPos", 0);
+fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<Tag>) -> Result<Chunk, ChunkError> {
+    let mut root = Compound::new();
+    root.insert("DataVersion", mcrs_minecraft_core::VERSION.world_version);
+    root.insert("xPos", 0);
+    root.insert("zPos", 0);
     if let Some(y_pos) = y_pos {
-        root.put_int("yPos", y_pos);
+        root.insert("yPos", y_pos);
     }
-    root.put_string("status", "minecraft:full".to_string());
-    root.put_bool("isLightOn", true);
-    root.put_long("InhabitedTime", 0);
-    root.put_long("LastUpdate", 0);
-    root.put_list("sections", sections);
-    let bytes = mcrs_minecraft_nbt::Nbt::new(String::new(), root)
-        .write()
-        .unwrap()
-        .to_vec();
+    root.insert("status", "minecraft:full".to_string());
+    root.insert("isLightOn", true);
+    root.insert("InhabitedTime", 0_i64);
+    root.insert("LastUpdate", 0_i64);
+    root.insert("sections", sections);
+    let mut file = Vec::new();
+    root.write_file(&mut file, "").unwrap();
+    let bytes = file;
     parse_chunk(
         &bytes,
         &mut CorpusBlockStates(block_definitions()),
@@ -119,7 +118,7 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, 
     )
 }
 
-fn resolve(sections: Vec<(i8, Vec<NbtTag>)>) -> Result<Vec<u32>, ChunkError> {
+fn resolve(sections: Vec<(i8, Vec<Tag>)>) -> Result<Vec<u32>, ChunkError> {
     let lens: Vec<usize> = sections.iter().map(|(_, palette)| palette.len()).collect();
     let chunk = chunk(
         sections
@@ -150,7 +149,7 @@ fn every_state_of_a_stair_and_a_note_block_round_trips() {
         let states: Vec<BlockStateId> = (0..block.state_count)
             .filter_map(|offset| block.state_at(offset))
             .collect();
-        let palette: Vec<NbtTag> = states
+        let palette: Vec<Tag> = states
             .iter()
             .map(|&state| {
                 let properties: Vec<(&str, String)> = state_properties(block, state)
@@ -353,12 +352,12 @@ fn overworld_sections_with_blocks(chunk: Chunk) -> Vec<i32> {
 
 fn a_record_without_y_pos_places_a_section_without_y_at_zero() {
     let stone = block_definitions().block("minecraft:stone").unwrap();
-    let NbtTag::Compound(mut section) = section(5, vec![default_entry(stone)]) else {
+    let Tag::Compound(mut section) = section(5, vec![default_entry(stone)]) else {
         unreachable!()
     };
-    section.child_tags.retain(|(name, _)| name != "Y");
-    let chunk = chunk_with_y_pos(None, vec![NbtTag::Compound(section)])
-        .expect("a record without yPos loads");
+    section.retain(|name, _| name != "Y");
+    let chunk =
+        chunk_with_y_pos(None, vec![Tag::Compound(section)]).expect("a record without yPos loads");
     assert_eq!(overworld_sections_with_blocks(chunk), [0]);
 }
 
@@ -394,7 +393,7 @@ mod exhaustive {
     #[test]
     fn every_block_default_state_round_trips_through_the_palette() {
         let definitions = block_definitions();
-        let palette: Vec<NbtTag> = definitions.blocks().iter().map(default_entry).collect();
+        let palette: Vec<Tag> = definitions.blocks().iter().map(default_entry).collect();
         let ids = resolve(vec![(0, palette)]).expect("every default state resolves");
 
         let mismatched: Vec<String> = definitions

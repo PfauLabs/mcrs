@@ -1,7 +1,7 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Direction, Frame, Records, SessionState, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    AddedTag, Ctx, Handled, Outcome, RegistryEntry, child_mut, drop_source_only_attributes,
+    AddedTag, Ctx, Handled, Outcome, RegistryEntry, drop_source_only_attributes,
     drop_source_only_tracks,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
@@ -221,8 +221,8 @@ pub(crate) fn transfer(
     Ok(Handled::Done)
 }
 
-fn fill_sounds(tag: &mut NbtTag, form: &SoundForm) {
-    let NbtTag::Compound(root) = tag else {
+fn fill_sounds(tag: &mut Tag, form: &SoundForm) {
+    let Tag::Compound(root) = tag else {
         return;
     };
     if form.groups.is_empty() {
@@ -230,19 +230,19 @@ fn fill_sounds(tag: &mut NbtTag, form: &SoundForm) {
         return;
     }
     for group in form.groups {
-        if root.get(group).is_none() {
-            root.put_component(group, NbtCompound::new());
+        if !root.contains_key(group) {
+            root.insert(*group, Compound::new());
         }
-        if let Some(NbtTag::Compound(compound)) = child_mut(root, group) {
+        if let Some(Tag::Compound(compound)) = root.get_mut(group) {
             fill_fields(compound, form.fields);
         }
     }
 }
 
-fn fill_fields(compound: &mut NbtCompound, fields: &[&str]) {
+fn fill_fields(compound: &mut Compound, fields: &[&str]) {
     for field in fields {
-        if compound.get(field).is_none() {
-            compound.put_string(field, EMPTY_SOUND.to_string());
+        if !compound.contains_key(field) {
+            compound.insert(*field, EMPTY_SOUND.to_string());
         }
     }
 }

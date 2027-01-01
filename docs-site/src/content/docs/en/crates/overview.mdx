@@ -401,7 +401,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_login_rsa` | The key exchange of the RSA login form: the secret and challenge encryption and the session server hash |
 | `mcrs_minecraft_login_x25519` | The key exchange of the X25519 login form: key agreement, derivation, signature and authentication digest |
 | `mcrs_minecraft_move_report` | The movement that a client reports: the values of the serverbound movement packets |
-| `mcrs_minecraft_nbt` | NBT tags and the Nbt type, their big-endian binary read and write, their wire codecs and the read budget |
+| `mcrs_minecraft_nbt` | The NBT of Minecraft: Java Edition: a borrowed read of its bytes, an owned tree, the writes, the wire codecs and the read budget |
 | `mcrs_minecraft_nbt_path` | An NBT path read from text, and its selection, get-or-create and set on NBT tags |
 | `mcrs_minecraft_nbt_serde` | The serde format of NBT over the binary form and the tag tree, the gzip files and serde values on the wire |
 | `mcrs_minecraft_profile` | Game profiles, their properties and the resolvable profile of a player head |

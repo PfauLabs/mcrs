@@ -12,6 +12,7 @@ use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_profile::Profile;
@@ -21,10 +22,9 @@ use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::BlockStateNumber;
-use mcrs_minecraft_wire::{BlockStates, Decode, Encode};
+use mcrs_minecraft_wire::{BlockStates, Decode, Encode, Sink};
 use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use mcrs_voxel::BlockPos;
-use std::io::Write;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -34,13 +34,14 @@ pub struct MetadataEntry<'a> {
 }
 
 impl mcrs_minecraft_protocol::Encode for MetadataEntry<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        mcrs_minecraft_protocol::wire::ensure!(
-            self.index != METADATA_END,
-            "entity data index {METADATA_END} is the end marker"
-        );
-        self.index.encode(&mut w)?;
-        self.value.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        if self.index == METADATA_END {
+            return Err(mcrs_minecraft_protocol::Error::invalid(
+                "an entity data index is the end marker",
+            ));
+        }
+        self.index.encode(out)?;
+        self.value.encode(out)
     }
 }
 
@@ -65,11 +66,11 @@ pub struct MobLooks {
 pub struct Metadata<'a>(pub Vec<MetadataEntry<'a>>);
 
 impl mcrs_minecraft_protocol::Encode for Metadata<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         for entry in &self.0 {
-            entry.encode(&mut w)?;
+            entry.encode(out)?;
         }
-        METADATA_END.encode(w)
+        METADATA_END.encode(out)
     }
 }
 
@@ -109,7 +110,7 @@ impl Metadata<'_> {
         }
         self.0.into_iter().try_for_each(|entry| match entry.value {
             MetaDataValue::Slot(stack) => stack
-                .read(names)
+                .read(names, &mut Budget::default())
                 .map(drop)
                 .map_err(|error| ResolveError::new(error.to_string())),
             MetaDataValue::CatVariant(id) => named(lookup, id),
@@ -213,8 +214,8 @@ pub enum MetaDataValue<'a> {
 pub struct OptionalBlockState(pub Option<BlockStateNumber>);
 
 impl mcrs_minecraft_protocol::Encode for OptionalBlockState {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        encode_registry_id(self.0.map_or(0, |state| state.0), w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        encode_registry_id(self.0.map_or(0, |state| state.0), out)
     }
 }
 
@@ -229,8 +230,8 @@ impl mcrs_minecraft_protocol::Decode<'_> for OptionalBlockState {
 pub struct OptionalUnsignedInt(pub Option<u32>);
 
 impl mcrs_minecraft_protocol::Encode for OptionalUnsignedInt {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        VarInt(self.0.map_or(0, |value| value as i32 + 1)).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(self.0.map_or(0, |value| value as i32 + 1)).encode(out)
     }
 }
 

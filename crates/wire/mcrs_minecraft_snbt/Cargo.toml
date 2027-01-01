@@ -1,12 +1,13 @@
 [package]
 name = "mcrs_minecraft_snbt"
-description = "The read and the write of stringified NBT as the game reads and writes it"
+description = "Read and write stringified NBT (SNBT) as Minecraft: Java Edition does"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-
-[lib]
-doctest = false
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["minecraft", "snbt", "nbt", "parser"]
+categories = ["parser-implementations", "encoding", "game-development", "no-std"]
 
 [lints]
 workspace = true
@@ -14,9 +15,10 @@ workspace = true
 [dependencies]
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_wire.workspace = true
-unicode_names2.workspace = true
+unicode_names2 = { workspace = true, features = ["no_std"] }
 
 [dev-dependencies]
+mcrs_minecraft_data_value.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 mcrs_minecraft_fixtures.workspace = true

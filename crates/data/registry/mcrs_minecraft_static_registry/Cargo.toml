@@ -10,12 +10,13 @@ doctest = false
 
 [features]
 default = []
-std = ["dep:mcrs_minecraft_wire", "dep:serde"]
+std = ["dep:mcrs_minecraft_wire", "dep:rustc-hash", "dep:serde"]
 
 [dependencies]
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_wire = { workspace = true, optional = true }
+rustc-hash = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]

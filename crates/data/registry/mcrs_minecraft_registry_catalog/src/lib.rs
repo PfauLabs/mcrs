@@ -3,89 +3,347 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Names {
-    Listed(&'static [ResourceLocation<'static>]),
+    Listed {
+        names: &'static [ResourceLocation<'static>],
+        id: fn(ResourceLocation<'_>) -> Option<u16>,
+    },
     Reported,
 }
 
+fn place_in(names: &[ResourceLocation<'static>], name: ResourceLocation<'_>) -> Option<u16> {
+    u16::try_from(names.iter().position(|known| *known == name)?).ok()
+}
+
+macro_rules! listed {
+    (enum $registry:ty) => {
+        Names::Listed {
+            names: <$registry>::ENTRIES,
+            id: |name| <$registry>::get(name).map(|entry| entry as u16),
+        }
+    };
+    (list $names:expr) => {
+        Names::Listed {
+            names: $names,
+            id: |name| place_in($names, name),
+        }
+    };
+}
+
 pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[
-    (mcrs_minecraft_block_key::registry_keys::GAME_EVENT.location(), Names::Listed(mcrs_minecraft_block_key::game_event_keys::GameEvent::ENTRIES)),
-    (mcrs_minecraft_sound_key::registry_keys::SOUND_EVENT.location(), Names::Reported),
-    (mcrs_minecraft_block_key::registry_keys::FLUID.location(), Names::Listed(mcrs_minecraft_block_key::fluid_keys::Fluid::ENTRIES)),
-    (mcrs_minecraft_mob_effect_key::registry_keys::MOB_EFFECT.location(), Names::Listed(mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect::ENTRIES)),
-    (mcrs_minecraft_keys::DISPENSE_BEHAVIOR_TYPE, Names::Listed(DISPENSE_BEHAVIOR_TYPE_ENTRIES)),
-    (mcrs_minecraft_block_key::registry_keys::BLOCK.location(), Names::Listed(mcrs_minecraft_block_key::block_keys::Block::ENTRIES)),
-    (mcrs_minecraft_keys::DEBUG_SUBSCRIPTION, Names::Listed(DEBUG_SUBSCRIPTION_ENTRIES)),
-    (mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE.location(), Names::Listed(mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::ENTRIES)),
-    (mcrs_minecraft_item_key::registry_keys::ITEM.location(), Names::Listed(mcrs_minecraft_item_key::item_keys::Item::ENTRIES)),
-    (mcrs_minecraft_potion::registry_keys::POTION.location(), Names::Listed(mcrs_minecraft_potion::potion_keys::Potion::ENTRIES)),
-    (mcrs_minecraft_particle_key::registry_keys::PARTICLE_TYPE.location(), Names::Listed(mcrs_minecraft_particle_key::particle_type_keys::ParticleType::ENTRIES)),
-    (mcrs_minecraft_block_key::registry_keys::BLOCK_ENTITY_TYPE.location(), Names::Listed(mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType::ENTRIES)),
-    (mcrs_minecraft_predicate_key::registry_keys::CUSTOM_STAT.location(), Names::Listed(mcrs_minecraft_predicate_key::custom_stat_keys::CustomStat::ENTRIES)),
-    (mcrs_minecraft_chunk_key::registry_keys::CHUNK_STATUS.location(), Names::Listed(mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::ENTRIES)),
-    (mcrs_minecraft_menu_key::registry_keys::MENU.location(), Names::Listed(mcrs_minecraft_menu_key::menu_keys::MenuType::ENTRIES)),
-    (mcrs_minecraft_keys::RECIPE_TYPE, Names::Listed(RECIPE_TYPE_ENTRIES)),
-    (mcrs_minecraft_recipe_key::registry_keys::RECIPE_SERIALIZER.location(), Names::Listed(mcrs_minecraft_recipe_key::recipe_serializer_keys::RecipeSerializer::ENTRIES)),
-    (mcrs_minecraft_attribute_key::registry_keys::ATTRIBUTE.location(), Names::Listed(mcrs_minecraft_attribute_key::attribute_keys::Attribute::ENTRIES)),
-    (mcrs_minecraft_particle_key::registry_keys::POSITION_SOURCE_TYPE.location(), Names::Listed(mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType::ENTRIES)),
-    (mcrs_minecraft_keys::COMMAND_ARGUMENT_TYPE, Names::Listed(mcrs_minecraft_keys::command_argument_type::ENTRIES)),
-    (mcrs_minecraft_keys::COMMAND_SUGGESTION_TYPE, Names::Listed(mcrs_minecraft_keys::command_suggestion_type::ENTRIES)),
-    (mcrs_minecraft_predicate_key::registry_keys::STAT_TYPE.location(), Names::Listed(mcrs_minecraft_predicate_key::stat_type_keys::StatType::ENTRIES)),
-    (mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_TYPE.location(), Names::Listed(mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType::ENTRIES)),
-    (mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_PROFESSION.location(), Names::Listed(mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession::ENTRIES)),
-    (mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE, Names::Listed(POINT_OF_INTEREST_TYPE_ENTRIES)),
-    (mcrs_minecraft_keys::MEMORY_MODULE_TYPE, Names::Listed(MEMORY_MODULE_TYPE_ENTRIES)),
-    (mcrs_minecraft_keys::SENSOR_TYPE, Names::Listed(SENSOR_TYPE_ENTRIES)),
-    (mcrs_minecraft_environment_key::registry_keys::ACTIVITY.location(), Names::Listed(mcrs_minecraft_environment_key::activity_keys::Activity::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::LOOT_POOL_ENTRY_TYPE.location(), Names::Listed(mcrs_minecraft_loot::loot_pool_entry_type_keys::LootPoolEntryType::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::LOOT_FUNCTION_TYPE.location(), Names::Listed(mcrs_minecraft_loot::loot_function_type_keys::LootFunctionType::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::LOOT_CONDITION_TYPE.location(), Names::Listed(mcrs_minecraft_loot::loot_condition_type_keys::LootConditionType::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::CONTEXT_FLOAT_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_loot::context_float_provider_type_keys::ContextFloatProviderType::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::CONTEXT_INT_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_loot::context_int_provider_type_keys::ContextIntProviderType::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::LOOT_NBT_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_loot::loot_nbt_provider_type_keys::LootNbtProviderType::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::LOOT_SCORE_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_loot::loot_score_provider_type_keys::LootScoreProviderType::ENTRIES)),
-    (mcrs_minecraft_value_provider_key::registry_keys::FLOAT_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_value_provider_key::float_provider_type_keys::FloatProviderType::ENTRIES)),
-    (mcrs_minecraft_value_provider_key::registry_keys::INT_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_value_provider_key::int_provider_type_keys::IntProviderType::ENTRIES)),
-    (mcrs_minecraft_value_provider_key::registry_keys::HEIGHT_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_value_provider_key::height_provider_type_keys::HeightProviderType::ENTRIES)),
-    (mcrs_minecraft_block_key::registry_keys::BLOCK_PREDICATE_TYPE.location(), Names::Listed(mcrs_minecraft_block_key::block_predicate_type_keys::BlockPredicateType::ENTRIES)),
-    (mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE_PLACEMENT.location(), Names::Listed(mcrs_minecraft_worldgen_key::structure_placement_keys::StructurePlacementType::ENTRIES)),
-    (mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE_TYPE.location(), Names::Listed(mcrs_minecraft_worldgen_key::structure_type_keys::StructureType::ENTRIES)),
-    (mcrs_minecraft_block_key::registry_keys::BLOCK_STATE_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType::ENTRIES)),
-    (mcrs_minecraft_worldgen_key::registry_keys::BIOME_SOURCE.location(), Names::Listed(mcrs_minecraft_worldgen_key::biome_source_keys::BiomeSourceType::ENTRIES)),
-    (mcrs_minecraft_dimension_key::registry_keys::CHUNK_GENERATOR.location(), Names::Listed(mcrs_minecraft_dimension_key::chunk_generator_keys::ChunkGeneratorType::ENTRIES)),
-    (mcrs_minecraft_worldgen_key::registry_keys::POOL_ALIAS_BINDING.location(), Names::Listed(mcrs_minecraft_worldgen_key::pool_alias_binding_keys::PoolAliasBindingType::ENTRIES)),
-    (mcrs_minecraft_keys::CREATIVE_MODE_TAB, Names::Listed(mcrs_minecraft_keys::creative_mode_tab::ENTRIES)),
-    (mcrs_minecraft_keys::TRIGGER_TYPE, Names::Listed(TRIGGER_TYPE_ENTRIES)),
-    (mcrs_minecraft_keys::NUMBER_FORMAT_TYPE, Names::Listed(NUMBER_FORMAT_TYPE_ENTRIES)),
-    (mcrs_minecraft_item_component_key::registry_keys::DATA_COMPONENT_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType::ENTRIES)),
-    (mcrs_minecraft_game_rule_key::registry_keys::GAME_RULE.location(), Names::Listed(mcrs_minecraft_game_rule_key::game_rule_keys::GameRule::ENTRIES)),
-    (mcrs_minecraft_predicate_key::registry_keys::ENTITY_SUB_PREDICATE_TYPE.location(), Names::Listed(mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType::ENTRIES)),
-    (mcrs_minecraft_item_component_key::registry_keys::DATA_COMPONENT_PREDICATE_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType::ENTRIES)),
-    (mcrs_minecraft_map_decoration::registry_keys::MAP_DECORATION_TYPE.location(), Names::Listed(mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType::ENTRIES)),
-    (mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_EFFECT_COMPONENT_TYPE.location(), Names::Listed(mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType::ENTRIES)),
-    (mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_LEVEL_BASED_VALUE_TYPE.location(), Names::Listed(mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType::ENTRIES)),
-    (mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_ENTITY_EFFECT_TYPE.location(), Names::Listed(mcrs_minecraft_enchantment_key::enchantment_entity_effect_type_keys::EnchantmentEntityEffectType::ENTRIES)),
-    (mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE.location(), Names::Listed(mcrs_minecraft_enchantment_key::enchantment_location_based_effect_type_keys::EnchantmentLocationBasedEffectType::ENTRIES)),
-    (mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_VALUE_EFFECT_TYPE.location(), Names::Listed(mcrs_minecraft_enchantment_key::enchantment_value_effect_type_keys::EnchantmentValueEffectType::ENTRIES)),
-    (mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_PROVIDER_TYPE.location(), Names::Listed(mcrs_minecraft_enchantment_key::enchantment_provider_type_keys::EnchantmentProviderType::ENTRIES)),
-    (mcrs_minecraft_item_component_key::registry_keys::CONSUME_EFFECT_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectType::ENTRIES)),
-    (mcrs_minecraft_recipe_key::registry_keys::RECIPE_DISPLAY.location(), Names::Listed(mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType::ENTRIES)),
-    (mcrs_minecraft_recipe_key::registry_keys::SLOT_DISPLAY.location(), Names::Listed(mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType::ENTRIES)),
-    (mcrs_minecraft_recipe_key::registry_keys::RECIPE_BOOK_CATEGORY.location(), Names::Listed(mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory::ENTRIES)),
-    (mcrs_minecraft_keys::TICKET_TYPE, Names::Listed(TICKET_TYPE_ENTRIES)),
-    (mcrs_minecraft_keys::INCOMING_RPC_METHODS, Names::Listed(INCOMING_RPC_METHODS_ENTRIES)),
-    (mcrs_minecraft_keys::OUTGOING_RPC_METHODS, Names::Listed(OUTGOING_RPC_METHODS_ENTRIES)),
-    (mcrs_minecraft_entity_data_key::registry_keys::SPAWN_CONDITION_TYPE.location(), Names::Listed(mcrs_minecraft_entity_data_key::spawn_condition_type_keys::SpawnConditionType::ENTRIES)),
-    (mcrs_minecraft_item_component_key::registry_keys::DIALOG_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::dialog_type_keys::DialogType::ENTRIES)),
-    (mcrs_minecraft_item_component_key::registry_keys::DIALOG_ACTION_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType::ENTRIES)),
-    (mcrs_minecraft_item_component_key::registry_keys::INPUT_CONTROL_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::input_control_type_keys::InputControlType::ENTRIES)),
-    (mcrs_minecraft_item_component_key::registry_keys::DIALOG_BODY_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType::ENTRIES)),
-    (mcrs_minecraft_keys::PERMISSION_TYPE, Names::Listed(PERMISSION_TYPE_ENTRIES)),
-    (mcrs_minecraft_keys::PERMISSION_CHECK_TYPE, Names::Listed(PERMISSION_CHECK_TYPE_ENTRIES)),
-    (mcrs_minecraft_environment_key::registry_keys::ENVIRONMENT_ATTRIBUTE.location(), Names::Listed(mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute::ENTRIES)),
-    (mcrs_minecraft_keys::ATTRIBUTE_TYPE, Names::Listed(ATTRIBUTE_TYPE_ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::SLOT_SOURCE_TYPE.location(), Names::Listed(mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType::ENTRIES)),
-    (mcrs_minecraft_loot::registry_keys::CONTEXT_KEY_SET.location(), Names::Listed(mcrs_minecraft_loot::context_key_set_keys::ContextKeySet::ENTRIES)),
-    (mcrs_minecraft_keys::TEST_FUNCTION, Names::Listed(TEST_FUNCTION_ENTRIES)),
+    (
+        mcrs_minecraft_block_key::registry_keys::GAME_EVENT.location(),
+        listed!(enum mcrs_minecraft_block_key::game_event_keys::GameEvent),
+    ),
+    (
+        mcrs_minecraft_sound_key::registry_keys::SOUND_EVENT.location(),
+        Names::Reported,
+    ),
+    (
+        mcrs_minecraft_block_key::registry_keys::FLUID.location(),
+        listed!(enum mcrs_minecraft_block_key::fluid_keys::Fluid),
+    ),
+    (
+        mcrs_minecraft_mob_effect_key::registry_keys::MOB_EFFECT.location(),
+        listed!(enum mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect),
+    ),
+    (
+        mcrs_minecraft_keys::DISPENSE_BEHAVIOR_TYPE,
+        listed!(list DISPENSE_BEHAVIOR_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_block_key::registry_keys::BLOCK.location(),
+        listed!(enum mcrs_minecraft_block_key::block_keys::Block),
+    ),
+    (
+        mcrs_minecraft_keys::DEBUG_SUBSCRIPTION,
+        listed!(list DEBUG_SUBSCRIPTION_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE.location(),
+        listed!(enum mcrs_minecraft_entity_type_key::entity_type_keys::EntityType),
+    ),
+    (
+        mcrs_minecraft_item_key::registry_keys::ITEM.location(),
+        listed!(enum mcrs_minecraft_item_key::item_keys::Item),
+    ),
+    (
+        mcrs_minecraft_potion::registry_keys::POTION.location(),
+        listed!(enum mcrs_minecraft_potion::potion_keys::Potion),
+    ),
+    (
+        mcrs_minecraft_particle_key::registry_keys::PARTICLE_TYPE.location(),
+        listed!(enum mcrs_minecraft_particle_key::particle_type_keys::ParticleType),
+    ),
+    (
+        mcrs_minecraft_block_key::registry_keys::BLOCK_ENTITY_TYPE.location(),
+        listed!(enum mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType),
+    ),
+    (
+        mcrs_minecraft_predicate_key::registry_keys::CUSTOM_STAT.location(),
+        listed!(enum mcrs_minecraft_predicate_key::custom_stat_keys::CustomStat),
+    ),
+    (
+        mcrs_minecraft_chunk_key::registry_keys::CHUNK_STATUS.location(),
+        listed!(enum mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus),
+    ),
+    (
+        mcrs_minecraft_menu_key::registry_keys::MENU.location(),
+        listed!(enum mcrs_minecraft_menu_key::menu_keys::MenuType),
+    ),
+    (
+        mcrs_minecraft_keys::RECIPE_TYPE,
+        listed!(list RECIPE_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_recipe_key::registry_keys::RECIPE_SERIALIZER.location(),
+        listed!(enum mcrs_minecraft_recipe_key::recipe_serializer_keys::RecipeSerializer),
+    ),
+    (
+        mcrs_minecraft_attribute_key::registry_keys::ATTRIBUTE.location(),
+        listed!(enum mcrs_minecraft_attribute_key::attribute_keys::Attribute),
+    ),
+    (
+        mcrs_minecraft_particle_key::registry_keys::POSITION_SOURCE_TYPE.location(),
+        listed!(enum mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType),
+    ),
+    (
+        mcrs_minecraft_keys::COMMAND_ARGUMENT_TYPE,
+        listed!(list mcrs_minecraft_keys::command_argument_type::ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::COMMAND_SUGGESTION_TYPE,
+        listed!(list mcrs_minecraft_keys::command_suggestion_type::ENTRIES),
+    ),
+    (
+        mcrs_minecraft_predicate_key::registry_keys::STAT_TYPE.location(),
+        listed!(enum mcrs_minecraft_predicate_key::stat_type_keys::StatType),
+    ),
+    (
+        mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_TYPE.location(),
+        listed!(enum mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType),
+    ),
+    (
+        mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_PROFESSION.location(),
+        listed!(enum mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession),
+    ),
+    (
+        mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE,
+        listed!(list POINT_OF_INTEREST_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::MEMORY_MODULE_TYPE,
+        listed!(list MEMORY_MODULE_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::SENSOR_TYPE,
+        listed!(list SENSOR_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_environment_key::registry_keys::ACTIVITY.location(),
+        listed!(enum mcrs_minecraft_environment_key::activity_keys::Activity),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::LOOT_POOL_ENTRY_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::loot_pool_entry_type_keys::LootPoolEntryType),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::LOOT_FUNCTION_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::loot_function_type_keys::LootFunctionType),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::LOOT_CONDITION_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::loot_condition_type_keys::LootConditionType),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::CONTEXT_FLOAT_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::context_float_provider_type_keys::ContextFloatProviderType),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::CONTEXT_INT_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::context_int_provider_type_keys::ContextIntProviderType),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::LOOT_NBT_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::loot_nbt_provider_type_keys::LootNbtProviderType),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::LOOT_SCORE_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::loot_score_provider_type_keys::LootScoreProviderType),
+    ),
+    (
+        mcrs_minecraft_value_provider_key::registry_keys::FLOAT_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_value_provider_key::float_provider_type_keys::FloatProviderType),
+    ),
+    (
+        mcrs_minecraft_value_provider_key::registry_keys::INT_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_value_provider_key::int_provider_type_keys::IntProviderType),
+    ),
+    (
+        mcrs_minecraft_value_provider_key::registry_keys::HEIGHT_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_value_provider_key::height_provider_type_keys::HeightProviderType),
+    ),
+    (
+        mcrs_minecraft_block_key::registry_keys::BLOCK_PREDICATE_TYPE.location(),
+        listed!(enum mcrs_minecraft_block_key::block_predicate_type_keys::BlockPredicateType),
+    ),
+    (
+        mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE_PLACEMENT.location(),
+        listed!(enum mcrs_minecraft_worldgen_key::structure_placement_keys::StructurePlacementType),
+    ),
+    (
+        mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE_TYPE.location(),
+        listed!(enum mcrs_minecraft_worldgen_key::structure_type_keys::StructureType),
+    ),
+    (
+        mcrs_minecraft_block_key::registry_keys::BLOCK_STATE_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType),
+    ),
+    (
+        mcrs_minecraft_worldgen_key::registry_keys::BIOME_SOURCE.location(),
+        listed!(enum mcrs_minecraft_worldgen_key::biome_source_keys::BiomeSourceType),
+    ),
+    (
+        mcrs_minecraft_dimension_key::registry_keys::CHUNK_GENERATOR.location(),
+        listed!(enum mcrs_minecraft_dimension_key::chunk_generator_keys::ChunkGeneratorType),
+    ),
+    (
+        mcrs_minecraft_worldgen_key::registry_keys::POOL_ALIAS_BINDING.location(),
+        listed!(enum mcrs_minecraft_worldgen_key::pool_alias_binding_keys::PoolAliasBindingType),
+    ),
+    (
+        mcrs_minecraft_keys::CREATIVE_MODE_TAB,
+        listed!(list mcrs_minecraft_keys::creative_mode_tab::ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::TRIGGER_TYPE,
+        listed!(list TRIGGER_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::NUMBER_FORMAT_TYPE,
+        listed!(list NUMBER_FORMAT_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_item_component_key::registry_keys::DATA_COMPONENT_TYPE.location(),
+        listed!(enum mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType),
+    ),
+    (
+        mcrs_minecraft_game_rule_key::registry_keys::GAME_RULE.location(),
+        listed!(enum mcrs_minecraft_game_rule_key::game_rule_keys::GameRule),
+    ),
+    (
+        mcrs_minecraft_predicate_key::registry_keys::ENTITY_SUB_PREDICATE_TYPE.location(),
+        listed!(enum mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType),
+    ),
+    (
+        mcrs_minecraft_item_component_key::registry_keys::DATA_COMPONENT_PREDICATE_TYPE.location(),
+        listed!(enum mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType),
+    ),
+    (
+        mcrs_minecraft_map_decoration::registry_keys::MAP_DECORATION_TYPE.location(),
+        listed!(enum mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType),
+    ),
+    (
+        mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_EFFECT_COMPONENT_TYPE.location(),
+        listed!(enum mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType),
+    ),
+    (
+        mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_LEVEL_BASED_VALUE_TYPE
+            .location(),
+        listed!(enum mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType),
+    ),
+    (
+        mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_ENTITY_EFFECT_TYPE.location(),
+        listed!(enum mcrs_minecraft_enchantment_key::enchantment_entity_effect_type_keys::EnchantmentEntityEffectType),
+    ),
+    (
+        mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE
+            .location(),
+        listed!(enum mcrs_minecraft_enchantment_key::enchantment_location_based_effect_type_keys::EnchantmentLocationBasedEffectType),
+    ),
+    (
+        mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_VALUE_EFFECT_TYPE.location(),
+        listed!(enum mcrs_minecraft_enchantment_key::enchantment_value_effect_type_keys::EnchantmentValueEffectType),
+    ),
+    (
+        mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT_PROVIDER_TYPE.location(),
+        listed!(enum mcrs_minecraft_enchantment_key::enchantment_provider_type_keys::EnchantmentProviderType),
+    ),
+    (
+        mcrs_minecraft_item_component_key::registry_keys::CONSUME_EFFECT_TYPE.location(),
+        listed!(enum mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectType),
+    ),
+    (
+        mcrs_minecraft_recipe_key::registry_keys::RECIPE_DISPLAY.location(),
+        listed!(enum mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType),
+    ),
+    (
+        mcrs_minecraft_recipe_key::registry_keys::SLOT_DISPLAY.location(),
+        listed!(enum mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType),
+    ),
+    (
+        mcrs_minecraft_recipe_key::registry_keys::RECIPE_BOOK_CATEGORY.location(),
+        listed!(enum mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory),
+    ),
+    (
+        mcrs_minecraft_keys::TICKET_TYPE,
+        listed!(list TICKET_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::INCOMING_RPC_METHODS,
+        listed!(list INCOMING_RPC_METHODS_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::OUTGOING_RPC_METHODS,
+        listed!(list OUTGOING_RPC_METHODS_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_entity_data_key::registry_keys::SPAWN_CONDITION_TYPE.location(),
+        listed!(enum mcrs_minecraft_entity_data_key::spawn_condition_type_keys::SpawnConditionType),
+    ),
+    (
+        mcrs_minecraft_item_component_key::registry_keys::DIALOG_TYPE.location(),
+        listed!(enum mcrs_minecraft_item_component_key::dialog_type_keys::DialogType),
+    ),
+    (
+        mcrs_minecraft_item_component_key::registry_keys::DIALOG_ACTION_TYPE.location(),
+        listed!(enum mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType),
+    ),
+    (
+        mcrs_minecraft_item_component_key::registry_keys::INPUT_CONTROL_TYPE.location(),
+        listed!(enum mcrs_minecraft_item_component_key::input_control_type_keys::InputControlType),
+    ),
+    (
+        mcrs_minecraft_item_component_key::registry_keys::DIALOG_BODY_TYPE.location(),
+        listed!(enum mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType),
+    ),
+    (
+        mcrs_minecraft_keys::PERMISSION_TYPE,
+        listed!(list PERMISSION_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_keys::PERMISSION_CHECK_TYPE,
+        listed!(list PERMISSION_CHECK_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_environment_key::registry_keys::ENVIRONMENT_ATTRIBUTE.location(),
+        listed!(enum mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute),
+    ),
+    (
+        mcrs_minecraft_keys::ATTRIBUTE_TYPE,
+        listed!(list ATTRIBUTE_TYPE_ENTRIES),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::SLOT_SOURCE_TYPE.location(),
+        listed!(enum mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType),
+    ),
+    (
+        mcrs_minecraft_loot::registry_keys::CONTEXT_KEY_SET.location(),
+        listed!(enum mcrs_minecraft_loot::context_key_set_keys::ContextKeySet),
+    ),
+    (
+        mcrs_minecraft_keys::TEST_FUNCTION,
+        listed!(list TEST_FUNCTION_ENTRIES),
+    ),
 ];
 
 const ATTRIBUTE_TYPE_ENTRIES: &[ResourceLocation<'static>] = &[

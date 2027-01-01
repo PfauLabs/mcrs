@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 use crate::driver::down;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_translation_core::Edits;
@@ -119,7 +118,7 @@ fn bodies(records: &[Record], id: i32) -> Vec<&[u8]> {
         .collect()
 }
 
-type Registries = Vec<(String, BTreeMap<String, NbtTag>)>;
+type Registries = Vec<(String, BTreeMap<String, Tag>)>;
 
 fn registries(records: &[Record]) -> Registries {
     bodies(
@@ -128,7 +127,7 @@ fn registries(records: &[Record]) -> Registries {
     )
     .into_iter()
     .map(|mut body| {
-        let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut body)).unwrap();
+        let packet = ClientboundRegistryData::decode(&mut body).unwrap();
         let entries = packet
             .entries
             .into_iter()

@@ -1,24 +1,22 @@
-use derive_more::Deref;
-use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use std::fmt;
-use std::io::Write;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Deref)]
+use mcrs_minecraft_wire::{Decode, Encode};
+
+const STEPS_PER_TURN: f32 = 256.0;
+
+#[derive(Copy, Clone, PartialEq, Eq, Default, Encode, Decode)]
 pub struct ByteAngle(pub u8);
 
 impl ByteAngle {
-    pub fn from_degrees(degrees: f32) -> ByteAngle {
-        ByteAngle((degrees * 256.0 / 360.0).floor() as i32 as u8)
+    #[must_use]
+    pub fn from_degrees(degrees: f32) -> Self {
+        let steps = (degrees / 360.0 * STEPS_PER_TURN).floor() as i32;
+        Self(steps as u8)
     }
 
+    #[must_use]
     pub fn to_degrees(self) -> f32 {
-        f32::from(self.0 as i8) / 256.0 * 360.0
-    }
-}
-
-impl fmt::Debug for ByteAngle {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self, f)
+        f32::from(self.0.cast_signed()) * (360.0 / STEPS_PER_TURN)
     }
 }
 
@@ -28,14 +26,8 @@ impl fmt::Display for ByteAngle {
     }
 }
 
-impl Encode for ByteAngle {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
-    }
-}
-
-impl Decode<'_> for ByteAngle {
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        u8::decode(r).map(ByteAngle)
+impl fmt::Debug for ByteAngle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
     }
 }

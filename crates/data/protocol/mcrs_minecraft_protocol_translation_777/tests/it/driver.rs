@@ -3,6 +3,7 @@ use mcrs_minecraft_item_shape::{SHAPES_777, ShapeTable};
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -194,7 +195,7 @@ fn split_records(records: &[u8]) -> Vec<Vec<u8>> {
 pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    match add_lengths(table, stack, &mut out) {
+    match add_lengths(table, stack, &mut out, &mut Budget::default()) {
         Ok(()) => out,
         Err(_) => body.to_vec(),
     }
@@ -203,6 +204,6 @@ pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
 pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    strip_lengths(&SHAPES, stack, &mut out).unwrap();
+    strip_lengths(&SHAPES, stack, &mut out, &mut Budget::default()).unwrap();
     out
 }

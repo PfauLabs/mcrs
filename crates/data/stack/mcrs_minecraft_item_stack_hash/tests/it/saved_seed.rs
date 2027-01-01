@@ -1,5 +1,6 @@
 use std::fs;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
@@ -7,7 +8,7 @@ use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
@@ -100,7 +101,7 @@ fn refused_fixture() -> Vec<Refused> {
     file.refused
 }
 
-fn refusals(sources: Vec<(String, String, NbtTag)>) -> Vec<String> {
+fn refusals(sources: Vec<(String, String, Tag)>) -> Vec<String> {
     assert!(!sources.is_empty(), "the sources hold values");
     sources
         .into_iter()
@@ -492,12 +493,13 @@ fn rows() -> Vec<Row> {
 fn the_saved_seed_accepts_and_refuses_each_row_in_json_and_nbt() {
     let mut failures = Vec::new();
     for row in rows() {
-        let tag: NbtTag = serde_json::from_str(&row.saved).expect("the row holds JSON");
+        let tag: Tag = free_nbt(&mut serde_json::Deserializer::from_str(&row.saved))
+            .expect("the row holds JSON");
         let json = seed(
             &row.kind,
             &mut serde_json::Deserializer::from_str(&row.saved),
         );
-        let nbt = seed(&row.kind, TagDeserializer(tag));
+        let nbt = seed(&row.kind, TagDeserializer(tag.view()));
         if [json, nbt] != [row.json, row.nbt] {
             failures.push(format!(
                 "{} {}: expected json {:?} and nbt {:?}, json {json:?}, nbt {nbt:?}",

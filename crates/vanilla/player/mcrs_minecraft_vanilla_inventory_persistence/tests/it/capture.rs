@@ -1,5 +1,5 @@
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
@@ -33,7 +33,7 @@ fn inv_cls_003_a_leave_folds_the_cursor_and_the_craft_grid_into_the_inventory() 
         let written = capture(world, player, reason);
 
         let inventory = written
-            .get_as::<Vec<NbtCompound>>(&["Inventory"])
+            .get_as::<Vec<Compound>>(&["Inventory"])
             .expect("the inventory decodes")
             .expect("the inventory");
         assert_eq!(

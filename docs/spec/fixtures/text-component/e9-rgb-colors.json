@@ -1,0 +1,249 @@
+[
+ {
+  "name": "digits_1",
+  "input": {
+   "text": "x",
+   "color": "#f"
+  },
+  "json": {
+   "text": "x",
+   "color": "#00000F"
+  },
+  "nbt": "0a080005636f6c6f720007233030303030460800047465787400017800",
+  "snbt": "{color:\"#00000F\",text:\"x\"}"
+ },
+ {
+  "name": "digits_8_zero",
+  "input": {
+   "text": "x",
+   "color": "#00000000"
+  },
+  "json": {
+   "text": "x",
+   "color": "#000000"
+  },
+  "nbt": "0a080005636f6c6f720007233030303030300800047465787400017800",
+  "snbt": "{color:\"#000000\",text:\"x\"}"
+ },
+ {
+  "name": "digits_9",
+  "input": {
+   "text": "x",
+   "color": "#000abcdef"
+  },
+  "json": {
+   "text": "x",
+   "color": "#ABCDEF"
+  },
+  "nbt": "0a080005636f6c6f720007234142434445460800047465787400017800",
+  "snbt": "{color:\"#ABCDEF\",text:\"x\"}"
+ },
+ {
+  "name": "digits_40",
+  "input": {
+   "text": "x",
+   "color": "#00000000000000000000000000000000000000ff"
+  },
+  "json": {
+   "text": "x",
+   "color": "#0000FF"
+  },
+  "nbt": "0a080005636f6c6f720007233030303046460800047465787400017800",
+  "snbt": "{color:\"#0000FF\",text:\"x\"}"
+ },
+ {
+  "name": "plus",
+  "input": {
+   "text": "x",
+   "color": "#+ff"
+  },
+  "json": {
+   "text": "x",
+   "color": "#0000FF"
+  },
+  "nbt": "0a080005636f6c6f720007233030303046460800047465787400017800",
+  "snbt": "{color:\"#0000FF\",text:\"x\"}"
+ },
+ {
+  "name": "plus_digits_8",
+  "input": {
+   "text": "x",
+   "color": "#+00FFFFFF"
+  },
+  "json": {
+   "text": "x",
+   "color": "#FFFFFF"
+  },
+  "nbt": "0a080005636f6c6f720007234646464646460800047465787400017800",
+  "snbt": "{color:\"#FFFFFF\",text:\"x\"}"
+ },
+ {
+  "name": "minus_zero",
+  "input": {
+   "text": "x",
+   "color": "#-0"
+  },
+  "json": {
+   "text": "x",
+   "color": "#000000"
+  },
+  "nbt": "0a080005636f6c6f720007233030303030300800047465787400017800",
+  "snbt": "{color:\"#000000\",text:\"x\"}"
+ },
+ {
+  "name": "minus_zeros",
+  "input": {
+   "text": "x",
+   "color": "#-000000"
+  },
+  "json": {
+   "text": "x",
+   "color": "#000000"
+  },
+  "nbt": "0a080005636f6c6f720007233030303030300800047465787400017800",
+  "snbt": "{color:\"#000000\",text:\"x\"}"
+ },
+ {
+  "name": "largest",
+  "input": {
+   "text": "x",
+   "color": "#ffffff"
+  },
+  "json": {
+   "text": "x",
+   "color": "#FFFFFF"
+  },
+  "nbt": "0a080005636f6c6f720007234646464646460800047465787400017800",
+  "snbt": "{color:\"#FFFFFF\",text:\"x\"}"
+ },
+ {
+  "name": "minus_one",
+  "input": {
+   "text": "x",
+   "color": "#-1"
+  },
+  "error": "Color value out of range: #-1"
+ },
+ {
+  "name": "above_largest",
+  "input": {
+   "text": "x",
+   "color": "#1000000"
+  },
+  "error": "Color value out of range: #1000000"
+ },
+ {
+  "name": "above_int",
+  "input": {
+   "text": "x",
+   "color": "#100000000"
+  },
+  "error": "Invalid color value: #100000000"
+ },
+ {
+  "name": "no_digits",
+  "input": {
+   "text": "x",
+   "color": "#"
+  },
+  "error": "Invalid color value: #"
+ },
+ {
+  "name": "plus_only",
+  "input": {
+   "text": "x",
+   "color": "#+"
+  },
+  "error": "Invalid color value: #+"
+ },
+ {
+  "name": "minus_only",
+  "input": {
+   "text": "x",
+   "color": "#-"
+  },
+  "error": "Invalid color value: #-"
+ },
+ {
+  "name": "two_signs",
+  "input": {
+   "text": "x",
+   "color": "#+-0"
+  },
+  "error": "Invalid color value: #+-0"
+ },
+ {
+  "name": "space",
+  "input": {
+   "text": "x",
+   "color": "# ff"
+  },
+  "error": "Invalid color value: # ff"
+ },
+ {
+  "name": "prefix_0x",
+  "input": {
+   "text": "x",
+   "color": "#0xff"
+  },
+  "error": "Invalid color value: #0xff"
+ },
+ {
+  "name": "digit_g",
+  "input": {
+   "text": "x",
+   "color": "#fg"
+  },
+  "error": "Invalid color value: #fg"
+ },
+ {
+  "name": "underscore",
+  "input": {
+   "text": "x",
+   "color": "#f_f"
+  },
+  "error": "Invalid color value: #f_f"
+ },
+ {
+  "name": "arabic_digit",
+  "input": {
+   "text": "x",
+   "color": "#١"
+  },
+  "json": {
+   "text": "x",
+   "color": "#000001"
+  },
+  "nbt": "0a080005636f6c6f720007233030303030310800047465787400017800",
+  "snbt": "{color:\"#000001\",text:\"x\"}"
+ },
+ {
+  "name": "fullwidth_letter",
+  "input": {
+   "text": "x",
+   "color": "#ＦＦ"
+  },
+  "json": {
+   "text": "x",
+   "color": "#0000FF"
+  },
+  "nbt": "0a080005636f6c6f720007233030303046460800047465787400017800",
+  "snbt": "{color:\"#0000FF\",text:\"x\"}"
+ },
+ {
+  "name": "hash_twice",
+  "input": {
+   "text": "x",
+   "color": "##ff"
+  },
+  "error": "Invalid color value: ##ff"
+ },
+ {
+  "name": "name_upper",
+  "input": {
+   "text": "x",
+   "color": "RED"
+  },
+  "error": "Invalid color name: RED"
+ }
+]

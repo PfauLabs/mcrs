@@ -1,7 +1,7 @@
 use alloc::format;
 
 use mcrs_minecraft_nbt::Error;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -25,7 +25,7 @@ pub trait GeneratorSettings: Serialize + DeserializeOwned {
         }
         Ok(ChunkGenerator::Plugin(OpenEntry {
             id: Self::TYPE.to_buf(),
-            fields: DataValue::from(NbtTag::Compound(to_nbt_compound(&self)?)),
+            fields: DataValue::from(Tag::Compound(to_nbt_compound(&self)?)),
         }))
     }
 

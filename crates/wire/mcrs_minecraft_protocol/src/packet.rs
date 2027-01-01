@@ -1,36 +1,36 @@
 use std::fmt;
-use std::io::Write;
 use std::marker::PhantomData;
 
-use serde::{Deserialize, Serialize};
+use mcrs_minecraft_wire::{Encode, Result, Sink, VarInt};
 
-use crate::{Context, Encode, Result, VarInt};
+use mcrs_minecraft_nbt::Budget;
 
-pub trait Packet: std::fmt::Debug {
+pub trait Packet: fmt::Debug {
     const ID: i32;
     const NAME: &'static str;
     const SIDE: PacketSide;
     const STATE: ConnectionState;
 
-    fn encode_with_id(&self, mut w: impl Write) -> Result<()>
+    fn charge_nbt(&self, _budget: &mut Budget) -> Result<()> {
+        Ok(())
+    }
+
+    fn encode_with_id(&self, out: &mut impl Sink) -> Result<()>
     where
         Self: Encode,
     {
-        VarInt(Self::ID)
-            .encode(&mut w)
-            .context("failed to encode packet ID")?;
-
-        self.encode(w)
+        VarInt(Self::ID).encode(out)?;
+        self.encode(out)
     }
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PacketSide {
     Clientbound,
     Serverbound,
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub enum ConnectionState {
     Handshaking,
@@ -40,17 +40,17 @@ pub enum ConnectionState {
     Game,
 }
 
-pub struct EncodedBody<'a, P>(&'a [u8], PhantomData<fn() -> P>);
+pub struct EncodedBody<'a, P> {
+    body: &'a [u8],
+    packet: PhantomData<fn() -> P>,
+}
 
 impl<'a, P: Packet> EncodedBody<'a, P> {
     pub fn new(body: &'a [u8]) -> Self {
-        Self(body, PhantomData)
-    }
-}
-
-impl<P: Packet> fmt::Debug for EncodedBody<'_, P> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} ({} bytes)", P::NAME, self.0.len())
+        Self {
+            body,
+            packet: PhantomData,
+        }
     }
 }
 
@@ -62,7 +62,14 @@ impl<P: Packet> Packet for EncodedBody<'_, P> {
 }
 
 impl<P> Encode for EncodedBody<'_, P> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        Ok(w.write_all(self.0)?)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        out.put(self.body);
+        Ok(())
+    }
+}
+
+impl<P: Packet> fmt::Debug for EncodedBody<'_, P> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} ({} bytes)", P::NAME, self.body.len())
     }
 }

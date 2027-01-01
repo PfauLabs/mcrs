@@ -1,8 +1,7 @@
-use std::io::Write;
-
 use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide, Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
+use mcrs_minecraft_wire::Sink;
 
 use crate::entry_bytes::EntryBytes;
 
@@ -27,9 +26,9 @@ impl Packet for EntityDataRecord<'_> {
 }
 
 impl Encode for EntityDataRecord<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.entity_id.encode(&mut w)?;
-        w.write_all(self.entries.as_bytes())?;
-        METADATA_END.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.entity_id.encode(out)?;
+        out.put(self.entries.as_bytes());
+        METADATA_END.encode(out)
     }
 }

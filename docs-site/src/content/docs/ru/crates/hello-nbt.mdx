@@ -3,7 +3,7 @@ title: Разбор SNBT в своем проекте
 description: Git-зависимость на mcrs_minecraft_snbt и около пятнадцати строк, которые разбирают строку stringified NBT и пишут ее обратно.
 sidebar:
   order: 2
-translated_from: f8fb518ba
+translated_from: 89e6c0b25
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -21,11 +21,11 @@ import Status from '~/components/Status.astro';
 
 ```toml
 [dependencies]
-mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
-mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
+mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "<commit>" }
+mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "<commit>" }
 ```
 
-Всегда указывайте `rev`, потому что релизов на crates.io нет, а `main` двигается с каждым снапшотом игры. Одинаковый `rev` у двух крейтов нужен потому, что типы тегов, которые возвращает `mcrs_minecraft_snbt`, приходят из `mcrs_minecraft_nbt`.
+Замените `<commit>` на полный хеш коммита из `main`. Всегда указывайте `rev`, потому что релизов на crates.io нет, а `main` двигается с каждым снапшотом игры. Одинаковый `rev` у двух крейтов нужен потому, что типы тегов, которые возвращает `mcrs_minecraft_snbt`, приходят из `mcrs_minecraft_nbt`.
 
 Еще понадобится nightly-компилятор. Репозиторий закрепляет `nightly-2026-09-02` в [`rust-toolchain.toml`](https://github.com/PfauLabs/mcrs/blob/main/rust-toolchain.toml), но этот файл действует только внутри чекаута mcrs, так что nightly для своего проекта вы выбираете сами. Собирается ли `mcrs_minecraft_snbt` еще и на stable, никто не проверял. Сборка на stable входит в работу, после которой крейты можно будет публиковать.[^321]
 
@@ -36,22 +36,22 @@ mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518b
 Положите этот код в `src/main.rs`:
 
 ```rust
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_snbt::{parse_compound, write};
 
 fn main() {
     let compound = parse_compound("{Health:20.0f, Name:\"Alex\", Pos:[1.5d, 64.0d, -3.0d]}")
         .expect("valid SNBT");
 
-    println!("{:?}", compound.get_string("Name"));  // Some("Alex")
-    println!("{:?}", compound.get("Health"));       // Some(Float(20.0))
+    println!("{:?}", compound.get_str("Name"));  // Some("Alex")
+    println!("{:?}", compound.get("Health"));    // Some(Float(20.0))
 
     // Bad input gives an error with a key and a position, not a panic.
     let error = parse_compound("{Health:}").unwrap_err();
     println!("{error}");
 
     // Writing gives the text the game would write.
-    println!("{}", write(&NbtTag::Compound(compound)));
+    println!("{}", write(&Tag::Compound(compound)));
 }
 ```
 
@@ -62,7 +62,7 @@ fn main() {
 | `parse_compound` | Читает текст, в котором один compound и больше ничего |
 | `parse_tag` | Читает текст, в котором один любой тег и больше ничего |
 | `read_tag`, `read_compound` | Начинают с позиции в более длинном тексте и сообщают, где остановились. Это нужно парсеру команд |
-| `NbtCompound` | Дает типизированные методы `get_*` и `put_*`, например `get_string`, `get_int` и `get_compound` |
+| `Compound` | Хранит именованные теги. `get` возвращает тег, `get_str`, `get_list` и `get_compound` возвращают тег одного вида, а `insert` и `remove` меняют compound. Чтобы получить число, вызовите `as_number` у тега |
 | `SnbtError` | Содержит `kind` и байтовую `position` |
 | `write` | Печатает тег так же, как игра, поэтому `1.` превращается в `1.0d`, а список печатается в компактной форме |
 
@@ -70,9 +70,9 @@ fn main() {
 
 ## Бинарный формат лежит в mcrs_minecraft_nbt
 
-SNBT - только текстовая сторона. Бинарное чтение и запись, сжатие и поддержка serde находятся в [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), том самом крейте, от которого вы уже зависите ради типов тегов.
+SNBT - только текстовая сторона. Бинарное чтение и запись типов тегов находятся в [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), том самом крейте, от которого вы уже зависите ради типов тегов. Чтение один раз проверяет байты и потом может отдавать их без копирования. У крейта две фичи, обе по умолчанию выключены: `serde` добавляет serde-трейты типам тегов, а `wire` добавляет трейты кодеков протокола. Формат serde и gzip-файлы находятся в [`mcrs_minecraft_nbt_serde`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt_serde).
 
-Бинарный кодек пишет и читает NBT только в big-endian, формате Java Edition. Функции `mcrs_minecraft_nbt_serde`, такие как `from_bytes` и `to_bytes`, не принимают кодировку.
+Бинарный кодек пишет и читает NBT только в big-endian, формате Java Edition. Функции `mcrs_minecraft_nbt_serde`, такие как `from_network`, `from_file` и `write_network`, не принимают кодировку. Каждое чтение получает бюджет, который ограничивает число байтов и тегов.
 
 Дальше: [Использование крейтов в своем проекте](/docs/ru/crates/use-as-library/), там описаны ограничения пути через git. Другие крейты ищите в [карте крейтов](/docs/ru/crates/overview/).
 

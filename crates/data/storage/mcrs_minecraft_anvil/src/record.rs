@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_nbt_serde::{nbt_int_array, nbt_long_array};
+use mcrs_minecraft_nbt_serde::{as_int_array, as_long_array};
 use serde::de::{Error, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -25,7 +25,7 @@ pub struct Heightmaps {
 
 fn longs<S: Serializer>(value: &Option<Vec<i64>>, serializer: S) -> Result<S::Ok, S::Error> {
     match value {
-        Some(words) => nbt_long_array(words, serializer),
+        Some(words) => as_long_array(words, serializer),
         None => serializer.serialize_none(),
     }
 }
@@ -66,7 +66,7 @@ fn int_arrays<S: Serializer>(
 
     impl Serialize for Ints<'_> {
         fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-            nbt_int_array(self.0, serializer)
+            as_int_array(self.0, serializer)
         }
     }
 

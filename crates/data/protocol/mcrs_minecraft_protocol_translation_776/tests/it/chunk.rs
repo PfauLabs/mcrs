@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
@@ -85,23 +85,18 @@ pub fn single_biomes() -> Vec<u8> {
     [vec![0], var_int(1)].concat()
 }
 
-fn nbt(compound: &NbtCompound) -> Vec<u8> {
+fn nbt(compound: &Compound) -> Vec<u8> {
     let mut out = Vec::new();
     compound.encode(&mut out).unwrap();
     out
 }
 
-fn compound(fields: Vec<(&str, NbtTag)>) -> NbtCompound {
-    NbtCompound {
-        child_tags: fields
-            .into_iter()
-            .map(|(key, tag)| (key.to_owned(), tag))
-            .collect(),
-    }
+fn compound(fields: Vec<(&str, Tag)>) -> Compound {
+    Compound::from_iter(fields.into_iter().map(|(key, tag)| (key.to_owned(), tag)))
 }
 
-fn string(text: &str) -> NbtTag {
-    NbtTag::String(text.to_owned())
+fn string(text: &str) -> Tag {
+    Tag::from(text.to_owned())
 }
 
 pub fn masks(sets: [&[u8]; 4]) -> Vec<u8> {
@@ -252,19 +247,19 @@ fn an_indirect_palette_keeps_its_data_and_maps_its_entries() {
     assert_eq!(&translated[start..start + expected.len()], &expected[..]);
 }
 
-fn entity_nbt(body: &[u8]) -> NbtCompound {
+fn entity_nbt(body: &[u8]) -> Compound {
     let mut input = body;
-    NbtCompound::decode(&mut input).unwrap()
+    Compound::decode(&mut input).unwrap()
 }
 
-pub fn entity_chunk(data: &NbtCompound) -> Vec<u8> {
+pub fn entity_chunk(data: &Compound) -> Vec<u8> {
     let entity = [vec![0x21, 0, 5], var_int(7), nbt(data)].concat();
     let section = [vec![0, 0, 0, 0], vec![0], var_int(0), single_biomes()].concat();
     let light = [masks([&[], &[], &[], &[]]), no_arrays()].concat();
     chunk_body(&section, &entity, 1, &light)
 }
 
-fn translated_entity(data: &NbtCompound) -> NbtCompound {
+fn translated_entity(data: &Compound) -> Compound {
     let (_, translated) = translate(
         clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &entity_chunk(data),
@@ -278,36 +273,39 @@ fn translated_entity(data: &NbtCompound) -> NbtCompound {
 
 #[test]
 fn a_decorated_pot_gets_the_list_of_sherds() {
-    let stack = |id: &str| NbtTag::Compound(compound(vec![("id", string(id))]));
+    let stack = |id: &str| Tag::Compound(compound(vec![("id", string(id))]));
     let data = compound(vec![(
         "sherds",
-        NbtTag::Compound(compound(vec![
+        Tag::Compound(compound(vec![
             ("back", stack("minecraft:angler_pottery_sherd")),
             ("front", stack("minecraft:arms_up_pottery_sherd")),
             ("left", string("minecraft:blade_pottery_sherd")),
         ])),
     )]);
-    let expected = NbtTag::List(vec![
+    let expected = Tag::from(vec![
         string("minecraft:angler_pottery_sherd"),
         string("minecraft:blade_pottery_sherd"),
         string("minecraft:brick"),
         string("minecraft:arms_up_pottery_sherd"),
     ]);
-    assert_eq!(translated_entity(&data).get("sherds"), Some(&expected));
+    assert_eq!(
+        translated_entity(&data).get("sherds"),
+        Some(expected.view())
+    );
 }
 
 #[test]
 fn a_block_state_of_a_spawn_data_takes_the_26_2_form() {
-    let state = NbtTag::Compound(compound(vec![
+    let state = Tag::Compound(compound(vec![
         ("id", string("minecraft:oak_stairs")),
         (
             "properties",
-            NbtTag::Compound(compound(vec![("facing", string("east"))])),
+            Tag::Compound(compound(vec![("facing", string("east"))])),
         ),
     ]));
-    let spawn = NbtTag::Compound(compound(vec![(
+    let spawn = Tag::Compound(compound(vec![(
         "entity",
-        NbtTag::Compound(compound(vec![
+        Tag::Compound(compound(vec![
             ("id", string("minecraft:falling_block")),
             ("BlockState", state),
             ("DisplayState", string("minecraft:straw_bed")),
@@ -315,50 +313,47 @@ fn a_block_state_of_a_spawn_data_takes_the_26_2_form() {
     )]));
     let data = compound(vec![("SpawnData", spawn)]);
     let out = translated_entity(&data);
-    let Some(NbtTag::Compound(spawn)) = out.get("SpawnData") else {
+    let Some(spawn) = out.get_compound("SpawnData") else {
         panic!("spawn data");
     };
-    let Some(NbtTag::Compound(entity)) = spawn.get("entity") else {
+    let Some(entity) = spawn.get_compound("entity") else {
         panic!("entity");
     };
-    let expected_stairs = NbtTag::Compound(compound(vec![
+    let expected_stairs = Tag::Compound(compound(vec![
         ("Name", string("minecraft:oak_stairs")),
         (
             "Properties",
-            NbtTag::Compound(compound(vec![("facing", string("east"))])),
+            Tag::Compound(compound(vec![("facing", string("east"))])),
         ),
     ]));
-    assert_eq!(entity.get("BlockState"), Some(&expected_stairs));
-    let expected_snow = NbtTag::Compound(compound(vec![
+    assert_eq!(entity.get("BlockState"), Some(expected_stairs.view()));
+    let expected_snow = Tag::Compound(compound(vec![
         ("Name", string("minecraft:snow")),
         (
             "Properties",
-            NbtTag::Compound(compound(vec![("layers", string("3"))])),
+            Tag::Compound(compound(vec![("layers", string("3"))])),
         ),
     ]));
-    assert_eq!(entity.get("DisplayState"), Some(&expected_snow));
+    assert_eq!(entity.get("DisplayState"), Some(expected_snow.view()));
 }
 
 #[test]
 fn a_short_key_maps_only_in_an_id_position() {
-    let data = |spawned: &str, passenger: &str, state: NbtTag, item: &str| {
-        let passenger = NbtTag::Compound(compound(vec![("id", string(passenger))]));
+    let data = |spawned: &str, passenger: &str, state: Tag, item: &str| {
+        let passenger = Tag::Compound(compound(vec![("id", string(passenger))]));
         let entity = compound(vec![
             ("id", string(spawned)),
-            ("Passengers", NbtTag::List(vec![passenger])),
+            ("Passengers", Tag::from(vec![passenger])),
             ("BlockState", state),
         ]);
-        let spawn = compound(vec![("entity", NbtTag::Compound(entity))]);
+        let spawn = compound(vec![("entity", Tag::Compound(entity))]);
         compound(vec![
-            ("SpawnData", NbtTag::Compound(spawn)),
-            (
-                "Item",
-                NbtTag::Compound(compound(vec![("id", string(item))])),
-            ),
+            ("SpawnData", Tag::Compound(spawn)),
+            ("Item", Tag::Compound(compound(vec![("id", string(item))]))),
             ("final_state", string("straw_bed")),
         ])
     };
-    let state = |fields| NbtTag::Compound(compound(fields));
+    let state = |fields| Tag::Compound(compound(fields));
     let sent = data(
         "cushion",
         ":poplar_boat",
@@ -371,7 +366,7 @@ fn a_short_key_maps_only_in_an_id_position() {
         "minecraft:pale_oak_boat",
         state(vec![
             ("Name", string("minecraft:snow")),
-            ("Properties", NbtTag::Compound(properties)),
+            ("Properties", Tag::Compound(properties)),
         ]),
         "minecraft:cocoa_beans",
     );
@@ -380,12 +375,12 @@ fn a_short_key_maps_only_in_an_id_position() {
 
 #[test]
 fn the_block_entity_packet_maps_like_the_chunk_entity() {
-    let data = compound(vec![("sherds", NbtTag::Compound(compound(vec![])))]);
+    let data = compound(vec![("sherds", Tag::Compound(compound(vec![])))]);
     let body = [vec![0; 8], var_int(7), nbt(&data)].concat();
     let (id, translated) = translate(clientbound_v777::play_clientbound::BLOCK_ENTITY_DATA, &body);
     assert_eq!(id, clientbound_v776::play_clientbound::BLOCK_ENTITY_DATA);
     let out = entity_nbt(&translated[9..]);
-    let NbtTag::List(items) = out.get("sherds").unwrap() else {
+    let Some(items) = out.get_list("sherds") else {
         panic!("sherds list");
     };
     assert_eq!(items.len(), 4);
@@ -405,7 +400,7 @@ impl<'a> Reader<'a> {
             self.take(1);
             return;
         }
-        NbtCompound::decode(&mut self.0).unwrap();
+        Compound::decode(&mut self.0).unwrap();
     }
 
     fn var_int(&mut self) -> i32 {

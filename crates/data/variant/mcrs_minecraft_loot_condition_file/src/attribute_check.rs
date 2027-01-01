@@ -5,7 +5,7 @@ use mcrs_minecraft_environment_attribute::{
     AttributeReadError, AttributeType, AttributeValue, PlainValue, default_value, info,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -111,7 +111,7 @@ fn same_bits(first: &[f32], second: &[f32]) -> bool {
 
 fn accepts(kind: AttributeType, value: DataValueRef<'_>) -> bool {
     use AttributeType as T;
-    let boolean = value.kind() == DataKind::Bool || matches!(value.as_nbt(), Some(NbtTag::Byte(_)));
+    let boolean = value.kind() == DataKind::Bool || matches!(value.as_nbt(), Some(TagRef::Byte(_)));
     let number = value.kind() == DataKind::Number;
     let string = value.kind() == DataKind::String;
     let object = value.kind() == DataKind::Map;

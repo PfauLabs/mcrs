@@ -1,8 +1,7 @@
 use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
 use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
-use std::io::Write;
 
 pub const MIN_VILLAGER_LEVEL: i32 = 1;
 
@@ -63,10 +62,10 @@ impl From<Fields> for VillagerData {
 }
 
 impl Encode for VillagerData {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.kind.encode(&mut w)?;
-        self.profession.encode(&mut w)?;
-        VarInt(self.level()).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.kind.encode(out)?;
+        self.profession.encode(out)?;
+        VarInt(self.level()).encode(out)
     }
 }
 
@@ -81,20 +80,21 @@ impl Decode<'_> for VillagerData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::Compound;
+    use mcrs_minecraft_nbt::Tag;
+    use mcrs_minecraft_nbt::TagRef;
     use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 
-    fn compound(fields: &[(&str, NbtTag)]) -> NbtTag {
-        let mut compound = NbtCompound::default();
+    fn compound(fields: &[(&str, Tag)]) -> Tag {
+        let mut compound = Compound::default();
         for (name, tag) in fields {
-            compound.put(name, tag.clone());
+            compound.insert(*name, tag.clone());
         }
-        NbtTag::Compound(compound)
+        Tag::Compound(compound)
     }
 
-    fn text(value: &str) -> NbtTag {
-        NbtTag::String(value.to_owned())
+    fn text(value: &str) -> Tag {
+        Tag::from(value.to_owned())
     }
 
     #[test]
@@ -102,13 +102,13 @@ mod tests {
         use VillagerProfession::{Librarian, None as Unemployed};
         use VillagerType::{Plains, Snow};
 
-        let cases: [(&str, NbtTag, Result<VillagerData, ()>); 9] = [
+        let cases: [(&str, Tag, Result<VillagerData, ()>); 9] = [
             (
                 "all three fields",
                 compound(&[
                     ("type", text("minecraft:snow")),
                     ("profession", text("minecraft:librarian")),
-                    ("level", NbtTag::Int(3)),
+                    ("level", Tag::Int(3)),
                 ]),
                 Ok(VillagerData::new(Snow, Librarian, 3)),
             ),
@@ -121,13 +121,13 @@ mod tests {
                 "no type",
                 compound(&[
                     ("profession", text("minecraft:librarian")),
-                    ("level", NbtTag::Int(2)),
+                    ("level", Tag::Int(2)),
                 ]),
                 Ok(VillagerData::new(Plains, Librarian, 2)),
             ),
             (
                 "no profession",
-                compound(&[("type", text("minecraft:snow")), ("level", NbtTag::Int(2))]),
+                compound(&[("type", text("minecraft:snow")), ("level", Tag::Int(2))]),
                 Ok(VillagerData::new(Snow, Unemployed, 2)),
             ),
             (
@@ -140,12 +140,12 @@ mod tests {
             ),
             (
                 "a level below the first is raised to it",
-                compound(&[("level", NbtTag::Int(-4))]),
+                compound(&[("level", Tag::Int(-4))]),
                 Ok(VillagerData::new(Plains, Unemployed, 1)),
             ),
             (
                 "a level above the last is kept",
-                compound(&[("level", NbtTag::Int(9))]),
+                compound(&[("level", Tag::Int(9))]),
                 Ok(VillagerData::new(Plains, Unemployed, 9)),
             ),
             (
@@ -161,18 +161,25 @@ mod tests {
         ];
 
         for (label, nbt, expected) in cases {
-            let read = from_tag::<VillagerData>(nbt).map_err(drop);
+            let read = from_tag::<VillagerData>(&nbt).map_err(drop);
             assert_eq!(read, expected, "{label}");
             if let Ok(data) = read {
                 let written = to_nbt_tag(&data).unwrap();
-                assert_eq!(from_tag::<VillagerData>(written.clone()).unwrap(), data);
-                let NbtTag::Compound(written) = written else {
+                assert_eq!(from_tag::<VillagerData>(&written).unwrap(), data);
+                let Tag::Compound(written) = written else {
                     panic!("{label}: villager data is a compound");
                 };
-                assert_eq!(written.get_int("level"), Some(data.level()), "{label}");
-                assert_eq!(written.get_string("type"), Some(data.kind.as_static_str()));
                 assert_eq!(
-                    written.get_string("profession"),
+                    written.get("level"),
+                    Some(TagRef::Int(data.level())),
+                    "{label}"
+                );
+                assert_eq!(
+                    written.get_str("type").as_deref(),
+                    Some(data.kind.as_static_str())
+                );
+                assert_eq!(
+                    written.get_str("profession").as_deref(),
                     Some(data.profession.as_static_str())
                 );
             }

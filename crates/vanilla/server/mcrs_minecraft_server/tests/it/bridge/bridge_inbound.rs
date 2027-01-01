@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_network::{InboundSender, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
@@ -539,7 +539,7 @@ fn plugin_dispatcher(bytes: u64) -> PacketDispatcher {
     app.add_plugins(NetworkPlugin {
         address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0).into(),
         announce_on_lan: false,
-        nbt_budget: NbtBudget {
+        nbt_budget: Budget {
             bytes,
             tags: 262_144,
         },
@@ -562,13 +562,13 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
         (
             33_554_432,
             creative,
-            creative_slot_with_custom_data(2_097_148),
+            creative_slot_with_custom_data(2_097_014),
             true,
         ),
         (
             1_000_000,
             creative,
-            creative_slot_with_custom_data(2_097_148),
+            creative_slot_with_custom_data(2_097_014),
             false,
         ),
         (33_554_432, edit_book, edit_book_of(101), false),

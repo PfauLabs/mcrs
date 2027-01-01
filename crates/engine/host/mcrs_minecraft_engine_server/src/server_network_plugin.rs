@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_item_registries::registry_names::SetForm;
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
 use mcrs_minecraft_protocol::CompressionThreshold;
@@ -36,7 +36,7 @@ pub struct ServerNetworkPlugin {
     pub hide_online_players: bool,
     pub enable_status: bool,
     pub rate_limit: InboundRateLimit,
-    pub nbt_budget: NbtBudget,
+    pub nbt_budget: Budget,
     pub profile: ServerProfile,
     pub login_mode: LoginMode,
     pub login: LoginSettings,
@@ -73,7 +73,7 @@ impl Default for ServerNetworkPlugin {
             hide_online_players: false,
             enable_status: true,
             rate_limit: InboundRateLimit::default(),
-            nbt_budget: NbtBudget::default(),
+            nbt_budget: Budget::default(),
             profile: ServerProfile::default(),
             login_mode: LoginMode::default(),
             login: LoginSettings::default(),

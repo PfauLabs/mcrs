@@ -78,7 +78,6 @@ mcrs_minecraft_vanilla_mob_loot.workspace = true
 mcrs_minecraft_vanilla_mobs.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
-mcrs_minecraft_nbt_path.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_random_tick.workspace = true

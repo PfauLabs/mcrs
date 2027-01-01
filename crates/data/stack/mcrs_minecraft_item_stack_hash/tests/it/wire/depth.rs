@@ -10,10 +10,9 @@ use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
-use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use serde::Deserialize;
 
 use crate::common::stack;
@@ -21,8 +20,8 @@ use crate::common::var_int;
 use mcrs_minecraft_fixtures::unhex;
 
 use super::stack::{
-    STONE, assert_container_of_refused, frame_error, hash, hex, read_all, read_wire_with_length,
-    saved, stone_with, wire, wire_with_length, with_one_component, with_wire_bytes,
+    STONE, assert_container_of_refused, hash, hex, read_all, read_wire_with_length, saved,
+    stone_with, wire, wire_with_length, with_one_component, with_wire_bytes,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -46,17 +45,17 @@ impl Nesting {
         }
     }
 
-    fn saved_list(self, item: NbtCompound) -> NbtTag {
+    fn saved_list(self, item: Compound) -> Tag {
         let element = match self {
             Self::Bundle => item,
             Self::Container => {
-                let mut slot = NbtCompound::new();
-                slot.put("slot", NbtTag::Int(0));
-                slot.put("item", NbtTag::Compound(item));
+                let mut slot = Compound::new();
+                slot.insert("slot", Tag::Int(0));
+                slot.insert("item", Tag::Compound(item));
                 slot
             }
         };
-        NbtTag::List(vec![NbtTag::Compound(element)])
+        Tag::from(vec![Tag::Compound(element)])
     }
 
     fn json_list(self, item: &str) -> String {
@@ -110,19 +109,19 @@ impl Chain {
             .unwrap_or_default()
     }
 
-    fn saved(&self) -> NbtCompound {
+    fn saved(&self) -> Compound {
         let mut item = saved(&format!(
             r#"{{id:"minecraft:stone",components:{{{}}}}}"#,
             self.innermost_patch()
         ));
         for _ in 0..self.levels {
-            let mut components = NbtCompound::new();
-            components.put(
-                &format!("minecraft:{}", self.nesting.component()),
+            let mut components = Compound::new();
+            components.insert(
+                format!("minecraft:{}", self.nesting.component()),
                 self.nesting.saved_list(item),
             );
             item = saved(r#"{id:"minecraft:stone"}"#);
-            item.put("components", NbtTag::Compound(components));
+            item.insert("components", Tag::Compound(components));
         }
         item
     }
@@ -158,7 +157,7 @@ struct Row {
 fn read_json(json: &str) -> Result<ItemTemplate, SavedError> {
     let mut deserializer = serde_json::Deserializer::from_str(json);
     deserializer.disable_recursion_limit();
-    let compound = NbtCompound::deserialize(&mut deserializer).expect("the chain is valid JSON");
+    let compound = Compound::deserialize(&mut deserializer).expect("the chain is valid JSON");
     read_saved(&compound, &IndexedNames)
 }
 
@@ -319,9 +318,7 @@ fn refuse_deep_stacks() {
         let (bare, prefixed) = chain.wire();
         let from_bare = read_all(&bare, read_wire);
         let from_prefixed = read_all(&prefixed, read_wire_with_length);
-        let from_frame = WireStack::decode(&mut bare.as_slice())
-            .map(drop)
-            .map_err(|error| frame_error(&error));
+        let from_frame = WireStack::scan(&mut bare.as_slice(), &mut Budget::default()).map(drop);
         let from_saved =
             (readers == Readers::All).then(|| read_saved(&chain.saved(), &IndexedNames));
         let from_json = (readers == Readers::All).then(|| read_json(&chain.json()));
@@ -367,10 +364,8 @@ fn refuse_deep_stacks() {
     }
 
     for bundle_levels in [0, 1] {
-        let mut undecoded = stone_with_component(
-            "minecraft:entity_data",
-            NbtTag::Compound(nested_compound(600)),
-        );
+        let mut undecoded =
+            stone_with_component("minecraft:entity_data", Tag::Compound(nested_compound(600)));
         for _ in 0..bundle_levels {
             undecoded = stone_with_component(
                 "minecraft:bundle_contents",
@@ -386,9 +381,8 @@ fn refuse_deep_stacks() {
 
     for (levels, expected) in [(510, None), (511, Some(SavedError::TooDeep))] {
         let mut entity_data = nested_compound(levels);
-        entity_data.put("id", NbtTag::String("minecraft:pig".into()));
-        let saved_stack =
-            stone_with_component("minecraft:entity_data", NbtTag::Compound(entity_data));
+        entity_data.insert("id", Tag::String("minecraft:pig".into()));
+        let saved_stack = stone_with_component("minecraft:entity_data", Tag::Compound(entity_data));
         assert_eq!(
             read_saved(&saved_stack, &IndexedNames).err(),
             expected,
@@ -396,14 +390,14 @@ fn refuse_deep_stacks() {
         );
     }
 
-    let mut custom_data_bytes = WriteAdaptor::new(Vec::new());
-    NbtTag::Compound(nested_compound(511))
-        .serialize(&mut custom_data_bytes)
+    let mut custom_data_bytes = Vec::new();
+    Tag::Compound(nested_compound(511))
+        .write(&mut custom_data_bytes)
         .expect("a tag writes to a vector");
     let custom_data = with_wire_bytes(
         stack(STONE, 1),
         DataComponentType::CustomData.id().number(),
-        custom_data_bytes.into_inner(),
+        custom_data_bytes,
     );
     assert_eq!(
         write_saved(&custom_data, &IndexedNames),
@@ -411,19 +405,19 @@ fn refuse_deep_stacks() {
     );
 }
 
-fn stone_with_component(name: &str, value: NbtTag) -> NbtCompound {
-    let mut components = NbtCompound::new();
-    components.put(name, value);
+fn stone_with_component(name: &str, value: Tag) -> Compound {
+    let mut components = Compound::new();
+    components.insert(name, value);
     let mut stone = saved(r#"{id:"minecraft:stone"}"#);
-    stone.put("components", NbtTag::Compound(components));
+    stone.insert("components", Tag::Compound(components));
     stone
 }
 
-fn nested_compound(levels: usize) -> NbtCompound {
-    let mut compound = NbtCompound::new();
+fn nested_compound(levels: usize) -> Compound {
+    let mut compound = Compound::new();
     for _ in 1..levels {
-        let mut outer = NbtCompound::new();
-        outer.put("a", NbtTag::Compound(compound));
+        let mut outer = Compound::new();
+        outer.insert("a", Tag::Compound(compound));
         compound = outer;
     }
     compound
@@ -456,7 +450,8 @@ fn stk_shp_034_a_hidden_effect_of_a_consumable_counts_toward_the_depth() {
         .into_iter()
         .map(|levels| {
             let bytes = consumable_with_hidden_effects(levels);
-            read_wire(&mut bytes.as_slice(), names).map(|read| read.is_some())
+            read_wire(&mut bytes.as_slice(), names, &mut Budget::default())
+                .map(|read| read.is_some())
         })
         .collect();
     assert_eq!(reads, vec![Ok(true), Err(WireError::TooDeep)]);

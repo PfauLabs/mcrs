@@ -45,6 +45,7 @@ pub enum DispatchedHeightProvider {
         min_inclusive: VerticalAnchor,
         max_inclusive: VerticalAnchor,
         #[serde(default, skip_serializing_if = "is_default")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         plateau: i32,
     },
 }

@@ -9,8 +9,9 @@ The budget adds to the limits that other documents state. These limits stay as t
 
 - the frame limit of 2 097 151 bytes and the limit of 8 388 608 bytes for an inflated packet
   (`compression.md`, FRAME-003 and FRAME-007);
-- the depth of 512 levels and the quota of 2097152 bytes for one text (`text-component.md`,
-  TXT-NBT-005; `item-stack.md`, STK-SHP-004);
+- the depth of 512 levels of each network NBT (`nbt.md`, NBT-DEP-001);
+- the quota of 2097152 for the charge of one network NBT of a component or of a text (`nbt.md`,
+  NBT-LIM-001; `item-stack.md`, STK-SHP-076);
 - the limits on entries, lines and nested stacks in `item-stack.md`.
 
 Each of these limits applies to one value. A packet can hold many values, and a stack can hold
@@ -35,9 +36,11 @@ prescribe an architecture.
   the wire. For a String, it is the unsigned 16-bit number of bytes. For an array or a List, it is
   the signed 32-bit number of elements.
 - **Charge**: a number that the reader adds to a budget for each part of a tag that it reads
-  (NBQ-CHG-001). A charge is not a count of bytes on the wire.
+  (NBQ-CHG-001). It is not the charge of STK-SHP-076. A charge is not a count of bytes on the wire.
 - **Budget**: two limits and two totals: the byte limit with the charge total, and the tag limit
   with the tag total.
+- **Component quota**: the limit of 2097152 for one network NBT of a component (`item-stack.md`,
+  STK-SHP-076). It has its own charge, the **component charge**. It is not the budget.
 - **Decode unit**: the input that one budget covers (NBQ-UNIT-001).
 - **Quota error**: the decode error that the reader gives when a total of the budget is larger
   than its limit.
@@ -91,9 +94,15 @@ Out of scope:
   from a file.
 - **Behavior:** the input applies to each connection. The input does not change while the server
   runs.
-- **Behavior:** the depth limit of 512 levels is not an input. It stays as TXT-NBT-005 states.
-- **Behavior:** a user of the library who decodes a wire stack alone can give a budget. When the
-  user gives no budget, the reader uses the defaults of this table.
+- **Behavior:** the depth limit of 512 levels is not an input. It stays as NBT-DEP-001 (`nbt.md`)
+  states.
+- **Behavior:** the caller gives the budget to each read of a stack. No read uses a budget that its
+  caller did not give. The library offers the defaults of this table as one value.
+- **Behavior:** a caller can give a budget with no limit. That budget is for bytes that the caller
+  made, or that a budget already accepted.
+- **Behavior:** the decode of a packet uses no budget. It checks the structure and the depth of each
+  network NBT. After the decode, the server charges the NBT of a serverbound packet to the budget
+  of the plugin (NBQ-UNIT-001).
 
 Provenance: `design`. Both defaults are policy of mcrs, not values of the vanilla server. The byte
 limit `33554432` is `2^25`, the smallest power of two above the charge of the largest stack that
@@ -167,11 +176,19 @@ Wiki. Kind: semantic. Confidence: high.
 - **Behavior:** a string or an array that is not inside a network NBT adds nothing. For example,
   a page of `minecraft:writable_book_content` adds nothing.
 - **Behavior:** the budget of the next packet does not depend on the packet before it.
-- **Behavior:** the server applies the budget when it decodes the packet, before each check of the
-  packet. For example, the budget of a `set_creative_mode_slot` packet applies before the checks
-  of `inventory.md`, INV-CRE-003. A player who is not in creative mode thus gets the same refusal.
+- **Behavior:** the server applies the budget after it decodes the packet, before each check of the
+  values of the packet. The decode allocates no memory for the NBT and makes no index. For example,
+  the budget of a `set_creative_mode_slot` packet applies before the checks of `inventory.md`,
+  INV-CRE-003. A player who is not in creative mode thus gets the same refusal.
 - **Behavior:** the limits that the start of this document lists apply together with the budget.
   The first limit that fails gives the decode error.
+- **Behavior:** the component quota is part of the decode, so it applies before the budget of a packet. It
+  applies also when the caller gives a budget with no limit. Its refusal of a packet is that of
+  NBQ-REF-002.
+- **Behavior:** with the defaults of NBQ-CFG-001, one network NBT of a component cannot exceed the
+  budget. Its charge is at most three times its component charge, thus at most 6 291 456. Its tag total is
+  at most 161 320, because each tag in a List or in a Compound has a component charge of at least 13. Only
+  the sum of more than one network NBT can exceed the default budget.
 - **Example:** a library user gives a byte limit of 2 097 152. A stack holds a container with two
   stacks. Each of the two stacks has a `minecraft:custom_data` with a charge of 1 100 000. Each
   charge is less than the byte limit, but the sum is larger. The stack is refused (NBQ-VEC-010).
@@ -215,41 +232,55 @@ The reader adds the charges of this table to the charge total and the tag counts
   total `1 + 1 = 2`.
 
 Provenance: `design`. The charges follow the per-tag limiter of the NBT library of the public
-ViaVersion proxy, with two changes. A String costs `2 × L` with `L` in bytes, not in characters.
-A List adds its `N` tags at the head. Both changes let the reader charge before it reads the data
-(NBQ-CHG-002). The charge of an element slot and of an end byte makes an empty Compound or an empty
-List cost more than its one byte on the wire. Kind: deviation (section 6). Confidence: high.
+ViaVersion proxy, with two changes. A String costs `2 × L` with `L` in bytes, not in characters. A
+List adds its `N` tags at the head. Both changes let the reader charge before it allocates memory
+for the data (NBQ-CHG-002). The charge of an element slot and of an end byte makes an empty Compound
+or an empty List cost more than its one byte on the wire. Kind: deviation (section 6). Confidence:
+high.
 
 ### NBQ-CHG-002: Time of the charge and the limit
 
-- **Behavior:** the reader adds the charge of a declared length immediately after it reads that
-  length. It adds the charge before it reads the data that the length declares, and before it
-  allocates memory for that data.
-- **Behavior:** after each addition, the reader compares the two totals with the two limits. When
-  the charge total is larger than the byte limit, or the tag total is larger than the tag limit,
-  the reader gives a quota error.
+- **Behavior:** the reader adds the charge of a declared length before it allocates memory for the
+  data that the length declares.
+- **Behavior:** a **structure pass** can read the data before the charge. A structure pass only
+  checks the structure of the NBT. It allocates no memory, except for an index.
+- **Behavior:** an **index** is a list of the ends of the Compounds and the Lists of the NBT. Each
+  tag gives at most one entry, and an entry has 8 bytes. The pass compares the tag total with the
+  tag limit before it adds an entry. The entries thus use at most 8 bytes for each tag of the tag
+  limit.
+- **Behavior:** the reader compares the charge total with the byte limit and the tag total with the
+  tag limit. A total that is larger than its limit gives a quota error. The time of the comparison
+  is:
+  - a reader without a structure pass compares the two totals after each addition;
+  - a structure pass without an index can compare the two totals one time, at the end of the NBT;
+  - a structure pass that makes an index compares the tag total before each entry, and again at the
+    end of the NBT. Only the comparison of the charge total can wait for the end.
 - **Behavior:** a total that is equal to its limit passes.
-- **Behavior:** the quota error occurs also when the input ends before the declared data. The
-  reader does not need the data to give the quota error.
+- **Behavior:** when the input ends before the declared data, the read fails. An NBT can end too
+  early and also have a total above its limit. The read then gives one of the two errors, and the
+  time of the comparison selects it. This is also so for each other error in the structure of the
+  NBT. NBQ-REF-002 gives the same refusal for each of these errors.
 - **Behavior:** a negative declared length stays a decode error, as before this document.
 
-Provenance: `design`. A charge before the data bounds the memory that the reader allocates by the
-budget. A declared length of `2147483647` thus costs no allocation. Kind: semantic.
+Provenance: `design`. A charge before the allocation bounds the memory that the reader allocates by
+the budget. A declared length of `2147483647` thus costs no allocation. A structure pass keeps this
+bound, because no declared length gives memory for its index, and the tag limit bounds the entries.
+The charge total can wait, because no memory of the pass depends on it. Kind: semantic.
 Confidence: high.
 
 ## 4. The refusal
 
 ### NBQ-REF-001: Quota error of the reader
 
-- **Behavior:** the reader stops at the first quota error. It reads no more bytes of the decode
-  unit and gives no partial value.
+- **Behavior:** the reader stops at the first quota error and gives no partial value. A structure
+  pass can find the quota error at the end of the NBT (NBQ-CHG-002).
 - **Behavior:** a user of the library can tell a quota error from an error of input that ends too
   early.
 - **Behavior:** the reader allocates memory only for data that it charged, and it charges the data
-  before it allocates the memory. The memory of a decode unit is thus bounded by the budget.
-- **Behavior:** the time of the decode is bounded by the bytes of the packet times a factor that
-  grows with the depth of the NBT. The budget does not bound the time. Unresolved entry 6 states
-  why.
+  before it allocates the memory. The index of a structure pass is the one exception, and
+  NBQ-CHG-002 gives its bound. The budget thus bounds the memory of a decode unit.
+- **Behavior:** the time of a structure pass is linear in the bytes of the NBT. The budget does not
+  bound the time of the whole decode. Unresolved entry 6 states why.
 - **Behavior:** a quota error is not a panic. It does not stop the thread of the reader.
 
 Provenance: `design`. A user of the library must know that the input is too large, not
@@ -258,7 +289,8 @@ Confidence: high.
 
 ### NBQ-REF-002: Refusal of a serverbound packet
 
-- **Behavior:** a quota error in a serverbound packet is a decode error of that packet. The server
+- **Behavior:** a quota error in a serverbound packet is a decode error of that packet. An NBT that
+  ends too early is also a decode error of that packet, with the same refusal. The server
   does not handle that packet, and no later packet of the connection.
 - **Behavior:** the server sends the disconnect packet of the current state, and then closes the
   connection:
@@ -301,22 +333,22 @@ Kind: semantic. Confidence: high.
 - **Behavior:** the packet holds no network NBT. The budget of NBQ-UNIT-001 adds nothing for it.
 
 Provenance: `documentation`. The limits are in the public description of the protocol of the game
-on the Minecraft Wiki. The String (n) form is that of `login.md`, section 0.1. The disconnect is
+on the Minecraft Wiki. The String (n) form is that of `login.md`, section 0.2. The disconnect is
 `design`, as in NBQ-REF-002. Kind: wire. Confidence: high.
 
 ## 6. Intentional deviations
 
 - **Rule:** NBQ-UNIT-001 and NBQ-CHG-001.
-  - **Reference:** for a text of an item, the vanilla server limits each network NBT alone, with
-    its own measure of the size (TXT-NBT-005). That measure is not specified. A limit on the sum
-    of a packet is not known.
+  - **Reference:** for a component of a stack, the vanilla server limits each network NBT alone. It uses
+    the charge of STK-SHP-076 (`item-stack.md`), which differs from the charge of NBQ-CHG-001. A
+    limit on the sum of a packet is not known.
   - **Reason:** a limit for each NBT alone lets one packet hold many NBT at that limit. The work
     for one packet then grows with the number of NBT.
   - **Visible to the client:** only for a packet with a charge larger than the byte limit, or with
     more tags than the tag limit. The player gets the disconnect of NBQ-REF-002. A stack of
     survival play never gets it (NBQ-CFG-002). A stack from a command can get it when the player
-    moves it in creative mode, for example a `minecraft:custom_data` with a List of more than
-    262 144 elements.
+    moves it in creative mode, for example a container with two stacks that each have a
+    `minecraft:custom_data` with a List of 150 000 Bytes (NBQ-VEC-021).
   - **Bug reference:** none.
   - **Test:** a differential test does not send a stack with more than 100 000 tags, or with a
     charge above 16 000 000.
@@ -327,11 +359,12 @@ Each entry has a default. The default applies until the owner decides. An entry 
 question for an implementer.
 
 1. **The defaults** (NBQ-CFG-001). Default: a byte limit of `33554432` and a tag limit of `262144`.
-   With these values, the tag limit refuses most hostile NBT that fits in one packet. The byte
-   limit refuses a declared length past the data (NBQ-CHG-002). Inside one packet, the tag limit
-   refuses a List of small elements before the byte limit does.
-2. **A budget in the client.** Default: a client that decodes a clientbound stack uses the
-   default budget for each top-level stack, with no budget for the whole packet. Reason: a
+   With these values, the tag limit refuses most hostile NBT that fits in one packet. A declared
+   length past the data fails without an allocation (NBQ-CHG-002). Inside one packet, the tag
+   limit refuses many Lists of small elements before the byte limit does. The component quota refuses one
+   such List of a component before the tag limit does (NBQ-VEC-019).
+2. **A budget in the client.** Default: a client that decodes a clientbound stack gives a new
+   default budget to the read of each top-level stack. The whole packet has no budget. Reason: a
    clientbound packet, for example `container_set_content`, can hold many large stacks that the
    server made.
 3. **A drop in place of a disconnect** (NBQ-REF-002). Default: a disconnect. The other choice:
@@ -347,15 +380,15 @@ question for an implementer.
 5. **Follow-up limits on single components.** Default: none in this document. These belong to the
    documents of their values: a limit on each array of a component, the depth of the hidden effect
    of a potion effect, and the depth of the arguments of a `translate` text.
-6. **The time of the decode** (NBQ-REF-001). Default: the time is bounded by the bytes of the
-   packet times a factor of the depth, not by the budget. Two causes are known:
+6. **The time of the decode** (NBQ-REF-001). Default: the bytes of the packet and the depth of the
+   NBT bound the time, not the budget. A structure pass and a walk through its index are linear.
+   Two causes of more work stay:
    - after the budget accepts a text or a value of a component, the reader decodes it a second
      time, and the second decode does not charge the budget;
-   - to read a Compound with one entry with an empty name, the reader can skip the value and
-     then read it again. At each level of depth, the reader can skip the same bytes again. The
-     work is then the depth times the size.
+   - a data type that tries more than one form of a value copies the value first. The work can then
+     grow with the depth of the value.
 
-   A later issue can bound the time. This document does not state the fix.
+   A later issue can bound the time.
 
 ## 8. Test vectors
 
@@ -365,54 +398,70 @@ question for an implementer.
 
 The budget of each vector is one of these:
 
-- NBQ-VEC-001 to NBQ-VEC-015: a byte limit of `2097152` that the test gives, and the default tag
-  limit. A reader vector gives it as a library user (NBQ-CFG-001). A packet vector sets it in the
-  plugin. With this byte limit, the vectors stay small. A stack at the default byte limit does not
-  fit in one packet.
+- NBQ-VEC-001 to NBQ-VEC-006 and NBQ-VEC-009 to NBQ-VEC-012: a byte limit of `2097152` that the test
+  gives, and the default tag limit.
+- NBQ-VEC-007, NBQ-VEC-008 and NBQ-VEC-013 to NBQ-VEC-015: a byte limit of `1048576`, and the default
+  tag limit.
 - NBQ-VEC-016: a byte limit of `1000000` in the plugin.
-- NBQ-VEC-017 to NBQ-VEC-020: the defaults of NBQ-CFG-001.
+- NBQ-VEC-017 to NBQ-VEC-023: the defaults of NBQ-CFG-001.
+- NBQ-VEC-024: a budget with no limit.
+
+A reader vector gives its byte limit as a library user (NBQ-CFG-001). A packet vector sets it in the
+plugin. With a small byte limit, the vectors stay small. A stack at the default byte limit does not
+fit in one packet.
+
+NBQ-VEC-001 to NBQ-VEC-006 are not the value of a component, so the component quota does not apply to
+them. In each other vector, each network NBT is within the component quota, except in NBQ-VEC-019 and
+NBQ-VEC-024. The budget thus decides the result of each vector that tests it.
 
 ### NBQ-VEC-001 to NBQ-VEC-006: Reader, one network NBT
 
 | Id | Root tag | Charge | Tags | Result |
 |----|----------|--------|------|--------|
 | NBQ-VEC-001 | Byte array, `N = 2097152`, with the data | 2 097 152 | 1 | passes |
-| NBQ-VEC-002 | Byte array, `N = 2097153`, the input ends after `N` | 2 097 153 | 1 | quota error |
-| NBQ-VEC-003 | Int array, `N = 2147483647`, the input ends after `N` | 8 589 934 588 | 1 | quota error, with no allocation for the data |
-| NBQ-VEC-004 | List of Compound, `N = 600000`, then 600 000 End bytes | 2 400 005 at the head | 600 001 at the head | quota error at the head |
+| NBQ-VEC-002 | Byte array, `N = 2097153`, the input ends after `N` | 2 097 153 | 1 | quota error, or the error of an early end (NBQ-CHG-002) |
+| NBQ-VEC-003 | Int array, `N = 2147483647`, the input ends after `N` | 8 589 934 588 | 1 | as NBQ-VEC-002, with no allocation for the data |
+| NBQ-VEC-004 | List of Compound, `N = 600000`, then 600 000 End bytes | 2 400 005 at the head | 600 001 at the head | quota error |
 | NBQ-VEC-005 | List of Byte, `N = 262143`, with the data | 1 310 720 | 262 144 | passes |
-| NBQ-VEC-006 | List of Byte, `N = 262144`, with the data | 1 310 725 | 262 145 at the head | quota error at the head |
+| NBQ-VEC-006 | List of Byte, `N = 262144`, with the data | 1 310 725 | 262 145 at the head | quota error |
 
 ### NBQ-VEC-007 to NBQ-VEC-011: Reader, one wire stack
 
 Each stack is one `minecraft:stone` unless the row states a different item. `{"a": [B; N]}` is a
-Compound with one entry with the name `a` and a Byte array of `N` bytes. Its charge is `N + 4`.
+Compound with one entry with the name `a` and a Byte array of `N` bytes. Its charge is `N + 4`. Its
+component charge is `48 + (28 + 2 + 36) + (24 + N) = N + 138`. The fixture
+`docs/spec/fixtures/nbt-binary.json` confirms the limit: the game accepts `N = 2097014` and refuses
+`N = 2097015`. The column "Component charge" gives the charge of the largest network NBT of the stack.
 
-| Id | Stack | Charge | Tags | Result |
-|----|-------|--------|------|--------|
-| NBQ-VEC-007 | `minecraft:custom_data` = `{"a": [B; 2097148]}` | 2 097 152 | 2 | passes |
-| NBQ-VEC-008 | `minecraft:custom_data` = `{"a": [B; 2097149]}` | 2 097 153 | 2 | quota error |
-| NBQ-VEC-009 | `minecraft:container` with two stacks, each with `minecraft:custom_data` = `{"a": [B; 1048572]}` | 2 097 152 | 4 | passes |
-| NBQ-VEC-010 | as NBQ-VEC-009, with `N = 1048573` in each | 2 097 154 | 4 | quota error in the second nested stack |
-| NBQ-VEC-011 | `minecraft:written_book` with `minecraft:written_book_content`: title `t`, author `a`, 100 pages, each page a String text of 10 486 ASCII characters, no filtered text | 2 097 200 | 100 | quota error |
+| Id | Stack | Charge | Tags | Component charge | Result |
+|----|-------|--------|------|------------------|--------|
+| NBQ-VEC-007 | `minecraft:custom_data` = `{"a": [B; 1048572]}` | 1 048 576 | 2 | 1 048 710 | passes |
+| NBQ-VEC-008 | `minecraft:custom_data` = `{"a": [B; 1048573]}` | 1 048 577 | 2 | 1 048 711 | quota error |
+| NBQ-VEC-009 | `minecraft:container` with two stacks, each with `minecraft:custom_data` = `{"a": [B; 1048572]}` | 2 097 152 | 4 | 1 048 710 | passes |
+| NBQ-VEC-010 | as NBQ-VEC-009, with `N = 1048573` in each | 2 097 154 | 4 | 1 048 711 | quota error in the second nested stack |
+| NBQ-VEC-011 | `minecraft:written_book` with `minecraft:written_book_content`: title `t`, author `a`, 100 pages, each page a String text of 10 486 ASCII characters, no filtered text | 2 097 200 | 100 | 21 008 | quota error |
+| NBQ-VEC-024 | `minecraft:custom_data` = `{"a": [B; 2097015]}` | 2 097 019 | 2 | 2 097 153 | the decode error of the component quota |
 
 - NBQ-VEC-011 with 10 485 characters in each page has the charge 2 097 000 and passes. Each page
-  alone has the charge 20 972, far below the quota for one text. Thus only the budget refuses
-  NBQ-VEC-011.
+  of NBQ-VEC-011 has the charge 20 972 and the component charge 21 008, far below the component quota.
+  Thus only the budget refuses NBQ-VEC-011.
 - NBQ-VEC-012: `minecraft:written_book_content` with 262 145 pages, each page an empty String
   text. The charge is 0. The tag total is 262 145. The result is a quota error.
 
-### NBQ-VEC-013 to NBQ-VEC-019: Packet
+### NBQ-VEC-013 to NBQ-VEC-019, and NBQ-VEC-021 to NBQ-VEC-023: Packet
 
 | Id | Packet | Result |
 |----|--------|--------|
 | NBQ-VEC-013 | the stack of NBQ-VEC-008 in a `set_creative_mode_slot` packet, slot 36 | `disconnect` of PLAY with `disconnect.genericReason`, then the close. Slot 36 does not change. The server does not panic, and the next tick runs. |
 | NBQ-VEC-014 | the stack of NBQ-VEC-007 in the same packet | slot 36 holds the stack. The connection stays open. |
 | NBQ-VEC-015 | the stack of NBQ-VEC-007, two times, in two packets | both pass, because each packet has its own budget |
-| NBQ-VEC-016 | the stack of NBQ-VEC-007 | the refusal of NBQ-VEC-013 |
+| NBQ-VEC-016 | the stack of NBQ-VEC-023, with the charge 2 097 018 | the refusal of NBQ-VEC-013 |
 | NBQ-VEC-017 | an `edit_book` packet with 101 pages of 1 character | the refusal of NBQ-VEC-013 |
 | NBQ-VEC-018 | the stack of NBQ-VEC-020 with 13 books and no names, slot 36 | slot 36 holds the stack. The connection stays open. |
-| NBQ-VEC-019 | `minecraft:custom_data` = `{"a": [List of Byte, N = 300000]}`, with the data, slot 36 | the refusal of NBQ-VEC-013, at the head of the List: the tag total is 300 002 |
+| NBQ-VEC-019 | `minecraft:custom_data` = `{"a": [List of Byte, N = 300000]}`, with the data, slot 36 | the refusal of NBQ-VEC-013. The component quota is the cause: the component charge is `150 + 13 × N` = 3 900 150. The result is the same with no budget |
+| NBQ-VEC-021 | `minecraft:container` with two stacks, each with `minecraft:custom_data` = `{"a": [List of Byte, N = 150000]}`, slot 36 | the refusal of NBQ-VEC-013. The tag limit is the cause: the tag total is 300 004. The component charge of each NBT is 1 950 150 |
+| NBQ-VEC-022 | one `minecraft:custom_data` of NBQ-VEC-021, slot 36 | slot 36 holds the stack. The tag total is 150 002 |
+| NBQ-VEC-023 | `minecraft:custom_data` = `{"a": [B; 2097014]}`, slot 36 | slot 36 holds the stack. The component charge is 2 097 152, equal to the component quota |
 
 - NBQ-VEC-018 is the shulker box of a player in creative mode (NBQ-CFG-002). Its charge is
   15 974 400 and its tag total is 2 600. The packet has about 7 996 500 bytes, less than the limit

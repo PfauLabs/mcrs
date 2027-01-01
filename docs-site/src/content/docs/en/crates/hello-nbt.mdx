@@ -11,14 +11,15 @@ sources:
   - crates/wire/mcrs_minecraft_snbt/src/lib.rs
   - crates/wire/mcrs_minecraft_snbt/src/parse.rs
   - crates/wire/mcrs_minecraft_snbt/tests/it/parse.rs
-  - crates/wire/mcrs_minecraft_nbt/src/nbt_tag.rs
-  - crates/wire/mcrs_minecraft_nbt_serde/tests/it/encodings.rs
+  - crates/wire/mcrs_minecraft_nbt/src/tag.rs
+  - crates/wire/mcrs_minecraft_nbt/tests/it/network.rs
+  - crates/wire/mcrs_minecraft_nbt_serde/tests/it/mapping_read.rs
   - rust-toolchain.toml
   - issue:321
 verified:
   snapshot: "26.4"
-  commit: f8fb518ba
-  date: 2026-12-24
+  commit: 89e6c0b25
+  date: 2027-01-01
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -36,11 +37,11 @@ Add both crates to your `Cargo.toml` as git dependencies with the same `rev`:
 
 ```toml
 [dependencies]
-mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
-mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
+mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "<commit>" }
+mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "<commit>" }
 ```
 
-Always give a `rev`, because there are no releases on crates.io and `main` moves with each game snapshot. The two crates need the same `rev` because the tag types that `mcrs_minecraft_snbt` returns come from `mcrs_minecraft_nbt`.
+Replace `<commit>` with the full hash of a commit of `main`. Always give a `rev`, because there are no releases on crates.io and `main` moves with each game snapshot. The two crates need the same `rev` because the tag types that `mcrs_minecraft_snbt` returns come from `mcrs_minecraft_nbt`.
 
 You also need a nightly compiler. The repository pins `nightly-2026-09-02` in [`rust-toolchain.toml`](https://github.com/PfauLabs/mcrs/blob/main/rust-toolchain.toml), but that file applies only inside the mcrs checkout, so you pick a nightly for your project yourself. Nobody has checked whether `mcrs_minecraft_snbt` also builds on stable. A build on stable is part of the work that makes the crates publishable.[^321]
 
@@ -51,22 +52,22 @@ Both crates are in the wire layer, and their manifests name no Bevy dependency. 
 Put this in `src/main.rs`:
 
 ```rust
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_snbt::{parse_compound, write};
 
 fn main() {
     let compound = parse_compound("{Health:20.0f, Name:\"Alex\", Pos:[1.5d, 64.0d, -3.0d]}")
         .expect("valid SNBT");
 
-    println!("{:?}", compound.get_string("Name"));  // Some("Alex")
-    println!("{:?}", compound.get("Health"));       // Some(Float(20.0))
+    println!("{:?}", compound.get_str("Name"));  // Some("Alex")
+    println!("{:?}", compound.get("Health"));    // Some(Float(20.0))
 
     // Bad input gives an error with a key and a position, not a panic.
     let error = parse_compound("{Health:}").unwrap_err();
     println!("{error}");
 
     // Writing gives the text the game would write.
-    println!("{}", write(&NbtTag::Compound(compound)));
+    println!("{}", write(&Tag::Compound(compound)));
 }
 ```
 
@@ -77,7 +78,7 @@ The program parses a compound, which is the NBT tag that holds named tags inside
 | `parse_compound` | Reads a text that holds one compound and nothing else |
 | `parse_tag` | Reads a text that holds any single tag and nothing else |
 | `read_tag`, `read_compound` | Start at a position in a longer text and tell you where they stopped. A command parser needs this |
-| `NbtCompound` | Has `get_*` and `put_*` methods by type, such as `get_string`, `get_int` and `get_compound` |
+| `Compound` | Holds the named tags. `get` gives a tag, `get_str`, `get_list` and `get_compound` give a tag of one kind, and `insert` and `remove` change the compound. For a number, call `as_number` on the tag |
 | `SnbtError` | Has a `kind` and a byte `position` |
 | `write` | Prints a tag as the game does, so `1.` becomes `1.0d` and a list prints in compact form |
 
@@ -85,9 +86,9 @@ The crate follows the rules of the game for numbers and strings. That covers typ
 
 ## The binary format is in mcrs_minecraft_nbt
 
-SNBT is only the text side. The binary read and write of the tag types is in [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), the crate you already depend on for the tag types. Serde support and compression are in [`mcrs_minecraft_nbt_serde`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt_serde).
+SNBT is only the text side. The binary read and write of the tag types is in [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), the crate you already depend on for the tag types. A read checks the bytes one time and can then lend them, with no copy. That crate has two features, both off by default: `serde` for the serde traits of the tag types, and `wire` for the codec traits of the protocol. The serde format and the gzip files are in [`mcrs_minecraft_nbt_serde`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt_serde).
 
-The binary codec writes and reads big-endian NBT, the Java Edition format. The functions of `mcrs_minecraft_nbt_serde`, such as `from_bytes` and `to_bytes`, take no encoding argument.
+The binary codec writes and reads big-endian NBT, the Java Edition format. The functions of `mcrs_minecraft_nbt_serde`, such as `from_network`, `from_file` and `write_network`, take no encoding argument. Each read takes a budget that limits the bytes and the tags.
 
 Next: [Use the crates in your project](/docs/en/crates/use-as-library/), which covers the limits of the git route. To find another crate, look in the [crate map](/docs/en/crates/overview/).
 

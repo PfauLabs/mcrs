@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
+use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, LightData, SectionDirectBits,
@@ -159,7 +159,7 @@ pub(crate) fn encode_stored_column(
         },
         light_data,
     }
-    .encode_with_id((&mut packet).writer());
+    .encode_with_id(&mut packet);
     if let Err(err) = encoded {
         warn!(
             %err,
@@ -205,7 +205,7 @@ mod tests {
     };
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
-    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt::Compound;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
@@ -380,12 +380,11 @@ mod tests {
         let sign = |x: i32| {
             let at = BlockPos::new(x, 0, 0);
             let front = JigsawFront::default();
-            SavedBlockEntity::read_placed(NbtCompound::new(), BlockEntityType::Sign, at, front)
-                .entity
+            SavedBlockEntity::read_placed(Compound::new(), BlockEntityType::Sign, at, front).entity
         };
         let kept = |x| {
             let mut compound = sign(x).saved().clone();
-            compound.put_string("id", "test:unknown".to_owned());
+            compound.insert("id", "test:unknown".to_owned());
             SavedBlockEntity::Kept(compound)
         };
         let mut cells = vec![BlockStateId::AIR; LocalPos::COUNT];
@@ -408,7 +407,7 @@ mod tests {
 
         assert_eq!(
             sent.iter()
-                .map(|entry| (entry.packed_xz, entry.data.child_tags.is_empty()))
+                .map(|entry| (entry.packed_xz, entry.data.is_empty()))
                 .collect::<Vec<_>>(),
             [(0x00, false), (0x20, false), (0x10, true)]
         );

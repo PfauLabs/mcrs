@@ -7,7 +7,7 @@ use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_nbt::Budget;
 
 use crate::WireError;
 use crate::prefixed_value::prefixed_value;
@@ -33,15 +33,17 @@ pub const STACK_COMPONENTS_LEVEL: u32 = STACK_LEVEL + 1;
 pub fn read_wire<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
+    budget: &mut Budget,
 ) -> Result<Option<ItemTemplate>, WireError> {
-    read_frame(input, names, Entries::Bare)
+    read_frame(input, names, Entries::Bare, budget)
 }
 
 pub fn read_wire_not_empty<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
+    budget: &mut Budget,
 ) -> Result<ItemTemplate, WireError> {
-    read_wire(input, names)?.ok_or(WireError::EmptyStack)
+    read_wire(input, names, budget)?.ok_or(WireError::EmptyStack)
 }
 
 pub fn write_wire<L: NameIds + IdNames>(
@@ -67,17 +69,7 @@ pub(crate) fn read_frame<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
     entries: Entries,
-) -> Result<Option<ItemTemplate>, WireError> {
-    mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || {
-        read_budgeted_frame(input, names, entries)
-    })
-    .unwrap_or(Err(WireError::QuotaExceeded))
-}
-
-fn read_budgeted_frame<L: NameIds + IdNames>(
-    input: &mut &[u8],
-    names: &L,
-    entries: Entries,
+    budget: &mut Budget,
 ) -> Result<Option<ItemTemplate>, WireError> {
     let count = read_var_int(input, WireError::of_frame)?;
     if count <= 0 {
@@ -93,7 +85,7 @@ fn read_budgeted_frame<L: NameIds + IdNames>(
         .name(NameTable::Item, kind)
         .ok_or(WireError::UnknownItem(id))?;
     let mut stack = ItemTemplate::new(Kind(kind), count);
-    read_patch(input, names, entries, STACK_LEVEL, &mut stack)?;
+    read_patch(input, names, entries, STACK_LEVEL, &mut stack, budget)?;
     if is_air(item) {
         return Ok(None);
     }
@@ -145,21 +137,32 @@ fn write_present<L: NameIds + IdNames>(
     write_patch(stack.patch(), names, entries, output)
 }
 
+pub(crate) fn check_kind<L: IdNames>(kind: Kind, names: &L) -> Result<(), WireError> {
+    let item = names
+        .name(NameTable::Item, kind.0)
+        .ok_or(WireError::UnknownItem(i32::from(kind.0)))?;
+    if is_air(item) {
+        return Err(WireError::EmptyStack);
+    }
+    Ok(())
+}
+
 pub(crate) fn read_patch<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
     entries: Entries,
     depth: u32,
     stack: &mut ItemTemplate,
+    budget: &mut Budget,
 ) -> Result<(), WireError> {
     let values = length(input)?;
     let removals = length(input)?;
     for _ in 0..values {
         let component = read_type(input, names)?;
         let value = match entries {
-            Entries::Bare => read_value(input, names, component, depth),
+            Entries::Bare => read_value(input, names, component, depth, budget),
             Entries::LengthPrefixed => prefixed_value(input, component, |value| {
-                read_value(value, names, component, STACK_LEVEL)
+                read_value(value, names, component, STACK_LEVEL, budget)
             }),
         }?;
         put_new(stack, PatchEntry::Value(value), component)?;
@@ -188,6 +191,7 @@ pub(crate) fn read_value<L: NameIds + IdNames>(
     names: &L,
     component: ComponentType,
     depth: u32,
+    budget: &mut Budget,
 ) -> Result<UndecodedWireValue, WireError> {
     let mut value = Vec::new();
     shape_codec::read_wire(
@@ -197,6 +201,7 @@ pub(crate) fn read_value<L: NameIds + IdNames>(
         depth.saturating_add(2),
         names,
         &mut value,
+        budget,
     )
     .map_err(WireError::of_shape)?;
     Ok(UndecodedWireValue::new(component, value))

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use serde::Deserialize;
 use serde::de::{DeserializeSeed, EnumAccess, Error as _, Unexpected, VariantAccess, Visitor};
 use serde::{Deserializer, de};
@@ -14,13 +16,13 @@ enum Body {
 }
 
 pub(crate) struct Chosen<'a> {
-    name: &'a str,
+    name: Cow<'a, str>,
     value: DataValueRef<'a>,
     body: Body,
 }
 
 impl<'a> Chosen<'a> {
-    pub(crate) fn entry(name: &'a str, value: DataValueRef<'a>) -> Self {
+    pub(crate) fn entry(name: Cow<'a, str>, value: DataValueRef<'a>) -> Self {
         Self {
             name,
             value,
@@ -28,7 +30,7 @@ impl<'a> Chosen<'a> {
         }
     }
 
-    pub(crate) fn fields(name: &'a str, value: DataValueRef<'a>) -> Self {
+    pub(crate) fn fields(name: Cow<'a, str>, value: DataValueRef<'a>) -> Self {
         Self {
             name,
             value,
@@ -40,7 +42,7 @@ impl<'a> Chosen<'a> {
 pub(crate) fn tag_name<'a>(
     value: DataValueRef<'a>,
     key: &'static str,
-) -> Result<&'a str, ReadError> {
+) -> Result<Cow<'a, str>, ReadError> {
     if value.kind() != DataKind::Map {
         return Err(ReadError::custom(format_args!(
             "expected a map with the key `{key}`"
@@ -63,7 +65,7 @@ impl<'de> EnumAccess<'de> for Chosen<'_> {
     type Variant = Self;
 
     fn variant_seed<V: DeserializeSeed<'de>>(self, seed: V) -> Result<(V::Value, Self), ReadError> {
-        Ok((seed.deserialize(Key(self.name))?, self))
+        Ok((seed.deserialize(Key(&self.name))?, self))
     }
 }
 

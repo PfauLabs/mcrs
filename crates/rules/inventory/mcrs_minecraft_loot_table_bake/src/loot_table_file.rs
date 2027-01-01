@@ -1,5 +1,6 @@
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_codec::at_most;
-use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_data_value::{data_value, free_nbt};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, ItemPredicateFile};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -7,7 +8,7 @@ use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
 use mcrs_minecraft_loot_condition_file::{
     ConditionFile, EntityTarget, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
@@ -15,8 +16,7 @@ use serde::Deserialize;
 use crate::list_operation::{ListOperation, StandaloneList};
 use crate::modifier_parts::{
     AttributeFile, BonusFormula, ColorFile, ContentsComponent, ContextTarget, CopyOperationFile,
-    CopySource, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget, NbtSourceFile,
-    StewEffectFile,
+    CopySource, FireworkShape, KeyedFlags, LimitFile, NameTarget, NbtSourceFile, StewEffectFile,
 };
 use crate::shaped_value::{BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile};
 use mcrs_minecraft_codec::Holder;
@@ -60,8 +60,10 @@ pub struct EntryFile {
     pub condition: Option<ConditionFile>,
     pub modifier: Option<ModifierFile>,
     #[serde(default = "one")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub weight: i32,
     #[serde(default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub quality: i32,
     #[serde(flatten)]
     pub kind: EntryKind,
@@ -194,6 +196,7 @@ pub enum ModifierKind {
         enchantment: ResourceLocationBuf,
         count: FloatProviderFile,
         #[serde(default)]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         limit: i32,
     },
     #[serde(rename = "minecraft:set_damage", alias = "set_damage")]
@@ -220,8 +223,10 @@ pub enum ModifierKind {
         destination: SetFile<ResourceLocationBuf>,
         decoration: Option<ResourceLocationBuf>,
         #[serde(default = "two")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         zoom: i8,
         #[serde(default = "fifty")]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         search_radius: i32,
         #[serde(default = "yes")]
         skip_existing_chunks: bool,
@@ -261,6 +266,7 @@ pub enum ModifierKind {
     SetLootTable {
         loot_table_id: ResourceLocationBuf,
         #[serde(default)]
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         seed: i64,
     },
     #[serde(rename = "minecraft:explosion_decay", alias = "explosion_decay")]
@@ -288,7 +294,11 @@ pub enum ModifierKind {
         properties: Vec<String>,
     },
     #[serde(rename = "minecraft:set_banner_pattern", alias = "set_banner_pattern")]
-    SetBannerPattern { patterns: NbtTag, append: bool },
+    SetBannerPattern {
+        #[serde(deserialize_with = "free_nbt")]
+        patterns: Tag,
+        append: bool,
+    },
     #[serde(rename = "minecraft:set_potion", alias = "set_potion")]
     SetPotion { id: ResourceLocationBuf },
     #[serde(rename = "minecraft:set_random_dyes", alias = "set_random_dyes")]
@@ -311,6 +321,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:set_fireworks", alias = "set_fireworks")]
     SetFireworks {
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         flight_duration: Option<u8>,
         explosions: Option<StandaloneList<ExplosionFile, 256>>,
     },
@@ -320,7 +331,9 @@ pub enum ModifierKind {
     )]
     SetFireworkExplosion {
         shape: Option<FireworkShape>,
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         colors: Option<Vec<i32>>,
+        #[serde(default, deserialize_with = "mcrs_minecraft_codec::strict")]
         fade_colors: Option<Vec<i32>>,
         trail: Option<bool>,
         twinkle: Option<bool>,
@@ -329,7 +342,7 @@ pub enum ModifierKind {
     SetBookCover {
         title: Option<BookTitleFile>,
         author: Option<String>,
-        generation: Option<Generation>,
+        generation: Option<Bounded<0, 3>>,
     },
     #[serde(
         rename = "minecraft:set_written_book_pages",

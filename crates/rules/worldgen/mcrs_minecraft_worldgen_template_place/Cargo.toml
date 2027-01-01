@@ -11,6 +11,8 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_item.workspace = true
 mcrs_minecraft_block.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_block_entity.workspace = true
@@ -38,6 +40,9 @@ mcrs_voxel.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_mob_effect.workspace = true
+mcrs_minecraft_snbt.workspace = true
 fixedbitset.workspace = true
 mcrs_minecraft_worldgen_feature = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_registry_fixtures.workspace = true

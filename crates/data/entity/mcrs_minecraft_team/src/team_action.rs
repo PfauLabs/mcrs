@@ -1,6 +1,5 @@
-use mcrs_minecraft_wire::{Decode, Encode, Result, ensure};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink};
 use std::borrow::Cow;
-use std::io::Write;
 use std::vec::Vec;
 
 use crate::team_settings::TeamSettings;
@@ -19,29 +18,31 @@ pub enum TeamAction<'a> {
 }
 
 impl Encode for TeamAction<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
             Self::Create { settings, members } => {
-                0i8.encode(&mut w)?;
-                settings.encode(&mut w)?;
-                members.encode(w)
+                0i8.encode(out)?;
+                settings.encode(out)?;
+                members.encode(out)
             }
-            Self::Remove => 1i8.encode(w),
+            Self::Remove => 1i8.encode(out),
             Self::Update(settings) => {
-                2i8.encode(&mut w)?;
-                settings.encode(w)
+                2i8.encode(out)?;
+                settings.encode(out)
             }
             Self::AddMembers(members) => {
-                3i8.encode(&mut w)?;
-                members.encode(w)
+                3i8.encode(out)?;
+                members.encode(out)
             }
             Self::RemoveMembers(members) => {
-                4i8.encode(&mut w)?;
-                members.encode(w)
+                4i8.encode(out)?;
+                members.encode(out)
             }
             Self::Unknown(id) => {
-                ensure!(!(0..=4).contains(id), "team action {id} is a known action");
-                id.encode(w)
+                if (0..=4).contains(id) {
+                    return Err(Error::invalid("an unknown team action has a known id"));
+                }
+                id.encode(out)
             }
         }
     }

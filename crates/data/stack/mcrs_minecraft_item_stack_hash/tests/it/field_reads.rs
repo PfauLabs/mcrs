@@ -1,5 +1,5 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 
 use crate::plain_golden::json_of;
@@ -12,41 +12,41 @@ use crate::plain_golden::wire_read;
 use crate::plain_golden::wire_write;
 use mcrs_minecraft_fixtures::unhex;
 
-fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
-    let mut compound = NbtCompound::new();
+fn compound(entries: Vec<(&str, Tag)>) -> Tag {
+    let mut compound = Compound::new();
     for (key, value) in entries {
-        compound.put(key, value);
+        compound.insert(key, value);
     }
-    NbtTag::Compound(compound)
+    Tag::Compound(compound)
 }
 
-fn json_from_nbt(kind: &str, tag: NbtTag) -> Option<String> {
+fn json_from_nbt(kind: &str, tag: Tag) -> Option<String> {
     let component = type_of(kind);
-    read_saved_value(component, TagDeserializer(tag))
+    read_saved_value(component, TagDeserializer(tag.view()))
         .ok()
         .map(|value| json_of(component, &value))
 }
 
 #[test]
 fn a_saved_number_of_another_type_reads_as_the_number_of_the_field() {
-    let range = |tag: NbtTag| {
+    let range = |tag: Tag| {
         compound(vec![
-            ("sound_id", NbtTag::String("mcrs:custom".into())),
+            ("sound_id", Tag::String("mcrs:custom".into())),
             ("range", tag),
         ])
     };
-    let stew = |tag: NbtTag| {
-        NbtTag::List(vec![compound(vec![
-            ("id", NbtTag::String("minecraft:speed".into())),
+    let stew = |tag: Tag| {
+        Tag::from(vec![compound(vec![
+            ("id", Tag::String("minecraft:speed".into())),
             ("duration", tag),
         ])])
     };
-    let color = |tag: NbtTag| compound(vec![("custom_color", tag)]);
-    let tool = |speed: NbtTag| {
+    let color = |tag: Tag| compound(vec![("custom_color", tag)]);
+    let tool = |speed: Tag| {
         compound(vec![(
             "rules",
-            NbtTag::List(vec![compound(vec![
-                ("blocks", NbtTag::String("minecraft:stone".into())),
+            Tag::from(vec![compound(vec![
+                ("blocks", Tag::String("minecraft:stone".into())),
                 ("speed", speed),
             ])]),
         )])
@@ -54,45 +54,45 @@ fn a_saved_number_of_another_type_reads_as_the_number_of_the_field() {
     let cases = [
         (
             "break_sound",
-            range(NbtTag::Byte(1)),
+            range(Tag::Byte(1)),
             Some(r#"{"sound_id":"mcrs:custom","range":1.0}"#),
         ),
         (
             "suspicious_stew_effects",
-            stew(NbtTag::double(3e9)),
+            stew(Tag::double(3e9)),
             Some(r#"[{"id":"minecraft:speed","duration":2147483647}]"#),
         ),
         (
             "suspicious_stew_effects",
-            stew(NbtTag::Byte(1)),
+            stew(Tag::Byte(1)),
             Some(r#"[{"id":"minecraft:speed","duration":1}]"#),
         ),
         (
             "suspicious_stew_effects",
-            stew(NbtTag::List(vec![NbtTag::Int(1), NbtTag::Int(2)])),
+            stew(Tag::from(vec![Tag::Int(1), Tag::Int(2)])),
             Some(r#"[{"id":"minecraft:speed"}]"#),
         ),
         (
             "potion_contents",
-            color(NbtTag::float(1.9)),
+            color(Tag::float(1.9)),
             Some(r#"{"custom_color":1}"#),
         ),
         (
             "potion_contents",
-            color(NbtTag::Long(2_147_483_648)),
+            color(Tag::Long(2_147_483_648)),
             Some(r#"{"custom_color":-2147483648}"#),
         ),
         (
             "potion_contents",
-            color(NbtTag::double(3e9)),
+            color(Tag::double(3e9)),
             Some(r#"{"custom_color":2147483647}"#),
         ),
-        ("tool", tool(NbtTag::float(f32::INFINITY)), None),
-        ("tool", tool(NbtTag::float(f32::NAN)), None),
-        ("tool", tool(NbtTag::float(-0.0)), None),
+        ("tool", tool(Tag::float(f32::INFINITY)), None),
+        ("tool", tool(Tag::float(f32::NAN)), None),
+        ("tool", tool(Tag::float(-0.0)), None),
         (
             "tool",
-            tool(NbtTag::float(f32::MAX)),
+            tool(Tag::float(f32::MAX)),
             Some(r#"{"rules":[{"blocks":"minecraft:stone","speed":3.4028235e38}]}"#),
         ),
     ];

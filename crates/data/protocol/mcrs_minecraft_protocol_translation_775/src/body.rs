@@ -5,12 +5,12 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, Tag, TagRef};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     FieldRule, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, TypedData, ValueRule,
-    child_mut, drop_source_only_effects,
+    drop_source_only_effects,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -66,7 +66,7 @@ const TYPE_SPECIFIC: &str = "type_specific";
 const CUBE_MOB: &str = "cube_mob";
 const SLIME: &str = "slime";
 
-pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
+pub(crate) fn down(registry: &str, body: &mut Tag) -> u64 {
     match registry {
         DIMENSION_TYPE => infiniburn(body),
         TEST_ENVIRONMENT => difficulty(body),
@@ -79,55 +79,55 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
     dropped.saturating_add(drop_source_only_effects(NBT_RULES.layouts, body))
 }
 
-fn infiniburn(body: &mut NbtTag) {
-    let NbtTag::Compound(root) = body else {
+fn infiniburn(body: &mut Tag) {
+    let Tag::Compound(root) = body else {
         return;
     };
-    let Some(value) = child_mut(root, INFINIBURN) else {
+    let Some(value) = root.get_mut(INFINIBURN) else {
         return;
     };
-    if matches!(value, NbtTag::String(tag) if tag.starts_with('#')) {
+    if matches!(value, Tag::String(tag) if tag.starts_with('#')) {
         return;
     }
-    *value = NbtTag::String(INFINIBURN_OVERWORLD.to_string());
+    *value = Tag::from(INFINIBURN_OVERWORLD.to_string());
 }
 
-fn difficulty(tag: &mut NbtTag) {
+fn difficulty(tag: &mut Tag) {
     match tag {
-        NbtTag::Compound(compound) if compound.get_string(TYPE) == Some(DIFFICULTY) => {
-            let mut all_of = NbtCompound::new();
-            all_of.put_string(TYPE, ALL_OF.to_string());
-            all_of.put_list(DEFINITIONS, Vec::new());
+        Tag::Compound(compound) if compound.get_str(TYPE).as_deref() == Some(DIFFICULTY) => {
+            let mut all_of = Compound::new();
+            all_of.insert(TYPE, ALL_OF.to_string());
+            all_of.insert(DEFINITIONS, Tag::List(Vec::new().into()));
             *compound = all_of;
         }
-        NbtTag::Compound(compound) => {
-            for (_, child) in &mut compound.child_tags {
+        Tag::Compound(compound) => {
+            for (_, child) in compound.iter_mut() {
                 difficulty(child);
             }
         }
-        NbtTag::List(list) => list.iter_mut().for_each(difficulty),
+        Tag::List(list) => list.items_mut().iter_mut().for_each(difficulty),
         _ => {}
     }
 }
 
-pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut Tag) -> u64 {
     NBT_RULES.saved_data(Direction::Down, tag)
 }
 
-fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    if hop == Direction::Down && source_only_block_entity(value) {
+fn block_entity_data(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
+    if hop == Direction::Down && source_only_block_entity(value.view()) {
         Err(Refused)
     } else {
         Ok(0)
     }
 }
 
-fn source_only_block_entity(data: &NbtTag) -> bool {
-    matches!(data, NbtTag::Compound(data) if data.get_string(ID).is_some_and(|id| {
+fn source_only_block_entity(data: TagRef<'_>) -> bool {
+    matches!(data, TagRef::Compound(data) if data.get_str(ID).is_some_and(|id| {
         source_only_in(
             NBT_RULES.layouts,
             KeyTable::BlockEntityType,
-            id,
+            &id,
         )
     }))
 }
@@ -145,24 +145,23 @@ fn part_index(key: &str) -> Option<usize> {
         .map(usize::from)
 }
 
-fn reshape_entity_predicate(hop: Direction, compound: &mut NbtCompound) -> u64 {
-    if hop == Direction::Down && is_entity_predicate(compound) {
+fn reshape_entity_predicate(hop: Direction, compound: &mut Compound) -> u64 {
+    if hop == Direction::Down && is_entity_predicate(compound.view()) {
         entity_predicate(compound);
     }
     0
 }
 
-fn is_entity_predicate(compound: &NbtCompound) -> bool {
-    !compound.child_tags.is_empty()
+fn is_entity_predicate(compound: CompoundRef<'_>) -> bool {
+    !compound.is_empty()
         && compound
-            .child_tags
             .iter()
-            .all(|(key, _)| part_index(key).is_some())
+            .all(|(key, _)| part_index(&key.as_str()).is_some())
 }
 
-fn entity_predicate(compound: &mut NbtCompound) {
-    let parts = core::mem::take(&mut compound.child_tags);
-    let mut type_specific: Option<(usize, NbtTag)> = None;
+fn entity_predicate(compound: &mut Compound) {
+    let parts = core::mem::take(compound);
+    let mut type_specific: Option<(usize, Tag)> = None;
     for (key, value) in parts {
         let Some(path) = key.strip_prefix(NAMESPACE) else {
             continue;
@@ -171,14 +170,14 @@ fn entity_predicate(compound: &mut NbtCompound) {
             continue;
         }
         if path == ENTITY_TYPE {
-            compound.put(TYPE, value);
+            compound.insert(TYPE, value);
             continue;
         }
         let Some(kind) = path
             .strip_prefix(TYPE_SPECIFIC)
             .and_then(|rest| rest.strip_prefix('/'))
         else {
-            compound.put(path, value);
+            compound.insert(path, value);
             continue;
         };
         let Some(index) = part_index(&key) else {
@@ -192,13 +191,13 @@ fn entity_predicate(compound: &mut NbtCompound) {
         }
         let kind = if kind == CUBE_MOB { SLIME } else { kind };
         let mut part = match value {
-            NbtTag::Compound(part) => part,
-            _ => NbtCompound::new(),
+            Tag::Compound(part) => part,
+            _ => Compound::new(),
         };
-        part.put_string(TYPE, format!("{NAMESPACE}{kind}"));
-        type_specific = Some((index, NbtTag::Compound(part)));
+        part.insert(TYPE, format!("{NAMESPACE}{kind}"));
+        type_specific = Some((index, Tag::Compound(part)));
     }
     if let Some((_, part)) = type_specific {
-        compound.put(TYPE_SPECIFIC, part);
+        compound.insert(TYPE_SPECIFIC, part);
     }
 }

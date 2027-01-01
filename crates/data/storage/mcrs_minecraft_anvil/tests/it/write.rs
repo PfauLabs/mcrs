@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::path::Path;
 
 use crate::fixture::{
@@ -15,9 +14,9 @@ use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{SectionKind, VoxelId};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::{CompoundRef, TagRef};
 use mcrs_minecraft_region_file::{RegionFile, SECTOR_BYTES, SynchronousWrites};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
@@ -62,10 +61,16 @@ fn fixture_region(fixture: &Fixture, chunks: usize) -> RegionFile {
     RegionFile::open(fixture.region(0, 0, &slots)).unwrap()
 }
 
-pub(crate) fn root(nbt: &[u8]) -> NbtCompound {
-    mcrs_minecraft_nbt::Nbt::read(&mut NbtReadHelper::new(Cursor::new(nbt)))
-        .unwrap()
-        .root_tag
+pub(crate) fn root(nbt: &[u8]) -> Compound {
+    let (_, root) = mcrs_minecraft_nbt::EncodedTag::read_file(
+        &mut &*nbt,
+        &mut mcrs_minecraft_nbt::Budget::unlimited(),
+    )
+    .unwrap();
+    match Tag::from_encoded(root) {
+        Ok(mcrs_minecraft_nbt::Tag::Compound(compound)) => compound,
+        other => panic!("not a compound: {other:?}"),
+    }
 }
 
 fn translation<V: PaletteId>(from: &PaletteNames<V>, into: &mut PaletteNames<V>) -> Vec<V> {
@@ -224,15 +229,15 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
     let mut arrays = 0;
     for (pos, nbt) in &replaced {
         let root = root(nbt);
-        for section in root.get_list("sections").unwrap() {
-            let NbtTag::Compound(section) = section else {
+        for section in root.get_list("sections").unwrap().iter() {
+            let TagRef::Compound(section) = section else {
                 panic!("chunk {pos:?}: a section is not a compound");
             };
             for field in ["block_states", "biomes"] {
                 let container = section.get_compound(field).unwrap();
                 if let Some(data) = container.get("data") {
                     assert!(
-                        matches!(data, NbtTag::LongArray(_)),
+                        matches!(data, TagRef::LongArray(_)),
                         "{field} data: {data:?}"
                     );
                     arrays += 1;
@@ -240,7 +245,7 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
             }
             for field in ["BlockLight", "SkyLight"] {
                 if let Some(light) = section.get(field) {
-                    assert!(matches!(light, NbtTag::ByteArray(_)), "{field}: {light:?}");
+                    assert!(matches!(light, TagRef::ByteArray(_)), "{field}: {light:?}");
                     arrays += 1;
                 }
             }
@@ -261,7 +266,7 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
     }
 }
 
-fn written_retrogen(record: NbtCompound, dir: &Fixture, name: &str) -> NbtCompound {
+fn written_retrogen(record: Compound, dir: &Fixture, name: &str) -> Compound {
     let src = Fixture::new(name);
     let mut region = RegionFile::open(src.region(
         0,
@@ -274,23 +279,23 @@ fn written_retrogen(record: NbtCompound, dir: &Fixture, name: &str) -> NbtCompou
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
     let read = read_named(&rewrite(&mut region, &[(pos, nbt.clone())], &dir.dir), pos);
     assert_same_chunk(&read, &mut original, name);
-    root(&nbt).get_compound("retrogen").unwrap().clone()
+    root(&nbt).get_compound("retrogen").unwrap().to_compound()
 }
 
 #[test]
 fn an_empty_missing_bedrock_is_not_written() {
     let dst = Fixture::new("retrogen_empty_dst");
     let mut record = retrogen_record("minecraft:full", &["minecraft:biomes"]);
-    record.put("missing_bedrock", NbtTag::LongArray(Vec::new()));
+    record.insert("missing_bedrock", Tag::LongArray(Vec::new().into()));
     let written = written_retrogen(record, &dst, "retrogen_empty_src");
     assert!(written.get("missing_bedrock").is_none());
 
     let mut record = retrogen_record("minecraft:full", &["minecraft:biomes"]);
-    record.put("missing_bedrock", NbtTag::LongArray(vec![3, 0, 0]));
+    record.insert("missing_bedrock", Tag::from(vec![3_i64, 0, 0]));
     let written = written_retrogen(record, &dst, "retrogen_zero_words_src");
     assert_eq!(
         written.get("missing_bedrock"),
-        Some(&NbtTag::LongArray(vec![3]))
+        Some(Tag::from(vec![3_i64]).view())
     );
 }
 
@@ -302,11 +307,11 @@ fn noise_biomes_are_written_back_only_when_held() {
     let held = section_with_noise_biomes(0, quart_biomes(&entries));
     let bare = section(
         1,
-        container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
+        container(vec![Tag::Compound(block("minecraft:stone"))], None),
     );
     let root_in = chunk_at(
         "minecraft:terrain",
-        vec![NbtTag::Compound(held), NbtTag::Compound(bare)],
+        vec![Tag::Compound(held), Tag::Compound(bare)],
     );
     let mut region = RegionFile::open(src.region(0, 0, &single_slot(ZLIB, &root_in))).unwrap();
     let pos = ColumnPos::new(0, 0);
@@ -318,7 +323,7 @@ fn noise_biomes_are_written_back_only_when_held() {
     let written = root(&nbt);
     let sections = written.get_list("sections").unwrap();
     let has_key = |index: usize| {
-        let NbtTag::Compound(section) = &sections[index] else {
+        let Some(section) = sections.get_compound(index) else {
             panic!("a section is not a compound");
         };
         section.get("noise_biomes").is_some()
@@ -382,9 +387,9 @@ fn a_written_chunk_carries_the_current_data_version_and_asks_for_light() {
     let root_in = chunk_nbt_versioned(
         0,
         0,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             0,
-            container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
+            container(vec![Tag::Compound(block("minecraft:stone"))], None),
         ))],
         VERSION.world_version,
     );
@@ -403,8 +408,8 @@ fn a_written_chunk_carries_the_current_data_version_and_asks_for_light() {
     let nbt = write_chunk(&edited.chunk, -4, &edited.blocks, &edited.biomes).unwrap();
 
     assert_eq!(
-        root(&nbt).get_int("DataVersion"),
-        Some(VERSION.world_version)
+        root(&nbt).get("DataVersion"),
+        Some(TagRef::Int(VERSION.world_version))
     );
     let read = read_named(&rewrite(&mut region, &[(pos, nbt)], &dst.dir), pos);
     assert!(!read.chunk.is_light_on);
@@ -433,7 +438,7 @@ fn an_edited_chunk_drops_its_saved_light_and_heightmaps() {
     assert!(
         root(&nbt)
             .get_compound("Heightmaps")
-            .is_some_and(|maps| maps.child_tags.is_empty())
+            .is_some_and(CompoundRef::is_empty)
     );
 
     let read = read_named(&rewrite(&mut region, &[(lit, nbt)], &dst.dir), lit);
@@ -450,9 +455,9 @@ fn a_chunk_needing_256_sectors_goes_to_an_external_file() {
     let root_in = chunk_nbt(
         33,
         2,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             1,
-            container(vec![NbtTag::Compound(block("minecraft:deepslate"))], None),
+            container(vec![Tag::Compound(block("minecraft:deepslate"))], None),
         ))],
     );
     let mut region =
@@ -470,12 +475,12 @@ fn a_chunk_needing_256_sectors_goes_to_an_external_file() {
             state as u8
         })
         .collect();
-    let mut chest = NbtCompound::new();
-    chest.put_string("id", "minecraft:chest".to_string());
-    chest.put_int("x", 33 * 16);
-    chest.put_int("y", 20);
-    chest.put_int("z", 2 * 16);
-    chest.put("noise", NbtTag::ByteArray(noise));
+    let mut chest = Compound::new();
+    chest.insert("id", "minecraft:chest".to_string());
+    chest.insert("x", 33 * 16);
+    chest.insert("y", 20);
+    chest.insert("z", 2 * 16);
+    chest.insert("noise", Tag::ByteArray(noise));
     original.chunk.block_entities.push(chest);
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
 
@@ -553,12 +558,12 @@ fn a_state_without_properties_is_written_as_a_bare_name() {
     let root_in = chunk_nbt(
         0,
         0,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             0,
             container(
                 vec![
-                    NbtTag::String("minecraft:stone".to_string()),
-                    NbtTag::Compound(block_with("minecraft:oak_log", "axis", "y")),
+                    Tag::from("minecraft:stone".to_string()),
+                    Tag::Compound(block_with("minecraft:oak_log", "axis", "y")),
                 ],
                 Some(pack(&[0, 1].repeat(2048), 4)),
             ),
@@ -567,7 +572,7 @@ fn a_state_without_properties_is_written_as_a_bare_name() {
     let region = RegionFile::open(fixture.region(0, 0, &single_slot(ZLIB, &root_in))).unwrap();
     let n = read_named(&region, ColumnPos::new(0, 0));
     let root = root(&write_chunk(&n.chunk, -4, &n.blocks, &n.biomes).unwrap());
-    let NbtTag::Compound(section) = &root.get_list("sections").unwrap()[0] else {
+    let Some(section) = root.get_list("sections").unwrap().get_compound(0) else {
         panic!("a section is not a compound");
     };
     let palette = section
@@ -575,10 +580,13 @@ fn a_state_without_properties_is_written_as_a_bare_name() {
         .unwrap()
         .get_list("palette")
         .unwrap();
-    assert_eq!(palette[0], NbtTag::String("minecraft:stone".to_string()));
     assert_eq!(
-        palette[1],
-        NbtTag::Compound(block_with("minecraft:oak_log", "axis", "y"))
+        palette.get(0),
+        Some(Tag::from("minecraft:stone".to_string()).view())
+    );
+    assert_eq!(
+        palette.get_compound(1),
+        Some(block_with("minecraft:oak_log", "axis", "y").view())
     );
 }
 

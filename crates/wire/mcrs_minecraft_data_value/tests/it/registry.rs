@@ -1,13 +1,13 @@
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_nbt_serde::{
-    from_bytes, from_tag, nbt_int_array, nbt_long_array, to_bytes, to_nbt_compound,
+    as_int_array, as_long_array, from_compound, from_file, to_nbt_compound, write_file,
 };
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource::{RegistryKey, rl};
 use serde::{Deserialize, Serialize};
-use std::io::Cursor;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Shape {
@@ -143,11 +143,11 @@ enum Wide {
         float: f32,
         double: f64,
         text: String,
-        #[serde(serialize_with = "nbt_int_array")]
+        #[serde(serialize_with = "as_int_array")]
         ints: Vec<i32>,
-        #[serde(serialize_with = "nbt_long_array")]
+        #[serde(serialize_with = "as_long_array")]
         longs: Vec<i64>,
-        tags: NbtCompound,
+        tags: Compound,
     },
     Square,
     Hexagon,
@@ -155,24 +155,21 @@ enum Wide {
 
 #[test]
 fn a_registry_value_keeps_its_nbt_tag_types() {
-    let mut tags = NbtCompound::new();
-    tags.put_byte("byte", -3);
-    tags.put_short("short", 300);
-    tags.put_int("int", 70_000);
-    tags.put_long("long", 5_000_000_000);
-    tags.put_float("float", 1.5);
-    tags.put_double("double", 2.25);
-    tags.put_string("string", "text".into());
-    tags.put(
-        "bytes",
-        NbtTag::ByteArray(vec![1, 200, 3].into_boxed_slice()),
-    );
-    tags.put("ints", NbtTag::IntArray(vec![1, -2, 70_000]));
-    tags.put("longs", NbtTag::LongArray(vec![1, -2, 5_000_000_000]));
-    tags.put_list("list", vec![NbtTag::Int(1), NbtTag::Int(2)]);
-    let mut inner = NbtCompound::new();
-    inner.put_short("inner", 4);
-    tags.put_component("compound", inner);
+    let mut tags = Compound::new();
+    tags.insert("byte", -3_i8);
+    tags.insert("short", 300_i16);
+    tags.insert("int", 70_000);
+    tags.insert("long", 5_000_000_000_i64);
+    tags.insert("float", 1.5_f32);
+    tags.insert("double", 2.25);
+    tags.insert("string", Tag::String("text".into()));
+    tags.insert("bytes", Tag::ByteArray(vec![1, 200, 3].into_boxed_slice()));
+    tags.insert("ints", Tag::from(vec![1, -2, 70_000]));
+    tags.insert("longs", Tag::from(vec![1_i64, -2, 5_000_000_000]));
+    tags.insert("list", vec![Tag::Int(1), Tag::Int(2)]);
+    let mut inner = Compound::new();
+    inner.insert("inner", 4_i16);
+    tags.insert("compound", inner);
 
     let value = Wide::Circle {
         byte: -3,
@@ -187,16 +184,16 @@ fn a_registry_value_keeps_its_nbt_tag_types() {
         tags,
     };
     let written = to_nbt_compound(&value).unwrap();
-    assert_eq!(written.get_string("type"), Some("minecraft:circle"));
-    assert_eq!(written.get_int("int"), Some(70_000));
+    assert_eq!(written.get_str("type").as_deref(), Some("minecraft:circle"));
+    assert_eq!(written.get("int"), Some(TagRef::Int(70_000)));
 
-    let from_memory: Wide = from_tag(NbtTag::Compound(written.clone())).unwrap();
+    let from_memory: Wide = from_compound(&written).unwrap();
     assert_eq!(from_memory, value);
     assert_eq!(to_nbt_compound(&from_memory).unwrap(), written);
 
     let mut bytes = Vec::new();
-    to_bytes(&value, &mut bytes).unwrap();
-    let from_file: Wide = from_bytes(Cursor::new(&bytes[..])).unwrap();
+    write_file(&value, &mut bytes).unwrap();
+    let from_file: Wide = from_file(&bytes, &mut Budget::unlimited()).unwrap();
     assert_eq!(from_file, value);
     assert_eq!(to_nbt_compound(&from_file).unwrap(), written);
 }

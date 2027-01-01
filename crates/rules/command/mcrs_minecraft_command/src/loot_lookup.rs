@@ -1,5 +1,5 @@
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl LootKind {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LootDefinition<'a> {
     Named(ResourceLocation<'a>),
-    Inline(&'a NbtTag),
+    Inline(TagRef<'a>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

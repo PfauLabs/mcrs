@@ -1,7 +1,8 @@
+use mcrs_minecraft_nbt::Budget;
 use std::fs;
-use std::io::Cursor;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
@@ -18,8 +19,8 @@ use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::WireTemplate;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
@@ -173,9 +174,9 @@ impl Gen {
             .clone()
     }
 
-    fn saved_template(&mut self, depth: u8) -> NbtTag {
+    fn saved_template(&mut self, depth: u8) -> Tag {
         let template = self.template(depth);
-        NbtTag::Compound(
+        Tag::Compound(
             write_saved(&template, names())
                 .unwrap_or_else(|error| panic!("saved form of {template:?}: {error:?}")),
         )
@@ -188,29 +189,29 @@ impl Gen {
             Nest::One => self.saved_template(depth),
             Nest::List(max) => {
                 let n = self.rng.random_range(0..=max);
-                NbtTag::List((0..n).map(|_| self.saved_template(depth)).collect())
+                Tag::List((0..n).map(|_| self.saved_template(depth)).collect())
             }
             Nest::Sides => {
-                let mut sides = NbtCompound::new();
+                let mut sides = Compound::new();
                 for side in SIDES {
                     if self.rng.random_bool(0.5) {
-                        sides.put(side, self.saved_template(depth));
+                        sides.insert(side, self.saved_template(depth));
                     }
                 }
-                NbtTag::Compound(sides)
+                Tag::Compound(sides)
             }
             Nest::Slots => {
                 let n: i32 = self.rng.random_range(0..=5);
                 let mut slots = Vec::new();
                 for slot in 0..n {
                     if slot + 1 == n || self.rng.random_bool(0.6) {
-                        let mut entry = NbtCompound::new();
-                        entry.put("slot", NbtTag::Int(slot));
-                        entry.put("item", self.saved_template(depth));
-                        slots.push(NbtTag::Compound(entry));
+                        let mut entry = Compound::new();
+                        entry.insert("slot", Tag::Int(slot));
+                        entry.insert("item", self.saved_template(depth));
+                        slots.push(Tag::Compound(entry));
                     }
                 }
-                NbtTag::List(slots)
+                Tag::from(slots)
             }
         };
         let mut value = Vec::new();
@@ -236,22 +237,26 @@ fn stack_round_trips(slot: &ItemTemplate) {
         "the wire form keeps the bytes of {slot:?}"
     );
     let back = unchecked
-        .read_not_empty(names())
+        .read_not_empty(names(), &mut Budget::default())
         .unwrap_or_else(|error| panic!("check {:02x?} of {slot:?}: {error:?}", frame.bytes()));
     assert_eq!(&back, slot, "wire stack round trip");
 }
 
-fn saved_of(template: &ItemTemplate) -> NbtCompound {
+fn saved_of(template: &ItemTemplate) -> Compound {
     write_saved(template, names())
         .unwrap_or_else(|error| panic!("saved form of {template:?}: {error:?}"))
 }
 
 fn json_of(template: &ItemTemplate) -> String {
-    serde_json::to_string(&NbtTag::Compound(saved_of(template))).expect("the saved form is JSON")
+    serde_json::to_string(&Tag::Compound(saved_of(template))).expect("the saved form is JSON")
+}
+
+fn json_tag(json: &str) -> Tag {
+    free_nbt(&mut serde_json::Deserializer::from_str(json)).expect("the written JSON reads back")
 }
 
 fn from_json(json: &str) -> ItemTemplate {
-    let tag: NbtTag = serde_json::from_str(json).expect("the written JSON reads back");
+    let tag = json_tag(json);
     read_saved_template(&tag, names())
         .unwrap_or_else(|error| panic!("template from JSON {json}: {error:?}"))
 }
@@ -264,26 +269,21 @@ fn template_round_trips(template: &ItemTemplate) {
 
     let json = json_of(template);
     let once = from_json(&json);
-    let tag =
-        |json: &str| serde_json::from_str::<NbtTag>(json).expect("the written JSON reads back");
     assert!(
-        tag(&json_of(&once)).eq_unordered(&tag(&json)),
+        json_tag(&json_of(&once)) == json_tag(&json),
         "template JSON round trip of {json}"
     );
     assert_eq!(from_json(&json_of(&once)), once, "template JSON is stable");
 
     let mut nbt = Vec::new();
-    mcrs_minecraft_nbt_serde::encode_wire(&NbtTag::Compound(saved.clone()), &mut nbt)
+    mcrs_minecraft_nbt_serde::encode_wire(&Tag::Compound(saved.clone()), &mut nbt)
         .expect("the saved form is NBT");
-    let tag: NbtTag = mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(&nbt))
+    let budget = &mut mcrs_minecraft_nbt::Budget::unlimited();
+    let tag: Tag = mcrs_minecraft_nbt_serde::from_network(&mut &nbt[..], budget)
         .unwrap_or_else(|error| panic!("NBT {nbt:02x?} of {template:?}: {error}"));
     let back = read_saved_template(&tag, names())
         .unwrap_or_else(|error| panic!("read {tag:?}: {error:?}"));
-    assert_eq!(
-        NbtTag::Compound(saved_of(&back)),
-        tag,
-        "stack NBT round trip"
-    );
+    assert_eq!(Tag::Compound(saved_of(&back)), tag, "stack NBT round trip");
 
     let wire = WireTemplate::write(template, names())
         .unwrap_or_else(|error| panic!("template to wire {template:?}: {error:?}"));
@@ -292,7 +292,7 @@ fn template_round_trips(template: &ItemTemplate) {
     let mut input = bytes.as_slice();
     let back = WireTemplate::decode(&mut input)
         .unwrap_or_else(|error| panic!("template from wire {bytes:02x?}: {error}"))
-        .read(names())
+        .read(names(), &mut Budget::default())
         .unwrap_or_else(|error| panic!("check template {bytes:02x?}: {error:?}"));
     assert!(input.is_empty());
     assert_eq!(&back, template, "template wire round trip");

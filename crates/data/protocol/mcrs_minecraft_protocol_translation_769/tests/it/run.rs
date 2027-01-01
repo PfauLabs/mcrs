@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound::REGISTRY_DATA;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SYSTEM_CHAT;
@@ -129,7 +129,7 @@ impl Run {
         self.session.entities.insert(entity, native);
     }
 
-    pub fn register(&mut self, registry: &str, entries: &[(&str, NbtCompound)]) {
+    pub fn register(&mut self, registry: &str, entries: &[(&str, Compound)]) {
         let name = format!("minecraft:{registry}");
         let entries: Vec<_> = entries
             .iter()
@@ -141,7 +141,7 @@ impl Run {
                 .iter()
                 .map(|(key, body)| Entry {
                     id: ResourceLocation::read(key).unwrap(),
-                    data: Some(Cow::Owned(NbtTag::Compound((*body).clone()))),
+                    data: Some(Cow::Owned(Tag::Compound((*body).clone()))),
                 })
                 .collect(),
         });
@@ -231,15 +231,15 @@ pub fn creative(protocol: i32, key: &str, values: &Values) -> Vec<u8> {
     body
 }
 
-pub fn tag(json: &str) -> NbtTag {
+pub fn tag(json: &str) -> Tag {
     json_to_text(json).unwrap()
 }
 
-pub fn chat(run: &mut Run, text: &str) -> NbtTag {
+pub fn chat(run: &mut Run, text: &str) -> Tag {
     let body = [encoded(tag(text)), vec![0]].concat();
     let sent = run.send(false, SYSTEM_CHAT, &body);
     let mut rest = sent.as_slice();
-    let text = NbtTag::decode(&mut rest).unwrap();
+    let text = Tag::decode(&mut rest).unwrap();
     assert_eq!(rest, [0]);
     sorted(text)
 }

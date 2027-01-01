@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
@@ -123,7 +123,7 @@ fn trim_pattern_display<'a>(
 pub fn trim_pattern_holder(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     if e.read::<VarInt>()?.value().0 == 0 {
         e.read::<&[u8]>()?;
-        e.read::<WireNbt>()?;
+        e.read::<NetworkTag>()?;
         e.bytes(1)?;
     }
     Ok(())

@@ -3,9 +3,11 @@ name = "mcrs_minecraft_resource_id"
 description = "Registry ids, tag ids and their resolution from names and back"
 version.workspace = true
 edition.workspace = true
-
-[lib]
-doctest = false
+license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["minecraft", "registry", "tags", "identifier"]
+categories = ["game-development", "no-std"]
 
 [lints]
 workspace = true

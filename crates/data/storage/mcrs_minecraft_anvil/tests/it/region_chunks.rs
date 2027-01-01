@@ -1,9 +1,9 @@
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Error as NbtError;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 
 use mcrs_minecraft_anvil::LIGHT_BYTES;
 
@@ -46,36 +46,37 @@ fn block_palette_len(rng: &mut Rng) -> usize {
 
 fn chunk(x: i32, z: i32, rng: &mut Rng) -> Result<Vec<u8>, NbtError> {
     let sections = (0..SECTIONS_PER_CHUNK)
-        .map(|y| section(y as i8 - 4, rng).map(NbtTag::Compound))
-        .collect::<Option<_>>()
+        .map(|y| section(y as i8 - 4, rng).map(Tag::Compound))
+        .collect::<Option<Vec<_>>>()
         .ok_or_else(|| NbtError::SerdeError("palette bit width out of range".to_string()))?;
 
-    let mut root = NbtCompound::new();
-    root.put_int("DataVersion", VERSION.world_version);
-    root.put_int("xPos", x);
-    root.put_int("zPos", z);
-    root.put_int("yPos", -4);
-    root.put_string("status", "minecraft:full".to_string());
-    root.put_list("sections", sections);
-    root.put_component("Heightmaps", heightmaps());
-    root.put_bool("isLightOn", true);
-    root.put_list("block_entities", block_entities(rng));
-    root.put_long("InhabitedTime", 0);
-    root.put_long("LastUpdate", 0);
+    let mut root = Compound::new();
+    root.insert("DataVersion", VERSION.world_version);
+    root.insert("xPos", x);
+    root.insert("zPos", z);
+    root.insert("yPos", -4);
+    root.insert("status", "minecraft:full".to_string());
+    root.insert("sections", sections);
+    root.insert("Heightmaps", heightmaps());
+    root.insert("isLightOn", true);
+    root.insert("block_entities", block_entities(rng));
+    root.insert("InhabitedTime", 0_i64);
+    root.insert("LastUpdate", 0_i64);
 
-    mcrs_minecraft_nbt::Nbt::new(String::new(), root)
-        .write()
-        .map(|bytes| bytes.to_vec())
+    let mut file = Vec::new();
+    root.write_file(&mut file, "")
+        .map_err(|error| NbtError::SerdeError(error.to_string()))?;
+    Ok(file)
 }
 
-fn section(y: i8, rng: &mut Rng) -> Option<NbtCompound> {
-    let mut s = NbtCompound::new();
-    s.put_byte("Y", y);
-    s.put_component(
+fn section(y: i8, rng: &mut Rng) -> Option<Compound> {
+    let mut s = Compound::new();
+    s.insert("Y", y);
+    s.insert(
         "block_states",
         container(block_palette_len(rng), 4096, 4, block_entry, rng)?,
     );
-    s.put_component(
+    s.insert(
         "biomes",
         container(
             if rng.percent(78) { 1 } else { 2 + rng.below(3) },
@@ -86,8 +87,8 @@ fn section(y: i8, rng: &mut Rng) -> Option<NbtCompound> {
         )?,
     );
     if rng.percent(13) {
-        s.put("SkyLight", NbtTag::ByteArray(light(rng)));
-        s.put("BlockLight", NbtTag::ByteArray(light(rng)));
+        s.insert("SkyLight", Tag::ByteArray(light(rng)));
+        s.insert("BlockLight", Tag::ByteArray(light(rng)));
     }
     Some(s)
 }
@@ -96,18 +97,18 @@ fn container(
     len: usize,
     cells: usize,
     min_bits: u32,
-    entry: fn(usize) -> NbtTag,
+    entry: fn(usize) -> Tag,
     rng: &mut Rng,
-) -> Option<NbtCompound> {
-    let mut c = NbtCompound::new();
-    c.put_list("palette", (0..len).map(entry).collect());
+) -> Option<Compound> {
+    let mut c = Compound::new();
+    c.insert("palette", Tag::List((0..len).map(entry).collect()));
     if len > 1 {
         let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(min_bits);
         let bits = mcrs_minecraft_chunk::Bits::new(bits)?;
         let indices: Vec<u16> = (0..cells).map(|_| rng.below(len) as u16).collect();
-        c.put(
+        c.insert(
             "data",
-            NbtTag::LongArray(
+            Tag::from(
                 mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
                     .into_vec(),
             ),
@@ -116,7 +117,7 @@ fn container(
     Some(c)
 }
 
-fn block_entry(index: usize) -> NbtTag {
+fn block_entry(index: usize) -> Tag {
     let name = match index % 8 {
         0 => "minecraft:air",
         1 => "minecraft:stone",
@@ -127,48 +128,48 @@ fn block_entry(index: usize) -> NbtTag {
         6 => "minecraft:oak_log",
         _ => "minecraft:andesite",
     };
-    let mut entry = NbtCompound::new();
-    entry.put_string("id", name.to_string());
+    let mut entry = Compound::new();
+    entry.insert("id", name.to_string());
     if index.is_multiple_of(3) {
-        let mut props = NbtCompound::new();
-        props.put_string("axis", "x".to_string());
-        props.put_string("waterlogged", "false".to_string());
-        entry.put_component("properties", props);
+        let mut props = Compound::new();
+        props.insert("axis", "x".to_string());
+        props.insert("waterlogged", "false".to_string());
+        entry.insert("properties", props);
     }
-    NbtTag::Compound(entry)
+    Tag::Compound(entry)
 }
 
-fn biome_entry(index: usize) -> NbtTag {
+fn biome_entry(index: usize) -> Tag {
     let name = match index % 4 {
         0 => "minecraft:plains",
         1 => "minecraft:ocean",
         2 => "minecraft:forest",
         _ => "minecraft:the_void",
     };
-    NbtTag::String(name.to_string())
+    Tag::from(name.to_string())
 }
 
 fn light(rng: &mut Rng) -> Box<[u8]> {
     (0..LIGHT_BYTES).map(|_| rng.below(256) as u8).collect()
 }
 
-fn heightmaps() -> NbtCompound {
-    let mut maps = NbtCompound::new();
+fn heightmaps() -> Compound {
+    let mut maps = Compound::new();
     for name in ["WORLD_SURFACE", "MOTION_BLOCKING", "OCEAN_FLOOR"] {
-        maps.put(name, NbtTag::LongArray(vec![0x0123_4567_89ab_cdef; 37]));
+        maps.insert(name, Tag::from(vec![0x0123_4567_89ab_cdef_i64; 37]));
     }
     maps
 }
 
-fn block_entities(rng: &mut Rng) -> Vec<NbtTag> {
+fn block_entities(rng: &mut Rng) -> Vec<Tag> {
     (0..rng.below(2))
         .map(|_| {
-            let mut be = NbtCompound::new();
-            be.put_string("id", "minecraft:chest".to_string());
-            be.put_int("x", rng.below(16) as i32);
-            be.put_int("y", rng.below(256) as i32);
-            be.put_int("z", rng.below(16) as i32);
-            NbtTag::Compound(be)
+            let mut be = Compound::new();
+            be.insert("id", "minecraft:chest".to_string());
+            be.insert("x", rng.below(16) as i32);
+            be.insert("y", rng.below(256) as i32);
+            be.insert("z", rng.below(16) as i32);
+            Tag::Compound(be)
         })
         .collect()
 }

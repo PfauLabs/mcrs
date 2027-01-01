@@ -65,7 +65,7 @@ fn the_frame_refuses_bytes_that_have_no_bounds() {
         }
         .expect_err(name);
         assert_eq!(
-            matches!(error.kind(), ErrorKind::UnexpectedEnd),
+            matches!(error.kind, ErrorKind::UnexpectedEnd),
             end,
             "{name}: {error}"
         );

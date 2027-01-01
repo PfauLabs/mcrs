@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::login_clientbound::LOGIN_DISCONNECT;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_registry_fixtures::sorted;
@@ -176,7 +176,7 @@ fn a_text_of_a_creative_stack_gets_the_newer_events() {
             let mut run = Run::new();
             let value = creative_value(&mut run, component, [head.clone(), text.clone()].concat());
             let mut rest = value.strip_prefix(head.as_slice()).unwrap();
-            let sent = NbtTag::decode(&mut rest).unwrap();
+            let sent = Tag::decode(&mut rest).unwrap();
             assert!(rest.is_empty());
             assert_eq!(sorted(sent), sorted(tag(&row.newer)), "{component}");
             assert_eq!(run.session.counters.pruned, row.lost, "{}", row.older);

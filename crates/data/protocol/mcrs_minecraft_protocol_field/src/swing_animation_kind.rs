@@ -1,6 +1,4 @@
-use std::io::Write;
-
-use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -16,8 +14,8 @@ impl SwingAnimationKind {
 }
 
 impl Encode for SwingAnimationKind {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        VarInt(*self as i32).encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        VarInt(*self as i32).encode(out)
     }
 }
 

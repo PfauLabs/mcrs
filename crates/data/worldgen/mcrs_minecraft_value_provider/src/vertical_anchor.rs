@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(remote = "Self", rename_all = "snake_case")]
 pub enum VerticalAnchor {
-    Absolute(i32),
-    AboveBottom(i32),
-    BelowTop(i32),
-    RelativeToSeaLevel(i32),
+    Absolute(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] i32),
+    AboveBottom(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] i32),
+    BelowTop(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] i32),
+    RelativeToSeaLevel(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] i32),
 }
 
 mcrs_minecraft_codec::validated!(VerticalAnchor);

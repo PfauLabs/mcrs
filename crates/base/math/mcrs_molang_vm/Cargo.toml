@@ -4,6 +4,10 @@ description = "Scalar evaluator of the programs that the Molang compiler makes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+exclude = ["tests/"]
+keywords = ["molang", "interpreter", "expression", "vm"]
+categories = ["compilers", "game-development"]
 
 [lib]
 test = false

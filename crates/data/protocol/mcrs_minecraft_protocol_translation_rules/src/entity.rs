@@ -4,7 +4,8 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::frame::Subjects;
-use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::Budget;
+use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
@@ -287,7 +288,12 @@ pub fn map_entity_value(
                 let profile = down.from.profile().ok_or(MALFORMED)?;
                 down.from
                     .stacks
-                    .check(ComponentType(profile), &mut rest, 0)
+                    .check(
+                        ComponentType(profile),
+                        &mut rest,
+                        0,
+                        &mut Budget::unlimited(),
+                    )
                     .map_err(|_| MALFORMED)?;
                 e.read_to(rest).map(drop)
             }
@@ -328,11 +334,11 @@ fn entity_value<'a>(
         EntityDataValue::VarLong => e.read::<VarLong>().map(drop),
         EntityDataValue::String => e.read::<&[u8]>().map(drop),
         EntityDataValue::Text => {
-            let text = e.read::<WireNbt>()?;
+            let text = e.read::<NetworkTag>()?;
             return nbt_rules.text(e, &text);
         }
         EntityDataValue::OptionalText => return nbt_rules.optional_text(e),
-        EntityDataValue::Compound => e.read::<WireNbt>().map(drop),
+        EntityDataValue::Compound => e.read::<NetworkTag>().map(drop),
         EntityDataValue::InlinePaintingVariant => {
             if e.read::<VarInt>()?.value().0 == 0 {
                 e.read::<VarInt>()?;

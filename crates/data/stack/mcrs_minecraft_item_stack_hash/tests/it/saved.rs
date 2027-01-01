@@ -1,4 +1,6 @@
-use std::io::Cursor;
+use mcrs_minecraft_nbt::TagRef;
+use mcrs_minecraft_wire::Decode;
+use std::borrow::Cow;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -19,10 +21,8 @@ use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_saved::write_saved_optional;
 use mcrs_minecraft_item_stack_saved::write_saved_with_slot;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_profile::ProfileIdentity;
 use mcrs_minecraft_profile::Property;
@@ -60,35 +60,33 @@ const TOOL: &str = r##"{rules:[
     {blocks:"minecraft:dirt",correct_for_drops:0b}],
     default_mining_speed:2.5f,damage_per_block:0,can_destroy_blocks_in_creative:0b}"##;
 
-fn saved(snbt: &str) -> NbtCompound {
+fn saved(snbt: &str) -> Compound {
     parse_compound(snbt).expect("the test input is valid SNBT")
 }
 
-fn with_components(components: &str) -> NbtCompound {
+fn with_components(components: &str) -> Compound {
     saved(&format!(
         "{{id:\"minecraft:stone\",components:{{{components}}}}}"
     ))
 }
 
-fn assert_same(actual: &NbtCompound, expected: &NbtCompound, case: &str) {
+fn assert_same(actual: &Compound, expected: &Compound, case: &str) {
     assert!(
-        actual.eq_unordered(expected),
+        actual == expected,
         "{case}: wrote {}, expected {}",
         write_compound(actual),
         write_compound(expected)
     );
 }
 
-fn tag_of(bytes: &[u8]) -> NbtTag {
-    NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(bytes)))
-        .expect("the golden holds one NBT value")
+fn tag_of(bytes: &[u8]) -> Tag {
+    Tag::decode(&mut &*bytes).expect("the golden holds one NBT value")
 }
 
-fn bytes_of(tag: &NbtTag) -> Vec<u8> {
-    let mut writer = WriteAdaptor::new(Vec::new());
-    tag.serialize(&mut writer)
-        .expect("a tag writes to a vector");
-    writer.into_inner()
+fn bytes_of(tag: &Tag) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    tag.write(&mut bytes).expect("a tag writes to a vector");
+    bytes
 }
 
 #[test]
@@ -121,22 +119,22 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
             with_saved(
                 stack(DIAMOND_SWORD, 2),
                 DataComponentType::MaxStackSize,
-                &NbtTag::Int(16),
+                &Tag::Int(16),
             ),
             DataComponentType::MaxDamage,
-            &NbtTag::Int(1561),
+            &Tag::Int(1561),
         ),
         7,
     ));
     let expected = with_saved(
         expected,
         DataComponentType::ItemModel,
-        &NbtTag::String("minecraft:diamond_sword".into()),
+        &Tag::String("minecraft:diamond_sword".into()),
     );
     let expected = with_saved_named(
         expected,
         DataComponentType::Rarity,
-        &NbtTag::String("epic".into()),
+        &Tag::String("epic".into()),
         &Names,
     );
     let expected = with_saved_named(
@@ -152,7 +150,7 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
             .expect("the test input is valid SNBT"),
         &Names,
     );
-    let expected = with_saved(expected, DataComponentType::RepairCost, &NbtTag::Int(3));
+    let expected = with_saved(expected, DataComponentType::RepairCost, &Tag::Int(3));
     let expected = with_saved_named(
         expected,
         DataComponentType::Food,
@@ -313,14 +311,10 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
     );
 
     let written = write_saved(&stack, &Names).expect("each entry has a saved form");
-    let Some(NbtTag::Compound(patch)) = written.get("components") else {
+    let Some(TagRef::Compound(patch)) = written.get("components") else {
         panic!("the writer wrote no patch: {}", write_compound(&written));
     };
-    let keys: Vec<&str> = patch
-        .child_tags
-        .iter()
-        .map(|(key, _)| key.as_str())
-        .collect();
+    let keys: Vec<Cow<'_, str>> = patch.iter().map(|(key, _)| key.as_str()).collect();
     assert_eq!(
         keys,
         [
@@ -618,22 +612,22 @@ fn a_template_reads_from_a_map_or_from_one_item_identifier() {
     }
 }
 
-fn too_deep_custom_data() -> NbtCompound {
-    let mut deep = NbtCompound::new();
+fn too_deep_custom_data() -> Compound {
+    let mut deep = Compound::new();
     for _ in 0..600 {
-        let mut outer = NbtCompound::new();
-        outer.put("a", NbtTag::Compound(deep));
+        let mut outer = Compound::new();
+        outer.insert("a", Tag::Compound(deep));
         deep = outer;
     }
-    let mut patch = NbtCompound::new();
-    patch.put("minecraft:custom_data", NbtTag::Compound(deep));
+    let mut patch = Compound::new();
+    patch.insert("minecraft:custom_data", Tag::Compound(deep));
     patch
 }
 
 #[test]
 fn a_bare_patch_reads_with_the_rules_of_the_patch_of_a_stack() {
     let stone = stack(STONE, 1);
-    let cases: [(NbtCompound, Result<Patch, SavedError>); 6] = [
+    let cases: [(Compound, Result<Patch, SavedError>); 6] = [
         (
             saved(r#"{"minecraft:damage":3}"#),
             Ok(with_damage(stone.clone(), 3).patch().clone()),
@@ -667,8 +661,8 @@ fn a_bare_patch_reads_with_the_rules_of_the_patch_of_a_stack() {
 
 #[test]
 fn the_optional_form_is_an_empty_map_and_the_slot_is_an_unsigned_byte() {
-    assert_eq!(read_saved_optional(&NbtCompound::new(), &Names), Ok(None));
-    assert_eq!(write_saved_optional(None, &Names), Ok(NbtCompound::new()));
+    assert_eq!(read_saved_optional(&Compound::new(), &Names), Ok(None));
+    assert_eq!(write_saved_optional(None, &Names), Ok(Compound::new()));
     let stone = stack(STONE, 3);
     let written = write_saved_optional(Some(&stone), &Names).expect("a stone has a saved form");
     assert_eq!(
@@ -725,7 +719,7 @@ fn a_stack_that_the_game_saved_reads_to_its_value_and_writes_back() {
         .iter()
         .find(|case| case.name == "use_remainder_full")
         .expect("the golden has the case");
-    let NbtTag::Compound(nbt) = tag_of(&unhex(&case.nbt)) else {
+    let Tag::Compound(nbt) = tag_of(&unhex(&case.nbt)) else {
         panic!("the case is not a map");
     };
 
@@ -737,12 +731,12 @@ fn a_stack_that_the_game_saved_reads_to_its_value_and_writes_back() {
                 with_saved(
                     stack(DIAMOND_SWORD, 3),
                     DataComponentType::MaxStackSize,
-                    &NbtTag::Int(16),
+                    &Tag::Int(16),
                 ),
                 7,
             )),
             DataComponentType::CustomName,
-            &NbtTag::String("named".into()),
+            &Tag::String("named".into()),
         ),
         DataComponentType::RepairCost,
     );
@@ -812,11 +806,11 @@ const JSON_ONLY_ERRORS: [(&str, &str); 2] = [
     ),
 ];
 
-fn with_component(kind: &str, value: NbtTag) -> NbtCompound {
-    let mut patch = NbtCompound::new();
-    patch.put(&format!("minecraft:{kind}"), value);
+fn with_component(kind: &str, value: Tag) -> Compound {
+    let mut patch = Compound::new();
+    patch.insert(format!("minecraft:{kind}"), value);
     let mut nbt = saved(r#"{id:"minecraft:stone"}"#);
-    nbt.put("components", NbtTag::Compound(patch));
+    nbt.insert("components", Tag::Compound(patch));
     nbt
 }
 
@@ -837,16 +831,16 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let held = matches!(&read.patch()[..], [PatchEntry::Value(_)]);
         assert!(held, "{} {hex} is not decoded", value.kind);
         let written = write_saved(&read, &Names).expect("the component has a saved form");
-        let Some(NbtTag::Compound(patch)) = written.get("components") else {
+        let Some(TagRef::Compound(patch)) = written.get("components") else {
             panic!("the writer wrote no patch for {}", value.kind);
         };
         let key = format!("minecraft:{}", value.kind);
         let written = patch.get(&key).expect("the writer wrote the component");
         let expected = tag_of(&bytes);
-        if matches!(expected, NbtTag::Compound(_) | NbtTag::List(_)) {
-            assert!(written.eq_unordered(&expected), "{} {hex}", value.kind);
+        if matches!(expected, Tag::Compound(_) | Tag::List(_)) {
+            assert_eq!(expected.view(), written, "{} {hex}", value.kind);
         } else {
-            assert_eq!(bytes_of(written), bytes, "{} {hex}", value.kind);
+            assert_eq!(bytes_of(&written.to_tag()), bytes, "{} {hex}", value.kind);
         }
         checked += 1;
     }
@@ -874,22 +868,32 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
     assert!(rejected >= 18, "the golden lost error cases: {rejected}");
 }
 
+fn mob_visibility(visibility: f32) -> Tag {
+    let mut value = Compound::new();
+    value.insert(
+        "targeting_entity_types",
+        Tag::String("minecraft:zombie".into()),
+    );
+    value.insert("visibility", Tag::Float(visibility));
+    Tag::Compound(value)
+}
+
+fn inline_instrument(use_duration: f32) -> Tag {
+    let mut instrument = Compound::new();
+    instrument.insert(
+        "sound_event",
+        Tag::String("minecraft:entity.item.break".into()),
+    );
+    instrument.insert("use_duration", Tag::Float(use_duration));
+    instrument.insert("range", Tag::Float(1.0));
+    instrument.insert("description", Tag::String("x".into()));
+    Tag::Compound(instrument)
+}
+
 #[test]
 fn a_mob_visibility_below_positive_zero_or_not_a_number_is_out_of_range() {
-    for (visibility, read) in [(0.0, Ok(())), (-0.0, Err(())), (f32::NAN, Err(()))] {
-        let mut value = NbtCompound::new();
-        value.put(
-            "targeting_entity_types",
-            NbtTag::String("minecraft:zombie".into()),
-        );
-        value.put("visibility", NbtTag::Float(visibility));
-        let nbt = with_component("mob_visibility", NbtTag::Compound(value));
-        assert_eq!(
-            read_saved(&nbt, &Names).map(|_| ()).map_err(|_| ()),
-            read,
-            "{visibility}"
-        );
-    }
+    let nbt = with_component("mob_visibility", mob_visibility(f32::NAN));
+    assert!(read_saved(&nbt, &Names).is_err());
     assert!(
         read_json(
             type_of("mob_visibility"),
@@ -901,21 +905,38 @@ fn a_mob_visibility_below_positive_zero_or_not_a_number_is_out_of_range() {
 
 #[test]
 fn an_inline_instrument_with_a_negative_zero_use_duration_is_out_of_range() {
-    let mut instrument = NbtCompound::new();
-    instrument.put(
-        "sound_event",
-        NbtTag::String("minecraft:entity.item.break".into()),
+    assert!(
+        read_json(
+            type_of("instrument"),
+            r#"{"sound_event":"minecraft:entity.item.break","use_duration":-0.0,"range":1.0,"description":"x"}"#
+        )
+        .is_err()
     );
-    instrument.put("use_duration", NbtTag::Float(-0.0));
-    instrument.put("range", NbtTag::Float(1.0));
-    instrument.put("description", NbtTag::String("x".into()));
-    let nbt = with_component("instrument", NbtTag::Compound(instrument));
-    assert_eq!(
-        read_saved(&nbt, &Names),
-        Err(SavedError::BadShapedValue(component(
-            DataComponentType::Instrument
-        )))
-    );
+}
+
+#[test]
+fn a_negative_zero_of_nbt_reads_as_positive_zero_from_bytes_and_from_a_tree() {
+    type Build = fn(f32) -> Tag;
+    let cases: [(&str, &str, Build); 2] = [
+        ("mob_visibility", "visibility", mob_visibility),
+        ("instrument", "use_duration", inline_instrument),
+    ];
+    for (kind, field, build) in cases {
+        let read = |value| read_saved(&with_component(kind, value), &Names);
+        let positive = read(build(0.0)).expect("positive zero is in the range");
+
+        let mut bytes = bytes_of(&build(0.0));
+        let header = [&[5, 0, field.len() as u8], field.as_bytes()].concat();
+        let sign = bytes
+            .windows(header.len())
+            .position(|window| window == header)
+            .expect("the field is a float")
+            + header.len();
+        bytes[sign] = 0x80;
+
+        assert_eq!(read(tag_of(&bytes)), Ok(positive.clone()), "{kind} bytes");
+        assert_eq!(read(build(-0.0)), Ok(positive), "{kind} tree");
+    }
 }
 
 #[test]

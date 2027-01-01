@@ -1,5 +1,5 @@
 use bytes::BytesMut;
-use mcrs_minecraft_protocol::{Result, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundMoveEntityPos, ClientboundMoveEntityPosRot, ClientboundMoveEntityRot, VecDelta,
 };
@@ -77,7 +77,7 @@ impl RelativeMove {
         pitch: ByteAngle,
         contact: Contact,
         bytes: &mut BytesMut,
-    ) -> Result<()> {
+    ) -> Result<(), PacketError> {
         let on_ground = contact == Contact::OnGround;
         match self {
             Self::Pos(delta) => write_record(

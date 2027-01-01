@@ -1,7 +1,7 @@
-use bytes::buf::Writer;
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::ProfileProperties;
+use mcrs_minecraft_protocol::wire::Sink;
 use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide, Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
@@ -10,7 +10,6 @@ use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, Player
 use mcrs_minecraft_replication::{Listing, PlayerProfile};
 use mcrs_minecraft_tab_list::{Field, Fields};
 use mcrs_minecraft_text::RawText;
-use std::io::Write;
 use uuid::Uuid;
 
 const ALL_ACTIONS: PlayerListActions = PlayerListActions::new()
@@ -72,9 +71,9 @@ impl ListedProfile {
         self.head.len() + self.properties.as_bytes().len()
     }
 
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        w.write_all(&self.head)?;
-        self.properties.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        out.put(&self.head);
+        self.properties.encode(out)
     }
 }
 
@@ -88,19 +87,19 @@ impl RowProfile<'_> {
         }
     }
 
-    fn encode(&self, uuid: Uuid, mut w: impl Write) -> Result<()> {
+    fn encode(&self, uuid: Uuid, out: &mut impl Sink) -> Result<()> {
         match self {
-            Self::Player(profile) => profile.encode(&mut w)?,
+            Self::Player(profile) => profile.encode(out)?,
             Self::Made { skin } => {
-                uuid.encode(&mut w)?;
-                "".encode(&mut w)?;
+                uuid.encode(out)?;
+                "".encode(out)?;
                 match skin {
-                    Some(skin) => skin.encode(&mut w)?,
-                    None => ProfileProperties::default().encode(&mut w)?,
+                    Some(skin) => skin.encode(out)?,
+                    None => ProfileProperties::default().encode(out)?,
                 }
             }
         }
-        PlayerListEntry::default().chat_session.encode(w)
+        PlayerListEntry::default().chat_session.encode(out)
     }
 }
 
@@ -110,14 +109,14 @@ impl ListedRow<'_> {
         self.profile.size() + name + MAX_STATE_BYTES
     }
 
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.profile.encode(self.uuid, &mut w)?;
-        self.game_mode.encode(&mut w)?;
-        (self.listing == Listing::Listed).encode(&mut w)?;
-        VarInt(self.latency).encode(&mut w)?;
-        self.display_name.map(RawText::reborrow).encode(&mut w)?;
-        VarInt(self.order).encode(&mut w)?;
-        self.hat.encode(&mut w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.profile.encode(self.uuid, out)?;
+        self.game_mode.encode(out)?;
+        (self.listing == Listing::Listed).encode(out)?;
+        VarInt(self.latency).encode(out)?;
+        self.display_name.map(RawText::reborrow).encode(out)?;
+        VarInt(self.order).encode(out)?;
+        self.hat.encode(out)
     }
 }
 
@@ -125,7 +124,7 @@ pub fn full_rows<'a>(
     rows: impl Iterator<Item = ListedRow<'a>> + Clone,
     send: impl FnMut(Bytes),
 ) -> Result<()> {
-    let encode = |row: ListedRow<'a>, w: &mut Writer<BytesMut>| row.encode(w);
+    let encode = |row: ListedRow<'a>, w: &mut BytesMut| row.encode(w);
     in_packets(ALL_ACTIONS, rows, ListedRow::size, encode, send)
 }
 
@@ -134,7 +133,7 @@ pub fn profile_rows<'a>(
     send: impl FnMut(Bytes),
 ) -> Result<()> {
     let size = |profile: &&ListedProfile| profile.size();
-    let encode = |profile: &ListedProfile, w: &mut Writer<BytesMut>| profile.encode(w);
+    let encode = |profile: &ListedProfile, w: &mut BytesMut| profile.encode(w);
     in_packets(PROFILE_ACTIONS, profiles, size, encode, send)
 }
 
@@ -142,7 +141,7 @@ fn in_packets<T>(
     actions: PlayerListActions,
     mut rows: impl Iterator<Item = T> + Clone,
     size_of: impl Fn(&T) -> usize,
-    encode: impl Fn(T, &mut Writer<BytesMut>) -> Result<()>,
+    encode: impl Fn(T, &mut BytesMut) -> Result<()>,
     mut send: impl FnMut(Bytes),
 ) -> Result<()> {
     loop {
@@ -160,14 +159,14 @@ fn in_packets<T>(
         if count == 0 {
             return Ok(());
         }
-        let mut bytes = BytesMut::with_capacity(MAX_HEADER_BYTES + size).writer();
+        let mut bytes = BytesMut::with_capacity(MAX_HEADER_BYTES + size);
         VarInt(ClientboundPlayerInfoUpdate::ID).encode(&mut bytes)?;
         actions.into_bits().encode(&mut bytes)?;
         VarInt(count as i32).encode(&mut bytes)?;
         for row in rows.by_ref().take(count) {
             encode(row, &mut bytes)?;
         }
-        send(bytes.into_inner().freeze());
+        send(bytes.freeze());
     }
 }
 
@@ -219,10 +218,10 @@ pub fn unlisted_packet(players: impl Iterator<Item = UnlistedPlayer>) -> Result<
 }
 
 pub fn remove_packet(players: &[Uuid]) -> Result<Bytes> {
-    let mut bytes = BytesMut::new().writer();
+    let mut bytes = BytesMut::new();
     VarInt(ClientboundPlayerInfoRemove::ID).encode(&mut bytes)?;
     players.encode(&mut bytes)?;
-    Ok(bytes.into_inner().freeze())
+    Ok(bytes.freeze())
 }
 
 #[derive(Debug)]
@@ -239,19 +238,19 @@ impl Packet for AddProfile<'_> {
 }
 
 impl Encode for AddProfile<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        PROFILE_ACTIONS.into_bits().encode(&mut w)?;
-        VarInt(1).encode(&mut w)?;
-        self.uuid.encode(&mut w)?;
-        self.profile.username.encode(&mut w)?;
-        self.profile.properties.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        PROFILE_ACTIONS.into_bits().encode(out)?;
+        VarInt(1).encode(out)?;
+        self.uuid.encode(out)?;
+        self.profile.username.encode(out)?;
+        self.profile.properties.encode(out)
     }
 }
 
 fn encode<P: Packet + Encode>(packet: &P) -> Result<Bytes> {
-    let mut bytes = BytesMut::new().writer();
+    let mut bytes = BytesMut::new();
     packet.encode_with_id(&mut bytes)?;
-    Ok(bytes.into_inner().freeze())
+    Ok(bytes.freeze())
 }
 
 #[cfg(test)]

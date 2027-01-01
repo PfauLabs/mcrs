@@ -136,7 +136,7 @@ impl<'de> Deserialize<'de> for NonNegativeFloat {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
 
     use super::*;
 
@@ -164,23 +164,23 @@ mod tests {
         }
         assert!(serde_json::from_str::<Bounded<0, 3>>("3.9").is_err());
         let tags = [
-            (NbtTag::Byte(1), Some(1)),
-            (NbtTag::Short(1), Some(1)),
-            (NbtTag::Long(1), Some(1)),
-            (NbtTag::Float(1.0), Some(1)),
-            (NbtTag::Double(5.7), Some(5)),
-            (NbtTag::Double(-5.7), Some(-5)),
-            (NbtTag::Double(-0.5), Some(0)),
-            (NbtTag::Long(4_294_967_301), None),
-            (NbtTag::Float(3.0e9), None),
-            (NbtTag::Double(1.0e30), None),
-            (NbtTag::String("1".into()), None),
+            (Tag::Byte(1), Some(1)),
+            (Tag::Short(1), Some(1)),
+            (Tag::Long(1), Some(1)),
+            (Tag::Float(1.0), Some(1)),
+            (Tag::Double(5.7), Some(5)),
+            (Tag::Double(-5.7), Some(-5)),
+            (Tag::Double(-0.5), Some(0)),
+            (Tag::Long(4_294_967_301), None),
+            (Tag::Float(3.0e9), None),
+            (Tag::Double(1.0e30), None),
+            (Tag::String("1".into()), None),
         ];
         for (tag, expected) in tags {
-            let read = mcrs_minecraft_nbt_serde::from_tag::<Int>(tag.clone()).ok();
+            let read = mcrs_minecraft_nbt_serde::from_tag::<Int>(&tag).ok();
             assert_eq!(read, expected.map(Bounded), "{tag:?}");
         }
-        let ranged = mcrs_minecraft_nbt_serde::from_tag::<Bounded<0, 3>>(NbtTag::Double(3.9));
+        let ranged = mcrs_minecraft_nbt_serde::from_tag::<Bounded<0, 3>>(&Tag::Double(3.9));
         assert_eq!(ranged.ok(), Some(Bounded(3)));
     }
 
@@ -194,7 +194,7 @@ mod tests {
         }
         assert_eq!(
             mcrs_minecraft_nbt_serde::to_nbt_tag(&PositiveFloat(0.5)).unwrap(),
-            NbtTag::Float(0.5)
+            Tag::Float(0.5)
         );
     }
 }

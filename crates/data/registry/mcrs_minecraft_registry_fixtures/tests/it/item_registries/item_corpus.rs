@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
@@ -13,7 +14,7 @@ use mcrs_minecraft_item_stack::{
 };
 use mcrs_minecraft_item_table::ItemDefinitionFile;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_resource::rl;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -52,30 +53,25 @@ fn every_prototype_writes_the_components_of_its_file() {
             .prototypes()
             .get(usize::from(file.item.description.protocol_id))
             .unwrap_or_else(|| panic!("{path} has a prototype"));
-        let mut written = NbtCompound::new();
+        let mut written = Compound::new();
         for opaque in prototype.opaque() {
             let kind = DataComponentType::ALL[usize::from(opaque.type_id)];
             let saved = Saved::new(SHAPES, ComponentType(opaque.type_id), &opaque.value, &names)
                 .unwrap_or_else(|| panic!("{path}: {} is persistent", kind.location()));
             let json = serde_json::to_string(&saved)
                 .unwrap_or_else(|e| panic!("{path}: {}: {e}", kind.location()));
-            written.put(
-                &kind.location().to_string(),
-                serde_json::from_str::<NbtTag>(&json).unwrap(),
+            written.insert(
+                kind.location().to_string(),
+                serde_json::from_str::<Tag>(&json).unwrap(),
             );
         }
-        let expected = NbtCompound {
-            child_tags: file
-                .item
+        let expected = Compound::from_iter(
+            file.item
                 .components
                 .iter()
-                .map(|(key, value)| (key.clone(), value.clone()))
-                .collect(),
-        };
-        assert!(
-            written.eq_unordered(&expected),
-            "{path}\n{written:?}\n{expected:?}"
+                .map(|(key, value)| (key.clone(), value.clone())),
         );
+        assert!(written == expected, "{path}\n{written:?}\n{expected:?}");
     }
 }
 
@@ -138,6 +134,7 @@ fn every_prototype_kind_is_round_tripped_by_the_protocol() {
                 VALUE_LEVEL,
                 &names,
                 &mut read,
+                &mut Budget::default(),
             )
             .unwrap_or_else(|error| panic!("item {item}: {}: {error:?}", kind.location()));
             assert_eq!(read, opaque.value, "item {item}: {}", kind.location());
@@ -276,11 +273,8 @@ fn the_item_corpus_resolves_against_the_block_corpus() {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawFile {
-    #[expect(
-        dead_code,
-        reason = "the corpus file is read with deny_unknown_fields, so its format version is declared and never read"
-    )]
-    format_version: IgnoredAny,
+    #[serde(rename = "format_version")]
+    _format_version: IgnoredAny,
     #[serde(rename = "minecraft:item")]
     item: RawItem,
 }
@@ -289,17 +283,11 @@ struct RawFile {
 #[serde(deny_unknown_fields)]
 struct RawItem {
     description: RawDescription,
-    components: BTreeMap<String, NbtTag>,
-    #[expect(
-        dead_code,
-        reason = "the corpus file is read with deny_unknown_fields, so the key is declared and never read"
-    )]
-    block_placer: Option<IgnoredAny>,
-    #[expect(
-        dead_code,
-        reason = "the corpus file is read with deny_unknown_fields, so the key is declared and never read"
-    )]
-    crafting_remainder: Option<IgnoredAny>,
+    components: BTreeMap<String, Tag>,
+    #[serde(rename = "block_placer")]
+    _block_placer: Option<IgnoredAny>,
+    #[serde(rename = "crafting_remainder")]
+    _crafting_remainder: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize)]

@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as target_configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
@@ -236,22 +236,22 @@ fn newer_id(registry: &str, key: &str) -> i32 {
     i32::try_from(at.unwrap()).unwrap()
 }
 
-fn nbt(tag: &NbtTag) -> Vec<u8> {
+fn nbt(tag: &Tag) -> Vec<u8> {
     let mut out = Vec::new();
     tag.encode(&mut out).unwrap();
     out
 }
 
-fn hover_item(id: &str) -> NbtTag {
-    let mut hover = NbtCompound::new();
-    hover.put_string("action", "show_item".to_string());
-    hover.put_string("id", id.to_string());
-    hover.put("count", NbtTag::Int(1));
-    hover.put("components", NbtTag::Compound(NbtCompound::new()));
-    let mut text = NbtCompound::new();
-    text.put_string("text", "x".to_string());
-    text.put("hover_event", NbtTag::Compound(hover));
-    NbtTag::Compound(text)
+fn hover_item(id: &str) -> Tag {
+    let mut hover = Compound::new();
+    hover.insert("action", "show_item".to_string());
+    hover.insert("id", id.to_string());
+    hover.insert("count", Tag::Int(1));
+    hover.insert("components", Tag::Compound(Compound::new()));
+    let mut text = Compound::new();
+    text.insert("text", "x".to_string());
+    text.insert("hover_event", Tag::Compound(hover));
+    Tag::Compound(text)
 }
 
 #[test]
@@ -294,14 +294,14 @@ fn a_hover_of_the_new_disc_takes_the_disc_13_without_the_default_patch() {
 
 #[test]
 fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
-    let song = |sound: NbtTag| {
-        let mut body = NbtCompound::new();
-        body.put("sound_event", sound);
-        body.put("length_in_seconds", NbtTag::Float(1.0));
-        body.put("comparator_output", NbtTag::Int(1));
-        NbtTag::Compound(body)
+    let song = |sound: Tag| {
+        let mut body = Compound::new();
+        body.insert("sound_event", sound);
+        body.insert("length_in_seconds", Tag::Float(1.0));
+        body.insert("comparator_output", Tag::Int(1));
+        Tag::Compound(body)
     };
-    let packet = |sound: NbtTag| {
+    let packet = |sound: Tag| {
         let mut out = Vec::new();
         ClientboundRegistryData {
             registry: ResourceLocation::new_static("minecraft:jukebox_song").unwrap(),
@@ -314,19 +314,19 @@ fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
         .unwrap();
         out
     };
-    let mut direct = NbtCompound::new();
-    direct.put_string("sound_id", "minecraft:music_disc.lava_chicken".to_string());
+    let mut direct = Compound::new();
+    direct.insert("sound_id", "minecraft:music_disc.lava_chicken".to_string());
     let mut run = Run::new();
     let sent = run.down(
         Phase::Configuration,
         configuration::REGISTRY_DATA,
-        &packet(NbtTag::from("minecraft:music_disc.lava_chicken")),
+        &packet(Tag::from("minecraft:music_disc.lava_chicken")),
     );
     assert_eq!(
         sent,
         [(
             target_configuration::REGISTRY_DATA,
-            packet(NbtTag::Compound(direct))
+            packet(Tag::Compound(direct))
         )]
     );
 }
@@ -334,14 +334,14 @@ fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
 #[test]
 fn a_stack_of_the_new_disc_takes_the_disc_13_with_a_flagged_song_holder() {
     let mut run = Run::new();
-    let mut song = NbtCompound::new();
-    song.put_string("sound_event", "minecraft:music_disc.13".to_string());
+    let mut song = Compound::new();
+    song.insert("sound_event", "minecraft:music_disc.13".to_string());
     let mut songs = Vec::new();
     ClientboundRegistryData {
         registry: ResourceLocation::new_static("minecraft:jukebox_song").unwrap(),
         entries: vec![Entry {
             id: ResourceLocation::new_static("minecraft:lava_chicken").unwrap(),
-            data: Some(Cow::Owned(NbtTag::Compound(song))),
+            data: Some(Cow::Owned(Tag::Compound(song))),
         }],
     }
     .encode(&mut songs)

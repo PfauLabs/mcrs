@@ -242,7 +242,7 @@ The files are the 8 files of the location group, `block_host.rs`, a new `locatio
   It gives `None` when the tags are not loaded. Each caller makes its own issue from `None`.
   The reason is that the function is a property of `IdSet`, and `registries` owns that type.
 - `BakedBlockPredicate::matches` and `BakedLocationPredicate::matches` take the buffer for the
-  data of a block entity as `&mut NbtCompound`. `AGENTS.md` says that a scratch buffer belongs
+  data of a block entity as `&mut Compound`. `AGENTS.md` says that a scratch buffer belongs
   to the caller. Thus the crate needs no scratch type.
 
 **The witness is `vanilla_block_place`.** PLC-INV-003 says that `can_place_on` must match the

@@ -2,7 +2,7 @@ use mcrs_minecraft_inventory_player::{HOTBAR, MAIN};
 use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
 use mcrs_minecraft_item_stack_saved::{read_saved, read_saved_with_slot};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, CompoundRef};
 
 use crate::player_file::{
     EQUIPMENT, EQUIPMENT_KEY, EquipmentKey, FILE_KEYS, INVENTORY_KEY, PlayerFile, is_slot_key,
@@ -10,10 +10,10 @@ use crate::player_file::{
 use crate::{FileError, PlayerInventoryFile, PlayerItems};
 
 pub fn read<L: NameIds + Prototypes>(
-    player: &NbtCompound,
+    player: CompoundRef<'_>,
     names: &L,
 ) -> Result<PlayerInventoryFile, FileError> {
-    let file: PlayerFile = mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(file_keys(player)))
+    let file: PlayerFile = mcrs_minecraft_nbt_serde::from_compound(&file_keys(player))
         .map_err(|_| FileError::BadShape(bad_key(player)))?;
     let mut items = PlayerItems::default();
     for saved in &file.inventory {
@@ -43,9 +43,8 @@ pub fn read<L: NameIds + Prototypes>(
         .ok()
         .filter(|selected| HOTBAR.contains(&u16::from(*selected)))
         .unwrap_or(0);
-    let kept_equipment: NbtCompound = file
+    let kept_equipment: Compound = file
         .equipment
-        .child_tags
         .into_iter()
         .filter(|(key, _)| !is_slot_key(key))
         .collect();
@@ -55,25 +54,24 @@ pub fn read<L: NameIds + Prototypes>(
     })
 }
 
-fn file_keys(player: &NbtCompound) -> NbtCompound {
+fn file_keys(player: CompoundRef<'_>) -> Compound {
     player
-        .child_tags
         .iter()
-        .filter(|(key, _)| FILE_KEYS.contains(&key.as_str()))
-        .cloned()
+        .filter(|(key, _)| FILE_KEYS.iter().any(|known| key == *known))
+        .map(|(key, tag)| (key, tag.to_tag()))
         .collect()
 }
 
-fn bad_key(player: &NbtCompound) -> &'static str {
+fn bad_key(player: CompoundRef<'_>) -> &'static str {
     FILE_KEYS
         .into_iter()
         .find(|key| {
             let Some(tag) = player.get(key) else {
                 return false;
             };
-            let mut alone = NbtCompound::new();
-            alone.put(key, tag.clone());
-            mcrs_minecraft_nbt_serde::from_tag::<PlayerFile>(NbtTag::Compound(alone)).is_err()
+            let mut alone = Compound::new();
+            alone.insert(*key, tag.to_tag());
+            mcrs_minecraft_nbt_serde::from_compound::<PlayerFile>(&alone).is_err()
         })
         .unwrap_or(INVENTORY_KEY)
 }

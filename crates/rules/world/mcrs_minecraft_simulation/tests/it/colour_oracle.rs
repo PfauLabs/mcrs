@@ -231,10 +231,11 @@ struct Outcome {
 }
 
 fn finals(host: &Host, writes: &[BlockWrite]) -> Vec<(BlockPos, BlockStateId)> {
-    let positions: BTreeSet<(i32, i32, i32)> = writes.iter().map(|w| w.pos.into()).collect();
+    let positions: BTreeSet<[i32; 3]> = writes.iter().map(|w| w.pos.to_array()).collect();
     positions
         .into_iter()
-        .map(|pos| (pos.into(), host.state(pos.into())))
+        .map(|[x, y, z]| BlockPos::new(x, y, z))
+        .map(|pos| (pos, host.state(pos)))
         .collect()
 }
 

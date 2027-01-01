@@ -35,7 +35,7 @@ values ran after a failure.
 The owner of the repository accepted these rules.
 
 1. **`DataValue` is the one held value.** It is in `mcrs_minecraft_data_value`, in the Wire layer.
-   It holds a JSON tree or an `NbtTag`, and the variant is the format. The trees are private.
+   It holds a JSON tree or an `Tag`, and the variant is the format. The trees are private.
 2. **The first type with a rule holds the value. The types below it borrow the value.** Only that
    capture calls `is_human_readable`, and the value then knows its format. A type inside a held
    value reads through `DataValueRef` and makes no copy.
@@ -82,7 +82,7 @@ The owner of the repository accepted these rules.
 ## Rejected options
 
 - **One own node tree for the two formats.** The tree must copy each rule for NBT numbers and
-  arrays. `NbtTag` and `NumberTag` already state them.
+  arrays. `Tag` and `NumberTag` already state them.
 - **A public tree.** Each user then matches on the format, and the rules leave their one place.
 - **A format answer inside the value.** A reserved key or a marker can be data of a player.
 - **An override of the private content method of serde.** Library code must not depend on a method

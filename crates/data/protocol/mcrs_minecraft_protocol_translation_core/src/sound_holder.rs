@@ -1,7 +1,6 @@
-use std::io::Write;
-
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::wire::Sink;
 
 use crate::data::SOURCE_ONLY_SOUNDS;
 use crate::remap::Remap;
@@ -17,13 +16,13 @@ pub enum SoundHolder {
 }
 
 impl Encode for SoundHolder {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::wire::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::wire::Result<()> {
         match self {
-            Self::Id(holder) => VarInt(*holder).encode(w),
+            Self::Id(holder) => VarInt(*holder).encode(out),
             Self::Direct(key) => {
-                VarInt(0).encode(&mut w)?;
-                key.encode(&mut w)?;
-                false.encode(w)
+                VarInt(0).encode(out)?;
+                key.encode(out)?;
+                false.encode(out)
             }
         }
     }

@@ -16,7 +16,9 @@ use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
-use mcrs_minecraft_nbt_serde::nbt_compress::read_gzip_compound_tag;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::Serialize;
@@ -52,8 +54,12 @@ fn main() -> anyhow::Result<()> {
     let table = item_names(Path::new(&definitions))?;
     let player_file = File::open(&player_path)
         .with_context(|| format!("{}", Path::new(&player_path).display()))?;
-    let player = read_gzip_compound_tag(BufReader::new(player_file))?;
-    let inventory = read(&player, &ItemNamesOnly(table))?;
+    let player: Compound = from_gzip(
+        BufReader::new(player_file),
+        DEFAULT_INFLATE_LIMIT,
+        &mut Budget::unlimited(),
+    )?;
+    let inventory = read(player.view(), &ItemNamesOnly(table))?;
     for (slot, stack) in inventory.items.slots.iter().enumerate() {
         if let Some(stack) = stack {
             let name = table
@@ -63,7 +69,7 @@ fn main() -> anyhow::Result<()> {
         }
     }
     println!("selected slot: {}", inventory.items.selected);
-    for (key, _) in &inventory.kept_equipment.child_tags {
+    for (key, _) in inventory.kept_equipment.iter() {
         println!("kept equipment key: {key}");
     }
     Ok(())

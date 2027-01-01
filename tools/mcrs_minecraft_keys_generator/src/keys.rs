@@ -289,7 +289,14 @@ pub fn generate(
                         list
                     }
                 };
-                let names = self::names(reported, &entries);
+                let names = match enumerated {
+                    _ if reported => "Names::Reported".to_owned(),
+                    Some((name, _)) if !report.entries.is_empty() => format!(
+                        "listed!(enum {})",
+                        target.path(&format!("{entries_module}::{name}"))
+                    ),
+                    _ => format!("listed!(list {entries})"),
+                };
                 let location = if target.owned() {
                     format!("{}.location()", target.key_path(&key))
                 } else {
@@ -402,14 +409,6 @@ fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> {
         .collect()
 }
 
-fn names(reported: bool, entries: &str) -> String {
-    if reported {
-        "Names::Reported".to_owned()
-    } else {
-        format!("Names::Listed({entries})")
-    }
-}
-
 fn catalog_file(statics: &[String], lists: &[String]) -> String {
     let imports = if lists.is_empty() {
         "ResourceLocation"
@@ -421,8 +420,24 @@ fn catalog_file(statics: &[String], lists: &[String]) -> String {
          \n\
          #[derive(Clone, Copy, Debug)]\n\
          pub enum Names {{\n    \
-             Listed(&'static [ResourceLocation<'static>]),\n    \
+             Listed {{\n        \
+                 names: &'static [ResourceLocation<'static>],\n        \
+                 id: fn(ResourceLocation<'_>) -> Option<u16>,\n    \
+             }},\n    \
              Reported,\n\
+         }}\n\
+         \n\
+         fn place_in(names: &[ResourceLocation<'static>], name: ResourceLocation<'_>) -> Option<u16> {{\n    \
+             u16::try_from(names.iter().position(|known| *known == name)?).ok()\n\
+         }}\n\
+         \n\
+         macro_rules! listed {{\n    \
+             (enum $registry:ty) => {{\n        \
+                 Names::Listed {{ names: <$registry>::ENTRIES, id: |name| <$registry>::get(name).map(|entry| entry as u16) }}\n    \
+             }};\n    \
+             (list $names:expr) => {{\n        \
+                 Names::Listed {{ names: $names, id: |name| place_in($names, name) }}\n    \
+             }};\n\
          }}\n\
          \n\
          pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[\n",

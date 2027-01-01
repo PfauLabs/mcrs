@@ -1,0 +1,295 @@
+use std::fmt;
+use std::marker::PhantomData;
+
+use mcrs_minecraft_fixtures::unhex;
+use mcrs_minecraft_nbt::{Budget, Error, NetworkTag, ReadError, WriteError};
+use mcrs_minecraft_nbt::{Compound, Tag};
+use mcrs_minecraft_nbt_serde as nbt_serde;
+use mcrs_minecraft_nbt_serde::{
+    ArrayKind, ArrayVisitor, DEFAULT_INFLATE_LIMIT, as_byte_array, as_int_array, as_long_array,
+    from_network_seed, from_tag, nbt_array, to_gzip_bytes_vec, to_nbt_tag, write_file,
+    write_gzip_compound_tag_to_bytes, write_network,
+};
+use mcrs_minecraft_wire::Decode;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+pub(crate) type AnyTag = Tag;
+pub(crate) type AnyCompound = Compound;
+
+pub(crate) fn hex(text: &str) -> Vec<u8> {
+    unhex(&text.split_whitespace().collect::<String>())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fault {
+    Truncated,
+    UnknownKind,
+    RootKind,
+    AbsentRoot,
+    NegativeLength,
+    EndList,
+    MalformedString,
+    TooDeep,
+    TooLong,
+    KeyNotString,
+    Unsupported,
+    Rejected,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Failure {
+    pub(crate) fault: Fault,
+    pub(crate) message: String,
+}
+
+fn failure(error: Error) -> Failure {
+    let message = error.to_string();
+    let fault = match error {
+        Error::Incomplete(_) => Fault::Truncated,
+        Error::UnknownTagId(_) => Fault::UnknownKind,
+        Error::NoRootCompound(_) => Fault::RootKind,
+        Error::EndRoot => Fault::AbsentRoot,
+        Error::NegativeLength(_) => Fault::NegativeLength,
+        Error::SerdeError(reason) if reason.contains("TAG_End") => Fault::EndList,
+        Error::SerdeError(_) => Fault::Rejected,
+        Error::Cesu8DecodingError => Fault::MalformedString,
+        Error::TooDeep => Fault::TooDeep,
+        Error::LargeLength(_) => Fault::TooLong,
+        Error::UnsupportedType(_) => Fault::Unsupported,
+        Error::QuotaExceeded => Fault::Rejected,
+    };
+    Failure { fault, message }
+}
+
+pub(crate) fn from_network<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
+    mcrs_minecraft_nbt_serde::from_network(&mut bytes, &mut Budget::unlimited())
+        .map_err(|error| failure(error.into_error()))
+}
+
+pub(crate) fn from_exact<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, Failure> {
+    from_network_seed(PhantomData, &mut bytes, &mut Budget::unlimited())
+        .map_err(|error| failure(error.into_error()))
+}
+
+pub(crate) fn from_tree<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
+    from_tag(&tag_of(bytes)).map_err(failure)
+}
+
+pub(crate) fn from_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
+    mcrs_minecraft_nbt_serde::from_file(bytes, &mut Budget::unlimited())
+        .map_err(|error| failure(error.into_error()))
+}
+
+pub(crate) fn each_source<T: DeserializeOwned>(
+    bytes: &[u8],
+) -> [(&'static str, Result<T, Failure>); 3] {
+    [
+        ("network", from_network(bytes)),
+        ("exact", from_exact(bytes)),
+        ("tree", from_tree(bytes)),
+    ]
+}
+
+#[track_caller]
+pub(crate) fn assert_reads<T: DeserializeOwned + PartialEq + fmt::Debug>(hex: &str, expected: T) {
+    for (source, read) in each_source::<T>(&self::hex(hex)) {
+        assert_eq!(read.as_ref(), Ok(&expected), "{source}: {hex}");
+    }
+}
+
+#[track_caller]
+pub(crate) fn assert_refused<T: DeserializeOwned + fmt::Debug>(hex: &str) {
+    for (source, read) in each_source::<T>(&self::hex(hex)) {
+        assert!(read.is_err(), "{source}: {hex} read as {read:?}");
+    }
+}
+
+pub(crate) fn tag_of(bytes: &[u8]) -> AnyTag {
+    AnyTag::decode(&mut &*bytes).expect("fixture bytes are a network NBT")
+}
+
+pub(crate) fn tag(hex: &str) -> AnyTag {
+    tag_of(&self::hex(hex))
+}
+
+pub(crate) fn tag_of_value(value: &impl Serialize) -> AnyTag {
+    to_nbt_tag(value).expect("a value with a tag")
+}
+
+fn tree_bytes(value: &impl Serialize) -> Option<Vec<u8>> {
+    let tag = to_nbt_tag(value).ok()?;
+    let mut bytes = Vec::new();
+    tag.write(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+#[track_caller]
+pub(crate) fn written(value: &impl Serialize) -> Option<Vec<u8>> {
+    let mut bytes = vec![0xAA];
+    let direct = match write_network(value, &mut bytes) {
+        Ok(()) => Some(bytes.split_off(1)),
+        Err(_) => None,
+    };
+    assert_eq!(bytes, [0xAA], "a writer changed the bytes before its own");
+    let tree = tree_bytes(value);
+    assert_eq!(direct, tree, "the byte writer and the tree writer");
+    direct
+}
+
+pub(crate) fn refusal(value: &impl Serialize) -> Option<Fault> {
+    write_network(value, &mut Vec::new()).err().map(write_fault)
+}
+
+fn write_fault(error: nbt_serde::SerializeError) -> Fault {
+    use nbt_serde::SerializeError as Refused;
+    match error {
+        Refused::AbsentRoot => Fault::AbsentRoot,
+        Refused::RootKind => Fault::RootKind,
+        Refused::EndInList => Fault::EndList,
+        Refused::KeyNotString => Fault::KeyNotString,
+        Refused::Unsupported | Refused::ArrayElement => Fault::Unsupported,
+        Refused::Write(WriteError::TooLong { .. }) => Fault::TooLong,
+        Refused::Write(WriteError::TooDeep) => Fault::TooDeep,
+        _ => Fault::Rejected,
+    }
+}
+
+pub(crate) fn encode_into(value: &impl Serialize, output: &mut Vec<u8>) -> bool {
+    write_network(value, output).is_ok()
+}
+
+pub(crate) fn file_bytes(value: &impl Serialize) -> Result<Vec<u8>, Fault> {
+    let mut bytes = Vec::new();
+    write_file(value, &mut bytes).map_err(write_fault)?;
+    Ok(bytes)
+}
+
+pub(crate) fn gzip_of(value: &impl Serialize) -> Vec<u8> {
+    to_gzip_bytes_vec(value).expect("a writable value")
+}
+
+pub(crate) fn from_gzip<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
+    mcrs_minecraft_nbt_serde::from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited())
+        .map_err(|error| failure(error.into_error()))
+}
+
+pub(crate) fn gzip_of_tree(compound: &AnyCompound) -> Vec<u8> {
+    write_gzip_compound_tag_to_bytes(compound).expect("a writable compound")
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct OverBudget;
+
+pub(crate) fn splits_within(bytes: u64, tags: u64, mut input: &[u8]) -> Result<bool, OverBudget> {
+    match NetworkTag::read(&mut input, &mut Budget { bytes, tags }) {
+        Ok(_) => Ok(true),
+        Err(ReadError::Budget) => Err(OverBudget),
+        Err(_) => Ok(false),
+    }
+}
+
+pub(crate) fn walks_within<T: DeserializeOwned>(
+    bytes: u64,
+    tags: u64,
+    mut input: &[u8],
+) -> Result<bool, OverBudget> {
+    let mut budget = Budget { bytes, tags };
+    match mcrs_minecraft_nbt_serde::from_network::<T>(&mut input, &mut budget) {
+        Ok(_) => Ok(true),
+        Err(error) => match error.into_error() {
+            Error::QuotaExceeded => Err(OverBudget),
+            _ => Ok(false),
+        },
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct ByteArray(pub(crate) Vec<i8>);
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct IntArray(pub(crate) Vec<i32>);
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct LongArray(pub(crate) Vec<i64>);
+
+impl Serialize for ByteArray {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let bytes: Vec<u8> = self.0.iter().map(|&byte| byte as u8).collect();
+        as_byte_array(&bytes, serializer)
+    }
+}
+
+impl Serialize for IntArray {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        as_int_array(&self.0, serializer)
+    }
+}
+
+impl Serialize for LongArray {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        as_long_array(&self.0, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for ByteArray {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::deserialize(deserializer).map(ByteArray)
+    }
+}
+
+impl<'de> Deserialize<'de> for IntArray {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::deserialize(deserializer).map(IntArray)
+    }
+}
+
+impl<'de> Deserialize<'de> for LongArray {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::deserialize(deserializer).map(LongArray)
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Seen {
+    Array(&'static str, Vec<u8>),
+    Other(AnyTag),
+}
+
+impl<'de> Deserialize<'de> for Seen {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct See;
+
+        impl<'de> ArrayVisitor<'de> for See {
+            type Value = Seen;
+
+            fn visit_array<E>(self, kind: ArrayKind, payload: &[u8]) -> Result<Seen, E> {
+                let kind = match kind {
+                    ArrayKind::Byte => "byte",
+                    ArrayKind::Int => "int",
+                    ArrayKind::Long => "long",
+                };
+                Ok(Seen::Array(kind, payload.to_vec()))
+            }
+
+            fn visit_other<D: Deserializer<'de>>(self, value: D) -> Result<Seen, D::Error> {
+                Ok(Seen::Other(<AnyTag as Deserialize>::deserialize(value)?))
+            }
+        }
+
+        nbt_array(deserializer, See)
+    }
+}
+
+pub(crate) fn read_tag_unbounded(mut bytes: &[u8]) -> Result<AnyTag, mcrs_minecraft_wire::Error> {
+    AnyTag::decode(&mut bytes)
+}
+
+pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {
+    let path = mcrs_minecraft_fixtures::workspace_root()
+        .expect("the workspace root")
+        .join("docs/spec/fixtures")
+        .join(name);
+    let text = std::fs::read_to_string(&path).expect("the fixture file");
+    serde_json::from_str(&text).expect("the shape of the fixture")
+}

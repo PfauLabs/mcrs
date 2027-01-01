@@ -1,6 +1,6 @@
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
-use std::io::Write;
+use mcrs_minecraft_wire::Sink;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GameEventKind {
@@ -25,7 +25,7 @@ impl GameEventKind {
 }
 
 impl Encode for GameEventKind {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let a = match self {
             GameEventKind::NoRespawnBlockAvailable => (0, 0f32),
             GameEventKind::BeginRaining => (1, 0f32),
@@ -61,8 +61,8 @@ impl Encode for GameEventKind {
             GameEventKind::LimitedCrafting(limited) => (12, if *limited { 1f32 } else { 0f32 }),
             GameEventKind::LevelChunksLoadStart => (13, 0f32),
         };
-        i8::encode(&a.0, &mut w)?;
-        f32::encode(&a.1, &mut w)?;
+        i8::encode(&a.0, out)?;
+        f32::encode(&a.1, out)?;
         Ok(())
     }
 }
@@ -82,9 +82,9 @@ impl<'a> Decode<'a> for GameEventKind {
                     2 => GameMode::Adventure,
                     3 => GameMode::Spectator,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                            "invalid GameMode value: {param}"
-                        )));
+                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                            "invalid GameMode value",
+                        ));
                     }
                 };
                 Ok(GameEventKind::ChangeGameMode(mode))
@@ -94,9 +94,9 @@ impl<'a> Decode<'a> for GameEventKind {
                     0 => EnterCredits::SeenBefore,
                     1 => EnterCredits::FirstTime,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                            "invalid EnterCredits value: {param}"
-                        )));
+                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                            "invalid EnterCredits value",
+                        ));
                     }
                 };
                 Ok(GameEventKind::WinGame(credits))
@@ -109,9 +109,9 @@ impl<'a> Decode<'a> for GameEventKind {
                     103 => DemoMessage::InventoryControl,
                     104 => DemoMessage::ScreenshotControl,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                            "invalid DemoMessage value: {param}"
-                        )));
+                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                            "invalid DemoMessage value",
+                        ));
                     }
                 };
                 Ok(GameEventKind::DemoEvent(message))
@@ -124,9 +124,11 @@ impl<'a> Decode<'a> for GameEventKind {
             11 => Ok(GameEventKind::ImmediateRespawn(param != 0.0)),
             12 => Ok(GameEventKind::LimitedCrafting(param != 0.0)),
             13 => Ok(GameEventKind::LevelChunksLoadStart),
-            _ => Err(mcrs_minecraft_protocol::Error::invalid(format!(
-                "invalid GameEventKind id: {event_id}"
-            ))),
+            _ => Err(mcrs_minecraft_protocol::ErrorKind::UnknownTag {
+                ty: "GameEventKind",
+                tag: i32::from(event_id),
+            }
+            .into()),
         }
     }
 }

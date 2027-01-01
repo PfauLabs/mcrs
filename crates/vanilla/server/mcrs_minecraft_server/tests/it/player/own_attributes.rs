@@ -18,7 +18,7 @@ use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKi
 use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{ListRef, TagRef};
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
@@ -450,8 +450,8 @@ fn a_new_player_that_leaves_has_an_empty_attribute_list_in_its_file() {
     server.ticks(anchor, 1);
 
     let dat = leave_and_read_file(&mut server, anchor, uuid);
-    let attributes = dat.get("attributes").and_then(NbtTag::extract_list);
-    assert_eq!(attributes.map(<[NbtTag]>::len), Some(0));
+    let attributes = dat.get("attributes").and_then(TagRef::as_list);
+    assert_eq!(attributes.map(ListRef::len), Some(0));
 }
 
 fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() {

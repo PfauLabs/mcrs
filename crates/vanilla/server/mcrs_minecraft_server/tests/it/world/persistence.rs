@@ -36,7 +36,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, Tag, TagRef};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -380,7 +380,7 @@ fn an_inventory_crosses_a_dimension_change() {
     let player = server.player(anchor);
     let world = server.world_in(overworld);
     let mut given = PersistedSnapshot::new();
-    given.insert("Inventory", NbtTag::List(items.clone()));
+    given.insert("Inventory", Tag::from(items.clone()));
     let registry = world.remove_resource::<PersistedRegistry>().unwrap();
     registry.apply(world, player, &given).unwrap();
     world.insert_resource(registry);
@@ -398,7 +398,7 @@ fn an_inventory_crosses_a_dimension_change() {
         .resource::<PersistedRegistry>()
         .capture_file(world, arrived, CaptureCause::Autosave)
         .unwrap();
-    assert_eq!(saved.get("Inventory"), Some(&NbtTag::List(items)));
+    assert_eq!(saved.get("Inventory"), Some(Tag::from(items).view()));
 }
 
 static CAPTURED: Mutex<Vec<(WorldId, CaptureCause)>> = Mutex::new(Vec::new());
@@ -427,7 +427,7 @@ fn record_cause(
     world: &World,
     _: Entity,
     cause: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
+) -> Result<Option<Tag>, PersistedError> {
     CAPTURED.lock().unwrap().push((world.id(), cause));
     Ok(None)
 }
@@ -528,7 +528,7 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
         properties: ProfileProperties::default(),
     };
     let mut dat = PlayerDat::default();
-    dat.root.put_int(SCORE_KEYS[0], 42);
+    dat.root.insert(SCORE_KEYS[0], 42);
     write_player_dat(&save_dir, profile.id, &dat).unwrap();
 
     let mut app = host_app::make_host_app();
@@ -585,7 +585,7 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
         .resource::<PersistedRegistry>()
         .capture_file(world, arrived, CaptureCause::Autosave)
         .unwrap();
-    assert_eq!(saved.get(SCORE_KEYS[0]), Some(&NbtTag::Int(42)));
+    assert_eq!(saved.get(SCORE_KEYS[0]), Some(TagRef::Int(42)));
     drop(server);
     let _ = std::fs::remove_dir_all(save_dir);
 }
@@ -687,23 +687,23 @@ fn at(x: i32) -> BlockPos {
     BlockPos::new(x, KEPT_Y, 3)
 }
 
-fn chest_entry(pos: Option<BlockPos>) -> NbtCompound {
-    let mut compound = NbtCompound::new();
-    compound.put_string("id", "minecraft:chest".to_owned());
+fn chest_entry(pos: Option<BlockPos>) -> Compound {
+    let mut compound = Compound::new();
+    compound.insert("id", "minecraft:chest".to_owned());
     if let Some(pos) = pos {
-        compound.put_int("x", pos.x);
-        compound.put_int("y", pos.y);
-        compound.put_int("z", pos.z);
+        compound.insert("x", pos.x);
+        compound.insert("y", pos.y);
+        compound.insert("z", pos.z);
     }
     let mut held = stack("minecraft:bread", 3);
-    held.put_byte("Slot", 4);
-    compound.put_list("Items", vec![NbtTag::Compound(held)]);
+    held.insert("Slot", 4_i8);
+    compound.insert("Items", vec![Tag::Compound(held)]);
     compound
 }
 
 fn kept(pos: Option<BlockPos>) -> SavedBlockEntity {
     let mut compound = chest_entry(pos);
-    compound.put_string("id", "test:unknown".to_owned());
+    compound.insert("id", "test:unknown".to_owned());
     SavedBlockEntity::Kept(compound)
 }
 

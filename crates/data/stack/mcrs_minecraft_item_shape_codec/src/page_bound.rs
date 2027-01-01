@@ -33,7 +33,8 @@ pub(crate) fn has_pages(root: RootId) -> bool {
 }
 
 pub(crate) fn string_fits(text: &str, max: u32, chars: Option<CharRange>) -> bool {
-    u32::try_from(text.encode_utf16().count()).is_ok_and(|length| length <= max)
+    let max = max as usize;
+    (text.len() <= max || text.encode_utf16().nth(max).is_none())
         && chars.is_none_or(|range| {
             text.encode_utf16()
                 .all(|unit| (range.first..=range.last).contains(&u32::from(unit)))

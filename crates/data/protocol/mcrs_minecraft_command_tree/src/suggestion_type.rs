@@ -1,8 +1,7 @@
 use mcrs_minecraft_keys::command_suggestion_type as suggestion;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result, Sink, VarInt};
 use std::borrow::Cow;
-use std::io::Write;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SuggestionType<'a> {
@@ -11,7 +10,7 @@ pub enum SuggestionType<'a> {
 }
 
 impl Encode for SuggestionType<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         if matches!(self, SuggestionType::Key(key) if *key == suggestion::LITERAL) {
             return Err(Error::invalid(
                 "the literal suggestion type needs its strings",
@@ -25,13 +24,11 @@ impl Encode for SuggestionType<'_> {
             .iter()
             .position(|&entry| entry == key)
             .and_then(|index| i32::try_from(index).ok())
-            .ok_or_else(|| {
-                Error::invalid(format!("suggestion type {key} is not in the registry"))
-            })?;
-        VarInt(index).encode(&mut w)?;
+            .ok_or_else(|| Error::invalid("a suggestion type is not in the registry"))?;
+        VarInt(index).encode(out)?;
         match self {
             SuggestionType::Key(_) => Ok(()),
-            SuggestionType::Literal(strings) => strings.encode(w),
+            SuggestionType::Literal(strings) => strings.encode(out),
         }
     }
 }
@@ -44,10 +41,10 @@ impl<'a> Decode<'a> for SuggestionType<'a> {
             .and_then(|index| suggestion::ENTRIES.get(index))
             .copied()
             .ok_or_else(|| {
-                Error::invalid(format!(
-                    "suggestion type id {} is not in the registry",
-                    id.0
-                ))
+                Error::from(ErrorKind::UnknownTag {
+                    ty: "command_suggestion_type",
+                    tag: id.0,
+                })
             })?;
         if key == suggestion::LITERAL {
             Ok(SuggestionType::Literal(Vec::decode(r)?))

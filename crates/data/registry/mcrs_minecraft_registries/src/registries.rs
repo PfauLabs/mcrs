@@ -2,7 +2,7 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::{
     Registered, RegistryValue, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, TagKey,
     TagKeyBuf,
@@ -47,12 +47,7 @@ pub(crate) trait Codec: Send + Sync {
         registries: &Registries,
     ) -> Result<Erased, Vec<(usize, ResolveError)>>;
     fn validate(&self, registry: &Erased, registries: &Registries) -> Vec<(usize, String)>;
-    fn encode(
-        &self,
-        registry: &Erased,
-        at: usize,
-        registries: &Registries,
-    ) -> Result<NbtTag, String>;
+    fn encode(&self, registry: &Erased, at: usize, registries: &Registries) -> Result<Tag, String>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

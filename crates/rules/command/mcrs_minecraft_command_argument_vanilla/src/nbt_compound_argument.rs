@@ -1,6 +1,6 @@
 use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::SyntaxError;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_snbt::{SnbtError, check_compound, read_compound};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,7 +13,7 @@ pub struct NbtCompoundText<'a> {
 }
 
 impl NbtCompoundText<'_> {
-    pub fn read(&self) -> Result<NbtCompound, SnbtError> {
+    pub fn read(&self) -> Result<Compound, SnbtError> {
         read_compound(self.input, self.start).map(|(compound, _)| compound)
     }
 }

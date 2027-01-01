@@ -6,8 +6,8 @@ use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_region_file::RegionErrorKind;
 
 #[test]
@@ -20,13 +20,13 @@ fn every_cell_holds_its_resolved_id() {
     let root = chunk_nbt(
         0,
         0,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             0,
             container(
                 vec![
-                    NbtTag::Compound(block("minecraft:air")),
-                    NbtTag::Compound(block("minecraft:stone")),
-                    NbtTag::Compound(block_with("minecraft:oak_log", "axis", "y")),
+                    Tag::Compound(block("minecraft:air")),
+                    Tag::Compound(block("minecraft:stone")),
+                    Tag::Compound(block_with("minecraft:oak_log", "axis", "y")),
                 ],
                 Some(pack(&entries, 4)),
             ),
@@ -46,22 +46,22 @@ fn every_cell_holds_its_resolved_id() {
 
 struct BadSection {
     what: &'static str,
-    section: NbtCompound,
+    section: Compound,
     named: &'static str,
     refused: fn(&ChunkError) -> bool,
 }
 
-fn stone_with_old_biomes() -> NbtCompound {
+fn stone_with_old_biomes() -> Compound {
     let mut s = section(
         0,
-        container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
+        container(vec![Tag::Compound(block("minecraft:stone"))], None),
     );
-    s.put_component(
+    s.insert(
         "biomes",
         container(
             vec![
-                NbtTag::String("minecraft:plains".to_string()),
-                NbtTag::String("minecraft:desert".to_string()),
+                Tag::from("minecraft:plains".to_string()),
+                Tag::from("minecraft:desert".to_string()),
             ],
             Some(vec![0i64; 1]),
         ),
@@ -71,9 +71,9 @@ fn stone_with_old_biomes() -> NbtCompound {
 
 fn bad_sections() -> Vec<BadSection> {
     let mut weighted = block("minecraft:stone");
-    weighted.put_int("Weight", 3);
-    let huge: Vec<NbtTag> = (0..=u32::from(u16::MAX) + 1)
-        .map(|i| NbtTag::Compound(block(&format!("b{i}"))))
+    weighted.insert("Weight", 3);
+    let huge: Vec<Tag> = (0..=u32::from(u16::MAX) + 1)
+        .map(|i| Tag::Compound(block(&format!("b{i}"))))
         .collect();
     let mut past_the_palette = vec![0u16; Blocks::ENTRY_COUNT];
     past_the_palette[Blocks::index(2, 0, 0)] = 5;
@@ -88,20 +88,20 @@ fn bad_sections() -> Vec<BadSection> {
             named: "Weight",
             ..row(
                 "an unknown key in a palette entry",
-                vec![NbtTag::Compound(weighted)],
+                vec![Tag::Compound(weighted)],
                 None,
                 |e| matches!(e, ChunkError::Nbt(_)),
             )
         },
         row(
             "an unresolvable palette entry",
-            vec![NbtTag::Compound(block("modded:widget"))],
+            vec![Tag::Compound(block("modded:widget"))],
             None,
             |e| matches!(e, ChunkError::UnknownPaletteEntry { name } if name == "modded:widget"),
         ),
         row(
             "a single value section with data",
-            vec![NbtTag::Compound(block("minecraft:stone"))],
+            vec![Tag::Compound(block("minecraft:stone"))],
             Some(vec![0i64; 256]),
             |e| matches!(e, ChunkError::UnexpectedData { .. }),
         ),
@@ -169,7 +169,7 @@ fn a_section_with_a_bad_container_is_a_loud_error() {
     let fixture = Fixture::new("bad_container");
     for bad in bad_sections() {
         let what = bad.what;
-        let root = chunk_nbt(0, 0, vec![NbtTag::Compound(bad.section)]);
+        let root = chunk_nbt(0, 0, vec![Tag::Compound(bad.section)]);
         let err = read_one(&fixture, ZLIB, &root).unwrap_err();
         let RegionErrorKind::Parse(error) = &err.kind else {
             panic!("{what}: {err}");
@@ -182,8 +182,8 @@ fn a_section_with_a_bad_container_is_a_loud_error() {
 #[test]
 fn a_global_palette_section_is_stored_at_its_own_width() {
     let fixture = Fixture::new("global_palette");
-    let palette: Vec<NbtTag> = (0..300)
-        .map(|i| NbtTag::Compound(block(&format!("minecraft:block_{i}"))))
+    let palette: Vec<Tag> = (0..300)
+        .map(|i| Tag::Compound(block(&format!("minecraft:block_{i}"))))
         .collect();
     let mut entries = vec![0u16; Blocks::ENTRY_COUNT];
     entries[Blocks::index(0, 0, 0)] = 299;
@@ -193,7 +193,7 @@ fn a_global_palette_section_is_stored_at_its_own_width() {
     let root = chunk_nbt(
         0,
         0,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             0,
             container(palette, Some(pack(&entries, 9))),
         ))],
@@ -211,8 +211,8 @@ fn a_global_palette_section_is_stored_at_its_own_width() {
 #[test]
 fn a_256_entry_palette_is_stored_at_eight_bits() {
     let fixture = Fixture::new("eight_bits");
-    let palette: Vec<NbtTag> = (0..256)
-        .map(|i| NbtTag::Compound(block(&format!("minecraft:block_{i}"))))
+    let palette: Vec<Tag> = (0..256)
+        .map(|i| Tag::Compound(block(&format!("minecraft:block_{i}"))))
         .collect();
     let mut entries = vec![0u16; Blocks::ENTRY_COUNT];
     entries[Blocks::index(0, 0, 0)] = 255;
@@ -222,7 +222,7 @@ fn a_256_entry_palette_is_stored_at_eight_bits() {
     let root = chunk_nbt(
         0,
         0,
-        vec![NbtTag::Compound(section(
+        vec![Tag::Compound(section(
             0,
             container(palette, Some(pack(&entries, 8))),
         ))],
@@ -235,16 +235,16 @@ fn a_256_entry_palette_is_stored_at_eight_bits() {
     assert_eq!(blocks.get(1, 0, 0), Some(numbered(0)));
 }
 
-fn air_and_stone() -> Vec<NbtTag> {
+fn air_and_stone() -> Vec<Tag> {
     vec![
-        NbtTag::Compound(block("minecraft:air")),
-        NbtTag::Compound(block("minecraft:stone")),
+        Tag::Compound(block("minecraft:air")),
+        Tag::Compound(block("minecraft:stone")),
     ]
 }
 
-fn container_holding(palette: Vec<NbtTag>, data: NbtTag) -> NbtCompound {
+fn container_holding(palette: Vec<Tag>, data: Tag) -> Compound {
     let mut c = container(palette, None);
-    c.put("data", data);
+    c.insert("data", data);
     c
 }
 
@@ -252,21 +252,18 @@ fn container_holding(palette: Vec<NbtTag>, data: NbtTag) -> NbtCompound {
 fn block_data_in_another_array_or_a_list_reads_one_word_per_element() {
     let fixture = Fixture::new("block_data_by_element");
     let stored = [
-        ("a long array", NbtTag::LongArray(vec![1; 256])),
-        ("an int array", NbtTag::IntArray(vec![1; 256])),
+        ("a long array", Tag::from(vec![1_i64; 256])),
+        ("an int array", Tag::from(vec![1; 256])),
         (
             "a byte array",
-            NbtTag::ByteArray(vec![1u8; 256].into_boxed_slice()),
+            Tag::ByteArray(vec![1u8; 256].into_boxed_slice()),
         ),
-        ("a list of ints", NbtTag::List(vec![NbtTag::Int(1); 256])),
-        (
-            "a list of doubles",
-            NbtTag::List(vec![NbtTag::Double(1.9); 256]),
-        ),
+        ("a list of ints", Tag::from(vec![Tag::Int(1); 256])),
+        ("a list of doubles", Tag::from(vec![Tag::Double(1.9); 256])),
     ];
     for (shape, value) in stored {
         let states = container_holding(air_and_stone(), value);
-        let root = chunk_nbt(0, 0, vec![NbtTag::Compound(section(0, states))]);
+        let root = chunk_nbt(0, 0, vec![Tag::Compound(section(0, states))]);
         let chunk = read_one(&fixture, ZLIB, &root).unwrap_or_else(|err| panic!("{shape}: {err}"));
         let blocks = chunk.sections[0].block_states.as_ref().unwrap();
         for index in 0..Blocks::ENTRY_COUNT {
@@ -285,29 +282,23 @@ fn block_data_in_another_array_or_a_list_reads_one_word_per_element() {
 fn biome_data_widens_each_element_as_a_signed_number() {
     let fixture = Fixture::new("biome_data_by_element");
     let stored = [
-        ("a long array", NbtTag::LongArray(vec![-2; 64])),
-        ("an int array", NbtTag::IntArray(vec![-2; 64])),
-        ("a byte array", NbtTag::ByteArray(Box::new([0xfe; 64]))),
-        (
-            "a list of shorts",
-            NbtTag::List(vec![NbtTag::Short(-2); 64]),
-        ),
-        (
-            "a list of doubles",
-            NbtTag::List(vec![NbtTag::Double(-2.7); 64]),
-        ),
+        ("a long array", Tag::from(vec![-2_i64; 64])),
+        ("an int array", Tag::from(vec![-2; 64])),
+        ("a byte array", Tag::ByteArray(Box::new([0xfe; 64]))),
+        ("a list of shorts", Tag::from(vec![Tag::Short(-2); 64])),
+        ("a list of doubles", Tag::from(vec![Tag::Double(-2.7); 64])),
     ];
     for (shape, value) in stored {
         let mut s = section(
             0,
-            container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
+            container(vec![Tag::Compound(block("minecraft:stone"))], None),
         );
         let palette = vec![
-            NbtTag::String("minecraft:plains".to_string()),
-            NbtTag::String("minecraft:desert".to_string()),
+            Tag::from("minecraft:plains".to_string()),
+            Tag::from("minecraft:desert".to_string()),
         ];
-        s.put_component("biomes", container_holding(palette, value));
-        let chunk = read_one(&fixture, ZLIB, &chunk_nbt(0, 0, vec![NbtTag::Compound(s)]))
+        s.insert("biomes", container_holding(palette, value));
+        let chunk = read_one(&fixture, ZLIB, &chunk_nbt(0, 0, vec![Tag::Compound(s)]))
             .unwrap_or_else(|err| panic!("{shape}: {err}"));
         let biomes = chunk.sections[0].biomes.as_ref().unwrap();
         for index in 0..Biomes::ENTRY_COUNT {
@@ -326,15 +317,15 @@ fn biome_data_widens_each_element_as_a_signed_number() {
 fn packed_data_that_is_no_list_of_numbers_reads_as_absent() {
     let fixture = Fixture::new("packed_data_malformed");
     let malformed = [
-        NbtTag::String("not a long stream".to_string()),
-        NbtTag::Int(7),
-        NbtTag::Compound(NbtCompound::new()),
-        NbtTag::List(vec![NbtTag::String("x".to_string())]),
-        NbtTag::List(vec![NbtTag::Long(1), NbtTag::String("x".to_string())]),
+        Tag::from("not a long stream".to_string()),
+        Tag::Int(7),
+        Tag::Compound(Compound::new()),
+        Tag::from(vec![Tag::from("x".to_string())]),
+        Tag::from(vec![Tag::Long(1), Tag::from("x".to_string())]),
     ];
     for value in malformed {
         let needed = container_holding(air_and_stone(), value.clone());
-        let root = chunk_nbt(0, 0, vec![NbtTag::Compound(section(0, needed))]);
+        let root = chunk_nbt(0, 0, vec![Tag::Compound(section(0, needed))]);
         let err = read_one(&fixture, ZLIB, &root).unwrap_err();
         assert!(
             matches!(
@@ -344,9 +335,9 @@ fn packed_data_that_is_no_list_of_numbers_reads_as_absent() {
             "{value:?}: {err}"
         );
 
-        let stone = vec![NbtTag::Compound(block("minecraft:stone"))];
+        let stone = vec![Tag::Compound(block("minecraft:stone"))];
         let unneeded = container_holding(stone, value.clone());
-        let root = chunk_nbt(0, 0, vec![NbtTag::Compound(section(1, unneeded))]);
+        let root = chunk_nbt(0, 0, vec![Tag::Compound(section(1, unneeded))]);
         let chunk =
             read_one(&fixture, ZLIB, &root).unwrap_or_else(|err| panic!("{value:?}: {err}"));
         assert_eq!(chunk.sections[0].y, 1, "{value:?}");

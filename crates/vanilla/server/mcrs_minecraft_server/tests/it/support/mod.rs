@@ -59,8 +59,8 @@ use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt::{Compound, Tag};
+use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
@@ -472,17 +472,17 @@ pub fn rows_hold(failed: Vec<String>) {
     );
 }
 
-pub fn stack(id: &str, count: i32) -> NbtCompound {
-    let mut stack = NbtCompound::new();
-    stack.put_string("id", id.to_owned());
-    stack.put_int("count", count);
+pub fn stack(id: &str, count: i32) -> Compound {
+    let mut stack = Compound::new();
+    stack.insert("id", id.to_owned());
+    stack.insert("count", count);
     stack
 }
 
-pub fn slot_stack(slot: i8, id: &str, count: i32) -> NbtTag {
+pub fn slot_stack(slot: i8, id: &str, count: i32) -> Tag {
     let mut stack = stack(id, count);
-    stack.put_byte("Slot", slot);
-    NbtTag::Compound(stack)
+    stack.insert("Slot", slot);
+    Tag::Compound(stack)
 }
 
 pub fn client_information(
@@ -549,7 +549,7 @@ fn can_break_text(blocks: &str) -> mcrs_minecraft_text::Text {
         r#"{{text:"x",italic:false,hover_event:{{action:"show_item",id:"minecraft:stick",components:{{"minecraft:can_break":{{blocks:{blocks}}}}}}}}}"#
     );
     let tag = mcrs_minecraft_snbt::parse_compound(&snbt).expect("the text is SNBT");
-    from_tag(NbtTag::Compound(tag)).expect("the text reads")
+    from_compound(&tag).expect("the text reads")
 }
 
 pub(crate) fn sand_as_tag_and_as_members() -> (mcrs_minecraft_text::Text, mcrs_minecraft_text::Text)

@@ -75,8 +75,8 @@ impl DisconnectTexts {
         ] {
             let json = serde_json::to_string(text)?;
             let mut nbt = Vec::new();
-            text.encode(&mut nbt)?;
-            let reason = RawText::decode(&mut nbt.as_slice())?;
+            text.encode(&mut nbt).map_err(EncodeError::Text)?;
+            let reason = RawText::decode(&mut nbt.as_slice()).map_err(EncodeError::Text)?;
             bodies = bodies
                 .with(
                     class,

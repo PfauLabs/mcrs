@@ -6,7 +6,6 @@ use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
-use serde::de::DeserializeSeed;
 
 use crate::saved_seed::SavedSeed;
 use crate::saved_seed::check_events;
@@ -31,6 +30,7 @@ use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Wire;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
+use mcrs_minecraft_nbt::Budget;
 
 const BYTE_MAX: i32 = 255;
 
@@ -41,16 +41,15 @@ pub fn read_wire<L: NameIds + IdNames>(
     value_level: u32,
     names: &L,
     value: &mut Vec<u8>,
+    budget: &mut Budget,
 ) -> Result<(), ShapeError> {
-    let mut checked = table.check(component, input, value_level)?;
+    let mut checked = table.check(component, input, value_level, budget)?;
     let root = table.root(component)?;
     value
         .try_reserve(checked.len())
         .map_err(|_| ShapeError::Malformed)?;
     let start = value.len();
-    let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
-        ValueReader::new(*table, component, names).value(root.node, &mut checked, value)
-    });
+    let read = ValueReader::new(*table, component, names).value(root.node, &mut checked, value);
     match read {
         Ok(()) if checked.is_empty() => Ok(()),
         Ok(()) => {
@@ -651,9 +650,8 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
     }
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let mut tag = self.splitter().split_nbt(input)?;
-        let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
-            .map_err(|_| self.bad())?;
+        let mut tag = self.splitter().split_nbt(input)?.as_bytes();
+        let text = Text::decode(&mut tag).map_err(|_| self.bad())?;
         check_events(self.table, self.root, self.names, &text)?;
         TextTape::record(&text, output).map_err(|_| self.bad())
     }
@@ -664,33 +662,25 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let mut tag = self.splitter().split_nbt(input)?;
+        let mut tag = self.splitter().split_nbt(input)?.as_bytes();
         let seed = SavedSeed::of_node(self.table, self.root, self.names, item, output);
-        let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
-            mcrs_minecraft_nbt_serde::read_wire(&mut tag, |deserializer| {
-                Ok(seed.deserialize(deserializer))
-            })
-        });
+        let read =
+            mcrs_minecraft_nbt_serde::from_network_seed(seed, &mut tag, &mut Budget::unlimited());
         match read {
-            Ok(Ok(())) if tag.is_empty() => Ok(()),
+            Ok(()) if tag.is_empty() => Ok(()),
             _ => Err(self.bad()),
         }
     }
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
         let tag = self.splitter().split_compound(input)?;
-        self.positive_zero_copy(tag, output)
+        tag.tag().write_canonical(output);
+        Ok(())
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
         let tag = self.splitter().split_nbt(input)?;
-        self.positive_zero_copy(tag, output)
-    }
-
-    fn positive_zero_copy(self, tag: &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let start = output.len();
-        output.extend_from_slice(tag);
-        let copied = output.get_mut(start..).unwrap_or_default();
-        mcrs_minecraft_nbt::positive_zero_in_place(copied).map_err(|_| self.bad())
+        tag.tag().write_canonical(output);
+        Ok(())
     }
 }

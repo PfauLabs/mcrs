@@ -26,6 +26,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::Bounded;
+use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
@@ -56,13 +57,19 @@ fn creative(area: CreativeArea, kind: ClickKind) -> MenuAction {
     })
 }
 
-fn with_length(world: &World, stack: &ItemStack) -> WireStackWithLength {
+fn drop_body(world: &World, stack: &ItemStack) -> Vec<u8> {
     let names = RegistryNames::new(
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    WireStackWithLength::write(Some(stack.as_template()), &names)
-        .expect("the stack has a wire form")
+    let mut bytes = Vec::new();
+    let item = WireStackWithLength::write(Some(stack.as_template()), &names, &mut bytes)
+        .expect("the stack has a wire form");
+    let mut body = Vec::new();
+    ServerboundSetCreativeModeSlot { slot: -1, item }
+        .encode(&mut body)
+        .expect("the packet encodes");
+    body
 }
 
 fn send_marker(app: &mut App) {
@@ -109,12 +116,9 @@ fn the_drop_counter_passes_a_burst_of_creative_drops_and_refuses_the_next() {
     app.update();
     send_marker(&mut app);
 
-    let drop = ServerboundSetCreativeModeSlot {
-        slot: -1,
-        item: with_length(app.world(), &shown),
-    };
+    let drop = drop_body(app.world(), &shown);
     let sent = server
-        .each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
+        .bodies_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
         .expect("the client sends the packets");
     assert_eq!(sent, vec![drop; BURST]);
 }
@@ -157,12 +161,9 @@ fn the_drop_counter_decays_by_one_each_fixed_tick() {
     }
     send_marker(&mut app);
 
-    let drop = ServerboundSetCreativeModeSlot {
-        slot: -1,
-        item: with_length(app.world(), &shown),
-    };
+    let drop = drop_body(app.world(), &shown);
     let sent = server
-        .each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
+        .bodies_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
         .expect("the client sends the packets");
     assert_eq!(sent, vec![drop; BURST + 2]);
 }
@@ -200,8 +201,8 @@ fn a_denied_creative_drop_sends_no_packet_and_keeps_the_cursor() {
     send_marker(&mut app);
 
     let sent = server
-        .each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
+        .bodies_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
         .expect("the client sends the packets");
-    assert_eq!(sent, vec![]);
+    assert_eq!(sent, Vec::<Vec<u8>>::new());
     assert_eq!(cursor(app.world()), Some((STONE, 1)));
 }

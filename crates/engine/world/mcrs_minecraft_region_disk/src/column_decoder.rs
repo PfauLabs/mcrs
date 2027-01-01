@@ -13,7 +13,7 @@ use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_region_file::{RecordRead, RegionError, RegionErrorKind, StoredRecord};
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
@@ -178,7 +178,7 @@ pub(crate) fn stored(
 fn load_block_entities(
     column: &mut StoredColumn,
     pos: ColumnPos,
-    compounds: Vec<NbtCompound>,
+    compounds: Vec<Compound>,
     blocks: &Blocks,
 ) {
     let mut valid = BTreeMap::new();
@@ -211,7 +211,7 @@ fn load_block_entities(
                 None => "it moved into its column",
             };
             tracing::warn!(
-                id = entity.saved().get_string("id"),
+                id = entity.saved().get_str("id").as_deref(),
                 position = ?entity.position(),
                 ?moved_from,
                 reason,
@@ -225,7 +225,7 @@ fn load_block_entities(
             if let Some(held) = column.block_entities.get_mut(index) {
                 let earlier = std::mem::replace(held, entity);
                 tracing::warn!(
-                    id = earlier.saved().get_string("id"),
+                    id = earlier.saved().get_str("id").as_deref(),
                     position = ?at,
                     "two block entities have one position and the earlier one is lost"
                 );

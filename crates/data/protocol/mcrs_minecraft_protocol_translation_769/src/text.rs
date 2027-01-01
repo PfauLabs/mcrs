@@ -1,7 +1,8 @@
+use alloc::borrow::Cow;
 use alloc::format;
 use alloc::string::{String, ToString};
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, Tag, TagRef};
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::KeySubstitute;
 use mcrs_minecraft_text::field_name::{
@@ -31,14 +32,14 @@ struct Names {
     to: &'static str,
 }
 
-pub(crate) fn events(hop: Direction, text: &mut NbtCompound) -> u64 {
+pub(crate) fn events(hop: Direction, text: &mut Compound) -> u64 {
     match hop {
         Direction::Down => events_down(text),
         Direction::Up => events_up(text),
     }
 }
 
-fn events_down(text: &mut NbtCompound) -> u64 {
+fn events_down(text: &mut Compound) -> u64 {
     let click = Names {
         from: CLICK_EVENT,
         to: OLDER_CLICK_EVENT,
@@ -50,7 +51,7 @@ fn events_down(text: &mut NbtCompound) -> u64 {
     rename(text, &click, click_down).saturating_add(rename(text, &hover, hover_down))
 }
 
-fn events_up(text: &mut NbtCompound) -> u64 {
+fn events_up(text: &mut Compound) -> u64 {
     let click = Names {
         from: OLDER_CLICK_EVENT,
         to: CLICK_EVENT,
@@ -62,50 +63,41 @@ fn events_up(text: &mut NbtCompound) -> u64 {
     rename(text, &click, click_up).saturating_add(rename(text, &hover, hover_up))
 }
 
-pub(crate) fn take(compound: &mut NbtCompound, name: &str) -> Option<NbtTag> {
-    let mut taken = compound.child_tags.extract_if(.., |(key, _)| key == name);
-    taken.next().map(|(_, value)| value)
-}
-
-fn rename(
-    text: &mut NbtCompound,
-    names: &Names,
-    form: fn(&mut NbtCompound) -> Option<NbtCompound>,
-) -> u64 {
+fn rename(text: &mut Compound, names: &Names, form: fn(&mut Compound) -> Option<Compound>) -> u64 {
     let mut lost = 0u64;
-    text.child_tags.retain_mut(|(name, event)| {
+    text.retain(|name, event| {
         if name != names.from {
             return true;
         }
         let form = match event {
-            NbtTag::Compound(event) => form(event),
+            Tag::Compound(event) => form(event),
             _ => None,
         };
         let Some(form) = form else {
             lost = lost.saturating_add(1);
             return false;
         };
-        *name = names.to.to_string();
-        *event = NbtTag::Compound(form);
+        *event = Tag::Compound(form);
         true
     });
+    text.rename_keys(|name, _| (name == names.from).then(|| names.to.into()));
     lost
 }
 
-fn action(event: &NbtCompound) -> Option<String> {
-    event.get_string(ACTION).map(ToString::to_string)
+fn action(event: CompoundRef<'_>) -> Option<String> {
+    event.get_str(ACTION).map(Cow::into_owned)
 }
 
-fn event(action: String, field: &str, value: impl Into<NbtTag>) -> NbtCompound {
-    let mut event = NbtCompound::new();
-    event.put_string(ACTION, action);
-    event.put(field, value);
+fn event(action: String, field: &str, value: impl Into<Tag>) -> Compound {
+    let mut event = Compound::new();
+    event.insert(ACTION, action);
+    event.insert(field, value);
     event
 }
 
-fn click_down(click: &mut NbtCompound) -> Option<NbtCompound> {
-    let action = action(click)?;
-    let text = |field| click.get_string(field).map(ToString::to_string);
+fn click_down(click: &mut Compound) -> Option<Compound> {
+    let action = action(click.view())?;
+    let text = |field| click.get_str(field).map(Cow::into_owned);
     let value = match action.as_str() {
         OPEN_URL => text(URL)?,
         RUN_COMMAND => {
@@ -121,74 +113,74 @@ fn click_down(click: &mut NbtCompound) -> Option<NbtCompound> {
         COPY_TO_CLIPBOARD => text(VALUE)?,
         _ => return None,
     };
-    Some(event(action, VALUE, NbtTag::String(value)))
+    Some(event(action, VALUE, Tag::from(value)))
 }
 
-fn page(tag: &NbtTag) -> Option<String> {
+fn page(tag: TagRef<'_>) -> Option<String> {
     Some(match tag {
-        NbtTag::Byte(page) => page.to_string(),
-        NbtTag::Short(page) => page.to_string(),
-        NbtTag::Int(page) => page.to_string(),
-        NbtTag::Long(page) => page.to_string(),
+        TagRef::Byte(page) => page.to_string(),
+        TagRef::Short(page) => page.to_string(),
+        TagRef::Int(page) => page.to_string(),
+        TagRef::Long(page) => page.to_string(),
         _ => return None,
     })
 }
 
-fn click_up(click: &mut NbtCompound) -> Option<NbtCompound> {
-    let action = action(click)?;
-    let value = click.get_string(VALUE)?.to_string();
+fn click_up(click: &mut Compound) -> Option<Compound> {
+    let action = action(click.view())?;
+    let value = click.get_str(VALUE)?.into_owned();
     let field = match action.as_str() {
         OPEN_URL if is_web_uri(&value) => URL,
         RUN_COMMAND | SUGGEST_COMMAND if value.chars().all(is_allowed_chat_character) => COMMAND,
         CHANGE_PAGE => {
             let page = value.parse().ok().filter(|page| *page >= FIRST_PAGE);
-            return Some(event(action, PAGE, NbtTag::Int(page.unwrap_or(FIRST_PAGE))));
+            return Some(event(action, PAGE, Tag::Int(page.unwrap_or(FIRST_PAGE))));
         }
         COPY_TO_CLIPBOARD => VALUE,
         _ => return None,
     };
-    Some(event(action, field, NbtTag::String(value)))
+    Some(event(action, field, Tag::from(value)))
 }
 
-fn hover_down(hover: &mut NbtCompound) -> Option<NbtCompound> {
-    let action = action(hover)?;
+fn hover_down(hover: &mut Compound) -> Option<Compound> {
+    let action = action(hover.view())?;
     let contents = match action.as_str() {
-        SHOW_TEXT => take(hover, VALUE)?,
+        SHOW_TEXT => hover.remove(VALUE)?,
         SHOW_ITEM => {
-            let mut item = NbtCompound::new();
-            item.put(ID, take(hover, ID)?);
+            let mut item = Compound::new();
+            item.insert(ID, hover.remove(ID)?);
             move_field(hover, &mut item, COUNT);
             move_field(hover, &mut item, COMPONENTS);
-            NbtTag::Compound(item)
+            Tag::Compound(item)
         }
         SHOW_ENTITY => {
-            let mut entity = NbtCompound::new();
-            entity.put(TYPE, take(hover, ID)?);
-            entity.put(ID, take(hover, UUID)?);
+            let mut entity = Compound::new();
+            entity.insert(TYPE, hover.remove(ID)?);
+            entity.insert(ID, hover.remove(UUID)?);
             move_field(hover, &mut entity, NAME);
-            NbtTag::Compound(entity)
+            Tag::Compound(entity)
         }
         _ => return None,
     };
     Some(event(action, CONTENTS, contents))
 }
 
-fn hover_up(hover: &mut NbtCompound) -> Option<NbtCompound> {
-    let action = action(hover)?;
-    let contents = take(hover, CONTENTS)?;
+fn hover_up(hover: &mut Compound) -> Option<Compound> {
+    let action = action(hover.view())?;
+    let contents = hover.remove(CONTENTS)?;
     match (action.as_str(), contents) {
         (SHOW_TEXT, text) => Some(event(action, VALUE, text)),
-        (SHOW_ITEM, NbtTag::Compound(mut item)) => {
-            let mut hover = event(action, ID, take(&mut item, ID)?);
+        (SHOW_ITEM, Tag::Compound(mut item)) => {
+            let mut hover = event(action, ID, item.remove(ID)?);
             move_field(&mut item, &mut hover, COUNT);
             move_field(&mut item, &mut hover, COMPONENTS);
             Some(hover)
         }
-        (SHOW_ENTITY, NbtTag::Compound(mut entity)) => {
-            let mut kind = entity.get_string(TYPE)?.to_string();
+        (SHOW_ENTITY, Tag::Compound(mut entity)) => {
+            let mut kind = entity.get_str(TYPE)?.into_owned();
             entity_type_up(&mut kind);
-            let mut hover = event(action, ID, NbtTag::String(kind));
-            hover.put(UUID, take(&mut entity, ID)?);
+            let mut hover = event(action, ID, Tag::from(kind));
+            hover.insert(UUID, entity.remove(ID)?);
             move_field(&mut entity, &mut hover, NAME);
             Some(hover)
         }
@@ -196,9 +188,9 @@ fn hover_up(hover: &mut NbtCompound) -> Option<NbtCompound> {
     }
 }
 
-fn move_field(from: &mut NbtCompound, to: &mut NbtCompound, name: &str) {
-    if let Some(value) = take(from, name) {
-        to.put(name, value);
+fn move_field(from: &mut Compound, to: &mut Compound, name: &str) {
+    if let Some(value) = from.remove(name) {
+        to.insert(name, value);
     }
 }
 

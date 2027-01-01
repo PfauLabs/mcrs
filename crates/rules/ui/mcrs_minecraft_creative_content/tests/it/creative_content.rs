@@ -12,8 +12,8 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{
     load_registries, test_additions, test_item_table, test_packs, test_registries,
@@ -363,7 +363,7 @@ fn expected_stacks(expected: &[Expected], names: &RegistryNames<'_>) -> Vec<Item
     for entry in expected {
         match entry.clone() {
             Expected::Stack(json) => {
-                let saved: NbtCompound = serde_json::from_str(json).expect("the test stack is NBT");
+                let saved: Compound = serde_json::from_str(json).expect("the test stack is NBT");
                 let template = read_saved(&saved, names).expect("the test stack decodes");
                 stacks.push(ItemStack::normalize(template, names));
             }
@@ -403,25 +403,19 @@ fn expected_stacks(expected: &[Expected], names: &RegistryNames<'_>) -> Vec<Item
     stacks
 }
 
-fn book(enchantment: &str, level: i32) -> NbtCompound {
-    let levels = NbtCompound {
-        child_tags: vec![(enchantment.to_owned(), NbtTag::Int(level))],
-    };
-    let components = NbtCompound {
-        child_tags: vec![(
-            "minecraft:stored_enchantments".to_owned(),
-            NbtTag::Compound(levels),
-        )],
-    };
-    NbtCompound {
-        child_tags: vec![
-            (
-                "id".to_owned(),
-                NbtTag::String("minecraft:enchanted_book".to_owned()),
-            ),
-            ("components".to_owned(), NbtTag::Compound(components)),
-        ],
-    }
+fn book(enchantment: &str, level: i32) -> Compound {
+    let levels = Compound::from_iter([(enchantment.to_owned(), Tag::Int(level))]);
+    let components = Compound::from_iter([(
+        "minecraft:stored_enchantments".to_owned(),
+        Tag::Compound(levels),
+    )]);
+    Compound::from_iter([
+        (
+            "id".to_owned(),
+            Tag::from("minecraft:enchanted_book".to_owned()),
+        ),
+        ("components".to_owned(), Tag::Compound(components)),
+    ])
 }
 
 #[test]

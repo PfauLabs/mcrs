@@ -1,10 +1,11 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag, TagRef};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 
 use crate::SignText;
+use crate::client_form::undecoded_stack_key;
 use crate::client_form::{
     Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA, location,
 };
@@ -421,54 +422,52 @@ pub fn has_update_packet(kind: BlockEntityType) -> bool {
 }
 
 impl Fill {
-    pub(crate) fn build(self) -> Option<NbtTag> {
+    pub(crate) fn build(self) -> Option<Tag> {
         Some(match self {
-            Fill::Str(value) => NbtTag::from(value),
-            Fill::Byte(value) => NbtTag::Byte(value),
-            Fill::Short(value) | Fill::ShortOfInt(value) => NbtTag::Short(value),
-            Fill::Int(value) => NbtTag::Int(value),
-            Fill::Long(value) => NbtTag::Long(value),
-            Fill::Float(value) => NbtTag::Float(value),
-            Fill::Compound => NbtTag::Compound(NbtCompound::new()),
-            Fill::List => NbtTag::List(Vec::new()),
+            Fill::Str(value) => Tag::from(value),
+            Fill::Byte(value) => Tag::Byte(value),
+            Fill::Short(value) | Fill::ShortOfInt(value) => Tag::Short(value),
+            Fill::Int(value) => Tag::Int(value),
+            Fill::Long(value) => Tag::Long(value),
+            Fill::Float(value) => Tag::Float(value),
+            Fill::Compound => Tag::Compound(Compound::new()),
+            Fill::List => Tag::List(Vec::new().into()),
             Fill::SignText => to_nbt_tag(&SignText::default()).ok()?,
-            Fill::Air => NbtTag::from(Block::Air.as_static_str()),
+            Fill::Air => Tag::from(Block::Air.as_static_str()),
             Fill::InstanceData => {
-                INSTANCE_DATA.client(&NbtTag::Compound(NbtCompound::new()), &mut false)?
+                INSTANCE_DATA.client(TagRef::Compound(Compound::new().view()), &mut false)?
             }
         })
     }
 
-    fn adopt(self, tag: NbtTag) -> Option<NbtTag> {
-        let number = number(&tag);
+    fn adopt(self, tag: Tag) -> Option<Tag> {
+        let number = number(tag.view());
         Some(match (self, number) {
             (Fill::Byte(_), Some(value)) => {
-                NbtTag::Byte(value.integer(i8::MIN.into(), i8::MAX.into()) as i8)
+                Tag::Byte(value.integer(i8::MIN.into(), i8::MAX.into()) as i8)
             }
             (Fill::Short(_), Some(value)) => {
-                NbtTag::Short(value.integer(i16::MIN.into(), i16::MAX.into()) as i16)
+                Tag::Short(value.integer(i16::MIN.into(), i16::MAX.into()) as i16)
             }
             (Fill::ShortOfInt(_), Some(value)) => {
-                NbtTag::Short(value.integer(i32::MIN.into(), i32::MAX.into()) as i16)
+                Tag::Short(value.integer(i32::MIN.into(), i32::MAX.into()) as i16)
             }
             (Fill::Int(_), Some(value)) => {
-                NbtTag::Int(value.integer(i32::MIN.into(), i32::MAX.into()) as i32)
+                Tag::Int(value.integer(i32::MIN.into(), i32::MAX.into()) as i32)
             }
-            (Fill::Long(_), Some(value)) => NbtTag::Long(value.integer(i64::MIN, i64::MAX)),
-            (Fill::Float(_), Some(value)) => NbtTag::Float(value.fraction() as f32),
-            (Fill::Str(_), None) if matches!(tag, NbtTag::String(_)) => tag,
-            (Fill::List, None) if matches!(tag, NbtTag::List(_)) => tag,
+            (Fill::Long(_), Some(value)) => Tag::Long(value.integer(i64::MIN, i64::MAX)),
+            (Fill::Float(_), Some(value)) => Tag::Float(value.fraction() as f32),
+            (Fill::Str(_), None) if matches!(tag, Tag::String(_)) => tag,
+            (Fill::List, None) if matches!(tag, Tag::List(_)) => tag,
             (Fill::SignText, None) => return SignText::repaired(tag).or_else(|| self.build()),
-            (Fill::Compound | Fill::InstanceData, None) if matches!(tag, NbtTag::Compound(_)) => {
-                tag
-            }
-            (Fill::Air, None) if matches!(tag, NbtTag::Compound(_) | NbtTag::String(_)) => tag,
+            (Fill::Compound | Fill::InstanceData, None) if matches!(tag, Tag::Compound(_)) => tag,
+            (Fill::Air, None) if matches!(tag, Tag::Compound(_) | Tag::String(_)) => tag,
             _ => return self.build(),
         })
     }
 }
 
-fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<NbtTag> {
+fn loaded(rule: Rule, existing: Option<Tag>, front: JigsawFront) -> Option<Tag> {
     match rule {
         Rule::Saved => existing,
         Rule::SavedTrue => existing.and_then(|tag| Fill::Byte(0).adopt(tag)),
@@ -477,25 +476,26 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
             existing.map_or_else(|| fill.build(), |tag| fill.adopt(tag))
         }
         Rule::Clamped { min, max, default } => {
-            let value = existing.as_ref().and_then(number).map_or(default, |value| {
-                (value.integer(i32::MIN.into(), i32::MAX.into()) as i32).clamp(min, max)
-            });
-            Some(NbtTag::Int(value))
+            let value = existing
+                .as_ref()
+                .and_then(|tag| number(tag.view()))
+                .map_or(default, |value| {
+                    (value.integer(i32::MIN.into(), i32::MAX.into()) as i32).clamp(min, max)
+                });
+            Some(Tag::Int(value))
         }
         Rule::OneOf(choices) => Some(
             existing
-                .filter(|tag| {
-                    tag.extract_string()
-                        .is_some_and(|text| choices.contains(text))
-                })
-                .unwrap_or_else(|| NbtTag::from(choices.default)),
+                .filter(|tag| tag.as_str().is_some_and(|text| choices.contains(text)))
+                .unwrap_or_else(|| Tag::from(choices.default)),
         ),
-        Rule::Location => Some(NbtTag::String(
+        Rule::Location => Some(Tag::String(
             existing
                 .as_ref()
-                .and_then(NbtTag::extract_string)
+                .and_then(Tag::as_str)
                 .and_then(location)
-                .unwrap_or_default(),
+                .unwrap_or_default()
+                .into(),
         )),
         Rule::Joint => {
             let default = match front {
@@ -505,42 +505,34 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
             Some(
                 existing
                     .filter(|tag| {
-                        tag.extract_string()
+                        tag.as_str()
                             .is_some_and(|text| ["rollable", "aligned"].contains(&text))
                     })
-                    .unwrap_or_else(|| NbtTag::from(default)),
+                    .unwrap_or_else(|| Tag::from(default)),
             )
         }
         Rule::HitDirection => existing
             .as_ref()
-            .and_then(number)
+            .and_then(|tag| number(tag.view()))
             .and_then(|face| i8::try_from(face.whole()).ok())
             .filter(|face| (0..=5).contains(face))
-            .map(NbtTag::Byte),
+            .map(Tag::Byte),
     }
 }
 
-pub(crate) fn apply_load_defaults(
-    kind: BlockEntityType,
-    saved: &mut NbtCompound,
-    front: JigsawFront,
-) {
+pub(crate) fn apply_load_defaults(kind: BlockEntityType, saved: &mut Compound, front: JigsawFront) {
     for key in row_of(kind).sent {
-        let existing = saved
-            .child_tags
-            .extract_if(.., |(name, _)| name == key.name)
-            .next()
-            .map(|(_, tag)| tag);
+        let existing = saved.remove(key.name);
         if let Some(tag) = loaded(key.rule, existing, front) {
-            saved.put(key.name, tag);
+            saved.insert(key.name, tag);
         }
     }
 }
 
 impl Rule {
-    fn sends(self, tag: &NbtTag, phase: TrialSpawnerPhase) -> bool {
+    fn sends(self, tag: TagRef<'_>, phase: TrialSpawnerPhase) -> bool {
         match self {
-            Rule::SavedTrue => matches!(tag, NbtTag::Byte(value) if *value != 0),
+            Rule::SavedTrue => matches!(tag, TagRef::Byte(value) if value != 0),
             Rule::Active(_) => phase == TrialSpawnerPhase::Active,
             _ => true,
         }
@@ -549,44 +541,47 @@ impl Rule {
 
 pub(crate) fn sent_data(
     kind: BlockEntityType,
-    saved: &NbtCompound,
+    saved: CompoundRef<'_>,
     phase: TrialSpawnerPhase,
-) -> NbtCompound {
+) -> Compound {
     let sent = row_of(kind).sent;
-    let mut data = NbtCompound::new();
-    for (name, tag) in &saved.child_tags {
+    let mut data = Compound::new();
+    for (name, tag) in saved.iter() {
         if sent
             .iter()
-            .any(|key| key.name == name && key.rule.sends(tag, phase))
+            .any(|key| name == key.name && key.rule.sends(tag, phase))
         {
-            data.put(name, tag.clone());
+            data.insert(&*name.as_str(), tag.to_tag());
         }
     }
     for key in sent {
         let tag = match key.rule {
-            Rule::Always(Fill::Compound) => NbtTag::Compound(NbtCompound::new()),
-            Rule::Active(_) if phase == TrialSpawnerPhase::Active => NbtTag::Long(0),
+            Rule::Always(Fill::Compound) => Tag::Compound(Compound::new()),
+            Rule::Active(_) if phase == TrialSpawnerPhase::Active => Tag::Long(0),
             _ => continue,
         };
-        if data.get(key.name).is_none() {
-            data.put(key.name, tag);
+        if !data.contains_key(key.name) {
+            data.insert(key.name, tag);
         }
     }
     data
 }
 
 pub(crate) struct ClientForm {
-    pub(crate) differs: Option<Box<NbtCompound>>,
+    pub(crate) differs: Option<Box<Compound>>,
     pub(crate) unread: Option<&'static str>,
 }
 
-pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientForm {
+pub(crate) fn client_form(kind: BlockEntityType, saved: CompoundRef<'_>) -> ClientForm {
     let keys = row_of(kind).sent;
     let mut differs = false;
     let mut unread = None;
-    let mut filtered = NbtCompound::new();
-    for (name, tag) in &saved.child_tags {
-        let Some(key) = keys.iter().find(|key| key.name == name) else {
+    let mut filtered = Compound::new();
+    for (name, tag) in saved.iter() {
+        let Some(key) = keys.iter().find(|key| name == key.name) else {
+            if let Some(held) = undecoded_stack_key(&name.as_str(), tag) {
+                unread.get_or_insert(held);
+            }
             continue;
         };
         let mut lost = false;
@@ -598,9 +593,9 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
             Rule::Always(fill) => fill.build(),
             _ => None,
         });
-        differs |= value.as_ref().is_none_or(|value| !value.eq_unordered(tag));
+        differs |= value.as_ref().is_none_or(|value| value.view() != tag);
         if let Some(value) = value {
-            filtered.put(name, value);
+            filtered.insert(&*name.as_str(), value);
         }
     }
     ClientForm {
@@ -611,13 +606,11 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
 
 pub(crate) fn with_client_values(
     kind: BlockEntityType,
-    saved: &NbtCompound,
-    client: &NbtCompound,
-) -> NbtCompound {
-    let mut known = saved.clone();
-    known
-        .child_tags
-        .retain(|(name, _)| row_of(kind).sent.iter().all(|key| key.name != name));
-    known.child_tags.extend(client.child_tags.iter().cloned());
+    saved: CompoundRef<'_>,
+    client: CompoundRef<'_>,
+) -> Compound {
+    let mut known = saved.to_compound();
+    known.retain(|name, _| row_of(kind).sent.iter().all(|key| key.name != name));
+    known.extend(client.iter().map(|(name, tag)| (name, tag.to_tag())));
     known
 }

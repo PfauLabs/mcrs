@@ -2,10 +2,10 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::borrow::Cow;
 
 use mcrs_minecraft_network::join::Configuration;
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags,
 };
-use mcrs_minecraft_protocol::{Context as _, Decode};
 use mcrs_minecraft_registry_receive::{Received, ReceivedTags};
 
 pub(crate) fn received(
@@ -13,13 +13,11 @@ pub(crate) fn received(
     mut received: Received,
 ) -> mcrs_minecraft_protocol::Result<Received> {
     for body in &configuration.registry_data {
-        let data =
-            ClientboundRegistryData::decode(&mut &body[..]).context("reading the registry data")?;
+        let data = ClientboundRegistryData::decode(&mut &body[..])?;
         collect_registry(&mut received, data);
     }
     for body in &configuration.tags {
-        let update =
-            ClientboundUpdateTags::decode(&mut &body[..]).context("reading the update tags")?;
+        let update = ClientboundUpdateTags::decode(&mut &body[..])?;
         received.replace_tags(received_tags(update.registries));
     }
     Ok(received)
@@ -61,7 +59,7 @@ pub(crate) fn received_tags(update: Vec<RegistryTags<'_>>) -> ReceivedTags {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_protocol::configuration::Entry;
     use mcrs_minecraft_protocol::configuration::TagGroup;
     use mcrs_minecraft_protocol::{Encode, VarInt};
@@ -79,7 +77,7 @@ mod tests {
         ResourceLocationBuf::read(text).unwrap()
     }
 
-    fn probe(size: i32) -> NbtTag {
+    fn probe(size: i32) -> Tag {
         mcrs_minecraft_nbt_serde::to_nbt_tag(&Probe { size }).unwrap()
     }
 

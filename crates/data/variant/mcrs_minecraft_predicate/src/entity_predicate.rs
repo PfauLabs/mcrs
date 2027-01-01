@@ -173,7 +173,7 @@ impl<'de> Visitor<'de> for EntityPredicateVisitor {
                 EntitySubPredicateType::Flags => put(&mut predicate.flags, &mut map)?,
                 EntitySubPredicateType::Equipment => put(&mut predicate.equipment, &mut map)?,
                 EntitySubPredicateType::PeriodicTick => {
-                    let ticks: i32 = map.next_value()?;
+                    let ticks = map.next_value::<mcrs_minecraft_codec::Int>()?.0;
                     let ticks = u32::try_from(ticks).ok().and_then(NonZeroU32::new);
                     let Some(ticks) = ticks else {
                         return Err(A::Error::custom("periodic_tick must be positive"));

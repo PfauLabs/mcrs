@@ -13,6 +13,7 @@ final class GoldenTable {
         goldens.put("snbt", NbtGoldens::snbt);
         goldens.put("hash_ops", NbtGoldens::hashOps);
         goldens.put("nbt_depth", NbtDepthGoldens::depth);
+        goldens.put("nbt_binary", NbtBinaryGoldens::binary);
         goldens.put("text_vanilla", TextGoldens::vanilla);
         goldens.put("text_probe", TextGoldens::probe);
         goldens.put("text_nbt", TextGoldens::nbt);

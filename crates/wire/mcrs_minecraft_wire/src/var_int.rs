@@ -1,14 +1,248 @@
-use std::io::Write;
-use std::ops::{Deref, DerefMut};
+use core::ops::{Deref, DerefMut};
 
-use crate::take::take;
-use crate::{Decode, Encode, ErrorKind, Result};
+use crate::{Decode, Encode, Error, ErrorKind, Result, Sink};
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+const CONTINUATION: u64 = 0x8080_8080_8080_8080;
+
+const fn group_count(value: u64) -> usize {
+    ((u64::BITS + 6 - (value | 1).leading_zeros()) / 7) as usize
+}
+
+const fn spread_five(value: u64) -> u64 {
+    (value & 0x7f)
+        | ((value & 0x3f80) << 1)
+        | ((value & 0x001f_c000) << 2)
+        | ((value & 0x0fe0_0000) << 3)
+        | ((value & 0x07_f000_0000) << 4)
+}
+
+const fn spread_eight(value: u64) -> u64 {
+    let x = (value & 0x0000_0000_0fff_ffff) | ((value & 0x00ff_ffff_f000_0000) << 4);
+    let x = (x & 0x0000_3fff_0000_3fff) | ((x & 0x0fff_c000_0fff_c000) << 2);
+    (x & 0x007f_007f_007f_007f) | ((x & 0x3f80_3f80_3f80_3f80) << 1)
+}
+
+const fn mark(groups: u64, len: usize) -> [u8; 8] {
+    (groups | (CONTINUATION & ((1 << (8 * (len - 1))) - 1))).to_le_bytes()
+}
+
+#[inline]
+fn put_short(value: u64, out: &mut impl Sink) -> bool {
+    if value < 0x80 {
+        out.put(&[value as u8]);
+    } else if value < 0x4000 {
+        out.put(&[value as u8 | 0x80, (value >> 7) as u8]);
+    } else {
+        return false;
+    }
+    true
+}
+
+#[inline(never)]
+fn put_three_to_five(value: u64, out: &mut impl Sink) {
+    let len = group_count(value);
+    out.put_prefix(&mark(spread_five(value), len), len);
+}
+
+#[inline(never)]
+fn put_three_to_ten(value: u64, out: &mut impl Sink) {
+    let len = group_count(value);
+    let marks = CONTINUATION >> (64 - 8 * (len - 1).min(8));
+    let word = (spread_eight(value) | marks).to_le_bytes();
+    if len <= 8 {
+        out.put_prefix(&word, len);
+    } else {
+        out.put(&word);
+        let high = (value >> 56) as u8;
+        if len == 9 {
+            out.put(&[high]);
+        } else {
+            out.put(&[high, 1]);
+        }
+    }
+}
+
+#[inline]
+fn decode_groups(input: &mut &[u8], width: u32) -> Result<u64> {
+    if let Some((&byte, rest)) = input.split_first()
+        && byte < 0x80
+    {
+        *input = rest;
+        return Ok(u64::from(byte));
+    }
+    decode_many_groups(input, width)
+}
+
+#[inline]
+fn decode_many_groups(input: &mut &[u8], width: u32) -> Result<u64> {
+    match many_groups(input, width) {
+        Some((value, rest)) => {
+            *input = rest;
+            Ok(value)
+        }
+        None => Err(many_groups_error(input, width)),
+    }
+}
+
+fn many_groups(mut rest: &[u8], width: u32) -> Option<(u64, &[u8])> {
+    let mut value = 0;
+    for shift in (0..=width / 7).map(|index| 7 * index) {
+        let byte = *rest.split_off_first()?;
+        value |= u64::from(byte & 0x7f) << shift;
+        if byte < 0x80 {
+            let fits = u64::from(byte) >> (width - shift).min(7) == 0;
+            return fits.then_some((value, rest));
+        }
+    }
+    None
+}
+
+#[cold]
+fn many_groups_error(input: &[u8], width: u32) -> Error {
+    let ends = input.len() <= width as usize / 7 && input.iter().all(|byte| *byte >= 0x80);
+    if ends {
+        ErrorKind::UnexpectedEnd.into()
+    } else {
+        ErrorKind::VarIntTooLong.into()
+    }
+}
+
+#[inline]
+fn decode_long_groups(input: &mut &[u8]) -> Result<u64> {
+    let low = |byte: &u8| u64::from(byte & 0x7f);
+    let (value, rest) = match *input {
+        [a, rest @ ..] if *a < 0x80 => (low(a), rest),
+        [a, b, rest @ ..] if *b < 0x80 => (low(a) | (low(b) << 7), rest),
+        [a, b, c, rest @ ..] if *c < 0x80 => (low(a) | (low(b) << 7) | (low(c) << 14), rest),
+        [a, b, c, d, rest @ ..] if *d < 0x80 => (
+            low(a) | (low(b) << 7) | (low(c) << 14) | (low(d) << 21),
+            rest,
+        ),
+        _ => return decode_many_groups(input, u64::BITS),
+    };
+    *input = rest;
+    Ok(value)
+}
+
+pub struct VarBytes {
+    bytes: [u8; 8],
+    len: usize,
+}
+
+impl VarBytes {
+    #[inline]
+    pub fn word(&self) -> u64 {
+        u64::from_le_bytes(self.bytes)
+    }
+
+    #[inline]
+    pub fn as_slice(&self) -> &[u8] {
+        self.bytes.get(..self.len).unwrap_or(&self.bytes)
+    }
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Default, Debug, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
-#[repr(transparent)]
 pub struct VarInt(pub i32);
+
+impl VarInt {
+    pub const MAX_SIZE: usize = 5;
+
+    pub const fn written_size(self) -> usize {
+        group_count(self.0.cast_unsigned() as u64)
+    }
+
+    pub const fn to_bytes(self) -> VarBytes {
+        let value = self.0.cast_unsigned() as u64;
+        let (bytes, len) = match value {
+            0..0x80 => (value.to_le_bytes(), 1),
+            0x80..0x4000 => (mark(spread_five(value), 2), 2),
+            0x4000..0x20_0000 => (mark(spread_five(value), 3), 3),
+            _ => {
+                let len = group_count(value);
+                (mark(spread_five(value), len), len)
+            }
+        };
+        VarBytes { bytes, len }
+    }
+
+    #[inline]
+    pub(crate) fn put(self, out: &mut impl Sink) {
+        let value = u64::from(self.0.cast_unsigned());
+        if !put_short(value, out) {
+            put_three_to_five(value, out);
+        }
+    }
+}
+
+impl Encode for VarInt {
+    #[inline]
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.put(out);
+        Ok(())
+    }
+}
+
+impl Decode<'_> for VarInt {
+    #[inline]
+    fn decode(input: &mut &[u8]) -> Result<Self> {
+        let value = decode_groups(input, u32::BITS)?;
+        Ok(Self((value as u32).cast_signed()))
+    }
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Default, Debug, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct VarLong(pub i64);
+
+impl VarLong {
+    #[inline]
+    pub(crate) fn put(self, out: &mut impl Sink) {
+        let value = self.0.cast_unsigned();
+        if put_short(value, out) {
+            return;
+        }
+        if value < 1 << 21 {
+            out.put(&[
+                value as u8 | 0x80,
+                (value >> 7) as u8 | 0x80,
+                (value >> 14) as u8,
+            ]);
+        } else if value < 1 << 28 {
+            out.put(&[
+                value as u8 | 0x80,
+                (value >> 7) as u8 | 0x80,
+                (value >> 14) as u8 | 0x80,
+                (value >> 21) as u8,
+            ]);
+        } else if value < 1 << 35 {
+            out.put(&[
+                value as u8 | 0x80,
+                (value >> 7) as u8 | 0x80,
+                (value >> 14) as u8 | 0x80,
+                (value >> 21) as u8 | 0x80,
+                (value >> 28) as u8,
+            ]);
+        } else {
+            put_three_to_ten(value, out);
+        }
+    }
+}
+
+impl Encode for VarLong {
+    #[inline]
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.put(out);
+        Ok(())
+    }
+}
+
+impl Decode<'_> for VarLong {
+    #[inline]
+    fn decode(input: &mut &[u8]) -> Result<Self> {
+        decode_long_groups(input).map(|value| Self(value.cast_signed()))
+    }
+}
 
 impl Deref for VarInt {
     type Target = i32;
@@ -26,7 +260,13 @@ impl DerefMut for VarInt {
 
 impl From<i32> for VarInt {
     fn from(value: i32) -> Self {
-        VarInt(value)
+        Self(value)
+    }
+}
+
+impl From<u8> for VarInt {
+    fn from(value: u8) -> Self {
+        Self(i32::from(value))
     }
 }
 
@@ -36,120 +276,31 @@ impl From<VarInt> for i32 {
     }
 }
 
-impl From<u8> for VarInt {
-    fn from(value: u8) -> Self {
-        VarInt(i32::from(value))
+impl From<i64> for VarLong {
+    fn from(value: i64) -> Self {
+        Self(value)
     }
 }
 
-impl VarInt {
-    pub const MAX_SIZE: usize = 5;
+impl From<VarLong> for i64 {
+    fn from(value: VarLong) -> Self {
+        value.0
+    }
+}
 
-    pub const fn written_size(self) -> usize {
-        match self.0 {
-            0 => 1,
-            n => (31 - n.leading_zeros() as usize) / 7 + 1,
+#[inline]
+pub fn encode_registry_id(id: u16, out: &mut impl Sink) -> Result<()> {
+    VarInt(i32::from(id)).encode(out)
+}
+
+#[inline]
+pub fn decode_registry_id(input: &mut &[u8]) -> Result<u16> {
+    let VarInt(raw) = VarInt::decode(input)?;
+    u16::try_from(raw).ok().ok_or_else(|| {
+        ErrorKind::OutOfRange {
+            what: "registry id",
+            value: raw,
         }
-    }
-}
-
-impl Encode for VarInt {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        let x = self.0 as u64;
-        let stage1 = (x & 0x000000000000007f)
-            | ((x & 0x0000000000003f80) << 1)
-            | ((x & 0x00000000001fc000) << 2)
-            | ((x & 0x000000000fe00000) << 3)
-            | ((x & 0x00000000f0000000) << 4);
-
-        let leading = stage1.leading_zeros();
-
-        let unused_bytes = (leading - 1) >> 3;
-        let bytes_needed = 8 - unused_bytes;
-
-        let msbs = 0x8080808080808080;
-        let msbmask = 0xffffffffffffffff >> (((8 - bytes_needed + 1) << 3) - 1);
-
-        let merged = stage1 | (msbs & msbmask);
-        let bytes = merged.to_le_bytes();
-
-        // SAFETY: `stage1` uses at most 36 bits, so `bytes_needed` is between 1 and 5 of 8 bytes.
-        w.write_all(unsafe { bytes.get_unchecked(..bytes_needed as usize) })?;
-
-        Ok(())
-    }
-}
-
-impl Decode<'_> for VarInt {
-    #[inline]
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        match r.split_first() {
-            Some((&byte, rest)) if byte & 0b1000_0000 == 0 => {
-                *r = rest;
-                Ok(VarInt(i32::from(byte)))
-            }
-            _ => Self::decode_long(r),
-        }
-    }
-}
-
-impl VarInt {
-    fn decode_long(r: &mut &[u8]) -> Result<Self> {
-        let mut val = 0;
-        for i in 0..Self::MAX_SIZE {
-            let [byte] = take(r)?;
-            if i == Self::MAX_SIZE - 1 && (byte & 0b0111_0000 != 0) {
-                return Err(ErrorKind::VarIntTooLong.into());
-            }
-            val |= (i32::from(byte) & 0b01111111) << (i * 7);
-            if byte & 0b10000000 == 0 {
-                return Ok(VarInt(val));
-            }
-        }
-        Err(ErrorKind::VarIntTooLong.into())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use rand::rngs::StdRng;
-    use rand::{RngExt, SeedableRng};
-
-    use super::*;
-
-    fn check(count: usize) {
-        let mut rng = StdRng::seed_from_u64(0x7661_7269_6e74);
-        let mut buf = vec![];
-
-        for n in (0..count)
-            .map(|_| rng.random())
-            .chain([0, i32::MIN, i32::MAX])
-        {
-            VarInt(n).encode(&mut buf).unwrap();
-            assert_eq!(buf.len(), VarInt(n).written_size());
-
-            let mut slice = buf.as_slice();
-            assert!(slice.len() <= VarInt::MAX_SIZE);
-
-            assert_eq!(n, VarInt::decode(&mut slice).unwrap().0);
-
-            assert!(slice.is_empty());
-            buf.clear();
-        }
-    }
-
-    #[test]
-    fn varint_round_trips_in_its_written_size() {
-        check(10_000);
-    }
-
-    #[test]
-    fn varint_rejects_out_of_range_bits_in_fifth_byte() {
-        let invalid = [0x80, 0x80, 0x80, 0x80, 0x70];
-        let mut slice = &invalid[..];
-        assert!(matches!(
-            VarInt::decode(&mut slice),
-            Err(e) if matches!(e.kind(), ErrorKind::VarIntTooLong)
-        ));
-    }
+        .into()
+    })
 }

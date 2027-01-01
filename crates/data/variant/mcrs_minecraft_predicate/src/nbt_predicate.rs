@@ -1,16 +1,10 @@
 use mcrs_minecraft_data_value::{DataKind, DataValue};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::Compound;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-#[derive(Clone, Debug, Default)]
-pub(crate) struct NbtPredicate(pub(crate) NbtCompound);
-
-impl PartialEq for NbtPredicate {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq_unordered(&other.0)
-    }
-}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct NbtPredicate(pub(crate) Compound);
 
 impl Serialize for NbtPredicate {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -22,13 +16,13 @@ impl<'de> Deserialize<'de> for NbtPredicate {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = DataValue::deserialize(d)?;
         if let Some(text) = value.as_ref().as_str() {
-            return mcrs_minecraft_snbt::parse_compound(text)
+            return mcrs_minecraft_snbt::parse_compound(&text)
                 .map(NbtPredicate)
                 .map_err(D::Error::custom);
         }
         if value.as_ref().kind() != DataKind::Map {
             return Err(D::Error::custom("expected a compound or its SNBT text"));
         }
-        value.read::<NbtCompound, D::Error>().map(NbtPredicate)
+        value.as_ref().read_free_nbt().map(NbtPredicate)
     }
 }

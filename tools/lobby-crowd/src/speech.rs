@@ -118,12 +118,12 @@ impl Speech {
         let mut body = packet;
         let VarInt(id) = VarInt::decode(&mut body).ok()?;
         let row = (*self.spoken.get(usize::try_from(id).ok()?)?)?;
-        VarInt(row).encode(out.writer()).ok()?;
+        VarInt(row).encode(out).ok()?;
         if id == ServerboundPunch::ID && self.protocol <= PROTOCOL_26_2 {
             out.put_u8(0);
         } else if id == ServerboundAcceptTeleportation::ID && self.protocol <= PROTOCOL_26_2 {
             let teleport = VarInt::decode(&mut body).ok()?;
-            teleport.encode(out.writer()).ok()?;
+            teleport.encode(out).ok()?;
         } else {
             out.put_slice(body);
         }

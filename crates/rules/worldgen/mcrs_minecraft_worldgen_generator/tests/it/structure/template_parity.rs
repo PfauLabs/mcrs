@@ -1,8 +1,9 @@
+use super::structure_pieces::file_compound;
 use crate::fault::{Checked, Fault, OrFault};
 
 use mcrs_minecraft_worldgen_feature::template::FrozenPalette;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::io::Cursor;
 use std::sync::{Arc, LazyLock};
 
 use bytes::Buf;
@@ -14,10 +15,9 @@ use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::Nbt;
-use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt::{CompoundRef, TagRef};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::block_pos_seed;
@@ -63,7 +63,7 @@ const WORLD_SEED: i64 = 0x5EED;
 struct DumpEntity {
     pos: [i32; 3],
     type_id: String,
-    nbt: NbtCompound,
+    nbt: Compound,
 }
 
 struct DumpPlacement {
@@ -131,9 +131,8 @@ fn read_placement(r: &mut bytes::Bytes) -> Checked<DumpPlacement> {
         let type_id = dump_string(r);
         let len = r.get_u32_le() as usize;
         let bytes = r.copy_to_bytes(len);
-        let nbt = Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
-            .map_err(|error| Fault::new(format!("block entity at {pos:?}: {error}")))?
-            .root_tag;
+        let nbt = file_compound(&bytes)
+            .map_err(|error| Fault::new(format!("block entity at {pos:?}: {error}")))?;
         entities.push(DumpEntity { pos, type_id, nbt });
     }
     let rng = [r.get_i64_le(), r.get_i64_le()];
@@ -260,30 +259,30 @@ fn block_name(id: VoxelId) -> Option<&'static str> {
 fn id_of(entity: &TypedBlockEntity) -> String {
     to_nbt_compound(entity)
         .ok()
-        .and_then(|compound| compound.get_string("id").map(str::to_owned))
+        .and_then(|compound| compound.get_str("id").map(Cow::into_owned))
         .unwrap_or_else(|| "an unnamed block entity".to_owned())
 }
 
-pub(crate) fn canonical(compound: &NbtCompound) -> NbtCompound {
-    let mut child_tags: Vec<(String, NbtTag)> = compound
-        .child_tags
+pub(crate) fn canonical<'a>(compound: impl Into<CompoundRef<'a>>) -> Compound {
+    let mut entries: Vec<(String, Tag)> = compound
+        .into()
         .iter()
         .filter(|(_, value)| match value {
-            NbtTag::List(items) => !items.is_empty(),
-            NbtTag::Compound(inner) => !inner.child_tags.is_empty(),
+            TagRef::List(items) => !items.is_empty(),
+            TagRef::Compound(inner) => !inner.is_empty(),
             _ => true,
         })
-        .map(|(key, value)| (key.clone(), canonical_tag(value)))
+        .map(|(key, value)| (key.to_string(), canonical_tag(value)))
         .collect();
-    child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-    NbtCompound { child_tags }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    Compound::from_iter(entries)
 }
 
-pub(crate) fn canonical_tag(tag: &NbtTag) -> NbtTag {
+pub(crate) fn canonical_tag(tag: TagRef<'_>) -> Tag {
     match tag {
-        NbtTag::Compound(inner) => NbtTag::Compound(canonical(inner)),
-        NbtTag::List(items) => NbtTag::List(items.iter().map(canonical_tag).collect()),
-        other => other.clone(),
+        TagRef::Compound(inner) => Tag::Compound(canonical(inner)),
+        TagRef::List(items) => Tag::List(items.iter().map(canonical_tag).collect()),
+        other => other.to_tag(),
     }
 }
 
@@ -401,7 +400,7 @@ fn entity_fault(label: &str, expected: &DumpPlacement, got: &Outcome) -> Option<
                 ));
             }
         };
-        if encoded.get_string("id") != Some(theirs.type_id.as_str())
+        if encoded.get_str("id").as_deref() != Some(theirs.type_id.as_str())
             || mine.position().to_array() != theirs.pos
         {
             return Some(format!(
@@ -787,7 +786,7 @@ mod exhaustive {
                 let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(
-                    nbt.compound.get_string("id"),
+                    nbt.compound.get_str("id").as_deref(),
                     type_of.get(block_id).copied(),
                     "{block_id} at {:?}",
                     block.pos

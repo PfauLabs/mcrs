@@ -7,29 +7,20 @@ use mcrs_minecraft_data_value::DataKind;
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_data_value::ReadError;
+use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::ClickEvent;
-use mcrs_minecraft_text::DialogRef;
-use mcrs_minecraft_text::HoverEvent;
-use mcrs_minecraft_text::ItemHover;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{ClickEvent, DialogRef, HoverEvent, ItemHover, Text};
 use mcrs_minecraft_wire::Encode;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
-use serde::de;
-use serde::de::DeserializeSeed;
-use serde::de::IgnoredAny;
-use serde::de::MapAccess;
-use serde::de::SeqAccess;
-use serde::de::Visitor;
+use serde::de::{self, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use mcrs_minecraft_item_shape::Bare;
 use mcrs_minecraft_item_shape::CharRange;
@@ -50,7 +41,6 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Single;
-use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::shapes::ENTITY_COMPONENTS_ROOT;
@@ -58,10 +48,12 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 use crate::Dialog;
 use crate::dialog::DialogPart;
+use crate::interned_names::InternedNames;
 use crate::number_seed::NumberSeed;
 use crate::page_bound;
 use crate::page_bound::count_fits;
 use crate::page_bound::string_fits;
+use crate::saved::Saved;
 use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 use crate::stack_key::BoundKey;
@@ -71,6 +63,7 @@ use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
 use crate::stack_key::TAG_MARKER;
+use crate::wire_writer::{SMALL_NBT, check_network, check_written};
 use crate::written::Earlier;
 use crate::written::REMOVAL;
 use crate::written::SLOT_SIZE;
@@ -106,11 +99,9 @@ impl<'a, L: NameIds> SavedSeed<'a, L> {
         output: &'a mut Vec<u8>,
     ) -> Option<Self> {
         let node = table.root_node(root)?;
-        let node = match table.node(node)? {
-            Shape::SavedNbt(item) => *item,
-            _ => node,
-        };
-        Some(Self::of_node(table, root, names, node, output))
+        let mut seed = Self::of_node(table, root, names, node, output);
+        seed.seed.reader.quota = Quota::Checked;
+        Some(seed)
     }
 
     pub(crate) fn of_node(
@@ -134,6 +125,7 @@ impl<'a, L: NameIds> SavedSeed<'a, L> {
 impl<L: NameIds> SavedSeed<'_, L> {
     pub fn write<T: Serialize + ?Sized>(mut self, value: &T) -> Result<(), ShapeError> {
         self.seed.reader.entries = EntryMode::Id;
+        self.seed.reader.quota = Quota::Skipped;
         let mut recorded = Vec::new();
         TextTape::record(value, &mut recorded)?;
         self.deserialize(TextTape::binary(&recorded))
@@ -174,8 +166,11 @@ pub(crate) fn check_events<L: NameIds>(
     SavedReader::new(table, root, names).events(text)
 }
 
-pub fn check_dialog<L: NameIds>(dialog: &NbtCompound, names: &L) -> Result<(), ShapeError> {
-    SavedReader::new(SHAPES, ENTITY_COMPONENTS_ROOT, names).dialog(dialog)
+pub fn check_dialog<'a, L: NameIds>(
+    dialog: impl Into<CompoundRef<'a>>,
+    names: &L,
+) -> Result<(), ShapeError> {
+    SavedReader::new(SHAPES, ENTITY_COMPONENTS_ROOT, names).dialog(dialog.into())
 }
 
 pub const MAX_NESTED_EVENTS: u8 = 16;
@@ -190,11 +185,18 @@ enum EntryMode {
     Id,
 }
 
+#[derive(Clone, Copy)]
+enum Quota {
+    Checked,
+    Skipped,
+}
+
 struct SavedReader<'t, L> {
     table: ShapeTable<'t>,
     root: RootId,
     names: &'t L,
     entries: EntryMode,
+    quota: Quota,
     nested_events: u8,
 }
 
@@ -220,20 +222,24 @@ enum Key {
 
 #[derive(Clone, Copy)]
 struct Choosing {
-    tag: Option<Tag>,
+    tag: Option<mcrs_minecraft_item_shape::Tag>,
     chosen: Option<usize>,
 }
 
 impl Choosing {
     fn key(self) -> Option<&'static str> {
         match self.tag {
-            Some(Tag::Word { key, .. } | Tag::Entry { key, .. }) => Some(key),
-            Some(Tag::Bool) | None => None,
+            Some(
+                mcrs_minecraft_item_shape::Tag::Word { key, .. }
+                | mcrs_minecraft_item_shape::Tag::Entry { key, .. },
+            ) => Some(key),
+            Some(mcrs_minecraft_item_shape::Tag::Bool) | None => None,
         }
     }
 
     fn buffers(self) -> bool {
-        matches!(self.tag, Some(Tag::Entry { .. })) && self.chosen.is_none()
+        matches!(self.tag, Some(mcrs_minecraft_item_shape::Tag::Entry { .. }))
+            && self.chosen.is_none()
     }
 }
 
@@ -293,6 +299,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
             root,
             names,
             entries: EntryMode::Name,
+            quota: Quota::Skipped,
             nested_events: 0,
         }
     }
@@ -323,7 +330,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     }
 
     fn shape(self, node: NodeId) -> Result<&'t Shape, ShapeError> {
-        self.table.node(node).ok_or(self.bad())
+        self.table.node(node).ok_or_else(|| self.bad())
     }
 
     fn splitter(self) -> ValueSplit<'t> {
@@ -362,7 +369,8 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let end = out.len();
         self.count(count, out)?;
         let size = out.len().saturating_sub(end);
-        out.get_mut(start..).ok_or(self.bad())?.rotate_right(size);
+        let value = out.get_mut(start..).ok_or_else(|| self.bad())?;
+        value.rotate_right(size);
         Ok(())
     }
 
@@ -478,12 +486,12 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         out.push(1);
         match number {
             Number::Int => {
-                let int = scalar.int().ok_or(self.bad())?;
+                let int = scalar.int().ok_or_else(|| self.bad())?;
                 self.var_int(int, out)?;
                 Ok(Some(f64::from(int)))
             }
             Number::Double => {
-                let double = scalar.double().ok_or(self.bad())?;
+                let double = scalar.double().ok_or_else(|| self.bad())?;
                 out.extend(double.to_be_bytes());
                 Ok(Some(double))
             }
@@ -579,7 +587,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                 self.finish_record(fields, scratch, out)
             }
             Shape::Choice {
-                tag: Tag::Bool,
+                tag: mcrs_minecraft_item_shape::Tag::Bool,
                 order,
                 cases,
             } => self.scalar_choice(*order, cases, scalar, out),
@@ -631,7 +639,8 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         bare: Bare,
         out: &mut Vec<u8>,
     ) -> Result<(usize, NodeId), ShapeError> {
-        let node = self.table.bare_node(fields, bare).ok_or(self.bad())?;
+        let node = self.table.bare_node(fields, bare);
+        let node = node.ok_or_else(|| self.bad())?;
         let scratch = out.len();
         out.push(0);
         out.push(bare.field());
@@ -787,7 +796,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                 self.finish_record(fields, scratch, out).map_err(fail)
             }
             Shape::Choice {
-                tag: Tag::Bool,
+                tag: mcrs_minecraft_item_shape::Tag::Bool,
                 order,
                 cases,
             } => {
@@ -956,8 +965,8 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         earlier: Range<usize>,
         out: &[u8],
     ) -> Result<bool, ShapeError> {
-        let new = out.get(earlier.end..).ok_or(self.bad())?;
-        let mut rest = out.get(earlier).ok_or(self.bad())?;
+        let new = out.get(earlier.end..).ok_or_else(|| self.bad())?;
+        let mut rest = out.get(earlier).ok_or_else(|| self.bad())?;
         let splitter = self.splitter();
         while !rest.is_empty() {
             if splitter.split(key, &mut rest)? == new {
@@ -996,11 +1005,11 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         while let Some(name) = map.next_key::<String>()? {
             keys = keys.saturating_add(1);
             for value in map.next_value::<Vec<String>>()? {
-                let mut element = NbtCompound::new();
-                element.put(key_name, NbtTag::String(name.clone()));
-                element.put(value_name, NbtTag::String(value));
+                let mut element = Compound::new();
+                element.insert(key_name, Tag::from(name.clone()));
+                element.insert(value_name, Tag::from(value));
                 self.seed(item, out)
-                    .deserialize(TagDeserializer(&NbtTag::Compound(element)))
+                    .deserialize(TagDeserializer(element.view()))
                     .map_err(de::Error::custom)?;
                 count = count.saturating_add(1);
             }
@@ -1086,23 +1095,27 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         }
     }
 
-    fn tag_index(self, tag: Option<Tag>, name: &str) -> Result<usize, ShapeError> {
+    fn tag_index(
+        self,
+        tag: Option<mcrs_minecraft_item_shape::Tag>,
+        name: &str,
+    ) -> Result<usize, ShapeError> {
         match tag {
-            Some(Tag::Word { words, .. }) => words
+            Some(mcrs_minecraft_item_shape::Tag::Word { words, .. }) => words
                 .iter()
                 .position(|word| *word == name)
-                .ok_or(self.bad()),
-            Some(Tag::Entry { registry, .. }) => {
+                .ok_or_else(|| self.bad()),
+            Some(mcrs_minecraft_item_shape::Tag::Entry { registry, .. }) => {
                 usize::try_from(self.entry_id(registry, name)?).map_err(|_| self.bad())
             }
-            Some(Tag::Bool) | None => Err(self.bad()),
+            Some(mcrs_minecraft_item_shape::Tag::Bool) | None => Err(self.bad()),
         }
     }
 
     fn fields<'de, A: MapAccess<'de>>(
         self,
         cases: Cases<'t>,
-        tag: Option<Tag>,
+        tag: Option<mcrs_minecraft_item_shape::Tag>,
         map: &mut A,
         out: &mut Vec<u8>,
     ) -> Result<Fields, A::Error> {
@@ -1182,7 +1195,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     fn buffered<E: de::Error>(
         self,
         cases: Cases<'t>,
-        tag: Option<Tag>,
+        tag: Option<mcrs_minecraft_item_shape::Tag>,
         rest: Vec<(String, DataValue)>,
         read: &mut Fields,
         out: &mut Vec<u8>,
@@ -1193,7 +1206,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
             .find(|(name, _)| tag_key == Some(name.as_str()))
             .and_then(|(_, value)| value.as_ref().as_str())
             .ok_or(fail(self.bad()))?;
-        read.tag = Some(self.tag_index(tag, name).map_err(fail)?);
+        read.tag = Some(self.tag_index(tag, &name).map_err(fail)?);
         let choice = Choosing {
             tag,
             chosen: read.tag,
@@ -1237,7 +1250,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let start = header.saturating_add(ENTRY_LENGTH);
         let length = out.len().saturating_sub(start);
         let length = u32::try_from(length).map_err(|_| self.bad())?;
-        let slot = out.get_mut(header..start).ok_or(self.bad())?;
+        let slot = out.get_mut(header..start).ok_or_else(|| self.bad())?;
         for (target, byte) in slot.iter_mut().zip(length.to_le_bytes()) {
             *target = byte;
         }
@@ -1348,7 +1361,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let cases = Cases::Record(fields);
-        let case = self.case(cases, 0).ok_or(self.bad())?;
+        let case = self.case(cases, 0).ok_or_else(|| self.bad())?;
         let scratch = scratch..out.len();
         self.assemble(case, cases, scratch.clone(), out)?;
         self.written().cut(scratch, out)
@@ -1356,7 +1369,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
 
     fn choice<'de, A: MapAccess<'de>>(
         self,
-        tag: Tag,
+        tag: mcrs_minecraft_item_shape::Tag,
         order: Option<&'t [u8]>,
         nodes: &'t [NodeId],
         mut map: A,
@@ -1365,15 +1378,17 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let cases = Cases::Choice {
             cases: nodes,
             order: match tag {
-                Tag::Bool => order,
-                Tag::Word { .. } | Tag::Entry { .. } => None,
+                mcrs_minecraft_item_shape::Tag::Bool => order,
+                mcrs_minecraft_item_shape::Tag::Word { .. }
+                | mcrs_minecraft_item_shape::Tag::Entry { .. } => None,
             },
         };
         let read = self.fields(cases, Some(tag), &mut map, out)?;
         let scratch = read.scratch..out.len();
         let chosen = match tag {
-            Tag::Bool => self.bool_case(cases, scratch.clone(), out),
-            Tag::Word { .. } | Tag::Entry { .. } => {
+            mcrs_minecraft_item_shape::Tag::Bool => self.bool_case(cases, scratch.clone(), out),
+            mcrs_minecraft_item_shape::Tag::Word { .. }
+            | mcrs_minecraft_item_shape::Tag::Entry { .. } => {
                 self.tagged_case(cases, read.tag, scratch.clone(), out)
             }
         };
@@ -1412,11 +1427,11 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         scratch: Range<usize>,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let index = tag.ok_or(self.bad())?;
+        let index = tag.ok_or_else(|| self.bad())?;
         let case = (0..slots(cases))
             .filter_map(|slot| self.case(cases, slot))
             .find(|case| case.index == index)
-            .ok_or(self.bad())?;
+            .ok_or_else(|| self.bad())?;
         self.count(index, out)?;
         self.assemble(case, cases, scratch, out)
     }
@@ -1424,7 +1439,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     fn component_key(self, name: &str) -> Result<(ComponentType, NodeId), ShapeError> {
         let kind = DataComponentType::get(self.location(name)?)
             .filter(|kind| kind.is_persistent())
-            .ok_or(self.bad())?;
+            .ok_or_else(|| self.bad())?;
         let component = ComponentType(kind.id().number());
         let root = self
             .table
@@ -1444,13 +1459,13 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                 if let Some(predicate) = DataComponentPredicateType::get(location) {
                     return Ok(Keyed::Predicate(true, predicate.id().number()));
                 }
-                let kind = DataComponentType::get(location).ok_or(self.bad())?;
+                let kind = DataComponentType::get(location).ok_or_else(|| self.bad())?;
                 Ok(Keyed::Predicate(false, kind.id().number()))
             }
             Roots::PredicateOnly => {
-                let location = self.location(name)?;
-                let predicate = DataComponentPredicateType::get(location).ok_or(self.bad())?;
-                Ok(Keyed::PredicateOnly(predicate.id().number()))
+                let kind = DataComponentPredicateType::get(self.location(name)?);
+                let kind = kind.ok_or_else(|| self.bad())?;
+                Ok(Keyed::PredicateOnly(kind.id().number()))
             }
         }
     }
@@ -1476,9 +1491,9 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                     self.var_int(id, out).map_err(fail)?;
                     if predicate {
                         let root = self.splitter().predicate_root(id).map_err(fail)?;
-                        map.next_value_seed(self.seed(root, out))?;
+                        map.next_value_seed(NetworkSeed(self.seed(root, out)))?;
                     } else {
-                        let tag: NbtTag = map.next_value()?;
+                        let FreeTag(tag) = map.next_value()?;
                         self.encode(&tag, out).map_err(fail)?;
                     }
                 }
@@ -1486,7 +1501,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
                     let id = i32::from(id);
                     self.var_int(id, out).map_err(fail)?;
                     let root = self.splitter().predicate_root(id).map_err(fail)?;
-                    map.next_value_seed(self.seed(root, out))?;
+                    map.next_value_seed(NetworkSeed(self.seed(root, out)))?;
                 }
             }
             count = count.saturating_add(1);
@@ -1495,50 +1510,51 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         self.prefix(start, count, out).map_err(fail)
     }
 
-    fn encode(self, tag: &NbtTag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        tag.encode(&mut *out).map_err(|_| self.bad())
+    fn encode(self, tag: &Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let start = out.len();
+        tag.encode(&mut *out).map_err(|_| self.bad())?;
+        if !self.has_quota() {
+            return Ok(());
+        }
+        check_written(out, start)
     }
 
-    fn nbt(self, form: NbtForm, tag: NbtTag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
+    fn has_quota(self) -> bool {
+        matches!(self.quota, Quota::Checked) && matches!(self.root, RootId::Component(_))
+    }
+
+    fn nbt(self, form: NbtForm, tag: Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         match (form, tag) {
             (NbtForm::Network, tag) => self.encode(&tag, out),
-            (NbtForm::Snbt, NbtTag::String(text)) => {
+            (NbtForm::Snbt, Tag::String(text)) => {
                 let tag = mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?;
                 self.encode(&tag, out)
             }
-            (NbtForm::Snbt, tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
+            (NbtForm::Snbt, tag @ Tag::Compound(_)) => self.encode(&tag, out),
             (NbtForm::Snbt, _) => Err(self.bad()),
-            (NbtForm::Compound, tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
-            (NbtForm::Compound, NbtTag::String(text)) => {
-                match mcrs_minecraft_snbt::parse_tag(&text) {
-                    Ok(tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
-                    _ => Err(self.bad()),
-                }
-            }
+            (NbtForm::Compound, tag @ Tag::Compound(_)) => self.encode(&tag, out),
+            (NbtForm::Compound, Tag::String(text)) => match mcrs_minecraft_snbt::parse_tag(&text) {
+                Ok(tag @ Tag::Compound(_)) => self.encode(&tag, out),
+                _ => Err(self.bad()),
+            },
             (NbtForm::Compound, _) => Err(self.bad()),
         }
     }
 
-    fn typed_nbt(self, table: NameTable, tag: NbtTag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
+    fn typed_nbt(self, table: NameTable, tag: Tag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         let tag = match tag {
-            NbtTag::String(text) => {
-                mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?
-            }
+            Tag::String(text) => mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?,
             tag => tag,
         };
-        let NbtTag::Compound(mut compound) = tag else {
+        let Tag::Compound(mut compound) = tag else {
             return Err(self.bad());
         };
-        let (_, id) = compound
-            .child_tags
-            .extract_if(.., |(key, _)| key == ID)
-            .next()
-            .ok_or(self.bad())?;
-        let NbtTag::String(id) = id else {
+        let id = compound.remove(ID).ok_or_else(|| self.bad())?;
+        let Tag::String(id) = id else {
             return Err(self.bad());
         };
         self.var_int(self.entry_id(table, &id)?, out)?;
-        self.encode(&NbtTag::Compound(compound), out)
+        self.encode(&Tag::Compound(compound), out)
     }
 
     fn item(self, text: &str) -> Result<i32, ShapeError> {
@@ -1556,7 +1572,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         }
         let mut out = Vec::new();
         self.map_seed(MapRead::Components, &mut out)
-            .deserialize(TagDeserializer(&item.components))
+            .deserialize(TagDeserializer(item.components.view()))
             .map_err(|_| self.bad())
     }
 
@@ -1585,11 +1601,11 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     fn dialog_ref(self, dialog: &DialogRef) -> Result<(), ShapeError> {
         match dialog {
             DialogRef::Reference(id) => self.entry_id(NameTable::Dialog, id.as_str()).map(drop),
-            DialogRef::Inline(inline) => self.nested()?.dialog(inline),
+            DialogRef::Inline(inline) => self.nested()?.dialog(inline.view()),
         }
     }
 
-    fn dialog(self, inline: &NbtCompound) -> Result<(), ShapeError> {
+    fn dialog(self, inline: CompoundRef<'_>) -> Result<(), ShapeError> {
         let mut dialog: Dialog = from_compound(inline).map_err(|_| self.bad())?;
         dialog.try_for_each_part(&mut |part| match part {
             DialogPart::Text(text) => self.events(text),
@@ -1730,6 +1746,35 @@ fn channel(value: f32) -> u32 {
     (floor & 0xFF).cast_unsigned()
 }
 
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct FreeTag(#[serde(deserialize_with = "free_nbt")] Tag);
+
+struct NetworkSeed<'t, 'o, L>(NodeSeed<'t, 'o, L>);
+
+impl<'de, L: NameIds> DeserializeSeed<'de> for NetworkSeed<'_, '_, L> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        let Self(mut seed) = self;
+        let NodeSeed { reader, node, .. } = seed;
+        if !reader.has_quota() {
+            return seed.deserialize(deserializer);
+        }
+        seed.reader.quota = Quota::Skipped;
+        let value = DataValue::deserialize(deserializer)?;
+        seed.deserialize(value.as_ref().into_deserializer())
+            .map_err(|error: ReadError| de::Error::custom(error))?;
+        let names = InternedNames::of([], [value.as_ref()]);
+        let mut held = Vec::new();
+        SavedSeed::of_node(reader.table, reader.root, &names, node, &mut held)
+            .deserialize(value.as_ref().into_deserializer())
+            .map_err(|error: ReadError| de::Error::custom(error))?;
+        let saved = Saved::of_node(reader.table, reader.root, &names, node, &held);
+        check_network(reader.root, &saved, &mut Vec::new()).map_err(fail)
+    }
+}
+
 struct NodeSeed<'t, 'o, L> {
     reader: SavedReader<'t, L>,
     node: NodeId,
@@ -1751,17 +1796,22 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 if let EntryMode::Name = reader.entries {
                     reader.events(&text).map_err(fail)?;
                 }
-                TextTape::record(&text, out).map_err(|_| fail(reader.bad()))
+                let start = out.len();
+                TextTape::record(&text, out).map_err(|_| fail(reader.bad()))?;
+                if !reader.has_quota() || out.len().saturating_sub(start) <= SMALL_NBT {
+                    return Ok(());
+                }
+                check_network(reader.root, &text, out).map_err(fail)
             }
             Shape::Nbt(form) => {
-                let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+                let tag = free_nbt(deserializer)?;
                 reader.nbt(*form, tag, out).map_err(fail)
             }
             Shape::TypedNbt(table) => {
-                let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+                let tag = free_nbt(deserializer)?;
                 reader.typed_nbt(*table, tag, out).map_err(fail)
             }
-            Shape::SavedNbt(item) => reader.seed(*item, out).deserialize(deserializer),
+            Shape::SavedNbt(item) => NetworkSeed(reader.seed(*item, out)).deserialize(deserializer),
             Shape::Bool if deserializer.is_human_readable() => {
                 deserializer.deserialize_bool(NodeVisitor {
                     reader,

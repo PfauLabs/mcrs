@@ -8,15 +8,7 @@ mod static_entry;
 #[cfg(feature = "std")]
 mod static_registry;
 mod static_registry_core;
-#[cfg(feature = "std")]
-mod unknown_id;
-
 pub use key_order::KeyOrder;
-pub use static_entry::StaticEntry;
-#[cfg(feature = "std")]
-#[doc(hidden)]
-pub use unknown_id::unknown_id;
-
 #[doc(hidden)]
 pub use mcrs_minecraft_resource::ResourceLocation as __ResourceLocation;
 #[doc(hidden)]
@@ -26,4 +18,8 @@ pub use mcrs_minecraft_resource::rl as __rl;
 pub use mcrs_minecraft_wire as __wire;
 #[cfg(feature = "std")]
 #[doc(hidden)]
+pub use rustc_hash::FxHashMap as __FxHashMap;
+#[cfg(feature = "std")]
+#[doc(hidden)]
 pub use serde as __serde;
+pub use static_entry::StaticEntry;

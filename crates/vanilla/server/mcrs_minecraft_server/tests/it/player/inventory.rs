@@ -32,8 +32,8 @@ use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Compound;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -108,14 +108,14 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
 
 fn file(inventory: &[Placed]) -> PlayerDat {
     let entries = inventory.iter().map(|placed| {
-        let mut stack = NbtCompound::new();
-        stack.put_string("id", placed.item.as_static_str().to_owned());
-        stack.put_int("count", i32::from(placed.count));
-        stack.put_byte("Slot", i8::try_from(placed.slot).unwrap());
-        NbtTag::Compound(stack)
+        let mut stack = Compound::new();
+        stack.insert("id", placed.item.as_static_str().to_owned());
+        stack.insert("count", i32::from(placed.count));
+        stack.insert("Slot", i8::try_from(placed.slot).unwrap());
+        Tag::Compound(stack)
     });
     let mut dat = PlayerDat::default();
-    dat.root.put_list("Inventory", entries.collect());
+    dat.root.insert("Inventory", Tag::List(entries.collect()));
     dat
 }
 
@@ -541,7 +541,7 @@ fn inv_cls_003_a_dimension_change_throws_the_cursor_that_finds_no_room() {
     let mut server = start(&[OVERWORLD, THE_END]);
     let full: Vec<Placed> = (0..36).map(|slot| at(slot, Item::Dirt, 64)).collect();
     let mut dat = file(&full);
-    dat.root.put_int("playerGameType", 1);
+    dat.root.insert("playerGameType", 1);
     let anchor = join(&mut server, Uuid::new_v4(), &dat);
     send(&mut server, anchor, pick_up(36, 0));
     send(
@@ -579,7 +579,7 @@ fn inv_cls_003_a_dimension_change_throws_the_cursor_that_finds_no_room() {
 fn pld_dth_006_a_dead_player_picks_up_no_item_entity() {
     let mut server = start(&[OVERWORLD]);
     let mut dat = file(&[]);
-    dat.root.put_float("Health", 0.0);
+    dat.root.insert("Health", 0.0_f32);
     let anchor = join(&mut server, Uuid::new_v4(), &dat);
     let world = server.world();
     world

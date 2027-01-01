@@ -13,7 +13,9 @@ use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct UniformIntRange {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub min_inclusive: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub max_inclusive: i32,
 }
 

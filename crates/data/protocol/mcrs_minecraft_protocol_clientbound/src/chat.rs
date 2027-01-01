@@ -1,14 +1,14 @@
-use mcrs_minecraft_protocol::{Decode, Encode, Error, Result, VarInt};
-use std::io::Write;
+use mcrs_minecraft_protocol::{Decode, Encode, Error, ErrorKind, Result, VarInt};
+use mcrs_minecraft_wire::Sink;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChatTypeId(pub u32);
 
 impl Encode for ChatTypeId {
-    fn encode(&self, w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let value = i32::try_from(self.0.saturating_add(1))
             .map_err(|_| Error::invalid("chat type id out of range"))?;
-        VarInt(value).encode(w)
+        VarInt(value).encode(out)
     }
 }
 
@@ -19,7 +19,11 @@ impl<'a> Decode<'a> for ChatTypeId {
             0 => Err(Error::invalid(
                 "an inline chat type has no specified network form",
             )),
-            other => Err(Error::invalid(format!("chat type {other} is negative"))),
+            other => Err(ErrorKind::OutOfRange {
+                what: "chat type",
+                value: other,
+            }
+            .into()),
         }
     }
 }
@@ -31,16 +35,16 @@ pub enum PackedSignature<'a> {
 }
 
 impl Encode for PackedSignature<'_> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
             PackedSignature::Full(signature) => {
-                VarInt(0).encode(&mut w)?;
-                signature.encode(w)
+                VarInt(0).encode(out)?;
+                signature.encode(out)
             }
             PackedSignature::Cached(id) => {
                 let value = i32::try_from(id.saturating_add(1))
                     .map_err(|_| Error::invalid("signature cache id out of range"))?;
-                VarInt(value).encode(w)
+                VarInt(value).encode(out)
             }
         }
     }
@@ -51,9 +55,11 @@ impl<'a> Decode<'a> for PackedSignature<'a> {
         match VarInt::decode(r)?.0 {
             0 => Ok(PackedSignature::Full(Decode::decode(r)?)),
             value if value > 0 => Ok(PackedSignature::Cached(value.unsigned_abs() - 1)),
-            other => Err(Error::invalid(format!(
-                "signature cache id {other} is negative"
-            ))),
+            other => Err(ErrorKind::OutOfRange {
+                what: "signature cache id",
+                value: other,
+            }
+            .into()),
         }
     }
 }
@@ -78,13 +84,13 @@ impl FilterMask {
 }
 
 impl Encode for FilterMask {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
         match self {
-            FilterMask::PassThrough => VarInt(0).encode(w),
-            FilterMask::FullyFiltered => VarInt(1).encode(w),
+            FilterMask::PassThrough => VarInt(0).encode(out),
+            FilterMask::FullyFiltered => VarInt(1).encode(out),
             FilterMask::PartiallyFiltered(bits) => {
-                VarInt(2).encode(&mut w)?;
-                bits.encode(w)
+                VarInt(2).encode(out)?;
+                bits.encode(out)
             }
         }
     }
@@ -96,9 +102,11 @@ impl<'a> Decode<'a> for FilterMask {
             0 => Ok(FilterMask::PassThrough),
             1 => Ok(FilterMask::FullyFiltered),
             2 => Ok(FilterMask::PartiallyFiltered(Decode::decode(r)?)),
-            other => Err(Error::invalid(format!(
-                "filter type {other} does not exist"
-            ))),
+            other => Err(ErrorKind::UnknownTag {
+                ty: "FilterMask",
+                tag: other,
+            }
+            .into()),
         }
     }
 }

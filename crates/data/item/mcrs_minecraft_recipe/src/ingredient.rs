@@ -6,9 +6,8 @@ use mcrs_minecraft_registries::{
 };
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink};
 use serde::{Deserialize, Serialize};
-use std::io::Write;
 
 validated!(Ingredient<Named>);
 
@@ -39,12 +38,12 @@ impl ItemRef for WireId<Item> {
     }
 }
 
-fn check_items<T: ItemRef>(entries: &[T]) -> Result<(), String> {
+fn check_items<T: ItemRef>(entries: &[T]) -> Result<(), &'static str> {
     if entries.is_empty() {
-        return Err("Ingredients can't be empty".into());
+        return Err("Ingredients can't be empty");
     }
     if entries.iter().any(ItemRef::is_air) {
-        return Err("Ingredient can't contain air".into());
+        return Err("Ingredient can't contain air");
     }
     Ok(())
 }
@@ -77,21 +76,30 @@ where
     M::Set<Item>: ListedItems,
 {
     fn validate(&self) -> Result<(), String> {
+        self.check().map_err(String::from)
+    }
+}
+
+impl<M: Refs> Ingredient<M>
+where
+    M::Set<Item>: ListedItems,
+{
+    fn check(&self) -> std::result::Result<(), &'static str> {
         self.0.listed().map_or(Ok(()), check_items)
     }
 }
 
 impl Encode for Ingredient<Wire> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.validate().map_err(Error::invalid)?;
-        self.0.encode(w)
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.check().map_err(Error::invalid)?;
+        self.0.encode(out)
     }
 }
 
 impl Decode<'_> for Ingredient<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let ingredient = Ingredient(Decode::decode(r)?);
-        ingredient.validate().map_err(Error::invalid)?;
+        ingredient.check().map_err(Error::invalid)?;
         Ok(ingredient)
     }
 }

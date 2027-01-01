@@ -3,7 +3,8 @@ use mcrs_minecraft_item_shape::{IdNames, NameIds, NameTable};
 use mcrs_minecraft_item_stack::{ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, write_saved};
 use mcrs_minecraft_item_stack_wire::WireTemplate;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::{Compound, TagRef};
 use mcrs_minecraft_registries::{Namer, Resolve, ResolveError, Resolver, WireNames};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_wire::FromWire;
@@ -35,8 +36,8 @@ impl Resolve for ResolvedItem {
         let saved =
             write_saved(&self.0, &names).map_err(|error| ResolveError::new(error.to_string()))?;
         let components = match saved.get("components") {
-            Some(NbtTag::Compound(components)) => components.clone(),
-            _ => NbtCompound::new(),
+            Some(TagRef::Compound(components)) => components.to_compound(),
+            _ => Compound::new(),
         };
         SavedItem::new(id, self.0.count, components)
             .map_err(|error| ResolveError::new(error.to_string()))
@@ -47,7 +48,7 @@ impl FromWire for ResolvedItem {
     type Wire = WireTemplate;
 
     fn from_wire<C: WireNames>(wire: WireTemplate, ctx: &C) -> Result<Self, ResolveError> {
-        wire.read(&RegistryNames(ctx))
+        wire.read(&RegistryNames(ctx), &mut Budget::default())
             .map(Self)
             .map_err(|error| ResolveError::new(error.to_string()))
     }

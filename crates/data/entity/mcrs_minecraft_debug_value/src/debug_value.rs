@@ -1,9 +1,6 @@
-use std::io::Write;
-
 use mcrs_minecraft_wire::Decode;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::Result;
-use mcrs_minecraft_wire::bail;
+use mcrs_minecraft_wire::{Encode, Error, Sink};
 
 use crate::DebugGoals;
 use crate::DebugPath;
@@ -60,17 +57,17 @@ impl DebugChange {
 }
 
 impl Encode for DebugUpdate {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.kind().encode(&mut w)?;
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.kind().encode(out)?;
         match self {
             Self::Set(value) => {
-                true.encode(&mut w)?;
+                true.encode(out)?;
                 match value {
-                    DebugValue::Path(path) => path.encode(w),
-                    DebugValue::Goals(goals) => goals.encode(w),
+                    DebugValue::Path(path) => path.encode(out),
+                    DebugValue::Goals(goals) => goals.encode(out),
                 }
             }
-            Self::Clear(_) => false.encode(w),
+            Self::Clear(_) => false.encode(out),
         }
     }
 }
@@ -84,7 +81,7 @@ impl Decode<'_> for DebugUpdate {
         Ok(Self::Set(match kind {
             DebugType::EntityPaths => DebugValue::Path(DebugPath::decode(r)?),
             DebugType::GoalSelectors => DebugValue::Goals(DebugGoals::decode(r)?),
-            _ => bail!("the debug type {kind:?} has no typed value"),
+            _ => return Err(Error::invalid("the debug type has no typed value")),
         }))
     }
 }

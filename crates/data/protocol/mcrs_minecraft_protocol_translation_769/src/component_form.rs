@@ -1,4 +1,3 @@
-use alloc::borrow::ToOwned;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
@@ -6,16 +5,15 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{Compound, ListRef, Tag, TagRef};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{Place, Refused, ValueRule, child_mut, same_key};
+use mcrs_minecraft_protocol_translation_rules::{Place, Refused, ValueRule, same_key};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
 use crate::data::{HIDDEN_DEFAULTS, TRIM_INGREDIENTS};
-use crate::text::take;
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenValue, Modifier,
     Types,
@@ -100,22 +98,22 @@ pub(crate) static CONVERSIONS: [ValueRule; 10] = [
     },
 ];
 
-fn saddle_to_body(modifier: &mut NbtCompound) -> u64 {
-    let Some(NbtTag::String(slot)) = child_mut(modifier, SLOT) else {
+fn saddle_to_body(modifier: &mut Compound) -> u64 {
+    let Some(Tag::String(slot)) = modifier.get_mut(SLOT) else {
         return 0;
     };
     if slot != SADDLE {
         return 0;
     }
-    *slot = BODY.to_owned();
+    *slot = BODY.into();
     1
 }
 
-fn modifiers(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+fn modifiers(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
     let mut lost = 0u64;
     if hop == Direction::Down
-        && let NbtTag::Compound(form) = value
-        && let Some(modifiers) = child_mut(form, MODIFIERS)
+        && let Tag::Compound(form) = value
+        && let Some(modifiers) = form.get_mut(MODIFIERS)
     {
         listed(modifiers);
         for modifier in compounds(modifiers) {
@@ -125,18 +123,18 @@ fn modifiers(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     Ok(lost)
 }
 
-fn modifier_tests(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused> {
+fn modifier_tests(hop: Direction, predicate: &mut Tag) -> Result<u64, Refused> {
     let mut lost = 0u64;
     if hop == Direction::Down
-        && let NbtTag::Compound(predicate) = predicate
-        && let Some(NbtTag::Compound(collection)) = child_mut(predicate, MODIFIERS)
+        && let Tag::Compound(predicate) = predicate
+        && let Some(Tag::Compound(collection)) = predicate.get_mut(MODIFIERS)
     {
-        for (name, tests) in &mut collection.child_tags {
+        for (name, tests) in collection.iter_mut() {
             for element in compounds(tests) {
-                let test = match name.as_str() {
+                let test = match name {
                     CONTAINS => Some(element),
-                    COUNT => match child_mut(element, TEST) {
-                        Some(NbtTag::Compound(test)) => Some(test),
+                    COUNT => match element.get_mut(TEST) {
+                        Some(Tag::Compound(test)) => Some(test),
                         _ => None,
                     },
                     _ => None,
@@ -148,9 +146,9 @@ fn modifier_tests(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused
     Ok(lost)
 }
 
-fn block_predicates(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+fn block_predicates(hop: Direction, value: &mut Tag) -> Result<u64, Refused> {
     let predicates = match (hop, value) {
-        (Direction::Down, NbtTag::Compound(form)) => child_mut(form, PREDICATES),
+        (Direction::Down, Tag::Compound(form)) => form.get_mut(PREDICATES),
         (Direction::Down, _) => None,
         (Direction::Up, value) => Some(value),
     };
@@ -164,100 +162,100 @@ fn block_predicates(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> 
     for predicate in compounds(predicates) {
         if hop == Direction::Down {
             for name in [COMPONENTS, PREDICATES] {
-                lost = lost.saturating_add(match take(predicate, name) {
-                    Some(NbtTag::Compound(tests)) => tests.child_tags.len(),
-                    Some(NbtTag::List(tests)) => tests.len(),
+                lost = lost.saturating_add(match predicate.remove(name) {
+                    Some(Tag::Compound(tests)) => tests.len(),
+                    Some(Tag::List(tests)) => tests.len(),
                     _ => 0,
                 });
             }
         }
-        if let Some(state) = child_mut(predicate, STATE) {
+        if let Some(state) = predicate.get_mut(STATE) {
             rename_state(hop, state);
         }
-        if let Some(nbt) = child_mut(predicate, NBT) {
+        if let Some(nbt) = predicate.get_mut(NBT) {
             free(nbt)?;
         }
     }
     Ok(u64::try_from(lost).unwrap_or(u64::MAX))
 }
 
-fn free(value: &mut NbtTag) -> Result<(), Refused> {
-    if let NbtTag::String(text) = value {
-        *value = NbtTag::Compound(parse_compound(text).map_err(|_| Refused)?);
+fn free(value: &mut Tag) -> Result<(), Refused> {
+    if let Tag::String(text) = value {
+        *value = Tag::Compound(parse_compound(text).map_err(|_| Refused)?);
     }
     match value {
-        NbtTag::Compound(_) => Ok(()),
+        Tag::Compound(_) => Ok(()),
         _ => Err(Refused),
     }
 }
 
-fn trim(hop: Direction, trim: &mut NbtTag) -> Result<u64, Refused> {
-    let NbtTag::Compound(trim) = trim else {
+fn trim(hop: Direction, trim: &mut Tag) -> Result<u64, Refused> {
+    let Tag::Compound(trim) = trim else {
         return Ok(0);
     };
     if hop == Direction::Up {
         for (part, field) in [(MATERIAL, INGREDIENT), (PATTERN, TEMPLATE_ITEM)] {
-            if let Some(direct) = child_mut(trim, part) {
+            if let Some(direct) = trim.get_mut(part) {
                 remove_field(direct, field);
             }
         }
         return Ok(0);
     }
-    if let Some(NbtTag::Compound(material)) = child_mut(trim, MATERIAL)
-        && let Some(item) = material.get_string(ASSET_NAME).map(ingredient)
+    if let Some(Tag::Compound(material)) = trim.get_mut(MATERIAL)
+        && let Some(item) = material.get_str(ASSET_NAME).map(|name| ingredient(&name))
     {
-        material.put(INGREDIENT, item);
+        material.insert(INGREDIENT, item);
     }
-    if let Some(NbtTag::Compound(pattern)) = child_mut(trim, PATTERN)
+    if let Some(Tag::Compound(pattern)) = trim.get_mut(PATTERN)
         && let Some(item) = pattern
-            .get_string(ASSET_ID)
-            .and_then(|asset| PAIR.and_then(|pair| template(pair.older, asset)))
+            .get_str(ASSET_ID)
+            .and_then(|asset| PAIR.and_then(|pair| template(pair.older, &asset)))
     {
-        pattern.put(TEMPLATE_ITEM, item);
+        pattern.insert(TEMPLATE_ITEM, item);
     }
     Ok(0)
 }
 
-fn tool(hop: Direction, tool: &mut NbtTag) -> Result<u64, Refused> {
+fn tool(hop: Direction, tool: &mut Tag) -> Result<u64, Refused> {
     if hop == Direction::Down {
         remove_field(tool, BREAKS_IN_CREATIVE);
     }
     Ok(0)
 }
 
-fn equippable(hop: Direction, equippable: &mut NbtTag) -> Result<u64, Refused> {
-    if let NbtTag::Compound(equippable) = equippable
+fn equippable(hop: Direction, equippable: &mut Tag) -> Result<u64, Refused> {
+    if let Tag::Compound(equippable) = equippable
         && hop == Direction::Down
     {
-        if equippable.get_string(SLOT) == Some(SADDLE) {
+        if equippable.get_str(SLOT).as_deref() == Some(SADDLE) {
             return Err(Refused);
         }
-        take(equippable, EQUIPS_ON_INTERACTION);
-        take(equippable, SHEARING_SOUND);
+        equippable.remove(EQUIPS_ON_INTERACTION);
+        equippable.remove(SHEARING_SOUND);
     }
     Ok(0)
 }
 
-fn block_state(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
+fn block_state(hop: Direction, state: &mut Tag) -> Result<u64, Refused> {
     rename_state(hop, state);
     Ok(0)
 }
 
-fn rename_state(hop: Direction, state: &mut NbtTag) {
-    let NbtTag::Compound(state) = state else {
+fn rename_state(hop: Direction, state: &mut Tag) {
+    let Tag::Compound(state) = state else {
         return;
     };
-    for (name, value) in &mut state.child_tags {
-        if let NbtTag::String(text) = value
-            && let Some(heart) = property(hop, name, text)
-        {
-            *name = heart.name.to_string();
-            *text = heart.value.to_string();
-        }
-    }
+    state.rename_keys(|name, value| {
+        let Tag::String(text) = value else {
+            return None;
+        };
+        let heart = property(hop, name, text)?;
+        *text = heart.value.into();
+        Some(heart.name.into())
+    });
 }
 
-pub(crate) fn tooltip(hop: Direction, item: Option<&str>, components: &mut NbtCompound) -> u64 {
+pub(crate) fn tooltip(hop: Direction, item: Option<&str>, components: &mut Compound) -> u64 {
     let Some(pair) = PAIR else {
         return 0;
     };
@@ -270,21 +268,21 @@ pub(crate) fn tooltip(hop: Direction, item: Option<&str>, components: &mut NbtCo
     }
 }
 
-fn tooltip_down(pair: LayoutPair, item: Option<&str>, components: &mut NbtCompound) -> u64 {
+fn tooltip_down(pair: LayoutPair, item: Option<&str>, components: &mut Compound) -> u64 {
     let LayoutPair { older, newer } = pair;
     let mut display = Display::default();
-    components.child_tags.retain(|(name, value)| {
+    components.retain(|name, value| {
         let key = Key::of(name);
         if DataComponentType::read(key.name) != Some(DataComponentType::TooltipDisplay) {
             return true;
         }
         if !key.removal {
-            display = display_of(newer, value);
+            display = display_of(newer, value.view());
         }
         false
     });
     let mut mentioned = Types::default();
-    for (name, value) in &mut components.child_tags {
+    for (name, value) in components.iter_mut() {
         let key = Key::of(name);
         let Some(component) = DataComponentType::read(key.name)
             .filter(|component| number_of(older, *component).is_some())
@@ -303,8 +301,8 @@ fn tooltip_down(pair: LayoutPair, item: Option<&str>, components: &mut NbtCompou
         }
         let hidden =
             FLAGGED.contains(&component) && id.is_some_and(|id| display.hidden.contains(id));
-        if let (true, NbtTag::Compound(form)) = (hidden, value) {
-            form.put_false(SHOW_IN_TOOLTIP);
+        if let (true, Tag::Compound(form)) = (hidden, value) {
+            form.insert(SHOW_IN_TOOLTIP, false);
         }
     }
     let item = item.and_then(|item| item_id(older, item));
@@ -313,7 +311,7 @@ fn tooltip_down(pair: LayoutPair, item: Option<&str>, components: &mut NbtCompou
 
 fn hide(
     LayoutPair { older, newer }: LayoutPair,
-    components: &mut NbtCompound,
+    components: &mut Compound,
     display: Display,
     mentioned: Types,
     item: Option<u32>,
@@ -324,7 +322,7 @@ fn hide(
         (HIDE_ADDITIONAL_TOOLTIP, display.hidden.meets(additional)),
     ] {
         if hides {
-            components.put(name, NbtCompound::new());
+            components.insert(name, Compound::new());
         }
     }
     let mut flagged = Types::default();
@@ -338,7 +336,7 @@ fn hide(
             && let Some(default) =
                 item.and_then(|item| HiddenDefault::value_of(&HIDDEN_DEFAULTS, item, component))
         {
-            components.put(component.as_static_str(), hidden_value(default));
+            components.insert(component.as_static_str(), hidden_value(default));
         }
     }
     let unmapped = display
@@ -352,9 +350,9 @@ fn hide(
     u64::try_from(unmapped).unwrap_or(u64::MAX)
 }
 
-fn tooltip_up(newer: &Layouts, components: &mut NbtCompound) {
+fn tooltip_up(newer: &Layouts, components: &mut Compound) {
     let mut display = Display::default();
-    components.child_tags.retain_mut(|(name, value)| {
+    components.retain(|name, value| {
         let key = Key::of(name);
         if same_key(HIDE_TOOLTIP, key.name) {
             display.hides_all |= !key.removal;
@@ -373,8 +371,10 @@ fn tooltip_up(newer: &Layouts, components: &mut NbtCompound) {
             return true;
         };
         if FLAGGED.contains(&component)
-            && let NbtTag::Compound(form) = value
-            && take(form, SHOW_IN_TOOLTIP).is_some_and(|flag| !is_true(&flag))
+            && let Tag::Compound(form) = value
+            && form
+                .remove(SHOW_IN_TOOLTIP)
+                .is_some_and(|flag| !is_true(flag.view()))
         {
             display.hidden.insert(id);
         }
@@ -388,12 +388,12 @@ fn tooltip_up(newer: &Layouts, components: &mut NbtCompound) {
             .hidden
             .iter()
             .filter_map(|id| newer.data_component_types.name(id))
-            .map(NbtTag::from)
+            .map(Tag::from)
             .collect::<Vec<_>>();
-        let mut form = NbtCompound::new();
-        form.put_bool(TOOLTIP_HIDDEN, display.hides_all);
-        form.put_list(HIDDEN_COMPONENTS, hidden);
-        components.put(DataComponentType::TooltipDisplay.as_static_str(), form);
+        let mut form = Compound::new();
+        form.insert(TOOLTIP_HIDDEN, display.hides_all);
+        form.insert(HIDDEN_COMPONENTS, hidden);
+        components.insert(DataComponentType::TooltipDisplay.as_static_str(), form);
     }
 }
 
@@ -417,14 +417,15 @@ impl<'n> Key<'n> {
     }
 }
 
-fn display_of(newer: &Layouts, value: &NbtTag) -> Display {
-    let NbtTag::Compound(value) = value else {
+fn display_of(newer: &Layouts, value: TagRef<'_>) -> Display {
+    let TagRef::Compound(value) = value else {
         return Display::default();
     };
     let mut hidden = Types::default();
-    for name in value.get_list(HIDDEN_COMPONENTS).unwrap_or_default() {
-        if let NbtTag::String(name) = name
-            && let Some(component) = DataComponentType::read(name)
+    let listed = value.get_list(HIDDEN_COMPONENTS);
+    for name in listed.into_iter().flat_map(ListRef::iter) {
+        if let TagRef::String(name) = name
+            && let Some(component) = DataComponentType::read(&name.as_str())
             && let Some(id) = number_of(newer, component)
         {
             hidden.insert(id);
@@ -445,8 +446,8 @@ pub(crate) fn item_id(layouts: &Layouts, item: &str) -> Option<u32> {
     layouts.items?.id_of(item)
 }
 
-fn is_true(tag: &NbtTag) -> bool {
-    !matches!(tag, NbtTag::Byte(0))
+fn is_true(tag: TagRef<'_>) -> bool {
+    !matches!(tag, TagRef::Byte(0))
 }
 
 fn wrapper(component: DataComponentType) -> Option<&'static str> {
@@ -460,62 +461,67 @@ fn wrapper(component: DataComponentType) -> Option<&'static str> {
     })
 }
 
-fn wrap(value: &mut NbtTag, name: &str) {
-    let mut form = NbtCompound::new();
-    form.put(name, core::mem::replace(value, NbtTag::End));
-    *value = NbtTag::Compound(form);
+fn wrap(value: &mut Tag, name: &str) {
+    let mut form = Compound::new();
+    form.insert(name, core::mem::replace(value, Tag::Byte(0)));
+    *value = Tag::Compound(form);
 }
 
-fn unwrap(value: &mut NbtTag, name: &str) {
-    if let NbtTag::Compound(form) = value
-        && let Some(inner) = take(form, name)
+fn unwrap(value: &mut Tag, name: &str) {
+    if let Tag::Compound(form) = value
+        && let Some(inner) = form.remove(name)
     {
         *value = inner;
     }
 }
 
-fn listed(value: &mut NbtTag) {
-    if !matches!(value, NbtTag::List(_)) {
-        *value = NbtTag::List(vec![core::mem::replace(value, NbtTag::End)]);
+fn listed(value: &mut Tag) {
+    if !matches!(value, Tag::List(_)) {
+        *value = Tag::from(vec![core::mem::replace(value, Tag::Byte(0))]);
     }
 }
 
-fn compounds(value: &mut NbtTag) -> impl Iterator<Item = &mut NbtCompound> {
+fn compounds(value: &mut Tag) -> impl Iterator<Item = &mut Compound> {
     let tags = match value {
-        NbtTag::List(tags) => tags.as_mut_slice(),
+        Tag::List(tags) => tags.items_mut().as_mut_slice(),
         tag => core::slice::from_mut(tag),
     };
     tags.iter_mut().filter_map(|tag| match tag {
-        NbtTag::Compound(compound) => Some(compound),
+        Tag::Compound(compound) => Some(compound),
         _ => None,
     })
 }
 
-fn remove_field(value: &mut NbtTag, name: &str) {
-    if let NbtTag::Compound(value) = value {
-        take(value, name);
+fn remove_field(value: &mut Tag, name: &str) {
+    if let Tag::Compound(value) = value {
+        value.remove(name);
     }
 }
 
-fn hidden_value(default: &HiddenValue) -> NbtCompound {
-    let mut form = NbtCompound::new();
+fn hidden_value(default: &HiddenValue) -> Compound {
+    let mut form = Compound::new();
     match default {
         HiddenValue::Modifiers(modifiers) => {
-            form.put_list(MODIFIERS, modifiers.iter().map(modifier).collect());
+            form.insert(
+                MODIFIERS,
+                Tag::List(modifiers.iter().map(modifier).collect()),
+            );
         }
-        HiddenValue::Song(song) => form.put(SONG, *song),
+        HiddenValue::Song(song) => {
+            form.insert(SONG, *song);
+        }
     }
-    form.put_false(SHOW_IN_TOOLTIP);
+    form.insert(SHOW_IN_TOOLTIP, false);
     form
 }
 
-fn modifier(modifier: &Modifier) -> NbtTag {
-    let string = |text: &str| NbtTag::String(String::from(text));
-    NbtTag::Compound(
+fn modifier(modifier: &Modifier) -> Tag {
+    let string = |text: &str| Tag::from(String::from(text));
+    Tag::Compound(
         [
             (TYPE, string(modifier.attribute)),
             (ID, string(modifier.id)),
-            ("amount", NbtTag::Double(modifier.amount)),
+            ("amount", Tag::Double(modifier.amount)),
             ("operation", string(modifier.operation)),
             (SLOT, string(modifier.slot)),
         ]
@@ -550,16 +556,16 @@ pub(crate) fn property(direction: Direction, name: &str, value: &str) -> Option<
     Some(Property { name, value })
 }
 
-fn debug_stick_state(direction: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
-    let NbtTag::Compound(state) = state else {
+fn debug_stick_state(direction: Direction, state: &mut Tag) -> Result<u64, Refused> {
+    let Tag::Compound(state) = state else {
         return Ok(0);
     };
-    for (block, property) in &mut state.child_tags {
+    for (block, property) in state.iter_mut() {
         if same_key(block, CREAKING_HEART)
-            && let NbtTag::String(property) = property
+            && let Tag::String(property) = property
             && let Some(name) = renamed(direction, property)
         {
-            *property = name.to_string();
+            *property = name.into();
         }
     }
     Ok(0)

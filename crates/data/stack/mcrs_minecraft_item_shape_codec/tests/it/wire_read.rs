@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::Budget;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::unhex;
@@ -9,7 +10,7 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_item_shape_codec::{read_wire, write_wire};
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{Decode, Encode};
@@ -38,6 +39,7 @@ fn read(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
         VALUE_LEVEL,
         names,
         &mut value,
+        &mut Budget::default(),
     )?;
     Ok(value)
 }
@@ -77,8 +79,8 @@ fn same_wire(kind: &str, written: &[u8], expected: &[u8]) -> bool {
     if !saved_nbt(kind) {
         return written == expected;
     }
-    let tree = |bytes: &[u8]| NbtTag::decode(&mut &bytes[..]).ok();
-    matches!((tree(written), tree(expected)), (Some(left), Some(right)) if left.eq_unordered(&right))
+    let tree = |bytes: &[u8]| Tag::decode(&mut &bytes[..]).ok();
+    matches!((tree(written), tree(expected)), (Some(left), Some(right)) if left == right)
 }
 
 #[test]
@@ -311,6 +313,7 @@ fn the_wire_read_gives_the_value_form_of_each_rule() {
             VALUE_LEVEL,
             &NoNames,
             &mut value,
+            &mut Budget::default(),
         );
         let mut written = Vec::new();
         let write = read
@@ -349,6 +352,7 @@ fn the_wire_read_into_a_buffer_with_capacity_allocates_nothing() {
             VALUE_LEVEL,
             names,
             &mut value,
+            &mut Budget::default(),
         )
         .unwrap();
     }

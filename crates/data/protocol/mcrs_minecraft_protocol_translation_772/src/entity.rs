@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::nbt::Compound;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_field::EntityDataKind;
@@ -123,11 +123,11 @@ fn removed(kind: Option<EntityType>, index: u8) -> bool {
     }
 }
 
-fn parrot(value: i32) -> Result<NbtCompound, TranslateError> {
-    let mut compound = NbtCompound::new();
+fn parrot(value: i32) -> Result<Compound, TranslateError> {
+    let mut compound = Compound::new();
     if value > 0 {
-        compound.put_string(ID, PARROT.to_string());
-        compound.put_int(VARIANT, value.checked_sub(1).ok_or(MALFORMED)?);
+        compound.insert(ID, PARROT.to_string());
+        compound.insert(VARIANT, value.checked_sub(1).ok_or(MALFORMED)?);
     }
     Ok(compound)
 }

@@ -11,6 +11,7 @@ use mcrs_minecraft_item_shape::StackSite;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -175,7 +176,7 @@ impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<Fate, ShapeError> {
-        walk.nested(root, input, level, &mut CheckOnly)?;
+        walk.nested(root, input, level, &mut CheckOnly(&mut Budget::unlimited()))?;
         Ok(Fate::Removed)
     }
 
@@ -207,7 +208,7 @@ impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
         if self.hop() == Direction::Down && listed != 0 {
             return self.remove_component(walk, root, input, level);
         }
-        walk.nested(root, input, level, &mut CheckOnly)?;
+        walk.nested(root, input, level, &mut CheckOnly(&mut Budget::unlimited()))?;
         match self.hop() {
             Direction::Down => self.core.remove(start, peek),
             Direction::Up => {
@@ -232,7 +233,12 @@ impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
             .ok_or(ShapeError::Malformed)?;
         if self.hop() == Direction::Down {
             let mut peek = *input;
-            walk.fields(head, &mut peek, level, &mut CheckOnly)?;
+            walk.fields(
+                head,
+                &mut peek,
+                level,
+                &mut CheckOnly(&mut Budget::unlimited()),
+            )?;
             let (present, mut rest) = peek.split_first().ok_or(ShapeError::UnexpectedEnd)?;
             if *present != 0 && stack_var_int(&mut rest)? != 0 {
                 return self.remove_component(walk, root, input, level);

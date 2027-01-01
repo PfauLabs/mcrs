@@ -105,7 +105,9 @@ use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_network::{MadeFrames, PacketKey, PlannedForms, SharedFrames, SharedFramesSize};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
-use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, write_raw_record, write_record};
+use mcrs_minecraft_protocol::{
+    Encode, Packet, PacketError, WritePacket, write_raw_record, write_record,
+};
 use mcrs_minecraft_protocol_translation::{Introduction, Transform};
 use std::iter::Peekable;
 use std::mem;
@@ -444,9 +446,9 @@ impl RunBuffer {
 }
 
 impl WritePacket for RunBuffer {
-    type Error = mcrs_minecraft_protocol::Error;
+    type Error = PacketError;
 
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> mcrs_minecraft_protocol::Result<()>
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), PacketError>
     where
         P: Encode + Packet,
     {
