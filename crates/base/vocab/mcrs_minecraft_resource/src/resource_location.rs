@@ -25,26 +25,28 @@ fn split_namespace(text: &str) -> (&str, &str) {
 }
 
 const fn valid_namespace(bytes: &[u8]) -> bool {
-    !matches!(bytes, [b'.', b'.']) && valid(bytes, Segment::Namespace)
+    !matches!(bytes, [b'.', b'.']) && valid(bytes, NAMESPACE)
 }
 
-#[derive(Clone, Copy)]
-enum Segment {
-    Namespace,
-    Path,
+const fn characters(mut listed: &[u8]) -> u128 {
+    let mut characters = 0;
+    while let [byte, rest @ ..] = listed {
+        characters |= 1 << *byte;
+        listed = rest;
+    }
+    characters
 }
 
-const fn valid(mut bytes: &[u8], segment: Segment) -> bool {
-    let slash = matches!(segment, Segment::Path);
+const NAMESPACE: u128 = characters(b"abcdefghijklmnopqrstuvwxyz0123456789_.-");
+const PATH: u128 = NAMESPACE | characters(b"/");
+
+const fn valid(mut bytes: &[u8], characters: u128) -> bool {
+    let mut valid = true;
     while let [byte, rest @ ..] = bytes {
-        if !(matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-')
-            || slash && *byte == b'/')
-        {
-            return false;
-        }
+        valid &= byte.is_ascii() & (characters >> (*byte & 127) & 1 == 1);
         bytes = rest;
     }
-    true
+    valid
 }
 
 pub(crate) fn check(namespace: &str, path: &str) -> Result<(), String> {
@@ -59,7 +61,7 @@ pub(crate) fn check(namespace: &str, path: &str) -> Result<(), String> {
             u16::MAX
         ));
     }
-    if !valid(path.as_bytes(), Segment::Path) {
+    if !valid(path.as_bytes(), PATH) {
         return Err(format!(
             "Non [a-z0-9/._-] character in path of location: {namespace}:{path}"
         ));
@@ -132,7 +134,7 @@ impl ResourceLocation<'static> {
         if !valid_namespace(namespace.as_bytes()) {
             return Err(StaticLocationError::NamespaceCharacter);
         }
-        if !valid(path.as_bytes(), Segment::Path) {
+        if !valid(path.as_bytes(), PATH) {
             return Err(StaticLocationError::PathCharacter);
         }
         Ok(ResourceLocation { namespace, path })
@@ -162,7 +164,7 @@ impl<'a> ResourceLocation<'a> {
         let (namespace, path) = split_namespace(text);
         let valid = namespace.len() <= u16::MAX as usize
             && valid_namespace(namespace.as_bytes())
-            && valid(path.as_bytes(), Segment::Path);
+            && valid(path.as_bytes(), PATH);
         valid.then_some(ResourceLocation { namespace, path })
     }
 
