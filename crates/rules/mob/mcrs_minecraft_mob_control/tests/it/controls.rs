@@ -5,7 +5,6 @@ use glam::DVec2;
 use glam::DVec3;
 use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_mob_control::ControlInput;
-use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
@@ -16,6 +15,7 @@ use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_trig::wrap_degrees;
 use mcrs_voxel::BlockPos;
 
@@ -75,7 +75,7 @@ impl Walker {
         self.navigation.progress(self.order)
     }
 
-    fn tick(&mut self) -> ControlOutput {
+    fn tick(&mut self) -> Steering {
         let output = self.control.before_travel(
             &mut self.navigation,
             &mut self.walk,
@@ -86,12 +86,10 @@ impl Walker {
         );
         let input = &mut self.input;
         let mut rotations = input.rotations;
-        rotations.yaw = output.yaw.unwrap_or(rotations.yaw);
-        rotations.pitch = output.pitch.unwrap_or(rotations.pitch);
-        rotations.head_yaw = output.head_yaw.unwrap_or(rotations.head_yaw);
-        let (forward, speed) = output
-            .steering
-            .map_or((0.0, 0.0), |steering| (steering.forward, steering.speed));
+        rotations.yaw = output.wanted.yaw;
+        rotations.pitch = output.wanted.pitch;
+        rotations.head_yaw = output.wanted.head_yaw;
+        let (forward, speed) = (output.input.forward, output.speed);
         input.speed = speed;
         let step = if self.moves {
             f64::from(forward * speed) * 2.2026
@@ -129,7 +127,7 @@ fn fol_006_repeated_walks_keep_the_stuck_window_when_speed_changes() {
         };
         assert_eq!(walker.progress(), expected, "follower tick {tick}");
         if tick == 50 {
-            assert_eq!(output.steering.unwrap().speed, 0.5);
+            assert_eq!(output.speed, 0.5);
         }
     }
 }
@@ -230,7 +228,7 @@ fn a_walker_reaches_its_target_and_stops() {
     let position = walker.input.position;
     assert!((position.x - 8.5).abs() < 0.45 && (position.z - 3.5).abs() < 0.45);
     assert_eq!(
-        walker.tick().steering.unwrap().forward,
+        walker.tick().input.forward,
         0.0,
         "with no path the move control waits"
     );
@@ -241,13 +239,13 @@ fn the_move_control_turns_the_yaw_by_at_most_ninety_degrees_in_a_tick() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.moves = false;
     walker.walk_to(BlockPos::new(0, 0, -10));
-    let first = walker.tick().yaw.unwrap();
+    let first = walker.tick().wanted.yaw;
     assert_eq!(
         wrap_degrees(first - 0.0).abs(),
         90.0,
         "the target is behind the mob"
     );
-    let second = walker.tick().yaw.unwrap();
+    let second = walker.tick().wanted.yaw;
     assert!(
         wrap_degrees(second - 180.0).abs() < 1e-3,
         "the second tick faces the target: {second}"
@@ -267,14 +265,13 @@ fn the_head_follows_a_look_target_within_its_speed_and_limits() {
     let mut previous = 0.0;
     for tick in 0..12 {
         let output = walker.tick();
-        let head = output.head_yaw.unwrap();
+        let head = output.wanted.head_yaw;
         assert!(
             wrap_degrees(head - previous).abs() <= 10.0 + 1e-4,
             "tick {tick}"
         );
         assert_eq!(
-            output.pitch,
-            Some(-40.0),
+            output.wanted.pitch, -40.0,
             "the point is far above: the pitch is clamped"
         );
         previous = head;
@@ -285,12 +282,11 @@ fn the_head_follows_a_look_target_within_its_speed_and_limits() {
     );
     let output = walker.tick();
     assert_eq!(
-        output.pitch,
-        Some(0.0),
+        output.wanted.pitch, 0.0,
         "with no hold the pitch is 0 at once"
     );
     assert!(
-        (wrap_degrees(output.head_yaw.unwrap() - previous).abs() - 10.0).abs() < 1e-3,
+        (wrap_degrees(output.wanted.head_yaw - previous).abs() - 10.0).abs() < 1e-3,
         "with no hold the head returns to the body at 10 degrees in a tick"
     );
 }
@@ -325,22 +321,6 @@ fn a_standing_body_follows_a_still_head_after_ten_ticks() {
 }
 
 #[test]
-fn a_walker_that_does_not_move_drops_its_path_after_the_stuck_check() {
-    let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
-    walker.moves = false;
-    walker.walk_to(BlockPos::new(10, 0, 0));
-    let ended = (1..=200).find_map(|tick| {
-        walker.tick();
-        Some((tick, walker.progress())).filter(|(_, progress)| *progress != Progress::Running)
-    });
-    assert_eq!(
-        ended,
-        Some((101, Progress::Stuck)),
-        "the check fires after 101 ticks"
-    );
-}
-
-#[test]
 fn a_walking_head_stays_within_the_head_yaw_limit_of_the_body() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.walk_to(BlockPos::new(0, 0, 20));
@@ -354,7 +334,7 @@ fn a_walking_head_stays_within_the_head_yaw_limit_of_the_body() {
     for _ in 0..60 {
         let output = walker.tick();
         let body = walker.input.rotations.body_yaw;
-        widest = widest.max(wrap_degrees(output.head_yaw.unwrap() - body).abs());
+        widest = widest.max(wrap_degrees(output.wanted.head_yaw - body).abs());
     }
     assert!(
         (widest - 75.0).abs() < 1e-3,

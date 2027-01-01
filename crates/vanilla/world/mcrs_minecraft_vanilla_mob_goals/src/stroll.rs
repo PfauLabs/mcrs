@@ -1,4 +1,3 @@
-use glam::DVec3;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
@@ -19,8 +18,8 @@ const STROLL_IDLE_LIMIT: u32 = 100;
 
 pub(crate) const STROLL_SPEED: f32 = 1.0;
 
-pub fn walk_to(intents: &mut Intents, destination: impl Into<BlockPos>, speed: f32) {
-    let mut order = PathOrder::to(PathTarget::Block(destination.into()));
+pub fn walk_to(intents: &mut Intents, destination: BlockPos, speed: f32) {
+    let mut order = PathOrder::to(PathTarget::Block(destination));
     order.speed_modifier = speed;
     intents.path = Some(PathIntent::Go(order));
 }
@@ -32,7 +31,7 @@ fn stroll_is_eligible<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
 
 pub(crate) fn stroll_start_destination<W: GoalWorld + ?Sized, P: ?Sized>(
     turn: &Turn<'_, W, P>,
-) -> Option<DVec3> {
+) -> Option<BlockPos> {
     if !stroll_is_eligible(turn) || !turn.random(STROLL_WAIT).chance(STROLL_CHANCE) {
         return None;
     }
@@ -47,7 +46,7 @@ pub(crate) fn stroll_can_continue<W: ?Sized, P: ?Sized>(
     path_running && !turn.view.flags.contains(MobFlags::CONTROLLED)
 }
 
-fn stroll_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
+fn stroll_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<BlockPos> {
     let mut random = turn.random(STROLL_SEARCH);
     let world = turn.world;
     let feet = turn.view.position;

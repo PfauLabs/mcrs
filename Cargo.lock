@@ -10786,6 +10786,7 @@ name = "mcrs_minecraft_mob_ai"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "bitflags 2.10.0",
  "glam",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
@@ -10825,6 +10826,7 @@ name = "mcrs_minecraft_mob_control"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "bitflags 2.10.0",
  "criterion",
  "glam",
  "mcrs_minecraft_collision_shape",
@@ -10876,6 +10878,7 @@ dependencies = [
 name = "mcrs_minecraft_mob_view"
 version = "0.6.0"
 dependencies = [
+ "bitflags 2.10.0",
  "glam",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_motion_state",
@@ -11141,6 +11144,7 @@ name = "mcrs_minecraft_pathfind"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "bitflags 2.10.0",
  "criterion",
  "glam",
  "mcrs_minecraft_collision_query",

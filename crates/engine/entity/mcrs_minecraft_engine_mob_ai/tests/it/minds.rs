@@ -26,6 +26,7 @@ use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
+use mcrs_minecraft_engine_physics_fixtures::default_for_kind;
 use mcrs_minecraft_engine_physics_fixtures::mob_start;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
@@ -38,7 +39,6 @@ use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
-use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -64,12 +64,6 @@ struct Walk<const X: i32>;
 impl<const X: i32> MobAi for Walk<X> {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
 
-    fn rules(&self) -> &'static AiRules {
-        &AiRules {
-            idle_reset_range: 0.0,
-        }
-    }
-
     fn evaluate<W, P>(
         &mut self,
         _: &Turn<'_, W, P>,
@@ -82,28 +76,10 @@ impl<const X: i32> MobAi for Walk<X> {
     {
         intents.path = Some(PathIntent::Go(PathOrder::to(Errands::to([X, 0, 0]))));
     }
-
-    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
-    where
-        W: GoalWorld + TargetCandidates + ?Sized,
-        P: PlayerRows + ?Sized,
-    {
-    }
-}
-
-fn default_for_pigs<A: MobAi + Send + Sync + 'static>(app: &mut App, mind: fn() -> A) {
-    app.add_plugins(MobAiPlugin::<A>::default()).add_observer(
-        move |add: On<Add<Mob>>, mobs: Query<&EntityType>, mut commands: Commands| {
-            let mob = add.event().entity;
-            if mobs.get(mob).is_ok_and(|&kind| kind == EntityType::Pig) {
-                commands.entity(mob).set_default_mind(mind());
-            }
-        },
-    );
 }
 
 fn pigs_walk<const X: i32>(app: &mut App) {
-    default_for_pigs(app, || Walk::<X>);
+    default_for_kind(app, EntityType::Pig, || Walk::<X>);
 }
 
 fn runs<const X: i32>(app: &mut App) {
@@ -232,12 +208,6 @@ struct Stare;
 impl MobAi for Stare {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
 
-    fn rules(&self) -> &'static AiRules {
-        &AiRules {
-            idle_reset_range: 0.0,
-        }
-    }
-
     fn evaluate<W, P>(
         &mut self,
         _: &Turn<'_, W, P>,
@@ -253,19 +223,12 @@ impl MobAi for Stare {
             sin: -1.0,
         });
     }
-
-    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
-    where
-        W: GoalWorld + TargetCandidates + ?Sized,
-        P: PlayerRows + ?Sized,
-    {
-    }
 }
 
 #[test]
 fn ord_010_a_mob_that_loses_its_mind_does_not_look_where_the_mind_looked() {
     let mut errands = errands_with(|app| {
-        default_for_pigs(app, || Stare);
+        default_for_kind(app, EntityType::Pig, || Stare);
     });
     let pig = errands.pig(1, [0, 0, 0]);
     let turned = |errands: &Errands| {
@@ -474,12 +437,6 @@ impl Goals for RivalGoal<'_> {
 impl MobAi for Rival {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = None;
 
-    fn rules(&self) -> &'static AiRules {
-        &AiRules {
-            idle_reset_range: 0.0,
-        }
-    }
-
     fn goals(&self) -> &'static [KeyedGoal] {
         const {
             &[KeyedGoal::new(
@@ -501,14 +458,7 @@ impl MobAi for Rival {
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        goals.evaluate(&mut RivalGoal(self.0, intents), ControlFlags::NONE);
-    }
-
-    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
-    where
-        W: GoalWorld + TargetCandidates + ?Sized,
-        P: PlayerRows + ?Sized,
-    {
+        goals.evaluate(&mut RivalGoal(self.0, intents), ControlFlags::empty());
     }
 }
 

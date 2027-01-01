@@ -26,25 +26,16 @@ impl PlayerRow {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct CandidateState(u8);
+bitflags::bitflags! {
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct CandidateState: u8 {
+        const ALIVE = 1;
+        const SPECTATOR = 1 << 1;
+        const INVULNERABLE = 1 << 2;
+    }
+}
 
 impl CandidateState {
-    pub const NONE: Self = Self(0);
-    pub const ALIVE: Self = Self(1);
-    pub const SPECTATOR: Self = Self(1 << 1);
-    pub const INVULNERABLE: Self = Self(1 << 2);
-
-    #[must_use]
-    pub const fn union(self, other: Self) -> Self {
-        Self(self.0 | other.0)
-    }
-
-    #[must_use]
-    pub const fn contains(self, other: Self) -> bool {
-        self.0 & other.0 == other.0
-    }
-
     #[must_use]
     pub const fn is_qualified(self) -> bool {
         self.contains(Self::ALIVE) && !self.contains(Self::SPECTATOR)

@@ -1,6 +1,5 @@
 use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::KeyedGoal;
-use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
@@ -18,9 +17,7 @@ use crate::stroll::stroll_can_continue;
 use crate::stroll::stroll_start_destination;
 use crate::stroll::walk_to;
 
-pub const IDLE_RULES: AiRules = AiRules {
-    idle_reset_range: 32.0,
-};
+pub const IDLE_RESET_RANGE: f64 = 32.0;
 
 #[derive(Clone, Copy, Debug)]
 pub enum IdleGoal {
@@ -74,7 +71,7 @@ impl IdleGoals {
     {
         match goal {
             IdleGoal::Stroll => {
-                self.destination = stroll_start_destination(turn).map(BlockPos::from);
+                self.destination = stroll_start_destination(turn);
                 self.destination.is_some()
             }
             IdleGoal::LookAtPlayer => self.look_at_player.can_start(turn, look_range),

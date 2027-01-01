@@ -151,7 +151,7 @@ fn fol_001_airborne_advances_use_rounded_temporary_height_and_the_width_adjusted
         for y in [0.49, 0.5] {
             let coordinate = if width < 1.0 { 0.5 } else { 1.5 };
             let mut input = fixture::input(DVec3::new(coordinate, y, coordinate));
-            input.flags = MobStateFlags::NONE;
+            input.flags = MobStateFlags::empty();
             input.shape.width = width;
             let mut follower = fixture::following(
                 path([BlockPos::new(0, 0, 0), BlockPos::new(10, 0, 0)]),

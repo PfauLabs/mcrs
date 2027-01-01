@@ -12,9 +12,7 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{KeyedGoal, MobGoals};
-use mcrs_minecraft_mob_ai::{
-    AiRules, AiScratch, GoalWorld, MobAi, PlayerRows, TargetCandidates, Turn,
-};
+use mcrs_minecraft_mob_ai::{AiScratch, GoalWorld, MobAi, PlayerRows, TargetCandidates, Turn};
 use mcrs_minecraft_mob_view::{DamageRecord, Intents};
 use mcrs_minecraft_resource::TagKey;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
@@ -34,8 +32,8 @@ pub(crate) struct PigWatch {
 impl MobAi for PigWatch {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
 
-    fn rules(&self) -> &'static AiRules {
-        self.goals.rules()
+    fn idle_reset_range(&self) -> f64 {
+        self.goals.idle_reset_range()
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {

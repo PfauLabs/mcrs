@@ -130,6 +130,12 @@ fn ord_001_an_order_is_replaced_repeated_or_cleared() {
         "the same order makes no request and keeps the path"
     );
     rig.order(PathTarget::Block(BlockPos::new(0, 0, 5)), 0);
+    let mut expected = PathOrder::to(PathTarget::Block(BlockPos::new(0, 0, 5)));
+    expected.reach = 0;
+    assert_eq!(
+        rig.navigation.order().map(|(_, order)| order),
+        Some(&expected)
+    );
     assert_eq!(
         rig.walk.path(),
         Some(&line(5)),
@@ -145,7 +151,7 @@ fn ord_001_an_order_is_replaced_repeated_or_cleared() {
     rig.navigation.stop();
     assert_eq!(rig.progress(), Progress::Dropped);
     rig.begin_tick(&[], 7);
-    assert_eq!(rig.walk.path(), None);
+    assert_eq!((rig.navigation.order(), rig.walk.path()), (None, None));
 }
 
 #[test]
@@ -593,21 +599,6 @@ fn ord_009_the_orders_that_lose_a_tick_leave_no_trace_in_the_order_that_holds() 
         });
         assert_eq!((stuck, searches), (Some(100), case.searches));
     }
-}
-
-#[test]
-fn ord_001_the_last_word_of_a_tick_is_heard_at_once() {
-    let order = PathOrder::to(PathTarget::Block(BlockPos::new(5, 0, 0)));
-    let mut rig = Rig::new();
-    rig.go(order);
-    let held = rig.navigation.order().map(|(_, order)| order);
-    assert_eq!(held, Some(&order));
-    rig.compare(BlockPos::new(5, 0, 0));
-    rig.accept(Some(&mut line(5)));
-    rig.navigation.stop();
-    assert_eq!(rig.progress(), Progress::Dropped);
-    rig.begin_tick(&[], 0);
-    assert_eq!((rig.navigation.order(), rig.walk.path()), (None, None));
 }
 
 #[test]

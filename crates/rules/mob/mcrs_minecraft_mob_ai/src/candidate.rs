@@ -45,8 +45,3 @@ pub trait TargetCandidates {
 
     fn each_of_types(&self, _bounds: Aabb, _types: &[EntityType], _each: impl FnMut(Candidate)) {}
 }
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NoTargets;
-
-impl TargetCandidates for NoTargets {}

@@ -1,4 +1,3 @@
-use glam::DVec3;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::Turn;
@@ -23,7 +22,9 @@ pub fn panic_record_fresh(view: &MobView, tick: u64) -> bool {
     })
 }
 
-pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
+pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(
+    turn: &Turn<'_, W, P>,
+) -> Option<BlockPos> {
     let view = turn.view;
     let block = BlockPos::from(view.position);
     if view.flags.contains(MobFlags::ON_FIRE)
@@ -34,11 +35,7 @@ pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>
             .contains(CellFlags::NO_COLLISION)
         && let Some(water) = nearest_water(turn.world, block)
     {
-        return Some(DVec3::new(
-            f64::from(water.x),
-            f64::from(water.y),
-            f64::from(water.z),
-        ));
+        return Some(water);
     }
     random_position::default_search(
         turn.world,

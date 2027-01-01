@@ -46,7 +46,7 @@ impl GoalWorld for WallBelowZero {
 
     fn cell(&self, _: BlockPos) -> GroundCell {
         GroundCell {
-            flags: CellFlags::NONE,
+            flags: CellFlags::empty(),
             malus: 0.0,
             walk_value: 0.0,
         }
@@ -96,7 +96,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
         fluid: FluidContact::default(),
         idle_time: 0,
         damage: None,
-        disabled: ControlFlags::NONE,
+        disabled: ControlFlags::empty(),
         path: Progress::Idle,
     };
     let mut goal = NearestTarget::new(

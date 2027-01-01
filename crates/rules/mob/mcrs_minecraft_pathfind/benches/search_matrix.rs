@@ -242,8 +242,7 @@ fn bench_search_matrix(criterion: &mut Criterion) -> Option<()> {
         let mut run = || {
             let mut evaluator =
                 GroundEvaluator::new(&world, &special.tables, &inputs, &region, &mut scratch)?;
-            let mut search = PathSearch::new(&mut evaluator, &[scenario.target], 0, limits)?;
-            search.advance(usize::MAX);
+            let search = PathSearch::new(&mut evaluator, &[scenario.target], 0, limits)?;
             let status = search.write_path(&mut path)?.status;
             black_box(&path);
             Some((search.popped(), status))

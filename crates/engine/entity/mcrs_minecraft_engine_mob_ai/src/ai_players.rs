@@ -137,7 +137,7 @@ pub(crate) fn candidate_state(mode: Option<&PlayerGameMode>, alive: bool) -> Can
     let alive = if alive {
         CandidateState::ALIVE
     } else {
-        CandidateState::NONE
+        CandidateState::empty()
     };
     let Some(&PlayerGameMode(mode)) = mode else {
         return alive;

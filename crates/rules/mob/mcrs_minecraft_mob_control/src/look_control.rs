@@ -67,7 +67,6 @@ impl LookControl {
         &mut self,
         input: &ControlInput,
         defaults: &LookDefaults,
-        head_yaw: f32,
         path_running: bool,
     ) -> Head {
         let position = input.position;
@@ -85,6 +84,7 @@ impl LookControl {
             });
         }
         let body_yaw = input.rotations.body_yaw;
+        let head_yaw = input.rotations.head_yaw;
         let mut head = Head {
             head_yaw,
             pitch: 0.0,

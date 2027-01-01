@@ -24,7 +24,7 @@ pub use path_flags::PathFlags;
 pub use path_inputs::PathInputs;
 pub use path_queries::PathQueries;
 pub use path_scratch::PathScratch;
-pub use path_search::{PathSearch, SearchLimits, SearchStatus, find_path};
+pub use path_search::{PathSearch, SearchLimits, find_path};
 pub use region_world::SectionCache;
 pub use search_region::SearchRegion;
 pub use search_scratch::SearchScratch;

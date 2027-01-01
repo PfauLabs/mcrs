@@ -119,27 +119,6 @@ fn req_004_cauldrons_keep_a_higher_following_node_and_reject_coordinate_overflow
 }
 
 #[test]
-fn req_004_a_cauldron_copies_the_path_type_that_disables_cutting_the_next_corner() {
-    let input = fixture::input(DVec3::new(2.1, 1.0, 0.5));
-    let mut route = path([
-        BlockPos::new(0, 0, 0),
-        BlockPos::new(1, 0, 0),
-        BlockPos::new(2, 0, 0),
-    ]);
-    route.nodes[0].kind = PathType::WalkableDoor;
-    route.next = 1;
-    let mut follower = Follower::default();
-    raise_cauldrons(&mut route, |at| at.x == 0);
-    follower.accept(&mut route, 1.0, &input, |_| false);
-    step(&mut follower, &input);
-    assert_eq!(follower.path().unwrap().next, 1);
-    assert_eq!(
-        follower.path().unwrap().nodes[1].kind,
-        PathType::WalkableDoor
-    );
-}
-
-#[test]
 fn req_004_a_changed_search_result_restarts_the_timeout_and_an_equal_one_keeps_it() {
     for (second, acceptance, ended) in [
         (

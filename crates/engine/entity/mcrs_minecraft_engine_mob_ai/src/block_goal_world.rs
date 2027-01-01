@@ -67,28 +67,23 @@ impl GoalWorld for BlockGoalWorld<'_> {
     fn cell(&self, at: BlockPos) -> GroundCell {
         let here = self.blocks.state(at);
         let below = self.blocks.state(at.below());
-        let marks = [
-            (
-                below.flags.contains(BlockFlags::SOLID_RENDER),
-                CellFlags::STABLE_FLOOR,
-            ),
-            (
-                here.flags.contains(BlockFlags::LEGACY_SOLID),
-                CellFlags::LEGACY_SOLID,
-            ),
-            (here.flags.contains(BlockFlags::WATER), CellFlags::WATER),
-            (
-                self.blocks
-                    .table
-                    .shape_without_context(here.class)
-                    .is_none(),
-                CellFlags::NO_COLLISION,
-            ),
-        ];
-        let flags = marks
-            .into_iter()
-            .filter(|(set, _)| *set)
-            .fold(CellFlags::NONE, |flags, (_, flag)| flags.union(flag));
+        let mut flags = CellFlags::empty();
+        flags.set(
+            CellFlags::STABLE_FLOOR,
+            below.flags.contains(BlockFlags::SOLID_RENDER),
+        );
+        flags.set(
+            CellFlags::LEGACY_SOLID,
+            here.flags.contains(BlockFlags::LEGACY_SOLID),
+        );
+        flags.set(CellFlags::WATER, here.flags.contains(BlockFlags::WATER));
+        flags.set(
+            CellFlags::NO_COLLISION,
+            self.blocks
+                .table
+                .shape_without_context(here.class)
+                .is_none(),
+        );
         GroundCell {
             flags,
             malus: self.malus(at),

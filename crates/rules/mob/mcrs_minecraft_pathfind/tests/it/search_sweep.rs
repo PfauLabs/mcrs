@@ -170,7 +170,7 @@ fn generate_mob(random: &mut XoroshiroRandom) -> MobInputs {
         }
     }
     if chance(random, 1, 8) {
-        flags = flags.without(PathFlags::PASS_DOORS);
+        flags = flags.difference(PathFlags::PASS_DOORS);
     }
     mob.path.flags = flags;
     mob.in_floatable_fluid = chance(random, 1, 4);
@@ -293,10 +293,7 @@ fn sweep(seeds: Range<u64>) -> Sweep {
                 generated.limits,
             ) {
                 None => (0, false),
-                Some(mut search) => {
-                    search.advance(usize::MAX);
-                    (search.popped(), search.write_path(&mut path).is_some())
-                }
+                Some(search) => (search.popped(), search.write_path(&mut path).is_some()),
             },
         };
         let outcome = match (written, path.status) {

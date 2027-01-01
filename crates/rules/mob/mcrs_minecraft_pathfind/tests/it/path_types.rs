@@ -185,7 +185,7 @@ fn mob_types_keep_a_dangerous_floor_and_apply_doors_and_rails() {
         },
         MobCase {
             state: PathType::DoorOpen,
-            flags: PathFlags::default().without(PathFlags::PASS_DOORS),
+            flags: PathFlags::default().difference(PathFlags::PASS_DOORS),
             expected: PathType::Blocked,
             ..MobCase::default()
         },
