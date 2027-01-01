@@ -71,7 +71,11 @@ fn read_item<L: NameIds>(id: &str, names: &L) -> Result<Kind, SavedError> {
         .ok_or(SavedError::UnknownItem)
 }
 
-fn read_stack<L: NameIds>(saved: CompoundRef<'_>, names: &L) -> Result<ItemTemplate, SavedError> {
+pub fn read_saved_unpatched<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
+    names: &L,
+) -> Result<ItemTemplate, SavedError> {
+    let saved = saved.into();
     let Some(TagRef::String(id)) = saved.get(ID) else {
         return Err(SavedError::BadItemId);
     };
@@ -84,7 +88,11 @@ fn read_stack<L: NameIds>(saved: CompoundRef<'_>, names: &L) -> Result<ItemTempl
         .ok()
         .and_then(Count::new)
         .ok_or(SavedError::BadCount)?;
-    let mut stack = ItemTemplate::new(kind, count);
+    Ok(ItemTemplate::new(kind, count))
+}
+
+fn read_stack<L: NameIds>(saved: CompoundRef<'_>, names: &L) -> Result<ItemTemplate, SavedError> {
+    let mut stack = read_saved_unpatched(saved, names)?;
     match saved.get(COMPONENTS) {
         None => {}
         Some(TagRef::Compound(patch)) => read_entries(patch, names, stack.patch_mut())?,

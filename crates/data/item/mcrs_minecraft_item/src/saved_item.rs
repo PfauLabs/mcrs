@@ -15,7 +15,7 @@ use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -184,6 +184,20 @@ pub fn canonical_component(key: &str, value: TagRef<'_>) -> Option<(String, Tag)
     canonical_entry(key, value, &names, &mut Vec::new())
 }
 
+#[must_use]
+pub fn reads_component(key: &str, value: TagRef<'_>, bytes: &mut Vec<u8>) -> bool {
+    if let Some(removed) = key.strip_prefix(REMOVAL_MARKER) {
+        return component_type(removed).is_some() && matches!(value, TagRef::Compound(_));
+    }
+    let Some(kind) = component_type(key) else {
+        return false;
+    };
+    let names = InternedNames::of([], [value.into()]);
+    bytes.clear();
+    read_saved_bytes(ComponentType(kind.id().number()), value, &names, bytes)
+        .is_ok_and(|read| read.is_some())
+}
+
 fn canonical_entry(
     key: &str,
     value: TagRef<'_>,
@@ -205,7 +219,7 @@ fn canonical_entry(
 }
 
 fn component_type(key: &str) -> Option<DataComponentType> {
-    let kind = DataComponentType::get(ResourceLocation::read(key).ok()?)?;
+    let kind = DataComponentType::read(key)?;
     kind.is_persistent().then_some(kind)
 }
 

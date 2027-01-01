@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::convert::Infallible;
 
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_item::canonical_component;
+use mcrs_minecraft_item::{canonical_component, reads_component};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
@@ -12,8 +12,7 @@ use mcrs_minecraft_item_shape::{NameTable, ShapeError};
 use mcrs_minecraft_item_shape_codec::{
     Dialog, InternedNames, MAX_NESTED_EVENTS, SavedSink, TextPlace, walk_components,
 };
-use mcrs_minecraft_item_stack_saved::read_slot;
-use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
+use mcrs_minecraft_item_stack_saved::{read_saved_unpatched, read_slot, write_saved};
 use mcrs_minecraft_nbt::TagString;
 use mcrs_minecraft_nbt::{Compound, CompoundRef, ListRef, Tag, TagRef};
 use mcrs_minecraft_nbt_serde::{from_compound, from_tag, to_nbt_compound, to_nbt_tag};
@@ -577,29 +576,36 @@ const UNSENT_STACKS: [&str; 3] = ["Items", "Book", "RecordItem"];
 
 pub(crate) fn undecoded_stack_key(name: &str, tag: TagRef<'_>) -> Option<&'static str> {
     let key = UNSENT_STACKS.into_iter().find(|key| *key == name)?;
-    let decodes = |tag: TagRef<'_>| {
-        let mut lost = false;
-        stack(tag, &mut lost).is_some() && !lost
-    };
+    let mut bytes = Vec::new();
     let all_decode = match tag {
-        TagRef::List(stacks) => stacks.iter().all(decodes),
-        single => decodes(single),
+        TagRef::List(stacks) => stacks.iter().all(|stack| decodes(stack, &mut bytes)),
+        single => decodes(single, &mut bytes),
     };
     (!all_decode).then_some(key)
+}
+
+fn decodes(tag: TagRef<'_>, bytes: &mut Vec<u8>) -> bool {
+    let TagRef::Compound(held) = tag else {
+        return false;
+    };
+    let patch = match held.get("components") {
+        None => None,
+        Some(TagRef::Compound(patch)) => Some(patch),
+        Some(_) => return false,
+    };
+    read_saved_unpatched(held, &InternedNames::default()).is_ok()
+        && patch
+            .iter()
+            .flat_map(|patch| patch.iter())
+            .all(|(key, value)| reads_component(&key.as_str(), value, bytes))
 }
 
 fn stack(tag: TagRef<'_>, lost: &mut bool) -> Option<Compound> {
     let TagRef::Compound(held) = tag else {
         return None;
     };
-    let mut bare = Compound::new();
-    for key in ["id", "count"] {
-        if let Some(value) = held.get(key) {
-            bare.insert(key, value.to_tag());
-        }
-    }
     let names = InternedNames::default();
-    let mut written = write_saved(&read_saved(&bare, &names).ok()?, &names).ok()?;
+    let mut written = write_saved(&read_saved_unpatched(held, &names).ok()?, &names).ok()?;
     match held.get("components") {
         None => {}
         Some(TagRef::Compound(patch)) => {
