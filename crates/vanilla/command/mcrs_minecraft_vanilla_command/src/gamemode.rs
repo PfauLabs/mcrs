@@ -60,7 +60,6 @@ fn change_mode(
             &context,
             &call.invocation.source,
             target.as_ref(),
-            "argument.entity.notfound.player",
             SelfSource::Player,
             DeadPlayers::Skip,
             targets,

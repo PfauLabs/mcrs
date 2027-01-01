@@ -207,11 +207,10 @@ fn one<'c>(
     selector: &Selector<'_>,
     found: &mut SelectionBuffers,
 ) -> Result<EntityView<'c>, CommandFailure> {
-    let first = found.with(|out| {
+    found.with(|out| {
         select(context, &call.source, selector, DeadPlayers::Select, out)?;
-        Ok::<_, CommandFailure>(out.first())
-    })?;
-    first.ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))
+        out.one()
+    })
 }
 
 fn entity_stays_in_its_dimension() -> CommandFailure {
@@ -328,7 +327,6 @@ fn teleport_victims(
             &context,
             &call.invocation.source,
             selector.as_ref(),
-            "argument.entity.notfound.entity",
             SelfSource::Entity,
             DeadPlayers::Skip,
             victims,

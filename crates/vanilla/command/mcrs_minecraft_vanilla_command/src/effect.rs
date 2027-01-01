@@ -298,7 +298,6 @@ impl EffectView<'_, '_> {
                 &self.context,
                 &invocation.source,
                 selector,
-                "argument.entity.notfound.entity",
                 SelfSource::Entity,
                 DeadPlayers::Select,
                 targets,

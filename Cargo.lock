@@ -13402,6 +13402,7 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_resource_id",
  "mcrs_minecraft_text",
  "mcrs_minecraft_text_flatten",
  "mcrs_voxel",

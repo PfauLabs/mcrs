@@ -9,7 +9,7 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_bus::{DisconnectCause, disconnect};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, message_content, select_players,
+    SelectionBuffers, VanillaContext, VanillaNodesExt, message_content, select_players,
 };
 
 struct Removal<'a> {
@@ -57,13 +57,7 @@ fn run(
         None => Text::translate("multiplayer.disconnect.kicked", vec![]),
     };
     found.with(|targets| {
-        select_players(
-            &context,
-            &invocation.source,
-            &selector,
-            DeadPlayers::Select,
-            targets,
-        )?;
+        select_players(&context, &invocation.source, &selector, targets)?;
         let kicked = i32::try_from(targets.len()).map_err(|_| CommandFailure::failed())?;
         for target in targets.players() {
             output.send(disconnect(

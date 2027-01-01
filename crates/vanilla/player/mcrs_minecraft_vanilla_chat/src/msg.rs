@@ -11,7 +11,7 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Input};
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, message_content, select_players,
+    SelectionBuffers, VanillaContext, VanillaNodesExt, message_content, select_players,
 };
 
 struct Whisper<'a> {
@@ -50,13 +50,7 @@ fn run(
     let content = message_content(&context, invocation, message, &mut content_found)?;
     let source = source(&context, &invocation.source)?;
     found.with(|targets| {
-        select_players(
-            &context,
-            &invocation.source,
-            &selector,
-            DeadPlayers::Select,
-            targets,
-        )?;
+        select_players(&context, &invocation.source, &selector, targets)?;
         let count = i32::try_from(targets.len()).map_err(|_| CommandFailure::failed())?;
         let mut deliveries = Vec::with_capacity(targets.len().saturating_mul(2));
         for target in targets.players() {

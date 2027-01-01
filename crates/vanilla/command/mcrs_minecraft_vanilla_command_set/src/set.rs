@@ -1,5 +1,6 @@
 use crate::entity_snapshot::EntitySnapshot;
 use crate::loot_check::LootChecker;
+use bevy_ecs::query::QueryItem;
 use bevy_ecs::{
     entity::Entity,
     prelude::{Has, Query, Res, With},
@@ -115,15 +116,7 @@ fn entity_snapshot<'a>(
         dying,
         (custom_name, tags, mob),
         (&entity_type, attributes, still),
-    ): (
-        Entity,
-        &MotionId,
-        (&'a EntityUuid, &'a Transform, bool),
-        Option<&'a Health>,
-        bool,
-        (Option<&'a CustomName>, Option<&'a Tags>, bool),
-        (&'a EntityType, Option<&'a Attributes>, bool),
-    ),
+    ): QueryItem<'a, '_, SnapshotItem>,
 ) -> EntitySnapshot<'a> {
     EntitySnapshot {
         entity,

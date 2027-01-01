@@ -392,7 +392,7 @@ fn change_source(
             ..state
         },
         Change::Anchored(anchor) => SourceState { anchor, ..state },
-        Change::In(dimension) => move_to(&context, dimension, state)?,
+        Change::In(dimension) => move_to(&context, dimension, source.dimension, state)?,
     }))
 }
 
@@ -454,14 +454,14 @@ fn dimension<'a>(
 fn move_to(
     context: &VanillaContext,
     id: ResourceLocation<'_>,
+    from: usize,
     state: SourceState,
 ) -> Result<SourceState, CommandFailure> {
     let to = dimension(context, id)?;
-    let targets = context.targets();
-    let from = targets
+    let from = context
+        .targets()
         .dimensions
-        .index_of(state.dimension)
-        .and_then(|index| targets.dimensions.get(index))
+        .get(from)
         .ok_or_else(CommandFailure::failed)?;
     if to.label == from.label {
         return Ok(state);
