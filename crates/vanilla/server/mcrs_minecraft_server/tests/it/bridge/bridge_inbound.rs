@@ -562,13 +562,13 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
         (
             33_554_432,
             creative,
-            creative_slot_with_custom_data(2_097_148),
+            creative_slot_with_custom_data(2_097_014),
             true,
         ),
         (
             1_000_000,
             creative,
-            creative_slot_with_custom_data(2_097_148),
+            creative_slot_with_custom_data(2_097_014),
             false,
         ),
         (33_554_432, edit_book, edit_book_of(101), false),

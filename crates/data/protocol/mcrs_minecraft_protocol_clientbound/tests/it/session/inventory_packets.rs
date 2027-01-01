@@ -697,6 +697,15 @@ fn byte_array_under_a(length: usize) -> Vec<u8> {
     nbt
 }
 
+fn byte_list_under_a(length: usize) -> Vec<u8> {
+    let declared = i32::try_from(length).expect("the test lengths fit in 32 bits");
+    let mut nbt = vec![10, 9, 0, 1, b'a', 1];
+    nbt.extend_from_slice(&declared.to_be_bytes());
+    nbt.resize(nbt.len() + length, 0);
+    nbt.push(0);
+    nbt
+}
+
 fn with_component(kind: usize, value: &[u8]) -> Vec<u8> {
     [var_int(1), var_int(0), var_int(kind), value.to_vec()].concat()
 }
@@ -712,12 +721,12 @@ fn creative_slot(kind: usize, value: &[u8]) -> Vec<u8> {
     .concat()
 }
 
-fn container_of_two(length: usize) -> Vec<u8> {
+fn container_of_two(custom_data: &[u8]) -> Vec<u8> {
     let template = [
         vec![1],
         var_int(1),
         var_int(1),
-        with_component(0, &byte_array_under_a(length)),
+        with_component(CUSTOM_DATA, custom_data),
     ]
     .concat();
     [var_int(2), template.clone(), template].concat()
@@ -759,19 +768,27 @@ fn book_of(pages: usize, page: &str, filtered: bool) -> Vec<u8> {
 fn a_creative_slot_packet_shares_one_nbt_budget_across_its_stack() {
     let cases = [
         (
-            creative_slot(CUSTOM_DATA, &byte_array_under_a(2_097_148)),
+            1_048_576,
+            creative_slot(CUSTOM_DATA, &byte_array_under_a(1_048_572)),
             true,
         ),
         (
-            creative_slot(CUSTOM_DATA, &byte_array_under_a(2_097_149)),
-            false,
-        ),
-        (creative_slot(CONTAINER, &container_of_two(1_048_572)), true),
-        (
-            creative_slot(CONTAINER, &container_of_two(1_048_573)),
+            1_048_576,
+            creative_slot(CUSTOM_DATA, &byte_array_under_a(1_048_573)),
             false,
         ),
         (
+            2_097_152,
+            creative_slot(CONTAINER, &container_of_two(&byte_array_under_a(1_048_572))),
+            true,
+        ),
+        (
+            2_097_152,
+            creative_slot(CONTAINER, &container_of_two(&byte_array_under_a(1_048_573))),
+            false,
+        ),
+        (
+            2_097_152,
             creative_slot(
                 WRITTEN_BOOK_CONTENT,
                 &book_of(100, &"x".repeat(10_485), false),
@@ -779,6 +796,7 @@ fn a_creative_slot_packet_shares_one_nbt_budget_across_its_stack() {
             true,
         ),
         (
+            2_097_152,
             creative_slot(
                 WRITTEN_BOOK_CONTENT,
                 &book_of(100, &"x".repeat(10_486), false),
@@ -786,15 +804,16 @@ fn a_creative_slot_packet_shares_one_nbt_budget_across_its_stack() {
             false,
         ),
         (
+            2_097_152,
             creative_slot(WRITTEN_BOOK_CONTENT, &book_of(262_145, "", false)),
             false,
         ),
     ];
-    let budget = Budget {
-        bytes: 2_097_152,
-        tags: 262_144,
-    };
-    for (index, (bytes, passes)) in cases.iter().enumerate() {
+    for (index, (limit, bytes, passes)) in cases.iter().enumerate() {
+        let budget = Budget {
+            bytes: *limit,
+            tags: 262_144,
+        };
         assert_eq!(creative_fits(bytes, budget), *passes, "{index}");
     }
 }
@@ -877,12 +896,22 @@ fn a_survival_shulker_of_books_passes_and_a_long_list_is_refused_at_the_default_
         "NBQ-VEC-018"
     );
 
-    let mut list = vec![10, 9, 0, 1, b'a', 1];
-    list.extend_from_slice(&300_000i32.to_be_bytes());
-    list.resize(list.len() + 300_000, 0);
-    list.push(0);
-    let long_list = creative_slot(CUSTOM_DATA, &list);
-    assert!(!creative_fits(&long_list, Budget::default()), "NBQ-VEC-019");
+    let long_list = [
+        var_int(1),
+        var_int(1),
+        with_component(CUSTOM_DATA, &byte_list_under_a(300_000)),
+    ]
+    .concat();
+    assert_eq!(
+        WireStack::scan(&mut long_list.as_slice(), &mut Budget::unlimited()),
+        Err(WireError::QuotaExceeded),
+        "the quota of one component refuses NBQ-VEC-019 with no budget"
+    );
+    let list = byte_list_under_a(150_000);
+    let one_list = creative_slot(CUSTOM_DATA, &list);
+    let two_lists = creative_slot(CONTAINER, &container_of_two(&list));
+    assert!(creative_fits(&one_list, Budget::default()));
+    assert!(!creative_fits(&two_lists, Budget::default()));
 
     let name = "\u{3042}".repeat(50);
     let full_shulker = [
