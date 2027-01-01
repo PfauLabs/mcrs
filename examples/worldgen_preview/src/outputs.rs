@@ -11,7 +11,9 @@ use mcrs_minecraft_anvil::{Chunk, Heightmaps, PaletteNames, Section, write_chunk
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_heightmap::build_column_heightmaps;
 use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
-use mcrs_minecraft_region_file::{RecordCompression, RecordPayload, RegionFile, SynchronousWrites};
+use mcrs_minecraft_region_file::{
+    RecordCompression, RecordPayload, RegionFile, SynchronousWrites, region_file_name,
+};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{
@@ -201,16 +203,15 @@ pub fn write_world(
     fs::create_dir_all(&directory).with_context(|| directory.display().to_string())?;
     let bottom = data.min_y >> 4;
     let rows = bottom..bottom + (data.height >> 4).cast_signed();
-    let mut regions: BTreeMap<(i32, i32), Vec<(ColumnPos, &FilledSnapshot)>> = BTreeMap::new();
+    let mut regions: BTreeMap<RegionPos, Vec<(ColumnPos, &FilledSnapshot)>> = BTreeMap::new();
     for (pos, snapshot) in columns {
-        let at = RegionPos::from(*pos);
         regions
-            .entry((at.x, at.z))
+            .entry(RegionPos::from(*pos))
             .or_default()
             .push((*pos, snapshot));
     }
-    for ((x, z), members) in regions {
-        let path = directory.join(format!("r.{x}.{z}.mca"));
+    for (at, members) in regions {
+        let path = directory.join(region_file_name(at));
         let mut names = Names {
             blocks: PaletteNames::new(),
             biomes: PaletteNames::new(),
@@ -231,7 +232,7 @@ pub fn write_world(
         let mut region = if path.is_file() {
             RegionFile::open(&path)?
         } else {
-            RegionFile::create(RegionPos { x, z }, &path)
+            RegionFile::create(at, &path)
         };
         for (pos, payload) in &records {
             region.write_record(*pos, payload, SynchronousWrites::Off)?;
