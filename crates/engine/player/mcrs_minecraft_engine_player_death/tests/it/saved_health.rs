@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_dimension::WorldSave;
@@ -21,28 +23,44 @@ fn health(app: &mut App, player: Entity) -> Option<(f32, bool)> {
     Some((health, !world.entity(player).contains::<Dying>()))
 }
 
-#[test]
-fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
-    let dir = temp_world_dir().unwrap();
-    let id = Uuid::from_u128(0x7);
-    let mut dat = PlayerDat::default();
-    dat.root.clear();
-    dat.root.insert("Health", Tag::Float(7.0));
-    write_player_dat(&dir, id, &dat).unwrap();
-
+fn app(dir: &Path) -> App {
     let mut app = App::new();
     app.add_plugins((PlayerPersistencePlugin, PlayerDeathPlugin))
-        .insert_resource(WorldSave(dir.clone()));
+        .insert_resource(WorldSave(dir.to_owned()));
+    app
+}
+
+fn player_dat(tags: &[(&str, Tag)]) -> PlayerDat {
+    let mut dat = PlayerDat::default();
+    dat.root.clear();
+    for (name, tag) in tags {
+        dat.root.insert(*name, tag.clone());
+    }
+    dat
+}
+
+fn join(app: &mut App, dir: &Path, id: Uuid) -> Entity {
     let profile = GameProfile {
         id,
-        username: "hurt".to_owned(),
+        username: "player".to_owned(),
         properties: ProfileProperties::default(),
     };
     let player = app
         .world_mut()
         .spawn((Player, profile, Transform::default()))
         .id();
-    load_player_file(app.world_mut(), player, &dir, id);
+    load_player_file(app.world_mut(), player, dir, id);
+    player
+}
+
+#[test]
+fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
+    let dir = temp_world_dir().unwrap();
+    let id = Uuid::from_u128(0x7);
+    write_player_dat(&dir, id, &player_dat(&[("Health", Tag::Float(7.0))])).unwrap();
+
+    let mut app = app(&dir);
+    let player = join(&mut app, &dir, id);
 
     assert_eq!(
         health(&mut app, player),
@@ -66,16 +84,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
         "a living player saves a death time of zero"
     );
 
-    let newcomer = GameProfile {
-        id: Uuid::from_u128(0x8),
-        username: "new".to_owned(),
-        properties: ProfileProperties::default(),
-    };
-    let newcomer = app
-        .world_mut()
-        .spawn((Player, newcomer, Transform::default()))
-        .id();
-    load_player_file(app.world_mut(), newcomer, &dir, Uuid::from_u128(0x8));
+    let newcomer = join(&mut app, &dir, Uuid::from_u128(0x8));
     assert_eq!(
         health(&mut app, newcomer),
         Some((20.0, true)),
@@ -87,9 +96,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
 #[test]
 fn a_saved_health_outside_the_valid_range_loads_as_the_maximum_health() {
     let dir = temp_world_dir().unwrap();
-    let mut app = App::new();
-    app.add_plugins((PlayerPersistencePlugin, PlayerDeathPlugin))
-        .insert_resource(WorldSave(dir.clone()));
+    let mut app = app(&dir);
     let cases = [
         (0x10, f32::NAN, "a health that is not a number"),
         (0x11, f32::INFINITY, "an infinite health"),
@@ -97,20 +104,9 @@ fn a_saved_health_outside_the_valid_range_loads_as_the_maximum_health() {
     ];
     for (raw_id, saved_health, case) in cases {
         let id = Uuid::from_u128(raw_id);
-        let mut dat = PlayerDat::default();
-        dat.root.clear();
-        dat.root.insert("Health", Tag::Float(saved_health));
+        let dat = player_dat(&[("Health", Tag::Float(saved_health))]);
         write_player_dat(&dir, id, &dat).unwrap();
-        let profile = GameProfile {
-            id,
-            username: "edge".to_owned(),
-            properties: ProfileProperties::default(),
-        };
-        let player = app
-            .world_mut()
-            .spawn((Player, profile, Transform::default()))
-            .id();
-        load_player_file(app.world_mut(), player, &dir, id);
+        let player = join(&mut app, &dir, id);
         assert_eq!(
             health(&mut app, player),
             Some((20.0, true)),
@@ -124,25 +120,11 @@ fn a_saved_health_outside_the_valid_range_loads_as_the_maximum_health() {
 fn a_dead_saved_player_loads_dying_and_its_death_time_counts_on() {
     let dir = temp_world_dir().unwrap();
     let id = Uuid::from_u128(0x20);
-    let mut dat = PlayerDat::default();
-    dat.root.clear();
-    dat.root.insert("Health", Tag::Float(0.0));
-    dat.root.insert("DeathTime", Tag::Short(5));
-    write_player_dat(&dir, id, &dat).unwrap();
-    let mut app = App::new();
-    app.add_plugins((PlayerPersistencePlugin, PlayerDeathPlugin))
-        .insert_resource(WorldSave(dir.clone()))
-        .add_message::<PlayerSignal>();
-    let profile = GameProfile {
-        id,
-        username: "dead".to_owned(),
-        properties: ProfileProperties::default(),
-    };
-    let player = app
-        .world_mut()
-        .spawn((Player, profile, Transform::default()))
-        .id();
-    load_player_file(app.world_mut(), player, &dir, id);
+    let tags = [("Health", Tag::Float(0.0)), ("DeathTime", Tag::Short(5))];
+    write_player_dat(&dir, id, &player_dat(&tags)).unwrap();
+    let mut app = app(&dir);
+    app.add_message::<PlayerSignal>();
+    let player = join(&mut app, &dir, id);
 
     assert_eq!(health(&mut app, player), Some((0.0, false)));
     let death_time = app

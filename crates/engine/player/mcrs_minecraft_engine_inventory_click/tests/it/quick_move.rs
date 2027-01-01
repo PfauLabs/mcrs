@@ -1,31 +1,18 @@
-use bevy_app::App;
 use bevy_ecs::system::RunSystemOnce;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
-use mcrs_minecraft_engine_inventory_click::MenuClicker;
 use mcrs_minecraft_engine_inventory_click::MenuClicks;
-use mcrs_minecraft_engine_inventory_menu::MenuButtons;
-use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
-use mcrs_minecraft_engine_inventory_menu::MenuParts;
-use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
-use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::StackCommandsExt;
-use mcrs_minecraft_engine_item_request::RequestId;
-use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_engine_slots::SlotRef;
-use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_inventory_click::ClickPlayer;
 use mcrs_minecraft_inventory_menu::MenuEntry;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_inventory_player::Holder;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 
+use crate::drag::Fixture;
+use crate::drag::open_inventory;
 use crate::drag::request;
 use crate::drag::table;
 
@@ -34,53 +21,33 @@ const HELMET: Kind = Kind(1);
 const SHIELD: Kind = Kind(2);
 
 fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
-    let mut app = App::new();
     let table = table(&[
         r#"{"minecraft:max_stack_size": 64}"#,
         r#"{"minecraft:max_stack_size": 1, "minecraft:equippable": {"slot": "head"}}"#,
         r#"{"minecraft:max_stack_size": 1, "minecraft:equippable": {"slot": "offhand"}}"#,
     ]);
-    app.insert_resource(table)
-        .add_plugins((ItemPlugin, MenuPlugin, MenuClickPlugin));
-    let source = app.allocate_request_source().unwrap();
-    let world = app.world_mut();
-    let viewer = world
-        .spawn(Slots::new(usize::from(Holder::Inventory.slot_count())))
-        .id();
-    let craft_grid = world.spawn(Slots::new(4)).id();
-    let craft_result = world.spawn(Slots::new(1)).id();
-    let cursor = world.spawn(Slots::new(1)).id();
-    let parts = MenuParts::new([viewer, craft_grid, craft_result]).unwrap();
     let inventory_index = |entry: u16| MenuLayout::INVENTORY.entry(entry).unwrap().index;
-    let mut commands = world.commands();
-    commands
-        .spawn_stack(ItemStack::new(kind, Count::new(1).unwrap()))
-        .put_at(viewer, inventory_index(from));
-    for &entry in occupied {
-        commands
-            .spawn_stack(ItemStack::new(BLOCK, Count::new(1).unwrap()))
-            .put_at(viewer, inventory_index(entry));
-    }
-    commands
-        .entity(viewer)
-        .open_menu(MenuLayout::INVENTORY, parts, MenuButtons::default());
-    world.flush();
-    let clicker = MenuClicker {
-        player: ClickPlayer::default(),
-        cursor: SlotRef {
-            holder: cursor,
-            index: 0,
-        },
-    };
+    let stack = |kind| ItemStack::new(kind, Count::new(1).unwrap());
+    let moved = (inventory_index(from), stack(kind));
+    let blocks = occupied
+        .iter()
+        .map(|&entry| (inventory_index(entry), stack(BLOCK)));
+    let Fixture {
+        mut app,
+        viewer,
+        clicker,
+        id,
+    } = open_inventory(table, None, std::iter::once(moved).chain(blocks));
     let click = Click {
         kind: ClickKind::QuickMove,
         button: 0,
         clicked: Clicked::Entry(from),
     };
-    let request = world
+    let request = app
+        .world_mut()
         .run_system_once(move |mut clicks: MenuClicks| {
             let planned = clicks.plan(viewer, click, clicker, None).unwrap();
-            request(planned, RequestId { source, serial: 1 })
+            request(planned, id)
         })
         .unwrap();
     let entry_of = |slot: SlotRef| {

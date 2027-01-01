@@ -16,15 +16,13 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
+use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_physics_fixtures::{load_section, rest_of, spawn_moving};
-use mcrs_minecraft_engine_section::{
-    ColumnIndex, InSection, SectionIndex, SectionStage, SectionStageChanged,
-};
+use mcrs_minecraft_engine_physics_fixtures::{flat_dimension, load_section, rest_of, spawn_moving};
+use mcrs_minecraft_engine_section::{InSection, SectionStage, SectionStageChanged};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_tick::RestState;
@@ -48,22 +46,7 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         });
     });
     let world = app.world_mut();
-    let dimension = world
-        .spawn((
-            Dimension,
-            DimensionTypeConfig::new(-64, 384),
-            SectionIndex::new(),
-            ColumnIndex::default(),
-        ))
-        .id();
-    for x in -1..=1 {
-        for z in -1..=1 {
-            for y in -4..=3 {
-                let state = if y < 0 { floor } else { BlockStateId::AIR };
-                load_section(world, dimension, SectionPos::new(x, y, z), state);
-            }
-        }
-    }
+    flat_dimension(world, floor);
     app
 }
 

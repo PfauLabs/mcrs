@@ -1,4 +1,3 @@
-use bevy_ecs::system::RunSystemOnce;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_motion_state::Velocity;
 use std::sync::LazyLock;
@@ -18,25 +17,19 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
 use mcrs_minecraft_engine_block_update::FallRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_columns::ScheduledTicks;
-use mcrs_minecraft_engine_dimension::{
-    Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdCounter, InDimension,
-};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionPlugins, EntityIdCounter};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_physics_fixtures::{INERT_BLOCK_TABLES, InertBlocks};
-use mcrs_minecraft_engine_section::{
-    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
-    reconcile_columns,
-};
+use mcrs_minecraft_engine_physics_fixtures::{INERT_BLOCK_TABLES, InertBlocks, flat_dimension};
+use mcrs_minecraft_engine_section::SectionIndex;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_falling_block::AtLanding;
@@ -141,35 +134,7 @@ pub fn app(settings: Settings) -> App {
     app.cleanup();
     let stone = state("stone");
     let world = app.world_mut();
-    let mut index = SectionIndex::new();
-    let dimension = world
-        .spawn((
-            Dimension,
-            DimensionTypeConfig::new(-64, 384),
-            ColumnIndex::default(),
-        ))
-        .id();
-    for x in -1..=1 {
-        for z in -1..=1 {
-            for y in -4..=3 {
-                let state = if y < 0 { stone } else { BlockStateId::AIR };
-                let pos = SectionPos::new(x, y, z);
-                let stage = SectionStage::Loaded;
-                let section = world.spawn((pos, InDimension(dimension), stage)).id();
-                world.write_message(SectionStageChanged::spawned(section, pos, dimension, stage));
-                index.insert(pos, section);
-                index.land(
-                    pos,
-                    section,
-                    ChunkBlocks::new(SectionStates::homogeneous(state)),
-                    None,
-                    Ticking::Static,
-                );
-            }
-        }
-    }
-    world.entity_mut(dimension).insert(index);
-    world.run_system_once(reconcile_columns).unwrap();
+    flat_dimension(world, stone);
     app.world_mut().run_schedule(FixedFirst);
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {

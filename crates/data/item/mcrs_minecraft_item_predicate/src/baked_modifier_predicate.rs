@@ -15,7 +15,7 @@ use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::UNREADABLE;
-use crate::saved_leaf::{double_bounds, id_bits, unreadable};
+use crate::saved_leaf::{double_bounds, id_bits, optional, record, unreadable};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BakedModifierPredicate {
@@ -31,15 +31,7 @@ impl BakedModifierPredicate {
         value: ValueRef<'_>,
         registries: &Registries,
     ) -> Result<Self, ItemPredicateIssue> {
-        let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
-            return Err(UNREADABLE);
-        };
-        let optional = |index: u8| {
-            record
-                .field(index)
-                .and_then(ValueView::optional)
-                .map_err(unreadable)
-        };
+        let record = record(value)?;
         let word = |value: ValueRef<'_>| match ValueView::of(value) {
             Ok(ValueView::Leaf(Leaf::Word(word))) => {
                 usize::try_from(word.id).map_err(|_| UNREADABLE)
@@ -47,12 +39,12 @@ impl BakedModifierPredicate {
             _ => Err(UNREADABLE),
         };
         Ok(Self {
-            attribute: optional(ATTRIBUTE_MODIFIER_PREDICATE_ATTRIBUTE)?
+            attribute: optional(&record, ATTRIBUTE_MODIFIER_PREDICATE_ATTRIBUTE)?
                 .map(|set| {
                     id_bits::<Attribute>(set, registries, ItemPredicateIssue::UnloadedAttributeTags)
                 })
                 .transpose()?,
-            id: optional(ATTRIBUTE_MODIFIER_PREDICATE_ID)?
+            id: optional(&record, ATTRIBUTE_MODIFIER_PREDICATE_ID)?
                 .map(|id| match ValueView::of(id) {
                     Ok(ValueView::Leaf(Leaf::Name(name))) => ResourceLocation::read(name)
                         .map(ResourceLocation::to_buf)
@@ -64,13 +56,13 @@ impl BakedModifierPredicate {
                 .field(ATTRIBUTE_MODIFIER_PREDICATE_AMOUNT)
                 .and_then(double_bounds)
                 .map_err(unreadable)?,
-            operation: optional(ATTRIBUTE_MODIFIER_PREDICATE_OPERATION)?
+            operation: optional(&record, ATTRIBUTE_MODIFIER_PREDICATE_OPERATION)?
                 .map(|operation| {
                     let id = u8::try_from(word(operation)?).map_err(|_| UNREADABLE)?;
                     ModifierOperation::try_from(id).map_err(|_| UNREADABLE)
                 })
                 .transpose()?,
-            slot: optional(ATTRIBUTE_MODIFIER_PREDICATE_SLOT)?
+            slot: optional(&record, ATTRIBUTE_MODIFIER_PREDICATE_SLOT)?
                 .map(|slot| SlotGroup::ALL.get(word(slot)?).copied().ok_or(UNREADABLE))
                 .transpose()?,
         })

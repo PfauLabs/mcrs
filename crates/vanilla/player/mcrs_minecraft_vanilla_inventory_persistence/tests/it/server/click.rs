@@ -164,6 +164,14 @@ pub(crate) fn click(world: &mut World, player: Entity, packet: Packet) {
     receive::<ServerboundContainerClick>(world, player, &packet);
 }
 
+pub(crate) fn pick_up_hotbar(world: &mut World, player: Entity) {
+    click(
+        world,
+        player,
+        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
+    );
+}
+
 pub(crate) fn is_empty(stack: &WireStack) -> bool {
     stack
         .kind()
@@ -221,11 +229,7 @@ fn itx_jav_004_an_applied_click_with_a_matching_claim_sends_nothing() {
     let world = app.world_mut();
     let player = joined(world);
 
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
-    );
+    pick_up_hotbar(world, player);
     world.run_schedule(FixedUpdate);
 
     let cursor = holders(world, player).cursor;
@@ -374,11 +378,7 @@ fn itx_mod_005_a_drag_after_a_click_applies_in_the_same_tick() {
         .claiming(changed, claim(STONE, carried))
     };
 
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
-    );
+    pick_up_hotbar(world, player);
     click(world, player, drag(-999, 0, vec![], 5));
     for slot in [37, 38, 39] {
         click(world, player, drag(slot, 1, vec![], 5));

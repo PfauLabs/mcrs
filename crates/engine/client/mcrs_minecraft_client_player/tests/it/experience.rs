@@ -1,14 +1,13 @@
 use bevy::math::DVec3;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_experience::Experience;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, VarInt};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundLogin, ClientboundRespawn, ClientboundSetExperience,
+    ClientboundRespawn, ClientboundSetExperience,
 };
 
-use crate::support::session;
+use crate::support::{receive, receive_undecodable_login, session};
 use mcrs_minecraft_client_session_fixtures::{TestSession, login, spawn_info};
 
 fn set_experience(progress: f32, level: i32, total: i32) -> ClientboundSetExperience {
@@ -17,11 +16,6 @@ fn set_experience(progress: f32, level: i32, total: i32) -> ClientboundSetExperi
         experience_level: VarInt(level),
         total_experience: VarInt(total),
     }
-}
-
-fn receive<P: Packet + Encode>(session: &mut TestSession, packet: P) {
-    session.receive(packet).unwrap();
-    session.app.update();
 }
 
 fn current(session: &TestSession) -> Experience {
@@ -118,17 +112,7 @@ fn session_boundaries_reset_experience_even_when_keep_entity_data_is_set() {
                     .unwrap() = ConnectionState::Configuration;
                 session.app.update();
             }
-            Boundary::UndecodableLogin => {
-                let connection = session.connection;
-                session
-                    .app
-                    .world_mut()
-                    .trigger(Received::<ClientboundLogin>::new(
-                        connection,
-                        vec![0xff].into(),
-                    ));
-                session.app.update();
-            }
+            Boundary::UndecodableLogin => receive_undecodable_login(&mut session),
         }
         assert_eq!(current(&session), expected, "{boundary:?}");
     }

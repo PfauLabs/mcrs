@@ -48,11 +48,11 @@ fn drag(button: u8, clicked: Clicked) -> Click {
     }
 }
 
-struct Fixture {
-    app: App,
-    viewer: Entity,
-    clicker: MenuClicker,
-    id: RequestId,
+pub(crate) struct Fixture {
+    pub(crate) app: App,
+    pub(crate) viewer: Entity,
+    pub(crate) clicker: MenuClicker,
+    pub(crate) id: RequestId,
 }
 
 pub(crate) fn request(planned: MenuClick<'_>, id: RequestId) -> Request {
@@ -62,9 +62,12 @@ pub(crate) fn request(planned: MenuClick<'_>, id: RequestId) -> Request {
     }
 }
 
-fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
+pub(crate) fn open_inventory(
+    table: ItemTable,
+    carried: Option<ItemStack>,
+    held: impl IntoIterator<Item = (u16, ItemStack)>,
+) -> Fixture {
     let mut app = App::new();
-    let table = table(&[r#"{"minecraft:max_stack_size": 64}"#]);
     app.insert_resource(table)
         .add_plugins((ItemPlugin, MenuPlugin, MenuClickPlugin));
     let source = app.allocate_request_source().unwrap();
@@ -77,10 +80,11 @@ fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
     let cursor = world.spawn(Slots::new(1)).id();
     let parts = MenuParts::new([viewer, craft_grid, craft_result]).unwrap();
     let mut commands = world.commands();
-    let stack = |count| ItemStack::new(Kind(0), Count::new(count).unwrap());
-    commands.spawn_stack(stack(carried)).put_at(cursor, 0);
-    for &(index, count) in held {
-        commands.spawn_stack(stack(count)).put_at(viewer, index);
+    if let Some(carried) = carried {
+        commands.spawn_stack(carried).put_at(cursor, 0);
+    }
+    for (index, stack) in held {
+        commands.spawn_stack(stack).put_at(viewer, index);
     }
     commands
         .entity(viewer)
@@ -113,12 +117,14 @@ fn split_ops(request: &Request) -> Vec<(SlotRef, SlotRef, u8)> {
 
 #[test]
 fn a_click_uses_only_the_shown_entries() {
+    let table = table(&[r#"{"minecraft:max_stack_size": 64}"#]);
+    let stack = |count| ItemStack::new(Kind(0), Count::new(count).unwrap());
     let Fixture {
         mut app,
         viewer,
         clicker,
         id,
-    } = open_inventory(6, &[(9, 63), (0, 5)]);
+    } = open_inventory(table, Some(stack(6)), [(9, stack(63)), (0, stack(5))]);
 
     let hidden = Err(MenuClickError::Click(ClickError::NoSuchEntry));
     let (pick_up_ops, drag_ops, quick_move_ops) = app

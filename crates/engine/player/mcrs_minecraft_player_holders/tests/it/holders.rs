@@ -14,13 +14,11 @@ use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::item_table;
 use mcrs_minecraft_registry_fixtures::test_registries;
 
 const STONE: Kind = Kind(1);
@@ -29,28 +27,14 @@ const FEET: u16 = 36;
 const HEAD: u16 = 39;
 
 static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let sources: Vec<String> = (0u16..3)
-        .map(|id| {
-            let worn = if id == BOOTS.0 {
-                r#", "minecraft:equippable": {"slot": "feet"}"#
-            } else {
-                ""
-            };
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {{"minecraft:max_stack_size": 64{worn}}}}}}}"#
-            )
-        })
-        .collect();
-    let names = report_names().expect("the report names load");
-    bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        names,
-    )
-    .expect("the test items bake")
-    .table
+    item_table((0u16..3).map(|id| {
+        let components = if id == BOOTS.0 {
+            r#"{"minecraft:max_stack_size": 64, "minecraft:equippable": {"slot": "feet"}}"#
+        } else {
+            r#"{"minecraft:max_stack_size": 64}"#
+        };
+        (format!("minecraft:item_{id}"), components)
+    }))
 });
 
 struct PlaceRow {

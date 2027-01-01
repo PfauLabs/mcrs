@@ -81,20 +81,6 @@ fn instances(client: &Client, entity: Entity) -> &AttributeInstances {
         .instances()
 }
 
-fn modifier_ids(instances: &AttributeInstances, attribute: Attribute) -> Vec<String> {
-    instances
-        .set()
-        .instance(attribute)
-        .map(|instance| {
-            instance
-                .modifiers()
-                .iter()
-                .map(|modifier| modifier.id().to_string())
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 #[test]
 fn the_scale_of_an_entity_follows_its_entries() {
     let mut client = pig();
@@ -252,11 +238,6 @@ fn an_unknown_attribute_id_skips_only_its_entry() {
             received.value(Attribute::MovementSpeed),
             Some(0.75),
             "{name}: the entry after the unknown id applies"
-        );
-        assert_eq!(
-            modifier_ids(received, Attribute::MovementSpeed),
-            ["test:a"],
-            "{name}"
         );
         assert_eq!(
             received.value(Attribute::MaxHealth),

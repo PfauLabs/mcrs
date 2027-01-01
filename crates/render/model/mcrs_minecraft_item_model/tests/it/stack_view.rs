@@ -19,13 +19,11 @@ use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_item_stack_fixtures::enchanted as enchanted_with;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
+use mcrs_minecraft_registry_fixtures::item_table;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
@@ -36,25 +34,25 @@ use crate::wire_value::var_int;
 use crate::wire_value::with_wire;
 
 const ITEMS: [(&str, &str); 10] = [
-    ("compass", r#""minecraft:max_stack_size": 64"#),
-    ("firework_rocket", r#""minecraft:max_stack_size": 64"#),
-    ("arrow", r#""minecraft:max_stack_size": 64"#),
+    ("compass", r#"{"minecraft:max_stack_size": 64}"#),
+    ("firework_rocket", r#"{"minecraft:max_stack_size": 64}"#),
+    ("arrow", r#"{"minecraft:max_stack_size": 64}"#),
     (
         "iron_sword",
-        r#""minecraft:max_stack_size": 1, "minecraft:max_damage": 250, "minecraft:damage": 0"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 250, "minecraft:damage": 0}"#,
     ),
     (
         "bundle",
-        r#""minecraft:max_stack_size": 1, "minecraft:bundle_contents": []"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:bundle_contents": []}"#,
     ),
     (
         "crossbow",
-        r#""minecraft:max_stack_size": 1, "minecraft:charged_projectiles": []"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:charged_projectiles": []}"#,
     ),
-    ("leather_helmet", r#""minecraft:max_stack_size": 1"#),
-    ("bee_nest", r#""minecraft:max_stack_size": 64"#),
-    ("firework_star", r#""minecraft:max_stack_size": 64"#),
-    ("enchanted_book", r#""minecraft:enchantments": {}"#),
+    ("leather_helmet", r#"{"minecraft:max_stack_size": 1}"#),
+    ("bee_nest", r#"{"minecraft:max_stack_size": 64}"#),
+    ("firework_star", r#"{"minecraft:max_stack_size": 64}"#),
+    ("enchanted_book", r#"{"minecraft:enchantments": {}}"#),
 ];
 
 const COMPASS: Kind = Kind(0);
@@ -69,20 +67,7 @@ const STAR: Kind = Kind(8);
 pub(crate) const BOOK: Kind = Kind(9);
 
 pub(crate) static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let files: Vec<(String, String)> = (0u16..)
-        .zip(ITEMS)
-        .map(|(id, (name, components))| {
-            let json = format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:{name}", "protocol_id": {id}}}, "components": {{{components}}}}}}}"#
-            );
-            (name.to_owned(), json)
-        })
-        .collect();
-    let definitions = files.iter().map(|(name, json)| DefinitionFile {
-        name,
-        bytes: json.as_bytes(),
-    });
-    bake(definitions, report_names().unwrap()).unwrap().table
+    item_table(ITEMS.map(|(name, components)| (format!("minecraft:{name}"), components)))
 });
 
 fn stack(kind: Kind, count: u8) -> ItemStack {

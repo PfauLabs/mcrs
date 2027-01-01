@@ -27,12 +27,12 @@ use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 
-use crate::server::click::HOTBAR_0;
 use crate::server::click::Packet;
 use crate::server::click::SESSION;
 use crate::server::click::claim;
 use crate::server::click::click;
 use crate::server::click::joined;
+use crate::server::click::pick_up_hotbar;
 use crate::server::click::sent;
 use crate::server::click::summary;
 use crate::server::close::close;
@@ -407,6 +407,16 @@ fn inv_mnu_007_011_a_menu_over_a_chest_closes_it_first_and_one_over_the_inventor
     assert_eq!(stacks(world, player), [(0, STONE, 7)]);
 }
 
+fn start_hotbar_drag(world: &mut World, player: Entity) {
+    pick_up_hotbar(world, player);
+    click(
+        world,
+        player,
+        Packet::drag_start(1).claiming(vec![], claim(STONE, 5)),
+    );
+    world.run_schedule(FixedUpdate);
+}
+
 #[test]
 fn itx_jav_014_a_drag_open_in_the_previous_menu_does_not_reach_the_new_menu() {
     let mut app = app();
@@ -414,17 +424,7 @@ fn itx_jav_014_a_drag_open_in_the_previous_menu_does_not_reach_the_new_menu() {
     let player = joined(world);
     let chest = world.spawn(Slots::new(27)).id();
     put(world, chest, 13, STONE, 3);
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
-    );
-    click(
-        world,
-        player,
-        Packet::drag_start(1).claiming(vec![], claim(STONE, 5)),
-    );
-    world.run_schedule(FixedUpdate);
+    start_hotbar_drag(world, player);
     open_chest(world, player, chest, MenuButtons::default());
     let _ = sent(world);
 
@@ -447,28 +447,14 @@ fn itx_jav_014_a_drag_open_under_a_closed_menu_does_not_reach_the_menu_below() {
     let world = app.world_mut();
     let player = joined(world);
     let chest = world.spawn(Slots::new(27)).id();
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
-    );
-    click(
-        world,
-        player,
-        Packet::drag_start(1).claiming(vec![], claim(STONE, 5)),
-    );
-    world.run_schedule(FixedUpdate);
+    start_hotbar_drag(world, player);
     open_chest(world, player, chest, MenuButtons::default());
     world.commands().entity(player).close_menu();
     world.flush();
     world.run_schedule(FixedUpdate);
     let _ = sent(world);
 
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
-    );
+    pick_up_hotbar(world, player);
     world.run_schedule(FixedUpdate);
 
     assert_eq!(stacks(world, player), []);

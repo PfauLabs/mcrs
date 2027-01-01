@@ -2,18 +2,16 @@ use bevy::app::FixedUpdate;
 use bevy::math::DVec3;
 use mcrs_minecraft_damage::{Air, HealthState};
 use mcrs_minecraft_engine_health::{Dying, Health, HurtTimers};
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundDamageEvent, ClientboundLogin, ClientboundRespawn, ClientboundSetEntityData,
-    ClientboundSetHealth,
+    ClientboundDamageEvent, ClientboundRespawn, ClientboundSetEntityData, ClientboundSetHealth,
 };
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, HEALTH, PLAYER_ABSORPTION};
 
-use crate::support::session;
+use crate::support::{receive, receive_undecodable_login, session};
 use mcrs_minecraft_client_player::FoodLevel;
 use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession, login, spawn_info};
 
@@ -47,11 +45,6 @@ fn hurt_cooldown(session: &TestSession) -> u8 {
         .unwrap()
         .state()
         .damage_cooldown
-}
-
-fn receive<P: Packet + Encode>(session: &mut TestSession, packet: P) {
-    session.receive(packet).unwrap();
-    session.app.update();
 }
 
 #[test]
@@ -284,17 +277,7 @@ fn a_login_or_a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entit
                 },
             ),
             Renewal::Login => receive(&mut session, login(GameMode::Survival).unwrap()),
-            Renewal::UndecodableLogin => {
-                let connection = session.connection;
-                session
-                    .app
-                    .world_mut()
-                    .trigger(Received::<ClientboundLogin>::new(
-                        connection,
-                        vec![0xff].into(),
-                    ));
-                session.app.update();
-            }
+            Renewal::UndecodableLogin => receive_undecodable_login(&mut session),
         }
         let food = session
             .app

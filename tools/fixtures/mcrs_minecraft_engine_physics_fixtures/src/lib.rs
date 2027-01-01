@@ -14,5 +14,6 @@ pub use still_ai::StillAi;
 pub use still_ai::StillAiPlugin;
 pub use still_ai::default_for_kind;
 pub use test_scene::TestScene;
+pub use test_scene::flat_dimension;
 pub use test_scene::load_section;
 pub use threads::use_threads;

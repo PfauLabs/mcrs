@@ -90,6 +90,26 @@ pub fn load_section(world: &mut World, dimension: Entity, at: SectionPos, state:
     let _ = world.run_system_once(reconcile_columns);
 }
 
+pub fn flat_dimension(world: &mut World, floor: BlockStateId) -> Entity {
+    let dimension = world
+        .spawn((
+            Dimension,
+            DimensionTypeConfig::new(-64, 384),
+            SectionIndex::new(),
+            ColumnIndex::default(),
+        ))
+        .id();
+    for x in -1..=1 {
+        for z in -1..=1 {
+            for y in -4..=3 {
+                let state = if y < 0 { floor } else { BlockStateId::AIR };
+                load_section(world, dimension, SectionPos::new(x, y, z), state);
+            }
+        }
+    }
+    dimension
+}
+
 pub struct TestScene {
     pub app: App,
     pub tick: u64,

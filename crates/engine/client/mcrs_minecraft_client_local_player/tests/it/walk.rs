@@ -177,6 +177,7 @@ fn a_flying_creative_player_holds_its_height_where_a_survival_player_falls() {
 
 mod wire {
     use super::*;
+    use mcrs_minecraft_client_column::Column;
     use mcrs_minecraft_client_fixtures::Server;
     use mcrs_minecraft_client_player::{LastSentMovement, LocalPlayerAvatar};
     use mcrs_minecraft_client_session_fixtures::{Joined, joined, take_column};
@@ -199,6 +200,8 @@ mod wire {
     const LEVEL_CHUNKS_LOAD_START: ClientboundGameEvent = ClientboundGameEvent {
         game_event: GameEventKind::LevelChunksLoadStart,
     };
+
+    const SPAWN_COLUMN: ColumnPos = ColumnPos::new(0, 0);
 
     #[derive(Debug, PartialEq)]
     struct SentFrame {
@@ -236,6 +239,16 @@ mod wire {
         receive(&mut joined.app, joined.connection, &login(mode).ok()?).ok()?;
         receive(&mut joined.app, joined.connection, &LEVEL_CHUNKS_LOAD_START).ok()?;
         Some((joined, player))
+    }
+
+    fn waiting_for_column(position: DVec3) -> Option<(Joined, Entity, Column)> {
+        let session = session(position);
+        let player = session.player;
+        let mut joined = joined(session.app).ok()?;
+        let column = take_column(&mut joined.app, SPAWN_COLUMN).ok()?;
+        let login = login(GameMode::Survival).ok()?;
+        receive(&mut joined.app, joined.connection, &login).ok()?;
+        Some((joined, player, column))
     }
 
     fn teleport(id: i32, position: DVec3, look: Look) -> ClientboundPlayerPosition {
@@ -444,15 +457,15 @@ mod wire {
 
     #[test]
     fn a_shift_key_held_through_the_load_goes_out_after_player_loaded() {
-        let session = session(DVec3::new(8.5, FLOOR_TOP, 2.5));
-        let Joined {
-            mut app,
-            mut server,
-            connection,
-        } = joined(session.app).unwrap();
-        let spawn_column = ColumnPos::new(0, 0);
-        let column = take_column(&mut app, spawn_column).unwrap();
-        receive(&mut app, connection, &login(GameMode::Survival).unwrap()).unwrap();
+        let (
+            Joined {
+                mut app,
+                mut server,
+                connection,
+            },
+            _,
+            column,
+        ) = waiting_for_column(DVec3::new(8.5, FLOOR_TOP, 2.5)).unwrap();
         app.insert_resource(MovementInput {
             shift: true,
             ..MovementInput::EMPTY
@@ -462,7 +475,7 @@ mod wire {
         app.world_mut().run_schedule(FixedUpdate);
         app.world_mut()
             .resource_mut::<ColumnStore>()
-            .insert(spawn_column, column);
+            .insert(SPAWN_COLUMN, column);
         app.world_mut().run_schedule(FixedUpdate);
         app.update();
 
@@ -492,16 +505,15 @@ mod wire {
     #[test]
     fn the_player_stays_in_place_until_its_column_arrives_and_then_stands_on_it() {
         let start = DVec3::new(8.5, FLOOR_TOP, 2.5);
-        let session = session(start);
-        let player = session.player;
-        let Joined {
-            mut app,
-            server: _server,
-            connection,
-        } = joined(session.app).unwrap();
-        let spawn_column = ColumnPos::new(0, 0);
-        let column = take_column(&mut app, spawn_column).unwrap();
-        receive(&mut app, connection, &login(GameMode::Survival).unwrap()).unwrap();
+        let (
+            Joined {
+                mut app,
+                server: _server,
+                connection,
+            },
+            player,
+            column,
+        ) = waiting_for_column(start).unwrap();
         receive(&mut app, connection, &LEVEL_CHUNKS_LOAD_START).unwrap();
         for _ in 0..5 {
             app.world_mut().run_schedule(FixedUpdate);
@@ -516,7 +528,7 @@ mod wire {
 
         app.world_mut()
             .resource_mut::<ColumnStore>()
-            .insert(spawn_column, column);
+            .insert(SPAWN_COLUMN, column);
         for _ in 0..3 {
             app.world_mut().run_schedule(FixedUpdate);
         }
@@ -604,17 +616,16 @@ mod wire {
 
     #[test]
     fn the_previous_position_is_the_teleport_target_and_then_the_start_of_each_tick() {
-        let session = session(DVec3::ZERO);
-        let player = session.player;
-        let Joined {
-            mut app,
-            server: _server,
-            connection,
-        } = joined(session.app).unwrap();
-        let spawn_column = ColumnPos::new(0, 0);
-        let column = take_column(&mut app, spawn_column).unwrap();
+        let (
+            Joined {
+                mut app,
+                server: _server,
+                connection,
+            },
+            player,
+            column,
+        ) = waiting_for_column(DVec3::ZERO).unwrap();
         let target = DVec3::new(8.5, FLOOR_TOP + 1.0, 8.5);
-        receive(&mut app, connection, &login(GameMode::Survival).unwrap()).unwrap();
         receive(&mut app, connection, &LEVEL_CHUNKS_LOAD_START).unwrap();
         let look = Look {
             yaw: 30.0,
@@ -637,7 +648,7 @@ mod wire {
 
         app.world_mut()
             .resource_mut::<ColumnStore>()
-            .insert(spawn_column, column);
+            .insert(SPAWN_COLUMN, column);
         let mut start = current;
         for _ in 0..3 {
             app.world_mut().run_schedule(FixedUpdate);

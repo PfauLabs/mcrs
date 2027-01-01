@@ -117,30 +117,17 @@ mod tests {
     use mcrs_minecraft_item_component_key::component_type::ComponentType;
     use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
     use mcrs_minecraft_item_stack::{ItemTemplate, MaxStackSize, PatchEntry, UndecodedWireValue};
-    use mcrs_minecraft_item_stack_fixtures::report_names;
-    use mcrs_minecraft_item_table::{DefinitionFile, bake};
+    use mcrs_minecraft_registry_fixtures::item_table;
 
     #[test]
     fn stk_pat_004_set_kind_normalizes_the_patch_against_the_new_prototype() {
-        let definitions = [
-            (0, "minecraft:worn", r#"{"minecraft:damage": 0}"#),
-            (1, "minecraft:small", r#"{"minecraft:max_stack_size": 16}"#),
-        ]
-        .map(|(id, name, components)| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
-            )
-        });
-        let names = report_names().expect("the report names load");
-        let items = bake(
-            definitions.iter().map(|source| DefinitionFile {
-                name: "test",
-                bytes: source.as_bytes(),
-            }),
-            names,
-        )
-        .expect("the test items bake")
-        .table;
+        let items = item_table(
+            [
+                ("minecraft:worn", r#"{"minecraft:damage": 0}"#),
+                ("minecraft:small", r#"{"minecraft:max_stack_size": 16}"#),
+            ]
+            .map(|(name, components)| (name.to_owned(), components)),
+        );
         let one = Count::new(1).expect("a count above 0");
         let repair_cost = || {
             PatchEntry::Value(UndecodedWireValue::new(

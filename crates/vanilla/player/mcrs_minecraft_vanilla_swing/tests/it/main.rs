@@ -22,12 +22,12 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{ServerboundPlayerAction, ServerboundPunch};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_registry_fixtures::{item_table, test_registries};
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_swing::SwingTracker;
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
@@ -38,20 +38,17 @@ const SPEAR: Kind = Kind(2);
 
 fn test_app() -> App {
     let mut app = App::new();
-    let files = [
-        r#"{"format_version":"1.21.130","minecraft:item":{"description":{"identifier":"minecraft:air","protocol_id":0},"components":{}}}"#,
-        r#"{"format_version":"1.21.130","minecraft:item":{"description":{"identifier":"minecraft:stick","protocol_id":1},"components":{"minecraft:max_stack_size":64}}}"#,
-        r#"{"format_version":"1.21.130","minecraft:item":{"description":{"identifier":"minecraft:spear","protocol_id":2},"components":{"minecraft:max_stack_size":1,"minecraft:piercing_weapon":{},"minecraft:attack_animation":{"type":"stab","duration":12}}}}"#,
-    ];
-    let table = bake(
-        files.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        &RegistryNames::new(test_registries(), &ItemTable::leak([])),
-    )
-    .unwrap()
-    .table;
+    let table = item_table(
+        [
+            ("minecraft:air", "{}"),
+            ("minecraft:stick", r#"{"minecraft:max_stack_size":64}"#),
+            (
+                "minecraft:spear",
+                r#"{"minecraft:max_stack_size":1,"minecraft:piercing_weapon":{},"minecraft:attack_animation":{"type":"stab","duration":12}}"#,
+            ),
+        ]
+        .map(|(name, components)| (name.to_owned(), components)),
+    );
     let world = app.world_mut();
     world.insert_resource(CurrentRegistries::new(test_registries().clone()));
     world.insert_resource(table);

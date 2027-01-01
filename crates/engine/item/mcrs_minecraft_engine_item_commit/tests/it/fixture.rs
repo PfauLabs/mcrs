@@ -15,10 +15,8 @@ use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_registry_fixtures::item_table;
 
 pub const PLAIN: Kind = Kind(0);
 pub const LORED: Kind = Kind(1);
@@ -32,24 +30,7 @@ const DEFINITIONS: [(&str, &str); 2] = [
 ];
 
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let sources: Vec<String> = (0u16..)
-        .zip(DEFINITIONS)
-        .map(|(id, (name, components))| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
-            )
-        })
-        .collect();
-    let names = report_names().expect("the report names load");
-    bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        names,
-    )
-    .expect("the test items bake")
-    .table
+    item_table(DEFINITIONS.map(|(name, components)| (name.to_owned(), components)))
 });
 
 pub fn count(count: u8) -> Count {
