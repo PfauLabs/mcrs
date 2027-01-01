@@ -605,7 +605,7 @@ fn layouts_777() -> &'static Layouts {
     layouts(777).unwrap()
 }
 
-const NESTED_PAYLOAD: usize = 2 << 20;
+const NESTED_PAYLOAD: usize = 1 << 20;
 
 fn nested_entity_data(depth: usize) -> Compound {
     let mut data = Compound::new();
