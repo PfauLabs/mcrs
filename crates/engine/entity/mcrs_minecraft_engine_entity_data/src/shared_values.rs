@@ -4,27 +4,13 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
     SHARED_FLAG_GLOWING, SHARED_FLAG_INVISIBLE, SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT,
 };
 
-use crate::entry_value::{BitsValue, EntryData, EntryValue, flag_value};
+use crate::entry_value::{EntryData, EntryValue, flag_bits, flag_value};
 
 flag_value!(Glowing = SHARED_FLAG_GLOWING);
 
-impl BitsValue for Invisible {
-    fn bits(&self) -> u8 {
-        if self.0 { SHARED_FLAG_INVISIBLE } else { 0 }
-    }
-}
-
-impl BitsValue for ShiftKey {
-    fn bits(&self) -> u8 {
-        if self.0 { SHARED_FLAG_SHIFT } else { 0 }
-    }
-}
-
-impl BitsValue for PlayerSprinting {
-    fn bits(&self) -> u8 {
-        if self.0 { SHARED_FLAG_SPRINT } else { 0 }
-    }
-}
+flag_bits!(Invisible = SHARED_FLAG_INVISIBLE);
+flag_bits!(ShiftKey = SHARED_FLAG_SHIFT);
+flag_bits!(PlayerSprinting = SHARED_FLAG_SPRINT);
 
 impl EntryValue for NameVisible {
     fn entry(&self) -> EntryData {

@@ -49,13 +49,16 @@ impl MobTrackers {
 
     pub(crate) fn spawn(&mut self, subject: EntityId, spawn: &MobSpawn, tick: u64) {
         let (entries, spawn_data) = match &spawn.look {
-            SpawnLook::Mob(looks) => (Entries::living(looks, &spawn.entries), VarInt(0)),
+            SpawnLook::Mob(looks) => (
+                Entries::listed(&looks.type_entries, &spawn.entries),
+                VarInt(0),
+            ),
             SpawnLook::Item(stack) => (Entries::Item(stack.clone()), VarInt(0)),
             SpawnLook::FallingBlock { state, start } => (
                 Entries::FallingBlock(*start),
                 VarInt(i32::from(state.number())),
             ),
-            SpawnLook::Custom { data } => (Entries::custom(&spawn.entries), VarInt(*data)),
+            SpawnLook::Custom { data } => (Entries::listed(&[], &spawn.entries), VarInt(*data)),
             _ => {
                 tracing::warn!("a mob spawn has a look that the codec does not know");
                 return;

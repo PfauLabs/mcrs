@@ -117,7 +117,7 @@ impl MobTracker {
     }
 
     pub(crate) fn record_entries(&mut self, entries: &[ReportedEntry]) {
-        if !matches!(self.entries, Entries::Custom(_) | Entries::Living(_)) {
+        if !matches!(self.entries, Entries::Listed(_)) {
             return;
         }
         self.entries.merge(entries);
@@ -466,7 +466,7 @@ mod tests {
     use crate::mob_spawn_fixture::mob_spawn;
     use mcrs_minecraft_entity_kind::is_living;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
-    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, MobLooks};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
     use mcrs_minecraft_replication::record;
     use mcrs_minecraft_wire::Decode;
     use mcrs_voxel::BlockPos;
@@ -529,20 +529,10 @@ mod tests {
         let states = fall(70);
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::living(&MobLooks::default(), &[]),
+            Entries::listed(&[], &[]),
             0,
         );
-        let mut updates: Vec<(u64, Bytes)> = Vec::new();
-        for (tick, state) in (0..).zip(&states) {
-            tracker.record(*state);
-            let mut out = BytesMut::new();
-            tracker
-                .tick(ID, tick, &mut SubjectAttributes::default(), &mut out)
-                .unwrap();
-            if !out.is_empty() {
-                updates.push((tick, out.freeze()));
-            }
-        }
+        let updates = updates(&mut tracker, &states);
 
         assert_eq!(
             updates[0],
@@ -574,20 +564,7 @@ mod tests {
             .find(|(tick, _)| *tick >= landing)
             .unwrap()
             .clone();
-        let expected_sync = record(&ClientboundEntityPositionSync {
-            entity_id: ID,
-            position: PositionPath::Stepped {
-                steps: vec![PositionStep {
-                    position: DVec3::new(0.5, FLOOR, 4.5),
-                    tick_offset: VarInt(3),
-                }],
-                start_immediately: false,
-            },
-            look: Look::default(),
-            head_yaw: 0.0,
-            on_ground: true,
-        })
-        .unwrap();
+        let expected_sync = stepped_sync(DVec3::new(0.5, FLOOR, 4.5), 0.0, true);
         assert_eq!(
             sync,
             Bytes::from([motion(RESTING), expected_sync].concat()),
@@ -614,35 +591,17 @@ mod tests {
         }
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::living(&MobLooks::default(), &[]),
+            Entries::listed(&[], &[]),
             0,
         );
+        let rotate = record(&ClientboundRotateHead {
+            entity_id: ID,
+            y_head_rot: ByteAngle::from_degrees(90.0),
+        })
+        .unwrap();
+        let sync_head = stepped_sync(DVec3::new(0.5, FLOOR, 4.5), 90.0, true);
         let mut found = false;
-        for (tick, state) in (0..).zip(&states) {
-            tracker.record(*state);
-            let mut out = BytesMut::new();
-            tracker
-                .tick(ID, tick, &mut SubjectAttributes::default(), &mut out)
-                .unwrap();
-            let rotate = record(&ClientboundRotateHead {
-                entity_id: ID,
-                y_head_rot: ByteAngle::from_degrees(90.0),
-            })
-            .unwrap();
-            let sync_head = record(&ClientboundEntityPositionSync {
-                entity_id: ID,
-                position: PositionPath::Stepped {
-                    steps: vec![PositionStep {
-                        position: DVec3::new(0.5, FLOOR, 4.5),
-                        tick_offset: VarInt(3),
-                    }],
-                    start_immediately: false,
-                },
-                look: Look::default(),
-                head_yaw: 90.0,
-                on_ground: true,
-            })
-            .unwrap();
+        for (_, out) in updates(&mut tracker, &states) {
             let has = |needle: &Bytes| {
                 out.windows(needle.len())
                     .any(|window| window == &needle[..])
@@ -661,6 +620,23 @@ mod tests {
             position: PositionPath::Linear(position),
             look: Look::default(),
             head_yaw: 0.0,
+            on_ground,
+        })
+        .unwrap()
+    }
+
+    fn stepped_sync(position: DVec3, head_yaw: f32, on_ground: bool) -> Bytes {
+        record(&ClientboundEntityPositionSync {
+            entity_id: ID,
+            position: PositionPath::Stepped {
+                steps: vec![PositionStep {
+                    position,
+                    tick_offset: VarInt(3),
+                }],
+                start_immediately: false,
+            },
+            look: Look::default(),
+            head_yaw,
             on_ground,
         })
         .unwrap()
@@ -908,25 +884,11 @@ mod tests {
                 .into_iter()
                 .filter(|(tick, bytes)| {
                     let position = states[*tick as usize].position;
-                    let path = if is_living(kind) && *tick > 0 {
-                        PositionPath::Stepped {
-                            steps: vec![PositionStep {
-                                position,
-                                tick_offset: VarInt(3),
-                            }],
-                            start_immediately: false,
-                        }
+                    let sync = if is_living(kind) && *tick > 0 {
+                        stepped_sync(position, 0.0, false)
                     } else {
-                        PositionPath::Linear(position)
+                        sync(position, false)
                     };
-                    let sync = record(&ClientboundEntityPositionSync {
-                        entity_id: ID,
-                        position: path,
-                        look: Look::default(),
-                        head_yaw: 0.0,
-                        on_ground: false,
-                    })
-                    .unwrap();
                     *bytes == sync
                 })
                 .map(|(tick, _)| tick)
@@ -958,8 +920,11 @@ mod tests {
             position: DVec3::new(0.5, -40.0, 4.5),
             ..MobState::default()
         };
-        let mut tracker =
-            MobTracker::new(&mob_spawn(EntityType::Item, spawn), Entries::custom(&[]), 0);
+        let mut tracker = MobTracker::new(
+            &mob_spawn(EntityType::Item, spawn),
+            Entries::listed(&[], &[]),
+            0,
+        );
         tracker
             .tick(
                 ID,

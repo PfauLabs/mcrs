@@ -65,7 +65,7 @@ impl MobSignal {
         !matches!(self, Self::Swing { .. })
     }
 
-    pub fn encode(self, subject: EntityId) -> Result<Option<Bytes>, PacketError> {
+    pub fn encode(self, subject: EntityId) -> Result<Bytes, PacketError> {
         let entity_id = wire_id(subject);
         let event = |entity_status| {
             record(&ClientboundEntityEvent {
@@ -73,22 +73,22 @@ impl MobSignal {
                 entity_status,
             })
         };
-        let packet = match self {
+        match self {
             Self::Hurt { damage_type } => record(&ClientboundDamageEvent {
                 entity_id,
                 damage_type: VarInt(i32::from(damage_type.number())),
                 cause_entity_id: VarInt(0),
                 direct_entity_id: VarInt(0),
                 source_position: None,
-            })?,
-            Self::Died => event(ClientboundEntityEvent::DIED)?,
-            Self::Removed => event(ClientboundEntityEvent::REMOVED)?,
-            Self::Drown => event(ClientboundEntityEvent::DROWN)?,
+            }),
+            Self::Died => event(ClientboundEntityEvent::DIED),
+            Self::Removed => event(ClientboundEntityEvent::REMOVED),
+            Self::Drown => event(ClientboundEntityEvent::DROWN),
             Self::Taken { collector, amount } => record(&ClientboundTakeItemEntity {
                 item_id: entity_id,
                 player_id: wire_id(collector),
                 amount: VarInt(amount),
-            })?,
+            }),
             Self::Swing {
                 hand,
                 animation,
@@ -98,11 +98,11 @@ impl MobSignal {
                 hand,
                 animation,
                 duration: VarInt(duration),
-            })?,
+            }),
             Self::Motion { velocity } => record(&ClientboundSetEntityMotion {
                 entity_id,
                 velocity: LpVec3(velocity),
-            })?,
+            }),
             Self::Teleported {
                 position,
                 velocity,
@@ -115,8 +115,7 @@ impl MobSignal {
                 look,
                 relatives: RelativeFlags::empty(),
                 on_ground,
-            })?,
-        };
-        Ok(Some(packet))
+            }),
+        }
     }
 }
