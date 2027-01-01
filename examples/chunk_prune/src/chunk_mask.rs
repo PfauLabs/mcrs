@@ -10,6 +10,10 @@ pub struct ChunkMask {
 }
 
 impl ChunkMask {
+    pub const FULL: Self = Self {
+        rows: [u32::MAX; RegionPos::SIZE],
+    };
+
     pub fn insert(&mut self, pos: ColumnPos) {
         if let Some(row) = self.rows.get_mut(RegionPos::local_z(pos) as usize) {
             *row |= 1 << RegionPos::local_x(pos);

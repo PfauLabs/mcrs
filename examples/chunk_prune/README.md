@@ -30,6 +30,8 @@ These chunks always stay:
   after this field.
 - Each chunk of a region whose region, entities or poi file has a damaged
   header or is shorter than its header. The report gives the damage.
+- Each chunk that is within the radius of a region whose region file has such
+  damage. The example counts the whole area of that region as kept chunks.
 
 A removed chunk also leaves the files of `entities/` and `poi/`, and its `.mcc`
 files are deleted. The example also deletes each `.mcc` file whose chunk is in no
@@ -45,9 +47,9 @@ The exit status tells the result:
   status.
 - 1: a wrong argument, a world with no dimension, a world that another process
   uses, a read or write error, or a `chunk_tickets.dat` that the example cannot
-  read. The reason is on the standard error. After an unreadable
-  `chunk_tickets.dat` the example does not change that dimension, and it
-  continues with the next one. Each other error stops the run.
+  read or that has another `DataVersion`. The reason is on the standard error.
+  After such a `chunk_tickets.dat` the example does not change that dimension,
+  and it continues with the next one. Each other error stops the run.
 
 The example works on one dimension at a time, in this order. It changes the
 files of `entities/` and `poi/` and forces them to the disk. Then it changes the
@@ -60,8 +62,6 @@ delete them.
 The limits:
 
 - Make a backup of the world first. A removed chunk does not come back.
-- A region file of 0 bytes lists no chunk, so it does not protect the chunks
-  near it.
 - Stop the server first. The example takes `session.lock`, and it does not start
   while a server holds it.
 - Run it as the user that owns the world, because the example makes new files.

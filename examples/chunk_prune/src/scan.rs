@@ -96,6 +96,7 @@ impl Workspace {
         if let Err(damage) = header.check() {
             let path = folder.join(region_file_name(pos));
             region.damage = Some(UntouchedRegion { path, damage });
+            region.keep = ChunkMask::FULL;
             return Ok(region);
         }
         region.keep = header
