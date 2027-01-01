@@ -8,6 +8,8 @@ use core::mem;
 
 #[cfg(feature = "wire")]
 use mcrs_minecraft_wire::{Decode, Encode, Sink};
+#[cfg(feature = "serde")]
+use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
 
 use crate::big_endian::{BigEndian, IntArray, LongArray};
 use crate::budget::Budget;
@@ -17,9 +19,7 @@ use crate::error::{MAX_DEPTH, MalformedString, ReadError, WriteError};
 use crate::kind::{
     BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, INT_ID, Kind, LIST_ID, LONG_ID, STRING_ID,
 };
-use crate::number::{
-    Number, double_identity, float_identity, positive_zero_f32, positive_zero_f64,
-};
+use crate::number::{Number, positive_zero_f32, positive_zero_f64};
 use crate::payload::{
     Encoded, Head, OPENED, Place, RARE, Short, bare, digest_bytes, mix, root_kind, short_entry,
 };
@@ -419,12 +419,10 @@ fn full_leaf(v: TagView<'_, '_>) -> Tag {
 }
 
 fn full(v: TagView<'_, '_>) -> Tag {
-    if let Some(l) = v.as_list() {
-        full_list(l)
-    } else if let Some(c) = v.as_compound() {
-        full_compound(c)
-    } else {
-        full_leaf(v)
+    match v.content() {
+        Content::List(l) => full_list(l),
+        Content::Compound(c) => full_compound(c),
+        _ => full_leaf(v),
     }
 }
 
@@ -444,6 +442,25 @@ fn full_compound(c: CompoundView<'_, '_>) -> Tag {
         out.push((TagString::wire(e.key().as_bytes()), full(e.value())));
     }
     Tag::Compound(Compound(Body::Owned(unite_repeated_keys(out))))
+}
+
+macro_rules! kind_of {
+    ($tag:expr) => {
+        match $tag {
+            Self::Byte(_) => Kind::Byte,
+            Self::Short(_) => Kind::Short,
+            Self::Int(_) => Kind::Int,
+            Self::Long(_) => Kind::Long,
+            Self::Float(_) => Kind::Float,
+            Self::Double(_) => Kind::Double,
+            Self::ByteArray(_) => Kind::ByteArray,
+            Self::String(_) => Kind::String,
+            Self::List(_) => Kind::List,
+            Self::Compound(_) => Kind::Compound,
+            Self::IntArray(_) => Kind::IntArray,
+            Self::LongArray(_) => Kind::LongArray,
+        }
+    };
 }
 
 impl Tag {
@@ -498,6 +515,7 @@ impl Tag {
         Ok(tag)
     }
 
+    #[inline(never)]
     pub fn from_encoded(encoded: EncodedTag<'_>) -> Result<Self, MalformedString> {
         Self::read_payload(
             &mut encoded.payload(),
@@ -521,20 +539,7 @@ impl Tag {
     #[inline(always)]
     #[must_use]
     pub fn kind(&self) -> Kind {
-        match self {
-            Self::Byte(_) => Kind::Byte,
-            Self::Short(_) => Kind::Short,
-            Self::Int(_) => Kind::Int,
-            Self::Long(_) => Kind::Long,
-            Self::Float(_) => Kind::Float,
-            Self::Double(_) => Kind::Double,
-            Self::ByteArray(_) => Kind::ByteArray,
-            Self::String(_) => Kind::String,
-            Self::List(_) => Kind::List,
-            Self::Compound(_) => Kind::Compound,
-            Self::IntArray(_) => Kind::IntArray,
-            Self::LongArray(_) => Kind::LongArray,
-        }
+        kind_of!(self)
     }
 
     #[inline]
@@ -565,12 +570,7 @@ impl Tag {
             Self::Compound(x) => x.heap_bytes(),
             Self::IntArray(x) => size_of_val(x.view().as_chunks()),
             Self::LongArray(x) => size_of_val(x.view().as_chunks()),
-            Self::Byte(_)
-            | Self::Short(_)
-            | Self::Int(_)
-            | Self::Long(_)
-            | Self::Float(_)
-            | Self::Double(_) => 0,
+            _ => 0,
         }
     }
 
@@ -713,20 +713,7 @@ impl<'t> TagRef<'t> {
     #[inline]
     #[must_use]
     pub fn kind(self) -> Kind {
-        match self {
-            Self::Byte(_) => Kind::Byte,
-            Self::Short(_) => Kind::Short,
-            Self::Int(_) => Kind::Int,
-            Self::Long(_) => Kind::Long,
-            Self::Float(_) => Kind::Float,
-            Self::Double(_) => Kind::Double,
-            Self::ByteArray(_) => Kind::ByteArray,
-            Self::String(_) => Kind::String,
-            Self::List(_) => Kind::List,
-            Self::Compound(_) => Kind::Compound,
-            Self::IntArray(_) => Kind::IntArray,
-            Self::LongArray(_) => Kind::LongArray,
-        }
+        kind_of!(self)
     }
 
     #[inline]
@@ -1630,17 +1617,13 @@ impl<K: Into<TagString>> Extend<(K, Tag)> for Compound {
 fn digest_leaf(t: TagRef<'_>) -> u64 {
     let kind = t.kind().id().into();
     match t {
-        TagRef::Byte(x) => mix(kind, x as u64),
-        TagRef::Short(x) => mix(kind, x as u64),
-        TagRef::Int(x) => mix(kind, x as u64),
-        TagRef::Long(x) => mix(kind, x as u64),
-        TagRef::Float(x) => mix(kind, float_identity(positive_zero_f32(x)).into()),
-        TagRef::Double(x) => mix(kind, double_identity(positive_zero_f64(x))),
         TagRef::ByteArray(x) => digest_bytes(kind, x),
         TagRef::String(x) => digest_bytes(kind, &x.utf8()),
         TagRef::IntArray(x) => digest_bytes(kind, x.as_chunks().as_flattened()),
         TagRef::LongArray(x) => digest_bytes(kind, x.as_chunks().as_flattened()),
-        TagRef::List(_) | TagRef::Compound(_) => kind,
+        number => number
+            .as_number()
+            .map_or(kind, |number| mix(kind, number.identity())),
     }
 }
 
@@ -1676,21 +1659,14 @@ fn same(a: TagRef<'_>, b: TagRef<'_>) -> bool {
     match (a, b) {
         (TagRef::Compound(a), TagRef::Compound(b)) => same_compound(a, b),
         (TagRef::List(a), TagRef::List(b)) => same_list(a, b),
-        (TagRef::Byte(a), TagRef::Byte(b)) => a == b,
-        (TagRef::Short(a), TagRef::Short(b)) => a == b,
-        (TagRef::Int(a), TagRef::Int(b)) => a == b,
-        (TagRef::Long(a), TagRef::Long(b)) => a == b,
-        (TagRef::Float(a), TagRef::Float(b)) => {
-            float_identity(positive_zero_f32(a)) == float_identity(positive_zero_f32(b))
-        }
-        (TagRef::Double(a), TagRef::Double(b)) => {
-            double_identity(positive_zero_f64(a)) == double_identity(positive_zero_f64(b))
-        }
         (TagRef::String(a), TagRef::String(b)) => a == b,
         (TagRef::ByteArray(a), TagRef::ByteArray(b)) => a == b,
         (TagRef::IntArray(a), TagRef::IntArray(b)) => a == b,
         (TagRef::LongArray(a), TagRef::LongArray(b)) => a == b,
-        _ => false,
+        _ => match (a.as_number(), b.as_number()) {
+            (Some(x), Some(y)) => a.kind() == b.kind() && x.identity() == y.identity(),
+            _ => false,
+        },
     }
 }
 
@@ -1738,26 +1714,6 @@ fn by_key<'t>(
     entries
 }
 
-impl PartialEq for Tag {
-    fn eq(&self, other: &Self) -> bool {
-        same(self.view(), other.view())
-    }
-}
-
-impl Eq for Tag {}
-
-impl Hash for Tag {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        state.write_u64(digest(self.view()));
-    }
-}
-
-impl fmt::Debug for Tag {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.view().fmt(formatter)
-    }
-}
-
 impl PartialEq for TagRef<'_> {
     fn eq(&self, other: &Self) -> bool {
         same(*self, *other)
@@ -1766,8 +1722,8 @@ impl PartialEq for TagRef<'_> {
 
 impl Eq for TagRef<'_> {}
 
-macro_rules! container_traits {
-    ($owned:ident, $view:ident, $entries:ident) => {
+macro_rules! owned_traits {
+    ($($owned:ident => $tag:expr),*) => {$(
         impl PartialEq for $owned {
             fn eq(&self, other: &Self) -> bool {
                 self.view() == other.view()
@@ -1778,7 +1734,7 @@ macro_rules! container_traits {
 
         impl Hash for $owned {
             fn hash<H: Hasher>(&self, state: &mut H) {
-                state.write_u64(digest(TagRef::$owned(self.view())));
+                state.write_u64(digest($tag(self.view())));
             }
         }
 
@@ -1787,7 +1743,13 @@ macro_rules! container_traits {
                 self.view().fmt(formatter)
             }
         }
+    )*};
+}
 
+owned_traits!(Tag => TagRef::from, List => TagRef::List, Compound => TagRef::Compound);
+
+macro_rules! container_traits {
+    ($owned:ident, $view:ident, $entries:ident) => {
         impl PartialEq for $view<'_> {
             fn eq(&self, other: &Self) -> bool {
                 same(TagRef::$owned(*self), TagRef::$owned(*other))
@@ -1850,6 +1812,44 @@ impl From<Number> for Tag {
             Number::Float(value) => Self::float(value),
             Number::Double(value) => Self::double(value),
         }
+    }
+}
+
+#[cfg(feature = "serde")]
+pub const NBT_COMPOUND_TAG: &str = "__nbt_compound";
+
+#[cfg(feature = "serde")]
+impl<'de> Deserialize<'de> for Compound {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct CompoundVisitor;
+
+        impl<'de> Visitor<'de> for CompoundVisitor {
+            type Value = Compound;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("an NBT compound")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Compound, A::Error> {
+                core::iter::from_fn(|| map.next_entry::<String, Tag>().transpose()).collect()
+            }
+
+            fn visit_bytes<E: de::Error>(self, payload: &[u8]) -> Result<Compound, E> {
+                match Tag::from_encoded(EncodedTag::from_parts(Kind::Compound, payload)) {
+                    Ok(Tag::Compound(compound)) => Ok(compound),
+                    _ => Err(E::custom("the bytes are not an NBT compound")),
+                }
+            }
+
+            fn visit_newtype_struct<D: Deserializer<'de>>(
+                self,
+                d: D,
+            ) -> Result<Compound, D::Error> {
+                d.deserialize_map(self)
+            }
+        }
+
+        deserializer.deserialize_newtype_struct(NBT_COMPOUND_TAG, CompoundVisitor)
     }
 }
 

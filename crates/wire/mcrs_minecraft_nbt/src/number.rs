@@ -81,6 +81,17 @@ impl Number {
         }
     }
 
+    pub(crate) fn identity(self) -> u64 {
+        match self {
+            Self::Byte(value) => value as u64,
+            Self::Short(value) => value as u64,
+            Self::Int(value) => value as u64,
+            Self::Long(value) => value as u64,
+            Self::Float(value) => float_identity(value).into(),
+            Self::Double(value) => double_identity(value),
+        }
+    }
+
     to_integer!(to_i32: i32, to_i64: i64);
 
     to_float!(to_f32: f32, to_f64: f64);
