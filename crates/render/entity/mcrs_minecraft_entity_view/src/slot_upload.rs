@@ -113,7 +113,6 @@ pub struct SlotArena {
     dirty_culls: DirtyPages,
     dirty_states: DirtyPages,
     dirty_inputs: DirtyPages,
-    live: u32,
 }
 
 const NOT_PENDING: u32 = u32::MAX;
@@ -122,16 +121,6 @@ impl SlotArena {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-
-    #[must_use]
-    pub fn len(&self) -> u32 {
-        self.live
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.live == 0
     }
 
     #[must_use]
@@ -157,7 +146,6 @@ impl SlotArena {
         if let Some(bits) = self.validity.get_mut((slot / PAGE_SLOTS) as usize) {
             *bits |= 1 << (slot % PAGE_SLOTS);
         }
-        self.live += 1;
         slot
     }
 
@@ -169,7 +157,6 @@ impl SlotArena {
             return;
         }
         *bits &= !(1 << (slot % PAGE_SLOTS));
-        self.live -= 1;
         self.write_cull(slot, CullRecord::default());
         self.free.push(slot);
     }

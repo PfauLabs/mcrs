@@ -8466,7 +8466,6 @@ dependencies = [
  "criterion",
  "futures-lite",
  "glam",
- "half",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_animation",
  "mcrs_minecraft_entity_library",

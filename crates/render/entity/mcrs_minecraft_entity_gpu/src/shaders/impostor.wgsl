@@ -65,16 +65,21 @@ fn take_layer(nearest: ptr<function, Nearest>, entry: u32, rect: vec4<f32>, quad
     }
 }
 
-@fragment
-fn fragment(in: VertexOutput) -> GBuffer {
-    let draw = impostor_draws[in.index];
+fn nearest_at(draw: ImpostorDraw, quad: vec2<f32>) -> Nearest {
     let tile_bits = bitcast<u32>(draw.axes.w);
     let tile = vec2<u32>(tile_bits & 0xffffu, tile_bits >> 16u);
     var nearest = Nearest(-1.0, vec3<f32>(0.0), vec3<f32>(0.0, 1.0, 0.0));
-    take_layer(&nearest, draw.words.x & 0xffffu, draw.rects[0], in.quad, tile);
-    take_layer(&nearest, draw.words.x >> 16u, draw.rects[1], in.quad, tile);
-    take_layer(&nearest, draw.words.y & 0xffffu, draw.rects[2], in.quad, tile);
-    take_layer(&nearest, draw.words.y >> 16u, draw.rects[3], in.quad, tile);
+    take_layer(&nearest, draw.words.x & 0xffffu, draw.rects[0], quad, tile);
+    take_layer(&nearest, draw.words.x >> 16u, draw.rects[1], quad, tile);
+    take_layer(&nearest, draw.words.y & 0xffffu, draw.rects[2], quad, tile);
+    take_layer(&nearest, draw.words.y >> 16u, draw.rects[3], quad, tile);
+    return nearest;
+}
+
+@fragment
+fn fragment(in: VertexOutput) -> GBuffer {
+    let draw = impostor_draws[in.index];
+    let nearest = nearest_at(draw, in.quad);
     if (nearest.depth < 0.0) {
         discard;
     }
@@ -84,19 +89,10 @@ fn fragment(in: VertexOutput) -> GBuffer {
 @fragment
 fn fragment_small(in: VertexOutput) -> GBuffer {
     let draw = impostor_draws[in.index];
-    let tile_bits = bitcast<u32>(draw.axes.w);
-    let tile = vec2<u32>(tile_bits & 0xffffu, tile_bits >> 16u);
-    var nearest = Nearest(-1.0, vec3<f32>(0.0), vec3<f32>(0.0, 1.0, 0.0));
-    take_layer(&nearest, draw.words.x & 0xffffu, draw.rects[0], in.quad, tile);
-    take_layer(&nearest, draw.words.x >> 16u, draw.rects[1], in.quad, tile);
-    take_layer(&nearest, draw.words.y & 0xffffu, draw.rects[2], in.quad, tile);
-    take_layer(&nearest, draw.words.y >> 16u, draw.rects[3], in.quad, tile);
+    var nearest = nearest_at(draw, in.quad);
     if (nearest.depth < 0.0) {
         let middle = vec2<f32>(draw.bounds.x + draw.bounds.y, draw.bounds.z + draw.bounds.w) * 0.5;
-        take_layer(&nearest, draw.words.x & 0xffffu, draw.rects[0], middle, tile);
-        take_layer(&nearest, draw.words.x >> 16u, draw.rects[1], middle, tile);
-        take_layer(&nearest, draw.words.y & 0xffffu, draw.rects[2], middle, tile);
-        take_layer(&nearest, draw.words.y >> 16u, draw.rects[3], middle, tile);
+        nearest = nearest_at(draw, middle);
     }
     return shade_impostor(draw, nearest);
 }

@@ -77,13 +77,7 @@ impl Pipelines {
         let expand_layout = compute_layout_of(&layouts.expand);
         let prepare_layout = compute_layout_of(&layouts.prepare);
         let args_pipeline_layout = compute_layout_of(&layouts.args);
-        let module = |label: &str, source: &str| {
-            device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(label),
-                source: wgpu::ShaderSource::Wgsl(source.into()),
-            })
-        };
-        let compute_module = module("entity compute", &header);
+        let compute_module = shader_module(device, "entity compute", &header);
         let pipeline = |layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, entry: &str| {
             device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
@@ -103,10 +97,7 @@ impl Pipelines {
             pipeline(&args_pipeline_layout, &compute_module, "impostor_draw_args");
         let impostor_prepare = pipeline(
             &prepare_layout,
-            &module(
-                "entity impostor prepare",
-                &(header.clone() + &impostor_constants(IMPOSTOR_PREPARE)),
-            ),
+            &shader_module(device, "entity impostor prepare", &prepare_source(&header)),
             "prepare",
         );
         let definitions = library
@@ -116,14 +107,12 @@ impl Pipelines {
             .map(|(index, definition)| {
                 let pose = definition.program.as_ref().ok().map(|program| {
                     let source = pose_source(&header, library, index, definition, program);
-                    let module = module(&definition.identifier, &source);
+                    let module = shader_module(device, &definition.identifier, &source);
                     pipeline(&pose_layout, &module, "pose")
                 });
-                let source = header.clone()
-                    + &EXPAND
-                        .replace("#{DEFINITION}", &index.to_string())
-                        .replace("#{LANES}", &definition.size.cuboids.to_string());
-                let expand = pipeline(&expand_layout, &module("entity expand", &source), "expand");
+                let source = expand_source(&header, index, definition);
+                let module = shader_module(device, "entity expand", &source);
+                let expand = pipeline(&expand_layout, &module, "expand");
                 DefinitionGpu { pose, expand }
             })
             .collect();
@@ -148,6 +137,28 @@ impl Pipelines {
     }
 }
 
+fn shader_module(device: &Device, label: &str, source: &str) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    })
+}
+
+fn prepare_source(header: &str) -> String {
+    header.to_owned() + &impostor_constants(IMPOSTOR_PREPARE)
+}
+
+fn expand_source(header: &str, index: usize, definition: &DefinitionTables) -> String {
+    header.to_owned()
+        + &EXPAND
+            .replace("#{DEFINITION}", &index.to_string())
+            .replace("#{LANES}", &definition.size.cuboids.to_string())
+}
+
+fn impostor_source() -> String {
+    COMMON.to_owned() + GBUFFER_ENCODE_WGSL + SHADING + &impostor_constants(IMPOSTOR)
+}
+
 fn pose_source(
     header: &str,
     library: &EntityLibrary,
@@ -156,11 +167,10 @@ fn pose_source(
     program: &PoseProgram,
 ) -> String {
     format!(
-        "{header}{}{}const PALETTE: u32 = {}u;\nconst DEFINITION: u32 = {index}u;\nconst DEATH_FLIP: f32 = {:?};\nconst INPUT_VALUES: u32 = {}u;\n{POSE}",
+        "{header}{}{}const PALETTE: u32 = {}u;\nconst DEFINITION: u32 = {index}u;\nconst INPUT_VALUES: u32 = {}u;\n{POSE}",
         mcrs_molang_gpu::LIBRARY,
         program.wgsl,
         definition.palette.len().max(1),
-        definition.death_flip,
         library.input_values(),
     )
 }
@@ -214,10 +224,7 @@ impl FigurePipelines {
         tables: DrawTables,
         targets: FigureTargets,
     ) -> Self {
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("entity figure"),
-            source: wgpu::ShaderSource::Wgsl(figure_source(tables, targets).into()),
-        });
+        let module = shader_module(device, "entity figure", &figure_source(tables, targets));
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("entity figure"),
             bind_group_layouts: &[Some(&layouts.draw), Some(&layouts.texture), Some(figure)],
@@ -277,13 +284,8 @@ fn render_pipelines(
     RenderPipeline,
     RenderPipeline,
 ) {
-    let module = |label: &str, source: &str| {
-        device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        })
-    };
-    let draw_module = module(
+    let draw_module = shader_module(
+        device,
         "entity draw",
         &draw_source(
             library.models.len(),
@@ -298,32 +300,27 @@ fn render_pipelines(
     });
     let gbuffer = targets.colors.map(|format| Some(color_target(format)));
     let depth = depth_state(targets.depth, targets.depth_compare);
-    let draw = render_pipeline(
-        device,
-        &draw_layout,
-        Stages {
-            module: &draw_module,
-            vertex: "vertex",
-            fragment: "fragment",
-            topology: wgpu::PrimitiveTopology::TriangleStrip,
-        },
-        &gbuffer,
-        depth.clone(),
-        1,
-    );
-    let draw_opaque = render_pipeline(
-        device,
-        &draw_layout,
-        Stages {
-            module: &draw_module,
-            vertex: "vertex",
-            fragment: "fragment_opaque",
-            topology: wgpu::PrimitiveTopology::TriangleStrip,
-        },
-        &gbuffer,
-        depth.clone(),
-        1,
-    );
+    let gbuffer_pipeline = |layout: &wgpu::PipelineLayout,
+                            module: &wgpu::ShaderModule,
+                            fragment: &str,
+                            topology: wgpu::PrimitiveTopology| {
+        render_pipeline(
+            device,
+            layout,
+            Stages {
+                module,
+                vertex: "vertex",
+                fragment,
+                topology,
+            },
+            &gbuffer,
+            depth.clone(),
+            1,
+        )
+    };
+    let strip = wgpu::PrimitiveTopology::TriangleStrip;
+    let draw = gbuffer_pipeline(&draw_layout, &draw_module, "fragment", strip);
+    let draw_opaque = gbuffer_pipeline(&draw_layout, &draw_module, "fragment_opaque", strip);
     let bake = render_pipeline(
         device,
         &draw_layout,
@@ -340,40 +337,16 @@ fn render_pipelines(
         depth_state(BAKE_DEPTH_FORMAT, wgpu::CompareFunction::GreaterEqual),
         1,
     );
-    let impostor_source =
-        COMMON.to_owned() + GBUFFER_ENCODE_WGSL + SHADING + &impostor_constants(IMPOSTOR);
     let impostor_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("entity impostor"),
         bind_group_layouts: &[Some(&layouts.impostor), Some(&layouts.impostor_textures)],
         immediate_size: 0,
     });
-    let impostor_module = module("entity impostor", &impostor_source);
-    let impostor = render_pipeline(
-        device,
-        &impostor_layout,
-        Stages {
-            module: &impostor_module,
-            vertex: "vertex",
-            fragment: "fragment",
-            topology: wgpu::PrimitiveTopology::TriangleList,
-        },
-        &gbuffer,
-        depth.clone(),
-        1,
-    );
-    let impostor_small = render_pipeline(
-        device,
-        &impostor_layout,
-        Stages {
-            module: &impostor_module,
-            vertex: "vertex",
-            fragment: "fragment_small",
-            topology: wgpu::PrimitiveTopology::TriangleList,
-        },
-        &gbuffer,
-        depth,
-        1,
-    );
+    let impostor_module = shader_module(device, "entity impostor", &impostor_source());
+    let list = wgpu::PrimitiveTopology::TriangleList;
+    let impostor = gbuffer_pipeline(&impostor_layout, &impostor_module, "fragment", list);
+    let impostor_small =
+        gbuffer_pipeline(&impostor_layout, &impostor_module, "fragment_small", list);
     (draw, draw_opaque, bake, impostor, impostor_small)
 }
 
@@ -711,17 +684,14 @@ mod tests {
         );
         check_bindings(
             "prepare",
-            &(header.clone() + &impostor_constants(IMPOSTOR_PREPARE)),
+            &prepare_source(&header),
             &[("prepare", &layouts::PREPARE)],
         );
         for (index, definition) in library.definitions.iter().enumerate() {
             let program = definition.program.as_ref().unwrap();
             let pose = pose_source(&header, &library, index, definition, program);
             check_bindings(&definition.identifier, &pose, &[("pose", &layouts::POSE)]);
-            let expand = header.clone()
-                + &EXPAND
-                    .replace("#{DEFINITION}", &index.to_string())
-                    .replace("#{LANES}", &definition.size.cuboids.to_string());
+            let expand = expand_source(&header, index, definition);
             check_bindings(
                 &definition.identifier,
                 &expand,
@@ -761,10 +731,7 @@ mod tests {
                 ("figure_fragment_opaque", &[(0, layouts::Slot::Frame)]),
             ],
         );
-        check_tint_rules(
-            "impostor",
-            &(COMMON.to_owned() + GBUFFER_ENCODE_WGSL + SHADING + &impostor_constants(IMPOSTOR)),
-        );
+        check_tint_rules("impostor", &impostor_source());
         check_tint_rules(
             "impostor cover",
             &impostor_constants(crate::impostor_atlas::COVER).replace("#{FIRST_COVER}", "0"),

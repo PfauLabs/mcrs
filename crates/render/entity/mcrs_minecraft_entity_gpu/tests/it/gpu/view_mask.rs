@@ -1,12 +1,8 @@
 use crate::support;
-use mcrs_minecraft_entity_gpu::{EntityFrameCounts, FrameUniform, RigBuffer};
-use mcrs_minecraft_entity_library::{
-    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TickRecord, f16_up,
-};
-use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
+use mcrs_minecraft_entity_gpu::{EntityFrameCounts, RigBuffer};
+use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, EntityPack, StateRecord};
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use wgpu::CommandEncoderDescriptor;
-
-const TICK: u32 = 1000;
 
 #[test]
 fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
@@ -24,38 +20,17 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
         .unwrap();
     let mut arena = SlotArena::new();
     let mut place = |views: EntityViews| {
-        let slot = arena.allocate();
-        arena.write_state(
-            slot,
+        support::place_rig(
+            &mut arena,
             StateRecord {
                 definition: definition as u16,
                 layer_mask: 1,
                 layers: [[model, 0], [0; 2], [0; 2], [0; 2]],
-                hurt_start: -1e9,
-                scale: f16_up(1.0),
-                clock_offset: TICK as i32,
-                input: u32::MAX,
                 ..StateRecord::default()
             },
-        );
-        arena.write_tick(
-            slot,
-            TICK,
-            TickRecord {
-                block: [0, 64, 0],
-                ..TickRecord::default()
-            },
-            Freshness::Fresh,
-        );
-        arena.write_cull(
-            slot,
-            CullRecord {
-                block: [0, 64, 0],
-                radius: f16_up(2.0),
-                flags: CULL_VALID | views.cull_flags(),
-            },
-        );
-        slot
+            [0, 64, 0],
+            views.cull_flags(),
+        )
     };
     let world = place(EntityViews::WORLD);
     let figure = place(EntityViews::FIGURE);
@@ -70,13 +45,7 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
     gpu.queue.submit([encoder.finish()]);
 
     for (view, drawn) in [(EntityViews::WORLD, world), (EntityViews::FIGURE, figure)] {
-        let frame = FrameUniform {
-            frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
-            tick: TICK,
-            viewport: [854.0, 480.0],
-            view: view.frame_bit(),
-            ..FrameUniform::default()
-        };
+        let frame = support::open_frame(view);
         let mut encoder = gpu
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());

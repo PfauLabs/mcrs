@@ -5,13 +5,10 @@ use mcrs_minecraft_entity_gpu::{
     EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer, tables_fit,
 };
 use mcrs_minecraft_entity_library::{
-    CULL_FULL_RIG_ONLY, CULL_VALID, Capacities, CullRecord, DefinitionSource, EntityLibrary,
-    EntityPack, StateRecord, TickRecord, f16_up,
+    CULL_FULL_RIG_ONLY, Capacities, DefinitionSource, EntityLibrary, EntityPack, StateRecord,
 };
-use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
-use wgpu::CommandEncoderDescriptor;
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 
-const TICK: u32 = 1000;
 const DEFINITIONS: usize = 20;
 const OVERFLOW: usize = 5;
 const UNIFORM_TABLE_BONES: usize = 1365;
@@ -22,48 +19,17 @@ fn place_entity(arena: &mut SlotArena, library: &EntityLibrary, definition: usiz
         .iter()
         .find_map(|model| *model)
         .unwrap();
-    let slot = arena.allocate();
-    arena.write_state(
-        slot,
+    support::place_rig(
+        arena,
         StateRecord {
             definition: definition as u16,
             layer_mask: 1,
             layers: [[model, 0], [0; 2], [0; 2], [0; 2]],
-            hurt_start: -1e9,
-            scale: f16_up(1.0),
-            clock_offset: TICK as i32,
-            input: u32::MAX,
             ..StateRecord::default()
         },
-    );
-    arena.write_tick(
-        slot,
-        TICK,
-        TickRecord {
-            block: [x, 64, 0],
-            ..TickRecord::default()
-        },
-        Freshness::Fresh,
-    );
-    arena.write_cull(
-        slot,
-        CullRecord {
-            block: [x, 64, 0],
-            radius: f16_up(2.0),
-            flags: CULL_VALID | CULL_FULL_RIG_ONLY | EntityViews::WORLD.cull_flags(),
-        },
-    );
-    slot
-}
-
-fn world_frame() -> FrameUniform {
-    FrameUniform {
-        frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
-        tick: TICK,
-        viewport: [854.0, 480.0],
-        view: EntityViews::WORLD.frame_bit(),
-        ..FrameUniform::default()
-    }
+        [x, 64, 0],
+        CULL_FULL_RIG_ONLY | EntityViews::WORLD.cull_flags(),
+    )
 }
 
 fn run_frame(
@@ -72,14 +38,7 @@ fn run_frame(
     arena: &mut SlotArena,
     frame: &FrameUniform,
 ) -> (EntityFrameCounts, Vec<[u32; 2]>, Vec<[f32; 4]>) {
-    let upload = arena.take_upload();
-    let mut encoder = gpu
-        .device
-        .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
-    entity_gpu.write_frame(&gpu.queue, frame, upload.slot_count);
-    entity_gpu.encode_compute(&mut encoder, None, None);
-    gpu.queue.submit([encoder.finish()]);
+    gpu.run_compute(entity_gpu, arena, frame);
 
     let counts = EntityFrameCounts::of(bytemuck::cast_slice(
         &gpu.read_rig(entity_gpu, RigBuffer::Counters),
@@ -119,7 +78,7 @@ fn more_than_sixteen_definitions_cull_bucket_pose_and_expand() {
 
     let capacities = Capacities::for_cap(library.largest_rig(), DEFINITIONS as u32);
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, 64);
-    let frame = world_frame();
+    let frame = support::open_frame(EntityViews::WORLD);
     let mut arena = SlotArena::new();
 
     let last_def = DEFINITIONS - 1;
@@ -205,7 +164,12 @@ fn a_rig_without_room_for_its_bones_is_not_in_the_visible_list() {
     let expected: BTreeSet<u32> = (0..4i32)
         .map(|i| place_entity(&mut arena, &library, pig_index, i * 2))
         .collect();
-    let (counts, visible, _) = run_frame(&gpu, &mut entity_gpu, &mut arena, &world_frame());
+    let (counts, visible, _) = run_frame(
+        &gpu,
+        &mut entity_gpu,
+        &mut arena,
+        &support::open_frame(EntityViews::WORLD),
+    );
     assert_eq!(counts.full_rigs, 2);
     assert_eq!(counts.dropped, 2);
     assert_eq!(counts.refused, 2);
@@ -243,7 +207,12 @@ fn a_library_with_more_bones_than_a_uniform_table_poses_its_last_definition() {
         let mut entity_gpu = gpu.entity_gpu(library, capacities, 64);
         let mut arena = SlotArena::new();
         place_entity(&mut arena, library, library.definitions.len() - 1, 0);
-        run_frame(&gpu, &mut entity_gpu, &mut arena, &world_frame())
+        run_frame(
+            &gpu,
+            &mut entity_gpu,
+            &mut arena,
+            &support::open_frame(EntityViews::WORLD),
+        )
     };
     let (counts, visible, bones) = pose_last(&many);
     assert_eq!(counts.full_rigs, 1);

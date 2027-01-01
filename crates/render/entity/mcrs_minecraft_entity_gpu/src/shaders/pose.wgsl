@@ -1,4 +1,5 @@
 const NO_INPUT: u32 = 0xffffffffu;
+const DEATH_FLIP: f32 = 90.0;
 
 var<private> rotation: array<vec3<f32>, PALETTE>;
 var<private> position: array<vec3<f32>, PALETTE>;

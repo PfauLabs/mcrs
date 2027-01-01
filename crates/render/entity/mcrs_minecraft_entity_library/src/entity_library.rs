@@ -30,7 +30,6 @@ pub struct DefinitionSource<'a> {
     pub rig: &'a Rig,
     pub geometries: &'a [Option<BakedGeometry>],
     pub controllers: &'a RenderControllers,
-    pub death_flip: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,14 +72,12 @@ pub struct DrawnBones {
 #[derive(Clone, Debug)]
 pub struct DefinitionTables {
     pub identifier: String,
-    pub first_model: u32,
     pub models: Vec<Option<u16>>,
     pub drawn_bones: Vec<DrawnBones>,
     pub pace: ScopeRate,
     pub palette: Vec<String>,
     pub part_masks: Vec<Vec<u16>>,
     pub size: RigSize,
-    pub death_flip: f32,
     pub program: Result<PoseProgram, PoseProgramError>,
     pub box_height: f32,
     pub baby_scale: f32,
@@ -95,13 +92,6 @@ impl DefinitionTables {
             expand_lanes: self.size.cuboids,
             spare: 0,
         }
-    }
-
-    #[must_use]
-    pub fn palette_entry(&self, name: &str) -> Option<usize> {
-        self.palette
-            .iter()
-            .position(|entry| entry.eq_ignore_ascii_case(name))
     }
 
     #[must_use]
@@ -222,7 +212,6 @@ impl EntityLibrary {
             })
             .collect();
         let first_geometry = baked.len();
-        let first_model = self.models.len() as u32;
         let mut models = Vec::with_capacity(source.geometries.len());
         let mut drawn_bones = Vec::with_capacity(source.geometries.len());
         let mut rest_points = Vec::new();
@@ -284,14 +273,12 @@ impl EntityLibrary {
         let (box_height, baby_scale) = box_size(&rig.identifier, &rest_points);
         DefinitionTables {
             identifier: rig.identifier.clone(),
-            first_model,
             models,
             drawn_bones,
             pace,
             part_masks: source.controllers.part_masks(&palette, HIDEABLE_ENTRIES),
             palette,
             size: RigSize::new(source.controllers, &records),
-            death_flip: source.death_flip,
             program,
             box_height,
             baby_scale,
@@ -559,7 +546,12 @@ mod tests {
         let library = EntityLibrary::build(&pack.sources(), &[], 1);
         let (definition, entity) = pack.entity("test:mob").unwrap();
         let tables = &library.definitions[definition];
-        let head = 1 << tables.palette_entry("head").unwrap();
+        let head = 1
+            << tables
+                .palette
+                .iter()
+                .position(|bone| bone == "head")
+                .unwrap();
         let mut vm = ScalarVm::new();
         let mut animation = EntityAnimation::new(&entity.rig, 0);
         for (baby, hidden) in [(false, head), (true, 0)] {
