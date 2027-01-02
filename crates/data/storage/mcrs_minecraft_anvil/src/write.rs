@@ -9,7 +9,7 @@ use mcrs_minecraft_core::VERSION;
 
 use crate::chunk::{Chunk, PackedData, RawChunk, RawLight, RawPalettedContainer, RawSection};
 use crate::chunk_error::ChunkError;
-use crate::palette::{BlockStateList, PaletteLookup, Properties};
+use crate::palette::{NamedEntry, PaletteLookup, Properties};
 use crate::record::NoEntities;
 use crate::structures::Structures;
 use crate::ticks::FluidTicks;
@@ -23,7 +23,7 @@ pub struct PaletteNames<V> {
 #[derive(Default)]
 struct Names {
     ids: HashMap<Box<[u8]>, usize>,
-    entries: BlockStateList,
+    entries: Vec<NamedEntry>,
     key: Vec<u8>,
 }
 
@@ -61,19 +61,14 @@ impl<V: SectionValue> PaletteNames<V> {
         let index = names.entries.len();
         let id = u16::try_from(index).ok().and_then(V::from_registry_id)?;
         names.ids.insert(names.key.as_slice().into(), index);
-        names.entries.push(name, properties);
+        names.entries.push(NamedEntry::new(name, &properties));
         Some(id)
     }
 
-    fn list(&self, ids: impl IntoIterator<Item = V>) -> Result<BlockStateList, V> {
-        let mut list = BlockStateList::default();
-        for id in ids {
-            let Some((name, properties)) = self.names.entries.get(usize::from(id.into())) else {
-                return Err(id);
-            };
-            list.push(name, properties.iter());
-        }
-        Ok(list)
+    fn list(&self, ids: impl IntoIterator<Item = V>) -> Result<Vec<&NamedEntry>, V> {
+        ids.into_iter()
+            .map(|id| self.names.entries.get(usize::from(id.into())).ok_or(id))
+            .collect()
     }
 }
 
@@ -156,12 +151,12 @@ pub fn write_chunk(
     Ok(out)
 }
 
-fn pack<K: SectionKind, V: SectionValue + Hash + Eq + Default, const DIM: usize>(
+fn pack<'n, K: SectionKind, V: SectionValue + Hash + Eq + Default, const DIM: usize>(
     container: &PalettedContainer<V, DIM>,
-    names: &PaletteNames<V>,
+    names: &'n PaletteNames<V>,
     y: i8,
     field: &'static str,
-) -> Result<RawPalettedContainer<'static, BlockStateList>, ChunkError> {
+) -> Result<RawPalettedContainer<'static, Vec<&'n NamedEntry>>, ChunkError> {
     const { assert!(DIM == K::SIZE) };
     let (listed, data) = match container {
         PalettedContainer::Homogeneous(value) => (names.list([*value]), None),
