@@ -84,7 +84,7 @@ impl<'w> ClickSlots<'w> {
             len: 0,
         };
         let slot = |index| parts.slot(layout.entry(index)?);
-        let entries = (0..layout.len()).filter_map(slot);
+        let entries = layout.indices().filter_map(slot);
         let inventory = (0..Holder::Inventory.slot_count()).map(|index| SlotRef {
             holder: player,
             index,
@@ -92,7 +92,7 @@ impl<'w> ClickSlots<'w> {
         for slot in entries.chain(iter::once(cursor)).chain(inventory) {
             read.add(slot, holder_slots, stacks);
         }
-        let pressed = (0..layout.len()).filter(|&index| buttons.contains(index));
+        let pressed = layout.indices().filter(|&index| buttons.contains(index));
         for slot in pressed.filter_map(slot) {
             read.refuse(slot);
         }

@@ -102,8 +102,8 @@ impl LocalInventory<'_, '_> {
         let Ok((layout, parts, _)) = self.menus.get(menu) else {
             return;
         };
-        let count = layout.len().min(u16::try_from(limit).unwrap_or(u16::MAX));
-        out.extend((0..count).map(|index| parts.slot(layout.entry(index)?)));
+        let entries = layout.indices().take(limit);
+        out.extend(entries.map(|index| parts.slot(layout.entry(index)?)));
     }
 
     pub(crate) fn set_state_id(&mut self, menu: Entity, state_id: i32) {

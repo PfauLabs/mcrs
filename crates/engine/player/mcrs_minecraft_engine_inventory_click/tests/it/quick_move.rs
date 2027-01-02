@@ -57,7 +57,8 @@ fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
             index: slot.index,
         };
         let layout = MenuLayout::INVENTORY;
-        (0..layout.len())
+        layout
+            .indices()
             .find(|&index| layout.entry(index) == Some(entry))
             .unwrap()
     };

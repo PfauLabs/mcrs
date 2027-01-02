@@ -52,7 +52,7 @@ pub(crate) fn apply_creative_packet(
     });
     let entry = u16::try_from(slot)
         .ok()
-        .filter(|index| (1..menu.len()).contains(index))
+        .filter(|&index| index > 0)
         .and_then(|index| menu.slot(index));
     if creative && fits && slot < 0 {
         let dropped = if let Some(mut drops) = drops {

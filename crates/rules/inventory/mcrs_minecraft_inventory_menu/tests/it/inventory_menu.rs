@@ -2,6 +2,9 @@ use std::collections::HashSet;
 
 use mcrs_minecraft_inventory_menu::MenuEntry;
 use mcrs_minecraft_inventory_menu::MenuLayout;
+use mcrs_minecraft_inventory_menu::MenuOrder;
+use mcrs_minecraft_inventory_menu::MenuRange;
+use mcrs_minecraft_inventory_menu::Route;
 use mcrs_minecraft_inventory_menu::RouteWhen;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::EquipSlot;
@@ -58,15 +61,17 @@ fn inv_mnu_001_entries_refer_to_the_slots_of_the_table() {
 }
 
 fn index_of(layout: &MenuLayout, slot: MenuEntry) -> Option<u16> {
-    (0..layout.len()).find(|&index| layout.entry(index) == Some(slot))
+    layout
+        .indices()
+        .find(|&index| layout.entry(index) == Some(slot))
 }
 
 #[test]
 fn inv_mnu_001_each_slot_of_the_holders_has_exactly_one_entry() {
     let layout = MenuLayout::INVENTORY;
-    assert_eq!(layout.len(), 46, "the inventory menu has 46 entries");
+    assert_eq!(layout.indices(), 0..46, "the inventory menu has 46 entries");
     let mut seen = HashSet::new();
-    for index in 0..layout.len() {
+    for index in layout.indices() {
         let slot = layout.entry(index).unwrap();
         assert!(seen.insert(slot), "{slot:?} has two entries");
         assert_eq!(index_of(&layout, slot), Some(index), "{slot:?}");
@@ -177,6 +182,65 @@ fn inv_mnu_005_pick_up_all_skips_the_craft_result_and_drag_permits_each_entry() 
 }
 
 #[test]
+fn a_new_layout_refuses_too_many_entries_and_routes_outside_its_entries() {
+    let up = |start: u16, end: u16| MenuRange::new(start, end, MenuOrder::Ascending);
+    let route = |from: MenuRange, to: MenuRange| Route {
+        from,
+        when: RouteWhen::Always,
+        to,
+    };
+    let wears = |target: u16| Route {
+        from: up(0, 27),
+        when: RouteWhen::Wears {
+            slot: EquipSlot::OffHand,
+            target,
+        },
+        to: up(27, 63),
+    };
+    let chest = route(up(0, 27), up(27, 63));
+    let cases: [(&str, u16, Vec<Route>, Option<u16>); 7] = [
+        (
+            "27 + 36 entries",
+            63,
+            vec![chest, route(up(27, 63), up(0, 27))],
+            Some(63),
+        ),
+        ("128 entries", 128, vec![], Some(128)),
+        ("129 entries", 129, vec![], None),
+        (
+            "from ends past the entries",
+            63,
+            vec![route(up(27, 64), up(0, 27))],
+            None,
+        ),
+        (
+            "to starts after it ends",
+            63,
+            vec![route(up(0, 27), up(40, 30))],
+            None,
+        ),
+        ("Wears names the last entry", 63, vec![wears(62)], Some(63)),
+        ("Wears names no entry", 63, vec![wears(63)], None),
+    ];
+    for (name, len, routes, expected) in cases {
+        let entries = (0..len).map(|index| entry(PLAYER, index)).collect();
+        let layout = MenuLayout::new(MenuType::Generic9x3, entries, routes);
+        assert_eq!(
+            layout.as_ref().map(MenuLayout::indices),
+            expected.map(|end| 0..end),
+            "{name}"
+        );
+        if let Some(layout) = layout {
+            assert_eq!(layout.kind(), Some(MenuType::Generic9x3), "{name}");
+            let last = len - 1;
+            assert!(layout.permits_pick_up_all(last), "{name}: the last entry");
+            assert!(layout.permits_drag(last), "{name}: the last entry");
+            assert!(!layout.permits_drag(len), "{name}: past the last entry");
+        }
+    }
+}
+
+#[test]
 fn ccs_mnu_001_002_generic_menus_hold_the_container_then_the_player_inventory() {
     const CONTAINER: u8 = 0;
     const PLAYER_PART: u8 = 1;
@@ -193,7 +257,7 @@ fn ccs_mnu_001_002_generic_menus_hold_the_container_then_the_player_inventory() 
     for (kind, n) in cases {
         let layout = MenuLayout::of(kind).expect("a generic menu type has a layout");
         assert_eq!(layout.kind(), Some(kind), "{kind:?}");
-        assert_eq!(layout.len(), n + 36, "{kind:?}");
+        assert_eq!(layout.indices(), 0..n + 36, "{kind:?}");
         let entries = [
             (0, Some(entry(CONTAINER, 0))),
             (n - 1, Some(entry(CONTAINER, n - 1))),

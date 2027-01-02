@@ -179,7 +179,7 @@ fn plan_click(
     if scratch.touched.is_empty() {
         return Some(planned);
     }
-    for entry in 0..layout.len() {
+    for entry in layout.indices() {
         let Some(slot) = layout.entry(entry).and_then(|entry| parts.slot(entry)) else {
             continue;
         };

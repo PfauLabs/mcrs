@@ -25,7 +25,12 @@ use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_inventory_menu::MenuEntry;
 use mcrs_minecraft_inventory_menu::MenuLayout;
+use mcrs_minecraft_inventory_menu::MenuOrder;
+use mcrs_minecraft_inventory_menu::MenuRange;
+use mcrs_minecraft_inventory_menu::Route;
+use mcrs_minecraft_inventory_menu::RouteWhen;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -35,6 +40,9 @@ use mcrs_minecraft_text::Text;
 use crate::OpenShop;
 
 const SHOP_SIZE: u16 = 27;
+const MAIN_START: u16 = SHOP_SIZE;
+const HOTBAR_START: u16 = MAIN_START + 27;
+const MENU_END: u16 = HOTBAR_START + 9;
 
 /// Opens a shop menu at [`OpenShop`]. The shop holds one icon for each offer, and a click with
 /// either mouse button on an offer entry gives the player the offered stack.
@@ -46,7 +54,7 @@ impl Plugin for ShopPlugin {
         let Some(count) = Count::new(1) else {
             return;
         };
-        let Some(layout) = MenuLayout::of(MenuType::Generic9x3) else {
+        let Some(layout) = shop_layout() else {
             return;
         };
         let offers = vec![Offer {
@@ -59,6 +67,28 @@ impl Plugin for ShopPlugin {
             .add_observer(close_shop)
             .add_systems(Update, give_offers.run_if(on_message::<EntryPressed>));
     }
+}
+
+/// The shop looks like a chest with three rows, but it takes no stack. A shift-click moves a stack
+/// of the player between the main inventory and the hotbar instead of into the shop.
+fn shop_layout() -> Option<MenuLayout> {
+    let entry = |part: u8, index: u16| MenuEntry { part, index };
+    let shop = (0..SHOP_SIZE).map(|index| entry(MenuLayout::GENERIC_CONTAINER, index));
+    let player = (9..36)
+        .chain(0..9)
+        .map(|index| entry(MenuLayout::GENERIC_PLAYER, index));
+    let main = MenuRange::new(MAIN_START, HOTBAR_START, MenuOrder::Ascending);
+    let hotbar = MenuRange::new(HOTBAR_START, MENU_END, MenuOrder::Ascending);
+    let route = |from: MenuRange, to: MenuRange| Route {
+        from,
+        when: RouteWhen::Always,
+        to,
+    };
+    MenuLayout::new(
+        MenuType::Generic9x3,
+        shop.chain(player).collect(),
+        vec![route(main, hotbar), route(hotbar, main)],
+    )
 }
 
 #[derive(Clone, Debug)]

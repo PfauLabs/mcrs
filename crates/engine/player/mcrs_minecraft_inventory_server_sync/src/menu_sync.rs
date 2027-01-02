@@ -12,10 +12,10 @@ pub struct MenuSync {
 }
 
 impl MenuSync {
-    pub(crate) fn new(len: u16) -> Self {
+    pub(crate) fn new(entries: usize) -> Self {
         Self {
             state_id: StateId::INITIAL,
-            view: ClientView::new(usize::from(len)),
+            view: ClientView::new(entries),
         }
     }
 

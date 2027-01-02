@@ -70,7 +70,7 @@ pub(crate) fn open_menu_sync(
         if viewer_menus.first() == Some(menu) {
             commands.entity(menu).insert((
                 ContainerId(INVENTORY_CONTAINER_ID),
-                MenuSync::new(layout.len()),
+                MenuSync::new(layout.indices().len()),
             ));
             commands
                 .entity(viewer)
@@ -85,7 +85,7 @@ pub(crate) fn open_menu_sync(
         return;
     };
     let container_id = last.advance();
-    let mut sync = MenuSync::new(layout.len());
+    let mut sync = MenuSync::new(layout.indices().len());
     if let Some(&Owner(session)) = owner {
         let screen = OpenScreen {
             container_id: VarInt(i32::from(container_id)),
