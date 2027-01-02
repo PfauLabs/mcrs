@@ -9,8 +9,6 @@ const TOLERANCE: f32 = 1e-4;
 pub const CORNER_UV: [[f32; 2]; 4] = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
 
 impl UvOrientation {
-    pub const IDENTITY: UvOrientation = UvOrientation(0);
-
     #[must_use]
     pub fn of_corners(uvs: &[[f32; 2]; 4]) -> Option<Self> {
         (0..8).map(UvOrientation).find(|orientation| {

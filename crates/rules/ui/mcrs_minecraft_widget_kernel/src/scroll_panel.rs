@@ -18,11 +18,6 @@ impl ScrollPanel {
         }
     }
 
-    #[must_use]
-    pub const fn content_height(&self) -> i32 {
-        self.content_height
-    }
-
     pub fn scroll_area(&self, area: GuiRect) -> ScrollArea {
         ScrollArea {
             rect: area,

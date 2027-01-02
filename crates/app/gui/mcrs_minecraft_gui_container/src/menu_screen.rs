@@ -427,7 +427,10 @@ mod tests {
         let out = &layer.quads();
         let top_left = inventory_window_corner(SIZE);
         let corners: Vec<IVec2> = (9..12)
-            .map(|index| top_left + MenuGeometry::INVENTORY.entry(index).unwrap().ivec2())
+            .map(|index| {
+                let area = MenuGeometry::INVENTORY.entry_area(index).unwrap();
+                top_left + IVec2::new(area.x, area.y)
+            })
             .collect();
         let fills: Vec<IRect> = (out.iter())
             .filter_map(|quad| match quad {

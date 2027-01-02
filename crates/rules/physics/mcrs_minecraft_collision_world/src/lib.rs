@@ -25,7 +25,6 @@ pub use section_masks::SectionMasks;
 pub use sight_ray::{sight_clear, sign};
 pub use support::EFFECT_OFFSET;
 pub use support::MOVEMENT_OFFSET;
-pub use support::SUPPORT_OFFSET;
 pub use support::Support;
 pub use support::find_support;
 pub use support::offset_block;

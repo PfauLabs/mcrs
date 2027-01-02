@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId, VoxelPalette};
+use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
 use mcrs_minecraft_light_engine::world::SectionBlocks;
 use mcrs_voxel::BlockStateId;
@@ -22,7 +23,10 @@ pub fn registry() -> Arc<LightRegistry> {
         vec![
             LightProperties::AIR,
             LightProperties::SOLID,
-            LightProperties::emitter(14),
+            LightProperties {
+                emission: LightLevel::new(14),
+                ..LightProperties::AIR
+            },
         ],
         SpecialBlocks {
             unloaded: STONE,

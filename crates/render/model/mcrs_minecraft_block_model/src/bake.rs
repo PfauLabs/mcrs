@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 use std::mem;
 
-use bevy::math::Vec3;
-use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_mesh_block::variant_pick::{PartSource, VariantPick};
 use mcrs_minecraft_mesh_format::pass::Pass;
 
@@ -40,12 +38,6 @@ pub fn intern(sprites: &mut Vec<String>, id: &str) -> usize {
         sprites.push(id.to_owned());
         sprites.len() - 1
     }
-}
-
-#[must_use]
-pub fn nearest(normal: Vec3) -> Option<Direction> {
-    let normal = normal.as_dvec3();
-    (normal.length_squared() > 0.0 && normal.is_finite()).then(|| face_bake::nearest(normal))
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -1,3 +1,4 @@
+use crate::modifiers::SHIFT;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{
     AreaSlot, PointerButton, PointerPress, Widget, WidgetKind, Widgets,
@@ -11,7 +12,7 @@ use crate::screen::{button, key, mono, press, screen_of, widget};
 const AREA: GuiRect = GuiRect::new(0, 33, 427, 168);
 const LIST: WidgetId = WidgetId(2);
 const TAB: (GuiKey, KeyModifiers) = (GuiKey::Tab, KeyModifiers::NONE);
-const BACK: (GuiKey, KeyModifiers) = (GuiKey::Tab, KeyModifiers::SHIFT);
+const BACK: (GuiKey, KeyModifiers) = (GuiKey::Tab, SHIFT);
 const UP: (GuiKey, KeyModifiers) = (GuiKey::Up, KeyModifiers::NONE);
 const DOWN: (GuiKey, KeyModifiers) = (GuiKey::Down, KeyModifiers::NONE);
 const LEFT: (GuiKey, KeyModifiers) = (GuiKey::Left, KeyModifiers::NONE);

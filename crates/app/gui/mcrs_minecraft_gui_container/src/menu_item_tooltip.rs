@@ -496,7 +496,7 @@ mod tests {
         let layout = MenuLayout::of(MenuType::Generic9x3).unwrap();
         let geometry = MenuGeometry::of_layout(&layout).unwrap();
         let corner = geometry.window(GUI.width, GUI.height);
-        let at = geometry.entry(entry).unwrap();
+        let at = geometry.entry_area(entry).unwrap();
         app.world_mut()
             .resource_mut::<GuiPointer>()
             .set_if_neq(GuiPointer::new(

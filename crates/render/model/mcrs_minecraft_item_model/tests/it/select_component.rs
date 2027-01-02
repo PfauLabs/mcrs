@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use crate::pack_models::node;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_model::item_model_asset::ClientItem;
@@ -82,7 +83,7 @@ static MODELS: LazyLock<ItemModels> = LazyLock::new(|| {
 });
 
 fn select(models: &ItemModels, name: &str, stack: &ItemStack, linked: bool) -> Option<usize> {
-    let BakedNode::Select { switch, .. } = models.get(&format!("minecraft:select_{name}")) else {
+    let BakedNode::Select { switch, .. } = node(models, &format!("minecraft:select_{name}")) else {
         panic!("select_{name} is not a select");
     };
     let links = models.link(&World, test_registries());

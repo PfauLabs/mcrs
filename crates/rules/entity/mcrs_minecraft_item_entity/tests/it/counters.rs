@@ -33,25 +33,3 @@ fn ien_mov_002_the_pickup_delay_counts_down_to_0_and_32767_stays() {
     assert_eq!(delays, [4, 3, 2, 1, 0, 0]);
     assert_eq!(fixed.pickup_delay, NEVER_PICKED_UP);
 }
-
-#[test]
-fn ien_dmg_001_002_a_damage_cuts_the_health_toward_zero_and_ends_it_at_0() {
-    let cases: [(i16, f32, u32); 5] = [
-        (5, 4.0, 2),
-        (5, 2.0, 3),
-        (5, 3.0, 2),
-        (5, 1.0, 5),
-        (2, 1.0, 2),
-    ];
-    for (health, per_tick, removal) in cases {
-        let mut item = ItemEntity {
-            health,
-            ..ItemEntity::default()
-        };
-        let tick = (1..=10).find(|_| item.damage(per_tick) == Lifetime::Ends);
-        assert_eq!(tick, Some(removal), "health {health}, damage {per_tick}");
-    }
-    let mut item = ItemEntity::default();
-    assert_eq!(item.damage(0.5), Lifetime::Lives);
-    assert_eq!(item.health, 4, "4.5 becomes 4");
-}

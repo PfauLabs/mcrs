@@ -697,7 +697,7 @@ mod tests {
     }
 
     fn every_state_drawn_in_code_bakes_with_its_entity_textures() {
-        let corpus = crate::block_catalog::corpus();
+        let corpus = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
         let mut sprites = SpriteRegistry::default();
         for name in [
             "chest",
@@ -793,7 +793,7 @@ mod tests {
     }
 
     use super::{Block, BlockModels, PropertyTable, cube_corners, face_group, split_cube};
-    use crate::bake::{self, BakedBlock};
+    use crate::bake::BakedBlock;
     use bevy::math::Vec3;
     use mcrs_minecraft_core::Direction;
     use mcrs_minecraft_mesh_block::state_variants::VariantShapes;
@@ -802,7 +802,7 @@ mod tests {
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
     fn baked(name: &str, props: &[(&str, &str)]) -> BakedBlock {
-        let corpus = crate::block_catalog::corpus();
+        let corpus = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
         let block = corpus.block(name).expect("the corpus has the block");
         BlockModels::new(ResourceSet::corpus().unwrap())
             .bake_state(
@@ -815,7 +815,7 @@ mod tests {
     }
 
     fn bake_state(name: &str, props: &[(&str, &str)]) -> super::BlockInfo {
-        let corpus = crate::block_catalog::corpus();
+        let corpus = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
         let mut id = corpus.default_state(name).unwrap();
         for (key, value) in props {
             id = corpus
@@ -915,11 +915,6 @@ mod tests {
             Vec3::new(0.8, 0.0, 0.8),
             Vec3::new(0.8, 1.0, 0.8),
         ];
-        let normal = (pane[1] - pane[0]).cross(pane[2] - pane[0]);
-        assert!(
-            bake::nearest(normal).is_some(),
-            "the nearest axis answers even for a pane that faces none of them"
-        );
         let group = face_group(&pane).expect("a plant's pane points along a diagonal");
         assert!(
             group >= Direction::ALL.len() as u8,
@@ -1010,7 +1005,7 @@ mod tests {
         assert!(
             faces.iter().any(|&index| {
                 UvOrientation::of_corners(&sideways.quads[index].face.uvs)
-                    != Some(UvOrientation::IDENTITY)
+                    != Some(UvOrientation::default())
             }),
             "a log turned on its side lays some sprite turned"
         );

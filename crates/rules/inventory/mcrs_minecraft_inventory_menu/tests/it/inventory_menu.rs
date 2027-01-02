@@ -2,9 +2,6 @@ use std::collections::HashSet;
 
 use mcrs_minecraft_inventory_menu::MenuEntry;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_inventory_menu::MenuOrder;
-use mcrs_minecraft_inventory_menu::MenuRange;
-use mcrs_minecraft_inventory_menu::Route;
 use mcrs_minecraft_inventory_menu::RouteWhen;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::EquipSlot;
@@ -60,6 +57,10 @@ fn inv_mnu_001_entries_refer_to_the_slots_of_the_table() {
     }
 }
 
+fn index_of(layout: &MenuLayout, slot: MenuEntry) -> Option<u16> {
+    (0..layout.len()).find(|&index| layout.entry(index) == Some(slot))
+}
+
 #[test]
 fn inv_mnu_001_each_slot_of_the_holders_has_exactly_one_entry() {
     let layout = MenuLayout::INVENTORY;
@@ -68,7 +69,7 @@ fn inv_mnu_001_each_slot_of_the_holders_has_exactly_one_entry() {
     for index in 0..layout.len() {
         let slot = layout.entry(index).unwrap();
         assert!(seen.insert(slot), "{slot:?} has two entries");
-        assert_eq!(layout.index_of(slot), Some(index), "{slot:?}");
+        assert_eq!(index_of(&layout, slot), Some(index), "{slot:?}");
     }
     let outside = [
         entry(CRAFT_RESULT, 1),
@@ -76,7 +77,7 @@ fn inv_mnu_001_each_slot_of_the_holders_has_exactly_one_entry() {
         entry(PLAYER, 41),
     ];
     for slot in outside {
-        assert_eq!(layout.index_of(slot), None, "{slot:?}");
+        assert_eq!(index_of(&layout, slot), None, "{slot:?}");
     }
 }
 
@@ -172,64 +173,6 @@ fn inv_mnu_005_pick_up_all_skips_the_craft_result_and_drag_permits_each_entry() 
             drag,
             "entry {index}"
         );
-    }
-}
-
-#[test]
-fn a_new_layout_refuses_too_many_entries_and_routes_outside_its_entries() {
-    let up = |start: u16, end: u16| MenuRange::new(start, end, MenuOrder::Ascending);
-    let route = |from: MenuRange, to: MenuRange| Route {
-        from,
-        when: RouteWhen::Always,
-        to,
-    };
-    let wears = |target: u16| Route {
-        from: up(0, 27),
-        when: RouteWhen::Wears {
-            slot: EquipSlot::OffHand,
-            target,
-        },
-        to: up(27, 63),
-    };
-    let chest = route(up(0, 27), up(27, 63));
-    let cases: [(&str, u16, Vec<Route>, Option<u16>); 7] = [
-        (
-            "27 + 36 entries",
-            63,
-            vec![chest, route(up(27, 63), up(0, 27))],
-            Some(63),
-        ),
-        ("128 entries", 128, vec![], Some(128)),
-        ("129 entries", 129, vec![], None),
-        (
-            "from ends past the entries",
-            63,
-            vec![route(up(27, 64), up(0, 27))],
-            None,
-        ),
-        (
-            "to starts after it ends",
-            63,
-            vec![route(up(0, 27), up(40, 30))],
-            None,
-        ),
-        ("Wears names the last entry", 63, vec![wears(62)], Some(63)),
-        ("Wears names no entry", 63, vec![wears(63)], None),
-    ];
-    for (name, len, routes, expected) in cases {
-        let entries = (0..len).map(|index| entry(PLAYER, index)).collect();
-        let layout = MenuLayout::new(MenuType::Generic9x3, entries, routes);
-        assert_eq!(layout.as_ref().map(MenuLayout::len), expected, "{name}");
-        if let Some(layout) = layout {
-            assert_eq!(layout.kind(), Some(MenuType::Generic9x3), "{name}");
-            let last = layout.len() - 1;
-            assert!(layout.permits_pick_up_all(last), "{name}: the last entry");
-            assert!(layout.permits_drag(last), "{name}: the last entry");
-            assert!(
-                !layout.permits_drag(layout.len()),
-                "{name}: past the last entry"
-            );
-        }
     }
 }
 

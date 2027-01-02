@@ -134,7 +134,6 @@ mod tests {
     use mcrs_minecraft_item_stack::Kind;
     use mcrs_minecraft_item_stack::PatchEntry;
     use mcrs_minecraft_item_stack::UndecodedWireValue;
-    use mcrs_minecraft_model_file::model_file::GuiLight;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocation;
 
@@ -201,17 +200,29 @@ mod tests {
             let (first, second) = (occupant(&app, holder, 0), occupant(&app, holder, 1));
             let changed = |app: &App, stack: Entity| {
                 let slot = app.world().entity(stack).get_ref::<SlotIcon>().unwrap();
-                (slot.icon.gui_light(), slot.last_changed())
+                (slot.icon, slot.last_changed())
             };
-            let (light, built) = changed(&app, second);
-            assert_eq!(light, GuiLight::Front);
+            let expected = |path| {
+                let stack = stack(path, 1);
+                let view = StackWithTable::new(&stack, &*TABLE);
+                let sources = IconSources {
+                    models: &MODELS,
+                    registries: None,
+                    links: None,
+                };
+                resolve(view, &sources, &GUI)
+            };
+            let (stick, stone) = (expected("stick"), expected("stone"));
+            assert_ne!(stick, stone);
+            let (icon, built) = changed(&app, second);
+            assert_eq!(icon, stick);
             let (_, first_built) = changed(&app, first);
             let third = occupant(&app, holder, 2);
             let untouched = changed(&app, third);
 
             app.update();
-            assert_eq!(changed(&app, first), (GuiLight::Front, first_built));
-            assert_eq!(changed(&app, second), (GuiLight::Front, built));
+            assert_eq!(changed(&app, first), (stick, first_built));
+            assert_eq!(changed(&app, second), (stick, built));
 
             let world = app.world_mut();
             let model = [&[15][..], b"minecraft:stone"].concat();
@@ -233,9 +244,9 @@ mod tests {
             app.update();
             let replaced = occupant(&app, holder, 0);
             assert_ne!(replaced, first);
-            assert_eq!(changed(&app, replaced).0, GuiLight::Side);
-            let (light, rebuilt) = changed(&app, second);
-            assert_eq!(light, GuiLight::Front);
+            assert_eq!(changed(&app, replaced).0, stone);
+            let (icon, rebuilt) = changed(&app, second);
+            assert_eq!(icon, stick);
             assert_ne!(
                 rebuilt, built,
                 "a count change of a slot rebuilds its stack"

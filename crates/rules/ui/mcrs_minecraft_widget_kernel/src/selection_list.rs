@@ -38,11 +38,6 @@ impl SelectionList {
     }
 
     #[must_use]
-    pub const fn row_height(&self) -> i32 {
-        self.row_height
-    }
-
-    #[must_use]
     pub const fn selected(&self) -> Option<usize> {
         self.selected
     }

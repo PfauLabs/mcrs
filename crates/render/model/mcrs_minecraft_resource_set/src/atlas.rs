@@ -104,14 +104,6 @@ impl Default for SpriteRegistry {
 }
 
 impl SpriteRegistry {
-    #[expect(
-        clippy::len_without_is_empty,
-        reason = "the registry is addressed by sprite index and nothing asks whether it is empty"
-    )]
-    pub fn len(&self) -> usize {
-        self.table.len()
-    }
-
     pub fn sprite(&self, id: u16) -> Option<Sprite> {
         self.table.get(usize::from(id)).copied()
     }
@@ -929,7 +921,7 @@ mod tests {
             .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
             .unwrap();
         assert_eq!(first, again);
-        assert_eq!(registry.len(), 2);
+        assert_eq!(registry.table.len(), 2);
     }
 
     #[test]

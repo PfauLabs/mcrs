@@ -301,7 +301,7 @@ mod tests {
                 pass: Pass::Solid as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
             }; 6],
         );
         catalog[STONE as usize].occludes = true;
@@ -378,7 +378,7 @@ mod tests {
                 pass: Pass::Solid as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
             }; 6],
         );
         catalog[STONE as usize].occludes = true;
@@ -464,7 +464,7 @@ mod tests {
             pass: Pass::Solid as u8,
             tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
-            uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+            uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
         };
         let mut catalog: Vec<BlockInfo> = (0..3).map(|_| BlockInfo::default()).collect();
         catalog[STONE as usize].cube = Some([face(1); 6]);
@@ -535,7 +535,7 @@ mod tests {
                 pass: Pass::Solid as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
             }; 6],
         );
         catalog[STONE as usize].occludes = true;
@@ -648,7 +648,7 @@ mod tests {
                         pass: Pass::Solid as u8,
                         tint,
                         emission: 0,
-                        uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                        uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
                     }; 6],
                 ),
                 quads: vec![quad(tint)],
@@ -731,7 +731,7 @@ mod tests {
                     pass: Pass::Solid as u8,
                     tint: Tint::Grass,
                     emission: 0,
-                    uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                    uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
                 }; 6],
             ),
             occludes: true,

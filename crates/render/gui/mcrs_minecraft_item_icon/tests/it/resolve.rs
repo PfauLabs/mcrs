@@ -13,7 +13,6 @@ use crate::corpus::{icon, stack, view};
 pub(crate) fn item_stacks_resolve_against_the_corpus() {
     an_overlay_carries_the_count_and_the_durability();
     a_firework_star_tints_only_its_overlay();
-    an_icon_is_dynamic_only_when_its_model_reads_the_holder_or_the_time();
 }
 
 fn an_overlay_carries_the_count_and_the_durability() {
@@ -57,17 +56,4 @@ fn a_firework_star_tints_only_its_overlay() {
         [[0xFFFF_FFFF, 0xFF44_5566, 0xFFFF_FFFF, 0xFFFF_FFFF]],
         "the star keeps its constant white base, tints its overlay with the mean colour and leaves the free tints white"
     );
-}
-
-fn an_icon_is_dynamic_only_when_its_model_reads_the_holder_or_the_time() {
-    for (item, dynamic) in [
-        ("stone", false),
-        ("stick", false),
-        ("diamond_pickaxe", false),
-        ("clock", true),
-        ("compass", true),
-        ("bow", true),
-    ] {
-        assert_eq!(icon(&stack(item, 1)).is_dynamic(), dynamic, "{item}");
-    }
 }

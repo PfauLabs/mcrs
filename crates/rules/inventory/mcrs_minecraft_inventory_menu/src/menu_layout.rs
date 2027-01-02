@@ -125,10 +125,6 @@ const INVENTORY_ROUTES: [Route; 10] = [
     always(up(45, 46), up(9, 45)),
 ];
 
-fn fits(range: MenuRange, len: u16) -> bool {
-    range.start <= range.end && range.end <= len
-}
-
 impl MenuLayout {
     pub const GENERIC_CONTAINER: u8 = 0;
     pub const GENERIC_PLAYER: u8 = 1;
@@ -140,29 +136,6 @@ impl MenuLayout {
         pick_up_all_skips: Some(0),
     };
     pub const MAX_LEN: u16 = 128;
-
-    #[must_use]
-    pub fn new(kind: MenuType, entries: Vec<MenuEntry>, routes: Vec<Route>) -> Option<Self> {
-        let len = u16::try_from(entries.len())
-            .ok()
-            .filter(|len| *len <= Self::MAX_LEN)?;
-        let valid = routes.iter().all(|route| {
-            let target_fits = match route.when {
-                RouteWhen::Always => true,
-                RouteWhen::Wears { target, .. } => target < len,
-            };
-            fits(route.from, len) && fits(route.to, len) && target_fits
-        });
-        if !valid {
-            return None;
-        }
-        Some(Self {
-            kind: Some(kind),
-            entries: Cow::Owned(entries),
-            routes: Cow::Owned(routes),
-            pick_up_all_skips: None,
-        })
-    }
 
     #[must_use]
     pub fn of(kind: MenuType) -> Option<Self> {
@@ -233,15 +206,6 @@ impl MenuLayout {
     #[must_use]
     pub fn entry(&self, index: u16) -> Option<MenuEntry> {
         self.entries.get(usize::from(index)).copied()
-    }
-
-    #[must_use]
-    pub fn index_of(&self, entry: MenuEntry) -> Option<u16> {
-        let position = self
-            .entries
-            .iter()
-            .position(|candidate| *candidate == entry)?;
-        u16::try_from(position).ok()
     }
 
     pub fn routes(&self, source: u16) -> impl Iterator<Item = Route> + '_ {

@@ -53,15 +53,6 @@ impl ItemEntity {
         }
     }
 
-    pub fn damage(&mut self, amount: f32) -> Lifetime {
-        self.health = (f32::from(self.health) - amount) as i16;
-        if self.health <= 0 {
-            Lifetime::Ends
-        } else {
-            Lifetime::Lives
-        }
-    }
-
     #[must_use]
     pub fn can_merge(&self, count: u8, max: u8) -> bool {
         self.pickup_delay != NEVER_PICKED_UP

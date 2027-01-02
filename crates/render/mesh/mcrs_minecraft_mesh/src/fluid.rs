@@ -639,7 +639,7 @@ mod tests {
                 pass: Pass::Translucent as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
             }; 6],
         );
 

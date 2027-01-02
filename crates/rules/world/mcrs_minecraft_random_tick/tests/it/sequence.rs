@@ -42,11 +42,6 @@ fn a_stamp_made_after_receiving_a_message_sorts_after_the_message() {
     assert!(before < message);
     receiver.observe(message);
     assert!(receiver.stamp(GameTick(7)) > message);
-
-    let mut joined = SequenceClock::new();
-    joined.stamp(GameTick(7));
-    joined.join(&sender);
-    assert!(joined.stamp(GameTick(7)) > message);
 }
 
 #[test]
@@ -60,14 +55,6 @@ fn a_lagging_clock_moves_past_a_newer_stamp_and_ignores_a_restored_one() {
     let mut observed = lagging();
     observed.observe(message);
     assert!(observed.stamp(GameTick(3)) > message);
-
-    let mut sender = SequenceClock::new();
-    for _ in 0..3 {
-        sender.stamp(GameTick(7));
-    }
-    let mut joined = lagging();
-    joined.join(&sender);
-    assert!(joined.stamp(GameTick(3)) > message);
 
     let mut untouched = lagging();
     untouched.observe(SubTick::restored(0, 5).expect("index below count"));
@@ -91,13 +78,6 @@ fn a_clock_ahead_of_an_older_stamp_does_not_move_backwards() {
         let (mut observed, last) = ahead();
         observed.observe(older);
         assert!(observed.stamp(GameTick(7)) > last, "{older:?}");
-    }
-    for behind in [3, 7] {
-        let mut other = SequenceClock::new();
-        other.stamp(GameTick(behind));
-        let (mut joined, last) = ahead();
-        joined.join(&other);
-        assert!(joined.stamp(GameTick(7)) > last, "tick {behind}");
     }
 }
 

@@ -12,12 +12,6 @@ pub struct TileScratch<K: Kinds> {
     pub(crate) reruns: Vec<usize>,
 }
 
-impl<K: Kinds> TileScratch<K> {
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
-
 impl<K: Kinds> Default for TileScratch<K> {
     fn default() -> Self {
         Self {

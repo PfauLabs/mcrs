@@ -10,12 +10,6 @@ pub enum ChainLimit {
     Unlimited,
 }
 
-impl ChainLimit {
-    pub fn from_property(value: i32) -> Self {
-        u32::try_from(value).map_or(Self::Unlimited, Self::Limited)
-    }
-}
-
 pub(crate) fn neighbour(pos: BlockPos, direction: Direction) -> Option<BlockPos> {
     let normal = direction.normal();
     Some(BlockPos::new(

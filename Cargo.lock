@@ -13741,6 +13741,7 @@ dependencies = [
  "mcrs_engine_link",
  "mcrs_minecraft_block",
  "mcrs_minecraft_chunk",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_columns",

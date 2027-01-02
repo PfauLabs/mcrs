@@ -360,7 +360,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     let mut shard = BlockShard::new();
     let mut block_queue = TickQueue::new();
     let mut fluid_queue = TickQueue::new();
-    let mut tiles = TileScratch::new();
+    let mut tiles = TileScratch::default();
     let mut out = StepOutput::default();
     for now in 0..case.steps {
         let listed = listed(&host, case.shuffle.wrapping_add(now as u64));
@@ -681,7 +681,7 @@ fn reference(case: &Case, host: Host) -> Outcome {
 fn reach() -> impl Strategy<Value = u8> {
     prop_oneof![
         3 => 0u8..=3,
-        1 => prop::sample::select(vec![8u8, 30, 31, 32, 33, 48, Footprints::UNBOUNDED]),
+        1 => prop::sample::select(vec![8u8, 30, 31, 32, 33, 48, u8::MAX]),
     ]
 }
 

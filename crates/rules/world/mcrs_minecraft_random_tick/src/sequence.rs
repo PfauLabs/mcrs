@@ -97,12 +97,4 @@ impl SequenceClock {
             self.counter = self.counter.max(next);
         }
     }
-
-    pub fn join(&mut self, other: &Self) {
-        if other.tick > self.tick {
-            *self = *other;
-        } else if other.tick == self.tick {
-            self.counter = self.counter.max(other.counter);
-        }
-    }
 }

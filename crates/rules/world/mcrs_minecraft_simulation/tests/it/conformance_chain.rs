@@ -504,7 +504,8 @@ fn check_sim_nbr_004(
 fn run_limited(limit: i32, sets: &[&Neighbourhood]) -> (Vec<BlockPos>, StepReport) {
     let rules = sets.iter().flat_map(|set| set.rules()).collect();
     let mut runner = Runner::new(filled(&[(0, 0, 0)]), rules);
-    runner.config.chain_limit = ChainLimit::from_property(limit);
+    runner.config.chain_limit =
+        u32::try_from(limit).map_or(ChainLimit::Unlimited, ChainLimit::Limited);
     let inbound: Vec<_> = sets
         .iter()
         .zip(0u32..)

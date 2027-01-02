@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use crate::common::{AIR, Reference, STONE, TORCH, TestWorld, WATER, filled, light_at, registry};
+use crate::common::{
+    AIR, LightWorldExt, Reference, STONE, TORCH, TestWorld, WATER, filled, light_at, registry,
+};
 use mcrs_minecraft_chunk::LightLayer;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_light_engine::level::LightBounds;

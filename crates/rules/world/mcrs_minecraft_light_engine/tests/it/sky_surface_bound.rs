@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use crate::common::{
-    AIR, BOTTOM_SLAB, GLASS, LEAVES, Reference, STONE, TOP_SLAB, filled, registry, state,
+    AIR, BOTTOM_SLAB, GLASS, LEAVES, LightWorldExt, Reference, STONE, TOP_SLAB, filled, registry,
+    state,
 };
 use mcrs_minecraft_chunk::ColumnHeights;
 use mcrs_minecraft_light_engine::level::{BlockColumn, LightBounds};

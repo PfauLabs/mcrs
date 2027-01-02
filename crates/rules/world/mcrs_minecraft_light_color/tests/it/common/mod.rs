@@ -4,7 +4,9 @@ use glam::Vec3;
 use mcrs_minecraft_chunk::{VoxelId, VoxelPalette};
 use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_light_color::colors::{LightColors, LightType};
-use mcrs_minecraft_light_color::region::{EdgeCosts, Region, Seed, section_bricks, section_output};
+use mcrs_minecraft_light_color::region::{
+    EdgeCosts, REACH, Region, Seed, section_bricks, section_output,
+};
 use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
 use mcrs_minecraft_light_engine::field::{BlockSnapshot, FieldLayout, LightField, SectionSource};
 use mcrs_minecraft_light_engine::field_area::FieldArea;
@@ -72,6 +74,27 @@ fn shapes() -> &'static [&'static VoxelShape; 3] {
     })
 }
 
+fn emitter(emission: u8) -> LightProperties {
+    LightProperties {
+        emission: LightLevel::new(emission),
+        ..LightProperties::AIR
+    }
+}
+
+fn transparent(dampening: u8) -> LightProperties {
+    LightProperties {
+        dampening,
+        ..LightProperties::AIR
+    }
+}
+
+fn shaped(shape: &'static VoxelShape) -> LightProperties {
+    LightProperties {
+        occlusion: Some(shape),
+        ..LightProperties::AIR
+    }
+}
+
 pub fn registry() -> Arc<LightRegistry> {
     static REGISTRY: OnceLock<Arc<LightRegistry>> = OnceLock::new();
     REGISTRY
@@ -80,24 +103,23 @@ pub fn registry() -> Arc<LightRegistry> {
             let mut properties = vec![
                 LightProperties::AIR,
                 LightProperties::SOLID,
-                LightProperties::transparent(0),
-                LightProperties::transparent(1),
-                LightProperties::transparent(1),
-                LightProperties::shaped(0, bottom),
-                LightProperties::shaped(0, top),
-                LightProperties::shaped(0, stairs),
+                LightProperties::AIR,
+                transparent(1),
+                transparent(1),
+                shaped(bottom),
+                shaped(top),
+                shaped(stairs),
                 LightProperties {
                     dampening: 15,
                     emission: LightLevel::new(15),
                     occlusion: None,
                 },
-                LightProperties::emitter(14),
-                LightProperties::emitter(10),
-                LightProperties::emitter(7),
-                LightProperties::emitter(15),
+                emitter(14),
+                emitter(10),
+                emitter(7),
+                emitter(15),
             ];
-            properties
-                .extend((0..PALETTE_COUNT).map(|i| LightProperties::emitter(1 + (i % 15) as u8)));
+            properties.extend((0..PALETTE_COUNT).map(|i| emitter(1 + (i % 15) as u8)));
             properties.push(LightProperties::SOLID);
             properties.push(LightProperties::AIR);
             Arc::new(LightRegistry::new(
@@ -233,6 +255,21 @@ pub fn output_positions(centre: SectionPos) -> impl Iterator<Item = BlockPos> {
     })
 }
 
+pub fn reached_region(
+    output_min: BlockPos,
+    output_size: i32,
+    bounds: LightBounds,
+    registry: &LightRegistry,
+    blocks: &Neighbourhood,
+) -> Region {
+    let min = BlockPos::new(
+        output_min.x - REACH,
+        output_min.y - REACH,
+        output_min.z - REACH,
+    );
+    Region::covering(min, output_size + 2 * REACH, bounds, registry, blocks)
+}
+
 pub fn brick_mismatch(
     centre: SectionPos,
     bounds: LightBounds,
@@ -241,7 +278,7 @@ pub fn brick_mismatch(
     blocks: &Neighbourhood,
 ) -> Option<String> {
     let (min, size) = section_output(centre);
-    let region = Region::new(min, size, bounds, registry, blocks);
+    let region = reached_region(min, size, bounds, registry, blocks);
     let costs = EdgeCosts::new(&region, registry);
     let width = SectionPos::SIZE as i32;
     neighbours(centre).find_map(|section| {
@@ -427,7 +464,7 @@ pub fn oracle(neighbourhood: &Neighbourhood, t: LightType) -> Vec<u8> {
         })
         .collect();
     let blocks = BlockSnapshot::new(&layout, sources);
-    let mut field = LightField::new(layout.clone());
+    let mut field = LightField::new(&layout);
 
     let mut seeds = Vec::new();
     for (section, _) in layout.sections() {
