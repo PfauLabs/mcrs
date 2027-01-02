@@ -133,6 +133,18 @@ pub(crate) fn command(server: &mut PlayServer, anchor: Entity, line: &str) -> Ve
     )
 }
 
+pub(crate) fn command_to<R: Send + 'static>(
+    server: &mut PlayServer,
+    anchor: Entity,
+    line: &str,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> (Vec<PacketPayload>, R) {
+    let packet = ServerboundChatCommand {
+        command: Bounded(line),
+    };
+    server.send_to(anchor, &packet, job)
+}
+
 pub(crate) fn suggest(server: &mut PlayServer, anchor: Entity, text: &str) -> Vec<String> {
     let packets = server.send(
         anchor,
@@ -151,16 +163,7 @@ pub(crate) fn transform(server: &mut PlayServer, anchor: Entity) -> Transform {
 }
 
 pub(crate) fn transform_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> Transform {
-    let player = server.player_in(dim, anchor).unwrap();
-    *server.world_in(dim).get::<Transform>(player).unwrap()
-}
-
-pub(crate) fn load_stone_column(server: &mut PlayServer) {
-    load_stone_column_at(server, 0, 0);
-}
-
-pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, column_z: i32) {
-    land_stone_column(server.world(), column_x, column_z);
+    server.seen_in(dim, anchor).unwrap().transform
 }
 
 pub(crate) fn queue_stone_column(server: &PlayServer, column_x: i32, column_z: i32) {
@@ -748,7 +751,7 @@ fn a_player_of_another_dimension_is_found_by_name_until_it_leaves() {
     );
     server.ticks_all(3);
     let end = host_app::label_of(&server.app, "minecraft:the_end");
-    assert!(server.player_in(end, guest).is_some());
+    assert!(server.seen_in(end, guest).is_some());
     assert_eq!(asks(&mut server), [found]);
 
     let (connection, _frames) = server.connect(guest);
@@ -799,7 +802,7 @@ fn fill_tells_the_player_that_a_world_without_block_simulation_does_not_change()
     app.add_plugins(LiveColumnsPlugin);
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
     let (op, _) = server.join(OPERATOR, "Op");
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     assert_eq!(
         crate::support::replies(&mut server, op, "fill 1 64 1 1 64 1 minecraft:stone"),
         [red(Text::text(
@@ -820,7 +823,7 @@ fn execute_conditions_test_players_predicates_blocks_and_block_entities() {
     conditions_report_their_result(&mut server, op);
     predicates_are_tested_by_definition(&mut server, op);
     predicates_see_the_rain(&mut server, op);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     block_entity_data_is_tested(&mut server, op);
     blocks_and_heights_are_read(&mut server, op);
 }
@@ -914,28 +917,26 @@ fn predicates_see_the_rain(server: &mut PlayServer, op: Entity) {
 }
 
 fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
-    place_block_entity(
-        server.world(),
-        TypedBlockEntity::chest(
-            mcrs_voxel::BlockPos::new(8, 63, 8),
-            "minecraft:chests/simple_dungeon".to_owned(),
-            5,
-        ),
+    let chest = TypedBlockEntity::chest(
+        mcrs_voxel::BlockPos::new(8, 63, 8),
+        "minecraft:chests/simple_dungeon".to_owned(),
+        5,
     );
-    place_block_entity(
-        server.world(),
-        TypedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
-            x: 9,
-            y: 63,
-            z: 8,
-            loot_table: None,
-            loot_table_seed: 0,
-            items: Vec::new(),
-            custom_name: None,
-            lock: None,
-            components: None,
-        }),
-    );
+    let empty = TypedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
+        x: 9,
+        y: 63,
+        z: 8,
+        loot_table: None,
+        loot_table_seed: 0,
+        items: Vec::new(),
+        custom_name: None,
+        lock: None,
+        components: None,
+    });
+    server.at_tick_start(move |world| {
+        place_block_entity(world, chest);
+        place_block_entity(world, empty);
+    });
     let pass = translated("commands.execute.conditional.pass", &[]);
     let fail = red(translated("commands.execute.conditional.fail", &[]));
     let cases = [
@@ -1403,8 +1404,9 @@ fn a_cancelled_command_sends_nothing(server: &mut PlayServer, op: Entity) {
             .iter()
             .any(|player| player.entity == Some(event.player()));
     }
-    let dim = server.dim;
-    server.world_in(dim).add_observer(cancel_for_known_players);
+    server.at_tick_start(|world| {
+        world.add_observer(cancel_for_known_players);
+    });
 
     assert_eq!(
         chats(&command(server, op, "echo 3")),
@@ -1596,7 +1598,7 @@ fn execute_in_moves_the_source_player(server: &mut PlayServer, op: Entity) {
         "execute in minecraft:the_nether run tp @s 0 100 0",
     );
 
-    assert!(server.player_in(overworld, op).is_none());
+    assert!(server.seen_in(overworld, op).is_none());
     assert_eq!(
         transform_in(server, nether, op).translation,
         DVec3::new(0.5, 100.0, 0.5)
@@ -1651,13 +1653,7 @@ pub(crate) fn anchor_of(server: &mut PlayServer, uuid: Uuid) -> Entity {
 }
 
 fn mode_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> GameMode {
-    use mcrs_minecraft_game_mode::PlayerGameMode;
-    let player = server.player_in(dim, anchor).unwrap();
-    server
-        .world_in(dim)
-        .get::<PlayerGameMode>(player)
-        .unwrap()
-        .0
+    server.seen_in(dim, anchor).unwrap().game_mode.unwrap()
 }
 
 fn told(
@@ -1693,7 +1689,7 @@ fn nearest_compares_coordinates_across_dimensions_and_later_commands_see_the_mov
 
     command(&mut server, op, "tp @p[name=!Op] ~ ~ ~");
     server.ticks_all(1);
-    assert!(server.player_in(nether, nether_player).is_none());
+    assert!(server.seen_in(nether, nether_player).is_none());
     assert_eq!(
         transform_in(&mut server, overworld, nether_player).translation,
         DVec3::new(8.5, 64.0, 8.5),
@@ -1717,7 +1713,7 @@ fn nearest_compares_coordinates_across_dimensions_and_later_commands_see_the_mov
             &["3", "0.500000", "64.000000", "0.500000"]
         )]
     );
-    assert!(server.player_in(nether, guest).is_none());
+    assert!(server.seen_in(nether, guest).is_none());
     assert_eq!(
         chats(&command(
             &mut server,
@@ -1807,9 +1803,11 @@ fn the_effects_of_one_run_apply_in_the_order_of_writing_across_effect_types() {
         0,
     );
     let (op, _) = server.join(OPERATOR, "Op");
-    command(&mut server, op, "bounce");
+    let (_, marks) = command_to(&mut server, op, "bounce", |world| {
+        world.resource::<Marks>().0.clone()
+    });
     assert_eq!(
-        server.world().resource::<Marks>().0,
+        marks,
         [
             (1, DVec3::new(3.5, 64.0, 0.5)),
             (0, DVec3::new(7.5, 64.0, 0.5))
@@ -1864,26 +1862,26 @@ fn an_observer_cancels_or_redirects_the_teleport_of_a_player() {
         let mut server = start();
         let (op, _) = server.join(OPERATOR, "Op");
         let dim = server.dim;
-        let player = server.player_in(dim, op);
+        let player = server.seen(op).entity;
         let before = transform_in(&mut server, dim, op).translation;
-        let world = server.world_in(dim);
-        observe(world);
-        world.init_resource::<Teleports>();
-        world.add_observer(
-            |_: On<EntityTeleported>, mut teleports: ResMut<Teleports>| teleports.0 += 1,
-        );
+        server.at_tick_start(move |world| {
+            observe(world);
+            world.init_resource::<Teleports>();
+            world.add_observer(
+                |_: On<EntityTeleported>, mut teleports: ResMut<Teleports>| teleports.0 += 1,
+            );
+        });
 
-        let packets = command(&mut server, op, "tp @s ~1 ~10 ~");
+        let (packets, teleports) = command_to(&mut server, op, "tp @s ~1 ~10 ~", |world| {
+            world.resource::<Teleports>().0
+        });
 
-        assert_eq!(server.player_in(dim, op), player);
+        assert_eq!(server.seen(op).entity, player);
         assert_eq!(
             transform_in(&mut server, dim, op).translation,
             redirected.unwrap_or(before)
         );
-        assert_eq!(
-            server.world_in(dim).resource::<Teleports>().0,
-            u32::from(redirected.is_some())
-        );
+        assert_eq!(teleports, u32::from(redirected.is_some()));
         let sent: Vec<(DVec3, RelativeFlags)> = packets
             .iter()
             .filter_map(|packet| match packet {
@@ -1989,16 +1987,18 @@ fn data_get_entity_reads_a_player_through_the_player_file_codec() {
 #[test]
 fn data_get_block_reads_the_saved_data_of_a_block_entity() {
     let mut server = start();
+    queue_stone_column(&server, 0, 0);
     let (op, _) = server.join(OPERATOR, "Op");
-    load_stone_column(&mut server);
-    place_block_entity(
-        server.world(),
-        TypedBlockEntity::chest(
-            mcrs_voxel::BlockPos::new(8, 63, 8),
-            "minecraft:chests/simple_dungeon".to_owned(),
-            5,
-        ),
-    );
+    server.at_tick_start(|world| {
+        place_block_entity(
+            world,
+            TypedBlockEntity::chest(
+                mcrs_voxel::BlockPos::new(8, 63, 8),
+                "minecraft:chests/simple_dungeon".to_owned(),
+                5,
+            ),
+        );
+    });
 
     let [whole] = chats(&command(&mut server, op, "data get block 8 63 8"))
         .try_into()

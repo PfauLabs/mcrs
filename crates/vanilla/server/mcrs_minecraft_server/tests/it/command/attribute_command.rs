@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -9,7 +10,7 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_wire::Bounded;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::{chats, replies};
 
@@ -26,8 +27,17 @@ fn start() -> PlayServer {
 }
 
 fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, Option<f64>) {
+    answer_to(server, operator, line, |_| ()).0
+}
+
+fn answer_to<R: Send + 'static>(
+    server: &mut PlayServer,
+    operator: Entity,
+    line: &str,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> ((String, Option<f64>), R) {
     let replies = replies(server, operator, line);
-    server.ticks(operator, 1);
+    let (_, read) = server.ticks_to(operator, 1, job);
     let reply = replies
         .into_iter()
         .next()
@@ -42,13 +52,13 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, Opt
         TranslateArg::Number(Tag::Double(number)) => Some(*number),
         _ => None,
     });
-    (translate.to_string(), number)
+    ((translate.to_string(), number), read)
 }
 
 #[test]
 fn the_attribute_command_reads_and_changes_mobs_and_players() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     server.ticks(operator, 2);
     the_base_of_a_mob_is_set_read_and_reset(&mut server, operator);
@@ -168,15 +178,13 @@ fn get_reads_a_base_that_a_command_of_the_same_tick_set(server: &mut PlayServer,
 }
 
 fn a_lower_max_health_lowers_the_health(server: &mut PlayServer, operator: Entity) {
-    let player = server.player(operator);
-    answer(
+    let player = server.seen(operator).entity;
+    let (_, view) = answer_to(
         server,
         operator,
         "attribute @p minecraft:max_health base set 10",
+        move |world| host_app::health_view(world, player),
     );
-    let health = host_app::health_view(server.world(), player)
-        .expect("a living player")
-        .health
-        .health;
+    let health = view.expect("a living player").health.health;
     assert_eq!(health, 10.0);
 }

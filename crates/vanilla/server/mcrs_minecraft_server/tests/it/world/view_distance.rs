@@ -61,7 +61,7 @@ fn settle(
 fn a_client_information_in_play_shrinks_and_grows_the_view() {
     let app = WorldServer::default().start();
     let label = label_of(&app, OVERWORLD);
-    let mut server = PlayServer { app, dim: label };
+    let mut server = PlayServer::over(app, label);
     wait_for_generation(&mut server.app, label);
     let arrival = Arrival {
         uuid: Uuid::from_u128(1),

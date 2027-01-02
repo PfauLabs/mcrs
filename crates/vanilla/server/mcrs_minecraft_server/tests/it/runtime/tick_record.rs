@@ -352,7 +352,7 @@ fn record(executor: DimensionExecutor) -> Record {
         sand: block_state(&app, "minecraft:sand"),
         arrived: Instant::now(),
     };
-    let mut server = PlayServer { app, dim: label };
+    let mut server = PlayServer::over(app, label);
     let players = Players::admit(&mut server);
     let sessions = players
         .anchors
