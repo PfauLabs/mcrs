@@ -1,4 +1,3 @@
-use core::hash::Hash;
 use core::time::Duration;
 use std::sync::Arc;
 
@@ -484,7 +483,7 @@ struct Builder {
     owners: Vec<Option<Id<Block>>>,
     shapes: Vec<Box<[Aabb]>>,
     shape_ids: FxHashMap<Vec<u32>, ShapeId>,
-    loot: Interner<ResourceLocationBuf>,
+    loot: LootTables,
     filters: Vec<PlacementFilter>,
     filter_of: FxHashMap<BlockStateId, u16>,
     support_of: FxHashMap<BlockStateId, ShapeId>,
@@ -516,7 +515,7 @@ impl Builder {
             owners: Vec::new(),
             shapes: Vec::new(),
             shape_ids: FxHashMap::with_hasher(FxBuildHasher),
-            loot: Interner::default(),
+            loot: LootTables::default(),
             filters: Vec::new(),
             filter_of: FxHashMap::default(),
             support_of: FxHashMap::default(),
@@ -542,10 +541,6 @@ impl Builder {
         self.shapes.push(boxes.iter().map(to_engine_aabb).collect());
         self.shape_ids.insert(key, id);
         id
-    }
-
-    fn intern_loot(&mut self, table: &ResourceLocationBuf) -> LootId {
-        LootId(self.loot.intern(table))
     }
 
     #[expect(clippy::too_many_lines, reason = "each error reads against its check")]
@@ -807,7 +802,7 @@ impl Builder {
         let loot = components
             .loot
             .as_ref()
-            .map(|table| self.intern_loot(table));
+            .map(|table| self.loot.intern(table));
         let fluid = components.fluid_state.as_ref().map(|fluid| FluidState {
             fluid: fluid.fluid.id(),
             level: fluid.level,
@@ -895,7 +890,7 @@ impl Builder {
         Ok(BlockDefinitions {
             states: std::mem::take(&mut self.states).into_boxed_slice(),
             shapes: std::mem::take(&mut self.shapes),
-            loot: std::mem::take(&mut self.loot).into_values(),
+            loot: std::mem::take(&mut self.loot).names,
             filters: std::mem::take(&mut self.filters),
             filter_of: std::mem::take(&mut self.filter_of),
             support_of: std::mem::take(&mut self.support_of),
@@ -988,33 +983,21 @@ fn to_engine_aabb(value: &ModelBox) -> Aabb {
     }
 }
 
-struct Interner<T> {
-    values: Vec<T>,
-    index: FxHashMap<T, u16>,
+#[derive(Default)]
+struct LootTables {
+    names: Vec<ResourceLocationBuf>,
+    index: FxHashMap<ResourceLocationBuf, LootId>,
 }
 
-impl<T> Default for Interner<T> {
-    fn default() -> Self {
-        Self {
-            values: Vec::new(),
-            index: FxHashMap::default(),
+impl LootTables {
+    fn intern(&mut self, name: &ResourceLocationBuf) -> LootId {
+        if let Some(&id) = self.index.get(name) {
+            return id;
         }
-    }
-}
-
-impl<T: Clone + Eq + Hash> Interner<T> {
-    fn intern(&mut self, value: &T) -> u16 {
-        if let Some(&index) = self.index.get(value) {
-            return index;
-        }
-        let index = self.values.len() as u16;
-        self.values.push(value.clone());
-        self.index.insert(value.clone(), index);
-        index
-    }
-
-    fn into_values(self) -> Vec<T> {
-        self.values
+        let id = LootId(self.names.len() as u16);
+        self.names.push(name.clone());
+        self.index.insert(name.clone(), id);
+        id
     }
 }
 

@@ -109,17 +109,17 @@ impl RegistriesBuilder {
         mut input: I,
     ) -> Result<(Registries, Diagnostics), Diagnostics> {
         let Self { mut declarations } = self;
-        let mut registries = Registries::new(Vec::new(), input.origins().into());
+        let origins: Arc<[Origin]> = input.origins().into();
+        let mut registries = Registries::new(Vec::new(), Arc::clone(&origins));
         let mut diagnostics = Diagnostics::default();
         for stage in Stage::ALL {
             let mut report = Report::default();
             let mut decoding = Vec::new();
-            let origins = registries.origins().len();
             for declaration in &mut declarations {
                 if declaration.stage != stage {
                     continue;
                 }
-                let Some(filled) = fill(&mut input, declaration, origins, &mut report) else {
+                let Some(filled) = fill(&mut input, declaration, origins.len(), &mut report) else {
                     continue;
                 };
                 if let (Kind::Data(_), Some(sources)) = (&declaration.kind, filled.sources) {
@@ -155,7 +155,7 @@ impl RegistriesBuilder {
         let tables = (declarations.iter())
             .filter_map(|declaration| registries.table(declaration.key.as_location()).cloned())
             .collect();
-        Ok((Registries::new(tables, registries.origins), diagnostics))
+        Ok((Registries::new(tables, origins), diagnostics))
     }
 }
 

@@ -1,5 +1,5 @@
 use crate::{Bits, PackedArray, RemapError};
-use mcrs_voxel::{LocalPos, SectionPos};
+use mcrs_voxel::LocalPos;
 use rustc_hash::FxHashMap;
 use std::hash::Hash;
 use std::num::NonZeroU16;
@@ -470,7 +470,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
     }
 }
 
-impl<V: Hash + Eq + Copy> PalettedContainer<V, { SectionPos::SIZE }> {
+impl<V: Hash + Eq + Copy> PalettedContainer<V, 16> {
     pub fn get_local(&self, pos: LocalPos) -> V {
         match self {
             Self::Homogeneous(value) => *value,
