@@ -17,7 +17,7 @@ pub enum AdvancementType {
 }
 
 impl AdvancementType {
-    pub const ALL: &'static [Self] = &[Self::Task, Self::Challenge, Self::Goal];
+    const ALL: &'static [Self] = &[Self::Task, Self::Challenge, Self::Goal];
 }
 
 impl Encode for AdvancementType {

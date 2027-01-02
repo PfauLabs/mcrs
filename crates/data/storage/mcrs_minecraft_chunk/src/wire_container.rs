@@ -16,7 +16,7 @@ pub fn direct_bits(registry_len: usize) -> u32 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PaletteForm {
+pub(crate) enum PaletteForm {
     Single,
     Indirect { bits: u32 },
     Direct { bits: u32 },

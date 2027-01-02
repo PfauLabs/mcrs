@@ -1,5 +1,6 @@
 use super::*;
 use crate::section::Blocks;
+use crate::wire_container::PaletteForm;
 
 fn bits_of(bits: u32) -> Bits {
     Bits::new(bits).unwrap()

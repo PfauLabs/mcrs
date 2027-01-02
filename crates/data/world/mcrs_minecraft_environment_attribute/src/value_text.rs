@@ -31,7 +31,7 @@ impl<'a, H: TextHost> ValueText<'a, H> {
 }
 
 #[derive(Debug)]
-pub struct ArgumentText<'a, H> {
+pub(crate) struct ArgumentText<'a, H> {
     argument: &'a Argument,
     host: &'a H,
 }

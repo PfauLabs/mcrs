@@ -14,13 +14,13 @@ use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
 use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub type EnvironmentRef<M = Resolved> =
+type EnvironmentRef<M = Resolved> =
     Ref<M, crate::registry_keys::TestEnvironment, TestEnvironment<M>>;
 
 #[registry_value]
 #[data_value(registry = crate::test_environment_definition_type_keys::TestEnvironmentDefinitionType)]
 #[derive(Debug, Clone, PartialEq)]
-pub enum TestEnvironment<M: Refs = Resolved> {
+pub(crate) enum TestEnvironment<M: Refs = Resolved> {
     AllOf {
         definitions: Vec<EnvironmentRef<M>>,
     },
@@ -58,7 +58,7 @@ impl mcrs_minecraft_resource::RegistryValue for TestEnvironment {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Difficulty {
+pub(crate) enum Difficulty {
     Peaceful,
     Easy,
     Normal,
@@ -67,14 +67,14 @@ pub enum Difficulty {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Weather {
+pub(crate) enum Weather {
     Clear,
     Rain,
     Thunder,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GameRuleValue {
+pub(crate) enum GameRuleValue {
     Bool(bool),
     Int(i32),
 }
@@ -111,7 +111,7 @@ impl<'de> DeserializeSeed<'de> for RuleKind {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct GameRuleMap(pub BTreeMap<GameRule, GameRuleValue>);
+pub(crate) struct GameRuleMap(pub(crate) BTreeMap<GameRule, GameRuleValue>);
 
 impl Serialize for GameRuleMap {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -172,42 +172,42 @@ macro_rules! test_instance {
     ($name:ident { $($head:tt)* }) => {
         #[registry_value]
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-        pub struct $name<M: Refs = Resolved> {
+        pub(crate) struct $name<M: Refs = Resolved> {
             $($head)*
-            pub environment: EnvironmentRef<M>,
+            pub(crate) environment: EnvironmentRef<M>,
             #[serde(default = "overworld", skip_serializing_if = "is_overworld")]
-            pub dimension: ResourceKeyBuf<Dimension>,
-            pub structure: ResourceLocationBuf,
-            pub max_ticks: Positive,
+            pub(crate) dimension: ResourceKeyBuf<Dimension>,
+            pub(crate) structure: ResourceLocationBuf,
+            pub(crate) max_ticks: Positive,
             #[serde(default, skip_serializing_if = "is_default")]
-            pub setup_ticks: NonNegative,
+            pub(crate) setup_ticks: NonNegative,
             #[serde(default = "default_true", skip_serializing_if = "is_true")]
-            pub required: bool,
+            pub(crate) required: bool,
             #[serde(default = "unrotated", skip_serializing_if = "is_unrotated")]
-            pub rotation: Rotation,
+            pub(crate) rotation: Rotation,
             #[serde(default, skip_serializing_if = "is_default")]
-            pub manual_only: bool,
+            pub(crate) manual_only: bool,
             #[serde(default, skip_serializing_if = "is_default")]
-            pub max_attempts: Positive,
+            pub(crate) max_attempts: Positive,
             #[serde(default, skip_serializing_if = "is_default")]
-            pub required_successes: Positive,
+            pub(crate) required_successes: Positive,
             #[serde(default, skip_serializing_if = "is_default")]
-            pub sky_access: bool,
+            pub(crate) sky_access: bool,
             #[serde(default, skip_serializing_if = "is_default")]
-            pub padding: Padding,
+            pub(crate) padding: Padding,
         }
     };
 }
 
 test_instance!(BlockBasedTest {});
 test_instance!(FunctionTest {
-    pub function: ResourceLocationBuf,
+    pub(crate) function: ResourceLocationBuf,
 });
 
 #[registry_value]
 #[data_value(registry = crate::test_instance_type_keys::TestInstanceType)]
 #[derive(Debug, Clone, PartialEq)]
-pub enum TestInstance<M: Refs = Resolved> {
+pub(crate) enum TestInstance<M: Refs = Resolved> {
     BlockBased(BlockBasedTest<M>),
     Function(FunctionTest<M>),
 }
