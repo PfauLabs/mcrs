@@ -83,9 +83,13 @@ impl Parameter {
     }
 
     pub fn span(from: f32, to: f32) -> Self {
+        debug_assert!(
+            from <= to,
+            "the bounds are ordered, since the presets state constants and the codec refuses reversed data"
+        );
         Parameter {
-            min: quantize_coord(from.min(to)),
-            max: quantize_coord(from.max(to)),
+            min: quantize_coord(from),
+            max: quantize_coord(to),
         }
     }
 
