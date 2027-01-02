@@ -28,6 +28,7 @@ mod tree_buffers;
 pub use decoration::ColumnDecoration;
 pub use denied_accesses::DeniedAccesses;
 pub use modifier::Modifier;
+use modifier::apply_modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use reach::Reach;
 pub use site::Site;
@@ -155,7 +156,7 @@ pub fn place<W: WorldGenVolume>(
         let Some(modifier) = modifiers.get(index) else {
             continue;
         };
-        modifier.apply(site, pos, carries, &mut scratch.outputs);
+        apply_modifier(modifier, site, pos, carries, &mut scratch.outputs);
         let next = index + 1;
         if next < modifiers.len() {
             scratch
