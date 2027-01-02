@@ -20,6 +20,10 @@ fn temp_world(name: &str) -> std::path::PathBuf {
     dir
 }
 
+fn doubles(values: [f64; 3]) -> Tag {
+    Tag::from(values.map(Tag::Double).to_vec())
+}
+
 #[test]
 fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     let world = temp_world("round_trip");
@@ -36,8 +40,11 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
         .unwrap()
         .expect("the file exists");
     assert_eq!(dat.data_version, VERSION.world_version);
-    assert_eq!(dat.pos(), Some([12.5, 64.0, -7.25]));
-    assert_eq!(dat.rotation(), Some([90.0, -12.5]));
+    assert_eq!(dat.get("Pos"), Some(doubles([12.5, 64.0, -7.25]).view()));
+    assert_eq!(
+        dat.get("Rotation"),
+        Some(Tag::from([90.0, -12.5].map(Tag::Float).to_vec()).view())
+    );
     assert_eq!(
         dat.dimension().as_ref(),
         Some(&mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.to_buf())
@@ -131,7 +138,7 @@ fn a_missing_file_is_none_and_a_fresh_one_stamps_the_world_version() {
     write_player_dat(&world, uuid, &PlayerDat::default()).unwrap();
     let written = read_player_dat(&world, uuid).unwrap().unwrap();
     assert_eq!(written.data_version, VERSION.world_version);
-    assert_eq!(written.pos(), Some([0.0; 3]));
+    assert_eq!(written.get("Pos"), Some(doubles([0.0, 0.0, 0.0]).view()));
     assert!(written.get("Inventory").is_none());
     assert!(
         !Path::new(

@@ -854,7 +854,10 @@ mod tests {
         let mut bytes = Vec::new();
         mcrs_minecraft_nbt_serde::write_file(&root, &mut bytes).unwrap();
         let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-        mcrs_minecraft_anvil::parse_chunk(&bytes, &mut blocks, &mut biomes, |_| true).unwrap()
+        let slot = mcrs_voxel::ColumnPos::new(0, 0);
+        mcrs_minecraft_anvil::parse_chunk_in_slot(slot, &bytes, &mut blocks, &mut biomes, |_| true)
+            .unwrap()
+            .unwrap()
     }
 
     fn a_full_column_with_world_generation_heightmaps_loads_and_ignores_them() {
@@ -1124,10 +1127,7 @@ mod tests {
 
     fn place(column: &mut StoredColumn, block: Block, [x, y, z]: [usize; 3]) {
         let state = test_corpus().0.default_state_of(block.id());
-        column.sections[0]
-            .blocks
-            .make_mut()
-            .set_cell(x, y, z, state);
+        column.sections[0].blocks.make_mut().0.set(x, y, z, state);
     }
 
     fn disk_in(dir: PathBuf) -> RegionDisk {

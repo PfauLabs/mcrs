@@ -40,10 +40,6 @@ pub struct LightChunk(pub [u8; 2048]);
 
 impl LightChunk {
     pub const ZERO: LightChunk = LightChunk([0u8; 2048]);
-
-    pub const fn new(bytes: [u8; 2048]) -> Self {
-        Self(bytes)
-    }
 }
 
 impl Default for LightChunk {

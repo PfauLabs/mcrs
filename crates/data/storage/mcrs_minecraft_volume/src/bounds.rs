@@ -1,6 +1,6 @@
 use std::ops::ControlFlow;
 
-use mcrs_voxel::{BoundingBox, SectionPos};
+use mcrs_voxel::SectionPos;
 
 use crate::access::Unavailable;
 use crate::block::BlockVolume;
@@ -19,13 +19,6 @@ pub struct SectionBox {
 }
 
 impl SectionBox {
-    pub fn covering(blocks: BoundingBox) -> Self {
-        Self {
-            min: SectionPos::from(blocks.min),
-            max: SectionPos::from(blocks.max),
-        }
-    }
-
     pub fn contains(&self, at: SectionPos) -> bool {
         (self.min.cmple(at.0) & at.cmple(self.max.0)).all()
     }

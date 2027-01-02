@@ -6,7 +6,7 @@ use crate::world::world_server::place_block_entity;
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
-use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
+use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk_in_slot};
 use mcrs_minecraft_block_entity::{
     BeeOccupant, EndGatewayData, SavedBlockEntity, TypedBlockEntity,
 };
@@ -28,7 +28,7 @@ use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_voxel::{BlockStateId, SectionPos};
+use mcrs_voxel::{BlockStateId, ColumnPos, SectionPos};
 
 fn section_pos() -> SectionPos {
     SectionPos::new(2, 4, -1)
@@ -100,7 +100,10 @@ fn saved_column(block_entities: Vec<Compound>) -> mcrs_minecraft_anvil::Chunk {
     let mut file = Vec::new();
     root.write_file(&mut file, "").unwrap();
     let bytes = file;
-    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true).expect("the saved column parses")
+    let slot = ColumnPos::new(2, -1);
+    parse_chunk_in_slot(slot, &bytes, &mut NoPalette, &mut NoPalette, |_| true)
+        .expect("the saved column parses")
+        .expect("the column has a status")
 }
 
 fn positioned(id: &str) -> Compound {

@@ -37,36 +37,19 @@ impl SectionNibbles {
             .get(idx >> 1)
             .map_or(0, |byte| (byte >> ((idx & 1) * 4)) & 0x0F)
     }
-
-    #[inline]
-    pub fn set(&mut self, x: usize, y: usize, z: usize, val: u8) {
-        debug_assert!(val < 16);
-        let idx = Self::index(x, y, z);
-        let Some(byte) = self.0.get_mut(idx >> 1) else {
-            return;
-        };
-        let shift = (idx & 1) * 4;
-        *byte = (*byte & !(0x0F << shift)) | ((val & 0x0F) << shift);
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::LightStorage;
 
     #[test]
     fn nibbles_pack_two_per_byte_low_first_in_vanilla_order() {
-        let mut arr = SectionNibbles::zeros();
-        arr.set(0, 0, 0, 0x0F);
-        arr.set(1, 0, 0, 0x0A);
-        assert_eq!(arr.0[0], 0xAF);
-        assert_eq!(arr.get(2, 0, 0), 0x0);
-
-        arr.set(15, 15, 15, 0xC);
-        assert_eq!(SectionNibbles::index(15, 15, 15), 0xFFF);
-        assert_eq!(arr.0[2047], 0xC0);
-
         let cells = [
+            (0, 0, 0, 0x0F),
+            (1, 0, 0, 0x0A),
+            (15, 15, 15, 0xC),
             (3, 7, 11, 0x5),
             (15, 0, 8, 0xC),
             (1, 14, 2, 0x9),
@@ -74,14 +57,20 @@ mod tests {
             (7, 3, 6, 0x1),
             (8, 8, 8, 0x4),
         ];
+        let mut field = Box::new([0u8; LocalPos::COUNT]);
         for &(x, y, z, v) in &cells {
-            arr.set(x, y, z, v);
+            field[SectionNibbles::index(x, y, z)] = v;
         }
+        let LightStorage::Dense(arr) = LightStorage::from_field(&field) else {
+            panic!("a mixed field is dense");
+        };
+        assert_eq!(arr.0[0], 0xAF);
+        assert_eq!(SectionNibbles::index(15, 15, 15), 0xFFF);
+        assert_eq!(arr.0[2047], 0xC0);
+        assert_eq!(arr.get(2, 0, 0), 0x0);
         for &(x, y, z, v) in &cells {
             assert_eq!(arr.get(x, y, z), v, "mismatch at ({x}, {y}, {z})");
         }
-        assert_eq!(arr.get(0, 0, 0), 0x0F);
-        assert_eq!(arr.get(1, 0, 0), 0x0A);
 
         let filled = SectionNibbles::filled(0x07);
         assert!(filled.0.iter().all(|&byte| byte == 0x77));

@@ -577,19 +577,26 @@ fn values_outside_their_range_are_rejected() {
     );
 }
 
+fn saved_rule(rules: &GameRules, rule: GameRule) -> Option<i32> {
+    rules
+        .iter()
+        .find(|&(held, _)| held == rule)
+        .map(|(_, value)| value)
+}
+
 #[test]
 fn a_game_rule_that_the_file_does_not_set_is_absent() {
     let rules =
         parse_game_rules(&saved_data(VERSION.world_version, game_rules_payload(None))).unwrap();
-    assert_eq!(rules.get(GameRule::AdvanceTime), None);
-    assert_eq!(rules.get(GameRule::RandomTickSpeed), Some(3));
+    assert_eq!(saved_rule(&rules, GameRule::AdvanceTime), None);
+    assert_eq!(saved_rule(&rules, GameRule::RandomTickSpeed), Some(3));
 
     let rules = parse_game_rules(&saved_data(
         VERSION.world_version,
         game_rules_payload(Some(false)),
     ))
     .unwrap();
-    assert_eq!(rules.get(GameRule::AdvanceTime), Some(0));
+    assert_eq!(saved_rule(&rules, GameRule::AdvanceTime), Some(0));
 }
 
 #[test]
@@ -821,7 +828,10 @@ fn a_saved_dimension_keeps_its_text() {
 fn a_player_save_without_a_dimension_has_none() {
     let dat = parse_player_dat(&player_file(None), Path::new("player.dat")).unwrap();
     assert_eq!(dat.dimension(), None);
-    assert_eq!(dat.pos(), Some([1.5, 64.0, -2.5]));
+    assert_eq!(
+        dat.get("Pos"),
+        Some(Tag::from([1.5, 64.0, -2.5].map(Tag::Double).to_vec()).view())
+    );
 }
 
 #[test]
@@ -831,7 +841,7 @@ fn game_rules_read_integers_and_booleans_from_a_self_describing_format() {
         [("minecraft:random_tick_speed", 3i64)].into_iter(),
     ))
     .unwrap();
-    assert_eq!(rules.get(GameRule::RandomTickSpeed), Some(3));
+    assert_eq!(saved_rule(&rules, GameRule::RandomTickSpeed), Some(3));
 
     let flag = GameRule::ALL
         .iter()
@@ -847,7 +857,7 @@ fn game_rules_read_integers_and_booleans_from_a_self_describing_format() {
         [(flag.as_static_str(), true)].into_iter(),
     ))
     .unwrap();
-    assert_eq!(rules.get(flag), Some(1));
+    assert_eq!(saved_rule(&rules, flag), Some(1));
 }
 
 #[test]
@@ -859,6 +869,6 @@ fn a_set_game_rule_value_round_trips() {
         GameRuleValueType::Int { min, .. } => min,
         GameRuleValueType::Bool { .. } => i32::MIN,
     };
-    assert_eq!(rules.get(GameRule::AdvanceTime), Some(1));
-    assert_eq!(rules.get(GameRule::RandomTickSpeed), Some(min));
+    assert_eq!(saved_rule(&rules, GameRule::AdvanceTime), Some(1));
+    assert_eq!(saved_rule(&rules, GameRule::RandomTickSpeed), Some(min));
 }

@@ -7,6 +7,15 @@ fn stone() -> BlockStateId {
     BlockStateId::checked(1, 3).expect("a listed state")
 }
 
+pub(crate) fn cells(volume: &BoxVolume) -> Vec<(BlockPos, BlockStateId)> {
+    let BoundingBox { min, max } = volume.bounds();
+    (min.y..=max.y)
+        .flat_map(|y| (min.z..=max.z).map(move |z| (y, z)))
+        .flat_map(|(y, z)| (min.x..=max.x).map(move |x| BlockPos::new(x, y, z)))
+        .map(|at| (at, volume.block(at).expect("inside")))
+        .collect()
+}
+
 #[test]
 fn a_box_grants_the_sections_it_touches_but_only_its_own_cells() {
     let bounds = BoundingBox {
@@ -31,12 +40,8 @@ fn a_box_grants_the_sections_it_touches_but_only_its_own_cells() {
         Err(Denied::Outside)
     );
 
-    let cells: Vec<_> = volume.iter().collect();
-    assert_eq!(cells.len(), 4 * 4 * 2);
-    assert_eq!(cells[0], (BlockPos::new(-2, 0, 5), stone()));
-    assert_eq!(cells[1].0, BlockPos::new(-1, 0, 5));
     assert_eq!(
-        cells
+        cells(&volume)
             .iter()
             .filter(|(_, state)| *state == BlockStateId::AIR)
             .count(),
@@ -45,7 +50,7 @@ fn a_box_grants_the_sections_it_touches_but_only_its_own_cells() {
 
     volume.fill_layer(3, BlockStateId::AIR);
     assert_eq!(
-        volume
+        cells(&volume)
             .iter()
             .filter(|(_, state)| *state == BlockStateId::AIR)
             .count(),

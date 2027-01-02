@@ -1,4 +1,3 @@
-use crate::PalettedContainer::Homogeneous;
 use crate::section::{Biomes, Blocks};
 use crate::{AbstractCube, PalettedContainer, SectionKind};
 use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
@@ -25,14 +24,6 @@ impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> VoxelPalette
 
     pub fn from_cube(cube: Box<AbstractCube<V, DIM>>) -> Self {
         Self(PalettedContainer::from_cube(cube))
-    }
-
-    pub fn fill(&mut self, value: V) {
-        self.0 = Homogeneous(value);
-    }
-
-    pub fn set_cell(&mut self, x: usize, y: usize, z: usize, value: V) -> Option<V> {
-        self.0.set(x, y, z, value)
     }
 
     pub fn get_cell(&self, x: usize, y: usize, z: usize) -> Option<V> {

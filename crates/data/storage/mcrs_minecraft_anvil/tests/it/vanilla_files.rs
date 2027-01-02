@@ -9,7 +9,7 @@ use mcrs_minecraft_nbt::Compound;
 use mcrs_voxel::ColumnPos;
 
 use crate::write::{Named, assert_same_chunk, root};
-use mcrs_minecraft_anvil::{Chunk, PaletteNames, RetroGen, parse_chunk, write_chunk};
+use mcrs_minecraft_anvil::{Chunk, PaletteNames, RetroGen, parse_chunk_in_slot, write_chunk};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 static FULL: LazyLock<Vec<u8>> =
@@ -26,7 +26,15 @@ static RETROGEN_MINIMAL: LazyLock<Vec<u8>> = LazyLock::new(|| {
 
 fn load(bytes: &[u8]) -> Named {
     let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = parse_chunk(bytes, &mut blocks, &mut biomes, |_| true).unwrap();
+    let chunk = parse_chunk_in_slot(
+        ColumnPos::new(3, -2),
+        bytes,
+        &mut blocks,
+        &mut biomes,
+        |_| true,
+    )
+    .unwrap()
+    .unwrap();
     Named {
         chunk,
         blocks,
@@ -210,8 +218,16 @@ fn every_chunk_written_by_the_game_round_trips_over_what_the_shape_models() {
     ] {
         let mut original = load(bytes);
         let written = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
-        let read = load(&written);
-        assert_same_chunk(&read, &mut original, name);
+        let read = parse_chunk_in_slot(
+            original.chunk.pos,
+            &written,
+            &mut original.blocks,
+            &mut original.biomes,
+            |_| true,
+        )
+        .unwrap()
+        .unwrap();
+        assert_same_chunk(&read, &original.chunk, name);
 
         let game = root(bytes);
         let mcrs = root(&written);

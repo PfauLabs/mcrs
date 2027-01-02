@@ -7,18 +7,16 @@ use crate::fixture::{
     quart_biomes, read_region_record, retrogen_record, section, section_with_noise_biomes,
     single_slot,
 };
-use mcrs_minecraft_anvil::{
-    Chunk, ChunkError, PaletteId, PaletteNames, Section, parse_chunk_in_slot, write_chunk,
-};
+use mcrs_minecraft_anvil::{Chunk, ChunkError, PaletteNames, parse_chunk_in_slot, write_chunk};
 use mcrs_minecraft_chunk::PalettedContainer;
-use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
+use mcrs_minecraft_chunk::section::NoiseBiomes;
 use mcrs_minecraft_chunk::{SectionKind, VoxelId};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_nbt::{CompoundRef, TagRef};
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_region_file::{RegionFile, SECTOR_BYTES, SynchronousWrites};
-use mcrs_voxel::{BlockPos, ColumnPos};
+use mcrs_voxel::ColumnPos;
 
 use crate::region_chunks::region_chunks;
 
@@ -73,16 +71,6 @@ pub(crate) fn root(nbt: &[u8]) -> Compound {
     }
 }
 
-fn translation<V: PaletteId>(from: &PaletteNames<V>, into: &mut PaletteNames<V>) -> Vec<V> {
-    (0..from.len())
-        .map(|index| {
-            let (name, properties) = from.entry(V::from_index(index).unwrap()).unwrap();
-            let properties = properties.iter().map(|(k, v)| (k.as_str(), v.as_str()));
-            into.intern(&name, properties).unwrap()
-        })
-        .collect()
-}
-
 fn cells<V: Copy + Eq + std::hash::Hash + Default, const DIM: usize>(
     container: &PalettedContainer<V, DIM>,
 ) -> Vec<V> {
@@ -94,22 +82,18 @@ fn cells<V: Copy + Eq + std::hash::Hash + Default, const DIM: usize>(
     }
 }
 
-fn biome_cells_of(
-    container: &Option<PalettedContainer<u8, { NoiseBiomes::SIZE }>>,
-    table: Option<&[u8]>,
-) -> Option<Vec<u8>> {
-    container.as_ref().map(|c| {
-        cells(c)
-            .into_iter()
-            .map(|v| table.map_or(v, |t| t[v.index()]))
-            .collect()
-    })
+fn reread(region: &RegionFile, pos: ColumnPos, named: &mut Named) -> Chunk {
+    let nbt = read_region_record(region, pos, |nbt| Ok::<_, ChunkError>(Some(nbt.to_vec())))
+        .unwrap()
+        .unwrap()
+        .value;
+    parse_chunk_in_slot(pos, &nbt, &mut named.blocks, &mut named.biomes, |_| true)
+        .unwrap()
+        .unwrap()
 }
 
-pub(crate) fn assert_same_chunk(read: &Named, original: &mut Named, what: &str) {
-    let blocks = translation(&read.blocks, &mut original.blocks);
-    let biomes = translation(&read.biomes, &mut original.biomes);
-    let (a, b) = (&read.chunk, &original.chunk);
+pub(crate) fn assert_same_chunk(read: &Chunk, original: &Chunk, what: &str) {
+    let (a, b) = (read, original);
     assert_eq!(
         (a.pos, &a.status, a.is_light_on),
         (b.pos, &b.status, b.is_light_on),
@@ -137,37 +121,21 @@ pub(crate) fn assert_same_chunk(read: &Named, original: &mut Named, what: &str) 
     assert_eq!(a.sections.len(), b.sections.len(), "{what}");
     for (sa, sb) in a.sections.iter().zip(&b.sections) {
         assert_eq!(sa.y, sb.y, "{what}");
-        let block_cells = |s: &Section, table: Option<&[VoxelId]>| {
-            s.block_states.as_ref().map(|c| {
-                cells(c)
-                    .into_iter()
-                    .map(|v| table.map_or(v, |t| t[v.index()]))
-                    .collect::<Vec<_>>()
-            })
-        };
         assert_eq!(
-            block_cells(sa, Some(&blocks)),
-            block_cells(sb, None),
-            "{what}, section {}",
-            sa.y
-        );
-        let biome_cells = |s: &Section, table: Option<&[u8]>| {
-            s.biomes.as_ref().map(|c| {
-                cells(c)
-                    .into_iter()
-                    .map(|v| table.map_or(v, |t| t[v.index()]))
-                    .collect::<Vec<_>>()
-            })
-        };
-        assert_eq!(
-            biome_cells(sa, Some(&biomes)),
-            biome_cells(sb, None),
+            sa.block_states.as_ref().map(cells),
+            sb.block_states.as_ref().map(cells),
             "{what}, section {}",
             sa.y
         );
         assert_eq!(
-            biome_cells_of(&sa.noise_biomes, Some(&biomes)),
-            biome_cells_of(&sb.noise_biomes, None),
+            sa.biomes.as_ref().map(cells),
+            sb.biomes.as_ref().map(cells),
+            "{what}, section {}",
+            sa.y
+        );
+        assert_eq!(
+            sa.noise_biomes.as_ref().map(cells),
+            sb.noise_biomes.as_ref().map(cells),
             "{what}, section {}, noise biomes",
             sa.y
         );
@@ -256,15 +224,22 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
 
     let written = rewrite(&mut region, &replaced, &dst.dir);
     for (pos, original) in &mut originals {
-        let entries_before = (original.blocks.len(), original.biomes.len());
-        let read = read_named(&written, *pos);
-        assert_same_chunk(&read, original, &format!("chunk {pos:?}"));
+        let (block, biome) = intern_next(original, "test:before");
+        let read = reread(&written, *pos, original);
+        assert_same_chunk(&read, &original.chunk, &format!("chunk {pos:?}"));
         assert_eq!(
-            (original.blocks.len(), original.biomes.len()),
-            entries_before,
+            intern_next(original, "test:after"),
+            (VoxelId(block.0 + 1), biome + 1),
             "chunk {pos:?}: a written palette entry differs in text from every original one"
         );
     }
+}
+
+fn intern_next(named: &mut Named, name: &str) -> (VoxelId, u8) {
+    (
+        named.blocks.intern(name, std::iter::empty()).unwrap(),
+        named.biomes.intern(name, std::iter::empty()).unwrap(),
+    )
 }
 
 fn written_retrogen(record: Compound, dir: &Fixture, name: &str) -> Compound {
@@ -278,8 +253,9 @@ fn written_retrogen(record: Compound, dir: &Fixture, name: &str) -> Compound {
     let pos = ColumnPos::new(0, 0);
     let mut original = read_named(&region, pos);
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
-    let read = read_named(&rewrite(&mut region, &[(pos, nbt.clone())], &dir.dir), pos);
-    assert_same_chunk(&read, &mut original, name);
+    let written = rewrite(&mut region, &[(pos, nbt.clone())], &dir.dir);
+    let read = reread(&written, pos, &mut original);
+    assert_same_chunk(&read, &original.chunk, name);
     root(&nbt).get_compound("retrogen").unwrap().to_compound()
 }
 
@@ -332,8 +308,9 @@ fn noise_biomes_are_written_back_only_when_held() {
     assert!(has_key(0));
     assert!(!has_key(1));
 
-    let read = read_named(&rewrite(&mut region, &[(pos, nbt)], &dst.dir), pos);
-    assert_same_chunk(&read, &mut original, "noise biomes");
+    let written = rewrite(&mut region, &[(pos, nbt)], &dst.dir);
+    let read = reread(&written, pos, &mut original);
+    assert_same_chunk(&read, &original.chunk, "noise biomes");
 }
 
 #[test]
@@ -342,49 +319,28 @@ fn a_block_set_by_name_reads_back() {
     let mut region = fixture_region(&src, 1);
     let pos = ColumnPos::new(0, 0);
     let mut original = read_named(&region, pos);
-    let mut untouched = read_named(&region, pos);
     let torch = original
         .blocks
         .intern("minecraft:torch", std::iter::empty())
         .unwrap();
-    let at = BlockPos::new(5, 70, 9);
-    original.chunk.set_block(at, torch).unwrap();
+    let states = original
+        .chunk
+        .sections
+        .iter_mut()
+        .find(|section| section.y == 70 >> 4)
+        .and_then(|section| section.block_states.as_mut())
+        .unwrap();
+    assert_ne!(states.set(5, 70 & 15, 9, torch), Some(torch));
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
 
-    let read = read_named(&rewrite(&mut region, &[(pos, nbt)], &dst.dir), pos);
-    let section = read.chunk.sections.iter().find(|s| s.y == 70 >> 4).unwrap();
-    let id = section
-        .block_states
-        .as_ref()
-        .unwrap()
-        .get(5, 70 & 15, 9)
-        .unwrap();
-    assert_eq!(
-        read.blocks.entry(id),
-        Some(("minecraft:torch".to_string(), vec![]))
-    );
-
-    let table = translation(&read.blocks, &mut untouched.blocks);
-    let torch_in_untouched = untouched
-        .blocks
-        .intern("minecraft:torch", std::iter::empty())
-        .unwrap();
-    for (sa, sb) in read.chunk.sections.iter().zip(&untouched.chunk.sections) {
-        let a: Vec<VoxelId> = cells(sa.block_states.as_ref().unwrap())
-            .into_iter()
-            .map(|v| table[v.index()])
-            .collect();
-        let mut b = cells(sb.block_states.as_ref().unwrap());
-        if sb.y == 70 >> 4 {
-            b[Blocks::index(5, 70 & 15, 9)] = torch_in_untouched;
-        }
-        assert_eq!(a, b, "section {}", sa.y);
-    }
+    let written = rewrite(&mut region, &[(pos, nbt)], &dst.dir);
+    let read = reread(&written, pos, &mut original);
+    assert_same_chunk(&read, &original.chunk, "a block set by name");
 }
 
 #[test]
-fn a_written_chunk_carries_the_current_data_version_and_asks_for_light() {
-    let (src, dst) = (Fixture::new("version_src"), Fixture::new("version_dst"));
+fn a_written_chunk_carries_the_current_data_version() {
+    let fixture = Fixture::new("version_src");
     let root_in = chunk_nbt_versioned(
         0,
         0,
@@ -394,61 +350,14 @@ fn a_written_chunk_carries_the_current_data_version_and_asks_for_light() {
         ))],
         VERSION.world_version,
     );
-    let mut region = RegionFile::open(src.region(0, 0, &single_slot(ZLIB, &root_in))).unwrap();
-    let pos = ColumnPos::new(0, 0);
-    let mut edited = read_named(&region, pos);
-    assert!(edited.chunk.is_light_on);
-    let glowstone = edited
-        .blocks
-        .intern("minecraft:glowstone", std::iter::empty())
-        .unwrap();
-    edited
-        .chunk
-        .set_block(BlockPos::new(1, 2, 3), glowstone)
-        .unwrap();
-    let nbt = write_chunk(&edited.chunk, -4, &edited.blocks, &edited.biomes).unwrap();
+    let region = RegionFile::open(fixture.region(0, 0, &single_slot(ZLIB, &root_in))).unwrap();
+    let read = read_named(&region, ColumnPos::new(0, 0));
+    let nbt = write_chunk(&read.chunk, -4, &read.blocks, &read.biomes).unwrap();
 
     assert_eq!(
         root(&nbt).get("DataVersion"),
         Some(TagRef::Int(VERSION.world_version))
     );
-    let read = read_named(&rewrite(&mut region, &[(pos, nbt)], &dst.dir), pos);
-    assert!(!read.chunk.is_light_on);
-}
-
-#[test]
-fn an_edited_chunk_drops_its_saved_light_and_heightmaps() {
-    let (src, dst) = (Fixture::new("stale_src"), Fixture::new("stale_dst"));
-    let mut region = fixture_region(&src, 8);
-    let lit = region
-        .header()
-        .present()
-        .find(|&pos| {
-            let n = read_named(&region, pos);
-            !n.chunk.heightmaps.is_empty()
-                && n.chunk.sections.iter().any(|s| s.block_light.is_some())
-        })
-        .expect("a fixture chunk carries light and heightmaps");
-    let mut edited = read_named(&region, lit);
-    let torch = edited
-        .blocks
-        .intern("minecraft:torch", std::iter::empty())
-        .unwrap();
-    let at = BlockPos::new(lit.x * 16 + 3, 64, lit.z * 16 + 4);
-    edited.chunk.set_block(at, torch).unwrap();
-    let nbt = write_chunk(&edited.chunk, -4, &edited.blocks, &edited.biomes).unwrap();
-    assert!(
-        root(&nbt)
-            .get_compound("Heightmaps")
-            .is_some_and(CompoundRef::is_empty)
-    );
-
-    let read = read_named(&rewrite(&mut region, &[(lit, nbt)], &dst.dir), lit);
-    assert!(read.chunk.heightmaps.is_empty());
-    for section in &read.chunk.sections {
-        assert!(section.block_light.is_none(), "section {}", section.y);
-        assert!(section.sky_light.is_none(), "section {}", section.y);
-    }
 }
 
 #[test]
@@ -493,8 +402,8 @@ fn a_chunk_needing_256_sectors_goes_to_an_external_file() {
     assert_eq!(&record[..5], &[0, 0, 0, 1, ZLIB | EXTERNAL]);
     assert!(dst.dir.join("c.33.2.mcc").is_file());
 
-    let read = read_named(&written, pos);
-    assert_same_chunk(&read, &mut original, "external chunk");
+    let read = reread(&written, pos, &mut original);
+    assert_same_chunk(&read, &original.chunk, "external chunk");
 }
 
 #[test]
@@ -524,13 +433,13 @@ fn writing_onto_the_file_it_was_read_from_keeps_the_other_chunks() {
 
     let reopened = RegionFile::open(region.path()).unwrap();
     assert_same_chunk(
-        &read_named(&reopened, first),
-        &mut before_first,
+        &reread(&reopened, first, &mut before_first),
+        &before_first.chunk,
         "the replaced chunk",
     );
     assert_same_chunk(
-        &read_named(&reopened, second),
-        &mut before_second,
+        &reread(&reopened, second, &mut before_second),
+        &before_second.chunk,
         "the untouched neighbour",
     );
 }

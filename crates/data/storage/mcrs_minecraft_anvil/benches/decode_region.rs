@@ -1,11 +1,14 @@
 use std::hint::black_box;
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
-use mcrs_minecraft_anvil::{PaletteLookup, PaletteNames, Properties, parse_chunk, write_chunk};
+use mcrs_minecraft_anvil::{
+    PaletteLookup, PaletteNames, Properties, parse_chunk_in_slot, write_chunk,
+};
 use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_voxel::ColumnPos;
 
 #[path = "../tests/it/region_chunks.rs"]
 mod region_chunks;
@@ -38,6 +41,7 @@ impl PaletteLookup<u8> for Names {
 
 const MIN_SECTION_Y: i32 = -4;
 const BLOCK_ENTITIES: i32 = 4;
+const FULL_POS: ColumnPos = ColumnPos::new(3, -2);
 
 fn items(count: usize) -> String {
     let item = |slot| {
@@ -52,7 +56,8 @@ fn items(count: usize) -> String {
 fn column_bytes(kind: BlockEntityType, body: &str) -> Option<Vec<u8>> {
     let full = fixture("vanilla_chunk").file("chunk_full.nbt").bytes();
     let (mut blocks, mut biomes) = (PaletteNames::<VoxelId>::new(), PaletteNames::<u8>::new());
-    let mut chunk = parse_chunk(&full, &mut blocks, &mut biomes, |_| true).ok()?;
+    let mut chunk =
+        parse_chunk_in_slot(FULL_POS, &full, &mut blocks, &mut biomes, |_| true).ok()??;
     let id = kind.as_static_str();
     let (west, north) = (chunk.pos.x * 16, chunk.pos.z * 16);
     chunk.block_entities = (0..BLOCK_ENTITIES)
@@ -65,7 +70,7 @@ fn column_bytes(kind: BlockEntityType, body: &str) -> Option<Vec<u8>> {
 }
 
 fn load_column(bytes: &[u8], kind: BlockEntityType) -> Option<Vec<SavedBlockEntity>> {
-    let chunk = parse_chunk(bytes, &mut Names, &mut Names, |_| true).ok()?;
+    let chunk = parse_chunk_in_slot(FULL_POS, bytes, &mut Names, &mut Names, |_| true).ok()??;
     let pos = chunk.pos;
     let loaded = chunk
         .block_entities
@@ -95,9 +100,11 @@ fn bench_decode(c: &mut Criterion) {
 
     group.bench_function("parse_region", |b| {
         b.iter(|| {
-            for nbt in &chunks {
+            for (i, nbt) in chunks.iter().enumerate() {
+                let slot = ColumnPos::new(i as i32 % 32, i as i32 / 32);
                 black_box(
-                    parse_chunk(nbt, &mut Names, &mut Names, |_| true).expect("fixture parses"),
+                    parse_chunk_in_slot(slot, nbt, &mut Names, &mut Names, |_| true)
+                        .expect("fixture parses"),
                 );
             }
         });
@@ -107,7 +114,7 @@ fn bench_decode(c: &mut Criterion) {
     group.throughput(Throughput::Elements(1));
     group.bench_function("parse_full_chunk", |b| {
         b.iter(|| {
-            parse_chunk(black_box(&full), &mut Names, &mut Names, |_| true)
+            parse_chunk_in_slot(FULL_POS, black_box(&full), &mut Names, &mut Names, |_| true)
                 .expect("the full chunk parses")
         });
     });

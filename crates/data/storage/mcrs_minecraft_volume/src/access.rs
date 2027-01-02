@@ -14,14 +14,6 @@ pub enum Access {
 }
 
 impl Access {
-    pub const fn meet(self, other: Self) -> Self {
-        if (self as u8) <= (other as u8) {
-            self
-        } else {
-            other
-        }
-    }
-
     pub const fn check_read(self) -> Result<(), Unavailable> {
         match self {
             Access::Read | Access::Write => Ok(()),

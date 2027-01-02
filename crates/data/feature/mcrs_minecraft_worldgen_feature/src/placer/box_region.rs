@@ -100,6 +100,14 @@ impl BoxRegion {
         }
     }
 
+    pub fn cells(&self) -> impl Iterator<Item = (BlockPos, BlockStateId)> + '_ {
+        let BoundingBox { min, max } = self.blocks.bounds();
+        (min.y..=max.y)
+            .flat_map(move |y| (min.z..=max.z).map(move |z| (y, z)))
+            .flat_map(move |(y, z)| (min.x..=max.x).map(move |x| BlockPos::new(x, y, z)))
+            .map(|at| (at, self.blocks.voxel(at)))
+    }
+
     pub fn set_height(&mut self, x: i32, z: i32, height: i32) {
         self.column_heights.insert((x, z), height);
     }

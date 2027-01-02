@@ -90,29 +90,6 @@ impl<V: PaletteId> PaletteNames<V> {
         Some(id)
     }
 
-    pub fn entry(&self, id: V) -> Option<(String, Vec<(String, String)>)> {
-        self.names
-            .entries
-            .get(id.index())
-            .map(|(name, properties)| {
-                (
-                    name.to_string(),
-                    properties
-                        .iter()
-                        .map(|(k, v)| (k.to_string(), v.to_string()))
-                        .collect(),
-                )
-            })
-    }
-
-    pub fn len(&self) -> usize {
-        self.names.entries.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
     fn list(&self, ids: impl IntoIterator<Item = V>) -> Result<BlockStateList, V> {
         let mut list = BlockStateList::default();
         for id in ids {

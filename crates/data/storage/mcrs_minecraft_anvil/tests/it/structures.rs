@@ -1,6 +1,6 @@
 use crate::fixture::{chunk_nbt, nbt_bytes};
 use crate::write;
-use mcrs_minecraft_anvil::{DroppedStructure, PaletteNames, parse_chunk, write_chunk};
+use mcrs_minecraft_anvil::{DroppedStructure, PaletteNames, parse_chunk_in_slot, write_chunk};
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::{ListRef, TagRef};
@@ -18,7 +18,15 @@ fn a_start_with_only_its_pieces_reads_zero_counts_and_writes_every_key() {
     structures.insert("starts", starts);
     root.insert("structures", structures);
     let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = parse_chunk(&nbt_bytes(&root), &mut blocks, &mut biomes, |_| true).unwrap();
+    let chunk = parse_chunk_in_slot(
+        ColumnPos::new(3, -2),
+        &nbt_bytes(&root),
+        &mut blocks,
+        &mut biomes,
+        |_| true,
+    )
+    .unwrap()
+    .unwrap();
     let kept = chunk.structures.starts.values().next().unwrap();
     assert_eq!(kept.references, 0);
 
@@ -200,9 +208,10 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
         let mut root = chunk_nbt(pos.x, pos.z, Vec::new());
         root.insert("structures", structures.clone());
         let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-        let chunk = parse_chunk(&nbt_bytes(&root), &mut blocks, &mut biomes, |id| {
+        let chunk = parse_chunk_in_slot(pos, &nbt_bytes(&root), &mut blocks, &mut biomes, |id| {
             id != "mymod:ghost"
         })
+        .unwrap()
         .unwrap();
 
         let starts: Vec<&str> = chunk
@@ -240,7 +249,9 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
                 "{what}"
             );
         }
-        let read = parse_chunk(&written, &mut blocks, &mut biomes, |_| true).unwrap();
+        let read = parse_chunk_in_slot(pos, &written, &mut blocks, &mut biomes, |_| true)
+            .unwrap()
+            .unwrap();
         let mut written_structures = chunk.structures.clone();
         written_structures
             .references

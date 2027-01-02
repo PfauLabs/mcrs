@@ -4,6 +4,8 @@ use mcrs_minecraft_volume::{
 };
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, LocalPos, SectionPos};
 
+use crate::stores::cells;
+
 fn stone() -> BlockStateId {
     BlockStateId::checked(1, 3).expect("a listed state")
 }
@@ -50,7 +52,7 @@ fn origin(at: SectionPos) -> BlockPos {
 
 fn numbered(bounds: BoundingBox) -> BoxVolume {
     let mut volume = BoxVolume::filled(bounds, BlockStateId::AIR).expect("small");
-    let cells: Vec<BlockPos> = volume.iter().map(|(at, _)| at).collect();
+    let cells: Vec<BlockPos> = cells(&volume).into_iter().map(|(at, _)| at).collect();
     for (n, at) in cells.into_iter().enumerate() {
         let number = u16::try_from(n + 1).expect("few cells");
         let state = BlockStateId::checked(number, 10_000).expect("a listed state");
@@ -73,7 +75,11 @@ fn a_box_section_reads_the_cells_the_box_reads_at_any_origin() {
     ];
     for bounds in corners {
         let volume = numbered(bounds);
-        for at in SectionBox::covering(bounds).iter(VisitOrder::SectionMajor) {
+        let touched = SectionBox {
+            min: SectionPos::from(bounds.min),
+            max: SectionPos::from(bounds.max),
+        };
+        for at in touched.iter(VisitOrder::SectionMajor) {
             let section = volume.section(at).expect("touched");
             let base = origin(at);
             for local in LocalPos::all() {

@@ -36,11 +36,6 @@ impl ColumnTicks {
         Self { block, fluid }
     }
 
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.block.is_empty() && self.fluid.is_empty()
-    }
-
     pub fn retain_rows(&mut self, rows: &[i32]) {
         let kept = |pos: BlockPos| rows.contains(&SectionPos::from(pos).y);
         self.block.retain(|tick| kept(tick.pos));

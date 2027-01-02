@@ -192,7 +192,6 @@ pub enum PalettedContainer<V: Hash + Eq + Copy, const DIM: usize> {
 }
 
 impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
-    pub const SIZE: usize = DIM;
     pub const VOLUME: usize = DIM * DIM * DIM;
 
     fn from_split_cube(

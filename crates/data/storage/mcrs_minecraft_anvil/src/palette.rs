@@ -91,10 +91,6 @@ type Text<'a> = Cow<'a, str>;
 pub struct Properties<'a>(&'a [(Text<'a>, Text<'a>)]);
 
 impl<'a> Properties<'a> {
-    pub fn get(&self, key: &str) -> Option<&'a str> {
-        self.iter().find(|&(k, _)| k == key).map(|(_, v)| v)
-    }
-
     pub fn iter(&self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
         self.0.iter().map(|(k, v)| (&**k, &**v))
     }

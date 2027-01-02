@@ -1050,8 +1050,14 @@ pub(crate) mod tests {
         write_player(app.world_mut(), player, CaptureCause::Autosave);
 
         let dat = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
-        assert_eq!(dat.pos(), Some([1.0, 2.0, 3.0]));
-        assert_eq!(dat.rotation(), Some([0.0, 0.0]));
+        assert_eq!(
+            dat.get("Pos"),
+            Some(Tag::from([1.0, 2.0, 3.0].map(Tag::Double).to_vec()).view())
+        );
+        assert_eq!(
+            dat.get("Rotation"),
+            Some(Tag::from([0.0, 0.0].map(Tag::Float).to_vec()).view())
+        );
         assert_eq!(dat.get("playerGameType"), Some(TagRef::Int(2)));
         let abilities = dat
             .get("abilities")

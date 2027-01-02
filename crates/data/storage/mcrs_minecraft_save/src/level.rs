@@ -192,11 +192,6 @@ pub struct WeatherData {
 pub struct GameRules(SortedVec<(GameRule, i32), ByFirst>);
 
 impl GameRules {
-    #[must_use]
-    pub fn get(&self, rule: GameRule) -> Option<i32> {
-        self.0.find(&rule).map(|&(_, value)| value)
-    }
-
     pub fn set(&mut self, rule: GameRule, value: i32) {
         let value = match GameRuleDefinition::of(rule).value {
             GameRuleValueType::Bool { .. } => i32::from(value != 0),

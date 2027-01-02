@@ -8,8 +8,6 @@ pub enum ChunkError {
     DataVersion { found: i32, expected: i32 },
     #[error("no DataVersion, expected {expected}")]
     MissingDataVersion { expected: i32 },
-    #[error("the chunk has no status")]
-    MissingStatus,
     #[error("the record in slot {slot_x},{slot_z} says it is chunk {x},{z}")]
     WrongPosition {
         slot_x: i32,
@@ -67,16 +65,6 @@ pub enum ChunkError {
         field: &'static str,
         found: usize,
     },
-    #[error("block {x},{y},{z} is not in chunk {chunk_x},{chunk_z}")]
-    BlockOutsideChunk {
-        x: i32,
-        y: i32,
-        z: i32,
-        chunk_x: i32,
-        chunk_z: i32,
-    },
-    #[error("chunk {x},{z} holds no block states for section {section_y}")]
-    NoBlockStates { x: i32, z: i32, section_y: i32 },
     #[error("section {y}: `{field}` holds id {id}, which the palette names never handed out")]
     UnnamedPaletteId { y: i8, field: &'static str, id: u16 },
 }

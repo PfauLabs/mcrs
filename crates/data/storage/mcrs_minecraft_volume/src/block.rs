@@ -110,17 +110,6 @@ impl<'a> Palette<'a> {
         Self(Entries::Listed(entries))
     }
 
-    pub fn len(&self) -> usize {
-        match self.0 {
-            Entries::Uniform(_) => 1,
-            Entries::Listed(entries) => entries.len(),
-        }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
     pub fn iter(&self) -> impl Iterator<Item = (BlockStateId, u16)> + 'a {
         let (uniform, entries) = match self.0 {
             Entries::Uniform(state) => (Some(state), [].as_slice()),

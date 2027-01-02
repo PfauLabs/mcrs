@@ -96,7 +96,7 @@ mod tests {
         let mut lowest = Container::homogeneous(1);
         lowest.fill_box(0, 16, 0, 1, 0, 16, BOTTOM);
         let mut middle = Container::homogeneous(3);
-        middle.set_cell(15, 0, 15, 4);
+        middle.0.set(15, 0, 15, 4);
         let mut highest = Container::homogeneous(2);
         highest.fill_box(0, 16, 15, 16, 0, 16, TOP);
         let sections = [lowest, middle, highest];
@@ -126,11 +126,11 @@ mod tests {
     #[test]
     fn the_present_biomes_are_every_distinct_value_in_ascending_order() {
         let mut mixed = Container::homogeneous(9);
-        mixed.set_cell(1, 1, 1, 2);
-        mixed.set_cell(2, 2, 2, 7);
+        mixed.0.set(1, 1, 1, 2);
+        mixed.0.set(2, 2, 2, 7);
         let mut other = Container::homogeneous(7);
-        other.set_cell(0, 0, 0, 2);
-        other.set_cell(3, 3, 3, 30);
+        other.0.set(0, 0, 0, 2);
+        other.0.set(3, 3, 3, 30);
         let sections = [mixed, Container::homogeneous(2), other];
 
         assert_eq!(present_biomes(&sections), [2, 7, 9, 30]);

@@ -94,10 +94,6 @@ impl<'a> PackedArray<'a> {
         entry_count / per_long + usize::from(entry_count % per_long != 0)
     }
 
-    pub fn pack_from<T>(bits: Bits, cells: &[T], id: impl FnMut(&T) -> u32) -> Box<[i64]> {
-        Self::pack_words(bits, cells, id).collect()
-    }
-
     pub fn pack_words<'c, T>(
         bits: Bits,
         cells: &'c [T],

@@ -48,10 +48,6 @@ impl ColumnHeights {
         Some(heights)
     }
 
-    pub fn height(&self) -> u32 {
-        self.height
-    }
-
     pub fn min_y(&self) -> i32 {
         self.min_y
     }
@@ -116,9 +112,5 @@ impl ColumnHeights {
 
     pub fn raw_longs(&self) -> &[u64] {
         &self.longs
-    }
-
-    pub fn bits(&self) -> u32 {
-        self.bits.get()
     }
 }

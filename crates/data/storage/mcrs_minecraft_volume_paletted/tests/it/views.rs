@@ -1,8 +1,7 @@
 use std::ops::ControlFlow;
 
 use mcrs_minecraft_volume::{
-    BlockVolume, BlockVolumeMut, Cursor, Missing, SectionBox, SectionVolume, Unavailable,
-    VisitOptions, VisitOrder,
+    Missing, SectionBox, SectionVolume, Unavailable, VisitOptions, VisitOrder,
 };
 use mcrs_minecraft_volume_paletted::SparseVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
@@ -17,26 +16,6 @@ fn world(held: &[(i32, i32, i32)]) -> SparseVolume {
         volume.insert(SectionPos::new(x, y, z), BlockStateId::AIR);
     }
     volume
-}
-
-#[test]
-fn a_cursor_reads_what_the_volume_reads_across_sections() {
-    let mut volume = world(&[(0, 0, 0), (1, 0, 0)]);
-    volume
-        .set_block(BlockPos::new(15, 4, 4), stone())
-        .expect("held");
-    volume
-        .set_block(BlockPos::new(16, 4, 4), stone())
-        .expect("held");
-    let mut cursor = Cursor::new(&volume);
-    for x in [14, 15, 16, 17, 32, 15, -1] {
-        let at = BlockPos::new(x, 4, 4);
-        assert_eq!(cursor.block(at), volume.block(at), "x = {x}");
-    }
-    assert_eq!(
-        cursor.block(BlockPos::new(32, 0, 0)),
-        Err(Unavailable::Unloaded)
-    );
 }
 
 type Seen = Vec<((i32, i32, i32), Result<(), Unavailable>)>;

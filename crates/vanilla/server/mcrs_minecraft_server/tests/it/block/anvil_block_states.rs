@@ -1,12 +1,12 @@
 use crate::support::{CorpusBlockStates, RegistryBiomes, block_definitions, column_sections};
-use mcrs_minecraft_anvil::{Chunk, ChunkError, LIGHT_BYTES, parse_chunk};
+use mcrs_minecraft_anvil::{Chunk, ChunkError, LIGHT_BYTES, parse_chunk_in_slot};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockStateId, ColumnPos};
 
 fn text(value: &PropertyValue) -> String {
     match value {
@@ -60,7 +60,8 @@ fn section(y: i8, palette: Vec<Tag>) -> Tag {
         states.insert(
             "data",
             Tag::from(
-                mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
+                mcrs_minecraft_chunk::PackedArray::pack_words(bits, &indices, |&i| u32::from(i))
+                    .collect::<Box<[i64]>>()
                     .into_vec(),
             ),
         );
@@ -106,7 +107,8 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<Tag>) -> Result<Chunk, Chu
     let mut file = Vec::new();
     root.write_file(&mut file, "").unwrap();
     let bytes = file;
-    parse_chunk(
+    parse_chunk_in_slot(
+        ColumnPos::new(0, 0),
         &bytes,
         &mut CorpusBlockStates(block_definitions()),
         &mut RegistryBiomes(
@@ -116,6 +118,7 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<Tag>) -> Result<Chunk, Chu
         ),
         |_| true,
     )
+    .map(|chunk| chunk.expect("the column has a status"))
 }
 
 fn resolve(sections: Vec<(i8, Vec<Tag>)>) -> Result<Vec<u32>, ChunkError> {

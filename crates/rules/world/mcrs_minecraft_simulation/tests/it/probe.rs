@@ -735,7 +735,7 @@ impl Volume for Host {
         let held = self.volume.access(section);
         self.overrides
             .get(&section)
-            .map_or(held, |overridden| held.meet(*overridden))
+            .map_or(held, |overridden| held.min(*overridden))
     }
 }
 

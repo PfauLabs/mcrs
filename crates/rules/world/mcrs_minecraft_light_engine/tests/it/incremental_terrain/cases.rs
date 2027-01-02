@@ -29,7 +29,7 @@ fn section_blocks(pos: SectionPos) -> SectionBlocks {
             let top = surface_height(pos.x * 16 + local_x as i32, pos.z * 16 + local_z as i32);
             for local_y in 0..SectionPos::SIZE {
                 if base_y + local_y as i32 <= top {
-                    blocks.set_cell(local_x, local_y, local_z, state(STONE));
+                    blocks.0.set(local_x, local_y, local_z, state(STONE));
                     solid += 1;
                 }
             }
@@ -223,7 +223,7 @@ fn a_roof_lit_across_column_seams_matches_one_pass() {
             let (x, z) = (pos.x * 16 + local_x as i32, pos.z * 16 + local_z as i32);
             let y = base_y + local_y as i32;
             if y <= 20 || (y == 40 && roofed(x, z)) {
-                blocks.set_cell(local_x, local_y, local_z, state(STONE));
+                blocks.0.set(local_x, local_y, local_z, state(STONE));
                 solid += 1;
             }
         }
@@ -285,7 +285,7 @@ fn a_shaft_lights_a_tunnel_across_chunk_seams() {
                 pos.z * 16 + local_z as i32,
             );
             if !open(x, y, z) {
-                blocks.set_cell(local_x, local_y, local_z, state(STONE));
+                blocks.0.set(local_x, local_y, local_z, state(STONE));
                 solid += 1;
             }
         }
