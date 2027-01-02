@@ -7,8 +7,8 @@ use mcrs_minecraft_registries::{ClientPacks, NetworkSnapshot, Registries};
 use mcrs_minecraft_registry_fixtures::{load_received, sent_by, test_packs, test_registries};
 
 const REPORTS: Reports<'static> = Reports {
-    datapack: include_bytes!("../../../../../../../assets/mcrs/reports/datapack.json"),
-    registries: include_bytes!("../../../../../../../assets/mcrs/reports/registries.json"),
+    datapack: include_bytes!("../../../../../../assets/mcrs/reports/datapack.json"),
+    registries: include_bytes!("../../../../../../assets/mcrs/reports/registries.json"),
 };
 
 type Contents = BTreeMap<String, (Vec<String>, Vec<(String, Vec<u16>)>)>;

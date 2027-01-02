@@ -119,7 +119,7 @@
     "outputs": [
       {
         "file": "registry_census.bin",
-        "to": "crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures"
+        "to": "tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures"
       }
     ]
   },
@@ -129,7 +129,7 @@
     "outputs": [
       {
         "file": "world_registry_ids.txt",
-        "to": "crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures"
+        "to": "tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures"
       }
     ]
   },
@@ -371,7 +371,7 @@
     "outputs": [
       {
         "file": "vanilla_player.dat",
-        "to": "crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures"
+        "to": "tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures"
       }
     ]
   },
@@ -401,7 +401,7 @@
     "outputs": [
       {
         "file": "registry_values.txt",
-        "to": "crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures"
+        "to": "tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures"
       }
     ]
   },

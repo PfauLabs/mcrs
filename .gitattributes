@@ -36,7 +36,7 @@ crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/tests/fixtures/vanilla/
 crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin linguist-generated
 crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla/loot.bin linguist-generated
-crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_census.bin linguist-generated
+tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_census.bin linguist-generated
 crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_full.nbt linguist-generated
 crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_terrain.nbt linguist-generated
 crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_retrogen.nbt linguist-generated
@@ -61,9 +61,9 @@ crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/fixtures/inventor
 crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/fixtures/join_packets_golden.txt linguist-generated
 crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/fixtures/serverbound_game_packets_golden.txt linguist-generated
 crates/wire/mcrs_minecraft_protocol/tests/fixtures/frames_golden.txt linguist-generated
-crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/vanilla_player.dat linguist-generated
-crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_values.txt linguist-generated
-crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/world_registry_ids.txt linguist-generated
+tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures/vanilla_player.dat linguist-generated
+tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_values.txt linguist-generated
+tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures/world_registry_ids.txt linguist-generated
 crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics/*.json linguist-generated
 crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_models.json linguist-generated
 crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_poses.json linguist-generated

@@ -37,7 +37,7 @@ fn components(prototype: &Prototype) -> Vec<(DataComponentType, ComponentType, &
 }
 
 fn files() -> Vec<(String, Vec<u8>)> {
-    let root = std::fs::canonicalize("../../../..")
+    let root = std::fs::canonicalize("../../..")
         .unwrap()
         .join("assets")
         .join(CORPUS_DIRECTORY);
@@ -98,7 +98,7 @@ struct ReportedEntry {
 
 fn reported_items() -> Vec<String> {
     let mut report: BTreeMap<String, ReportedRegistry> = serde_json::from_slice(include_bytes!(
-        "../../../../../../../assets/mcrs/reports/registries.json"
+        "../../../../../../assets/mcrs/reports/registries.json"
     ))
     .unwrap();
     let items = report

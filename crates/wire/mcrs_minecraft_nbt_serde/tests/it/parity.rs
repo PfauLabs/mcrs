@@ -13,7 +13,7 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use crate::support::{AnyCompound, AnyTag, IntArray};
 
 const PLAYER: &[u8] = include_bytes!(
-    "../../../../data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/vanilla_player.dat"
+    "../../../../../tools/fixtures/mcrs_minecraft_registry_fixtures/tests/fixtures/vanilla_player.dat"
 );
 
 #[derive(Debug, PartialEq, Deserialize)]

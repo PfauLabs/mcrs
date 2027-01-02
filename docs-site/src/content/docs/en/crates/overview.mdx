@@ -260,7 +260,7 @@ sources:
   - crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_template_place/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_surface/Cargo.toml
-  - crates/data/worldgen/mcrs_minecraft_worldgen_fixtures/Cargo.toml
+  - tools/fixtures/mcrs_minecraft_worldgen_fixtures/Cargo.toml
   - crates/base/math/mcrs_molang/Cargo.toml
   - tools/mcrs_test_alloc/Cargo.toml
   - crates/base/vocab/mcrs_voxel/Cargo.toml
@@ -349,7 +349,7 @@ The tables below are copied from every crate manifest. The `description` of a ma
 
 The crates are grouped by the eight layers in [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers), and each layer is one folder under `crates/`. CI checks only some parts of the layer rule: a crate under `crates/` must not depend on a crate of a higher layer, so the wire and network crates do not link game data. The other rules of this paragraph have no automatic check. The crates that bake models, resolve item icons or draw entities must not link the network, a client or a server, so that a viewer works without a connection. The play-state packet crates `mcrs_minecraft_protocol_field`, `mcrs_minecraft_protocol_clientbound` and `mcrs_minecraft_protocol_serverbound` must not link the inventory layout or click, player-slot and transaction rules; their menu keys come from `mcrs_minecraft_menu_key`. `mcrs_minecraft_vanilla_inventory` and `mcrs_minecraft_vanilla_inventory_persistence` must not depend on the packet edge of the inventory. `mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders`, `mcrs_minecraft_inventory_client`, `mcrs_minecraft_inventory_input` and `mcrs_minecraft_inventory_predict` must not link the server-only crates `mcrs_minecraft_engine_server`, `mcrs_minecraft_save` and `mcrs_minecraft_server`, so that a client can use them.
 
-The layer of a crate is the folder it sits in, `crates/<layer>/<group>/<crate>`. The two folders `data` and `rules` together make layer 4. Fixtures and developer tools live in `tools/`, outside the layers, and only `mcrs_test_alloc` is listed under Support.
+The layer of a crate is the folder it sits in, `crates/<layer>/<group>/<crate>`. The two folders `data` and `rules` together make layer 4. Fixtures and developer tools live in `tools/`, outside the layers, and the Support section lists only `mcrs_test_alloc`, `mcrs_minecraft_dev_machine`, `mcrs_minecraft_registry_fixtures` and `mcrs_minecraft_worldgen_fixtures`.
 
 Each table has two columns. The crate name is the package name, and the description is `description` in the `Cargo.toml` of the crate, as written there. The tables do not say whether a crate builds without Bevy, without `std` or for wasm32, because no check confirms it.
 
@@ -397,7 +397,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_core` | Directions and axes, cave surfaces, rotation and mirror, a look, the point that it starts from and the relative flags of a teleport, heightmap names, the main arm, the limit of a view distance, the difficulty and its settings, codec helpers such as is_default, and the game version |
 | `mcrs_minecraft_data_value` | A held JSON or NBT value that keeps its format, and the read and write of a type that must hold its input before it can decode |
 | `mcrs_minecraft_data_value_derive` | The data_value attribute of mcrs_minecraft_data_value |
-| `mcrs_minecraft_dev_machine` | What a test or a tool needs from its machine: the workspace root and a free port |
 | `mcrs_minecraft_key_exchange` | The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish |
 | `mcrs_minecraft_lang` | A language file of the game: translation patterns by key, and the strict parser of their placeholders |
 | `mcrs_minecraft_login_rsa` | The key exchange of the RSA login form: the secret and challenge encryption and the session server hash |
@@ -527,7 +526,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_registries` | The Registries store: registry tables, tags, declarations, diagnostics, and the loader and wire forms of a registry snapshot |
 | `mcrs_minecraft_registries_derive` | The registry_value attribute and the Resolve derive of mcrs_minecraft_registries |
 | `mcrs_minecraft_registry_catalog` | The STATIC_REGISTRIES table: the entry locations of every static registry |
-| `mcrs_minecraft_registry_fixtures` | The vanilla registries, the block and item corpus, the corpus biomes and the pack loaders that tests share, loaded once from the installed data pack |
 | `mcrs_minecraft_registry_load` | The data pack input of the registries builder: routes pack files to registries and resolves tag files |
 | `mcrs_minecraft_registry_receive` | The network input of the registries builder: the registry data and tags that a server sends |
 | `mcrs_minecraft_resource_pack` | The files of a resource pack, its PNG decoder and the missing texture, with no Bevy |
@@ -554,7 +552,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_worldgen_density_jit_emit` | The Cranelift lowering of the density evaluator: the emitter that turns a program into machine code |
 | `mcrs_minecraft_worldgen_density_router` | The noise router: its build from the noise settings, the cell bounds, the cell lattice and the column bound |
 | `mcrs_minecraft_worldgen_feature` | Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place, worldgen_tree_place, worldgen_underground_place and worldgen_vegetation_place |
-| `mcrs_minecraft_worldgen_fixtures` | The shipped asset corpus and the oracle dumps, read for tests |
 | `mcrs_minecraft_worldgen_key` | The keys of the biome, carver, placed feature, structure and noise settings registries |
 | `mcrs_minecraft_worldgen_structure` | Structures, structure sets, template pools, jigsaw assembly and structure placement |
 | `mcrs_minecraft_worldgen_surface` | Surface rules: the material rule compiler and evaluator |
@@ -847,6 +844,9 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | Crate | Description |
 |---|---|
 | `mcrs_test_alloc` | A global allocator that counts the allocations of the calling thread and of the process, for tests and benchmarks |
+| `mcrs_minecraft_dev_machine` | What a test or a tool needs from its machine: the workspace root and a free port |
+| `mcrs_minecraft_registry_fixtures` | The vanilla registries, the block and item corpus, the corpus biomes and the pack loaders that tests share, loaded once from the installed data pack |
+| `mcrs_minecraft_worldgen_fixtures` | The shipped asset corpus and the oracle dumps, read for tests |
 
 
 ## Why some crates need Bevy
