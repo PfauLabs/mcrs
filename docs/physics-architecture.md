@@ -861,8 +861,9 @@ that fill them, and the kernel never reads them. An entry carries the target `En
 `WriterKey`, the write tick, a sequence and the effect; the order never reads the Bevy `Entity`. `BlockOverlay` returns
 no masks for a section with an overlay block, because the masks of the base do not know the overlay.
 
-The kernel functions take one `View` in place of the world, the colliders and the tables, and a
-query returns a `SourcedCollider` in place of a tuple. A function with more than seven inputs
+The kernel functions take one `View` in place of the world, the colliders and the tables. A query
+does not return the source of a collider. `intersects` returns a `bool`, and `entity_colliders`
+writes `Aabb` values into a buffer of the caller. A function with more than seven inputs
 takes a struct (`Probe`, `Mover`). The behaviour is the same; the change keeps each signature
 short.
 

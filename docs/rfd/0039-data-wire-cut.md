@@ -87,6 +87,9 @@ Its files form three sets.
 - `sparse.rs` calls three crate-private functions of the view files: `section_inside`,
   `section_meets` and `walk`.
 
+**Superseded**: `SparseVolume` and `sparse.rs` are deleted, because nothing in production used them.
+The two facts above describe the code before the removal.
+
 ### `environment`
 
 | Set | Files | Edges |
@@ -369,6 +372,9 @@ method of the type that it tests: `SectionPos::intersects` and `SectionPos::is_i
 `BoundingBox`, and `SectionBox::visit` walks a volume. No function becomes public as a free
 function. `paletted.rs` also needs the two constructors of `Palette`: `Palette::uniform` and
 `Palette::listed` become public.
+
+**Superseded**: `sparse.rs` and `SparseVolume` are deleted, because nothing in production used them.
+The row `sparse` in the table of the sets and the text about `sparse.rs` describe the earlier code.
 
 RFD 14 names the sub-group directory `crates/data/storage` for `chunk`, `volume`, `heightmap`,
 `anvil` and `save`. The first step of the migration makes it, because `crates/data/world` is
