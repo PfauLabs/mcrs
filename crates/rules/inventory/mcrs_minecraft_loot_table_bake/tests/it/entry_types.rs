@@ -27,7 +27,13 @@ fn fresh(name: &str) -> XoroshiroRandom {
 }
 
 fn roll_in(name: &str, context: &LootContext<'_, ()>) -> (Vec<Option<ItemStack>>, XoroshiroRandom) {
-    roll(&ADDED.1, added_table(name), context, &BlockHost::none(), 0)
+    roll(
+        &ADDED.1,
+        added_table(name),
+        context,
+        &BlockHost::<_, ()>::new(|_| None),
+        0,
+    )
 }
 
 fn with_luck(luck: f32) -> LootContext<'static, ()> {

@@ -498,10 +498,16 @@ fn a_test_without_its_host_value_fails_pred_gen_004() {
         r#"{"slots": {"contents": {}}}"#,
     ];
     for json in passing {
-        assert!(passes(json, &BlockHost::none(), Some(())), "{json}");
+        assert!(
+            passes(json, &BlockHost::<_, ()>::new(|_| None), Some(())),
+            "{json}"
+        );
     }
     for json in failing {
-        assert!(!passes(json, &BlockHost::none(), Some(())), "{json}");
+        assert!(
+            !passes(json, &BlockHost::<_, ()>::new(|_| None), Some(())),
+            "{json}"
+        );
     }
 }
 

@@ -54,7 +54,7 @@ pub fn empty_context<'a>() -> LootContext<'a, ()> {
 
 fn passes(condition: &Condition, context: &LootContext<'_, ()>) -> bool {
     ConditionEvaluation::new(
-        inputs(&VANILLA, context, &BlockHost::none()),
+        inputs(&VANILLA, context, &BlockHost::<_, ()>::new(|_| None)),
         &mut XoroshiroRandom::new(42),
         &mut PredicateScratch::default(),
     )
@@ -201,7 +201,7 @@ fn loot_cnd_a_condition_without_its_parameter() {
     for (rule, json, passes, after) in cases {
         let mut random = fresh();
         let result = ConditionEvaluation::new(
-            inputs(&VANILLA, &context, &BlockHost::none()),
+            inputs(&VANILLA, &context, &BlockHost::<_, ()>::new(|_| None)),
             &mut random,
             &mut PredicateScratch::default(),
         )

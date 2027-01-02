@@ -408,7 +408,11 @@ fn a_test_without_its_value_fails_pred_gen_004_and_pred_gen_005() {
         (r#"{"position": {"x": {"min": 0.0}}, "block": {}}"#, false),
     ];
     for (json, expected) in cases {
-        assert_eq!(passes(json, &BlockHost::none()), expected, "{json}");
+        assert_eq!(
+            passes(json, &BlockHost::<_, ()>::new(|_| None)),
+            expected,
+            "{json}"
+        );
     }
 }
 

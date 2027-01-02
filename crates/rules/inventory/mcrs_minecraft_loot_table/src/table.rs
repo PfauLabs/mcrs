@@ -489,7 +489,7 @@ mod tests {
             inputs: LootInputs {
                 named: &named,
                 context: &context,
-                world: &BlockHost::none(),
+                world: &BlockHost::<_, ()>::new(|_| None),
             },
             rules: &rules,
         };

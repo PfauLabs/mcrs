@@ -77,21 +77,11 @@ fn install(world: &mut World) -> Result<(), String> {
         elapsed = ?report.elapsed,
         "loaded block definitions"
     );
-    let sound_set_registry = registries
-        .registry::<mcrs_minecraft_sound::BlockSoundSet>()
-        .ok_or_else(|| "the data pack registries hold no minecraft:block_sound_set".to_owned())?;
-    let sound_sets =
-        mcrs_minecraft_block::definition::BlockSoundSets::resolve(&definitions, |key| {
-            let id = sound_set_registry.by_name(key.location())?;
-            mcrs_minecraft_resource_id::Id::checked(id.number(), sound_set_registry.values().len())
-        })
-        .map_err(|key| format!("the block sound set {key} is not loaded"))?;
     let definitions = std::sync::Arc::new(definitions);
     let loaded =
         load_items(&asset_server, &registries, &definitions).map_err(|error| error.to_string())?;
     let (items, item_table) = (loaded.definitions, loaded.table);
     tracing::info!(items = items.len(), "loaded item definitions");
-    world.insert_resource(sound_sets);
     install_registries(
         world,
         registries,

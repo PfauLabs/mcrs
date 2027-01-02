@@ -506,7 +506,7 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
     let inputs = LootInputs {
         named: &ENTRIES,
         context: &context,
-        world: &BlockHost::none(),
+        world: &BlockHost::<_, ()>::new(|_| None),
     };
     let mut scratch = PredicateScratch::default();
     let differs = match &case.outcome {
@@ -534,7 +534,7 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
                     LootInputs {
                         named: &replay.loot.named,
                         context: &context,
-                        world: &BlockHost::none(),
+                        world: &BlockHost::<_, ()>::new(|_| None),
                     },
                     &mut random,
                     &mut LootScratch::new(),
