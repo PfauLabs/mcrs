@@ -12,8 +12,9 @@ use mcrs_minecraft_protocol::{ConnectionState, PacketSide, RawBytes};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Records, Remap, Schema, SessionState, TranslateError,
+    put_value, read_length,
 };
-use mcrs_minecraft_wire::{Decode, Encode, VarInt, VarLong};
+use mcrs_minecraft_wire::{Decode, VarInt, VarLong};
 use mcrs_voxel::{LocalPos, SectionPos, SectionUpdate};
 
 const PROPERTIES: &str = "Properties";
@@ -337,7 +338,7 @@ fn write_chunk(
             return Err(MALFORMED);
         }
     }
-    put(out, &sections.as_slice())?;
+    put_value(out, &sections.as_slice())?;
     if plan.keeps_block_entities() {
         out.extend_from_slice(input);
         return Ok(0);
@@ -361,9 +362,9 @@ fn heightmaps(
     if plan.heightmaps.is_some() {
         out.push(COMPOUND_ID);
     }
-    for _ in 0..length(input)? {
+    for _ in 0..read_length(input)? {
         let kind = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
-        let count = length(input)?;
+        let count = read_length(input)?;
         let longs = split(input, count.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
         let named = plan.heightmaps.unwrap_or_default().iter();
         let Some((_, name)) = named.copied().find(|(id, _)| *id == kind) else {
@@ -372,7 +373,7 @@ fn heightmaps(
         let name_len = u16::try_from(name.len()).map_err(|_| TranslateError::Internal)?;
         let count = i32::try_from(count).map_err(|_| MALFORMED)?;
         let name = (LONG_ARRAY_ID, name_len, RawBytes(name.as_bytes()));
-        put(out, &(name, count, RawBytes(longs)))?;
+        put_value(out, &(name, count, RawBytes(longs)))?;
     }
     if plan.heightmaps.is_some() {
         out.push(END_ID);
@@ -407,7 +408,7 @@ fn add_block_entities(
     for (index, _) in cells.iter().enumerate().filter(|(_, id)| wanted(**id)) {
         let local = LocalPos::from_index(index);
         let y = i16::try_from(at.block_at(local).y).map_err(|_| TranslateError::Internal)?;
-        put(added, &(local.packed_xz(), y, VarInt(kind), END_ID))?;
+        put_value(added, &(local.packed_xz(), y, VarInt(kind), END_ID))?;
         found = found.saturating_add(1);
     }
     Ok(found)
@@ -421,7 +422,7 @@ fn block_entities(
     out: &mut Vec<u8>,
 ) -> Result<u64, TranslateError> {
     let mut lost = 0u64;
-    let listed = length(input)?;
+    let listed = read_length(input)?;
     let mut kept = additions;
     for _ in 0..listed {
         let header = split(input, BLOCK_ENTITY_HEADER_BYTES)?;
@@ -442,15 +443,15 @@ fn block_entities(
         }
         let Some(kind) = kind else { continue };
         let kind = i32::try_from(kind).map_err(|_| TranslateError::Internal)?;
-        put(entries, &(RawBytes(header), VarInt(kind)))?;
+        put_value(entries, &(RawBytes(header), VarInt(kind)))?;
         match tag {
-            Some(Tag::Compound(compound)) => put(entries, &compound)?,
+            Some(Tag::Compound(compound)) => put_value(entries, &compound)?,
             Some(_) => return Err(TranslateError::Internal),
             None => entries.push(END_ID),
         }
         kept = kept.checked_add(1).ok_or(MALFORMED)?;
     }
-    put(out, &VarInt(i32::try_from(kept).map_err(|_| MALFORMED)?))?;
+    put_value(out, &VarInt(i32::try_from(kept).map_err(|_| MALFORMED)?))?;
     out.extend_from_slice(entries);
     Ok(lost)
 }
@@ -468,7 +469,7 @@ fn saved_tag(input: &mut &[u8]) -> Result<Option<Tag>, TranslateError> {
 fn bit_set(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), TranslateError> {
     let bytes = split_length(input)?;
     let words = bytes.chunks(BIT_SET_WORD_BYTES).len();
-    put(out, &VarInt(i32::try_from(words).map_err(|_| MALFORMED)?))?;
+    put_value(out, &VarInt(i32::try_from(words).map_err(|_| MALFORMED)?))?;
     for word in bytes.chunks(BIT_SET_WORD_BYTES) {
         let mut little = [0u8; BIT_SET_WORD_BYTES];
         for (slot, byte) in little.iter_mut().zip(word) {
@@ -485,18 +486,9 @@ fn split<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], TranslateErro
     Ok(head)
 }
 
-fn length(input: &mut &[u8]) -> Result<usize, TranslateError> {
-    let raw = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
-    usize::try_from(raw).map_err(|_| MALFORMED)
-}
-
 fn split_length<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
-    let len = length(input)?;
+    let len = read_length(input)?;
     split(input, len)
-}
-
-fn put(out: &mut Vec<u8>, value: &impl Encode) -> Result<(), TranslateError> {
-    value.encode(out).map_err(|_| TranslateError::Internal)
 }
 
 pub fn section_biomes(

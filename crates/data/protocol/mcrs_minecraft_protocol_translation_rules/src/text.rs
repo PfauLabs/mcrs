@@ -371,8 +371,7 @@ impl NbtRules {
         if *e.read::<u8>()?.value() == 0 {
             return Ok(0);
         }
-        let text = e.read::<NetworkTag>()?;
-        self.text(e, &text)
+        self.next_text(e)
     }
 
     fn map_nbt(

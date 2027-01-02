@@ -24,7 +24,7 @@ use mcrs_minecraft_recipe::Ingredient;
 use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
-use mcrs_minecraft_registries::{IdSet, Ref, Resolved, Wire};
+use mcrs_minecraft_registries::{IdSet, KeySet, Named, Ref, Resolved, Wire};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_trim::{TrimPattern, TrimPatternRef};
@@ -366,7 +366,7 @@ fn ingredient_rejects_what_vanilla_refuses_to_construct() {
         error.kind,
         ErrorKind::Invalid("Ingredient can't contain air")
     );
-    let error = Ingredient::<Resolved>(IdSet::List(Box::new([])))
+    let error = Ingredient::<Named>(KeySet::List(Box::new([])))
         .validate()
         .unwrap_err();
     assert_eq!(error, "Ingredients can't be empty");
