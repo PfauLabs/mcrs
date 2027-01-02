@@ -254,10 +254,6 @@ struct Area {
 
 impl Area {
     fn from_env() -> Self {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a bench takes the area of its input from the environment"
-        )]
         let Ok(text) = std::env::var("MCRS_BENCH_AREA") else {
             return Self {
                 dimension: "overworld".to_owned(),
@@ -582,17 +578,8 @@ fn picks<'a>(
     }
 }
 
-fn bench_world() -> Option<std::ffi::OsString> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a bench takes the path of its input from the environment"
-    )]
-    let world = std::env::var_os("MCRS_BENCH_WORLD");
-    world
-}
-
 fn random_ticks_on_a_save(c: &mut Criterion) {
-    let Some(world) = bench_world() else {
+    let Some(world) = std::env::var_os("MCRS_BENCH_WORLD") else {
         println!(
             "skipped: MCRS_BENCH_WORLD names no world directory (a save upgraded to the current save format)"
         );

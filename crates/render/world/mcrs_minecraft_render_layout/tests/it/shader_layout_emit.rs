@@ -819,10 +819,6 @@ fn generate_wesl_files() -> Vec<(&'static str, String)> {
     ]
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "MCRS_BLESS rewrites generated layout files only when requested by the developer"
-)]
 fn bless_or_check(path: &Path, generated: &str) {
     if std::env::var("MCRS_BLESS").is_ok_and(|value| value == "1") {
         std::fs::write(path, generated).expect("cannot rewrite generated layout file");
