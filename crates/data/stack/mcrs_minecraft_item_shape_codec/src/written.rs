@@ -103,66 +103,28 @@ impl<'t> Written<'t> {
         item: NodeId,
         key: u8,
         items: usize,
-        output: &mut [u8],
+        output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let Shape::Record { fields, .. } = self.table.node(item).ok_or(self.bad())? else {
             return Err(self.bad());
         };
-        let mut grouped = items;
-        while grouped < output.len() {
-            let end = self.group(item, fields, usize::from(key), grouped, output)?;
-            if end <= grouped {
-                return Err(self.bad());
-            }
-            grouped = end;
+        let mut rest = output.get(items..).ok_or(self.bad())?;
+        let mut grouped = Vec::with_capacity(rest.len());
+        let mut records = Vec::new();
+        while !rest.is_empty() {
+            let record = self.split().split(item, &mut rest)?;
+            let key = self.split().field_range(fields, usize::from(key), record)?;
+            let key = record.get(key).ok_or(self.bad())?;
+            records.push((key, record));
         }
+        while let Some(&(first, _)) = records.first() {
+            for (_, record) in records.extract_if(.., |(key, _)| *key == first) {
+                grouped.extend_from_slice(record);
+            }
+        }
+        output.truncate(items);
+        output.extend_from_slice(&grouped);
         Ok(())
-    }
-
-    fn group(
-        self,
-        item: NodeId,
-        fields: &[Field],
-        key: usize,
-        first: usize,
-        output: &mut [u8],
-    ) -> Result<usize, ShapeError> {
-        let mut end = self.record_end(item, first, output)?;
-        let mut cursor = end;
-        while cursor < output.len() {
-            let next = self.record_end(item, cursor, output)?;
-            if next <= cursor {
-                return Err(self.bad());
-            }
-            let first_key = self.key_at(fields, key, first, output)?;
-            if first_key == self.key_at(fields, key, cursor, output)? {
-                output
-                    .get_mut(end..next)
-                    .ok_or(self.bad())?
-                    .rotate_right(next.saturating_sub(cursor));
-                end = end.saturating_add(next.saturating_sub(cursor));
-            }
-            cursor = next;
-        }
-        Ok(end)
-    }
-
-    fn record_end(self, item: NodeId, start: usize, output: &[u8]) -> Result<usize, ShapeError> {
-        let mut rest = output.get(start..).ok_or(self.bad())?;
-        let record = self.split().split(item, &mut rest)?;
-        Ok(start.saturating_add(record.len()))
-    }
-
-    fn key_at<'o>(
-        self,
-        fields: &[Field],
-        key: usize,
-        start: usize,
-        output: &'o [u8],
-    ) -> Result<&'o [u8], ShapeError> {
-        let record = output.get(start..).ok_or(self.bad())?;
-        let range = self.split().field_range(fields, key, record)?;
-        record.get(range).ok_or(self.bad())
     }
 
     pub(crate) fn var_int(self, value: i32, out: &mut Vec<u8>) -> Result<(), ShapeError> {
