@@ -432,7 +432,40 @@ impl PlayServer {
         &self,
         job: impl FnOnce(&mut World) -> R + Send + 'static,
     ) -> JobAnswer<R> {
-        self.send_job(JobPoint::TickStart, job)
+        self.at_tick_start_in(self.dim, job)
+    }
+
+    pub fn at_tick_start_in<R: Send + 'static>(
+        &self,
+        dim: Entity,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        self.send_job(dim, JobPoint::TickStart, job)
+    }
+
+    pub fn join_to<R: Send + 'static>(
+        &mut self,
+        uuid: Uuid,
+        name: &str,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Entity, Vec<PacketPayload>, R) {
+        self.join_in_to(self.dim, uuid, name, job)
+    }
+
+    pub fn join_in_to<R: Send + 'static>(
+        &mut self,
+        dim: Entity,
+        uuid: Uuid,
+        name: &str,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Entity, Vec<PacketPayload>, R) {
+        let anchor = self.admit(dim, uuid, name);
+        let session = self.session_of(anchor).expect("the anchor has a session");
+        let (packets, answer) = self.ticks_all_to_in(dim, 3, move |world| {
+            let player = player_of(world, session).expect("the player is in the dimension");
+            job(world, player)
+        });
+        (anchor, sent_to(session, packets), answer)
     }
 
     pub fn ticks_to<R: Send + 'static>(
@@ -452,20 +485,30 @@ impl PlayServer {
         n: usize,
         job: impl FnOnce(&mut World) -> R + Send + 'static,
     ) -> (Vec<OutboundPlayerPacket>, R) {
+        self.ticks_all_to_in(self.dim, n, job)
+    }
+
+    pub fn ticks_all_to_in<R: Send + 'static>(
+        &mut self,
+        dim: Entity,
+        n: usize,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> (Vec<OutboundPlayerPacket>, R) {
         let mut packets = self.ticks_all(n - 1);
-        let answer = self.send_job(JobPoint::TickEnd, job);
+        let answer = self.send_job(dim, JobPoint::TickEnd, job);
         packets.extend(self.ticks_all(1));
         (packets, answer.take().expect("the dimension ran its tick"))
     }
 
     fn send_job<R: Send + 'static>(
         &self,
+        dim: Entity,
         point: JobPoint,
         job: impl FnOnce(&mut World) -> R + Send + 'static,
     ) -> JobAnswer<R> {
         let host = self.app.world();
         let key = host
-            .get::<ResourceKeyBuf<Dimension>>(self.dim)
+            .get::<ResourceKeyBuf<Dimension>>(dim)
             .expect("the dimension has a key");
         host.resource::<DimensionJobs>()
             .send(key, point, job)

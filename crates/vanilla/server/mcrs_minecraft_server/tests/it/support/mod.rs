@@ -31,6 +31,7 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -401,6 +402,25 @@ pub fn write_block(world: &mut World, pos: BlockPos, state: BlockStateId, flags:
 
 pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
     server.ticks_all_to(n, take_captured).1
+}
+
+pub fn set_game_mode(server: &PlayServer, player: Entity, mode: GameMode) {
+    server.at_tick_start(move |world| {
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = mode;
+    });
+}
+
+#[derive(Clone, Copy)]
+pub struct Pose {
+    pub position: DVec3,
+    pub pending: Option<i32>,
+}
+
+pub fn pose(world: &World, player: Entity) -> Pose {
+    Pose {
+        position: world.get::<Transform>(player).unwrap().translation,
+        pending: host_app::pending_teleport(world, player).map(|(id, _)| id),
+    }
 }
 
 pub fn take_captured(world: &mut World) -> Vec<Out> {

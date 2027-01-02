@@ -256,7 +256,10 @@ pub(crate) struct MobEntity {
 }
 
 pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
-    let world = server.world();
+    mobs_in(server.world())
+}
+
+pub(crate) fn mobs_in(world: &mut World) -> Vec<MobEntity> {
     let mut mobs: Vec<MobEntity> = world
         .query_filtered::<(Entity, &MotionId, Kinematics, &EntityUuid, &EntityType), With<Mob>>()
         .iter(world)
