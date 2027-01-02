@@ -345,23 +345,8 @@ impl EditBox {
         self.editable && self.remove_to(self.next(step))
     }
 
-    fn left(&mut self, step: Step, anchor: Anchor) -> Edited {
-        self.set_caret(self.previous(step), anchor);
-        Edited::Caret
-    }
-
-    fn right(&mut self, step: Step, anchor: Anchor) -> Edited {
-        self.set_caret(self.next(step), anchor);
-        Edited::Caret
-    }
-
-    fn home(&mut self, anchor: Anchor) -> Edited {
-        self.set_caret(0, anchor);
-        Edited::Caret
-    }
-
-    fn end(&mut self, anchor: Anchor) -> Edited {
-        self.set_caret(self.text.len(), anchor);
+    fn move_caret(&mut self, to: usize, anchor: Anchor) -> Edited {
+        self.set_caret(to, anchor);
         Edited::Caret
     }
 
@@ -489,10 +474,10 @@ impl EditBox {
             Edit::Backspace(step) => Edited::text_if(self.backspace(step)),
             Edit::Delete(step) => Edited::text_if(self.delete(step)),
             Edit::Cut => Edited::text_if(self.cut()),
-            Edit::Left { step, anchor } => self.left(step, anchor),
-            Edit::Right { step, anchor } => self.right(step, anchor),
-            Edit::Home(anchor) => self.home(anchor),
-            Edit::End(anchor) => self.end(anchor),
+            Edit::Left { step, anchor } => self.move_caret(self.previous(step), anchor),
+            Edit::Right { step, anchor } => self.move_caret(self.next(step), anchor),
+            Edit::Home(anchor) => self.move_caret(0, anchor),
+            Edit::End(anchor) => self.move_caret(self.text.len(), anchor),
             Edit::SelectAll => self.select_all(),
         }
     }

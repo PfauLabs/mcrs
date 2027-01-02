@@ -6,19 +6,12 @@ use mcrs_minecraft_path::Path;
 use mcrs_minecraft_path::PathStatus;
 use mcrs_voxel::BlockPos;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SearchStatus {
-    Pending,
-    Complete,
-}
-
 pub struct PathSearch<'e, 'a, 'w, W: CollisionWorld + 'w> {
     evaluator: &'e mut GroundEvaluator<'a, 'w, W>,
     start: BlockPos,
     limits: SearchLimits,
     reach: u32,
     popped: usize,
-    status: SearchStatus,
     stopped_at_length: bool,
 }
 
@@ -47,15 +40,16 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         node.f = heuristic;
         scratch.open.insert(&mut scratch.nodes, start);
         scratch.start = Some(start);
-        Some(Self {
+        let mut search = Self {
             evaluator,
             start: at,
             limits,
             reach,
             popped: 0,
-            status: SearchStatus::Pending,
             stopped_at_length: false,
-        })
+        };
+        search.run();
+        Some(search)
     }
 
     #[must_use]
@@ -63,22 +57,15 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         self.popped
     }
 
-    pub fn advance(&mut self, pop_limit: usize) -> SearchStatus {
+    fn run(&mut self) {
         let budget = self.limits.budget.saturating_sub(1);
-        let mut used = 0;
-        while self.status == SearchStatus::Pending
+        while self.evaluator.scratch.reached.is_none()
             && self.popped < budget
-            && used < pop_limit
             && !self.evaluator.scratch.open.is_empty()
         {
             self.popped = self.popped.saturating_add(1);
-            used = used.saturating_add(1);
             self.expand();
         }
-        if self.popped >= budget || self.evaluator.scratch.open.is_empty() {
-            self.status = SearchStatus::Complete;
-        }
-        self.status
     }
 
     fn expand(&mut self) {
@@ -95,7 +82,6 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         let cost = node.g;
         if scratch.targets.mark_reached(at, self.reach) {
             scratch.reached = Some(id);
-            self.status = SearchStatus::Complete;
             return;
         }
         if targets::distance(at, self.start) >= self.limits.length {
@@ -144,9 +130,6 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
 
     pub fn write_path<'p>(&self, path: &'p mut Path) -> Option<&'p Path> {
         path.clear();
-        if self.status != SearchStatus::Complete {
-            return None;
-        }
         let scratch = &self.evaluator.scratch;
         let target = scratch.targets.select(&scratch.nodes)?;
         let mut id = target.best;
@@ -175,9 +158,7 @@ pub fn find_path<'p, W: CollisionWorld>(
     path: &'p mut Path,
 ) -> Option<&'p Path> {
     path.clear();
-    let mut search = PathSearch::new(evaluator, targets, reach, limits)?;
-    search.advance(usize::MAX);
-    search.write_path(path)
+    PathSearch::new(evaluator, targets, reach, limits)?.write_path(path)
 }
 
 #[derive(Clone, Copy, Debug)]

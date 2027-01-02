@@ -7,20 +7,13 @@ use std::num::NonZeroUsize;
 
 use mcrs_minecraft_anvil::StoredColumn;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum WireRow {
-    BottomPadding,
-    Section,
-    TopPadding,
-}
-
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SectionLight<'a> {
     pub(crate) y: i32,
     pub(crate) light: &'a LightStorage,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct LayerPacker {
     mask: Vec<u64>,
     empty_mask: Vec<u64>,
@@ -35,6 +28,22 @@ impl LayerPacker {
             arrays: Vec::with_capacity(rows),
         }
     }
+
+    fn push(&mut self, row: usize, light: Option<&LightStorage>) {
+        match light {
+            None | Some(LightStorage::Empty) | Some(LightStorage::Uniform(0)) => {
+                set_bit(&mut self.empty_mask, row);
+            }
+            Some(LightStorage::Uniform(n)) => {
+                set_bit(&mut self.mask, row);
+                self.arrays.push(LightChunk([n | n << 4; 2048]));
+            }
+            Some(LightStorage::Dense(arr)) => {
+                set_bit(&mut self.mask, row);
+                self.arrays.push(LightChunk(*arr.0));
+            }
+        }
+    }
 }
 
 fn light_data(block: LayerPacker, sky: LayerPacker) -> LightData<'static> {
@@ -45,58 +54,6 @@ fn light_data(block: LayerPacker, sky: LayerPacker) -> LightData<'static> {
         empty_block_light_mask: Cow::Owned(block.empty_mask),
         sky_light_arrays: Cow::Owned(sky.arrays),
         block_light_arrays: Cow::Owned(block.arrays),
-    }
-}
-
-pub(crate) fn pack_chunk(
-    chunk: WireRow,
-    storage: Option<&LightStorage>,
-    layer: LightLayer,
-    has_sky_light: bool,
-    bit_idx: usize,
-    out: &mut LayerPacker,
-) {
-    let LayerPacker {
-        mask,
-        empty_mask,
-        arrays,
-    } = out;
-    match chunk {
-        WireRow::BottomPadding => {
-            set_bit(empty_mask, bit_idx);
-        }
-        WireRow::TopPadding => match layer {
-            LightLayer::Sky => {
-                if has_sky_light {
-                    set_bit(mask, bit_idx);
-                    arrays.push(LightChunk([0xFFu8; 2048]));
-                } else {
-                    set_bit(empty_mask, bit_idx);
-                }
-            }
-            LightLayer::Block => {
-                set_bit(empty_mask, bit_idx);
-            }
-        },
-        WireRow::Section => {
-            if matches!(layer, LightLayer::Sky) && !has_sky_light {
-                set_bit(empty_mask, bit_idx);
-                return;
-            }
-            match storage {
-                None | Some(LightStorage::Empty) | Some(LightStorage::Uniform(0)) => {
-                    set_bit(empty_mask, bit_idx);
-                }
-                Some(LightStorage::Uniform(n)) => {
-                    set_bit(mask, bit_idx);
-                    arrays.push(LightChunk([n | n << 4; 2048]));
-                }
-                Some(LightStorage::Dense(arr)) => {
-                    set_bit(mask, bit_idx);
-                    arrays.push(LightChunk(*arr.0));
-                }
-            }
-        }
     }
 }
 
@@ -148,18 +105,12 @@ fn pack_sections(
     layer: LightLayer,
 ) -> LayerPacker {
     sections.sort_unstable_by_key(|section| section.y);
+    let lit = has_sky_light || !matches!(layer, LightLayer::Sky);
     let mut packer = LayerPacker::with_capacity(sections.len());
     for section in sections.iter() {
         let row = section_row(min_section_y, section.y).and_then(|index| index.checked_add(1));
         if let Some(row) = row {
-            pack_chunk(
-                WireRow::Section,
-                Some(section.light),
-                layer,
-                has_sky_light,
-                row,
-                &mut packer,
-            );
+            packer.push(row, lit.then_some(section.light));
         }
     }
     packer
@@ -172,37 +123,18 @@ pub(crate) fn build_stored_light_data(
     let rows = stored.sections.len() + 2;
     let mut block = LayerPacker::with_capacity(rows);
     let mut sky = LayerPacker::with_capacity(rows);
-    let sections = stored.sections.iter().map(Some);
-    let padded = std::iter::once(None)
-        .chain(sections)
-        .chain(std::iter::once(None));
-    for (bit_idx, section) in padded.enumerate() {
-        let row = match section {
-            Some(_) => WireRow::Section,
-            None if bit_idx == 0 => WireRow::BottomPadding,
-            None => WireRow::TopPadding,
-        };
-        pack_chunk(
-            row,
-            section
-                .and_then(|section| section.block_light.as_ref())
-                .map(|light| &light.0),
-            LightLayer::Block,
-            has_sky_light,
-            bit_idx,
-            &mut block,
-        );
-        pack_chunk(
-            row,
-            section
-                .and_then(|section| section.sky_light.as_ref())
-                .map(|light| &light.0),
-            LightLayer::Sky,
-            has_sky_light,
-            bit_idx,
-            &mut sky,
-        );
+    block.push(0, None);
+    sky.push(0, None);
+    for (row, section) in (1..).zip(&stored.sections) {
+        block.push(row, section.block_light.as_ref().map(|light| &light.0));
+        let sky_light = section.sky_light.as_ref().filter(|_| has_sky_light);
+        sky.push(row, sky_light.map(|light| &light.0));
     }
+    block.push(rows - 1, None);
+    sky.push(
+        rows - 1,
+        has_sky_light.then_some(&LightStorage::Uniform(0xF)),
+    );
     light_data(block, sky)
 }
 
@@ -212,128 +144,6 @@ mod tests {
     use mcrs_minecraft_chunk::SectionNibbles as LightNibbles;
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use std::sync::Arc;
-
-    fn bit_is_set(mask: &[u64], bit_idx: usize) -> bool {
-        let word_idx = bit_idx / 64;
-        if word_idx >= mask.len() {
-            return false;
-        }
-        (mask[word_idx] >> (bit_idx % 64)) & 1 == 1
-    }
-
-    fn popcount(mask: &[u64]) -> u32 {
-        mask.iter().map(|w| w.count_ones()).sum()
-    }
-
-    fn assert_layer_consistent(layer: &str, packer: &LayerPacker, rows: usize) {
-        assert_eq!(
-            packer.arrays.len() as u32,
-            popcount(&packer.mask),
-            "{layer} arrays.len() must equal popcount({layer} mask)"
-        );
-        for word_idx in 0..packer.mask.len().max(packer.empty_mask.len()) {
-            let set = *packer.mask.get(word_idx).unwrap_or(&0);
-            let empty = *packer.empty_mask.get(word_idx).unwrap_or(&0);
-            assert_eq!(
-                set & empty,
-                0,
-                "{layer}: mask and empty_mask overlap at word {word_idx}"
-            );
-        }
-        let set_bits = (0..rows).filter(|&b| bit_is_set(&packer.mask, b)).count();
-        assert_eq!(
-            set_bits,
-            packer.arrays.len(),
-            "{layer}: one array for each set bit of the mask"
-        );
-    }
-
-    #[test]
-    fn codec_wire_ordering_invariant_holds_for_synthetic_24_chunk_column() {
-        let mut nibble = LightNibbles::zeros();
-        nibble.set(0, 0, 0, 0xC);
-
-        let rows: Vec<(WireRow, Option<LightStorage>, Option<LightStorage>)> = vec![
-            (WireRow::BottomPadding, None, None),
-            (
-                WireRow::Section,
-                Some(LightStorage::Dense(Arc::new(nibble.clone()))),
-                Some(LightStorage::Uniform(0xF)),
-            ),
-            (
-                WireRow::Section,
-                Some(LightStorage::Uniform(0x5)),
-                Some(LightStorage::Uniform(0)),
-            ),
-            (
-                WireRow::Section,
-                Some(LightStorage::Empty),
-                Some(LightStorage::Empty),
-            ),
-            (
-                WireRow::Section,
-                Some(LightStorage::Uniform(0)),
-                Some(LightStorage::Dense(Arc::new(nibble))),
-            ),
-            (WireRow::TopPadding, None, None),
-        ];
-
-        let mut block = LayerPacker::default();
-        let mut sky = LayerPacker::default();
-
-        let has_sky_light = true;
-
-        for (bit_idx, (chunk, block_storage, sky_storage)) in rows.iter().enumerate() {
-            pack_chunk(
-                *chunk,
-                block_storage.as_ref(),
-                LightLayer::Block,
-                has_sky_light,
-                bit_idx,
-                &mut block,
-            );
-            pack_chunk(
-                *chunk,
-                sky_storage.as_ref(),
-                LightLayer::Sky,
-                has_sky_light,
-                bit_idx,
-                &mut sky,
-            );
-        }
-        assert_layer_consistent("block", &block, rows.len());
-        assert_layer_consistent("sky", &sky, rows.len());
-        let LayerPacker {
-            mask: block_mask,
-            empty_mask: empty_block_mask,
-            ..
-        } = block;
-        let LayerPacker {
-            mask: sky_mask,
-            empty_mask: empty_sky_mask,
-            arrays: sky_arrays,
-        } = sky;
-
-        assert!(bit_is_set(&empty_block_mask, 0), "bottom padding");
-        assert!(bit_is_set(&block_mask, 1), "dense block");
-        assert!(bit_is_set(&block_mask, 2), "uniform 5 block");
-        assert!(bit_is_set(&empty_block_mask, 3), "no block light");
-        assert!(bit_is_set(&empty_block_mask, 4), "uniform 0 block");
-        assert!(bit_is_set(&empty_block_mask, 5), "top padding block");
-
-        assert!(bit_is_set(&empty_sky_mask, 0), "bottom padding sky");
-        assert!(bit_is_set(&sky_mask, 1), "uniform 15 sky");
-        assert!(bit_is_set(&empty_sky_mask, 2), "uniform 0 sky");
-        assert!(bit_is_set(&empty_sky_mask, 3), "no sky light");
-        assert!(bit_is_set(&sky_mask, 4), "dense sky");
-        assert!(
-            bit_is_set(&sky_mask, 5),
-            "top padding sky in a dimension with sky"
-        );
-
-        let top_array = &sky_arrays[sky_arrays.len() - 1];
-        assert_eq!(*top_array, LightChunk([0xFFu8; 2048]));
-    }
 
     const SECTIONS: usize = 5;
     const ROWS: usize = SECTIONS + 2;

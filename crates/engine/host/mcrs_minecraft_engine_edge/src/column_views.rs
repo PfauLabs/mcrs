@@ -32,6 +32,7 @@ use mcrs_minecraft_engine_bus::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition,
     to,
 };
+use mcrs_minecraft_engine_channel::DimColumns;
 
 const SCENERY_PING: i32 = 0x5CE4_0000;
 
@@ -1217,26 +1218,6 @@ fn send_cache_view(
     out.extend(second);
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct DimColumns {
-    pub views: Vec<PlayerView>,
-    pub versions: Vec<ColumnVersion>,
-    pub changes: Vec<ColumnChange>,
-    pub positions: Vec<ViewerPosition>,
-    pub acks: Vec<BlockActionAck>,
-}
-
-impl DimColumns {
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.views.is_empty()
-            && self.versions.is_empty()
-            && self.changes.is_empty()
-            && self.positions.is_empty()
-            && self.acks.is_empty()
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use std::borrow::Cow;
@@ -1522,6 +1503,22 @@ pub(crate) mod tests {
         assert_eq!(targets, [&PacketTarget::PlayerSet(holders.into())]);
     }
 
+    fn block_event(pos: BlockPos) -> ColumnChange {
+        ColumnChange {
+            column: ColumnPos::new(0, 0),
+            payload: PacketPayload::BlockEvent(ClientboundBlockEvent {
+                pos,
+                action: 1,
+                param: 0,
+                block: VarInt(1),
+            }),
+            audience: ColumnAudience::Holders {
+                except: None,
+                near: Some(pos),
+            },
+        }
+    }
+
     #[test]
     fn a_block_event_reaches_only_the_clients_that_hold_the_column_when_it_happens() {
         let dim = dim();
@@ -1530,19 +1527,7 @@ pub(crate) mod tests {
         let mut views = ColumnViews::default();
         look(&mut views, dim, session, 0);
         send(&mut views);
-        let event = ColumnChange {
-            column,
-            payload: PacketPayload::BlockEvent(ClientboundBlockEvent {
-                pos: BlockPos::new(0, 0, 0),
-                action: 1,
-                param: 0,
-                block: VarInt(1),
-            }),
-            audience: ColumnAudience::Holders {
-                except: None,
-                near: Some(BlockPos::new(0, 0, 0)),
-            },
-        };
+        let event = block_event(BlockPos::new(0, 0, 0));
 
         publish(&mut views, dim, column, b"column");
         let mut out = Vec::new();
@@ -1576,19 +1561,7 @@ pub(crate) mod tests {
         send(&mut views);
         publish(&mut views, dim, column, b"column");
         send(&mut views);
-        let event = ColumnChange {
-            column,
-            payload: PacketPayload::BlockEvent(ClientboundBlockEvent {
-                pos: BlockPos::new(2, 10, 3),
-                action: 1,
-                param: 0,
-                block: VarInt(1),
-            }),
-            audience: ColumnAudience::Holders {
-                except: None,
-                near: Some(BlockPos::new(2, 10, 3)),
-            },
-        };
+        let event = block_event(BlockPos::new(2, 10, 3));
         let mut heard = Vec::new();
         for y in [74.0, 73.99] {
             stand(&mut views, dim, session, DVec3::new(2.0, y, 3.0));

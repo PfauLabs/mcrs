@@ -138,15 +138,21 @@ const STICK_COMPONENTS: &str = r#"{
 pub static SWORD_TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     let sword = item_kind("minecraft:diamond_sword");
     let stick = item_kind("minecraft:stick");
-    let sources: Vec<String> = (0..=sword.0.max(stick.0))
-        .map(|id| {
-            let (name, components) = if id == sword.0 {
-                ("minecraft:diamond_sword".to_owned(), SWORD_COMPONENTS)
-            } else if id == stick.0 {
-                ("minecraft:stick".to_owned(), STICK_COMPONENTS)
-            } else {
-                (format!("test:filler_{id}"), "{}")
-            };
+    item_table((0..=sword.0.max(stick.0)).map(|id| {
+        if id == sword.0 {
+            ("minecraft:diamond_sword".to_owned(), SWORD_COMPONENTS)
+        } else if id == stick.0 {
+            ("minecraft:stick".to_owned(), STICK_COMPONENTS)
+        } else {
+            (format!("test:filler_{id}"), "{}")
+        }
+    }))
+});
+
+pub fn item_table<'a>(items: impl IntoIterator<Item = (String, &'a str)>) -> ItemTable {
+    let sources: Vec<String> = (0u16..)
+        .zip(items)
+        .map(|(id, (name, components))| {
             format!(
                 r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
             )
@@ -161,7 +167,7 @@ pub static SWORD_TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     )
     .expect("the test items bake")
     .table
-});
+}
 
 pub fn item_kind(name: &str) -> Kind {
     let location = |text| ResourceLocation::read(text).expect("a resource location");

@@ -11,7 +11,9 @@ pub trait Lookup {
 
     fn entries(&self, registry: ResourceLocation<'static>) -> impl Iterator<Item = &str>;
 
-    fn tags(&self, registry: ResourceLocation<'static>) -> impl Iterator<Item = &str>;
+    fn tags(&self, _registry: ResourceLocation<'static>) -> impl Iterator<Item = &str> {
+        core::iter::empty()
+    }
 
     fn has_registry(&self, _registry: ResourceLocation<'static>) -> bool {
         true
@@ -27,45 +29,15 @@ pub trait Lookup {
 
     fn tag_contains(
         &self,
-        registry: ResourceLocation<'static>,
-        tag: ResourceLocation<'_>,
-        entry: ResourceLocation<'static>,
-    ) -> bool;
+        _registry: ResourceLocation<'static>,
+        _tag: ResourceLocation<'_>,
+        _entry: ResourceLocation<'static>,
+    ) -> bool {
+        false
+    }
 
     fn check_loot(&self, _: LootCheck, _: LootDefinition<'_>) -> Result<(), LootFault> {
         Ok(())
-    }
-
-    fn player_names(&self) -> impl Iterator<Item = &str>;
-
-    fn dimensions(&self) -> impl Iterator<Item = &str>;
-
-    fn tag_entries(
-        &self,
-        registry: ResourceLocation<'static>,
-        tag: ResourceLocation<'_>,
-    ) -> impl Iterator<Item = &str>;
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoLookup;
-
-impl Lookup for NoLookup {
-    fn entries(&self, _: ResourceLocation<'static>) -> impl Iterator<Item = &str> {
-        core::iter::empty()
-    }
-
-    fn tags(&self, _: ResourceLocation<'static>) -> impl Iterator<Item = &str> {
-        core::iter::empty()
-    }
-
-    fn tag_contains(
-        &self,
-        _: ResourceLocation<'static>,
-        _: ResourceLocation<'_>,
-        _: ResourceLocation<'static>,
-    ) -> bool {
-        false
     }
 
     fn player_names(&self) -> impl Iterator<Item = &str> {
@@ -78,9 +50,18 @@ impl Lookup for NoLookup {
 
     fn tag_entries(
         &self,
-        _: ResourceLocation<'static>,
-        _: ResourceLocation<'_>,
+        _registry: ResourceLocation<'static>,
+        _tag: ResourceLocation<'_>,
     ) -> impl Iterator<Item = &str> {
+        core::iter::empty()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoLookup;
+
+impl Lookup for NoLookup {
+    fn entries(&self, _: ResourceLocation<'static>) -> impl Iterator<Item = &str> {
         core::iter::empty()
     }
 }

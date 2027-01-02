@@ -455,19 +455,6 @@ mod tests {
         })
     }
 
-    fn pose_snapshot(at: DVec3, rotation: Option<[f32; 2]>) -> PersistedSnapshot {
-        let [yaw, pitch] = rotation.unwrap_or_default();
-        let mut snapshot = PersistedSnapshot::default();
-        snapshot.insert_transform(Transform {
-            translation: at,
-            rotation: Rotation::new(yaw, pitch),
-        });
-        if rotation.is_none() {
-            snapshot.remove("Rotation");
-        }
-        snapshot
-    }
-
     #[test]
     fn a_nan_pos_fails_the_placement_instead_of_taking_the_spawn() {
         let mut snapshot = PersistedSnapshot::default();
@@ -476,83 +463,91 @@ mod tests {
         assert!(join_placement(&snapshot, Some(&spawn()), None).is_err());
     }
 
-    fn placed_at(pose: JoinPose) -> Transform {
-        match pose {
-            JoinPose::At(transform) => transform,
-            JoinPose::Facing(rotation) => panic!("a file with a pos joins at it, got {rotation:?}"),
-        }
-    }
-
     #[test]
-    fn a_file_without_pos_leaves_the_position_to_the_spawn_placement() {
+    fn the_saved_file_comes_before_the_spawn_and_an_override_replaces_the_position() {
+        let at = DVec3::new(1.0, 2.0, 3.0);
+        let over = DVec3::new(500.0, 90.0, -40.0);
+        let saved = [90.0, 10.0];
+        let from_spawn = Rotation::new(30.0, -5.0);
+        let from_file = Rotation::new(90.0, 10.0);
+        let placed_at = |translation, rotation| {
+            JoinPose::At(Transform {
+                translation,
+                rotation,
+            })
+        };
         let cases = [
-            (Some(spawn()), None, [30.0, -5.0]),
-            (Some(spawn()), Some([90.0, 10.0]), [90.0, 10.0]),
-            (None, None, [0.0, 0.0]),
+            (
+                None,
+                None,
+                Some(spawn()),
+                None,
+                JoinPose::Facing(from_spawn),
+            ),
+            (
+                None,
+                Some(saved),
+                Some(spawn()),
+                None,
+                JoinPose::Facing(from_file),
+            ),
+            (
+                None,
+                None,
+                None,
+                None,
+                JoinPose::Facing(Rotation::new(0.0, 0.0)),
+            ),
+            (
+                Some(at),
+                Some(saved),
+                Some(spawn()),
+                None,
+                placed_at(at, from_file),
+            ),
+            (
+                Some(at),
+                None,
+                Some(spawn()),
+                None,
+                placed_at(at, from_spawn),
+            ),
+            (
+                Some(at),
+                Some(saved),
+                Some(spawn()),
+                Some(over),
+                placed_at(over, from_file),
+            ),
+            (
+                None,
+                None,
+                Some(spawn()),
+                Some(over),
+                placed_at(over, from_spawn),
+            ),
         ];
-        for (spawn, rotation, expected) in cases {
+        for (pos, rotation, spawn, position_override, expected) in cases {
             let mut snapshot = PersistedSnapshot::default();
+            if let Some(translation) = pos {
+                snapshot.insert_transform(Transform {
+                    translation,
+                    ..Default::default()
+                });
+                snapshot.remove("Rotation");
+            }
             if let Some([yaw, pitch]) = rotation {
                 snapshot.insert_rotation(Rotation::new(yaw, pitch));
             }
 
-            let placed = join_placement(&snapshot, spawn.as_ref(), None).unwrap();
+            let placed = join_placement(&snapshot, spawn.as_ref(), position_override).unwrap();
 
             assert_eq!(
                 placed,
-                JoinPose::Facing(Rotation::new(expected[0], expected[1])),
-                "SAVE-PLAYER-001: no position before the spawn placement, rotation {rotation:?} with spawn {:?}",
+                expected,
+                "SAVE-PLAYER-001: pos {pos:?}, rotation {rotation:?}, spawn {:?}, override {position_override:?}",
                 spawn.map(|spawn| spawn.0.pos)
             );
         }
-    }
-
-    #[test]
-    fn the_pos_and_the_rotation_of_a_file_come_before_the_spawn() {
-        let at = DVec3::new(1.0, 2.0, 3.0);
-        let placed = placed_at(
-            join_placement(&pose_snapshot(at, Some([90.0, 10.0])), Some(&spawn()), None).unwrap(),
-        );
-
-        assert_eq!(placed.translation, at);
-        assert_eq!(
-            [placed.rotation.yaw(), placed.rotation.pitch()],
-            [90.0, 10.0]
-        );
-    }
-
-    #[test]
-    fn a_rotation_missing_from_a_file_with_a_pos_takes_the_spawn_rotation() {
-        let at = DVec3::new(1.0, 2.0, 3.0);
-        let placed =
-            placed_at(join_placement(&pose_snapshot(at, None), Some(&spawn()), None).unwrap());
-
-        assert_eq!(placed.translation, at);
-        assert_eq!(placed.rotation.yaw(), 30.0);
-    }
-
-    #[test]
-    fn a_spawn_override_replaces_the_position_and_keeps_the_rotation() {
-        let at = DVec3::new(1.0, 2.0, 3.0);
-        let over = DVec3::new(500.0, 90.0, -40.0);
-        let placed = placed_at(
-            join_placement(
-                &pose_snapshot(at, Some([90.0, 10.0])),
-                Some(&spawn()),
-                Some(over),
-            )
-            .unwrap(),
-        );
-
-        assert_eq!(placed.translation, over);
-        assert_eq!(
-            [placed.rotation.yaw(), placed.rotation.pitch()],
-            [90.0, 10.0]
-        );
-
-        let fresh = placed_at(
-            join_placement(&PersistedSnapshot::default(), Some(&spawn()), Some(over)).unwrap(),
-        );
-        assert_eq!(fresh.translation, over);
     }
 }

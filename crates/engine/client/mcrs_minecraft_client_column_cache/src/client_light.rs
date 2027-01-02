@@ -99,12 +99,10 @@ pub(crate) fn light_arrived(
 
     let mut tiles: BTreeMap<(i32, i32), Vec<ColumnPos>> = BTreeMap::new();
     for &column in arrived {
-        if store.holds(column) {
-            tiles
-                .entry((column.x >> TILE_BITS, column.z >> TILE_BITS))
-                .or_default()
-                .push(column);
-        }
+        tiles
+            .entry((column.x >> TILE_BITS, column.z >> TILE_BITS))
+            .or_default()
+            .push(column);
     }
 
     let mut queued: HashSet<ColumnPos> = tiles.values().flatten().copied().collect();

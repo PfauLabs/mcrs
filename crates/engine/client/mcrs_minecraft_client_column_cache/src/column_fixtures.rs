@@ -77,6 +77,13 @@ pub(crate) fn air_column_section(biome: u8) -> Section {
     }
 }
 
+pub(crate) fn air_column() -> Column {
+    Column::unlit(
+        EXTENT.min_section_y(),
+        vec![air_column_section(0); EXTENT.sections().get() as usize],
+    )
+}
+
 pub(crate) fn section_of_states(ids: &[u32]) -> ChunkSection {
     let cells: Vec<VoxelId> = ids.iter().map(|&id| VoxelId(id as u16)).collect();
     ChunkSection {

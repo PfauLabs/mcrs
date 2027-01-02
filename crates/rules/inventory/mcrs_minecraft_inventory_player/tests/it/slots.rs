@@ -2,7 +2,6 @@ use mcrs_minecraft_inventory_player::ArmourLock;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::EquipSlot;
 use mcrs_minecraft_inventory_player::Holder;
-use mcrs_minecraft_inventory_player::Offer;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_player::SlotFilter;
 use mcrs_minecraft_inventory_player::SlotRule;
@@ -55,10 +54,8 @@ fn inv_slt_001_002_the_holders_their_slots_and_slot_limits() {
 
 #[test]
 fn inv_slt_003_006_the_place_filters() {
-    let plain = Offer::default();
-    let helmet = Offer {
-        wear: Some(EquipSlot::Armour(ArmourSlot::Head)),
-    };
+    let plain = None;
+    let helmet = Some(EquipSlot::Armour(ArmourSlot::Head));
     let head = SlotFilter::Armour(ArmourSlot::Head);
     let chest = SlotFilter::Armour(ArmourSlot::Chest);
     let cases = [
@@ -68,8 +65,8 @@ fn inv_slt_003_006_the_place_filters() {
         (SlotFilter::CraftResult, plain, Filter::Refuses),
         (SlotFilter::Any, helmet, Filter::Permits),
     ];
-    for (filter, offer, expected) in cases {
-        assert_eq!(filter.place(offer), expected, "{filter:?} {offer:?}");
+    for (filter, wear, expected) in cases {
+        assert_eq!(filter.place(wear), expected, "{filter:?} {wear:?}");
     }
 }
 

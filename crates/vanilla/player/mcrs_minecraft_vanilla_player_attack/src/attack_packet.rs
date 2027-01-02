@@ -129,7 +129,7 @@ fn attack_kind(
 }
 
 fn attack_knockback(attributes: &AttributeInstances, sprint: bool) -> f32 {
-    let base = attributes.value(Attribute::AttackKnockback).unwrap_or(0.0) as f32 / 2.0;
+    let base = attributes.value_or_default(Attribute::AttackKnockback) as f32 / 2.0;
     if sprint {
         base + SPRINT_KNOCKBACK
     } else {

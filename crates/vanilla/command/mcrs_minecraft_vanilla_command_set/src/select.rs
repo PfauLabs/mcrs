@@ -54,6 +54,11 @@ impl<'c> Selection<'c> {
         self.found.first().copied()
     }
 
+    pub fn one(&self) -> Result<EntityView<'c>, CommandFailure> {
+        self.first()
+            .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))
+    }
+
     pub fn players(&self) -> impl Iterator<Item = &'c PlayerEntry> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(player) => Some(*player),
@@ -84,6 +89,24 @@ impl DeadPlayers {
     }
 }
 
+fn source_view<'c>(context: &'c VanillaContext, state: &SourceState) -> Option<EntityView<'c>> {
+    let targets = context.targets();
+    match (state.player, state.mob) {
+        (Some(session), _) => targets.players.get(session).map(EntityView::Player),
+        (None, Some(mob)) => context
+            .lookup()
+            .snapshot(mob)
+            .map(|view| EntityView::NonPlayer {
+                view,
+                dimension: targets
+                    .dimensions
+                    .index_of(state.dimension)
+                    .unwrap_or_default(),
+            }),
+        (None, None) => None,
+    }
+}
+
 pub fn select<'c>(
     context: &'c VanillaContext,
     state: &SourceState,
@@ -93,19 +116,8 @@ pub fn select<'c>(
 ) -> Result<(), CommandFailure> {
     let source = context.source(state)?;
     let targets = context.targets();
-    let dimension = targets
-        .dimensions
-        .index_of(state.dimension)
-        .unwrap_or_default();
-    let me = match (state.player, state.mob) {
-        (Some(session), _) => targets.players.get(session).map(EntityView::Player),
-        (None, Some(mob)) => context
-            .lookup()
-            .snapshot(mob)
-            .map(|view| EntityView::NonPlayer { view, dimension }),
-        (None, None) => None,
-    }
-    .filter(|me| dead.admits(me));
+    let dimension = source.dimension;
+    let me = source_view(context, state).filter(|me| dead.admits(me));
     let mut random = |bound: usize| rand::random_range(0..bound.max(1));
     let mut candidates = recycle(core::mem::take(&mut out.candidates));
     match selector.target {
@@ -158,19 +170,19 @@ pub enum SelfSource {
 }
 
 impl SelfSource {
-    fn require(
-        self,
-        session: Option<PlayerSession>,
-        player: Option<&PlayerEntry>,
-    ) -> Result<(), CommandFailure> {
-        let (satisfied, key) = match self {
-            Self::Player => (player.is_some(), "permissions.requires.player"),
-            Self::Entity => (session.is_some(), "permissions.requires.entity"),
+    fn require(self, session: Option<PlayerSession>) -> Result<(), CommandFailure> {
+        let key = match self {
+            Self::Player => "permissions.requires.player",
+            Self::Entity if session.is_none() => "permissions.requires.entity",
+            Self::Entity => return Ok(()),
         };
-        if satisfied {
-            Ok(())
-        } else {
-            Err(CommandFailure::translate(key, vec![]))
+        Err(CommandFailure::translate(key, vec![]))
+    }
+
+    fn none_found(self) -> &'static str {
+        match self {
+            Self::Player => "argument.entity.notfound.player",
+            Self::Entity => "argument.entity.notfound.entity",
         }
     }
 }
@@ -179,10 +191,9 @@ pub fn select_players<'c>(
     context: &'c VanillaContext,
     state: &SourceState,
     selector: &Selector<'_>,
-    dead: DeadPlayers,
     out: &mut Selection<'c>,
 ) -> Result<(), CommandFailure> {
-    select(context, state, selector, dead, out)?;
+    select(context, state, selector, DeadPlayers::Select, out)?;
     out.found
         .retain(|found| matches!(found, EntityView::Player(_)));
     if out.is_empty() {
@@ -198,7 +209,6 @@ pub fn targets_or_self<'c>(
     context: &'c VanillaContext,
     state: &SourceState,
     selector: Option<&Selector<'_>>,
-    none_found: &'static str,
     needs: SelfSource,
     dead: DeadPlayers,
     out: &mut Selection<'c>,
@@ -207,27 +217,15 @@ pub fn targets_or_self<'c>(
         select(context, state, selector, dead, out)?;
     } else {
         out.found.clear();
-        let session = state.player;
-        let player = session.and_then(|session| context.targets().players.get(session));
-        out.found.extend(player.map(EntityView::Player));
-        if let Some(view) = state.mob.and_then(|mob| context.lookup().snapshot(mob)) {
-            let dimension = context
-                .targets()
-                .dimensions
-                .index_of(state.dimension)
-                .unwrap_or_default();
-            out.found.push(EntityView::NonPlayer { view, dimension });
-            return Ok(());
+        let Some(me) = source_view(context, state) else {
+            return needs.require(state.player);
+        };
+        if dead.admits(&me) {
+            out.found.push(me);
         }
-        needs.require(session, player)?;
-        if player.is_some_and(|player| !dead.admits(&EntityView::Player(player))) {
-            out.found.clear();
-            return Err(CommandFailure::translate(none_found, vec![]));
-        }
-        return Ok(());
     }
     if out.is_empty() {
-        return Err(CommandFailure::translate(none_found, vec![]));
+        return Err(CommandFailure::translate(needs.none_found(), vec![]));
     }
     Ok(())
 }
@@ -235,55 +233,31 @@ pub fn targets_or_self<'c>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy_math::DVec3;
-    use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_motion_state::{Rotation, Transform};
-    use mcrs_minecraft_pose::Pose;
-    use mcrs_minecraft_protocol::uuid::Uuid;
 
     #[test]
     fn a_selectorless_branch_fails_with_what_its_source_lacks() {
         let session = Some(PlayerSession(1));
-        let entry = PlayerEntry {
-            session: PlayerSession(1),
-            dimension: 0,
-            entity: None,
-            uuid: Uuid::nil(),
-            name: String::from("Steve"),
-            transform: Transform {
-                translation: DVec3::ZERO,
-                rotation: Rotation::new(0.0, 0.0),
-            },
-            mode: GameMode::Survival,
-            dimensions: Pose::Standing.player_dimensions(),
-            has_health: true,
-        };
-        let player = Some(&entry);
         let cases = [
             (
                 SelfSource::Player,
-                None,
                 None,
                 Some("permissions.requires.player"),
             ),
             (
                 SelfSource::Player,
                 session,
-                None,
                 Some("permissions.requires.player"),
             ),
-            (SelfSource::Player, session, player, None),
             (
                 SelfSource::Entity,
                 None,
-                None,
                 Some("permissions.requires.entity"),
             ),
-            (SelfSource::Entity, session, None, None),
+            (SelfSource::Entity, session, None),
         ];
-        for (needs, session, player, key) in cases {
+        for (needs, session, key) in cases {
             let expected = key.map(|key| CommandFailure::translate(key, vec![]));
-            assert_eq!(needs.require(session, player).err(), expected);
+            assert_eq!(needs.require(session).err(), expected);
         }
     }
 }

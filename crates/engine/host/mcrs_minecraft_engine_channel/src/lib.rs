@@ -22,4 +22,4 @@ pub use player_roster::{ForeignPlayers, RosterRow};
 pub use shutdown_request::ShutdownRequest;
 pub use spawn_choice::{ChooseSpawn, SpawnChosen};
 pub use to_coordinator::RoutedInput;
-pub use to_muxer::{ClientOutput, DimClosed, DimDelivered, DimOpened, RoutedDeparture};
+pub use to_muxer::{ClientOutput, DimClosed, DimColumns, DimDelivered, DimOpened, RoutedDeparture};

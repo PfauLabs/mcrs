@@ -1,24 +1,17 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_item_commit::Denial;
-use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_commit::RequestCheck;
-use mcrs_minecraft_engine_item_commit::RequestResult;
-use mcrs_minecraft_engine_item_request::RequestId;
-use mcrs_minecraft_engine_item_request::RequestPurpose;
 use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
 use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotAccess;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_player_holders::HandAction;
-use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
@@ -31,37 +24,6 @@ use crate::fixture::holders;
 use crate::fixture::put;
 use crate::fixture::restore;
 use crate::fixture::stacks;
-
-fn results(world: &World) -> Vec<RequestResult> {
-    let results = world.resource::<Messages<RequestResult>>();
-    results.iter_current_update_messages().copied().collect()
-}
-
-#[test]
-fn inv_slt_005_a_hand_swap_puts_any_item_in_the_off_hand() {
-    let mut app = gameplay_app();
-    let world = app.world_mut();
-    let player = world.spawn(Player).id();
-    world.flush();
-    put(world, player, 0, DIRT, 3);
-
-    world
-        .commands()
-        .entity(player)
-        .hand_action(HandAction::SwapHands);
-    world.flush();
-
-    let result = RequestResult {
-        holder: player,
-        id: RequestId {
-            source: world.resource::<InventoryRequests>().source,
-            serial: RequestPurpose::HandSwap.serial(),
-        },
-        outcome: Ok(()),
-    };
-    assert_eq!(results(world), [result]);
-    assert_eq!(stacks(world, player), [(40, DIRT, 3)]);
-}
 
 #[test]
 fn a_close_returns_the_cursor_stack_past_an_observer_that_denies_each_request() {

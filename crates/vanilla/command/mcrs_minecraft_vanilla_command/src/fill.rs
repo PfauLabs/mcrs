@@ -113,17 +113,6 @@ impl Region {
         Ok(())
     }
 
-    fn targets(self, mode: Mode) -> usize {
-        let inner = |min: i32, max: i32| (i64::from(max) - i64::from(min) - 1).max(0);
-        let skipped = match mode {
-            Mode::Plain | Mode::Strict | Mode::Hollow => 0,
-            Mode::Outline => inner(self.min.x, self.max.x)
-                .saturating_mul(inner(self.min.y, self.max.y))
-                .saturating_mul(inner(self.min.z, self.max.z)),
-        };
-        usize::try_from(self.volume().saturating_sub(skipped)).unwrap_or(0)
-    }
-
     fn is_border(self, pos: BlockPos) -> bool {
         pos.x == self.min.x
             || pos.x == self.max.x
@@ -203,16 +192,12 @@ fn run(
     view.readable([to.x, to.y, to.z])?;
     let region = Region::new(from, to);
     region.check(rules.get(GameRule::MaxBlockModifications))?;
-    let state = blocks
-        .as_deref()
-        .and_then(|blocks| block.state(blocks))
-        .ok_or_else(CommandFailure::failed)?;
-    let listed = block
-        .listed(blocks.as_deref().ok_or_else(CommandFailure::failed)?)
-        .ok_or_else(CommandFailure::failed)?;
+    let blocks = blocks.as_deref().ok_or_else(CommandFailure::failed)?;
+    let state = block.state(blocks).ok_or_else(CommandFailure::failed)?;
+    let listed = block.listed(blocks).ok_or_else(CommandFailure::failed)?;
     let strict = mode == Mode::Strict;
     let flags = if strict { COMMAND_STRICT } else { COMMAND_SET };
-    let mut writes = Vec::with_capacity(region.targets(mode));
+    let mut writes = Vec::with_capacity(usize::try_from(region.volume()).unwrap_or(0));
     writes.extend(region.positions().filter_map(|pos| {
         let target = region.target(mode, pos, state)?;
         let kind = if strict {

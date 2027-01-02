@@ -10,7 +10,6 @@ mod held_scenery;
 mod inbound;
 mod latency;
 mod payload_text;
-mod player_chat_index;
 mod queued_packet;
 mod session;
 

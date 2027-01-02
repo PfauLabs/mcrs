@@ -41,7 +41,7 @@ use mcrs_minecraft_vanilla_mob_goals::RESET_UNIVERSAL_ANGER;
 use mcrs_minecraft_vanilla_mob_goals::SKELETON_TARGET;
 use mcrs_minecraft_vanilla_mobs::WolfGoals;
 
-use crate::pig_mind::default_for_kind;
+use mcrs_minecraft_engine_physics_fixtures::default_for_kind;
 
 const ATTACKER: u128 = 100;
 const PREY: u128 = 101;
@@ -90,7 +90,7 @@ impl Scene {
         default_for_kind(&mut scene.app, EntityType::Wolf, WolfGoals::default);
         let attacker_at = DVec3::new(4.5, f64::from(FLOOR), 4.5);
         let attacker = match attacker {
-            Attacker::Pig => spawn_mob(&mut scene, ATTACKER, EntityType::Pig, attacker_at),
+            Attacker::Pig => scene.spawn_mob(ATTACKER, EntityType::Pig, attacker_at),
             Attacker::Player => scene.spawn_player(ATTACKER, attacker_at),
         };
         let wolves = [0.5, 8.5, 40.5]
@@ -98,7 +98,7 @@ impl Scene {
             .zip(1..)
             .map(|(x, key)| {
                 let at = DVec3::new(x, f64::from(FLOOR), 0.5);
-                spawn_mob(&mut scene, key, EntityType::Wolf, at)
+                scene.spawn_mob(key, EntityType::Wolf, at)
             })
             .collect();
         Self {
@@ -157,7 +157,7 @@ impl Scene {
 
     fn farm_animal_that_a_plugin_sets_on_the_attacker(&mut self) -> Entity {
         let at = DVec3::new(4.5, f64::from(FLOOR), 8.5);
-        let holder = spawn_mob(&mut self.scene, HOLDER, EntityType::Pig, at);
+        let holder = self.scene.spawn_mob(HOLDER, EntityType::Pig, at);
         let world = self.scene.app.world_mut();
         world.commands().queue(AttackTargetRequest {
             mob: holder,
@@ -177,10 +177,6 @@ impl Scene {
         );
         world.flush();
     }
-}
-
-fn spawn_mob(scene: &mut TestScene, key: u128, kind: EntityType, at: DVec3) -> Entity {
-    scene.spawn_mob(key, kind, at)
 }
 
 #[test]
@@ -307,7 +303,7 @@ fn a_wolf_takes_no_prey_that_it_does_not_see_or_without_its_target_goals() {
     ] {
         let mut scene = Scene::new(Attacker::Pig);
         let at = DVec3::new(0.5, f64::from(FLOOR), 4.5);
-        let sheep = spawn_mob(&mut scene.scene, PREY, EntityType::Sheep, at);
+        let sheep = scene.scene.spawn_mob(PREY, EntityType::Sheep, at);
         if invisible {
             let effect = Effect::new(
                 MobEffect::Invisibility,
@@ -316,7 +312,7 @@ fn a_wolf_takes_no_prey_that_it_does_not_see_or_without_its_target_goals() {
                 EffectFlags::default(),
             );
             let mut effects = ActiveEffects::default();
-            let _ = effects.add(effect, |_| true, &mut Vec::new());
+            let _ = effects.add(effect, &mut Vec::new());
             scene
                 .scene
                 .app
@@ -396,7 +392,7 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
         let mut scene = Scene::new(Attacker::Pig);
         if hunting {
             let at = DVec3::new(0.5, f64::from(FLOOR), 4.5);
-            spawn_mob(&mut scene.scene, PREY, EntityType::Sheep, at);
+            let _ = scene.scene.spawn_mob(PREY, EntityType::Sheep, at);
         }
         let struck = scene.wolves[0];
         scene.scene.app.init_resource::<Changes>().add_observer(
@@ -437,7 +433,7 @@ fn a_redirected_target_stays_and_feeds_the_anger() {
     let other = Some(EntityUuid::from_u128(HOLDER));
     let mut scene = Scene::new(Attacker::Pig);
     let at = DVec3::new(0.5, f64::from(FLOOR), 8.5);
-    spawn_mob(&mut scene.scene, HOLDER, EntityType::Pig, at);
+    let _ = scene.scene.spawn_mob(HOLDER, EntityType::Pig, at);
     scene
         .scene
         .app

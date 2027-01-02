@@ -1,6 +1,5 @@
 use core::hash::Hash;
 use core::hash::Hasher;
-use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
@@ -8,7 +7,6 @@ use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
-use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -22,7 +20,7 @@ use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pathfind::PathFlags;
 use mcrs_minecraft_resource::TagKey;
-use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
+use mcrs_minecraft_vanilla_mob_goals::IDLE_RESET_RANGE;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
 use mcrs_minecraft_vanilla_mob_goals::PANIC as PANIC_GOAL;
@@ -32,6 +30,7 @@ use mcrs_minecraft_vanilla_mob_goals::panic_destination;
 use mcrs_minecraft_vanilla_mob_goals::panic_record_fresh;
 use mcrs_minecraft_vanilla_mob_goals::should_float;
 use mcrs_minecraft_vanilla_mob_goals::walk_to;
+use mcrs_voxel::BlockPos;
 
 pub(crate) const LAND_ANIMAL: [(PathType, f32); 2] =
     [(PathType::Fire, -1.0), (PathType::FireInNeighbor, 16.0)];
@@ -83,8 +82,8 @@ impl Hash for FarmAnimalGoals {
 impl MobAi for FarmAnimalGoals {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
 
-    fn rules(&self) -> &'static AiRules {
-        &IDLE_RULES
+    fn idle_reset_range(&self) -> f64 {
+        IDLE_RESET_RANGE
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {
@@ -138,7 +137,7 @@ struct FarmAnimalTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     turn: &'t Turn<'a, W, P>,
     idle: &'s mut IdleGoals,
     intents: &'s mut Intents,
-    destination: Option<DVec3>,
+    destination: Option<BlockPos>,
     panic_speed: f32,
 }
 

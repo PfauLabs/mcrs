@@ -2,15 +2,12 @@ use std::collections::BTreeMap;
 use std::num::NonZero;
 
 use crate::support;
-use mcrs_minecraft_entity_gpu::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
+use mcrs_minecraft_entity_gpu::{EntityFrameCounts, EntityGpu, RigBuffer};
 use mcrs_minecraft_entity_library::{
-    CULL_FULL_RIG_ONLY, CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord,
-    TextureImage, TickRecord, f16_up,
+    CULL_FULL_RIG_ONLY, Capacities, EntityLibrary, EntityPack, StateRecord, TextureImage,
 };
-use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
-use wgpu::CommandEncoderDescriptor;
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 
-const TICK: u32 = 1000;
 const RIGS: usize = 8;
 const FITTING: usize = 5;
 const REFUSED: u32 = (RIGS - FITTING) as u32;
@@ -48,60 +45,21 @@ impl Scene<'_> {
     ) -> (EntityFrameCounts, BTreeMap<u32, Vec<DrawnFace>>) {
         let mut arena = SlotArena::new();
         for rig in rigs {
-            let slot = arena.allocate();
             let [first, second] = rig.layers;
-            arena.write_state(
-                slot,
+            support::place_rig(
+                &mut arena,
                 StateRecord {
                     definition: self.definition as u16,
                     layer_mask: rig.mask,
                     layers: [first, second, [0; 2], [0; 2]],
-                    hurt_start: -1e9,
-                    scale: f16_up(1.0),
-                    clock_offset: TICK as i32,
-                    input: u32::MAX,
                     ..StateRecord::default()
                 },
-            );
-            arena.write_tick(
-                slot,
-                TICK,
-                TickRecord {
-                    block: [0, 64, 0],
-                    ..TickRecord::default()
-                },
-                Freshness::Fresh,
-            );
-            arena.write_cull(
-                slot,
-                CullRecord {
-                    block: [0, 64, 0],
-                    radius: f16_up(2.0),
-                    flags: self.flags | CULL_VALID | EntityViews::WORLD.cull_flags(),
-                },
+                [0, 64, 0],
+                self.flags | EntityViews::WORLD.cull_flags(),
             );
         }
-        let upload = arena.take_upload();
-        let frame = FrameUniform {
-            frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
-            tick: TICK,
-            viewport: [854.0, 480.0],
-            view: EntityViews::WORLD.frame_bit(),
-            ..FrameUniform::default()
-        };
-        let mut encoder = self
-            .gpu
-            .device
-            .create_command_encoder(&CommandEncoderDescriptor::default());
-        entity_gpu.upload(
-            &self.gpu.device,
-            &self.gpu.queue,
-            &mut encoder,
-            upload.records(),
-        );
-        entity_gpu.write_frame(&self.gpu.queue, &frame, upload.slot_count);
-        entity_gpu.encode_compute(&mut encoder, None, None);
-        self.gpu.queue.submit([encoder.finish()]);
+        let frame = support::open_frame(EntityViews::WORLD);
+        self.gpu.run_compute(entity_gpu, &mut arena, &frame);
 
         let counters = self.gpu.read_rig(entity_gpu, RigBuffer::Counters);
         let visible = self.gpu.read_rig(entity_gpu, RigBuffer::Visible);

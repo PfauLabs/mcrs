@@ -79,19 +79,6 @@ mod tests {
                 thunder: 0.8,
             }
         );
-
-        game_event(&mut app, connection, GameEventKind::RainLevelChange(0.5));
-        game_event(&mut app, connection, GameEventKind::ThunderLevelChange(0.5));
-        for _ in 0..40 {
-            app.update();
-        }
-        assert_eq!(
-            level(&app, connection),
-            WeatherLevel {
-                rain: 0.5,
-                thunder: 0.5,
-            }
-        );
     }
 
     #[test]

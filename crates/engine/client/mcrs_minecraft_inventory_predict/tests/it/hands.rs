@@ -2,7 +2,6 @@ use bevy_app::App;
 use bevy_app::FixedUpdate;
 use mcrs_minecraft_client_session_fixtures::Joined;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_input::HandInput;
@@ -16,8 +15,8 @@ use mcrs_voxel::BlockPos;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
-use crate::fixture::body;
 use crate::fixture::content;
+use crate::fixture::deliver;
 use crate::fixture::joined_client_with_player;
 use crate::fixture::stack;
 use crate::fixture::wire;
@@ -112,17 +111,15 @@ fn a_hand_key_is_predicted_and_sent() {
             player,
         ) = joined_client_with_player();
         let world = app.world_mut();
-        let connection = world.spawn_empty().id();
         for &(slot, (kind, count)) in row.inventory {
             let contents = wire(world, Some(&stack(kind, count)));
-            let body = body(&ClientboundSetPlayerInventory {
-                slot: VarInt(slot),
-                contents,
-            });
-            world.trigger(Received::<ClientboundSetPlayerInventory>::new(
-                connection,
-                body.into(),
-            ));
+            deliver::<ClientboundSetPlayerInventory>(
+                world,
+                &ClientboundSetPlayerInventory {
+                    slot: VarInt(slot),
+                    contents,
+                },
+            );
         }
         world
             .entity_mut(player)

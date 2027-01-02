@@ -1,6 +1,5 @@
 use alloc::vec::Vec;
 use bevy_app::{App, Plugin};
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::observer::On;
@@ -23,16 +22,13 @@ pub struct PlayerSwingPlugin;
 
 impl Plugin for PlayerSwingPlugin {
     fn build(&self, app: &mut App) {
-        if let Err(error) = app.try_register_required_components::<Player, PlayerSwing>() {
+        if let Err(error) = app.try_register_required_components::<Player, SwingTracker>() {
             tracing::error!("a player does not require its swing state: {error}");
         }
         app.init_resource::<BirthClock>();
         app.add_observer(start_swing);
     }
 }
-
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PlayerSwing(pub SwingTracker);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -85,7 +81,7 @@ impl SwingPlayer {
             SwingKind::Whack => SwingAnimationKind::Whack,
             SwingKind::Stab => SwingAnimationKind::Stab,
         };
-        Self::new(player, source, hand, kind, animation.duration.max(0))
+        Self::new(player, source, hand, kind, animation.duration)
     }
 
     #[must_use]
@@ -146,7 +142,7 @@ fn start_swing(
         Option<&PlayerGameMode>,
         Option<&ActiveEffects>,
         Option<&Dying>,
-        &mut PlayerSwing,
+        &mut SwingTracker,
     )>,
     mut pending: Option<ResMut<PendingPlayerSwings>>,
 ) {
@@ -155,14 +151,14 @@ fn start_swing(
     let Ok((mode, effects, dying, mut swing)) = players.get_mut(request.player) else {
         return;
     };
-    if !player_can_swing(request.source, mode, dying.map(Dying::state)) || !swing.0.can_start(now) {
+    if !player_can_swing(request.source, mode, dying.map(Dying::state)) {
         return;
     }
     let modifiers = effects
         .map(|effects| SwingModifiers::from_effects(effects.amplifiers()))
         .unwrap_or_default();
     let duration = request.duration.max(0);
-    if swing.0.try_start(now, duration, modifiers).is_some()
+    if swing.try_start(now, duration, modifiers).is_some()
         && let Some(pending) = pending.as_deref_mut()
     {
         pending.swings.push(SwingPlayer {

@@ -14,7 +14,7 @@ mod waited;
 pub use in_flight::InFlight;
 pub use inline_end::InlineEnd;
 pub use link::Link;
-pub use placement::{ParsePlacementError, Placement};
+pub use placement::Placement;
 pub use stage::{Stage, Step};
 pub use stage_host::StageHost;
 pub use stage_pool::StagePool;

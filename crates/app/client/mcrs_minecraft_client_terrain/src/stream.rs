@@ -389,7 +389,7 @@ mod tests {
             ..LastConfiguration::default()
         };
         edit(&mut configuration.received);
-        let (registries, _) = mcrs_minecraft_client_session::load_registries(&configuration, None)
+        let registries = mcrs_minecraft_client_session::load_registries(&configuration, None)
             .unwrap_or_else(|error| panic!("{error}"));
         CurrentRegistries::new(registries)
     }

@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_health::{Died, Health, HealthWriter};
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
@@ -90,11 +90,7 @@ pub struct TargetDefences<'a> {
 impl TargetDefences<'_> {
     #[must_use]
     pub fn defence(&self) -> Defence {
-        let value = |attribute| {
-            self.attributes
-                .and_then(|attributes| attributes.instances().value(attribute))
-                .unwrap_or(0.0) as f32
-        };
+        let value = |attribute| attribute_value(self.attributes, attribute) as f32;
         Defence::new(
             value(Attribute::Armor),
             value(Attribute::ArmorToughness),

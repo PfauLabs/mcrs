@@ -491,6 +491,8 @@ mod tests {
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_engine_bus::PacketTarget;
     use mcrs_minecraft_engine_session::PlayerSession;
+    use mcrs_minecraft_protocol::Encode;
+    use mcrs_minecraft_protocol::table::Row;
     use mcrs_minecraft_protocol_serverbound::Position;
 
     #[test]
@@ -540,6 +542,24 @@ mod tests {
         assert_eq!((pending(moved), pending(synced)), (Some(1), None));
     }
 
+    fn received<P: Encode + Row>(world: &mut World, player: Entity, packet: &P) {
+        let mut body = Vec::new();
+        packet.encode(&mut body).unwrap();
+        world.trigger(Received::<P>::new(player, body.into()));
+    }
+
+    fn moving_player(world: &mut World, at: Transform, state: TeleportSync) -> Entity {
+        world
+            .spawn((
+                Owner(PlayerSession(1)),
+                at,
+                state,
+                OnGround::default(),
+                FallDistance::default(),
+            ))
+            .id()
+    }
+
     fn accept(world: &mut World, player: Entity, movement: PlayerMove) {
         world
             .run_system_once(move |mut players: MovingPlayers| players.accept(player, movement))
@@ -566,28 +586,24 @@ mod tests {
 
     #[test]
     fn a_move_while_a_teleport_is_pending_turns_the_player_without_a_new_teleport() {
-        for (now, sent) in [(GameTime(0), vec![]), (GameTime(21), vec![2])] {
+        let look = Rotation::new(90.0, -30.0);
+        for (now, look, sent) in [
+            (GameTime(0), Some(look), vec![]),
+            (GameTime(21), Some(look), vec![2]),
+            (GameTime(0), None, vec![]),
+        ] {
             let mut world = movement_world();
             world.insert_resource(now);
             let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
             let mut state = TeleportSync::default();
             state.sent(destination, GameTime(0));
-            let player = world
-                .spawn((
-                    Owner(PlayerSession(1)),
-                    destination,
-                    state,
-                    OnGround::default(),
-                    FallDistance::default(),
-                ))
-                .id();
-            let look = Rotation::new(90.0, -30.0);
+            let player = moving_player(&mut world, destination, state);
             accept(
                 &mut world,
                 player,
                 PlayerMove {
                     position: Some(DVec3::new(9.0, 64.0, 0.0)),
-                    look: Some(look),
+                    look,
                     ..PlayerMove::default()
                 },
             );
@@ -595,55 +611,15 @@ mod tests {
 
             assert_eq!(
                 *world.get::<Transform>(player).unwrap(),
-                destination.with_rotation(look),
-                "TP-CONFIRM-MOV-001 at {now:?}"
+                look.map_or(destination, |look| destination.with_rotation(look)),
+                "TP-CONFIRM-MOV-001 at {now:?} with {look:?}"
             );
-            assert_eq!(sent_ids(&mut world), sent, "TP-CONFIRM-RES-002 at {now:?}");
-        }
-    }
-
-    #[test]
-    fn a_client_move_applies_only_once_the_teleport_is_confirmed() {
-        let mut world = movement_world();
-        let mut unconfirmed = TeleportSync::default();
-        unconfirmed.sent(Transform::default(), GameTime(0));
-        let awaiting = world
-            .spawn((
-                Owner(PlayerSession(1)),
-                Transform::default(),
-                unconfirmed,
-                OnGround::default(),
-                FallDistance::default(),
-            ))
-            .id();
-        let confirmed = world
-            .spawn((
-                Owner(PlayerSession(2)),
-                Transform::default(),
-                TeleportSync::default(),
-                OnGround::default(),
-                FallDistance::default(),
-            ))
-            .id();
-        let to = DVec3::new(5.0, 64.0, 5.0);
-        for entity in [awaiting, confirmed] {
-            accept(
-                &mut world,
-                entity,
-                PlayerMove {
-                    position: Some(to),
-                    ..PlayerMove::default()
-                },
+            assert_eq!(
+                sent_ids(&mut world),
+                sent,
+                "TP-CONFIRM-RES-002 at {now:?} with {look:?}"
             );
         }
-
-        let at = |entity| world.get::<Transform>(entity).unwrap().translation;
-        assert_eq!((at(awaiting), at(confirmed)), (DVec3::ZERO, to));
-        assert_eq!(
-            sent_ids(&mut world),
-            [] as [i32; 0],
-            "the teleport is fresh"
-        );
     }
 
     #[derive(Clone, Copy, Debug, PartialEq)]
@@ -665,8 +641,6 @@ mod tests {
     }
 
     fn run_accept(case: &AcceptCase, at: DVec3) -> AcceptResult {
-        use mcrs_minecraft_protocol::Encode;
-
         let destination = Transform::default()
             .with_translation(at)
             .with_rotation(case.server_rotation);
@@ -678,18 +652,15 @@ mod tests {
             .moved_to
             .map_or(destination, |to| destination.with_translation(to));
         let player = world.spawn((Owner(PlayerSession(1)), start, state)).id();
-        let mut body = Vec::new();
-        ServerboundAcceptTeleportation {
-            teleport_id: id.into(),
-            position: case.position.into(),
-            look: case.look,
-        }
-        .encode(&mut body)
-        .unwrap();
-        world.trigger(Received::<ServerboundAcceptTeleportation>::new(
+        received(
+            &mut world,
             player,
-            body.into(),
-        ));
+            &ServerboundAcceptTeleportation {
+                teleport_id: id.into(),
+                position: case.position.into(),
+                look: case.look,
+            },
+        );
 
         let sent: Vec<_> = world
             .resource_mut::<Messages<OutboundPlayerPacket>>()
@@ -804,18 +775,7 @@ mod tests {
 
     #[test]
     fn a_packet_wraps_both_angles_before_the_player_holds_them() {
-        use mcrs_minecraft_protocol::Encode;
-        use mcrs_minecraft_protocol::table::Row;
         use mcrs_minecraft_protocol_serverbound::MoveFlags;
-
-        fn received<P: Encode + Row>(world: &mut World, player: Entity, packet: &P)
-        where
-            for<'a> <Received<P> as bevy_ecs::event::Event>::Trigger<'a>: Default,
-        {
-            let mut body = Vec::new();
-            packet.encode(&mut body).unwrap();
-            world.trigger(Received::<P>::new(player, body.into()));
-        }
 
         let cases = [
             ("MVC-VAN-002", [0.0, 120.0], [0.0, 90.0]),
@@ -842,15 +802,7 @@ mod tests {
                 if index == 2 {
                     teleport_id = state.sent(start, GameTime(0));
                 }
-                *player = world
-                    .spawn((
-                        Owner(PlayerSession(1)),
-                        start,
-                        state,
-                        OnGround::default(),
-                        FallDistance::default(),
-                    ))
-                    .id();
+                *player = moving_player(&mut world, start, state);
             }
             let [rot, pos_rot, accept] = held;
             received(&mut world, rot, &ServerboundMovePlayerRot { look, flags });
@@ -883,22 +835,12 @@ mod tests {
 
     #[test]
     fn a_vehicle_move_after_21_ticks_resends_the_pending_teleport() {
-        use mcrs_minecraft_protocol::Encode;
-
         let mut world = movement_world();
         world.add_observer(handle_move_vehicle);
         let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
         let mut state = TeleportSync::default();
         state.sent(destination, GameTime(0));
-        let player = world
-            .spawn((
-                Owner(PlayerSession(1)),
-                destination,
-                state,
-                OnGround::default(),
-                FallDistance::default(),
-            ))
-            .id();
+        let player = moving_player(&mut world, destination, state);
         let mut body = Vec::new();
         ServerboundMoveVehicle {
             position: DVec3::new(9.0, 64.0, 0.0).into(),
@@ -937,14 +879,10 @@ mod tests {
 
     #[test]
     fn the_on_ground_flag_follows_each_move_packet_of_the_player_and_no_vehicle_move() {
-        use mcrs_minecraft_protocol::Encode;
-        use mcrs_minecraft_protocol::table::Row;
         use mcrs_minecraft_protocol_serverbound::MoveFlags;
 
         fn flag_after<P: Row + Encode>(world: &mut World, player: Entity, packet: &P) -> bool {
-            let mut body = Vec::new();
-            packet.encode(&mut body).unwrap();
-            world.trigger(Received::<P>::new(player, body.into()));
+            received(world, player, packet);
             world.get::<OnGround>(player).unwrap().0
         }
         let flags = |on_ground| MoveFlags::new().with_on_ground(on_ground);
@@ -960,15 +898,7 @@ mod tests {
         world.add_observer(handle_move_rot);
         world.add_observer(handle_move_status_only);
         world.add_observer(handle_move_vehicle);
-        let player = world
-            .spawn((
-                Owner(PlayerSession(1)),
-                Transform::default(),
-                TeleportSync::default(),
-                OnGround::default(),
-                FallDistance::default(),
-            ))
-            .id();
+        let player = moving_player(&mut world, Transform::default(), TeleportSync::default());
 
         let reported = [
             flag_after(
@@ -1014,35 +944,24 @@ mod tests {
 
     #[test]
     fn last_move_and_fall_distance_track_accepted_moves_and_tick_end() {
-        use mcrs_minecraft_protocol::Encode;
         use mcrs_minecraft_protocol_serverbound::MoveFlags;
 
         let mut world = movement_world();
         world.add_observer(handle_move_pos);
         world.add_observer(handle_client_tick_end);
-        let player = world
-            .spawn((
-                Owner(PlayerSession(1)),
-                Transform::default().with_translation(DVec3::new(0.0, 10.0, 0.0)),
-                TeleportSync::default(),
-                OnGround(false),
-                LastMove::default(),
-                FallDistance::default(),
-            ))
-            .id();
+        let at = Transform::default().with_translation(DVec3::new(0.0, 10.0, 0.0));
+        let player = moving_player(&mut world, at, TeleportSync::default());
+        world.entity_mut(player).insert(LastMove::default());
 
         let send_pos = |world: &mut World, pos: DVec3, on_ground: bool| {
-            let mut body = Vec::new();
-            ServerboundMovePlayerPos {
-                position: pos.into(),
-                flags: MoveFlags::new().with_on_ground(on_ground),
-            }
-            .encode(&mut body)
-            .unwrap();
-            world.trigger(Received::<ServerboundMovePlayerPos>::new(
+            received(
+                world,
                 player,
-                body.into(),
-            ));
+                &ServerboundMovePlayerPos {
+                    position: pos.into(),
+                    flags: MoveFlags::new().with_on_ground(on_ground),
+                },
+            );
         };
         let send_tick_end = |world: &mut World| {
             world.trigger(Received::<ServerboundClientTickEnd>::new(

@@ -42,8 +42,8 @@ use mcrs_minecraft_wire::Bounded;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::pig_mind::default_for_kind;
 use crate::pig_mind::pig_mind;
+use mcrs_minecraft_engine_physics_fixtures::default_for_kind;
 
 const TYPES: [DebugType; 2] = [DebugType::GoalSelectors, DebugType::EntityPaths];
 const PIG: EntityId = EntityId(1);

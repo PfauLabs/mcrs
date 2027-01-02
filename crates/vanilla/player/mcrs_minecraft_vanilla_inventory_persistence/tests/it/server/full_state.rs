@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use bevy_app::FixedUpdate;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -9,7 +10,6 @@ use mcrs_minecraft_engine_health::InitialHealth;
 use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_engine_slots::Selected;
@@ -23,7 +23,6 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_wire::Encode;
 
 use crate::server::click::head;
 use crate::server::click::is_empty;
@@ -34,6 +33,7 @@ use crate::server::fixture::app;
 use crate::server::fixture::apply;
 use crate::server::fixture::first_menu_sync;
 use crate::server::fixture::named_stone;
+use crate::server::fixture::receive;
 use crate::server::fixture::restore;
 use crate::server::fixture::saved;
 use crate::server::fixture::slotted;
@@ -55,6 +55,14 @@ fn sent(world: &mut World) -> Vec<PacketPayload> {
         .collect()
 }
 
+fn joined_empty(world: &mut World) -> Entity {
+    let player = world.spawn((Player, Owner(SESSION))).id();
+    apply(world, player, &PersistedSnapshot::new());
+    world.run_schedule(FixedUpdate);
+    sent(world);
+    player
+}
+
 #[test]
 fn inv_sel_002_set_carried_item_selects_a_hotbar_slot_and_ignores_other_values() {
     let cases = [(0, 0), (8, 8), (9, 3), (u16::MAX, 3)];
@@ -65,16 +73,12 @@ fn inv_sel_002_set_carried_item_selects_a_hotbar_slot_and_ignores_other_values()
         file.put(&["SelectedItemSlot"], &3)
             .expect("the selected slot");
         let player = restore(world, &file);
-        let mut body = Vec::new();
-        ServerboundSetCarriedItem { slot: value }
-            .encode(&mut body)
-            .expect("the packet encodes");
 
-        world.trigger(Received::<ServerboundSetCarriedItem>::new(
+        receive::<ServerboundSetCarriedItem>(
+            world,
             player,
-            body.into(),
-        ));
-        world.flush();
+            &ServerboundSetCarriedItem { slot: value },
+        );
         world.run_schedule(FixedUpdate);
 
         assert_eq!(
@@ -97,16 +101,8 @@ fn pld_dev_008_a_dead_player_selects_no_slot() {
     world.flush();
     world.run_schedule(FixedUpdate);
     sent(world);
-    let mut body = Vec::new();
-    ServerboundSetCarriedItem { slot: 5 }
-        .encode(&mut body)
-        .expect("the packet encodes");
 
-    world.trigger(Received::<ServerboundSetCarriedItem>::new(
-        player,
-        body.into(),
-    ));
-    world.flush();
+    receive::<ServerboundSetCarriedItem>(world, player, &ServerboundSetCarriedItem { slot: 5 });
     world.run_schedule(FixedUpdate);
 
     assert_eq!(world.get::<Selected>(player), Some(&Selected(3)));
@@ -147,15 +143,11 @@ fn inv_sel_003_set_held_slot_follows_a_server_change_and_never_answers_the_clien
                     .expect("a restored player has a selected slot") = Selected(6);
             }
             Change::SetCarriedItem => {
-                let mut body = Vec::new();
-                ServerboundSetCarriedItem { slot: 6 }
-                    .encode(&mut body)
-                    .expect("the packet encodes");
-                world.trigger(Received::<ServerboundSetCarriedItem>::new(
+                receive::<ServerboundSetCarriedItem>(
+                    world,
                     player,
-                    body.into(),
-                ));
-                world.flush();
+                    &ServerboundSetCarriedItem { slot: 6 },
+                );
             }
         }
         let held = |world: &mut World| -> Vec<i32> {
@@ -273,10 +265,7 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
 fn inv_syn_004_a_command_write_of_a_slot_reaches_the_client_in_the_same_tick() {
     let mut app = app();
     let world = app.world_mut();
-    let player = world.spawn((Player, Owner(SESSION))).id();
-    apply(world, player, &PersistedSnapshot::new());
-    world.run_schedule(FixedUpdate);
-    sent(world);
+    let player = joined_empty(world);
     let slot_packets = |world: &mut World| -> Vec<(i16, u16, i32)> {
         world.run_schedule(FixedUpdate);
         sent(world)
@@ -316,10 +305,7 @@ fn inv_syn_004_a_command_write_of_a_slot_reaches_the_client_in_the_same_tick() {
 fn a_stack_without_a_wire_form_is_sent_once_per_change() {
     let mut app = app();
     let world = app.world_mut();
-    let player = world.spawn((Player, Owner(SESSION))).id();
-    apply(world, player, &PersistedSnapshot::new());
-    world.run_schedule(FixedUpdate);
-    sent(world);
+    let player = joined_empty(world);
     let saved_only = ItemStack::normalize(
         ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
             .into_template()
@@ -351,10 +337,7 @@ fn a_stack_without_a_wire_form_is_sent_once_per_change() {
 fn inv_syn_003_a_stack_with_a_patch_is_sent_with_its_patch() {
     let mut app = app();
     let world = app.world_mut();
-    let player = world.spawn((Player, Owner(SESSION))).id();
-    apply(world, player, &PersistedSnapshot::new());
-    world.run_schedule(FixedUpdate);
-    sent(world);
+    let player = joined_empty(world);
     let named = named_stone();
     world.commands().spawn_stack(named).put_at(player, 9);
     world.flush();

@@ -11,7 +11,6 @@ use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_mob_control::ControlInput;
-use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::MobShape;
@@ -24,6 +23,7 @@ use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
@@ -98,7 +98,7 @@ fn mobs() -> Vec<Mob> {
         .collect()
 }
 
-fn tick(mobs: &mut [Mob], outputs: &mut Vec<ControlOutput>, ends: &mut Vec<DVec3>) -> Duration {
+fn tick(mobs: &mut [Mob], outputs: &mut Vec<Steering>, ends: &mut Vec<DVec3>) -> Duration {
     let start = Instant::now();
     outputs.clear();
     outputs.extend(mobs.iter_mut().map(|mob| {
@@ -116,12 +116,10 @@ fn tick(mobs: &mut [Mob], outputs: &mut Vec<ControlOutput>, ends: &mut Vec<DVec3
     for (mob, output) in mobs.iter_mut().zip(outputs.iter()) {
         let input = &mut mob.input;
         let rotations = &mut input.rotations;
-        rotations.yaw = output.yaw.unwrap_or(rotations.yaw);
-        rotations.pitch = output.pitch.unwrap_or(rotations.pitch);
-        rotations.head_yaw = output.head_yaw.unwrap_or(rotations.head_yaw);
-        let (forward, speed) = output
-            .steering
-            .map_or((0.0, 0.0), |steering| (steering.forward, steering.speed));
+        rotations.yaw = output.wanted.yaw;
+        rotations.pitch = output.wanted.pitch;
+        rotations.head_yaw = output.wanted.head_yaw;
+        let (forward, speed) = (output.input.forward, output.speed);
         input.speed = speed;
         let step = f64::from(forward * speed) * 2.2026;
         let radians = f64::from(rotations.yaw).to_radians();

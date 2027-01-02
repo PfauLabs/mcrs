@@ -210,8 +210,8 @@ mod tests {
     use mcrs_minecraft_client_session::LocalPlayer;
     use mcrs_minecraft_client_session_fixtures::TestSession;
     use mcrs_minecraft_item_stack_fixtures::raw_text;
+    use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_server_ticking::{ServerTicking, WorldTicksPlugin};
-    use uuid::Uuid;
 
     use super::*;
     use crate::client_world_plugin::ClientWorldPlugin;

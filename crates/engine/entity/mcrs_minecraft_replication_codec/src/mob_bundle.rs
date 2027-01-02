@@ -6,7 +6,6 @@ use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEnt
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_voxel::BlockPos;
 
@@ -58,10 +57,9 @@ impl Listed {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Entries {
-    Living(Listed),
+    Listed(Listed),
     Item(WireStack),
     FallingBlock(BlockPos),
-    Custom(Listed),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -108,39 +106,35 @@ impl SortKey<'_, MetadataEntry<'static>> for ByIndex {
 }
 
 impl Entries {
-    pub(crate) fn living(looks: &MobLooks, reported: &[ReportedEntry]) -> Self {
+    pub(crate) fn listed(
+        type_entries: &[MetadataEntry<'static>],
+        reported: &[ReportedEntry],
+    ) -> Self {
         let mut listed = Listed::default();
-        for entry in &looks.type_entries {
+        for entry in type_entries {
             listed.entries.insert(entry.clone(), OnEqual::Replace);
         }
         listed.merge(reported);
-        Self::Living(listed)
-    }
-
-    pub(crate) fn custom(reported: &[ReportedEntry]) -> Self {
-        let mut listed = Listed::default();
-        listed.merge(reported);
-        Self::Custom(listed)
+        Self::Listed(listed)
     }
 
     pub(crate) fn assign_from(&mut self, source: &Self) {
         match (self, source) {
-            (Self::Living(this), Self::Living(source))
-            | (Self::Custom(this), Self::Custom(source)) => this.assign_from(source),
+            (Self::Listed(this), Self::Listed(source)) => this.assign_from(source),
             (this, source) => this.clone_from(source),
         }
     }
 
     pub(crate) fn merge(&mut self, reported: &[ReportedEntry]) {
         match self {
-            Self::Living(listed) | Self::Custom(listed) => listed.merge(reported),
+            Self::Listed(listed) => listed.merge(reported),
             Self::Item(_) | Self::FallingBlock(_) => {}
         }
     }
 
     pub(crate) fn all(&self) -> Vec<MetadataEntry<'static>> {
         match self {
-            Self::Living(listed) | Self::Custom(listed) => listed.entries.to_vec(),
+            Self::Listed(listed) => listed.entries.to_vec(),
             Self::Item(stack) => vec![item_entry(stack)],
             Self::FallingBlock(start) => vec![start_entry(*start)],
         }
@@ -152,15 +146,12 @@ impl Entries {
         restarting: EntryIndices,
     ) -> Vec<MetadataEntry<'static>> {
         match (self, sent) {
-            (Self::Living(now), Self::Living(sent)) | (Self::Custom(now), Self::Custom(sent)) => {
-                now.entries
-                    .iter()
-                    .filter(|entry| {
-                        restarting.contains(entry.index) || !sent.entries.contains(entry)
-                    })
-                    .cloned()
-                    .collect()
-            }
+            (Self::Listed(now), Self::Listed(sent)) => now
+                .entries
+                .iter()
+                .filter(|entry| restarting.contains(entry.index) || !sent.entries.contains(entry))
+                .cloned()
+                .collect(),
             _ => self.all(),
         }
     }
@@ -186,7 +177,7 @@ pub(crate) fn spawn_extras(
     attributes: &SubjectAttributes,
 ) -> Result<Bytes, PacketError> {
     let metadata = match entries {
-        Entries::Living(listed) | Entries::Custom(listed) => listed.at_spawn(),
+        Entries::Listed(listed) => listed.at_spawn(),
         Entries::FallingBlock(NO_START) => Vec::new(),
         Entries::Item(_) | Entries::FallingBlock(_) => entries.all(),
     };

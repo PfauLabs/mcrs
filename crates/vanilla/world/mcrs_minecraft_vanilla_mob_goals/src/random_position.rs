@@ -27,7 +27,7 @@ pub(crate) fn default_search<W: GoalWorld + ?Sized>(
     feet: DVec3,
     range: SearchRange,
     random: &mut KeyedRandom,
-) -> Option<DVec3> {
+) -> Option<BlockPos> {
     best_of_tries(feet, range, random, |candidate| {
         let cell = world.cell(candidate);
         let valid = world.build_height().contains(&candidate.y)
@@ -42,7 +42,7 @@ pub(crate) fn land_search<W: GoalWorld + ?Sized>(
     feet: DVec3,
     range: SearchRange,
     random: &mut KeyedRandom,
-) -> Option<DVec3> {
+) -> Option<BlockPos> {
     let height = world.build_height();
     best_of_tries(feet, range, random, |mut candidate| {
         if !height.contains(&candidate.y) {
@@ -66,7 +66,7 @@ fn best_of_tries(
     range: SearchRange,
     random: &mut KeyedRandom,
     mut judge: impl FnMut(BlockPos) -> Option<(BlockPos, f32)>,
-) -> Option<DVec3> {
+) -> Option<BlockPos> {
     let mut best: Option<(BlockPos, f32)> = None;
     for _ in 0..TRIES {
         let a = random.symmetric(range.horizontal);
@@ -84,5 +84,5 @@ fn best_of_tries(
             best = Some((position, value));
         }
     }
-    best.map(|(position, _)| position.bottom_centre())
+    best.map(|(position, _)| position)
 }

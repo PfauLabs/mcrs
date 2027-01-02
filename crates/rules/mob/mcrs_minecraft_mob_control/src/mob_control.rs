@@ -1,9 +1,10 @@
 use mcrs_minecraft_mob_view::LookIntent;
+use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_voxel::BlockPos;
 
 use crate::ControlInput;
-use crate::ControlOutput;
-use crate::ControlSteering;
 use crate::LookDefaults;
 use crate::Navigation;
 use crate::PathWalk;
@@ -35,31 +36,26 @@ impl MobControl {
         defaults: &LookDefaults,
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
         floor_level: impl Fn(BlockPos) -> Option<f64>,
-    ) -> ControlOutput {
+    ) -> Steering {
         let followed = walk.step(navigation, input, has_floatable_fluid, floor_level);
         if let Some(wanted) = followed.wanted {
             self.movement.set_wanted(wanted);
         }
         let moved = self.movement.step(input);
-        let yaw = moved.yaw.unwrap_or(input.rotations.yaw);
-        let head = self.look.step(
-            input,
-            defaults,
-            input.rotations.head_yaw,
-            walk.path().is_some(),
-        );
-        ControlOutput {
-            steering: Some(ControlSteering {
+        let head = self.look.step(input, defaults, walk.path().is_some());
+        Steering {
+            input: MoveInput {
                 sideways: input.sideways,
                 vertical: 0.0,
                 forward: moved.forward,
-                jump: core::mem::take(&mut self.jump) || moved.jump,
-                speed: moved.speed.unwrap_or(input.speed),
-            }),
-            yaw: moved.yaw.map(|_| yaw),
-            pitch: Some(head.pitch),
-            head_yaw: Some(head.head_yaw),
-            body_yaw: None,
+            },
+            jump: core::mem::take(&mut self.jump) || moved.jump,
+            speed: moved.speed.unwrap_or(input.speed),
+            wanted: WantedRotation {
+                yaw: moved.yaw.unwrap_or(input.rotations.yaw),
+                pitch: head.pitch,
+                head_yaw: head.head_yaw,
+            },
         }
     }
 }

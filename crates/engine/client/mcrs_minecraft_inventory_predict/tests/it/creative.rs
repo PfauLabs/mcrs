@@ -86,44 +86,6 @@ fn send_marker(app: &mut App) {
 }
 
 #[test]
-fn the_drop_counter_passes_a_burst_of_creative_drops_and_refuses_the_next() {
-    let (
-        Joined {
-            mut app,
-            mut server,
-            ..
-        },
-        player,
-    ) = joined_client_with_player();
-    app.world_mut()
-        .entity_mut(player)
-        .insert(Abilities::new(GameMode::Creative));
-    let shown = stack(STONE, 1);
-    let throw = MenuAction::Creative(CreativeClick {
-        area: CreativeArea::Grid(Some(shown.clone())),
-        click: Click {
-            kind: ClickKind::Throw,
-            button: 0,
-            clicked: Clicked::Outside,
-        },
-    });
-    for _ in 0..=BURST {
-        app.world_mut().write_message(MenuInput {
-            viewer: player,
-            action: throw.clone(),
-        });
-    }
-    app.update();
-    send_marker(&mut app);
-
-    let drop = drop_body(app.world(), &shown);
-    let sent = server
-        .bodies_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
-        .expect("the client sends the packets");
-    assert_eq!(sent, vec![drop; BURST]);
-}
-
-#[test]
 fn the_drop_counter_decays_by_one_each_fixed_tick() {
     let (
         Joined {

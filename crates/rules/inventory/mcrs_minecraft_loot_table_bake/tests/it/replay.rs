@@ -11,26 +11,22 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
-    Condition, ConditionEvaluation, FloatProvider, IntProvider, LootContext, LootInputs,
-    NamedEntries, Tool,
+    ConditionEvaluation, LootContext, LootInputs, NamedEntries, Tool,
 };
 use mcrs_minecraft_loot_condition_bake::{ConditionBaker, Reported, bake_named_entries};
-use mcrs_minecraft_loot_condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
-use mcrs_minecraft_loot_table_bake::{LootIssue, LootTableFile, add_loot_tables, bake_loot_tables};
+use mcrs_minecraft_loot_table_bake::{LootIssue, LootTableFile};
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_fixtures::{
-    load_registries, test_additions, test_item_table, test_packs,
-};
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_voxel::BlockStateId;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::fixture::{blocks, exact_stacks, loot_registries, state};
+use crate::fixture::{bake_pack, blocks, loot_registries, state};
 
 const MAGIC: &[u8; 8] = b"MCLOOTR0";
 
@@ -261,29 +257,24 @@ impl CaseTool {
 }
 
 static REPLAY: LazyLock<Replay> = LazyLock::new(|| {
-    let mut additions = test_additions();
-    add_loot_tables(&mut additions);
-    for (index, case) in CASES.iter().enumerate() {
-        if let (CaseKind::Roll, Source::Inline(table), None) =
-            (case.kind, &case.source, pending(case))
-        {
-            additions.files.insert(
-                "replay",
-                format!("data/replay/loot_table/case_{index}.json"),
-                table.as_str(),
-            );
+    let (registries, loot, issues) = bake_pack("replay", |files| {
+        for (index, case) in CASES.iter().enumerate() {
+            if let (CaseKind::Roll, Source::Inline(table), None) =
+                (case.kind, &case.source, pending(case))
+            {
+                files.insert(
+                    "replay",
+                    format!("data/replay/loot_table/case_{index}.json"),
+                    table.as_str(),
+                );
+            }
         }
-    }
-    additions.embedded_packs.push("replay".to_owned());
-    let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let items = test_item_table();
-    let (loot, issues) =
-        bake_loot_tables(blocks(), &registries, &items).expect("the loot registries are declared");
+    });
     Replay {
         registries,
         loot,
         issues,
-        items,
+        items: test_item_table(),
     }
 });
 
@@ -493,34 +484,12 @@ static ENTRIES: LazyLock<NamedEntries> = LazyLock::new(|| {
         .0
 });
 
-fn condition(case: &Case) -> Result<Condition, String> {
-    let file: ConditionFile = source_file(case);
+fn baked<T>(bake: impl FnOnce(&mut ConditionBaker<'_>) -> Reported<T>) -> Result<T, String> {
     let items = test_item_table();
     let names = RegistryNames::new(loot_registries(), &items);
     let mut baker = ConditionBaker::new(blocks(), loot_registries(), &names, &ENTRIES)
         .expect("the loot registries are declared");
-    let condition = baker.condition(&file);
-    without_problems(condition)
-}
-
-fn int_provider(case: &Case) -> Result<IntProvider, String> {
-    let file: IntProviderFile = source_file(case);
-    let items = test_item_table();
-    let names = RegistryNames::new(loot_registries(), &items);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &names, &ENTRIES)
-        .expect("the loot registries are declared");
-    let provider = baker.int_provider(&file);
-    without_problems(provider)
-}
-
-fn float_provider(case: &Case) -> Result<FloatProvider, String> {
-    let file: FloatProviderFile = source_file(case);
-    let items = test_item_table();
-    let names = RegistryNames::new(loot_registries(), &items);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &names, &ENTRIES)
-        .expect("the loot registries are declared");
-    let provider = baker.float_provider(&file);
-    without_problems(provider)
+    without_problems(bake(&mut baker))
 }
 
 fn replay(index: usize, case: &Case, replay: &Replay) -> Option<String> {
@@ -589,11 +558,10 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
                     }
                 })
                 .collect();
-            (!exact_stacks(&stacks, &expected))
-                .then(|| format!("stacks {stacks:?}, expected {expected:?}"))
+            (stacks != expected).then(|| format!("stacks {stacks:?}, expected {expected:?}"))
         }
         Outcome::Tests(expected) => {
-            let condition = condition(case)?;
+            let condition = baked(|baker| baker.condition(&source_file(case)))?;
             let mut evaluation = ConditionEvaluation::new(inputs, &mut random, &mut scratch);
             let tests: Vec<bool> = expected
                 .iter()
@@ -602,7 +570,7 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
             (&tests != expected).then(|| format!("tests {tests:?}, expected {expected:?}"))
         }
         Outcome::Ints(expected) => {
-            let provider = int_provider(case)?;
+            let provider = baked(|baker| baker.int_provider(&source_file(case)))?;
             let mut evaluation = ConditionEvaluation::new(inputs, &mut random, &mut scratch);
             let ints: Vec<i32> = expected
                 .iter()
@@ -611,7 +579,7 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
             (&ints != expected).then(|| format!("ints {ints:?}, expected {expected:?}"))
         }
         Outcome::Floats(expected) => {
-            let provider = float_provider(case)?;
+            let provider = baked(|baker| baker.float_provider(&source_file(case)))?;
             let mut evaluation = ConditionEvaluation::new(inputs, &mut random, &mut scratch);
             let floats: Vec<u32> = expected
                 .iter()

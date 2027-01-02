@@ -9,4 +9,3 @@ mod online_login;
 mod pre_game_pass;
 mod server;
 mod server_thread;
-mod without_vanilla;

@@ -68,8 +68,6 @@ fn play_login_targets_host_anchor() {
 
     {
         use mcrs_minecraft_engine_channel::ToDim;
-        use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-        use mcrs_minecraft_engine_shared::PersistedSnapshot;
         let sent = app
             .world_mut()
             .resource_mut::<mcrs_minecraft_engine_bridge::DimInputs>()
@@ -78,7 +76,7 @@ fn play_login_targets_host_anchor() {
                 ToDim::Spawn(InboundPlayerSpawn {
                     session,
                     profile: test_profile(),
-                    snapshot: PersistedSnapshot::joining_player(
+                    snapshot: crate::support::joining_snapshot(
                         DVec3::new(0.0, 64.0, 0.0),
                         bevy_math::Vec2::ZERO,
                         Some(crate::support::client_info_with_view_distance(12)),

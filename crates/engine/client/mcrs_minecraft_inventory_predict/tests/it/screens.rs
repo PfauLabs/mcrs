@@ -18,7 +18,6 @@ use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
-use mcrs_minecraft_protocol::table::Row;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
@@ -27,15 +26,14 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
-use crate::fixture::body;
 use crate::fixture::client_with_player;
 use crate::fixture::content;
 use crate::fixture::cursor;
+use crate::fixture::deliver;
 use crate::fixture::joined_client_with_player;
 use crate::fixture::stack;
 use crate::fixture::wire;
@@ -44,12 +42,6 @@ const OPEN_ID: i32 = 3;
 const STALE_ID: i32 = 4;
 const STONES: (Kind, u8) = (STONE, 10);
 const DIRTS: (Kind, u8) = (DIRT, 3);
-
-fn deliver<R: Row>(world: &mut World, packet: &impl Encode) {
-    let connection = world.spawn_empty().id();
-    world.trigger(Received::<R>::new(connection, body(packet).into()));
-    world.flush();
-}
 
 fn open_screen(world: &mut World, container_id: i32) {
     let mut scratch = Vec::new();
@@ -163,7 +155,7 @@ fn a_menu_packet_applies_to_the_menu_of_its_container_id() {
         open_screen(world, OPEN_ID);
         let inventory = world
             .get::<Menus>(player)
-            .and_then(|menus| menus.iter().next())
+            .and_then(Menus::first)
             .expect("the inventory menu stays");
         let state_id = 9;
         match row.inbound {
@@ -328,9 +320,7 @@ fn a_container_menu_takes_its_holder_and_the_cursor_with_it() {
                 );
             }
             None => assert_eq!(
-                world
-                    .get::<Menus>(player)
-                    .and_then(|menus| menus.iter().next()),
+                world.get::<Menus>(player).and_then(Menus::first),
                 Some(menu),
                 "{leave:?}: the inventory menu is open"
             ),

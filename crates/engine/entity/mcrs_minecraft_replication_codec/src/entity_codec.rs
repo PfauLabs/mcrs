@@ -80,10 +80,11 @@ struct PendingSignal {
 impl PendingSignal {
     fn packet(&mut self, subject: EntityId) -> Option<Bytes> {
         if self.packet.is_none() {
-            self.packet = self.signal.encode(subject).unwrap_or_else(|error| {
-                tracing::warn!("a signal did not encode: {error:#}");
-                None
-            });
+            self.packet = self
+                .signal
+                .encode(subject)
+                .inspect_err(|error| tracing::warn!("a signal did not encode: {error:#}"))
+                .ok();
         }
         self.packet.clone()
     }
@@ -652,15 +653,17 @@ mod tests {
         WireStack::decode(&mut &[count, 1, 0, 0][..]).unwrap()
     }
 
-    fn apply(codec: &mut EntityCodec, tick: u64, events: Vec<EntityEvent<ReplicationData>>) {
+    fn apply(
+        codec: &mut EntityCodec,
+        subject: EntityId,
+        tick: u64,
+        events: Vec<EntityEvent<ReplicationData>>,
+    ) {
         let delta = TileDelta {
             tile: TileKey::new(0, 0, 0),
             events: events
                 .into_iter()
-                .map(|event| SubjectEvent {
-                    subject: ITEM,
-                    event,
-                })
+                .map(|event| SubjectEvent { subject, event })
                 .collect(),
         };
         codec.apply(tick, &delta);
@@ -676,6 +679,7 @@ mod tests {
         };
         apply(
             &mut codec,
+            ITEM,
             0,
             vec![EntityEvent::Spawn(
                 MobReport::Spawn(MobSpawn {
@@ -718,6 +722,7 @@ mod tests {
 
         apply(
             &mut codec,
+            ITEM,
             1,
             vec![
                 EntityEvent::Data(
@@ -766,16 +771,8 @@ mod tests {
     fn setup_player_codec() -> EntityCodec {
         let mut codec = EntityCodec::default();
         let spawn = player_spawn(SUBJECT_VIEWER);
-        codec.apply(
-            0,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![SubjectEvent {
-                    subject: PLAYER,
-                    event: EntityEvent::Spawn(PlayerData::Spawn(spawn).into()),
-                }],
-            },
-        );
+        let events = vec![EntityEvent::Spawn(PlayerData::Spawn(spawn).into())];
+        apply(&mut codec, PLAYER, 0, events);
         assert_eq!(finish_by_viewer(&mut codec, 0), BTreeMap::new());
         codec
     }
@@ -795,19 +792,16 @@ mod tests {
         animation: SwingAnimationKind,
         duration: i32,
         recipients: Recipients,
-    ) -> SubjectEvent<ReplicationData> {
-        SubjectEvent {
-            subject: PLAYER,
-            event: EntityEvent::Data(
-                PlayerData::Swing {
-                    hand,
-                    animation,
-                    duration,
-                    recipients,
-                }
-                .into(),
-            ),
-        }
+    ) -> EntityEvent<ReplicationData> {
+        EntityEvent::Data(
+            PlayerData::Swing {
+                hand,
+                animation,
+                duration,
+                recipients,
+            }
+            .into(),
+        )
     }
 
     fn setup_pig_codec(pig: EntityId) -> EntityCodec {
@@ -817,21 +811,17 @@ mod tests {
             on_ground: true,
             ..MobState::default()
         };
-        codec.apply(
+        apply(
+            &mut codec,
+            pig,
             0,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![SubjectEvent {
-                    subject: pig,
-                    event: EntityEvent::Spawn(
-                        MobReport::Spawn(MobSpawn {
-                            uuid: Uuid::from_u128(44),
-                            ..mob_spawn(EntityType::Pig, state)
-                        })
-                        .into(),
-                    ),
-                }],
-            },
+            vec![EntityEvent::Spawn(
+                MobReport::Spawn(MobSpawn {
+                    uuid: Uuid::from_u128(44),
+                    ..mob_spawn(EntityType::Pig, state)
+                })
+                .into(),
+            )],
         );
         let mut out = Vec::new();
         for viewer in [OBSERVER_A, OBSERVER_B] {
@@ -845,24 +835,18 @@ mod tests {
     fn mob_swings_share_one_buffer_never_replay_and_skip_lost_or_despawned() {
         let pig = EntityId(44);
         let mut codec = setup_pig_codec(pig);
-        let mob_swing = |hand, animation, duration| SubjectEvent {
-            subject: pig,
-            event: EntityEvent::Data(
+        let mob_swing = |hand, animation, duration| {
+            EntityEvent::Data(
                 MobReport::Signal(MobSignal::Swing {
                     hand,
                     animation,
                     duration,
                 })
                 .into(),
-            ),
+            )
         };
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![mob_swing(Hand::Off, SwingAnimationKind::Stab, 15)],
-            },
-        );
+        let events = vec![mob_swing(Hand::Off, SwingAnimationKind::Stab, 15)];
+        apply(&mut codec, pig, 1, events);
         let by_viewer = finish_by_viewer(&mut codec, 1);
         let expected = record(&ClientboundSwingAnimation {
             entity_id: wire_id(pig),
@@ -888,18 +872,14 @@ mod tests {
             "SWG-DST-002: mob swing never replays on late join"
         );
 
-        codec.apply(
+        apply(
+            &mut codec,
+            pig,
             2,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![
-                    mob_swing(Hand::Main, SwingAnimationKind::Whack, 6),
-                    SubjectEvent {
-                        subject: pig,
-                        event: EntityEvent::Despawn,
-                    },
-                ],
-            },
+            vec![
+                mob_swing(Hand::Main, SwingAnimationKind::Whack, 6),
+                EntityEvent::Despawn,
+            ],
         );
         let mut farewell = Vec::new();
         for viewer in [OBSERVER_A, OBSERVER_B, LATE_VIEWER] {
@@ -930,15 +910,7 @@ mod tests {
         tick: u64,
         events: &[EntityEvent<ReplicationData>],
     ) -> CrowdTable {
-        let events = events
-            .iter()
-            .map(|event| SubjectEvent {
-                subject: PLAYER,
-                event: event.clone(),
-            })
-            .collect();
-        let tile = TileKey::new(0, 0, 0);
-        codec.apply(tick, &TileDelta { tile, events });
+        apply(codec, PLAYER, tick, events.to_vec());
         let mut table = CrowdTable::default();
         codec.write_news(tick, &mut table);
         codec.write_removal(PLAYER, &mut table);
@@ -948,8 +920,7 @@ mod tests {
 
     #[test]
     fn the_signals_of_a_player_are_records_of_the_entity_that_sent_them() {
-        let swing =
-            |recipients| swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event;
+        let swing = |recipients| swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients);
         let signal = |signal| EntityEvent::Data(PlayerData::Signal(signal).into());
         let whack = record(&ClientboundSwingAnimation {
             entity_id: wire_id(PLAYER),
@@ -958,7 +929,7 @@ mod tests {
             duration: VarInt(6),
         })
         .unwrap();
-        let packet = |signal: MobSignal| signal.encode(PLAYER).unwrap().unwrap();
+        let packet = |signal: MobSignal| signal.encode(PLAYER).unwrap();
         let (died, removed) = (packet(MobSignal::Died), packet(MobSignal::Removed));
         let drown = packet(MobSignal::Drown);
         let none = Bytes::new();
@@ -1072,7 +1043,6 @@ mod tests {
     #[test]
     fn a_hidden_player_makes_no_row_and_its_first_records_start_from_its_spawn() {
         let mut codec = setup_player_codec();
-        let tile = TileKey::new(0, 0, 0);
         let step = |x: f64| {
             let pose = mcrs_minecraft_replication::Pose {
                 position: DVec3::new(x, 64.0, 0.5),
@@ -1082,15 +1052,10 @@ mod tests {
         };
         let swing = || {
             let recipients = Recipients::Observers;
-            swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event
+            swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients)
         };
         let mut news = |tick, events: Vec<EntityEvent<ReplicationData>>, change| {
-            let events = events.into_iter().map(|event| SubjectEvent {
-                subject: PLAYER,
-                event,
-            });
-            let events = events.collect();
-            codec.apply(tick, &TileDelta { tile, events });
+            apply(&mut codec, PLAYER, tick, events);
             let mut table = CrowdTable::default();
             match change {
                 EntityChange::Same => {}

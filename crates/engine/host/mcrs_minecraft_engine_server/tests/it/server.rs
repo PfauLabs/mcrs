@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_server::{
     run_server_loop, spawn_server_thread,
 };
 use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_network::join::{Join, join};
+use mcrs_minecraft_network::join::{Join, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ServerboundHello;
@@ -54,28 +54,46 @@ pub fn server_app(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -
 pub fn add_server(app: &mut App, worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) {
     app.insert_resource(empty_noise());
     app.add_plugins((
-        ServerCorePlugin {
-            owns_task_pools: false,
-            asset_path: Some(
-                std::fs::canonicalize("../../../..")
-                    .unwrap()
-                    .join("assets")
-                    .display()
-                    .to_string(),
-            ),
-            data_pack: DataPack::Pack(
-                mcrs_minecraft_client_jar::installed_vanilla()
-                    .expect("the vanilla data pack is installed")
-                    .clone(),
-            ),
-            ..Default::default()
-        },
+        core(),
         worlds,
         ServerNetworkPlugin {
             announce_on_lan: false,
             ..network
         },
     ));
+}
+
+pub fn core() -> ServerCorePlugin {
+    ServerCorePlugin {
+        owns_task_pools: false,
+        asset_path: Some(
+            std::fs::canonicalize("../../../..")
+                .unwrap()
+                .join("assets")
+                .display()
+                .to_string(),
+        ),
+        data_pack: DataPack::Pack(
+            mcrs_minecraft_client_jar::installed_vanilla()
+                .expect("the vanilla data pack is installed")
+                .clone(),
+        ),
+        ..Default::default()
+    }
+}
+
+pub fn join_request(address: SocketAddr, name: &str) -> Join {
+    Join {
+        server_address: address.ip().to_string(),
+        server_port: address.port(),
+        remote_addr: address,
+        username: name.to_owned(),
+        profile_id: Uuid::nil(),
+        protocol_version: VERSION.protocol_version,
+        view_distance: 2,
+        holds_vanilla_pack: false,
+        online: OnlineLogin::default(),
+    }
 }
 
 pub struct RunningServer {
@@ -116,22 +134,7 @@ impl RunningServer {
 
     pub async fn join(&self) -> RawConnection {
         let io = PacketIo::connect(self.address).await.unwrap();
-        let joined = join(
-            io,
-            Join {
-                server_address: self.address.ip().to_string(),
-                server_port: self.address.port(),
-                remote_addr: self.address,
-                username: "Bot".to_owned(),
-                profile_id: Uuid::nil(),
-                protocol_version: VERSION.protocol_version,
-                view_distance: 2,
-                holds_vanilla_pack: false,
-                online: mcrs_minecraft_network::join::OnlineLogin::default(),
-            },
-        )
-        .await
-        .unwrap();
+        let joined = join(io, join_request(self.address, "Bot")).await.unwrap();
         joined.connection
     }
 

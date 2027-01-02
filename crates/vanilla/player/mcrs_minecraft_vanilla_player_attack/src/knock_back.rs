@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity_motion::Still;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_state::{PlayerFood, PlayerRequest, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
@@ -45,12 +45,6 @@ fn footing(on_ground: bool) -> Footing {
     } else {
         Footing::Air
     }
-}
-
-fn resistance(attributes: Option<&Attributes>) -> f64 {
-    attributes
-        .and_then(|attributes| attributes.instances().value(Attribute::KnockbackResistance))
-        .unwrap_or(0.0)
 }
 
 pub(crate) fn knock_back(
@@ -90,7 +84,7 @@ pub(crate) fn knock_back(
                 let velocity = attack.knockback.push(
                     DVec3::ZERO,
                     Some(transform.translation),
-                    resistance(attributes),
+                    attribute_value(attributes, Attribute::KnockbackResistance),
                     footing(on_ground.0),
                     &KeyedStream::new(uuid, tick),
                 );
@@ -112,7 +106,7 @@ pub(crate) fn knock_back(
             let after = attack.knockback.push(
                 velocity.0,
                 full.then_some(transform.translation),
-                resistance(attributes),
+                attribute_value(attributes, Attribute::KnockbackResistance),
                 footing(on_ground.0),
                 &KeyedStream::new(key, tick),
             );

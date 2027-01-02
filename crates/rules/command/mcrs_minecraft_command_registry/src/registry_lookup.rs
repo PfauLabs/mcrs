@@ -155,12 +155,7 @@ impl<'a> RegistryLookup<'a> {
     pub fn clock(&self, name: Option<ResourceLocation<'_>>) -> Option<Id<WorldClockKey>> {
         match name {
             None => self.dimension_clock()?.clock,
-            Some(name) => self
-                .registries?
-                .registry::<WorldClock>()?
-                .iter()
-                .find(|(_, entry, _)| name == entry.as_str())
-                .map(|(id, _, _)| id),
+            Some(name) => self.registries?.registry::<WorldClock>()?.by_name(name),
         }
     }
 
@@ -184,11 +179,9 @@ impl<'a> RegistryLookup<'a> {
         &self,
         name: ResourceLocation<'_>,
     ) -> Option<(&'a ResourceLocationBuf, &'a Timeline)> {
-        self.registries?
-            .registry::<Timeline>()?
-            .iter()
-            .find(|(_, entry, _)| name == entry.as_str())
-            .map(|(_, name, timeline)| (name, timeline))
+        let timelines = self.registries?.registry::<Timeline>()?;
+        let id = timelines.by_name(name)?;
+        Some((timelines.name(id)?, timelines.get(id)?))
     }
 
     pub fn suggested_time_markers(

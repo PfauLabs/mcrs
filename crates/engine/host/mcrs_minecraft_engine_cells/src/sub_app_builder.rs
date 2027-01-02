@@ -18,7 +18,7 @@ use crate::resolve_dimension::NewDimensionFile;
 use crate::start_list::StartListUpdate;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::{Baked, WorldDifficulty};
-use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_dimension_environment::dimension_type::dimension_type_of;
 use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
@@ -62,7 +62,6 @@ use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_save::{Autosave, SaveError};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::DimensionRecipe;
@@ -96,8 +95,7 @@ impl DimensionFacts {
         let dimension_type = request.recipe.dimension_type;
         let file = host
             .get_resource::<CurrentRegistries>()
-            .and_then(|registries| registries.registry::<DimensionTypeFile>())
-            .and_then(|types| types.get(Id::checked(dimension_type.number(), types.len())?))
+            .and_then(|registries| dimension_type_of(registries, dimension_type))
             .ok_or_else(|| unknown_dimension_type(request))?;
         let (dimension_type, environment) = file.split();
         let environment =

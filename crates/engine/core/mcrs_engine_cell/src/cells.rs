@@ -8,7 +8,6 @@ use crate::cell_output::CellOutput;
 use crate::cell_stage::{CellStage, Command, Reply};
 use crate::cell_world::CellWorld;
 use crate::lent::Lent;
-use crate::tick::Tick;
 use crate::tick_error::TickError;
 
 pub struct Cells<W: CellWorld> {
@@ -28,16 +27,11 @@ enum Whereabouts {
 
 impl<W: CellWorld> Default for Cells<W> {
     fn default() -> Self {
-        Self::new()
+        Self { cells: Vec::new() }
     }
 }
 
 impl<W: CellWorld> Cells<W> {
-    #[must_use]
-    pub fn new() -> Self {
-        Self { cells: Vec::new() }
-    }
-
     pub fn add<'a>(
         &mut self,
         cell: Entity,
@@ -79,7 +73,6 @@ impl<W: CellWorld> Cells<W> {
 
     pub async fn tick(
         &mut self,
-        tick: Tick,
         cells: &BTreeSet<Entity>,
         mut input: impl FnMut(Entity) -> W::Input,
     ) -> Result<Vec<CellOutput<W::Output>>, TickError> {
@@ -92,10 +85,7 @@ impl<W: CellWorld> Cells<W> {
         }
         for (cell, entry) in &mut self.cells {
             if cells.contains(cell) {
-                entry.link.send(Command::Tick {
-                    tick,
-                    input: input(*cell),
-                });
+                entry.link.send(Command::Tick(input(*cell)));
             }
         }
         for (cell, entry) in &mut self.cells {
@@ -173,8 +163,8 @@ mod tests {
         type Input = u64;
         type Output = u64;
 
-        fn tick(&mut self, tick: Tick, input: u64) -> u64 {
-            self.total += tick.0 + input;
+        fn tick(&mut self, input: u64) -> u64 {
+            self.total += input;
             self.total
         }
     }
@@ -182,21 +172,21 @@ mod tests {
     #[test]
     fn a_lent_world_keeps_what_the_borrower_changed() {
         for placement in [Placement::Inline, Placement::Thread] {
-            let mut cells = Cells::new();
+            let mut cells = Cells::default();
             let cell = World::new().spawn_empty().id();
             cells
                 .add(cell, Sum { total: 0 }, placement)
                 .expect("a new label");
             let mut lent = block_on(cells.lend(cell)).expect("the world is home");
             assert_eq!(
-                block_on(cells.tick(Tick(1), &BTreeSet::from([cell]), |_| 0)),
+                block_on(cells.tick(&BTreeSet::from([cell]), |_| 0)),
                 Err(TickError::Lent { cell })
             );
             lent.world_mut().total = 40;
             cells.give_back(lent);
 
-            let outputs = block_on(cells.tick(Tick(1), &BTreeSet::from([cell]), |_| 1))
-                .expect("the world is back");
+            let outputs =
+                block_on(cells.tick(&BTreeSet::from([cell]), |_| 2)).expect("the world is back");
 
             assert_eq!(outputs, [CellOutput { cell, output: 42 }]);
         }
@@ -212,7 +202,7 @@ mod tests {
         type Input = u8;
         type Output = u8;
 
-        fn tick(&mut self, _tick: Tick, input: u8) -> u8 {
+        fn tick(&mut self, input: u8) -> u8 {
             if let Some(signal) = &self.signal {
                 signal.send(()).expect("the waiting world is alive");
             }
@@ -226,7 +216,7 @@ mod tests {
     #[test]
     fn outputs_keep_cell_order_whatever_world_finishes_first() {
         let (signal, gate) = mpsc::channel();
-        let mut cells = Cells::new();
+        let mut cells = Cells::default();
         let mut labels = World::new();
         let first = labels.spawn_empty().id();
         let second = labels.spawn_empty().id();
@@ -254,7 +244,7 @@ mod tests {
             .expect("a new label");
 
         let input = |cell| if cell == first { 3 } else { 4 };
-        let outputs = block_on(cells.tick(Tick(0), &BTreeSet::from([second, first]), input))
+        let outputs = block_on(cells.tick(&BTreeSet::from([second, first]), input))
             .expect("no world is lent");
 
         assert_eq!(
@@ -280,18 +270,18 @@ mod tests {
         type Input = ();
         type Output = ();
 
-        fn tick(&mut self, _tick: Tick, _input: ()) {}
+        fn tick(&mut self, _input: ()) {}
     }
 
     #[test]
     fn dropping_the_cells_stops_the_threads() {
         let (alive, gone) = mpsc::channel();
-        let mut cells = Cells::new();
+        let mut cells = Cells::default();
         let cell = World::new().spawn_empty().id();
         cells
             .add(cell, Alive { _alive: alive }, Placement::Thread)
             .expect("a new label");
-        block_on(cells.tick(Tick(0), &BTreeSet::from([cell]), |_| ())).expect("no world is lent");
+        block_on(cells.tick(&BTreeSet::from([cell]), |_| ())).expect("no world is lent");
 
         drop(cells);
 

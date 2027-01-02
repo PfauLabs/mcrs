@@ -7,10 +7,9 @@ use mcrs_minecraft_damage::{HURT_COOLDOWN, max_health};
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_entity_key::RequestRun;
 
-use crate::health::{DyingChange, HealthParts, HealthSnapshot, follow_health, stated_amount};
-use crate::health_writer::HealthWriter;
-use crate::shown_health::show_health;
-use crate::timer_work::{TimerList, TimerWork};
+use crate::health::{DyingChange, HealthParts, HealthSnapshot, stated_amount};
+use crate::health_writer::{HealthWriter, follow_health};
+use crate::timer_work::TimerWork;
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct HealthRequest {
@@ -125,14 +124,11 @@ pub(crate) fn apply_health_requests(
             commands.reborrow(),
             &mut work,
             target,
-            TimerList::of(parts.player),
-            &next.health,
-            &next.timers,
+            &parts,
+            &previous,
+            &next,
             change,
         );
-        if parts.shows_health {
-            show_health(commands.reborrow(), target, &previous, &next.health);
-        }
     }
 }
 

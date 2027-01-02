@@ -146,6 +146,9 @@ fn the_pointer_hits_one_part_of_the_screen() {
         (0, 0, Items, all, Tab(BUILDING_BLOCKS)),
         (0, 0, Items, VisibleTabs::always(), Empty),
         (25, -28, Items, all, Tab(BUILDING_BLOCKS)),
+        (25, 3, Items, all, Tab(BUILDING_BLOCKS)),
+        (26, -28, Items, all, Outside),
+        (0, 4, Items, all, Empty),
         (27, -28, Items, all, Tab(COLORED_BLOCKS)),
         (27, -28, Items, without_colored, Tab(NATURAL_BLOCKS)),
         (0, -29, Items, all, Outside),
@@ -178,38 +181,20 @@ fn the_pointer_hits_one_part_of_the_screen() {
     ];
     for (x, y, selected, visible, hit) in cases {
         let pointer = GuiPoint::new(window.x + x, window.y + y);
+        let geometry = CreativeGeometry::new(427, 240, tab_of(selected), visible);
         assert_eq!(
-            CreativeGeometry::new(427, 240, tab_of(selected), visible).hit(pointer),
+            geometry.hit(pointer),
             hit,
             "(left + {x}, top + {y}) in {selected:?}"
         );
-    }
-}
-
-#[test]
-fn the_hover_rectangle_gives_the_tab_title() {
-    let all = CreativeTab::all().fold(VisibleTabs::always(), VisibleTabs::with);
-    let window = GuiPoint::new(10, 40);
-    assert_eq!(
-        CreativeGeometry::new(215, 216, BUILDING_BLOCKS, all).window(),
-        window
-    );
-    let cases = [
-        (0, -28, all, Some(BUILDING_BLOCKS)),
-        (25, 3, all, Some(BUILDING_BLOCKS)),
-        (26, -28, all, None),
-        (0, -29, all, None),
-        (0, 4, all, None),
-        (0, -28, VisibleTabs::always(), None),
-        (171, 138, all, Some(INVENTORY)),
-        (171, 164, all, None),
-    ];
-    for (x, y, visible, tab) in cases {
-        let pointer = GuiPoint::new(window.x + x, window.y + y);
+        let tab = match hit {
+            Tab(tab) => Some(tab),
+            _ => None,
+        };
         assert_eq!(
-            CreativeGeometry::new(215, 216, BUILDING_BLOCKS, visible).tab_under(pointer),
+            geometry.tab_under(pointer),
             tab,
-            "(left + {x}, top + {y})"
+            "(left + {x}, top + {y}) in {selected:?}"
         );
     }
 }

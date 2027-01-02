@@ -49,15 +49,17 @@ fn a_player_holds_the_kit_in_the_game_and_its_own_items_after_it() {
 
     world.trigger(EnterGame { entity: player });
     world.flush();
-    assert!(
-        capture(world, player).exact(&kit),
+    assert_eq!(
+        capture(world, player),
+        kit,
         "the player holds the kit alone"
     );
 
     world.trigger(LeaveGame { entity: player });
     world.flush();
-    assert!(
-        capture(world, player).exact(&own),
+    assert_eq!(
+        capture(world, player),
+        own,
         "the player holds its own stacks and selected slot again"
     );
     assert!(

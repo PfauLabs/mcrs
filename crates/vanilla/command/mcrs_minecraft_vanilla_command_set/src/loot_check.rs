@@ -13,7 +13,8 @@ use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocation};
+use mcrs_minecraft_resource_id::Id;
 use serde::de::DeserializeOwned;
 
 pub struct LootChecker<'a> {
@@ -45,6 +46,16 @@ impl LootChecker<'_> {
         }
     }
 
+    fn id<V: RegistryValue + 'static>(
+        &self,
+        name: ResourceLocation<'_>,
+    ) -> Result<Id<V::Registry>, LootFault> {
+        LootRegistriesMissing::require::<V>(self.registries)
+            .map_err(|_| NOT_FOUND)?
+            .by_name(name)
+            .ok_or(NOT_FOUND)
+    }
+
     pub fn test_predicate<W: LootWorld<Entity>, R: Random>(
         &self,
         value: LootValue<'_>,
@@ -55,10 +66,7 @@ impl LootChecker<'_> {
         let baked;
         let condition = match value {
             LootValue::Named(name) => {
-                let id = LootRegistriesMissing::require::<ConditionFile>(self.registries)
-                    .map_err(|_| NOT_FOUND)?
-                    .by_name(name)
-                    .ok_or(NOT_FOUND)?;
+                let id = self.id::<ConditionFile>(name)?;
                 &self
                     .loot
                     .named
@@ -100,24 +108,15 @@ impl LootChecker<'_> {
     ) -> Result<(), LootFault> {
         let rejected = match check.kind {
             LootKind::Predicate => {
-                let id = LootRegistriesMissing::require::<ConditionFile>(self.registries)
-                    .map_err(|_| NOT_FOUND)?
-                    .by_name(name)
-                    .ok_or(NOT_FOUND)?;
+                let id = self.id::<ConditionFile>(name)?;
                 probe.named_predicate(id, check.key_set)
             }
             LootKind::Table => {
-                let id = LootRegistriesMissing::require::<LootTableFile>(self.registries)
-                    .map_err(|_| NOT_FOUND)?
-                    .by_name(name)
-                    .ok_or(NOT_FOUND)?;
+                let id = self.id::<LootTableFile>(name)?;
                 probe.named_table(id, check.key_set)
             }
             LootKind::Modifier => {
-                let id = LootRegistriesMissing::require::<ModifierFile>(self.registries)
-                    .map_err(|_| NOT_FOUND)?
-                    .by_name(name)
-                    .ok_or(NOT_FOUND)?;
+                let id = self.id::<ModifierFile>(name)?;
                 probe.named_modifier(id, check.key_set)
             }
         };

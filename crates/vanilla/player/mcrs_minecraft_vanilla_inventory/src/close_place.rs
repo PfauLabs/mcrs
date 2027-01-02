@@ -17,13 +17,10 @@ pub fn close_place(
     from: Carried,
     index: u16,
 ) -> Place {
-    let (holder, source) = match from {
-        Carried::Cursor => (holders.cursor, 0),
-        Carried::CraftGrid(source) => (holders.craft_grid, source),
-    };
+    let source = from.slot(holders);
     let stack = world
-        .get::<Slots>(holder)
-        .and_then(|slots| slots.get(usize::from(source)));
+        .get::<Slots>(source.holder)
+        .and_then(|slots| slots.get(usize::from(source.index)));
     let (Some(stack), Some(policy)) = (stack, world.get::<SlotPolicy>(player)) else {
         return Place::OPEN;
     };

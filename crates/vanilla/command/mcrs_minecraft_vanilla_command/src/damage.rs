@@ -116,9 +116,7 @@ fn harm(
             DeadPlayers::Skip,
             targets,
         )?;
-        let view = targets
-            .first()
-            .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
+        let view = targets.one()?;
         if view.entity().is_none() {
             return Err(CommandFailure::failed());
         }

@@ -3,30 +3,23 @@ use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock};
-use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{LootContext, LootInputs, Tool};
 use mcrs_minecraft_loot_table::{BakedLoot, BlockLootCause, KeyedSeed, LootScratch, LootSource};
-use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 #[derive(Clone, Debug)]
 pub struct VanillaBlockDrops {
-    item_count: usize,
     blocks: Blocks,
     loot: Baked<BakedLoot>,
 }
 
 impl VanillaBlockDrops {
     #[must_use]
-    pub fn new(item_count: usize, blocks: Blocks, loot: Baked<BakedLoot>) -> Self {
-        Self {
-            item_count,
-            blocks,
-            loot,
-        }
+    pub fn new(blocks: Blocks, loot: Baked<BakedLoot>) -> Self {
+        Self { blocks, loot }
     }
 }
 
@@ -88,8 +81,6 @@ impl BlockDrops for VanillaBlockDrops {
             tracing::warn!("a block table did not roll: {error}");
             return;
         }
-        drops.extend(stacks.into_iter().flatten().filter_map(|stack| {
-            Id::<Item>::checked(stack.kind().0, self.item_count).map(|_| stack)
-        }));
+        drops.extend(stacks.into_iter().flatten());
     }
 }

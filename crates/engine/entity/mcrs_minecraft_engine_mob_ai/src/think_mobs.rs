@@ -188,7 +188,7 @@ where
         let view = memory.observe(
             self.panic_causes,
             &self.players,
-            mob_ai.0.rules(),
+            mob_ai.0.idle_reset_range(),
             step,
             goals.mind_progress(&navigation),
             &sensed,

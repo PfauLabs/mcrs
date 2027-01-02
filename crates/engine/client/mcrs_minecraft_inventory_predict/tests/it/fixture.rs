@@ -7,6 +7,7 @@ use mcrs_minecraft_client_session_fixtures::Joined;
 use mcrs_minecraft_client_session_fixtures::joined;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::ItemPlugin;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_inventory_client::RemoteMenu;
@@ -16,15 +17,14 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_player_holders::restore_holders;
+use mcrs_minecraft_protocol::table::Row;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::item_table;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_wire::Encode;
 
@@ -32,24 +32,12 @@ pub(crate) const STONE: Kind = Kind(1);
 pub(crate) const DIRT: Kind = Kind(2);
 
 static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let files: Vec<String> = ["air", "stone", "dirt"]
-        .iter()
-        .zip(0..)
-        .map(|(name, id)| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
-            )
-        })
-        .collect();
-    bake(
-        files.iter().map(|bytes| DefinitionFile {
-            name: "test",
-            bytes: bytes.as_bytes(),
-        }),
-        report_names().expect("the report names load"),
-    )
-    .expect("the test items bake")
-    .table
+    item_table(["air", "stone", "dirt"].map(|name| {
+        (
+            format!("minecraft:{name}"),
+            r#"{"minecraft:max_stack_size":64}"#,
+        )
+    }))
 });
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,7 +127,7 @@ pub(crate) fn state_id(world: &World) -> Option<i32> {
     let (player, _) = holders(world);
     let menu = world
         .get::<Menus>(player)
-        .and_then(|menus| menus.iter().next())
+        .and_then(Menus::first)
         .expect("the inventory menu is open");
     world.get::<RemoteMenu>(menu).map(|remote| {
         assert_eq!(
@@ -172,4 +160,10 @@ pub(crate) fn body<P: Encode>(packet: &P) -> Vec<u8> {
     let mut body = Vec::new();
     packet.encode(&mut body).expect("the packet encodes");
     body
+}
+
+pub(crate) fn deliver<R: Row>(world: &mut World, packet: &impl Encode) {
+    let connection = world.spawn_empty().id();
+    world.trigger(Received::<R>::new(connection, body(packet).into()));
+    world.flush();
 }

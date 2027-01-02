@@ -112,13 +112,6 @@ fn every_pure_expression_of_the_corpus_lowers_to_valid_wgsl() {
     }
     all.report("text expressions");
     channels.report("bone channel expressions");
-    let module = naga::front::wgsl::parse_str(&source)
-        .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::empty(),
-    )
-    .validate(&module)
-    .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+    crate::wgsl::device::validate(&source).unwrap_or_else(|error| panic!("{error}"));
     eprintln!("naga validated {} functions", all.pure);
 }

@@ -1,7 +1,5 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block::definition::build_block_definitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
@@ -9,28 +7,9 @@ use mcrs_minecraft_falling_block::ConcreteTable;
 use mcrs_minecraft_falling_block::FallingBlockTable;
 use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_falling_block::PackConcretePairs;
+pub use mcrs_minecraft_registry_fixtures::block_state as state;
+use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_voxel::BlockStateId;
-pub static DEFINITIONS: LazyLock<BlockDefinitions> = LazyLock::new(|| {
-    let directory = std::fs::canonicalize("../../../..")
-        .unwrap()
-        .join("assets/mcrs/block_definition");
-    let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(directory)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-        })
-        .map(|path| (path.display().to_string(), std::fs::read(&path).unwrap()))
-        .collect();
-    files.sort();
-    let names: Vec<&str> = Block::ALL
-        .iter()
-        .map(|block| block.as_static_str())
-        .collect();
-    build_block_definitions(&names, files).unwrap().0
-});
 
 pub static DEFAULT_PAIRS: LazyLock<ConcretePairsFile> = LazyLock::new(|| {
     let path = std::fs::canonicalize("../../../..")
@@ -47,11 +26,11 @@ pub static TABLE: LazyLock<FallingBlockTable> = LazyLock::new(|| {
             pack: "mcrs".to_owned(),
             file: DEFAULT_PAIRS.clone(),
         }],
-        &DEFINITIONS,
+        corpus(),
     )
     .unwrap();
     FallingBlockTable::new(
-        &DEFINITIONS,
+        corpus(),
         &registries.tags::<Block>().unwrap(),
         &registries.tags::<Fluid>().unwrap(),
         &concrete,
@@ -59,13 +38,4 @@ pub static TABLE: LazyLock<FallingBlockTable> = LazyLock::new(|| {
 });
 
 pub static GRAVITY: LazyLock<GravityStates> =
-    LazyLock::new(|| GravityStates::new(&DEFINITIONS, &test_registries().tags::<Block>().unwrap()));
-
-pub fn state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
-    let entry = DEFINITIONS.block(block).expect(block);
-    properties
-        .iter()
-        .fold(entry.default_state_id, |state, (property, value)| {
-            entry.with_text(state, property, value).expect(property)
-        })
-}
+    LazyLock::new(|| GravityStates::new(corpus(), &test_registries().tags::<Block>().unwrap()));

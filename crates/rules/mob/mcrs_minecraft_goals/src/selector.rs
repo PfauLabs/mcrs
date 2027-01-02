@@ -53,7 +53,6 @@ impl Selector {
         disabled: ControlFlags,
         members: Range<usize>,
     ) {
-        self.release_stopped();
         for goal in members.clone() {
             if !self.is_running(goal) {
                 continue;
@@ -62,9 +61,11 @@ impl Selector {
                 continue;
             };
             if spec.flags.intersects(disabled) || !goals.can_continue(goal) {
-                self.stop(goals, goal, spec);
+                self.running &= !(1 << goal);
+                goals.stop(goal);
             }
         }
+        self.release_stopped();
         for goal in members.clone() {
             if self.is_running(goal) || !self.is_examined(entries, goal, disabled) {
                 continue;
@@ -107,7 +108,7 @@ impl Selector {
         let Some(spec) = entries.get(goal).map(|entry| entry.goal.spec) else {
             return false;
         };
-        if self.is_running(goal) || spec.flags.intersects(disabled) {
+        if spec.flags.intersects(disabled) {
             return false;
         }
         spec.flags
@@ -171,18 +172,6 @@ impl Selector {
 
     fn holder_mut(&mut self, list: GoalList, slot: usize) -> Option<&mut Option<u8>> {
         self.holders.get_mut(list as usize)?.get_mut(slot)
-    }
-
-    fn stop<G: Goals>(&mut self, goals: &mut G, goal: usize, spec: GoalSpec) {
-        self.running &= !(1 << goal);
-        for slot in spec.flags.slots() {
-            if let Some(holder) = self.holder_mut(spec.list, slot)
-                && holder.map(usize::from) == Some(goal)
-            {
-                *holder = None;
-            }
-        }
-        goals.stop(goal);
     }
 }
 

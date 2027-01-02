@@ -42,7 +42,7 @@ fn a_positive_file_pitch_turns_the_front_down_and_a_positive_yaw_turns_it_right(
         let mut turned = bone("head", None);
         turned.rotation = rotation;
         let baked = geometry(vec![turned]).bake(&mut Vec::new()).unwrap();
-        let transform = baked.model_transforms(&[])[0];
+        let transform = baked.model_transforms()[0];
         let direction = transform.transform_vector3(front);
         assert!(
             direction.distance(expected) < 1e-6,

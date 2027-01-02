@@ -58,3 +58,14 @@ pub enum Stacking {
     Stacks,
     Alone,
 }
+
+impl Stacking {
+    #[must_use]
+    pub fn from_damage(damage: i32) -> Self {
+        if damage > 0 {
+            Self::Alone
+        } else {
+            Self::Stacks
+        }
+    }
+}

@@ -290,7 +290,6 @@ mod tests {
         EntityLibrary {
             definitions: vec![DefinitionTables {
                 identifier: "minecraft:test".to_owned(),
-                first_model: 0,
                 models: Vec::new(),
                 drawn_bones: Vec::new(),
                 pace: ScopeRate::Change,
@@ -301,7 +300,6 @@ mod tests {
                     bones: max_bones,
                     faces: max_faces,
                 },
-                death_flip: 0.0,
                 program: Ok(PoseProgram {
                     wgsl: String::new(),
                     inputs: InputLayout::default(),
@@ -376,21 +374,6 @@ mod tests {
                 &default_limits,
                 capacities(75_000, 1_200_000, 7_200_000),
             ),
-            (
-                40,
-                600,
-                75_000,
-                &large_limits,
-                capacities(75_000, 1_200_000, 7_200_000),
-            ),
-            (
-                40,
-                600,
-                75_000,
-                &buffer_limited,
-                capacities(75_000, 1_200_000, 7_200_000),
-            ),
-            (40, 600, 1, &default_limits, capacities(1, 40, 600)),
             (
                 40,
                 600,

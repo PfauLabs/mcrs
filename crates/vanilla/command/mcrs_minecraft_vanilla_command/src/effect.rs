@@ -224,7 +224,8 @@ fn add_count(
     effects
         .iter()
         .filter(|effect| {
-            scratch.add((*effect).clone(), admits, &mut changes) == EffectOutcome::Changed
+            admits(effect.kind)
+                && scratch.add((*effect).clone(), &mut changes) == EffectOutcome::Changed
         })
         .count()
 }
@@ -297,7 +298,6 @@ impl EffectView<'_, '_> {
                 &self.context,
                 &invocation.source,
                 selector,
-                "argument.entity.notfound.entity",
                 SelfSource::Entity,
                 DeadPlayers::Select,
                 targets,

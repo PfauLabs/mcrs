@@ -245,10 +245,7 @@ impl RigView {
             });
             pass.set_pipeline(&pipelines.cull);
             pass.set_bind_group(0, &self.binds.cull, &[]);
-            pass.set_bind_group(PYRAMID_GROUP, pyramid_stand_in, &[]);
-            if let Some(pyramid) = pyramid {
-                pass.set_bind_group(PYRAMID_GROUP, pyramid, &[]);
-            }
+            pass.set_bind_group(PYRAMID_GROUP, pyramid.unwrap_or(pyramid_stand_in), &[]);
             pass.dispatch_workgroups(self.cull_workgroups, 1, 1);
             pass.set_pipeline(&pipelines.dispatch_args);
             pass.set_bind_group(0, &self.binds.args, &[]);

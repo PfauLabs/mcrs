@@ -22,23 +22,12 @@ pub struct MobShape {
     pub head_yaw_limit: f32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct MobStateFlags(u8);
-
-impl MobStateFlags {
-    pub const NONE: Self = Self(0);
-    pub const ON_GROUND: Self = Self(1);
-    pub const IN_LIQUID: Self = Self(1 << 1);
-    pub(crate) const PASSENGER: Self = Self(1 << 2);
-    pub const FLOATS: Self = Self(1 << 4);
-
-    #[must_use]
-    pub const fn union(self, other: Self) -> Self {
-        Self(self.0 | other.0)
-    }
-
-    #[must_use]
-    pub(crate) const fn contains(self, other: Self) -> bool {
-        self.0 & other.0 == other.0
+bitflags::bitflags! {
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct MobStateFlags: u8 {
+        const ON_GROUND = 1;
+        const IN_LIQUID = 1 << 1;
+        const PASSENGER = 1 << 2;
+        const FLOATS = 1 << 4;
     }
 }

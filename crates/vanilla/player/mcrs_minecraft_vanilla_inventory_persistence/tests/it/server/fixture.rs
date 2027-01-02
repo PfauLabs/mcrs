@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::Menus;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
@@ -16,6 +17,8 @@ use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_protocol::table::Row;
+use mcrs_minecraft_wire::Encode;
 
 pub use crate::fixture::*;
 
@@ -53,10 +56,17 @@ pub fn wearing(stack: ItemStack, equippable: &Compound, names: &impl NameIds) ->
     ItemStack::normalize(template, &*TABLE)
 }
 
+pub(crate) fn receive<R: Row>(world: &mut World, player: Entity, packet: &impl Encode) {
+    let mut body = Vec::new();
+    packet.encode(&mut body).expect("the packet encodes");
+    world.trigger(Received::<R>::new(player, body.into()));
+    world.flush();
+}
+
 pub fn first_menu_sync(world: &World, player: Entity) -> &MenuSync {
     let first = world
         .get::<Menus>(player)
-        .and_then(|menus| menus.iter().next())
+        .and_then(Menus::first)
         .expect("a restored player has the inventory menu");
     world
         .get::<MenuSync>(first)

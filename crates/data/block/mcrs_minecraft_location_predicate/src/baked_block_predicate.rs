@@ -67,16 +67,16 @@ impl BakedBlockPredicate {
             return Err(LocationIssue::UnreadableBlockPredicate(None));
         };
         let field = |index: u8| record.field(index).map_err(unreadable);
-        let blocks = present(field(BLOCK_PREDICATE_BLOCKS)?)
+        let blocks = ValueView::optional(field(BLOCK_PREDICATE_BLOCKS)?)
             .map_err(unreadable)?
             .map(|set| block_set(set, registries, definitions))
             .transpose()?;
-        let state = present(field(BLOCK_PREDICATE_STATE)?)
+        let state = ValueView::optional(field(BLOCK_PREDICATE_STATE)?)
             .map_err(unreadable)?
             .map(state_properties)
             .transpose()
             .map_err(unreadable)?;
-        let nbt = present(field(BLOCK_PREDICATE_NBT)?)
+        let nbt = ValueView::optional(field(BLOCK_PREDICATE_NBT)?)
             .map_err(unreadable)?
             .map(compound)
             .transpose()
@@ -130,9 +130,6 @@ impl BakedBlockPredicate {
         pos: BlockPos,
         data: &mut Compound,
     ) -> bool {
-        if !world.is_loaded(pos) {
-            return false;
-        }
         let block_entity = match self.nbt {
             Some(_) => {
                 data.clear();
@@ -225,13 +222,6 @@ pub fn any_predicate_matches(
     })
 }
 
-fn present(value: ValueRef<'_>) -> Result<Option<ValueRef<'_>>, ShapeError> {
-    match ValueView::of(value)? {
-        ValueView::Optional(inner) => Ok(inner),
-        _ => Err(ShapeError::Malformed),
-    }
-}
-
 fn is_empty(value: ValueRef<'_>) -> Result<bool, ShapeError> {
     match ValueView::of(value)? {
         ValueView::Entries(mut entries) => Ok(entries.next().is_none()),
@@ -309,7 +299,7 @@ fn value_matcher(value: ValueRef<'_>) -> Result<ValueMatcher, ShapeError> {
 }
 
 fn bound(value: ValueRef<'_>) -> Result<Option<String>, ShapeError> {
-    let Some(value) = present(value)? else {
+    let Some(value) = ValueView::optional(value)? else {
         return Ok(None);
     };
     match ValueView::of(value)? {

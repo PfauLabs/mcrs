@@ -74,11 +74,6 @@ impl PlayerTargets {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy_ecs::entity::Entity;
-    use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_motion_state::Transform;
-    use mcrs_minecraft_pose::Dimensions;
-    use mcrs_minecraft_protocol::uuid::Uuid;
 
     fn player(session: u32, dimension: usize, entity: Option<u32>) -> PlayerEntry {
         PlayerEntry {

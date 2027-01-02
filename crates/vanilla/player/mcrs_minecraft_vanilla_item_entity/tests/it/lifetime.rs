@@ -1,30 +1,15 @@
 use glam::DVec3;
-use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::NEVER_AGES;
-use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_vanilla_item_launch::Form;
-use mcrs_minecraft_vanilla_item_launch::Launch;
-use mcrs_voxel::BlockPos;
 
 use crate::fixture::FLOOR;
 use crate::fixture::STONE;
 use crate::fixture::app;
+use crate::fixture::at_rest;
 use crate::fixture::items;
 use crate::fixture::launch;
 use crate::fixture::run;
-
-fn at_rest(position: DVec3, values: ItemEntity) -> Launch {
-    Launch {
-        source: BirthSource::Block(BlockPos::new(0, 0, 0)),
-        form: Form::Fixed(Start {
-            position,
-            velocity: DVec3::ZERO,
-        }),
-        values,
-    }
-}
 
 #[test]
 fn ien_age_001_the_age_5990_ends_in_the_tenth_tick_and_minus_32768_stays() {

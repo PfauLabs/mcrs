@@ -46,12 +46,18 @@ struct SignScene {
     columns: HashMap<ColumnPos, Vec<Built>>,
 }
 
-fn push_quad(quad: &SignQuad, cell: [i32; 3], page: &mut GlyphPage, out: &mut Vec<TextVertex>) {
+fn push_quad(
+    quad: &SignQuad,
+    light: u32,
+    cell: [i32; 3],
+    page: &mut GlyphPage,
+    out: &mut Vec<TextVertex>,
+) {
     let Some(corners) = page.uv_corners(quad) else {
         return;
     };
     let color = linear(quad.color);
-    let light = lightmap_levels(quad.light);
+    let light = lightmap_levels(light);
     let vertex = |corner: Vec3, uv: [f32; 2]| TextVertex {
         block: cell,
         offset: corner.to_array(),
@@ -94,7 +100,7 @@ fn build_sign(
         let mut quads = Vec::new();
         sign_text_layout::quads(font, &lines, &matrix, &paint, &mut quads);
         for quad in &quads {
-            push_quad(quad, cell, page, &mut vertices);
+            push_quad(quad, paint.light, cell, page, &mut vertices);
         }
     }
     Built {

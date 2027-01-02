@@ -10,7 +10,6 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_goals::MobGoals;
-use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::DamageCause;
@@ -38,7 +37,7 @@ impl AiMemory {
         &mut self,
         panic_causes: &AiPanicCauses<A>,
         players: &AiPlayers<'_, '_, '_>,
-        rules: &AiRules,
+        idle_reset_range: f64,
         step: AiStep,
         path: Progress,
         sensed: &Sensed<'_>,
@@ -55,24 +54,18 @@ impl AiMemory {
                 DamageCause::Other
             },
         });
-        self.idle_time = if struck_now || players.qualified_within(position, rules.idle_reset_range)
-        {
+        self.idle_time = if struck_now || players.qualified_within(position, idle_reset_range) {
             0
         } else if step == AiStep::Skip {
             self.idle_time
         } else {
             self.idle_time.saturating_add(1)
         };
-        let marks = [
-            (sensed.alive, MobFlags::ALIVE),
-            (sensed.on_ground, MobFlags::ON_GROUND),
-            (sensed.in_floatable_water, MobFlags::IN_FLOATABLE_WATER),
-            (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
-        ];
-        let flags = marks
-            .into_iter()
-            .filter(|(set, _)| *set)
-            .fold(MobFlags::NONE, |flags, (_, flag)| flags.union(flag));
+        let mut flags = MobFlags::empty();
+        flags.set(MobFlags::ALIVE, sensed.alive);
+        flags.set(MobFlags::ON_GROUND, sensed.on_ground);
+        flags.set(MobFlags::IN_FLOATABLE_WATER, sensed.in_floatable_water);
+        flags.set(MobFlags::IN_PANIC, self.panic == Panic::Panicking);
         MobView {
             key: sensed.key,
             position,
@@ -81,7 +74,7 @@ impl AiMemory {
             fluid: sensed.fluid,
             idle_time: self.idle_time,
             damage,
-            disabled: ControlFlags::NONE,
+            disabled: ControlFlags::empty(),
             path,
         }
     }

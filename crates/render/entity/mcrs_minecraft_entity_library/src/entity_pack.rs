@@ -29,8 +29,6 @@ const FOLDERS: [&str; 5] = [
     "render_controllers",
 ];
 
-pub const DEATH_FLIP: f32 = 90.0;
-
 fn slim_geometry(entity: &str) -> Option<&'static str> {
     (entity == "minecraft:player").then_some("geometry.humanoid.customSlim")
 }
@@ -222,7 +220,6 @@ impl EntityPack {
                 rig: &entity.rig,
                 geometries: &entity.geometries,
                 controllers: &entity.controllers,
-                death_flip: DEATH_FLIP,
             })
             .collect()
     }

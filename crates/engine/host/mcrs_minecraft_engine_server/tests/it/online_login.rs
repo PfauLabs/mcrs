@@ -27,7 +27,7 @@ use mcrs_minecraft_session::{
 use tokio::net::TcpStream;
 
 use crate::connection_limits::{in_play, send_proxy_header, with_server, with_worlds};
-use crate::server::begin_login;
+use crate::server::{begin_login, join_request};
 
 const TOKEN: &str = "token-that-must-stay-secret";
 const NAME: &str = "Steve";
@@ -93,19 +93,13 @@ fn request(
     join_call: fn(&SessionCall, &JoinRequest<'_>) -> Result<(), JoinFailure>,
 ) -> Join {
     Join {
-        server_address: address.ip().to_string(),
-        server_port: address.port(),
-        remote_addr: address,
-        username: NAME.to_owned(),
-        profile_id: Uuid::nil(),
         protocol_version,
-        view_distance: 2,
-        holds_vanilla_pack: false,
         online: OnlineLogin {
             access_token: Some(AccessToken::new(TOKEN)),
             join_call,
             ..OnlineLogin::default()
         },
+        ..join_request(address, NAME)
     }
 }
 
@@ -221,15 +215,8 @@ fn login_cfg_002_the_owner_of_an_online_server_joins_without_an_account_and_a_gu
             let joined = join(
                 io,
                 Join {
-                    server_address: address.ip().to_string(),
-                    server_port: address.port(),
-                    remote_addr: address,
-                    username: name.to_owned(),
                     profile_id: owner_id,
-                    protocol_version: VERSION.protocol_version,
-                    view_distance: 2,
-                    holds_vanilla_pack: false,
-                    online: OnlineLogin::default(),
+                    ..join_request(address, name)
                 },
             )
             .await;

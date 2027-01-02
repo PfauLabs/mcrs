@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_connection::{
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::{InboundSender, Instant, RawConnection, ReceivedPacket};
+use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
@@ -29,6 +30,7 @@ use mcrs_minecraft_protocol::configuration::{
 use mcrs_minecraft_protocol::game;
 use mcrs_minecraft_protocol::login::{ServerboundHello, ServerboundLoginAcknowledged};
 use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound};
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Encode, Packet};
 use std::sync::OnceLock;
 
@@ -306,16 +308,10 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
     answer_like_the_server(&mut world);
     let (connection, mut tx) = spawn_connection(&mut world, ConnectionState::Login);
 
-    let mut hello = vec![5];
-    hello.extend_from_slice(b"Steve");
-    hello.extend_from_slice(&[0; 16]);
-    tx.try_send(ReceivedPacket {
-        timestamp: Instant::now(),
-        id: ServerboundHello::ID,
-        payload: Bytes::from(hello),
-        verdict: None,
-        sources: 1,
-    })
+    tx.try_send(frame(&ServerboundHello {
+        username: Bounded("Steve"),
+        profile_id: Uuid::nil(),
+    }))
     .unwrap();
     tx.try_send(frame(&ServerboundLoginAcknowledged)).unwrap();
     tx.try_send(frame(&ServerboundCustomPayload::from(

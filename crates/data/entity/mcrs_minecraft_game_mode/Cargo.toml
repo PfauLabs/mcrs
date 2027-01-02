@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
-derive_more = { workspace = true, features = ["deref", "deref_mut", "from", "into"] }
+derive_more = { workspace = true, features = ["deref", "deref_mut"] }
 mcrs_minecraft_wire.workspace = true
 serde = { workspace = true, features = ["derive"] }
 

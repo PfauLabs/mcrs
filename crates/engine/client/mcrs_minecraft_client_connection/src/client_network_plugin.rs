@@ -146,24 +146,6 @@ mod tests {
             .unwrap()
     }
 
-    fn client_app(runtime: &Runtime) -> (App, InboundSender, Entity, OutboundReceiver) {
-        let _guard = runtime.enter();
-        let (raw, outgoing, inbound) = RawConnection::new_for_test_full(8);
-        let mut app = App::new();
-        app.add_message::<ConnectionEnded>();
-        app.add_systems(Update, (receive_packets, flush).chain());
-        add_packet_observers(&mut app);
-        let entity = app
-            .world_mut()
-            .spawn((
-                ClientConnection::new(raw, None, PacketDispatcher::clientbound()),
-                ConnectionState::Game,
-                Configuration::default(),
-            ))
-            .id();
-        (app, inbound, entity, outgoing)
-    }
-
     fn ended(app: &mut App) -> Vec<ConnectionEnd> {
         app.world_mut()
             .resource_mut::<bevy_ecs::message::Messages<ConnectionEnded>>()
@@ -202,7 +184,12 @@ mod tests {
     #[test]
     fn a_closed_connection_ends_the_session() {
         let runtime = runtime();
-        let (mut app, inbound, _, _outgoing) = client_app(&runtime);
+        let Harness {
+            mut app,
+            inbound,
+            outgoing: _outgoing,
+            ..
+        } = Harness::playing(&runtime);
         app.update();
         assert!(ended(&mut app).is_empty());
         drop(inbound);
@@ -213,34 +200,30 @@ mod tests {
     #[test]
     fn a_disconnect_packet_ends_the_session() {
         let runtime = runtime();
-        let (mut app, mut inbound, entity, _outgoing) = client_app(&runtime);
-        deliver(
-            &mut inbound,
-            &ClientboundDisconnect {
-                reason: raw_text(&<Text>::text("the server is restarting"))
-                    .expect("the text encodes"),
-            },
-        );
-        app.update();
-        assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
-        assert!(app.world().get_entity(entity).is_err());
+        let mut client = Harness::playing(&runtime);
+        client.deliver(&ClientboundDisconnect {
+            reason: raw_text(&<Text>::text("the server is restarting")).expect("the text encodes"),
+        });
+        client.app.update();
+        assert!(matches!(
+            ended(&mut client.app)[..],
+            [ConnectionEnd::Kicked(_)]
+        ));
+        assert!(client.dropped());
     }
 
     #[test]
     fn a_configuration_disconnect_packet_kicks_the_client() {
         let runtime = runtime();
-        let (mut app, mut inbound, _, _outgoing) = client_app(&runtime);
-        let mut state = app.world_mut().query::<&mut ConnectionState>();
-        *state.single_mut(app.world_mut()).unwrap() = ConnectionState::Configuration;
-        deliver(
-            &mut inbound,
-            &ConfigurationDisconnect {
-                reason: raw_text(&<Text>::text("the server is restarting"))
-                    .expect("the text encodes"),
-            },
-        );
-        app.update();
-        assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
+        let mut client = Harness::configuring(&runtime);
+        client.deliver(&ConfigurationDisconnect {
+            reason: raw_text(&<Text>::text("the server is restarting")).expect("the text encodes"),
+        });
+        client.app.update();
+        assert!(matches!(
+            ended(&mut client.app)[..],
+            [ConnectionEnd::Kicked(_)]
+        ));
     }
 
     #[test]

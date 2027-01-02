@@ -11,7 +11,6 @@ use std::hash::Hasher;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
-use bevy_ecs::system::EntityCommands;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
@@ -21,32 +20,24 @@ use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_health::HitRecord;
-use mcrs_minecraft_engine_health::InitialHealth;
-use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_health::type_max_health;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
-use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::moving_state;
-use mcrs_minecraft_engine_physics_fixtures::spawn_server_entity;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_entity::attribute_bases;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
-use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -64,8 +55,8 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_goals::PANIC;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
 
-use crate::pig_mind::default_for_kind;
 use crate::pig_mind::pig_mind;
+use mcrs_minecraft_engine_physics_fixtures::default_for_kind;
 
 const PIGS: u32 = 2000;
 const SHORT_TICKS: u64 = 60;
@@ -93,8 +84,8 @@ struct Watched {
 impl MobAi for Watched {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
 
-    fn rules(&self) -> &'static AiRules {
-        self.goals.rules()
+    fn idle_reset_range(&self) -> f64 {
+        self.goals.idle_reset_range()
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {
@@ -203,20 +194,14 @@ impl Run {
                 continue;
             };
             let key = EntityUuid::from_u128(u128::from(index));
-            let entity = world.spawn((Age::new(0), MotionId(EntityId(index)))).id();
-            spawn_server_entity(
-                world.commands().entity(entity),
+            let entity = scene.spawn_with_health(
+                EntityId(index),
                 key,
-                EntityType::Pig,
                 mob_start(position),
+                EntityType::Pig,
+                type_max_health(EntityType::Pig),
             );
-            world.commands().entity(entity).insert(Mob);
-            spawn_pig_attributes(world.commands().entity(entity));
-            spawn_health(
-                world.commands().entity(entity),
-                InitialHealth::new(type_max_health(EntityType::Pig)),
-            );
-            world.flush();
+            scene.app.world_mut().entity_mut(entity).insert(Age::new(0));
             if index < 40 {
                 struck.push(entity);
             }
@@ -366,8 +351,8 @@ struct SecondAi(FarmAnimalGoals);
 impl MobAi for SecondAi {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
 
-    fn rules(&self) -> &'static AiRules {
-        self.0.rules()
+    fn idle_reset_range(&self) -> f64 {
+        self.0.idle_reset_range()
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {
@@ -404,25 +389,18 @@ fn give_both_default_minds(add: On<Add<Mob>>, mut commands: Commands) {
 }
 
 fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
-    let world = scene.app.world_mut();
-    let pig = world.spawn((Age::new(0), MotionId(EntityId(1)))).id();
-    if held {
-        world.entity_mut(pig).insert(MotionHold);
-    }
-    let start = mob_start(DVec3::new(0.5, f64::from(FLOOR), 0.5));
-    spawn_server_entity(
-        world.commands().entity(pig),
+    let pig = scene.spawn_with_health(
+        EntityId(1),
         EntityUuid::from_u128(1),
+        mob_start(DVec3::new(0.5, f64::from(FLOOR), 0.5)),
         EntityType::Pig,
-        start,
+        type_max_health(EntityType::Pig),
     );
-    world.commands().entity(pig).insert(Mob);
-    spawn_pig_attributes(world.commands().entity(pig));
-    spawn_health(
-        world.commands().entity(pig),
-        InitialHealth::new(type_max_health(EntityType::Pig)),
-    );
-    world.flush();
+    let mut entity = scene.app.world_mut().entity_mut(pig);
+    entity.insert(Age::new(0));
+    if held {
+        entity.insert(MotionHold);
+    }
     pig
 }
 
@@ -539,23 +517,6 @@ fn the_ai_reads_the_tick_of_the_hit_record() {
                 .all(|&(tick, hit)| hit == (tick >= 10).then_some(9)),
         "the damage record of the view has the tick that the hit record holds: {damage:?}"
     );
-    let world = run.scene.app.world();
-    for &pig in &run.struck {
-        let recorded = world
-            .get::<HitRecord>(pig)
-            .and_then(|record| record.state().last())
-            .map(|hit| hit.tick);
-        let viewed: Vec<Option<u64>> = seen(&run.scene, pig)
-            .iter()
-            .filter(|seen| seen.tick >= 10)
-            .map(|seen| seen.damage_tick)
-            .collect();
-        assert!(
-            recorded.is_some() && !viewed.is_empty() && viewed.iter().all(|&tick| tick == recorded),
-            "after the hit, the view has the last hit tick of the stored hit record: \
-             {recorded:?} against {viewed:?}"
-        );
-    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -716,10 +677,4 @@ fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_rec
         calm_from <= HIT_TICK + 111,
         "every pig is calm 111 ticks after the hit; the last panics until {calm_from}"
     );
-}
-
-fn spawn_pig_attributes(entity: EntityCommands) {
-    if let Some(bases) = attribute_bases(EntityType::Pig) {
-        spawn_attributes(entity, AttributeInstances::new(bases));
-    }
 }

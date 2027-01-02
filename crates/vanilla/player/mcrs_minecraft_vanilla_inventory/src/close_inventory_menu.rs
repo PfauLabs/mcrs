@@ -6,11 +6,25 @@ use mcrs_minecraft_nbt::Compare;
 
 use crate::insert_stack::Place;
 use crate::insert_stack::insert_stack;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_player_holders::PlayerHolders;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Carried {
     Cursor,
     CraftGrid(u16),
+}
+
+impl Carried {
+    pub(crate) fn slot(self, holders: PlayerHolders) -> SlotRef {
+        match self {
+            Carried::Cursor => holders.cursor_slot(),
+            Carried::CraftGrid(index) => SlotRef {
+                holder: holders.craft_grid,
+                index,
+            },
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

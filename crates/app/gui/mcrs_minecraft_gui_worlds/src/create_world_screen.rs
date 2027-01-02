@@ -5,7 +5,7 @@ use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_widget::{
     GuiInput, TooltipDelay, Widget, WidgetKind, WidgetValue, Widgets,
 };
-use mcrs_minecraft_edit_box::{EditBox, EditBoxHint, LengthUnit};
+use mcrs_minecraft_edit_box::{EditBox, HINT_COLOR, LengthUnit};
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{Child, Grid, GridChild, LayoutCell, Stack, text_line_extent};
@@ -293,10 +293,7 @@ pub(crate) fn create_world_menu(
     }
     menu.hints = vec![WidgetHint {
         widget: SEED,
-        text: vec![Span::new(
-            language.get("selectWorld.seedInfo"),
-            EditBoxHint::DEFAULT_COLOR,
-        )],
+        text: vec![Span::new(language.get("selectWorld.seedInfo"), HINT_COLOR)],
     }];
     Some(menu)
 }

@@ -33,8 +33,8 @@ use mcrs_minecraft_vanilla_mob_goals::STROLL;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
 use mcrs_voxel::BlockStateId;
 
-use crate::pig_mind::default_for_kind;
 use crate::pig_mind::pig_mind;
+use mcrs_minecraft_engine_physics_fixtures::default_for_kind;
 
 const ERRAND: GoalKey = GoalKey::new("test:errand");
 const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
@@ -139,7 +139,7 @@ fn plg_005_a_plugin_goal_with_move_walks_to_its_target_and_the_stroll_does_not_r
 
 #[test]
 fn plg_006_the_stop_of_the_stroll_does_not_erase_the_result_of_a_plugin_order() {
-    let (mut errands, pig) = scene(pig_minds, ControlFlags::NONE);
+    let (mut errands, pig) = scene(pig_minds, ControlFlags::empty());
     assert!(step_until(&mut errands, 3000, |errands| {
         runs(errands, pig, STROLL)
     }));

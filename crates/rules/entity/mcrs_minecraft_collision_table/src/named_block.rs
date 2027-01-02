@@ -6,9 +6,7 @@ use mcrs_minecraft_collision_shape::InsideEffect;
 pub(crate) struct NamedBlock {
     pub(crate) flags: BlockFlags,
     pub(crate) inside: InsideEffect,
-    pub(crate) speed_factor: f32,
-    pub(crate) jump_factor: f32,
-    pub(crate) bounce: f32,
+    pub(crate) motion: BlockMotion,
 }
 
 impl NamedBlock {
@@ -16,22 +14,20 @@ impl NamedBlock {
         let mut named = Self {
             flags: BlockFlags::empty(),
             inside: InsideEffect::None,
-            speed_factor: BlockMotion::DEFAULT.speed_factor,
-            jump_factor: BlockMotion::DEFAULT.jump_factor,
-            bounce: BlockMotion::DEFAULT.bounce,
+            motion: BlockMotion::DEFAULT,
         };
         match path {
             "slime_block" => {
-                named.bounce = 1.0;
+                named.motion.bounce = 1.0;
                 named.flags |= BlockFlags::SLIME;
             }
-            "soul_sand" => named.speed_factor = 0.4,
+            "soul_sand" => named.motion.speed_factor = 0.4,
             "honey_block" => {
-                named.speed_factor = 0.4;
-                named.jump_factor = 0.5;
+                named.motion.speed_factor = 0.4;
+                named.motion.jump_factor = 0.5;
                 named.inside = InsideEffect::Honey;
             }
-            "shelf_mushroom" => named.bounce = 0.75,
+            "shelf_mushroom" => named.motion.bounce = 0.75,
             "cobweb" => named.inside = InsideEffect::Cobweb,
             "sweet_berry_bush" => named.inside = InsideEffect::SweetBerryBush,
             "powder_snow" => named.inside = InsideEffect::PowderSnow,

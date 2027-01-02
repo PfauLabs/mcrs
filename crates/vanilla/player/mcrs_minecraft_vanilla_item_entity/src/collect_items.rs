@@ -195,11 +195,7 @@ fn pick_up(
     };
     let max = capacity(&reader, offer.stack);
     let damage: Option<Damage> = reader.view(offer.stack).and_then(|view| Holds::get(&view));
-    let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
-        Stacking::Alone
-    } else {
-        Stacking::Stacks
-    };
+    let stacking = Stacking::from_damage(damage.map_or(0, |damage| damage.0));
     let slot = |index: u16| match slots.get(usize::from(index)) {
         _ if refuses(offer.refused, index) => Slot::Other,
         None if usize::from(index) < slots.len() => Slot::Empty,

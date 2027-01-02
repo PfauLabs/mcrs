@@ -19,9 +19,8 @@ use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::item_subject::ItemSubject;
-use crate::saved_leaf::{id_bits, int_bounds, unreadable};
-
-const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
+use crate::saved_leaf::UNREADABLE;
+use crate::saved_leaf::{id_bits, int_bounds, record, unreadable};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedItemPredicate {
@@ -41,9 +40,7 @@ impl BakedItemPredicate {
             ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
         })?;
         let value = ValueRef::at_root(&SHAPES, ITEM_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
-        let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
-            return Err(UNREADABLE);
-        };
+        let record = record(value)?;
         let field = |index: u8| record.field(index).map_err(unreadable);
         let items = ValueView::optional(field(ITEM_PREDICATE_ITEMS)?)
             .map_err(unreadable)?

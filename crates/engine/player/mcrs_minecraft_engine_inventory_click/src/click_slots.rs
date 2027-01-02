@@ -233,11 +233,7 @@ fn planned(
     let view = stacks.view(entity)?;
     let max = view.max_stack_size();
     let damage: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
-    let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
-        Stacking::Alone
-    } else {
-        Stacking::Stacks
-    };
+    let stacking = Stacking::from_damage(damage.map_or(0, |damage| damage.0));
     let equippable: Option<Equippable> = Holds::get(&view);
     let worn = equippable.and_then(|equippable| worn_slot(equippable.slot));
     let alike = (known.iter())

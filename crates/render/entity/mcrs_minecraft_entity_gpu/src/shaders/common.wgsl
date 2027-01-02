@@ -157,10 +157,8 @@ struct Instance {
 }
 
 const FACE_EAST: u32 = 0u;
-const FACE_NORTH: u32 = 1u;
 const FACE_WEST: u32 = 2u;
 const FACE_SOUTH: u32 = 3u;
-const FACE_UP: u32 = 4u;
 const FACE_DOWN: u32 = 5u;
 
 fn layer_word(state: StateRecord, layer: u32) -> u32 {

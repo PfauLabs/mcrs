@@ -9,7 +9,7 @@ use mcrs_command_syntax::{
 };
 use mcrs_minecraft_command::{Source, SuggestType, text_matches};
 use mcrs_minecraft_command_argument_vanilla::{
-    ArgumentError, ClientGraph, CommandSyntaxError, VanillaLookup,
+    ArgumentError, ClientGraph, CommandSyntaxError, VanillaArgument, VanillaLookup,
 };
 use mcrs_minecraft_item::{Text, server_text};
 use mcrs_minecraft_protocol_field::CommandSuggestion;
@@ -108,7 +108,9 @@ fn has_message<E: Copy>(tree: &ClientGraph, parse: &ParseResult<'_, '_, E>) -> b
         .any(|(node, _)| {
             tree.node(node)
                 .and_then(Node::argument)
-                .is_some_and(|argument| argument.message)
+                .is_some_and(|argument| {
+                    matches!(argument.grammar, Some(VanillaArgument::Message(_)))
+                })
         })
 }
 
@@ -278,10 +280,6 @@ impl CommandInput {
     ) -> Option<Request> {
         self.auto = false;
         self.refresh(input, caret, cx, request_ids)
-    }
-
-    pub fn hide_list(&mut self) {
-        self.list = None;
     }
 
     pub fn hints(&self) -> &[Hint] {
@@ -532,8 +530,6 @@ impl CommandInput {
     }
 
     fn build_hints<L: VanillaLookup>(&mut self, cx: &Context<'_, L>) {
-        self.hints.clear();
-        self.usage.clear();
         let len = self.input.len();
         let mut trailing = false;
         if self.caret == len {

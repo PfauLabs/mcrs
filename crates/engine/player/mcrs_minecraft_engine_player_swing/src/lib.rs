@@ -4,4 +4,4 @@ extern crate alloc;
 
 mod swing;
 
-pub use swing::{PendingPlayerSwings, PlayerSwing, PlayerSwingPlugin, SwingPlayer, SwingSource};
+pub use swing::{PendingPlayerSwings, PlayerSwingPlugin, SwingPlayer, SwingSource};

@@ -1,6 +1,3 @@
-use bevy_app::App;
-use bevy_app::FixedFirst;
-use bevy_app::FixedUpdate;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -9,7 +6,6 @@ use mcrs_minecraft_engine_entity_data::{
     DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
 };
 use mcrs_minecraft_engine_entity_motion::still_entity;
-use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::{ItemFrame, TextDisplay};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
@@ -29,20 +25,7 @@ use mcrs_minecraft_replication::{
 };
 use mcrs_minecraft_text::{IntoText, RawText};
 
-use crate::motion::app;
-
-fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
-    let world = app.world_mut();
-    world.run_schedule(FixedFirst);
-    world.run_schedule(FixedUpdate);
-    let deltas = world.resource_mut::<TileEvents>().take();
-    deltas
-        .tiles
-        .into_iter()
-        .flat_map(|delta| delta.events)
-        .map(|event| event.event)
-        .collect()
-}
+use crate::motion::{app, events};
 
 fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
     ReportedEntry {
@@ -80,7 +63,7 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
         ))
         .id();
     assert_eq!(
-        tick(&mut app),
+        events(&mut app),
         [EntityEvent::Spawn(
             MobReport::Spawn(MobSpawn {
                 entity_type: EntityType::TextDisplay,
@@ -106,13 +89,13 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
             .into()
         )]
     );
-    assert_eq!(tick(&mut app), []);
+    assert_eq!(events(&mut app), []);
 
     app.world_mut()
         .entity_mut(hologram)
         .insert(DisplayText("Arena".into_text()));
     assert_eq!(
-        tick(&mut app),
+        events(&mut app),
         entries(vec![entry(
             23,
             MetaDataValue::Text(wire(&"Arena".into_text()))
@@ -121,17 +104,17 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
 
     app.world_mut().entity_mut(hologram).remove::<TextShadow>();
     assert_eq!(
-        tick(&mut app),
+        events(&mut app),
         entries(vec![entry(27, MetaDataValue::Byte(0x08))])
     );
 
     app.world_mut()
         .entity_mut(hologram)
         .insert(ShownBlock::default());
-    assert_eq!(tick(&mut app), []);
+    assert_eq!(events(&mut app), []);
 
     app.world_mut().despawn(hologram);
-    assert_eq!(tick(&mut app), [EntityEvent::Despawn]);
+    assert_eq!(events(&mut app), [EntityEvent::Despawn]);
 }
 
 #[test]
@@ -145,7 +128,7 @@ fn an_item_frame_spawns_with_its_front_as_the_spawn_data() {
         Front(Direction::East),
     ));
     assert_eq!(
-        tick(&mut app),
+        events(&mut app),
         [EntityEvent::Spawn(
             MobReport::Spawn(MobSpawn {
                 entity_type: EntityType::ItemFrame,
@@ -200,7 +183,7 @@ fn a_custom_name_reaches_a_client_without_the_tag_as_the_members() {
             CustomName(Some(tagged.clone())),
         ))
         .id();
-    let spawned: Vec<_> = tick(&mut app)
+    let spawned: Vec<_> = events(&mut app)
         .into_iter()
         .filter_map(|event| match event {
             EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
@@ -214,5 +197,5 @@ fn a_custom_name_reaches_a_client_without_the_tag_as_the_members() {
     app.world_mut()
         .entity_mut(frame)
         .insert(CustomName(Some(tagged)));
-    assert_eq!(tick(&mut app), entries(vec![listed]));
+    assert_eq!(events(&mut app), entries(vec![listed]));
 }

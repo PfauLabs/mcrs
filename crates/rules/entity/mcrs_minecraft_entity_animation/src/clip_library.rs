@@ -21,14 +21,4 @@ impl ClipLibrary {
     pub fn get(&self, identifier: &str) -> Option<&JsonObject> {
         self.clips.get(identifier)
     }
-
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.clips.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.clips.is_empty()
-    }
 }

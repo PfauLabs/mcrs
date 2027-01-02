@@ -24,9 +24,9 @@ use crate::baked_enchantment_predicate::BakedEnchantmentPredicate;
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::item_predicate_issue::ItemPredicateIssue;
-use crate::saved_leaf::{int_bounds, unreadable};
+use crate::saved_leaf::UNREADABLE;
+use crate::saved_leaf::{int_bounds, optional, record, unreadable};
 
-const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 const DAMAGE_DURABILITY: u8 = 0;
 const DAMAGE_DAMAGE: u8 = 1;
 const ATTRIBUTE_MODIFIERS_MODIFIERS: u8 = 0;
@@ -113,9 +113,7 @@ impl ComponentTest {
     ) -> Result<Self, ItemPredicateIssue> {
         Ok(match kind {
             DataComponentPredicateType::Damage => {
-                let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
-                    return Err(UNREADABLE);
-                };
+                let record = record(value)?;
                 let bounds =
                     |index: u8| record.field(index).and_then(int_bounds).map_err(unreadable);
                 Self::Damage(DamageTest {
@@ -140,13 +138,8 @@ impl ComponentTest {
                 )
             }
             DataComponentPredicateType::AttributeModifiers => {
-                let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
-                    return Err(UNREADABLE);
-                };
-                let modifiers = record
-                    .field(ATTRIBUTE_MODIFIERS_MODIFIERS)
-                    .and_then(ValueView::optional)
-                    .map_err(unreadable)?;
+                let record = record(value)?;
+                let modifiers = optional(&record, ATTRIBUTE_MODIFIERS_MODIFIERS)?;
                 Self::AttributeModifiers(
                     modifiers
                         .map(|modifiers| {

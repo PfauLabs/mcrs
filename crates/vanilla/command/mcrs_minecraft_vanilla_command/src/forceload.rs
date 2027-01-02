@@ -197,8 +197,7 @@ fn site(context: &VanillaContext, invocation: &Invocation) -> Result<Site, Comma
         context
             .targets()
             .dimensions
-            .index_of(invocation.source.dimension)
-            .and_then(|index| context.targets().dimensions.get(index))
+            .get(source.dimension)
             .map(|entry| entry.key.location().to_string())
             .unwrap_or_default()
             .into_text(),

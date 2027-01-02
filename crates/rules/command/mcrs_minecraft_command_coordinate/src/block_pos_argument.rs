@@ -16,7 +16,7 @@ impl BlockPosArgument {
     }
 
     pub fn suggest<T>(builder: &mut SuggestionBuilder<'_, '_, T>) {
-        suggest_coordinates(builder, |reader| {
+        suggest_coordinates(builder, 3, |reader| {
             Self::read(reader, Completeness::Partial).is_ok()
         });
     }

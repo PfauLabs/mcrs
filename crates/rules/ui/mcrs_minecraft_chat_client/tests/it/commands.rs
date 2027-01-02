@@ -10,6 +10,10 @@ use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_protocol_field::CommandSuggestion;
 use std::borrow::Cow;
 
+const TAB: Key = Key::Tab {
+    direction: TabDirection::Forward,
+};
+
 fn usage_lines(input: &CommandInput) -> Vec<&str> {
     input
         .hints()
@@ -287,23 +291,9 @@ fn tab_inserts_each_entry_in_turn_and_shows_its_rest_as_ghost_text() {
     screen.type_text("emode s", &cx, &mut ids);
     let entries: Vec<String> = screen.suggestion_texts().map(str::to_owned).collect();
     assert_eq!(entries, ["spectator", "survival"]);
-    screen.key(
-        Key::Tab {
-            direction: TabDirection::Forward,
-        },
-        &mut history,
-        &cx,
-        &mut ids,
-    );
+    screen.key(TAB, &mut history, &cx, &mut ids);
     assert_eq!(screen.input(), "/gamemode spectator");
-    screen.key(
-        Key::Tab {
-            direction: TabDirection::Forward,
-        },
-        &mut history,
-        &cx,
-        &mut ids,
-    );
+    screen.key(TAB, &mut history, &cx, &mut ids);
     assert_eq!(screen.input(), "/gamemode survival");
     assert_eq!(screen.hints(), [], "an insert clears the hint lines");
 }
@@ -319,22 +309,8 @@ fn chat_text_suggests_player_names_only_after_tab() {
     screen.open("", InputStyle::Plain, 0, &cx, &mut ids);
     screen.type_text("hi al", &cx, &mut ids);
     assert!(!screen.has_suggestions());
-    screen.key(
-        Key::Tab {
-            direction: TabDirection::Forward,
-        },
-        &mut history,
-        &cx,
-        &mut ids,
-    );
+    screen.key(TAB, &mut history, &cx, &mut ids);
     assert_eq!(screen.suggestion_texts().collect::<Vec<_>>(), ["Alex"]);
-    screen.key(
-        Key::Tab {
-            direction: TabDirection::Forward,
-        },
-        &mut history,
-        &cx,
-        &mut ids,
-    );
+    screen.key(TAB, &mut history, &cx, &mut ids);
     assert_eq!(screen.input(), "hi Alex");
 }

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_crate_layers"
-description = "The test that each crate under crates/ depends only on its own layer and the layers below it"
+description = "The tests of the dependency graph: each crate under crates/ depends only on its own layer and the layers below it, and the client world and the engine server link none of the crates they must not"
 version.workspace = true
 edition.workspace = true
 publish = false

@@ -175,23 +175,24 @@ fn probe(case: &Case) -> Probe {
     }
 }
 
-fn run(seed: u64, cases: u32, mut check: impl FnMut(&mut Fixture, &Case)) {
+fn run(seed: u64, mut check: impl FnMut(&mut Fixture, &Case)) {
     let mut fixture = Fixture::new(seed);
-    for index in 0..cases {
+    for index in 0..DEFAULT_TIER_CASES {
         let case = fixture.case(index);
         check(&mut fixture, &case);
     }
 }
 
-fn axes(vector: DVec3) -> [f64; 3] {
-    vector.to_array()
-}
-
-fn no_axis_grows_or_turns(cases: u32) {
-    run(1, cases, |fixture, case| {
+#[test]
+fn inv_001_002_no_axis_grows_or_turns() {
+    run(1, |fixture, case| {
         let resolved = fixture.resolve(case);
         let r = resolved.displacement;
-        for (index, (moved, asked)) in axes(r).into_iter().zip(axes(case.displacement)).enumerate()
+        for (index, (moved, asked)) in r
+            .to_array()
+            .into_iter()
+            .zip(case.displacement.to_array())
+            .enumerate()
         {
             let lifted = index == 1 && resolved.step.is_some();
             if asked == 0.0 && !lifted {
@@ -211,8 +212,9 @@ fn no_axis_grows_or_turns(cases: u32) {
     });
 }
 
-fn a_free_box_stays_free(cases: u32) {
-    run(3, cases, |fixture, case| {
+#[test]
+fn inv_003_a_free_box_stays_free() {
+    run(3, |fixture, case| {
         let colliders = fixture.neighbourhood(case);
         if fixture.overlaps(&colliders, &case.bounds) {
             return;
@@ -228,8 +230,9 @@ fn a_free_box_stays_free(cases: u32) {
     });
 }
 
-fn step_up_lifts_within_the_height_and_gains_distance(cases: u32) {
-    run(4, cases, |fixture, case| {
+#[test]
+fn inv_004_005_step_up_lifts_within_the_height_and_gains_distance() {
+    run(4, |fixture, case| {
         let resolved = fixture.resolve(case);
         let Some(step) = resolved.step else {
             return;
@@ -247,8 +250,9 @@ fn step_up_lifts_within_the_height_and_gains_distance(cases: u32) {
     });
 }
 
-fn on_ground_after_a_landing(cases: u32) {
-    run(6, cases, |fixture, case| {
+#[test]
+fn inv_006_007_on_ground_after_a_landing() {
+    run(6, |fixture, case| {
         let mover = Fixture::mover(case);
         let mut body = Fixture::body(case);
         let colliders = fixture.neighbourhood(case);
@@ -278,8 +282,9 @@ fn on_ground_after_a_landing(cases: u32) {
     });
 }
 
-fn collider_order_changes_little(cases: u32) {
-    run(9, cases, |fixture, case| {
+#[test]
+fn inv_009_collider_order_changes_little() {
+    run(9, |fixture, case| {
         let query = case.bounds.expand_towards(case.displacement);
         let mut colliders = fixture.colliders(case, query);
         if colliders.len() < 2 {
@@ -299,10 +304,11 @@ fn collider_order_changes_little(cases: u32) {
     });
 }
 
-fn no_collider_moves_the_whole_request(cases: u32) {
+#[test]
+fn inv_010_no_collider_moves_the_whole_request() {
     let mut fixture = Fixture::new(10);
     let empty = TestWorld::new();
-    for index in 0..cases {
+    for index in 0..DEFAULT_TIER_CASES {
         let case = fixture.case(index);
         let view = View::new(&empty, &NoEntities, &fixture.base.tables);
         let resolved = resolve(view, &probe(&case), &mut fixture.base.scratch);
@@ -310,8 +316,9 @@ fn no_collider_moves_the_whole_request(cases: u32) {
     }
 }
 
-fn edge_back_off_only_shortens(cases: u32) {
-    run(12, cases, |fixture, case| {
+#[test]
+fn inv_012_edge_back_off_only_shortens() {
+    run(12, |fixture, case| {
         let mover = Mover {
             shift: true,
             keeps_to_edges: true,
@@ -341,8 +348,9 @@ fn edge_back_off_only_shortens(cases: u32) {
     });
 }
 
-fn a_clipped_axis_loses_its_speed(cases: u32) {
-    run(13, cases, |fixture, case| {
+#[test]
+fn inv_013_a_clipped_axis_loses_its_speed() {
+    run(13, |fixture, case| {
         let mover = Fixture::mover(case);
         let mut body = Fixture::body(case);
         let outcome = move_entity(
@@ -362,10 +370,11 @@ fn a_clipped_axis_loses_its_speed(cases: u32) {
     });
 }
 
-fn masks_match_reading_every_block(cases: u32) {
+#[test]
+fn section_masks_give_the_result_of_reading_every_block() {
     let mut fixture = Fixture::new(14);
     let mut masked = TestWorld::new();
-    for index in 0..cases {
+    for index in 0..DEFAULT_TIER_CASES {
         let case = fixture.case(index);
         if index.is_multiple_of(CASES_PER_WORLD) {
             masked = fixture.base.world.clone();
@@ -404,49 +413,4 @@ fn flg_004_a_move_off_the_ground_clears_the_missed_search() {
     );
     assert!(!body.flags.on_ground);
     assert!(!body.support_missed);
-}
-
-#[test]
-fn inv_001_002_no_axis_grows_or_turns() {
-    no_axis_grows_or_turns(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn inv_003_a_free_box_stays_free() {
-    a_free_box_stays_free(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn inv_004_005_step_up_lifts_within_the_height_and_gains_distance() {
-    step_up_lifts_within_the_height_and_gains_distance(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn inv_006_007_on_ground_after_a_landing() {
-    on_ground_after_a_landing(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn inv_009_collider_order_changes_little() {
-    collider_order_changes_little(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn inv_010_no_collider_moves_the_whole_request() {
-    no_collider_moves_the_whole_request(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn inv_012_edge_back_off_only_shortens() {
-    edge_back_off_only_shortens(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn inv_013_a_clipped_axis_loses_its_speed() {
-    a_clipped_axis_loses_its_speed(DEFAULT_TIER_CASES);
-}
-
-#[test]
-fn section_masks_give_the_result_of_reading_every_block() {
-    masks_match_reading_every_block(DEFAULT_TIER_CASES);
 }

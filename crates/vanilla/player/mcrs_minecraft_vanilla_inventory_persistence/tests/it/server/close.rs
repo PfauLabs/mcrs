@@ -2,16 +2,11 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::server::click::HOTBAR_0;
-use crate::server::click::Packet;
-use crate::server::click::claim;
-use crate::server::click::click;
 use crate::server::click::joined;
+use crate::server::click::pick_up_hotbar;
 use crate::server::click::sent;
 use crate::server::fixture::DIRT;
 use crate::server::fixture::STONE;
@@ -19,6 +14,7 @@ use crate::server::fixture::app;
 use crate::server::fixture::dropped;
 use crate::server::fixture::holders;
 use crate::server::fixture::put;
+use crate::server::fixture::receive;
 use crate::server::fixture::stack;
 use crate::server::fixture::stacks;
 
@@ -26,13 +22,7 @@ pub(crate) fn close(world: &mut World, player: Entity) {
     let packet = ServerboundContainerClose {
         container_id: VarInt(7),
     };
-    let mut body = Vec::new();
-    packet.encode(&mut body).expect("the packet encodes");
-    world.trigger(Received::<ServerboundContainerClose>::new(
-        player,
-        body.into(),
-    ));
-    world.flush();
+    receive::<ServerboundContainerClose>(world, player, &packet);
     world.run_schedule(FixedUpdate);
 }
 
@@ -92,11 +82,7 @@ fn itx_mod_005_a_close_after_a_click_in_one_tick_folds_the_picked_stack() {
     let world = app.world_mut();
     let player = joined(world);
 
-    click(
-        world,
-        player,
-        Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
-    );
+    pick_up_hotbar(world, player);
     close(world, player);
 
     assert_eq!(stacks(world, player), [(0, STONE, 5)]);

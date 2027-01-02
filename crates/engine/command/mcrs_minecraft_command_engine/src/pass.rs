@@ -23,7 +23,7 @@ use mcrs_command::{Chain, End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, CurrentLoads, DimensionEntry, Handler, PlayerEntry,
 };
-use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_dimension_environment::dimension_type::dimension_type_of;
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, CommandWaits, DimMail, ForeignPlayers, SourceState,
 };
@@ -38,7 +38,6 @@ use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource, Default)]
 pub(crate) struct PassBuffers {
@@ -497,20 +496,18 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
 
 fn collect_dimensions(world: &World, entries: &mut Vec<DimensionEntry>) {
     entries.clear();
-    let (Some(running), Some(types)) = (
+    let (Some(running), Some(registries)) = (
         world.get_resource::<RunningDimensions>(),
-        world
-            .get_resource::<CurrentRegistries>()
-            .and_then(|registries| registries.registry::<DimensionTypeFile>()),
+        world.get_resource::<CurrentRegistries>(),
     ) else {
         return;
     };
     entries.extend(running.iter().filter_map(|dimension| {
-        let id = Id::checked(dimension.dimension_type.number(), types.len())?;
         Some(DimensionEntry {
             label: dimension.label,
             key: dimension.key.clone(),
-            coordinate_scale: types.get(id)?.coordinate_scale,
+            coordinate_scale: dimension_type_of(registries, dimension.dimension_type)?
+                .coordinate_scale,
         })
     }));
 }

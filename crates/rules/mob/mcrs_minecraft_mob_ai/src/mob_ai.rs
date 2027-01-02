@@ -14,7 +14,9 @@ pub struct AiScratch {
 pub trait MobAi {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>>;
 
-    fn rules(&self) -> &'static AiRules;
+    fn idle_reset_range(&self) -> f64 {
+        0.0
+    }
 
     fn goals(&self) -> &'static [KeyedGoal] {
         &[]
@@ -34,10 +36,12 @@ pub trait MobAi {
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized;
 
-    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    fn tick<W, P>(&mut self, _turn: &Turn<'_, W, P>, _goals: &mut MobGoals, _intents: &mut Intents)
     where
         W: GoalWorld + TargetCandidates + ?Sized,
-        P: PlayerRows + ?Sized;
+        P: PlayerRows + ?Sized,
+    {
+    }
 }
 
 #[derive(Debug)]
@@ -56,9 +60,4 @@ impl<W: ?Sized, P: ?Sized> Turn<'_, W, P> {
     pub fn random(&self, part: Part) -> KeyedRandom {
         KeyedRandom::new(self.seed, &self.view.key, self.tick, part)
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct AiRules {
-    pub idle_reset_range: f64,
 }

@@ -83,8 +83,8 @@ fn first_of_two_equal_goals_wins_and_the_second_never_interrupts_it() {
     ]);
     let mut script = Script::new(2);
     script.startable = vec![true, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
+    goals.evaluate(&mut script, ControlFlags::empty());
     assert_eq!(
         script.events,
         [Event::Start(0), Event::Tick(0), Event::Tick(0)]
@@ -111,7 +111,7 @@ fn only_a_running_every_tick_goal_ticks_between_evaluations() {
     ]);
     let mut script = Script::new(2);
     script.startable = vec![true, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     script.events.clear();
     goals.tick_between_evaluations(&mut script);
     assert_eq!(script.events, [Event::Tick(1)]);
@@ -125,7 +125,7 @@ fn a_goal_of_one_list_does_not_hold_a_flag_of_the_other_list() {
     ]);
     let mut script = Script::new(2);
     script.startable = vec![true, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     assert_eq!(running(&goals), [true, true]);
 }
 
@@ -143,11 +143,11 @@ fn a_smaller_priority_number_interrupts_after_the_stop_of_the_holder() {
     ]);
     let mut script = Script::new(4);
     script.startable = vec![false, false, true, false];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     script.events.clear();
 
     script.startable = vec![true, true, false, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     assert_eq!(
         script.events,
         [
@@ -176,11 +176,11 @@ fn a_goal_stopped_by_an_interrupt_keeps_its_other_flags_until_the_next_evaluatio
     ]);
     let mut script = Script::new(3);
     script.startable = vec![false, true, false];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     script.events.clear();
 
     script.startable = vec![true, false, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     assert_eq!(
         script.events,
         [Event::Stop(1), Event::Start(0), Event::Tick(0)],
@@ -190,7 +190,7 @@ fn a_goal_stopped_by_an_interrupt_keeps_its_other_flags_until_the_next_evaluatio
     assert_eq!(running(&goals), [true, false, false]);
 
     script.events.clear();
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     assert_eq!(
         script.events,
         [Event::Start(2), Event::Tick(0), Event::Tick(2)]
@@ -207,9 +207,9 @@ fn a_refused_interrupt_and_a_disabled_flag_block_the_start() {
     ]);
     let mut script = Script::new(2);
     script.startable = vec![false, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     script.startable = vec![true, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     assert_eq!(running(&goals), [false, true]);
 
     goals.evaluate(&mut script, ControlFlags::MOVE);
@@ -225,11 +225,11 @@ fn a_goal_with_no_flag_runs_beside_the_holders() {
             1,
             ControlFlags::MOVE.union(ControlFlags::LOOK),
         ),
-        GoalSpec::new(GoalList::Action, 5, ControlFlags::NONE),
+        GoalSpec::new(GoalList::Action, 5, ControlFlags::empty()),
     ]);
     let mut script = Script::new(2);
     script.startable = vec![true, true];
-    goals.evaluate(&mut script, ControlFlags::NONE);
+    goals.evaluate(&mut script, ControlFlags::empty());
     assert_eq!(running(&goals), [true, true]);
 }
 

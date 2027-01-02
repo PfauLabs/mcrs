@@ -80,6 +80,14 @@ fn parse_world_placement(name: &str) -> anyhow::Result<WorldPlacement> {
     }
 }
 
+fn parse_muxer_placement(name: &str) -> anyhow::Result<Placement> {
+    match name {
+        "inline" => Ok(Placement::Inline),
+        "thread" => Ok(Placement::Thread),
+        other => anyhow::bail!("unknown muxer placement {other:?}, expected inline or thread"),
+    }
+}
+
 struct TickTimes {
     tick: Duration,
     between_ticks: Duration,
@@ -100,9 +108,9 @@ fn main() -> anyhow::Result<()> {
     let spread: Spread = args.get(3).map_or(Ok(Spread::Apart), |name| name.parse())?;
     let seconds: u64 = args.get(4).map_or(Ok(40), |count| count.parse())?;
     let dimensions: usize = args.get(5).map_or(Ok(3), |count| count.parse())?;
-    let muxer: Placement = args
+    let muxer = args
         .get(6)
-        .map_or(Ok(Placement::Thread), |name| name.parse())?;
+        .map_or(Ok(Placement::Thread), |name| parse_muxer_placement(name))?;
     let simulation: Option<u8> = args
         .get(7)
         .filter(|distance| *distance != "-")

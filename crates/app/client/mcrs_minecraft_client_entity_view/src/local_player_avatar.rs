@@ -240,16 +240,8 @@ mod tests {
             .id()
     }
 
-    fn app_with_avatar() -> (App, Entity, Entity) {
-        let mut app = App::new();
-        app.init_resource::<Time<Fixed>>()
-            .init_resource::<CameraMode>()
-            .add_plugins(EntityTickPlugin::<ColumnStore>::default())
-            .add_systems(FixedUpdate, feed_local_player_tick.before(ClientEntityTick))
-            .add_systems(PostUpdate, place_local_player_avatar);
-        let player = spawn_player(&mut app, DVec3::new(10.0, 64.0, -3.0), 90.0, 15.0);
-        let avatar = app
-            .world_mut()
+    fn spawn_avatar(app: &mut App) -> Entity {
+        app.world_mut()
             .spawn((
                 host_living_entity(
                     EntityType::Player,
@@ -260,7 +252,18 @@ mod tests {
                 LocalPlayerAvatar,
                 EntityViews(0),
             ))
-            .id();
+            .id()
+    }
+
+    fn app_with_avatar() -> (App, Entity, Entity) {
+        let mut app = App::new();
+        app.init_resource::<Time<Fixed>>()
+            .init_resource::<CameraMode>()
+            .add_plugins(EntityTickPlugin::<ColumnStore>::default())
+            .add_systems(FixedUpdate, feed_local_player_tick.before(ClientEntityTick))
+            .add_systems(PostUpdate, place_local_player_avatar);
+        let player = spawn_player(&mut app, DVec3::new(10.0, 64.0, -3.0), 90.0, 15.0);
+        let avatar = spawn_avatar(&mut app);
         (app, player, avatar)
     }
 
@@ -402,16 +405,7 @@ mod tests {
                 .in_set(EntitySlotSystems),
             );
         let player = spawn_player(&mut app, DVec3::ZERO, 0.0, 0.0);
-        app.world_mut().spawn((
-            host_living_entity(
-                EntityType::Player,
-                Uuid::default(),
-                PhysicsTransform::default(),
-            )
-            .unwrap(),
-            LocalPlayerAvatar,
-            EntityViews(0),
-        ));
+        spawn_avatar(&mut app);
         for (pose, health) in [(Pose::Swimming, 7.0), (Pose::Crouching, 0.0)] {
             app.world_mut().get_mut::<LocalMotion>(player).unwrap().pose = pose;
             give_health(&mut app, player, health);
@@ -656,16 +650,7 @@ mod tests {
                 effect_scale: 1.0,
             });
         let player = spawn_player(&mut app, DVec3::new(0.0, 64.0, 0.0), 0.0, 0.0);
-        app.world_mut().spawn((
-            host_living_entity(
-                EntityType::Player,
-                Uuid::default(),
-                PhysicsTransform::default(),
-            )
-            .unwrap(),
-            LocalPlayerAvatar,
-            EntityViews(0),
-        ));
+        spawn_avatar(&mut app);
         let field_of_view_degrees = |app: &mut App| {
             let mut cameras = app
                 .world_mut()

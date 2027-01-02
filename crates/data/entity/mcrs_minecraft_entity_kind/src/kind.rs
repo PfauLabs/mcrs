@@ -19,9 +19,6 @@ macro_rules! kind {
             BlocksPlacement,
         );
     };
-    (living $name:ident) => {
-        kind!($name: BlocksPlacement,);
-    };
     (blockers $name:ident) => {
         kind!($name: BlocksPlacement,);
     };

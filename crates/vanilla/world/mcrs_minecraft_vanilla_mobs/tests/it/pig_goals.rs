@@ -47,7 +47,7 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         },
         idle_time: 0,
         damage: None,
-        disabled: ControlFlags::NONE,
+        disabled: ControlFlags::empty(),
         path: Progress::Idle,
     }
 }

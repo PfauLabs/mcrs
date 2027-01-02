@@ -17,7 +17,7 @@ pub struct MenuLayout {
     kind: Option<MenuType>,
     entries: Cow<'static, [MenuEntry]>,
     routes: Cow<'static, [Route]>,
-    pick_up_all: u128,
+    pick_up_all_skips: Option<u16>,
 }
 
 const PLAYER: u8 = 0;
@@ -125,20 +125,6 @@ const INVENTORY_ROUTES: [Route; 10] = [
     always(up(45, 46), up(9, 45)),
 ];
 
-const INVENTORY_MASK: u128 = (1 << INVENTORY_ENTRIES.len()) - 1;
-
-fn mask(len: u16) -> u128 {
-    MenuLayout::MAX_LEN
-        .checked_sub(len)
-        .and_then(|unused| u128::MAX.checked_shr(u32::from(unused)))
-        .unwrap_or(0)
-}
-
-fn bit(mask: u128, index: u16) -> bool {
-    mask.checked_shr(u32::from(index))
-        .is_some_and(|shifted| shifted & 1 == 1)
-}
-
 fn fits(range: MenuRange, len: u16) -> bool {
     range.start <= range.end && range.end <= len
 }
@@ -151,7 +137,7 @@ impl MenuLayout {
         kind: None,
         entries: Cow::Borrowed(&INVENTORY_ENTRIES),
         routes: Cow::Borrowed(&INVENTORY_ROUTES),
-        pick_up_all: INVENTORY_MASK & !1,
+        pick_up_all_skips: Some(0),
     };
     pub const MAX_LEN: u16 = 128;
 
@@ -174,7 +160,7 @@ impl MenuLayout {
             kind: Some(kind),
             entries: Cow::Owned(entries),
             routes: Cow::Owned(routes),
-            pick_up_all: mask(len),
+            pick_up_all_skips: None,
         })
     }
 
@@ -220,7 +206,7 @@ impl MenuLayout {
             kind: Some(kind),
             entries: Cow::Owned(entries),
             routes: Cow::Owned(routes),
-            pick_up_all: mask(len),
+            pick_up_all_skips: None,
         }
     }
 
@@ -267,7 +253,7 @@ impl MenuLayout {
 
     #[must_use]
     pub fn permits_pick_up_all(&self, index: u16) -> bool {
-        bit(self.pick_up_all, index)
+        index < self.len() && Some(index) != self.pick_up_all_skips
     }
 
     #[must_use]

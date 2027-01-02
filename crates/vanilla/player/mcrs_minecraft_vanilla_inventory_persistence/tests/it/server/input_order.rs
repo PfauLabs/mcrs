@@ -1,12 +1,10 @@
 use bevy_app::FixedUpdate;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
@@ -20,6 +18,7 @@ use crate::server::fixture::STONE;
 use crate::server::fixture::app;
 use crate::server::fixture::dropped;
 use crate::server::fixture::holders;
+use crate::server::fixture::receive;
 use crate::server::fixture::stacks;
 
 #[test]
@@ -30,29 +29,19 @@ fn inventory_inputs_of_one_tick_apply_in_the_order_they_arrive() {
     world
         .entity_mut(player)
         .insert(PlayerGameMode(GameMode::Creative));
-    let mut select = Vec::new();
-    ServerboundSetCarriedItem { slot: 1 }
-        .encode(&mut select)
-        .expect("the packet encodes");
-    let mut drop = Vec::new();
-    ServerboundPlayerAction {
-        action: PlayerAction::DropItem,
-        pos: BlockPos::new(0, 0, 0),
-        direction: Direction::Down,
-        sequence: VarInt(0),
-    }
-    .encode(&mut drop)
-    .expect("the packet encodes");
 
-    world.trigger(Received::<ServerboundSetCarriedItem>::new(
-        player,
-        select.into(),
-    ));
+    receive::<ServerboundSetCarriedItem>(world, player, &ServerboundSetCarriedItem { slot: 1 });
     send(world, player, 37, DIRT, 3);
-    world.trigger(Received::<ServerboundPlayerAction>::new(
+    receive::<ServerboundPlayerAction>(
+        world,
         player,
-        drop.into(),
-    ));
+        &ServerboundPlayerAction {
+            action: PlayerAction::DropItem,
+            pos: BlockPos::new(0, 0, 0),
+            direction: Direction::Down,
+            sequence: VarInt(0),
+        },
+    );
     click(
         world,
         player,

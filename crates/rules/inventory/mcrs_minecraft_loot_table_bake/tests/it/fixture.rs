@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_datapack::PackFiles;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
@@ -20,16 +21,20 @@ use mcrs_minecraft_location_predicate::LocationView;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
-    ClockView, EnvironmentView, LootContext, NbtNumber, ScoreHolder, ScoreView, StorageView, Tool,
-    WeatherView,
+    ClockView, EnvironmentView, LootContext, LootInputs, LootWorld, NbtNumber, ScoreHolder,
+    ScoreView, StorageView, Tool, WeatherView,
 };
-use mcrs_minecraft_loot_table::{BakedLoot, BlockLootCause, KeyedSeed, LootSource, LootTables};
+use mcrs_minecraft_loot_table::{
+    BakedLoot, BlockLootCause, KeyedSeed, LootScratch, LootSource, LootTables,
+};
 use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries_with};
+use mcrs_minecraft_registry_fixtures::{
+    load_registries, test_additions, test_corpus, test_item_table, test_packs, test_registries_with,
+};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -205,6 +210,41 @@ impl ClockView for Around<'_> {
     }
 }
 
-pub fn exact_stacks(left: &[Option<ItemStack>], right: &[Option<ItemStack>]) -> bool {
-    left.len() == right.len() && (left.iter().zip(right)).all(|(left, right)| left == right)
+pub fn roll<W: LootWorld<()>>(
+    loot: &BakedLoot,
+    table: Id<LootTable>,
+    context: &LootContext<'_, ()>,
+    world: &W,
+    tick: u64,
+) -> (Vec<Option<ItemStack>>, XoroshiroRandom) {
+    let mut random = stream(&loot.tables, table, tick);
+    let mut stacks = Vec::new();
+    loot.tables
+        .roll(
+            table,
+            LootInputs {
+                named: &loot.named,
+                context,
+                world,
+            },
+            &mut random,
+            &mut LootScratch::new(),
+            &mut stacks,
+        )
+        .expect("a valid context");
+    (stacks, random)
+}
+
+pub fn bake_pack(
+    pack: &str,
+    fill: impl FnOnce(&mut PackFiles),
+) -> (Registries, BakedLoot, Vec<LootIssue>) {
+    let mut additions = test_additions();
+    add_loot_tables(&mut additions);
+    fill(&mut additions.files);
+    additions.embedded_packs.push(pack.to_owned());
+    let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
+    let (loot, issues) = bake_loot_tables(blocks(), &registries, &test_item_table())
+        .expect("the loot registries are declared");
+    (registries, loot, issues)
 }

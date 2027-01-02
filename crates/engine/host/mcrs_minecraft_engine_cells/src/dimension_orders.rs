@@ -1009,6 +1009,12 @@ impl DimensionHost<'_, '_> {
         })))
     }
 
+    fn registries(&self) -> Result<&CurrentRegistries, DimensionError> {
+        self.registries
+            .as_deref()
+            .ok_or(DimensionError::NoRegistries)
+    }
+
     fn check_deletion(
         &self,
         key: &ResourceKeyBuf<Dimension>,
@@ -1017,10 +1023,7 @@ impl DimensionHost<'_, '_> {
         if let Some(label) = open {
             self.doors.check_close(label)?;
         }
-        let registries = self
-            .registries
-            .as_deref()
-            .ok_or(DimensionError::NoRegistries)?;
+        let registries = self.registries()?;
         let Some(save) = &self.save else {
             return Err(match self.source {
                 Some(_) => DimensionError::NoWriteRight,
@@ -1064,10 +1067,7 @@ impl DimensionHost<'_, '_> {
     }
 
     fn sources(&self, key: &ResourceKeyBuf<Dimension>) -> Result<DimensionSources, DimensionError> {
-        let registries = self
-            .registries
-            .as_deref()
-            .ok_or(DimensionError::NoRegistries)?;
+        let registries = self.registries()?;
         Ok(DimensionSources {
             dimension: key.clone(),
             world: self.source.as_ref().map(|source| WorldFolder {
@@ -1103,10 +1103,7 @@ impl DimensionHost<'_, '_> {
     }
 
     fn recipe_of(&self, template: &DimensionTemplate) -> Result<DimensionRecipe, DimensionError> {
-        let registries = self
-            .registries
-            .as_deref()
-            .ok_or(DimensionError::NoRegistries)?;
+        let registries = self.registries()?;
         let dimension_type = registries
             .id(&template.dimension_type)
             .map_err(|_| DimensionError::NoDimensionType(template.dimension_type.clone()))?;

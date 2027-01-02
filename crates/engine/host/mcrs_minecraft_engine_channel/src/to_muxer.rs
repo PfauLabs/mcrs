@@ -32,6 +32,26 @@ pub struct DimDelivered {
     pub unobserved: PacketIds,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct DimColumns {
+    pub views: Vec<PlayerView>,
+    pub versions: Vec<ColumnVersion>,
+    pub changes: Vec<ColumnChange>,
+    pub positions: Vec<ViewerPosition>,
+    pub acks: Vec<BlockActionAck>,
+}
+
+impl DimColumns {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.views.is_empty()
+            && self.versions.is_empty()
+            && self.changes.is_empty()
+            && self.positions.is_empty()
+            && self.acks.is_empty()
+    }
+}
+
 #[derive(Default)]
 pub struct ClientOutput {
     pub packets: Vec<OutboundPlayerPacket>,
@@ -41,28 +61,7 @@ pub struct ClientOutput {
     pub tiles: TileDeltas<ReplicationData>,
     pub orders: Vec<OrderedPlayer>,
     pub handoffs: Vec<CommandHandoff>,
-    pub views: Vec<PlayerView>,
-    pub column_versions: Vec<ColumnVersion>,
-    pub column_changes: Vec<ColumnChange>,
-    pub positions: Vec<ViewerPosition>,
-    pub block_acks: Vec<BlockActionAck>,
-}
-
-impl ClientOutput {
-    pub fn append(&mut self, other: Self) {
-        self.packets.extend(other.packets);
-        self.left.extend(other.left);
-        self.released.extend(other.released);
-        self.tab.append(other.tab);
-        self.tiles.tiles.extend(other.tiles.tiles);
-        self.orders.extend(other.orders);
-        self.handoffs.extend(other.handoffs);
-        self.views.extend(other.views);
-        self.column_versions.extend(other.column_versions);
-        self.column_changes.extend(other.column_changes);
-        self.positions.extend(other.positions);
-        self.block_acks.extend(other.block_acks);
-    }
+    pub columns: DimColumns,
 }
 
 pub struct RoutedDeparture {

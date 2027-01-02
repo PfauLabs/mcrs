@@ -1,11 +1,9 @@
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_goals::{Goals, KeyedGoal, MobGoals};
-use mcrs_minecraft_mob_ai::{
-    AiRules, AiScratch, GoalWorld, MobAi, PlayerRows, TargetCandidates, Turn,
-};
+use mcrs_minecraft_mob_ai::{AiScratch, GoalWorld, MobAi, PlayerRows, TargetCandidates, Turn};
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_resource::TagKey;
-use mcrs_minecraft_vanilla_mob_goals::{IDLE_RULES, IdleGoal, IdleGoals};
+use mcrs_minecraft_vanilla_mob_goals::{IDLE_RESET_RANGE, IdleGoal, IdleGoals};
 
 const LOOK_BLOCKS: f64 = 6.0;
 
@@ -24,8 +22,8 @@ pub(crate) struct UnafraidMind {
 impl MobAi for UnafraidMind {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = None;
 
-    fn rules(&self) -> &'static AiRules {
-        &IDLE_RULES
+    fn idle_reset_range(&self) -> f64 {
+        IDLE_RESET_RANGE
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {
@@ -48,13 +46,6 @@ impl MobAi for UnafraidMind {
             intents,
         };
         goals.evaluate(&mut mind, turn.view.disabled);
-    }
-
-    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
-    where
-        W: GoalWorld + TargetCandidates + ?Sized,
-        P: PlayerRows + ?Sized,
-    {
     }
 }
 

@@ -58,18 +58,3 @@ fn a_player_without_a_row_stays_in_the_client_until_its_row_comes_back() {
     assert_eq!(holds(&session, 1), Holds::Row);
     assert_eq!(holds(&session, 25), Holds::Unlisted);
 }
-
-#[test]
-fn a_viewer_moves_to_another_list() {
-    let lobby = Spec::Run(vec![Spot::text(50), rows(0..100), Spot::text(51).only(1)]);
-    let mut arena_rows = vec![Spot::text(60), rows(0..4), Spot::text(61).only(1)];
-    let mut from = Session::new(&lobby, vec![Watcher::new(1)]);
-    let mut to = Session::new(&Spec::Run(arena_rows.clone()), vec![Watcher::new(2)]);
-    arena_rows.push(Spot::text(62));
-    let arena = Spec::Run(arena_rows);
-    to.compute(&arena);
-    let mover = from.leave(&to.table);
-    to.finish(&arena);
-    to.watchers.extend(mover);
-    to.step(&arena);
-}

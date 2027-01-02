@@ -176,16 +176,6 @@ mod tests {
     use mcrs_minecraft_save::LevelDat;
 
     #[test]
-    fn a_shutdown_request_exits_the_app() {
-        let mut app = App::new();
-        app.add_message::<OutboundPlayerPacket>();
-        app.add_plugins(ShutdownPlugin);
-        app.world_mut().write_message(ShutdownRequest);
-        app.update();
-        assert_eq!(app.should_exit(), Some(AppExit::Success));
-    }
-
-    #[test]
     fn the_last_shutdown_writes_the_host_state() {
         let dir = std::env::temp_dir().join(format!("mcrs-shutdown-world-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

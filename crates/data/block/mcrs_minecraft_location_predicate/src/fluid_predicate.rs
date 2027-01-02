@@ -2,35 +2,20 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
-use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
+use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
 use mcrs_voxel::BlockPos;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::location_issue::LocationIssue;
 use crate::location_view::LocationView;
 
-#[derive(Clone, Debug, PartialEq, Resolve, Serialize)]
-#[serde(bound(serialize = "M::Set<Fluid>: Serialize"))]
+#[registry_value]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct FluidPredicate<M: Refs = Resolved> {
     #[serde(skip_serializing_if = "Option::is_none")]
     fluids: Option<M::Set<Fluid>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     state: Option<StatePropertiesPredicate>,
-}
-
-impl<'de> Deserialize<'de> for FluidPredicate<Named> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        struct Repr {
-            #[serde(default)]
-            fluids: Option<<Named as Refs>::Set<Fluid>>,
-            #[serde(default)]
-            state: Option<StatePropertiesPredicate>,
-        }
-
-        let Repr { fluids, state } = Repr::deserialize(d)?;
-        Ok(FluidPredicate { fluids, state })
-    }
 }
 
 impl FluidPredicate {
@@ -73,9 +58,6 @@ pub(crate) struct BakedFluidPredicate {
 impl BakedFluidPredicate {
     #[must_use]
     pub(crate) fn matches<W: LocationView>(&self, world: &W, pos: BlockPos) -> bool {
-        if !world.is_loaded(pos) {
-            return false;
-        }
         let Some(fluid) = world.fluid_state(pos) else {
             return false;
         };

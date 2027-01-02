@@ -1,3 +1,4 @@
+use crate::PlayerMode;
 use crate::layout::{HOTBAR, MAIN};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,12 +10,6 @@ pub enum Probe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PickMode {
-    Creative,
-    Survival,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickPlan {
     Stay,
     Select(u8),
@@ -23,7 +18,7 @@ pub enum PickPlan {
 }
 
 #[must_use]
-pub fn plan_pick(selected: u8, mode: PickMode, probe: impl Fn(u16) -> Probe) -> PickPlan {
+pub fn plan_pick(selected: u8, mode: PlayerMode, probe: impl Fn(u16) -> Probe) -> PickPlan {
     let found = MAIN.clone().find(|&slot| probe(slot) == Probe::Match);
     match (found, mode) {
         (Some(slot), _) if HOTBAR.contains(&slot) => {
@@ -33,14 +28,14 @@ pub fn plan_pick(selected: u8, mode: PickMode, probe: impl Fn(u16) -> Probe) -> 
             hotbar: suitable_hotbar_slot(selected, &probe),
             from,
         },
-        (None, PickMode::Creative) => {
+        (None, PlayerMode::Creative) => {
             let hotbar = suitable_hotbar_slot(selected, &probe);
             let displaced = (probe(u16::from(hotbar)) != Probe::Empty)
                 .then(|| MAIN.clone().find(|&slot| probe(slot) == Probe::Empty))
                 .flatten();
             PickPlan::Create { hotbar, displaced }
         }
-        (None, PickMode::Survival) => PickPlan::Stay,
+        (None, PlayerMode::NotCreative) => PickPlan::Stay,
     }
 }
 

@@ -2,6 +2,7 @@ use core::num::NonZeroI32;
 
 use glam::DVec3;
 use mcrs_minecraft_environment_attribute::{AttributeValue, PlainValue};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_loot_condition_file::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_numeric::{Divisor, max_f32, min_f32, pow_f32};
@@ -456,19 +457,12 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> ConditionEvaluation<'e, 'i
     }
 
     fn environment_value<T>(&self, read: &EnvironmentRead<T>) -> Option<AttributeValue> {
-        self.position(read).and_then(|position| {
-            self.inputs
-                .world
-                .environment_value(read.attribute, position)
-        })
-    }
-
-    fn position<T>(&self, read: &EnvironmentRead<T>) -> Option<Option<DVec3>> {
-        if read.positional {
-            self.inputs.context.origin.map(Some)
-        } else {
-            Some(None)
-        }
+        environment_value(
+            self.inputs.world,
+            self.inputs.context.origin,
+            read.attribute,
+            read.positional,
+        )
     }
 
     fn score(&self, target: &ScoreTarget, objective: &str) -> Option<i32> {
@@ -560,11 +554,19 @@ fn attribute_matches<W: EnvironmentView>(
     world: &W,
     origin: Option<DVec3>,
 ) -> bool {
-    let attribute = check.attribute();
-    let read = if check.positional() {
+    let read = environment_value(world, origin, check.attribute(), check.positional());
+    check.matches_value(read.as_ref())
+}
+
+fn environment_value<W: EnvironmentView>(
+    world: &W,
+    origin: Option<DVec3>,
+    attribute: EnvironmentAttribute,
+    positional: bool,
+) -> Option<AttributeValue> {
+    if positional {
         origin.and_then(|origin| world.environment_value(attribute, Some(origin)))
     } else {
         world.environment_value(attribute, None)
-    };
-    check.matches_value(read.as_ref())
+    }
 }

@@ -1,6 +1,6 @@
-use mcrs_minecraft_inventory_player::PickMode;
-use mcrs_minecraft_inventory_player::PickMode::{Creative, Survival};
 use mcrs_minecraft_inventory_player::PickPlan;
+use mcrs_minecraft_inventory_player::PlayerMode;
+use mcrs_minecraft_inventory_player::PlayerMode::{Creative, NotCreative};
 use mcrs_minecraft_inventory_player::Probe;
 use mcrs_minecraft_inventory_player::Probe::{Empty, Enchanted, Match, Plain};
 use mcrs_minecraft_inventory_player::plan_pick;
@@ -15,7 +15,7 @@ fn inventory(fill: Probe, set: &[(usize, Probe)]) -> [Probe; 36] {
     slots
 }
 
-fn run(selected: u8, mode: PickMode, slots: &[Probe; 36]) -> PickPlan {
+fn run(selected: u8, mode: PlayerMode, slots: &[Probe; 36]) -> PickPlan {
     plan_pick(selected, mode, |slot| {
         slots.get(usize::from(slot)).copied().unwrap_or(Empty)
     })
@@ -40,14 +40,14 @@ fn pck_inv_001_to_003_the_plan_of_a_survival_pick() {
         (
             "s-hotbar-match",
             0,
-            Survival,
+            NotCreative,
             inventory(Empty, &[(4, Match)]),
             PickPlan::Select(4),
         ),
         (
             "s-main-match",
             2,
-            Survival,
+            NotCreative,
             inventory(Empty, &[(2, Plain), (3, Plain), (11, Match)]),
             PickPlan::Swap {
                 hotbar: 4,
@@ -57,14 +57,14 @@ fn pck_inv_001_to_003_the_plan_of_a_survival_pick() {
         (
             "s-main-match-wrap",
             7,
-            Survival,
+            NotCreative,
             hotbar_of(Plain, &[(0, Empty), (9, Match)]),
             PickPlan::Swap { hotbar: 0, from: 9 },
         ),
         (
             "s-main-match-skip-enchanted",
             3,
-            Survival,
+            NotCreative,
             hotbar_of(Plain, &[(3, Enchanted), (4, Enchanted), (15, Match)]),
             PickPlan::Swap {
                 hotbar: 5,
@@ -74,7 +74,7 @@ fn pck_inv_001_to_003_the_plan_of_a_survival_pick() {
         (
             "s-main-match-all-enchanted",
             6,
-            Survival,
+            NotCreative,
             hotbar_of(Enchanted, &[(30, Match)]),
             PickPlan::Swap {
                 hotbar: 6,
@@ -84,7 +84,7 @@ fn pck_inv_001_to_003_the_plan_of_a_survival_pick() {
         (
             "s-no-match",
             0,
-            Survival,
+            NotCreative,
             inventory(Empty, &[(0, Plain)]),
             PickPlan::Stay,
         ),

@@ -165,7 +165,7 @@ impl Geometry {
                 max: offset + half,
             };
         }
-        let transforms = baked.model_transforms(&[]);
+        let transforms = baked.model_transforms();
         let mut min = Vec3::INFINITY;
         let mut max = Vec3::NEG_INFINITY;
         for cube in &baked.cubes {

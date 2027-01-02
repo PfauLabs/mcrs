@@ -122,20 +122,30 @@ fn the_queue_drains_in_the_order_of_the_writes() {
 fn a_broadcast_skips_a_connection_outside_play() {
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(9997).expect("nonzero");
-    let playing = spawn_connection(&mut world);
-    let configuring = spawn_connection(&mut world);
-    world
-        .entity_mut(configuring)
-        .insert(ConnectionState::Configuration);
-    register_player(&mut world, playing, dim);
-    register_player(&mut world, configuring, dim);
+    let players = [
+        ConnectionState::Login,
+        ConnectionState::Configuration,
+        ConnectionState::Game,
+    ]
+    .map(|state| {
+        let socket = spawn_connection(&mut world);
+        world.entity_mut(socket).insert(state);
+        let (_, session) = register_player(&mut world, socket, dim);
+        (socket, session)
+    });
 
-    write_packet(&mut world, PacketTarget::AllPlayers, 1);
+    for target in [
+        PacketTarget::AllPlayers,
+        PacketTarget::AllInDim(dim),
+        PacketTarget::PlayerSet(players.iter().map(|&(_, session)| session).collect()),
+    ] {
+        write_packet(&mut world, target, 1);
+    }
     run_system(&mut world, bridge_outbound);
 
-    let delivered = [playing, configuring]
-        .map(|socket| world.get::<OutboundQueue>(socket).unwrap().total_len());
-    assert_eq!(delivered, [1, 0]);
+    let delivered =
+        players.map(|(socket, _)| world.get::<OutboundQueue>(socket).unwrap().total_len());
+    assert_eq!(delivered, [0, 0, 3]);
 }
 
 #[test]

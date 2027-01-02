@@ -1,9 +1,8 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::query::{Has, QueryData};
-use bevy_ecs::system::Commands;
+use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState};
 use mcrs_minecraft_engine_entity::Player;
@@ -110,31 +109,6 @@ pub(crate) fn stated_amount(amount: f32) -> Option<f32> {
     amount.is_finite().then(|| amount.max(0.0))
 }
 
-pub(crate) fn follow_health(
-    mut commands: Commands,
-    work: &mut TimerWork,
-    target: Entity,
-    list: TimerList,
-    health: &HealthState,
-    timers: &HurtTimersState,
-    change: DyingChange,
-) {
-    match change {
-        DyingChange::Remove => {
-            commands.entity(target).try_remove::<Dying>();
-        }
-        DyingChange::Insert => {
-            commands
-                .entity(target)
-                .try_insert(Dying::new(DyingState::default(), DyingCause::Death));
-        }
-        DyingChange::Keep => {}
-    }
-    if needs_timer_work(health, timers) {
-        work.add(target, list);
-    }
-}
-
 fn follow_inserted_health(mut world: DeferredWorld, context: HookContext) {
     let Ok(entity) = world.get_entity(context.entity) else {
         return;
@@ -142,21 +116,11 @@ fn follow_inserted_health(mut world: DeferredWorld, context: HookContext) {
     let Some(health) = entity.get::<Health>() else {
         return;
     };
-    match DyingChange::of(entity.contains::<Dying>(), health.has_health()) {
-        DyingChange::Remove => {
-            world
-                .commands()
-                .entity(context.entity)
-                .try_remove::<Dying>();
-        }
-        DyingChange::Insert => {
-            world
-                .commands()
-                .entity(context.entity)
-                .try_insert(Dying::new(DyingState::default(), DyingCause::NoHealth));
-        }
-        DyingChange::Keep => {}
-    }
+    let change = DyingChange::of(entity.contains::<Dying>(), health.has_health());
+    change.apply(
+        world.commands().entity(context.entity),
+        DyingCause::NoHealth,
+    );
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -176,6 +140,18 @@ impl DyingChange {
             (true, true) => Self::Remove,
             (false, false) => Self::Insert,
             (true, false) | (false, true) => Self::Keep,
+        }
+    }
+
+    pub(crate) fn apply(self, mut entity: EntityCommands, cause: DyingCause) {
+        match self {
+            Self::Remove => {
+                entity.try_remove::<Dying>();
+            }
+            Self::Insert => {
+                entity.try_insert(Dying::new(DyingState::default(), cause));
+            }
+            Self::Keep => {}
         }
     }
 }
@@ -244,7 +220,7 @@ impl HealthPartsItem<'_, '_> {
     }
 }
 
-const fn needs_timer_work(health: &HealthState, timers: &HurtTimersState) -> bool {
+pub(crate) const fn needs_timer_work(health: &HealthState, timers: &HurtTimersState) -> bool {
     timers.is_counting() || !health.has_health()
 }
 

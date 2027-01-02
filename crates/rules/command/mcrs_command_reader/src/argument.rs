@@ -99,7 +99,7 @@ impl<T: Number> NumberArgument<T> {
             .text(reader.input())
             .parse()
             .ok()
-            .filter(|&value| T::is_finite(value))
+            .filter(|value| (T::MIN..=T::MAX).contains(value))
         {
             Ok(value)
         } else {

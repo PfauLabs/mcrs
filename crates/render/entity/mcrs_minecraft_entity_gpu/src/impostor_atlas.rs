@@ -61,6 +61,18 @@ struct Pair {
     hidden: u16,
 }
 
+fn storage_buffer(device: &Device, label: &str, contents: &[u8], usage: BufferUsages) -> Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents: if contents.is_empty() {
+            &[0; 16]
+        } else {
+            contents
+        },
+        usage: BufferUsages::STORAGE | usage,
+    })
+}
+
 pub(crate) struct ImpostorAtlas {
     models: Vec<ModelRecord>,
     bones: Vec<BoneRecord>,
@@ -86,26 +98,17 @@ pub(crate) struct ImpostorAtlas {
 impl ImpostorAtlas {
     pub(crate) fn new(device: &Device, library: &EntityLibrary, layout: &BindGroupLayout) -> Self {
         let frames = library.impostor_frames.clone();
-        let storage = |label: &str, contents: &[u8], usage: BufferUsages| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents: if contents.is_empty() {
-                    &[0; 16]
-                } else {
-                    contents
-                },
-                usage: BufferUsages::STORAGE | usage,
-            })
-        };
         let pair_count = library.models.len().max(1) * library.variants.len().max(1);
-        let pairs = storage(
+        let pairs = storage_buffer(
+            device,
             "entity impostor pairs",
             bytemuck::cast_slice(&vec![NO_IMPOSTOR; pair_count]),
             BufferUsages::COPY_DST,
         );
         let views: Vec<ImpostorView> = frames.iter().flat_map(|frames| frames.views).collect();
         let first_cover = views.len();
-        let rest_bones = storage(
+        let rest_bones = storage_buffer(
+            device,
             "entity rest bones",
             bytemuck::cast_slice(&library.rest_bones),
             BufferUsages::empty(),
@@ -145,7 +148,8 @@ impl ImpostorAtlas {
             noted: Vec::new(),
             skin_variants: library.skin_variants.clone(),
             images,
-            covers: storage(
+            covers: storage_buffer(
+                device,
                 "entity impostor covers",
                 &[
                     bytemuck::cast_slice(&views),
@@ -266,9 +270,9 @@ impl ImpostorAtlas {
         else {
             return;
         };
-        if self.frames.get(usize::from(pair.model)).is_none() {
+        let Some(frames) = self.frames.get(usize::from(pair.model)).copied() else {
             return;
-        }
+        };
         if self.used == self.layers && !self.grow(device, encoder, resources.shared.images_layout) {
             return;
         }
@@ -276,7 +280,7 @@ impl ImpostorAtlas {
         self.used += 1;
 
         let faces = self.bake_faces(&model, pair.hidden);
-        let bind = self.bake_bind(device, resources, pair, &model, &faces);
+        let bind = self.bake_bind(device, resources, pair, &model, &frames, &faces);
         let layer_view = |texture: &Texture| {
             texture.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2),
@@ -347,13 +351,9 @@ impl ImpostorAtlas {
         resources: &BakeResources<'_>,
         pair: Pair,
         model: &ModelRecord,
+        frames: &ImpostorFrames,
         faces: &[(u32, u32)],
     ) -> BindGroup {
-        let frames = self
-            .frames
-            .get(usize::from(pair.model))
-            .copied()
-            .unwrap_or_default();
         let instances: Vec<BakeInstance> = (0..IMPOSTOR_VIEWS)
             .map(|view| BakeInstance {
                 rows: frames.bake_rows(view),
@@ -378,15 +378,7 @@ impl ImpostorAtlas {
             ..StateRecord::default()
         };
         let buffer = |label: &str, contents: &[u8]| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents: if contents.is_empty() {
-                    &[0; 16]
-                } else {
-                    contents
-                },
-                usage: BufferUsages::STORAGE,
-            })
+            storage_buffer(device, label, contents, BufferUsages::empty())
         };
         let states = buffer("entity bake state", bytemuck::bytes_of(&state));
         let instances = buffer("entity bake projections", bytemuck::cast_slice(&instances));

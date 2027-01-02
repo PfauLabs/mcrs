@@ -73,8 +73,6 @@ pub(crate) fn sweep_amount(
     base_amount: f32,
     strength: f32,
 ) -> f32 {
-    let ratio = attributes
-        .value(Attribute::SweepingDamageRatio)
-        .unwrap_or(0.0) as f32;
+    let ratio = attributes.value_or_default(Attribute::SweepingDamageRatio) as f32;
     (1.0 + ratio * base_amount) * strength
 }

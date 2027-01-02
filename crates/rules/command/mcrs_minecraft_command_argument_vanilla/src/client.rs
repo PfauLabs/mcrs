@@ -1,12 +1,11 @@
 use crate::error::{ArgumentError, CommandSyntaxError};
-use crate::vanilla_argument::{VanillaArgument, VanillaLookup, parser_key};
+use crate::vanilla_argument::{VanillaArgument, VanillaLookup};
 use core::fmt;
 use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
 use mcrs_command_syntax::SuggestionBuilder;
 use mcrs_minecraft_command::{Lookup, Source, SuggestType, identifier_matches, text_matches};
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind, SuggestionType};
-use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_keys::command_suggestion_type;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
@@ -39,7 +38,6 @@ impl From<ResourceLocation<'_>> for ClientSuggestions {
 pub struct ClientArgument {
     pub grammar: Option<VanillaArgument>,
     pub suggestions: ClientSuggestions,
-    pub message: bool,
 }
 
 impl ClientArgument {
@@ -142,7 +140,6 @@ fn argument(
     suggestions: ClientSuggestions,
     registries: &[ResourceLocation<'static>],
 ) -> ClientArgument {
-    let key = parser_key(parser.id);
     let grammar = VanillaArgument::from_wire(parser, |name| {
         registries
             .iter()
@@ -156,7 +153,6 @@ fn argument(
         } else {
             ClientSuggestions::AskServer
         },
-        message: key == Some(parser::MESSAGE),
     }
 }
 

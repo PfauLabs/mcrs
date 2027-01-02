@@ -10,7 +10,6 @@ pub struct ColumnStructures(pub ChunkStructures);
 #[derive(Clone, Debug, Default, bevy_ecs::component::Component)]
 pub struct ColumnRecord {
     pub inhabited_time: i64,
-    pub last_update: i64,
     pub retrogen: Option<RetroGen>,
     pub post_processing: Vec<Vec<i16>>,
     pub upgrade_data: UpgradeData,

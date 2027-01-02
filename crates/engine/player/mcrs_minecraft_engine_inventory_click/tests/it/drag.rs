@@ -29,30 +29,15 @@ use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_registry_fixtures::item_table;
 
-fn table(components: &[&str]) -> ItemTable {
-    let sources: Vec<String> = (0u16..)
-        .zip(components)
-        .map(|(id, components)| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {components}}}}}"#
-            )
-        })
-        .collect();
-    let names = report_names().expect("the report names load");
-    bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        names,
+pub(crate) fn table(components: &[&str]) -> ItemTable {
+    item_table(
+        (0u16..)
+            .zip(components)
+            .map(|(id, components)| (format!("minecraft:item_{id}"), *components)),
     )
-    .expect("the test items bake")
-    .table
 }
 
 fn drag(button: u8, clicked: Clicked) -> Click {
@@ -63,11 +48,11 @@ fn drag(button: u8, clicked: Clicked) -> Click {
     }
 }
 
-struct Fixture {
-    app: App,
-    viewer: Entity,
-    clicker: MenuClicker,
-    id: RequestId,
+pub(crate) struct Fixture {
+    pub(crate) app: App,
+    pub(crate) viewer: Entity,
+    pub(crate) clicker: MenuClicker,
+    pub(crate) id: RequestId,
 }
 
 pub(crate) fn request(planned: MenuClick<'_>, id: RequestId) -> Request {
@@ -77,9 +62,12 @@ pub(crate) fn request(planned: MenuClick<'_>, id: RequestId) -> Request {
     }
 }
 
-fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
+pub(crate) fn open_inventory(
+    table: ItemTable,
+    carried: Option<ItemStack>,
+    held: impl IntoIterator<Item = (u16, ItemStack)>,
+) -> Fixture {
     let mut app = App::new();
-    let table = table(&[r#"{"minecraft:max_stack_size": 64}"#]);
     app.insert_resource(table)
         .add_plugins((ItemPlugin, MenuPlugin, MenuClickPlugin));
     let source = app.allocate_request_source().unwrap();
@@ -92,10 +80,11 @@ fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
     let cursor = world.spawn(Slots::new(1)).id();
     let parts = MenuParts::new([viewer, craft_grid, craft_result]).unwrap();
     let mut commands = world.commands();
-    let stack = |count| ItemStack::new(Kind(0), Count::new(count).unwrap());
-    commands.spawn_stack(stack(carried)).put_at(cursor, 0);
-    for &(index, count) in held {
-        commands.spawn_stack(stack(count)).put_at(viewer, index);
+    if let Some(carried) = carried {
+        commands.spawn_stack(carried).put_at(cursor, 0);
+    }
+    for (index, stack) in held {
+        commands.spawn_stack(stack).put_at(viewer, index);
     }
     commands
         .entity(viewer)
@@ -116,34 +105,6 @@ fn open_inventory(carried: u8, held: &[(u16, u8)]) -> Fixture {
     }
 }
 
-#[test]
-fn two_drag_clicks_in_one_system_see_each_other() {
-    let Fixture {
-        mut app,
-        viewer,
-        clicker,
-        id,
-    } = open_inventory(8, &[]);
-
-    let ends = app
-        .world_mut()
-        .run_system_once(move |mut clicks: MenuClicks| {
-            [
-                drag(0, Clicked::Outside),
-                drag(1, Clicked::Entry(36)),
-                drag(1, Clicked::Entry(37)),
-                drag(2, Clicked::Outside),
-            ]
-            .map(|click| {
-                let planned = clicks.plan(viewer, click, clicker, None).unwrap();
-                request(planned, id).ops().count()
-            })
-        })
-        .unwrap();
-
-    assert_eq!(ends, [0, 0, 0, 2]);
-}
-
 fn split_ops(request: &Request) -> Vec<(SlotRef, SlotRef, u8)> {
     request
         .ops()
@@ -156,12 +117,14 @@ fn split_ops(request: &Request) -> Vec<(SlotRef, SlotRef, u8)> {
 
 #[test]
 fn a_click_uses_only_the_shown_entries() {
+    let table = table(&[r#"{"minecraft:max_stack_size": 64}"#]);
+    let stack = |count| ItemStack::new(Kind(0), Count::new(count).unwrap());
     let Fixture {
         mut app,
         viewer,
         clicker,
         id,
-    } = open_inventory(6, &[(9, 63), (0, 5)]);
+    } = open_inventory(table, Some(stack(6)), [(9, stack(63)), (0, stack(5))]);
 
     let hidden = Err(MenuClickError::Click(ClickError::NoSuchEntry));
     let (pick_up_ops, drag_ops, quick_move_ops) = app

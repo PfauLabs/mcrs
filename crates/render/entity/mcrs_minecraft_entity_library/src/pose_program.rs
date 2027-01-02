@@ -753,14 +753,6 @@ fn channel_name(kind: ChannelKind) -> &'static str {
     }
 }
 
-fn axis_name(axis: usize) -> &'static str {
-    match axis {
-        0 => "x",
-        1 => "y",
-        _ => "z",
-    }
-}
-
 fn literal(value: f32) -> String {
     format!("bitcast<f32>({:#010x}u)", value.to_bits())
 }
@@ -1054,7 +1046,7 @@ impl Generator<'_> {
         }
         let keys = &channel.keyframes;
         let mut out = String::from("        var v = vec3<f32>(0.0);\n");
-        let Some(last) = keys.len().checked_sub(1) else {
+        let (Some(first), Some(last)) = (keys.first(), keys.last()) else {
             return Ok(out);
         };
         let side = |generator: &mut Self, value: &VectorValue| {
@@ -1071,9 +1063,6 @@ impl Generator<'_> {
                 }
             }
             Ok::<String, PoseProgramError>(format!("vec3<f32>({})", axes.join(", ")))
-        };
-        let (Some(first), Some(last)) = (keys.first(), keys.get(last)) else {
-            return Ok(out);
         };
         let pre = side(self, &first.pre)?;
         let _ = writeln!(
@@ -1120,11 +1109,7 @@ impl Generator<'_> {
         );
         for (axis, slot) in state_axes.into_iter().enumerate() {
             if let Some(slot) = slot {
-                let _ = writeln!(
-                    out,
-                    "        v.{} = input_value(ctx, {slot}u);",
-                    axis_name(axis)
-                );
+                let _ = writeln!(out, "        v[{axis}] = input_value(ctx, {slot}u);");
             }
         }
         Ok(out)

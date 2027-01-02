@@ -96,7 +96,7 @@ pub(crate) fn assign_skins(
         return;
     };
     let rebuilt = slots.generation != Some(assets.generation);
-    if slots.generation != Some(assets.generation) {
+    if rebuilt {
         slots.generation = Some(assets.generation);
     }
     let first = assets.library.skin_variants.start;

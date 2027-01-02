@@ -34,7 +34,7 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateTags;
-use mcrs_minecraft_registries::{CurrentRegistries, Diagnostics, Registries, RegistriesBuilder};
+use mcrs_minecraft_registries::{CurrentRegistries, Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_receive::{Received, receive};
 use mcrs_minecraft_resource::EnabledFeatures;
 
@@ -198,7 +198,7 @@ fn refuse<E: std::fmt::Display>(error: &E) -> ! {
 pub fn load_registries(
     configuration: &LastConfiguration,
     corpus: Option<&LocalCorpus>,
-) -> Result<(Registries, Diagnostics), ReceiveError> {
+) -> Result<Registries, ReceiveError> {
     let builder = RegistriesBuilder::new(declarations(REPORTS, Vec::new())?)
         .map_err(ReceiveError::Registries)?;
     let vanilla = corpus.filter(|_| configuration.vanilla_known);
@@ -206,11 +206,13 @@ pub fn load_registries(
         let source: &dyn PackSource = &corpus.0;
         move |path: &str| read_vanilla(source, path)
     });
-    receive(builder, &configuration.received, read).map_err(ReceiveError::Registries)
+    receive(builder, &configuration.received, read)
+        .map(|(registries, _)| registries)
+        .map_err(ReceiveError::Registries)
 }
 
 fn install(
-    (registries, _): (Registries, Diagnostics),
+    registries: Registries,
     (assets, blocks): (&AssetServer, &Blocks),
     (cache, current): (&ItemTableCache, Option<&ItemTable>),
     mut commands: Commands<'_, '_>,
@@ -243,6 +245,17 @@ fn install(
     Ok(())
 }
 
+fn load_and_install(
+    configuration: &LastConfiguration,
+    corpus: Option<&LocalCorpus>,
+    (assets, blocks): (&AssetServer, &Blocks),
+    (cache, current): (&ItemTableCache, Option<&ItemTable>),
+    commands: Commands<'_, '_>,
+) -> Result<(), ReceiveError> {
+    let registries = load_registries(configuration, corpus)?;
+    install(registries, (assets, blocks), (cache, current), commands)
+}
+
 fn load_server_registries(
     event: On<RegistriesReceived>,
     connections: Query<&LastConfiguration>,
@@ -265,14 +278,13 @@ fn load_server_registries(
             return;
         }
     };
-    let installed = load_registries(&configuration, corpus.as_deref()).and_then(|loaded| {
-        install(
-            loaded,
-            (&assets, &blocks),
-            (&cache, current.as_deref()),
-            commands.reborrow(),
-        )
-    });
+    let installed = load_and_install(
+        &configuration,
+        corpus.as_deref(),
+        (&assets, &blocks),
+        (&cache, current.as_deref()),
+        commands.reborrow(),
+    );
     match installed {
         Ok(()) => {
             commands.entity(event.entity).insert(configuration);
@@ -310,14 +322,13 @@ fn replace_server_tags(
     };
     last.received
         .replace_members(received_tags(update.registries));
-    let installed = load_registries(&last, corpus.as_deref()).and_then(|loaded| {
-        install(
-            loaded,
-            (&assets, &blocks),
-            (&cache, current.as_deref()),
-            commands.reborrow(),
-        )
-    });
+    let installed = load_and_install(
+        &last,
+        corpus.as_deref(),
+        (&assets, &blocks),
+        (&cache, current.as_deref()),
+        commands.reborrow(),
+    );
     if let Err(error) = installed {
         refuse_packet(
             commands.reborrow(),
@@ -370,10 +381,25 @@ fn derive_clock_markers(registries: Res<CurrentRegistries>, mut commands: Comman
 }
 
 #[cfg(test)]
+pub(crate) fn registries_app(plugin: ClientRegistriesPlugin) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        TaskPoolPlugin::default(),
+        bevy::asset::AssetPlugin {
+            watch_for_changes_override: Some(false),
+            ..Default::default()
+        },
+        plugin,
+    ));
+    app.finish();
+    app.cleanup();
+    app
+}
+
+#[cfg(test)]
 mod tests {
     use std::sync::LazyLock;
 
-    use bevy::asset::AssetPlugin;
     use bevy::ecs::change_detection::Tick;
     use bevy::ecs::system::RunSystemOnce;
     use bevy::prelude::*;
@@ -384,14 +410,14 @@ mod tests {
     use mcrs_minecraft_item_stack::Prototypes;
     use mcrs_minecraft_item_stack_fixtures::report_names;
     use mcrs_minecraft_item_table::ItemTable;
-    use mcrs_minecraft_registries::{ClientPacks, Diagnostics, Registries};
+    use mcrs_minecraft_registries::{ClientPacks, Registries};
     use mcrs_minecraft_registry_fixtures::{
         load_received, sent_by, test_item_table, test_registries,
     };
 
     use super::{
         ClientRegistriesPlugin, ItemTableCache, LastConfiguration, REPORTS, install,
-        load_registries,
+        load_registries, registries_app,
     };
 
     static WITHOUT_ONE_BLOCK_TAG: LazyLock<Registries> = LazyLock::new(|| {
@@ -411,7 +437,7 @@ mod tests {
             received: sent_by(test_registries(), ClientPacks::Unknown),
             ..LastConfiguration::default()
         };
-        let (registries, _) = load_registries(&configuration, None).unwrap();
+        let registries = load_registries(&configuration, None).unwrap();
         let items = test_item_table();
         let names = RegistryNames::new(&registries, &items);
         assert_eq!(
@@ -442,7 +468,7 @@ mod tests {
                       current: Option<Res<ItemTable>>,
                       mut commands: Commands| {
                     install(
-                        (registries.clone(), Diagnostics::default()),
+                        registries.clone(),
                         (&assets, &blocks),
                         (&cache, current.as_deref()),
                         commands.reborrow(),
@@ -480,17 +506,7 @@ mod tests {
             },
         ];
         for case in cases {
-            let mut app = App::new();
-            app.add_plugins((
-                TaskPoolPlugin::default(),
-                AssetPlugin {
-                    watch_for_changes_override: Some(false),
-                    ..Default::default()
-                },
-                ClientRegistriesPlugin::default(),
-            ));
-            app.finish();
-            app.cleanup();
+            let mut app = registries_app(ClientRegistriesPlugin::default());
 
             let first = install_session(&mut app, test_registries());
             let second = install_session(&mut app, case.second);
@@ -508,20 +524,10 @@ mod tests {
 
     #[test]
     fn deferred_block_definitions_arrive_after_finish_and_not_before() {
-        let mut app = App::new();
-        app.add_plugins((
-            TaskPoolPlugin::default(),
-            AssetPlugin {
-                watch_for_changes_override: Some(false),
-                ..Default::default()
-            },
-            ClientRegistriesPlugin {
-                defer_definitions: true,
-                ..default()
-            },
-        ));
-        app.finish();
-        app.cleanup();
+        let mut app = registries_app(ClientRegistriesPlugin {
+            defer_definitions: true,
+            ..default()
+        });
         assert!(app.world().get_resource::<Blocks>().is_none());
 
         let started = std::time::Instant::now();

@@ -26,7 +26,7 @@ pub use sorted_json::sorted_json;
 #[cfg(not(target_family = "wasm"))]
 pub use test_corpus::{
     SWORD_TABLE, TestCorpus, block_state, block_tags, blocks, corpus, corpus_state_of, item_kind,
-    read_json_directory, sword, test_corpus, test_item_table,
+    item_table, read_json_directory, sword, test_corpus, test_item_table,
 };
 #[cfg(not(target_family = "wasm"))]
 pub use test_registries::{

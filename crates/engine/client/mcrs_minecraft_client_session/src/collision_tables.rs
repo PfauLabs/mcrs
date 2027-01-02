@@ -38,29 +38,17 @@ pub(crate) fn build_collision_tables(
 
 #[cfg(test)]
 mod tests {
-    use bevy::asset::AssetPlugin;
-    use bevy::prelude::*;
     use mcrs_minecraft_block::definition::Blocks;
     use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_registries::CurrentRegistries;
     use mcrs_minecraft_registry_fixtures::test_registries;
 
     use super::ClientPhysicsTables;
-    use crate::registries::ClientRegistriesPlugin;
+    use crate::registries::{ClientRegistriesPlugin, registries_app};
 
     #[test]
     fn the_collision_tables_follow_the_session_registries() {
-        let mut app = App::new();
-        app.add_plugins((
-            TaskPoolPlugin::default(),
-            AssetPlugin {
-                watch_for_changes_override: Some(false),
-                ..Default::default()
-            },
-            ClientRegistriesPlugin::default(),
-        ));
-        app.finish();
-        app.cleanup();
+        let mut app = registries_app(ClientRegistriesPlugin::default());
         app.insert_resource(CurrentRegistries::new(test_registries().clone()));
         app.update();
 

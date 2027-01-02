@@ -8,9 +8,7 @@ use mcrs_minecraft_mob_control::MobShape;
 use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
-use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
@@ -39,26 +37,7 @@ pub(crate) fn steer(
         |at| blocks.holds(at, BlockFlags::WATER),
         |at| blocks.floor_level(at),
     );
-    let mut next = *steering;
-    if let Some(set) = out.steering {
-        next = Steering {
-            input: MoveInput {
-                sideways: set.sideways,
-                vertical: set.vertical,
-                forward: set.forward,
-            },
-            jump: set.jump,
-            speed: set.speed,
-            ..next
-        };
-    }
-    let current = input.rotations;
-    next.wanted = WantedRotation {
-        yaw: out.yaw.unwrap_or(current.yaw),
-        pitch: out.pitch.unwrap_or(current.pitch),
-        head_yaw: out.head_yaw.unwrap_or(current.head_yaw),
-    };
-    steering.set_if_neq(next);
+    steering.set_if_neq(out);
 }
 
 pub(crate) fn control_input(
@@ -73,14 +52,13 @@ pub(crate) fn control_input(
     let has_step_top = !feet_block
         .flags
         .intersects(BlockFlags::DOOR | BlockFlags::FENCE);
-    let marks = [
-        (walker.state.flags.on_ground, MobStateFlags::ON_GROUND),
-        (
-            walker.state.fluid.in_water() || walker.state.fluid.in_lava(),
-            MobStateFlags::IN_LIQUID,
-        ),
-        (walker.floats, MobStateFlags::FLOATS),
-    ];
+    let mut flags = MobStateFlags::empty();
+    flags.set(MobStateFlags::ON_GROUND, walker.state.flags.on_ground);
+    flags.set(
+        MobStateFlags::IN_LIQUID,
+        walker.state.fluid.in_water() || walker.state.fluid.in_lava(),
+    );
+    flags.set(MobStateFlags::FLOATS, walker.floats);
     ControlInput {
         tick,
         position,
@@ -91,10 +69,7 @@ pub(crate) fn control_input(
             step_height: walker.step_height,
             head_yaw_limit: walker.head_limits.head_yaw_limit,
         },
-        flags: marks
-            .into_iter()
-            .filter(|(set, _)| *set)
-            .fold(MobStateFlags::NONE, |flags, (_, flag)| flags.union(flag)),
+        flags,
         sideways: steering.input.sideways,
         speed: steering.speed,
         movement_speed: walker.movement_speed,

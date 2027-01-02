@@ -19,7 +19,8 @@ use crate::dimension_change::DimensionChangeError;
 use mcrs_minecraft_engine_player_state::{
     Arrival, ChangeGameMode, EntityTeleportRequest, TeleportRefusal,
 };
-use mcrs_minecraft_engine_player_swing::{PlayerSwing, SwingPlayer, SwingSource};
+use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
+use mcrs_minecraft_swing::SwingTracker;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PlayerOrderSet;
@@ -103,7 +104,7 @@ pub fn swing(
     if !entity.contains::<Player>() {
         return Err(DimensionChangeError::NoPlayer);
     }
-    if !entity.contains::<PlayerSwing>() {
+    if !entity.contains::<SwingTracker>() {
         return Err(DimensionChangeError::NoSwings);
     }
     world.trigger(SwingPlayer::new(

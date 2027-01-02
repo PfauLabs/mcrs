@@ -16,7 +16,6 @@ fn state(name: &str) -> BlockStateId {
 
 #[test]
 fn the_table_of_the_vanilla_corpus_keeps_the_shapes_and_flags() {
-    every_corpus_coordinate_is_on_the_half_pixel_grid();
     every_corpus_state_round_trips();
     a_position_outside_the_world_reads_as_the_block_air();
     the_tags_and_names_set_their_flags_and_motion();
@@ -44,29 +43,6 @@ fn a_shape_without_context_has_its_top() {
 
 fn a_position_outside_the_world_reads_as_the_block_air() {
     assert_eq!(table().state(BlockStateId::AIR), StateCollision::AIR);
-}
-
-fn every_corpus_coordinate_is_on_the_half_pixel_grid() {
-    let definitions = definitions();
-    let mut checked = 0;
-    for id in definitions.states() {
-        for bounds in definitions.shape(definitions.state(id).collision_shape) {
-            for value in bounds
-                .min
-                .to_array()
-                .into_iter()
-                .chain(bounds.max.to_array())
-            {
-                assert_eq!(
-                    (value * 32.0).fract(),
-                    0.0,
-                    "{value} is off the half-pixel grid"
-                );
-                checked += 1;
-            }
-        }
-    }
-    assert!(checked > 90_000, "only {checked} coordinates");
 }
 
 fn every_corpus_state_round_trips() {

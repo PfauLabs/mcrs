@@ -29,7 +29,6 @@ pub struct Observation {
 pub struct VelocityCandidates {
     values: [DVec3; 3],
     count: usize,
-    pub vertical_known: bool,
 }
 
 impl VelocityCandidates {
@@ -120,6 +119,5 @@ pub fn observed_velocity<W: CollisionWorld, B: EntityColliders>(
     VelocityCandidates {
         values,
         count: clips.len(),
-        vertical_known: !(observation.flight && flags.vertical_collision),
     }
 }

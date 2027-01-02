@@ -55,18 +55,12 @@ fn body(position: DVec3, velocity: DVec3) -> BodyState {
     }
 }
 
-fn tick(
-    world: &TestWorld,
-    kind: EntityType,
-    body: BodyState,
-    steering: Steering,
-) -> (BodyState, Vec<BlockAction>) {
-    tick_in(world, kind, body, steering, LavaCurrent::Normal)
+fn tick(world: &TestWorld, body: BodyState, steering: Steering) -> (BodyState, Vec<BlockAction>) {
+    tick_in(world, body, steering, LavaCurrent::Normal)
 }
 
 fn tick_in(
     world: &TestWorld,
-    kind: EntityType,
     mut body: BodyState,
     steering: Steering,
     lava_current: LavaCurrent,
@@ -74,7 +68,7 @@ fn tick_in(
     let tables = Tables::new(common::table().clone());
     let mut world = world.clone();
     world.build_masks(&tables.collision);
-    let size = EntitySize::of(kind);
+    let size = EntitySize::of(EntityType::Pig);
     let dimensions = Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height);
     let row = MotionRow::living(Category::Walker, dimensions);
     let orientation = OrientationState::default();
@@ -121,15 +115,15 @@ fn assert_near(actual: DVec3, expected: DVec3, case: &str) {
 #[test]
 fn fld_phy_002_and_003_a_mob_slows_and_sinks_in_a_fluid() {
     let cases = [
-        (EntityType::Pig, "water", 8.0, [0.08, -0.005]),
-        (EntityType::Pig, "lava", 8.0, [0.05, -0.02]),
-        (EntityType::Pig, "lava[level=6]", 2.0, [0.05, -0.025]),
+        ("water", 8.0, [0.08, -0.005]),
+        ("lava", 8.0, [0.05, -0.02]),
+        ("lava[level=6]", 2.0, [0.05, -0.025]),
     ];
-    for (kind, fluid, amount, [x, y]) in cases {
+    for (fluid, amount, [x, y]) in cases {
         let world = world(&[([-4, 0, -4], [4, 0, 4], fluid)]);
         let start = body(MIDDLE, DVec3::new(0.1, 0.0, 0.0));
-        let (end, _) = tick(&world, kind, start, Steering::default());
-        let case = format!("{kind:?} in {fluid}");
+        let (end, _) = tick(&world, start, Steering::default());
+        let case = format!("pig in {fluid}");
         assert_near(end.velocity, DVec3::new(x, y, 0.0), &case);
         let height = f64::from(amount / 9.0_f32);
         let expected = if fluid == "water" {
@@ -160,7 +154,7 @@ fn fld_det_003_and_phy_001_a_path_through_water_removes_the_fall() {
             fall_distance: 10.0,
             ..body(MIDDLE + DVec3::Y * 1.5, DVec3::new(0.0, -3.0, 0.0))
         };
-        let (end, actions) = tick(&world, EntityType::Pig, start, Steering::default());
+        let (end, actions) = tick(&world, start, Steering::default());
         let expected = FluidContact {
             path_water: is_water,
             ..FluidContact::default()
@@ -176,7 +170,7 @@ fn fld_det_003_and_phy_001_a_path_through_water_removes_the_fall() {
         fall_distance: 4.0,
         ..body(MIDDLE, DVec3::ZERO)
     };
-    let (end, _) = tick(&lava, EntityType::Pig, start, Steering::default());
+    let (end, _) = tick(&lava, start, Steering::default());
     assert_eq!(end.fall_distance, 2.0);
 }
 
@@ -201,43 +195,38 @@ fn fld_cur_002_the_current_pushes_the_types_that_it_can_push() {
     let cases = [
         (
             "pig on a slope",
-            EntityType::Pig,
             world(&water),
             LavaCurrent::Normal,
             [0.0112, 0.0],
         ),
         (
             "pig in slow lava",
-            EntityType::Pig,
             world(&lava),
             LavaCurrent::Normal,
             [0.00225, 0.0],
         ),
         (
             "pig in fast lava",
-            EntityType::Pig,
             world(&lava),
             LavaCurrent::Fast,
             [0.0035, 0.0],
         ),
         (
             "pig beside a wall",
-            EntityType::Pig,
             world(&shaft("stone")),
             LavaCurrent::Normal,
             [0.0, -0.0162],
         ),
         (
             "pig beside ice",
-            EntityType::Pig,
             world(&shaft("ice")),
             LavaCurrent::Normal,
             [0.0, -0.005],
         ),
     ];
-    for (case, kind, world, lava_current, [x, y]) in cases {
+    for (case, world, lava_current, [x, y]) in cases {
         let start = body(MIDDLE, DVec3::ZERO);
-        let (end, _) = tick_in(&world, kind, start, Steering::default(), lava_current);
+        let (end, _) = tick_in(&world, start, Steering::default(), lava_current);
         assert_near(
             end.velocity * DVec3::new(1.0, f64::from(u8::from(y != 0.0)), 1.0),
             DVec3::new(x, y, 0.0),
@@ -260,12 +249,7 @@ fn fld_bbl_001_a_bubble_column_moves_a_mob_up_or_down() {
             ([0, 0, 0], [0, 0, 0], column),
             ([-2, 1, -2], [2, 1, 2], above),
         ]);
-        let (end, _) = tick(
-            &world,
-            EntityType::Pig,
-            body(MIDDLE, DVec3::ZERO),
-            Steering::default(),
-        );
+        let (end, _) = tick(&world, body(MIDDLE, DVec3::ZERO), Steering::default());
         assert_near(
             end.velocity,
             DVec3::new(0.0, y, 0.0),
@@ -293,7 +277,7 @@ fn fld_phy_005_and_006_and_grv_019_a_jump_climbs_only_when_the_place_above_allow
     for (fills, height, [x, velocity_y], y) in cases {
         let world = world(fills);
         let start = body(MIDDLE + DVec3::Y * height, DVec3::new(x, velocity_y, 0.0));
-        let (end, _) = tick(&world, EntityType::Pig, start, jump);
+        let (end, _) = tick(&world, start, jump);
         assert_near(
             end.velocity,
             DVec3::new(0.0, y, 0.0),
@@ -307,7 +291,7 @@ fn fld_det_002_a_chunk_that_is_not_loaded_removes_the_contact() {
     let mut world = world(&[([12, 0, 4], [15, 0, 12], "water")]);
     let start = body(DVec3::new(15.5, 0.0, 8.5), DVec3::ZERO);
     let height = |world: &TestWorld| {
-        let (end, _) = tick(world, EntityType::Pig, start, Steering::default());
+        let (end, _) = tick(world, start, Steering::default());
         end.fluid.water_height
     };
     assert_eq!(height(&world), f64::from(8.0_f32 / 9.0));

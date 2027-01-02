@@ -78,7 +78,7 @@ removes the goal. A goal thus cannot outlive the state that it needs.
 The full evaluation runs each other tick (GOAL-FRM-002). The float goal asks for a jump for one tick.
 Thus it must act in each tick. A goal of a mind states this in its `KeyedGoal`, and the selector
 ticks such a running goal also between the evaluations. The mind gets these ticks through
-`MobAi::tick`, which each mind implements. A goal of a plugin cannot state this.
+`MobAi::tick`, which does nothing unless a mind implements it. A goal of a plugin cannot state this.
 
 The jump is a request of one tick in `Intents`. The control that writes `Steering` consumes it. No
 system must clear it. A goal of a plugin that holds `jump` drops the jump of the mind.
@@ -239,8 +239,8 @@ two applies in the order of the mob UUIDs.
 
 The stroll, the look at a player and the look around are vanilla behaviour. Thus they stay in the
 vanilla layer. `IdleGoals` is public there, so a mind of a plugin can use them without the vanilla
-mobs. `IdleGoal::keyed` gives the name and the flags of one idle goal, and `IDLE_RULES` gives the
-rules of a mind that has these goals. A plugin does not add the vanilla mobs for this.
+mobs. `IdleGoal::keyed` gives the name and the flags of one idle goal, and `IDLE_RESET_RANGE` gives the
+idle reset range of a mind that has these goals. A plugin does not add the vanilla mobs for this.
 
 ## Costs
 

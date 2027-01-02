@@ -49,12 +49,5 @@ fn the_library_and_every_lowered_form_validate_with_naga() {
             &format!("channel_{index}"),
         ));
     }
-    let module = naga::front::wgsl::parse_str(&source)
-        .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::empty(),
-    )
-    .validate(&module)
-    .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+    crate::wgsl::device::validate(&source).unwrap_or_else(|error| panic!("{error}"));
 }

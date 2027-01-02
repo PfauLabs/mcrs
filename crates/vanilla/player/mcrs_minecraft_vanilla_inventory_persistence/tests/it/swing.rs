@@ -3,7 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_engine_player_swing::{PlayerSwing, PlayerSwingPlugin};
+use mcrs_minecraft_engine_player_swing::PlayerSwingPlugin;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -14,6 +14,7 @@ use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_snbt::parse_compound;
+use mcrs_minecraft_swing::SwingTracker;
 use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
 
 use crate::fixture::TABLE;
@@ -35,7 +36,7 @@ fn setup_player(app: &mut App, mode: GameMode) -> Entity {
             Player,
             Owner(PlayerSession(1)),
             PlayerGameMode(mode),
-            PlayerSwing::default(),
+            SwingTracker::default(),
             Selected(0),
         ))
         .id();
@@ -54,8 +55,8 @@ fn hand_drop_triggers_default_main_whack_6_cooldown_and_ignores_empty_and_specta
         .hand_action(HandAction::DropOne);
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(player),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(player),
+        Some(&SwingTracker::default()),
         "SWG-SRC-003: dropping with an empty hand must not start a swing"
     );
 
@@ -78,7 +79,7 @@ fn hand_drop_triggers_default_main_whack_6_cooldown_and_ignores_empty_and_specta
         .hand_action(HandAction::DropOne);
     app.update();
 
-    let tracker = app.world().get::<PlayerSwing>(player).unwrap().0;
+    let tracker = *app.world().get::<SwingTracker>(player).unwrap();
     assert!(
         !tracker.can_start(23),
         "SWG-CMP-002: drop swing (whack, duration 6) must block at T + 3"
@@ -95,7 +96,7 @@ fn hand_drop_triggers_default_main_whack_6_cooldown_and_ignores_empty_and_specta
         .hand_action(HandAction::DropStack);
     app.update();
 
-    let tracker = app.world().get::<PlayerSwing>(player).unwrap().0;
+    let tracker = *app.world().get::<SwingTracker>(player).unwrap();
     assert!(
         !tracker.can_start(33),
         "SWG-SRC-003: DropStack (DropAllItems) starts default main whack-6 cooldown"
@@ -114,8 +115,8 @@ fn hand_drop_triggers_default_main_whack_6_cooldown_and_ignores_empty_and_specta
         .hand_action(HandAction::DropOne);
     app.update();
     assert_eq!(
-        app.world().get::<PlayerSwing>(spectator),
-        Some(&PlayerSwing::default()),
+        app.world().get::<SwingTracker>(spectator),
+        Some(&SwingTracker::default()),
         "SWG-SRC-003: spectator drop must not trigger a swing"
     );
 }

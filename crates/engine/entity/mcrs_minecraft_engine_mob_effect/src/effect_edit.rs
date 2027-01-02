@@ -97,7 +97,7 @@ fn edit_effects(world: &mut World, target: Entity, action: EffectAction) {
 
 fn apply(effects: &mut ActiveEffects, action: EffectAction, changes: &mut Vec<EffectChange>) {
     let _ = match action {
-        EffectAction::Add(effect) => effects.add(effect, |_| true, changes),
+        EffectAction::Add(effect) => effects.add(effect, changes),
         EffectAction::Remove(kind) => effects.remove(kind, changes),
         EffectAction::Clear => effects.clear(changes),
     };

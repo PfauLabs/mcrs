@@ -23,7 +23,7 @@ pub use goal_names::PREY_TARGET;
 pub use goal_names::RESET_UNIVERSAL_ANGER;
 pub use goal_names::SKELETON_TARGET;
 pub use goal_names::STROLL;
-pub use idle_goals::IDLE_RULES;
+pub use idle_goals::IDLE_RESET_RANGE;
 pub use idle_goals::IdleGoal;
 pub use idle_goals::IdleGoals;
 pub use panic::panic_destination;

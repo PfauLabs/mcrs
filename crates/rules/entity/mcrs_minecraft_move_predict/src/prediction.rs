@@ -184,22 +184,26 @@ impl Prediction {
         outcome
     }
 
+    fn record(&mut self, tick: &ClientTick) -> Record {
+        let mut start = mem::take(&mut self.spare);
+        start.clear();
+        start.extend(self.candidates());
+        Record {
+            start,
+            tick: tick.clone(),
+            reference: self.reference,
+            rollback: self.rollback.clone(),
+            explored: false,
+        }
+    }
+
     fn follow<W: CollisionWorld, B: EntityColliders>(
         &mut self,
         view: View<'_, W, B>,
         pushers: &[Pusher],
         tick: &ClientTick,
     ) {
-        let mut start = mem::take(&mut self.spare);
-        start.clear();
-        start.extend(self.candidates());
-        let mut record = Record {
-            start,
-            tick: tick.clone(),
-            reference: self.reference,
-            rollback: self.rollback.clone(),
-            explored: false,
-        };
+        let mut record = self.record(tick);
         let context = Context {
             view,
             pushers,
@@ -223,16 +227,7 @@ impl Prediction {
         pushers: &[Pusher],
         tick: &ClientTick,
     ) -> Outcome {
-        let mut start = mem::take(&mut self.spare);
-        start.clear();
-        start.extend(self.candidates());
-        let mut record = Record {
-            start,
-            tick: tick.clone(),
-            reference: self.reference,
-            rollback: self.rollback.clone(),
-            explored: false,
-        };
+        let mut record = self.record(tick);
         let mut steps = 0;
         let context = Context {
             view,

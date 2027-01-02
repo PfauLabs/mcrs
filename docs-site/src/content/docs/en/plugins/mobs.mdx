@@ -96,7 +96,7 @@ The flags say what a goal controls: `move`, `look`, `target`, `jump`, or nothing
 
 The panic of a pig has the priority 1 and its stroll has 6. The pet goal above has 3: a hit pig panics, and no stroll starts while the pig follows you.
 
-The farm animals and the wolf stay afloat in water and lava through the goal `FLOAT`. A goal of a mind that must act in each game tick, not each other tick, is built with `KeyedGoal::every_tick`. Each mind implements `MobAi::tick`, which gives these ticks to its goals. A goal of a plugin does not have these ticks. A jump is a request that lasts one tick: a mind sets `Intents::jump`, and a system of your plugin calls `MobControl::jump`. A running goal of a plugin with the flag `jump` drops the jumps of the mind.
+The farm animals and the wolf stay afloat in water and lava through the goal `FLOAT`. A goal of a mind that must act in each game tick, not each other tick, is built with `KeyedGoal::every_tick`. A mind gives these ticks to its goals in `MobAi::tick`, which does nothing by default. A goal of a plugin does not have these ticks. A jump is a request that lasts one tick: a mind sets `Intents::jump`, and a system of your plugin calls `MobControl::jump`. A running goal of a plugin with the flag `jump` drops the jumps of the mind.
 
 ## Remove a goal of the mind
 
@@ -121,7 +121,7 @@ The removal acts at the next full evaluation: a goal that runs stops, and it doe
 
 ## Use the idle goals in your mind
 
-The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
+The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RESET_RANGE` is the value that such a mind returns from `MobAi::idle_reset_range`.
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="const GOALS" title="The goals of the mind" />
 
@@ -298,7 +298,7 @@ The component `PathFlags` of `mcrs_minecraft_pathfind` says which ways the path 
 | `WALK_OVER_FENCES` | Accepts a node on top of a fence. From level ground, the mob also needs a step height of 1.5 or more |
 
 ```rust
-commands.entity(mob).insert(PathFlags::default().without(PathFlags::PASS_DOORS));
+commands.entity(mob).insert(PathFlags::default().difference(PathFlags::PASS_DOORS));
 ```
 
 The next search reads the new flags. The walk along a path also reads `WATER_SURFACE`, in each tick. A change does not start a search, and a new order for the same target can keep the old path. To search at once, call `Navigation::stop`, and give the order in a later tick.

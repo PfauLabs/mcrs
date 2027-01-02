@@ -14,7 +14,6 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_menu::worn_slot;
 use mcrs_minecraft_inventory_player::ArmourLock;
 use mcrs_minecraft_inventory_player::Holder;
-use mcrs_minecraft_inventory_player::Offer;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_player::SlotFilter;
 use mcrs_minecraft_inventory_player::SlotRule;
@@ -67,7 +66,7 @@ pub(crate) fn armour_place(world: &World, query: &GateQuery) -> Filter {
     let wear = equippable
         .filter(|equippable| player.admitted_by(equippable.allowed_entities))
         .and_then(|equippable| worn_slot(equippable.slot));
-    rule.filter.place(Offer { wear })
+    rule.filter.place(wear)
 }
 
 pub(crate) fn armour_take(world: &World, query: &GateQuery) -> Filter {

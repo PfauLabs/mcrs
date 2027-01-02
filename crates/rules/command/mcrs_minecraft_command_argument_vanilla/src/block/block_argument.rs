@@ -53,21 +53,11 @@ impl<'a> BlockPredicate<'a> {
                 .iter()
                 .find(|property| name == *property.name)
                 .and_then(|property| block.value_of(state, &property.name))
-                .is_some_and(|value| value_text_is(value, text))
+                .is_some_and(|value| {
+                    text.as_unescaped()
+                        .is_some_and(|text| value.renders_to(text))
+                })
         })
-    }
-}
-
-fn integer(text: StringValue<'_>) -> Option<i32> {
-    text.as_unescaped()?.parse().ok()
-}
-
-fn value_text_is(value: &PropertyValue, text: StringValue<'_>) -> bool {
-    match value {
-        PropertyValue::Str(name) => text == **name,
-        PropertyValue::Bool(true) => text == "true",
-        PropertyValue::Bool(false) => text == "false",
-        PropertyValue::Int(number) => integer(text) == Some(*number),
     }
 }
 
@@ -112,7 +102,7 @@ struct BlockPairs<'s, 'a> {
     properties: &'s [BlockProperty],
     block: SpannedIdentifier<'a>,
     list: usize,
-    named: u64,
+    named: PropertySet,
 }
 
 impl<'a> Pairs<'a> for BlockPairs<'_, 'a> {
@@ -159,16 +149,13 @@ impl<'a> Pairs<'a> for BlockPairs<'_, 'a> {
         else {
             return Err(BlockError::PropertyUnknown { block, name });
         };
-        let bit = 1u64
-            .checked_shl(u32::try_from(index).unwrap_or(u32::MAX))
-            .unwrap_or(0);
-        if self.named & bit != 0 {
+        if self.named.contains(index) {
             return Err(BlockError::PropertyDuplicate {
                 name,
                 subject: BlockSubject::Block(block),
             });
         }
-        self.named |= bit;
+        self.named = self.named.with(index).unwrap_or(self.named);
         Ok(index)
     }
 
@@ -189,10 +176,10 @@ impl<'a> Pairs<'a> for BlockPairs<'_, 'a> {
         let value = StringArgument::Phrase.read(reader)?;
         let text = StringValue::new(reader.input(), value);
         let valid = self.properties.get(property).is_some_and(|property| {
-            property
-                .values
-                .iter()
-                .any(|known| value_text_is(known, text))
+            property.values.iter().any(|known| {
+                text.as_unescaped()
+                    .is_some_and(|text| known.renders_to(text))
+            })
         });
         if !valid {
             reader.set_cursor(start);
@@ -299,7 +286,7 @@ fn block_list<'a, L: BlockLookup>(
             properties: lookup.block_properties(id).unwrap_or_default(),
             block,
             list,
-            named: 0,
+            named: PropertySet::EMPTY,
         },
     );
     while pairs.next(reader)?.is_some() {}
@@ -468,20 +455,16 @@ impl<L: BlockLookup> Argument<Source<'_, L>> for BlockStateArgument {
 }
 
 pub trait BlockLookup: Lookup {
-    fn block_properties(&self, block: ResourceLocation<'_>) -> Option<&[BlockProperty]>;
-
-    fn has_block_entity(&self, block: ResourceLocation<'_>) -> bool;
-}
-
-impl BlockLookup for NoLookup {
-    fn block_properties(&self, _: ResourceLocation<'_>) -> Option<&[BlockProperty]> {
+    fn block_properties(&self, _block: ResourceLocation<'_>) -> Option<&[BlockProperty]> {
         None
     }
 
-    fn has_block_entity(&self, _: ResourceLocation<'_>) -> bool {
+    fn has_block_entity(&self, _block: ResourceLocation<'_>) -> bool {
         false
     }
 }
+
+impl BlockLookup for NoLookup {}
 
 const DIGITS: &str = "0123456789";
 

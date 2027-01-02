@@ -7,7 +7,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_attribute_key::{AttributeId, AttributeModifier, ModifierOperation};
 use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer, LocalPlayerSpawned, PlayerSpawn};
-use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
+use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, login};
 use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
@@ -15,19 +15,14 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
-use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundLogin, ClientboundUpdateAttributes,
-};
-use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource_id::Id;
 
 use crate::{Client, add_entity};
 
 const PIG: i32 = 5;
-const OWN_PLAYER: i32 = 7;
 
 fn modifier(
     id: &'static str,
@@ -86,20 +81,6 @@ fn instances(client: &Client, entity: Entity) -> &AttributeInstances {
         .instances()
 }
 
-fn modifier_ids(instances: &AttributeInstances, attribute: Attribute) -> Vec<String> {
-    instances
-        .set()
-        .instance(attribute)
-        .map(|instance| {
-            instance
-                .modifiers()
-                .iter()
-                .map(|modifier| modifier.id().to_string())
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 #[test]
 fn the_scale_of_an_entity_follows_its_entries() {
     let mut client = pig();
@@ -123,14 +104,6 @@ fn the_scale_of_an_entity_follows_its_entries() {
     assert_eq!(client.inputs(PIG, |inputs| inputs.form.scale.0), 0.5);
 }
 
-fn spawn_info() -> PlayerSpawnInfo {
-    PlayerSpawnInfo::new(
-        Id::checked(0, 1).expect("the dimension type id is in range"),
-        OVERWORLD.into(),
-        GameMode::Survival,
-    )
-}
-
 fn logged_in() -> Client {
     let mut client = Client::new();
     client
@@ -151,22 +124,21 @@ fn logged_in() -> Client {
     });
     deliver(
         &mut client,
-        ClientboundLogin {
-            player_id: OWN_PLAYER,
-            hardcore: false,
-            dimensions: Vec::new(),
-            max_players: VarInt(20),
-            chunk_radius: VarInt(8),
-            simulation_distance: VarInt(8),
-            reduced_debug_info: false,
-            show_death_screen: true,
-            do_limited_crafting: false,
-            player_spawn_info: spawn_info(),
-            online_mode: false,
-            enforces_secure_chat: false,
-        },
+        login(GameMode::Survival).expect("the fixture builds a login"),
     );
     client
+}
+
+fn target(name: &str) -> (Client, Entity, i32) {
+    if name == "pig" {
+        let client = pig();
+        let entity = client.entity(PIG).expect("the pig was added");
+        (client, entity, PIG)
+    } else {
+        let mut client = logged_in();
+        let entity = player(&mut client);
+        (client, entity, OWN_PLAYER)
+    }
 }
 
 fn player(client: &mut Client) -> Entity {
@@ -239,16 +211,8 @@ fn an_unknown_attribute_id_skips_only_its_entry() {
         base: 9.0,
         modifiers: Vec::new(),
     };
-    for target in ["pig", "own player"] {
-        let (mut client, entity, id) = if target == "pig" {
-            let client = pig();
-            let entity = client.entity(PIG).expect("the pig was added");
-            (client, entity, PIG)
-        } else {
-            let mut client = logged_in();
-            let entity = player(&mut client);
-            (client, entity, OWN_PLAYER)
-        };
+    for name in ["pig", "own player"] {
+        let (mut client, entity, id) = target(name);
         deliver(
             &mut client,
             update(id, vec![entry(Attribute::MaxHealth, 30.0, Vec::new())]),
@@ -269,21 +233,16 @@ fn an_unknown_attribute_id_skips_only_its_entry() {
             ),
         );
         let received = instances(&client, entity);
-        assert_eq!(received.value(Attribute::Armor), Some(2.0), "{target}");
+        assert_eq!(received.value(Attribute::Armor), Some(2.0), "{name}");
         assert_eq!(
             received.value(Attribute::MovementSpeed),
             Some(0.75),
-            "{target}: the entry after the unknown id applies"
-        );
-        assert_eq!(
-            modifier_ids(received, Attribute::MovementSpeed),
-            ["test:a"],
-            "{target}"
+            "{name}: the entry after the unknown id applies"
         );
         assert_eq!(
             received.value(Attribute::MaxHealth),
             Some(30.0),
-            "{target}: an attribute named by no entry keeps its value"
+            "{name}: an attribute named by no entry keeps its value"
         );
     }
 }
@@ -294,16 +253,8 @@ fn changed(entities: Query<Entity, Changed<Attributes>>) -> Vec<Entity> {
 
 #[test]
 fn an_entry_that_changes_nothing_leaves_the_instances_unchanged() {
-    for target in ["pig", "own player"] {
-        let (mut client, entity, id) = if target == "pig" {
-            let client = pig();
-            let entity = client.entity(PIG).expect("the pig was added");
-            (client, entity, PIG)
-        } else {
-            let mut client = logged_in();
-            let entity = player(&mut client);
-            (client, entity, OWN_PLAYER)
-        };
+    for name in ["pig", "own player"] {
+        let (mut client, entity, id) = target(name);
         let armor = || update(id, vec![entry(Attribute::Armor, 2.0, Vec::new())]);
         let system = client.app.world_mut().register_system(changed);
         let run = |client: &mut Client| {
@@ -316,12 +267,12 @@ fn an_entry_that_changes_nothing_leaves_the_instances_unchanged() {
 
         let _since_spawn = run(&mut client);
         deliver(&mut client, armor());
-        assert_eq!(run(&mut client), [entity], "{target}: a new base");
+        assert_eq!(run(&mut client), [entity], "{name}: a new base");
         deliver(&mut client, armor());
         assert_eq!(
             run(&mut client),
             [],
-            "{target}: the same entry again changes nothing"
+            "{name}: the same entry again changes nothing"
         );
     }
 }

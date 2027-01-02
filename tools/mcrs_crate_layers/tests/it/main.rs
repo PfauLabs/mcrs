@@ -110,3 +110,69 @@ fn a_crate_depends_only_on_its_own_layer_and_the_layers_below() {
     }
     assert!(violations.is_empty(), "{}", violations.join("\n"));
 }
+
+struct Forbidden {
+    package: &'static str,
+    forbids: fn(&str) -> bool,
+}
+
+#[test]
+fn a_headless_or_plugin_free_crate_links_none_of_its_forbidden_crates() {
+    let rows = [
+        Forbidden {
+            package: "mcrs_minecraft_client_world",
+            forbids: |name| {
+                matches!(
+                    name,
+                    "bevy_render"
+                        | "bevy_winit"
+                        | "bevy_window"
+                        | "bevy_pbr"
+                        | "mcrs_minecraft_light_render"
+                        | "mcrs_minecraft_mesh"
+                ) || name.starts_with("mcrs_minecraft_render")
+            },
+        },
+        Forbidden {
+            package: "mcrs_minecraft_engine_server",
+            forbids: |name| {
+                let world_generation = name.starts_with("mcrs_minecraft_worldgen")
+                    && name != "mcrs_minecraft_worldgen_key";
+                let vanilla_plugin = name.starts_with("mcrs_minecraft_vanilla_");
+                world_generation || vanilla_plugin || name == "mcrs_minecraft_light_engine"
+            },
+        },
+    ];
+    for Forbidden { package, forbids } in rows {
+        let output = Command::new(env!("CARGO"))
+            .args([
+                "tree",
+                "--offline",
+                "--locked",
+                "--config",
+                "resolver.feature-unification=\"selected\"",
+                "--package",
+                package,
+                "--edges",
+                "normal",
+                "--prefix",
+                "none",
+                "--format",
+                "{p}",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let tree = String::from_utf8(output.stdout).unwrap();
+        let found: Vec<&str> = tree
+            .lines()
+            .filter_map(|line| line.split_whitespace().next())
+            .filter(|name| forbids(name))
+            .collect();
+        assert!(found.is_empty(), "{package} links {found:?}");
+    }
+}

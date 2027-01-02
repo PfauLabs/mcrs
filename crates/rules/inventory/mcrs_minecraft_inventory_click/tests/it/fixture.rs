@@ -13,7 +13,6 @@ use mcrs_minecraft_inventory_player::ArmourLock;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::EquipSlot;
 use mcrs_minecraft_inventory_player::Holder;
-use mcrs_minecraft_inventory_player::Offer;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_inventory_transaction::Loaded;
@@ -234,8 +233,7 @@ impl Slots for Player {
         if self.refusing.contains(&slot) {
             return Filter::Refuses;
         }
-        let offer = Offer { wear: stack.equip };
-        rule.filter.place(offer)
+        rule.filter.place(stack.equip)
     }
 
     fn same_holder(&self, left: HeldSlot, right: HeldSlot) -> bool {

@@ -3,14 +3,12 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
-use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
@@ -19,6 +17,7 @@ use crate::server::click::sent;
 use crate::server::fixture::STONE;
 use crate::server::fixture::app;
 use crate::server::fixture::dropped;
+use crate::server::fixture::receive;
 use crate::server::fixture::stacks;
 
 fn act(world: &mut World, player: Entity, action: PlayerAction) {
@@ -28,13 +27,7 @@ fn act(world: &mut World, player: Entity, action: PlayerAction) {
         direction: Direction::Down,
         sequence: VarInt(0),
     };
-    let mut body = Vec::new();
-    packet.encode(&mut body).expect("the packet encodes");
-    world.trigger(Received::<ServerboundPlayerAction>::new(
-        player,
-        body.into(),
-    ));
-    world.flush();
+    receive::<ServerboundPlayerAction>(world, player, &packet);
     world.run_schedule(FixedUpdate);
 }
 

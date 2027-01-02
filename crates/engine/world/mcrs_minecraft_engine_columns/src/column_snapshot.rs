@@ -134,7 +134,6 @@ impl SavedColumns<'_, '_> {
             None => self.content.take_unlit(column)?,
         };
         stored.inhabited_time = record.map_or(0, |record| record.inhabited_time);
-        stored.last_update = record.map_or(0, |record| record.last_update);
         stored.retrogen = record.and_then(|record| record.retrogen.clone());
         stored.post_processing = record
             .map(|record| record.post_processing.clone())

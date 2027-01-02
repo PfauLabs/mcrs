@@ -72,18 +72,15 @@ impl Fields {
             (Field::Order, held.order != wanted.order),
             (Field::Hat, a.hat != b.hat),
         ];
-        Self(differences.iter().fold(0, |bits, &(field, differs)| {
-            bits | u8::from(differs) << field as u8
-        }))
+        differences
+            .into_iter()
+            .filter_map(|(field, differs)| differs.then_some(field))
+            .collect()
     }
 }
 
 impl FromIterator<Field> for Fields {
     fn from_iter<I: IntoIterator<Item = Field>>(fields: I) -> Self {
-        Self(
-            fields
-                .into_iter()
-                .fold(0, |bits, field| bits | 1 << field as u8),
-        )
+        fields.into_iter().fold(Self::default(), Self::with)
     }
 }

@@ -255,7 +255,7 @@ impl MobGoals {
             .iter()
             .enumerate()
             .filter(|(at, entry)| !entry.is_of_mind() && self.selector.is_running(*at))
-            .fold(ControlFlags::NONE, |flags, (_, entry)| {
+            .fold(ControlFlags::empty(), |flags, (_, entry)| {
                 flags.union(entry.goal.spec.flags)
             })
     }

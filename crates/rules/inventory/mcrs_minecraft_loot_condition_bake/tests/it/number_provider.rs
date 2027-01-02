@@ -2,7 +2,6 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_location_predicate::BlockHost;
-use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     ConditionEvaluation, ContextParam, FloatProvider, IntProvider, LootContext, LootInputs,
     NamedEntries, bounded,
@@ -23,6 +22,7 @@ use mcrs_minecraft_registry_fixtures::{
     load_registries, test_additions, test_corpus, test_item_table, test_packs,
 };
 
+use crate::condition::empty_context;
 use crate::fixture::loot_registries;
 
 const SEED: u64 = 42;
@@ -47,10 +47,6 @@ pub fn inputs<'i, 'c, W>(
 
 fn fresh() -> XoroshiroRandom {
     XoroshiroRandom::new(SEED)
-}
-
-fn empty_context() -> LootContext<'static, ()> {
-    LootContext::try_new(ContextKeySet::Empty).expect("a source key set")
 }
 
 fn bake<T>(

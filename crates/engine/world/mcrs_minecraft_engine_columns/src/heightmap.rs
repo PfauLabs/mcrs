@@ -66,9 +66,6 @@ pub fn prime_column_heightmaps(
     >,
     mut commands: Commands,
 ) {
-    if pending.0.is_empty() {
-        return;
-    }
     for ((dimension, col), built) in pending.0.drain() {
         let Some(entity) = indices
             .get(dimension)

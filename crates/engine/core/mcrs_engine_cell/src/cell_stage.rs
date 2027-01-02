@@ -4,10 +4,9 @@ use std::convert::Infallible;
 use mcrs_engine_link::{Stage, Step};
 
 use crate::cell_world::CellWorld;
-use crate::tick::Tick;
 
 pub(crate) enum Command<W: CellWorld> {
-    Tick { tick: Tick, input: W::Input },
+    Tick(W::Input),
     Lend,
     Return(W),
     Stop,
@@ -47,9 +46,9 @@ impl<W: CellWorld> Stage for CellStage<W> {
     fn step(&mut self, step: &mut Step<'_, Self>) {
         for command in self.commands.drain(..) {
             match command {
-                Command::Tick { tick, input } => {
+                Command::Tick(input) => {
                     if let Some(world) = &mut self.world {
-                        step.emit(Reply::Ticked(world.tick(tick, input)));
+                        step.emit(Reply::Ticked(world.tick(input)));
                     }
                 }
                 Command::Lend => {

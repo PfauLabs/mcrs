@@ -7,7 +7,6 @@ pub enum ItemPredicateIssue {
     UnloadedItemTags,
     UnloadedEnchantmentTags,
     UnloadedAttributeTags,
-    UnnamedEntry,
     UnreadableItemPredicate(Option<String>),
 }
 
@@ -17,9 +16,6 @@ impl fmt::Display for ItemPredicateIssue {
             ItemPredicateIssue::UnloadedItemTags => "item tags",
             ItemPredicateIssue::UnloadedEnchantmentTags => "enchantment tags",
             ItemPredicateIssue::UnloadedAttributeTags => "attribute tags",
-            ItemPredicateIssue::UnnamedEntry => {
-                return f.write_str("a component of the predicate holds an unnamed id");
-            }
             ItemPredicateIssue::UnreadableItemPredicate(cause) => {
                 f.write_str("the shape of the item predicate rejects its saved form")?;
                 return match cause {

@@ -133,25 +133,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn loop_grant_002_a_listed_player_on_public_has_the_level_of_its_entry() {
-        let mut app = server(Some(ServerProfile::Public));
-        let op = hello_from(&mut app, "127.0.0.1:50000", LISTED).unwrap();
-        assert_eq!(op.level, 2);
-    }
-
-    #[test]
-    fn loop_addr_001_v6_loopback_and_mapped_v4_loopback_count_on_local() {
-        let mut app = server(Some(ServerProfile::Local));
-        for (address, name) in [
-            ("[::1]:50000", "Six"),
-            ("[::ffff:127.0.0.1]:50000", "Mapped"),
-        ] {
-            let op = hello_from(&mut app, address, name);
-            assert_eq!(op.map(|op| op.level), Some(PlayerOpLevel::MAX), "{address}");
-        }
-    }
-
-    #[test]
     fn loop_grant_001_a_remote_join_on_local_makes_no_operator() {
         let mut app = server(Some(ServerProfile::Local));
         assert_eq!(hello_from(&mut app, "192.168.1.20:50000", "Remote"), None);

@@ -10,7 +10,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Query, Res, ResMut};
 use bevy_ecs::world::{Mut, World};
-use mcrs_engine_cell::{SubAppWorld, Tick};
+use mcrs_engine_cell::SubAppWorld;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnTraceLog, HotTicket, LoadCentres, TraceEvent,
@@ -121,8 +121,6 @@ pub struct DimOutput {
 
 impl DimOutput {
     pub(crate) fn merge(&mut self, other: Self) {
-        self.client.append(other.client);
-        self.departures.extend(other.departures);
         self.prepared.extend(other.prepared);
         self.spawn_chosen.extend(other.spawn_chosen);
         self.clock_edits.extend(other.clock_edits);
@@ -131,8 +129,6 @@ impl DimOutput {
         self.ops_edits.extend(other.ops_edits);
         self.server_edits.extend(other.server_edits);
         self.shutdown_requests.extend(other.shutdown_requests);
-        self.dimension_orders.extend(other.dimension_orders);
-        self.unobserved = other.unobserved;
     }
 }
 
@@ -215,7 +211,7 @@ fn holds_busy_entity(world: &World) -> bool {
     })
 }
 
-fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
+fn apply_input(world: &mut World, input: DimInput) {
     world.insert_resource(input.measure);
     insert_sent(world, input.save);
     if let Some(mut time) = world.get_resource_mut::<GameTime>() {
@@ -381,11 +377,11 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
         output.dimension_orders = std::mem::take(&mut orders.0);
     }
     drain_into(world, &mut output.shutdown_requests);
-    drain_into(world, &mut output.client.views);
-    drain_into(world, &mut output.client.column_versions);
-    drain_into(world, &mut output.client.column_changes);
-    drain_into(world, &mut output.client.positions);
-    drain_into(world, &mut output.client.block_acks);
+    drain_into(world, &mut output.client.columns.views);
+    drain_into(world, &mut output.client.columns.versions);
+    drain_into(world, &mut output.client.columns.changes);
+    drain_into(world, &mut output.client.columns.positions);
+    drain_into(world, &mut output.client.columns.acks);
     if let Some(mut store) = world.get_resource_mut::<ColumnStoreLink>() {
         store.take_sent(&mut output.store_inputs);
         store.take_generation_asks(&mut output.generation_asks);
@@ -532,7 +528,7 @@ pub(crate) mod tests {
     #[test]
     fn a_save_request_lasts_one_tick_in_a_world_without_a_column_store() {
         let mut world = World::new();
-        apply_input(&mut world, Tick::default(), input(Some(SaveRequest::Dirty)));
+        apply_input(&mut world, input(Some(SaveRequest::Dirty)));
         assert!(world.contains_resource::<SaveRequest>());
 
         take_output(&mut world, None);
@@ -594,25 +590,22 @@ pub(crate) mod tests {
                 tick_state: Some(tick_state),
                 ..input(save)
             };
-            let asked = world.tick(Tick(1), held(None)).store_inputs;
+            let asked = world.tick(held(None)).store_inputs;
             assert!(
                 asked
                     .iter()
                     .any(|input| matches!(input, StoreInput::Get { key } if *key == column))
             );
-            world.tick(
-                Tick(2),
-                DimInput {
-                    store_answers: vec![StoreOutput::Found {
-                        key: column,
-                        chunk: VersionedChunk {
-                            version: ChunkVersion::default(),
-                            chunk: stored,
-                        },
-                    }],
-                    ..held(None)
-                },
-            );
+            world.tick(DimInput {
+                store_answers: vec![StoreOutput::Found {
+                    key: column,
+                    chunk: VersionedChunk {
+                        version: ChunkVersion::default(),
+                        chunk: stored,
+                    },
+                }],
+                ..held(None)
+            });
             let world = world.sub_app_mut().world();
             let section = world
                 .get::<SectionIndex>(dim)

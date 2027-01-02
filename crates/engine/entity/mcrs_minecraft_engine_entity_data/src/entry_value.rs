@@ -86,6 +86,12 @@ macro_rules! flag_value {
         #[component(immutable)]
         pub struct $name(pub bool);
 
+        $crate::entry_value::flag_bits!($name = $bit);
+    };
+}
+
+macro_rules! flag_bits {
+    ($name:ident = $bit:expr) => {
         impl $crate::BitsValue for $name {
             fn bits(&self) -> u8 {
                 if self.0 { $bit } else { 0 }
@@ -94,7 +100,7 @@ macro_rules! flag_value {
     };
 }
 
-pub(crate) use {entry_value, flag_value};
+pub(crate) use {entry_value, flag_bits, flag_value};
 
 pub(crate) const fn var_int(value: i32) -> MetaDataValue<'static> {
     MetaDataValue::VarInt(VarInt(value))

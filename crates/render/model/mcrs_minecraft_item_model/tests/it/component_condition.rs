@@ -10,12 +10,10 @@ use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved_template;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_registry_fixtures::{RegistryLookup, test_registries};
+use mcrs_minecraft_registry_fixtures::{RegistryLookup, item_table, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_resource_set::vanilla_source::resource_files;
@@ -62,22 +60,22 @@ fn a_component_condition_reads_its_value_through_the_predicate_type() {
 }
 
 const PROTOTYPES: [(&str, &str); 5] = [
-    ("minecraft:stick", r#""minecraft:max_stack_size": 64"#),
+    ("minecraft:stick", r#"{"minecraft:max_stack_size": 64}"#),
     (
         "minecraft:diamond_sword",
-        r#""minecraft:max_stack_size": 1, "minecraft:max_damage": 1561, "minecraft:damage": 0, "minecraft:enchantments": {}, "minecraft:attribute_modifiers": []"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 1561, "minecraft:damage": 0, "minecraft:enchantments": {}, "minecraft:attribute_modifiers": []}"#,
     ),
     (
         "minecraft:leather_helmet",
-        r#""minecraft:max_stack_size": 1, "minecraft:max_damage": 55, "minecraft:damage": 0, "minecraft:enchantments": {}"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 55, "minecraft:damage": 0, "minecraft:enchantments": {}}"#,
     ),
     (
         "minecraft:potion",
-        r#""minecraft:max_stack_size": 1, "minecraft:potion_contents": {}"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:potion_contents": {}}"#,
     ),
     (
         "minecraft:chest",
-        r#""minecraft:max_stack_size": 64, "minecraft:container": []"#,
+        r#"{"minecraft:max_stack_size": 64, "minecraft:container": []}"#,
     ),
 ];
 
@@ -92,28 +90,12 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
         })
         .collect();
     let last = ids.iter().map(|(id, _, _)| *id).max().unwrap();
-    let sources: Vec<String> = (0..=last)
-        .map(|id| {
-            let (name, components) = ids
-                .iter()
-                .find(|(known, _, _)| *known == id)
-                .map_or((format!("test:filler_{id}"), ""), |(_, name, components)| {
-                    ((*name).to_owned(), components)
-                });
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {{{components}}}}}}}"#
-            )
-        })
-        .collect();
-    bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        &RegistryLookup,
-    )
-    .unwrap()
-    .table
+    item_table((0..=last).map(|id| {
+        ids.iter().find(|(known, _, _)| *known == id).map_or(
+            (format!("test:filler_{id}"), "{}"),
+            |(_, name, components)| ((*name).to_owned(), *components),
+        )
+    }))
 });
 
 #[derive(Deserialize)]

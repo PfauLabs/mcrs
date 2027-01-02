@@ -4,11 +4,12 @@ use std::time::Duration;
 use bevy_ecs::component::Component;
 
 use crate::held_scenery::{HeldScenery, ReleasedPart, SceneryKind, SceneryPlace};
-use crate::player_chat_index::PlayerChatIndex;
 use crate::queued_packet::QueuedPacket;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_network::PacketKey;
 use mcrs_minecraft_protocol::frame::PacketHead;
+use mcrs_minecraft_protocol::{Packet, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
 
 const PACKETS_KEPT_WHILE_IDLE: usize = 4;
 
@@ -16,7 +17,7 @@ const PACKETS_KEPT_WHILE_IDLE: usize = 4;
 pub struct OutboundQueue {
     packets: VecDeque<QueueEntry>,
     scenery: HeldScenery,
-    chat_index: PlayerChatIndex,
+    chat_index: i32,
     write_time: Duration,
     planned: usize,
     work: usize,
@@ -80,15 +81,15 @@ impl OutboundQueue {
     }
 
     pub(crate) fn chat_head(&self) -> PacketHead {
-        self.chat_index.head()
+        PacketHead::new(ClientboundPlayerChat::ID, VarInt(self.chat_index))
     }
 
     pub(crate) fn advance_chat(&mut self) {
-        self.chat_index.advance();
+        self.chat_index = self.chat_index.wrapping_add(1);
     }
 
     pub(crate) fn start_play(&mut self) {
-        self.chat_index.start_play();
+        self.chat_index = 0;
     }
 
     pub(crate) fn place_of(&mut self, kind: SceneryKind) -> Option<SceneryPlace> {

@@ -75,7 +75,6 @@ fn kill_victims(
             &context,
             &call.invocation.source,
             selector.as_ref(),
-            "argument.entity.notfound.entity",
             SelfSource::Entity,
             DeadPlayers::Select,
             targets,

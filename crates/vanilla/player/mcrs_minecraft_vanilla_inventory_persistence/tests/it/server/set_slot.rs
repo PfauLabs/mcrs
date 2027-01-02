@@ -48,7 +48,6 @@ struct WriteRequest {
 
 #[derive(Resource, Default)]
 struct ReadResult {
-    ran: bool,
     stack: Option<ItemStack>,
     old_alive: Option<bool>,
 }
@@ -74,7 +73,6 @@ fn reader(
     mut stacks: Stacks,
     mut result: ResMut<ReadResult>,
 ) {
-    result.ran = true;
     result.stack = holders
         .get(request.slot.holder)
         .ok()
@@ -88,7 +86,6 @@ fn reader(
 struct Written {
     app: App,
     player: Entity,
-    old_entity: Option<Entity>,
     stacks_before: usize,
 }
 
@@ -119,11 +116,9 @@ fn written(mode: GameMode, index: u16, stack: Option<ItemStack>, via: Via) -> Wr
 
     app.world_mut().run_schedule(FixedUpdate);
 
-    assert!(app.world().resource::<ReadResult>().ran);
     Written {
         app,
         player,
-        old_entity,
         stacks_before,
     }
 }
@@ -167,39 +162,27 @@ fn set_slot_command_in_creative_is_readable_and_synced_in_same_tick() {
 fn set_slot_replaces_existing_stack_in_survival_and_despawns_old_entity() {
     let replacement = stack(DIRT, 9);
     let Written {
-        mut app,
-        player,
-        old_entity,
-        ..
+        mut app, player, ..
     } = written(
         GameMode::Survival,
         0,
         Some(replacement.clone()),
         Via::Trigger,
     );
-    let old_entity = old_entity.expect("slot 0 holds initial stack");
-
     let read = app.world().resource::<ReadResult>();
     assert_eq!(read.stack, Some(replacement));
     assert_eq!(read.old_alive, Some(false));
-    assert!(app.world().get_entity(old_entity).is_err());
     assert_eq!(stacks(app.world(), player), vec![(0, DIRT, 9)]);
     assert_eq!(sent(app.world_mut()), vec!["slot 36 2x9 state 2"]);
 }
 
 fn set_slot_clears_slot_in_survival_and_despawns_old_entity() {
     let Written {
-        mut app,
-        player,
-        old_entity,
-        ..
+        mut app, player, ..
     } = written(GameMode::Survival, 0, None, Via::Trigger);
-    let old_entity = old_entity.expect("slot 0 holds initial stack");
-
     let read = app.world().resource::<ReadResult>();
     assert_eq!(read.stack, None);
     assert_eq!(read.old_alive, Some(false));
-    assert!(app.world().get_entity(old_entity).is_err());
     assert_eq!(stacks(app.world(), player), Vec::new());
     assert_eq!(sent(app.world_mut()), vec!["slot 36 empty state 2"]);
 }

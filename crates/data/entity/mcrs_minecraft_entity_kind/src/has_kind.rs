@@ -26,11 +26,9 @@ macro_rules! for_each_entity_kind {
                 CaveSpider
                 Creeper
             }
-            living {
+            blockers {
                 Player
                 ArmorStand
-            }
-            blockers {
                 FallingBlock
                 Tnt
             }

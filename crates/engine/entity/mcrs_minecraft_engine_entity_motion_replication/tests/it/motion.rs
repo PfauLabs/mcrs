@@ -107,28 +107,34 @@ fn spawn(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity 
     entity
 }
 
-fn tick(app: &mut App) -> Vec<&'static str> {
+pub(crate) fn events(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
     let world = app.world_mut();
     world.run_schedule(FixedFirst);
     world.run_schedule(FixedUpdate);
     let deltas = world.resource_mut::<TileEvents>().take();
-    let mut kinds = Vec::new();
-    for delta in deltas.tiles {
-        for event in delta.events {
-            kinds.push(match event.event {
-                EntityEvent::Spawn(_) => "spawn",
-                EntityEvent::Move(_) => "move",
-                EntityEvent::Data(_) => "data",
-                EntityEvent::Enter { .. } => "enter",
-                EntityEvent::Leave { .. } => "leave",
-                EntityEvent::Hide => "hide",
-                EntityEvent::Show => "show",
-                EntityEvent::Respawn => "respawn",
-                EntityEvent::Despawn => "despawn",
-            });
-        }
-    }
-    kinds
+    deltas
+        .tiles
+        .into_iter()
+        .flat_map(|delta| delta.events)
+        .map(|event| event.event)
+        .collect()
+}
+
+fn tick(app: &mut App) -> Vec<&'static str> {
+    events(app)
+        .into_iter()
+        .map(|event| match event {
+            EntityEvent::Spawn(_) => "spawn",
+            EntityEvent::Move(_) => "move",
+            EntityEvent::Data(_) => "data",
+            EntityEvent::Enter { .. } => "enter",
+            EntityEvent::Leave { .. } => "leave",
+            EntityEvent::Hide => "hide",
+            EntityEvent::Show => "show",
+            EntityEvent::Respawn => "respawn",
+            EntityEvent::Despawn => "despawn",
+        })
+        .collect()
 }
 
 #[test]
@@ -217,23 +223,15 @@ fn an_item_that_bounces_on_slime_reports_the_bounce_in_that_tick_only() {
             .expect("a moving entity")
             .velocity
             .y;
-        app.world_mut().run_schedule(FixedFirst);
-        app.world_mut().run_schedule(FixedUpdate);
-        let deltas = app.world_mut().resource_mut::<TileEvents>().take();
+        let published = events(&mut app);
         let after = moving_state(app.world(), item)
             .expect("a moving entity")
             .velocity
             .y;
-        let reported = deltas
-            .tiles
-            .iter()
-            .flat_map(|delta| &delta.events)
-            .find_map(|event| match &event.event {
-                EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => {
-                    Some(state.bounced)
-                }
-                _ => None,
-            });
+        let reported = published.iter().find_map(|event| match event {
+            EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Some(state.bounced),
+            _ => None,
+        });
         let turned_up = before <= 0.0 && after > 0.0;
         if turned_up {
             assert_eq!(
@@ -330,15 +328,9 @@ fn falling_block_spawn_shows_start_then_first_step_as_move() {
     let start = DVec3::new(0.5, 3.0, 0.5);
     spawn(app.world_mut(), EntityType::FallingBlock, start);
 
-    app.world_mut().run_schedule(FixedFirst);
-    app.world_mut().run_schedule(FixedUpdate);
-
-    let deltas = app.world_mut().resource_mut::<TileEvents>().take();
-    let states: Vec<(&str, DVec3, DVec3)> = deltas
-        .tiles
+    let states: Vec<(&str, DVec3, DVec3)> = events(&mut app)
         .iter()
-        .flat_map(|delta| &delta.events)
-        .filter_map(|event| match &event.event {
+        .filter_map(|event| match event {
             EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
                 Some(("spawn", spawn.state.position, spawn.state.velocity))
             }
@@ -374,15 +366,10 @@ fn moves(app: &mut App) -> Vec<DVec3> {
 }
 
 fn move_states(app: &mut App) -> Vec<MobState> {
-    app.world_mut().run_schedule(FixedFirst);
-    app.world_mut().run_schedule(FixedUpdate);
-    let deltas = app.world_mut().resource_mut::<TileEvents>().take();
-    deltas
-        .tiles
-        .iter()
-        .flat_map(|delta| &delta.events)
-        .filter_map(|event| match &event.event {
-            EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Some(*state),
+    events(app)
+        .into_iter()
+        .filter_map(|event| match event {
+            EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Some(state),
             _ => None,
         })
         .collect()

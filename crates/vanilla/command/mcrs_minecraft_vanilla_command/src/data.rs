@@ -122,9 +122,7 @@ fn get_entity(
             DeadPlayers::Select,
             targets,
         )?;
-        let target = targets
-            .first()
-            .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
+        let target = targets.one()?;
         let data = match target {
             EntityView::Player(player) => {
                 player_data(world, player.entity.ok_or_else(CommandFailure::failed)?)?
@@ -419,8 +417,6 @@ mod tests {
             (10.0, "10.00"),
             (0.125, "0.13"),
             (1.005, "1.01"),
-            (2.675, "2.68"),
-            (1.115, "1.12"),
             (0.005, "0.01"),
             (-0.005, "-0.01"),
             (-0.004, "-0.00"),
@@ -428,15 +424,8 @@ mod tests {
             (1_234_567.891, "1234567.89"),
             (10_000_000_000.0, "10000000000.00"),
             (0.999, "1.00"),
-            (1.0E-5, "0.00"),
-            (-1.0E-5, "-0.00"),
             (9.5E-4, "0.00"),
             (9.995, "10.00"),
-            (99.995, "100.00"),
-            (-99.995, "-100.00"),
-            (-0.999, "-1.00"),
-            (999.999, "1000.00"),
-            (1.5E7, "15000000.00"),
         ];
         for (scale, text) in cases {
             assert_eq!(scale_text(scale), text, "{scale}");

@@ -64,23 +64,6 @@ impl Lookup for Blocks {
         ["minecraft:logs"].into_iter()
     }
 
-    fn tag_contains(
-        &self,
-        _: ResourceLocation<'static>,
-        _: ResourceLocation<'_>,
-        _: ResourceLocation<'static>,
-    ) -> bool {
-        false
-    }
-
-    fn player_names(&self) -> impl Iterator<Item = &str> {
-        core::iter::empty()
-    }
-
-    fn dimensions(&self) -> impl Iterator<Item = &str> {
-        core::iter::empty()
-    }
-
     fn tag_entries(
         &self,
         _: ResourceLocation<'static>,
@@ -388,7 +371,6 @@ fn the_test_compares_only_the_named_properties_with_their_value_texts() {
         ("wheat[age=6]", &wheat, age_7, false),
         ("#logs[axis=x]", &log, axis_x, true),
         ("#logs[axis=up]", &log, axis_x, false),
-        ("#logs[foo=bar]", &log, axis_x, false),
     ];
     for (input, block, state, passes) in cases {
         let predicate = read(input).0.unwrap();

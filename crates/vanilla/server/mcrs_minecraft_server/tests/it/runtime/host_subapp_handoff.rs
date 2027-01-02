@@ -15,12 +15,11 @@ use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_dimensions::{ListedRecipe, RecipeSource, StartList};
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
-use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
-use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
+use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -498,7 +497,7 @@ fn no_duplicate_spawn_on_reread() {
         InboundPlayerSpawn {
             session: PlayerSession(1),
             profile: test_profile(),
-            snapshot: PersistedSnapshot::joining_player(
+            snapshot: crate::support::joining_snapshot(
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),
@@ -683,7 +682,7 @@ fn a_registry_resource_is_not_changed_on_the_second_tick(app: &mut App) {
         InboundPlayerSpawn {
             session: PlayerSession(1),
             profile: test_profile(),
-            snapshot: PersistedSnapshot::joining_player(
+            snapshot: crate::support::joining_snapshot(
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),

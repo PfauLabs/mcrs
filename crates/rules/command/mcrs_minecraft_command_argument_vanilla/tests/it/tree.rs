@@ -224,7 +224,6 @@ fn a_literal_suggestion_type_needs_no_server() {
     let with = |suggestions| ClientArgument {
         grammar,
         suggestions,
-        message: false,
     };
     assert!(!with(ClientSuggestions::Literal(vec!["20".to_owned()])).needs_server(&NoLookup));
     assert!(with(ClientSuggestions::AskServer).needs_server(&NoLookup));

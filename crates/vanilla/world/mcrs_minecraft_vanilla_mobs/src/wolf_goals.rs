@@ -5,7 +5,6 @@ use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
-use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::AngerDuration;
 use mcrs_minecraft_mob_ai::GoalWorld;
@@ -27,7 +26,7 @@ use mcrs_minecraft_resource::TagKey;
 use mcrs_minecraft_vanilla_mob_goals::ANGRY_PLAYER_TARGET;
 use mcrs_minecraft_vanilla_mob_goals::ANGRY_PLAYER_WAIT;
 use mcrs_minecraft_vanilla_mob_goals::HURT_BY_TARGET;
-use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
+use mcrs_minecraft_vanilla_mob_goals::IDLE_RESET_RANGE;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
 use mcrs_minecraft_vanilla_mob_goals::PREY_TARGET;
@@ -53,7 +52,7 @@ const WOLF_GOALS: [KeyedGoal; 9] = [
         RESET_UNIVERSAL_ANGER,
         GoalList::Target,
         8,
-        ControlFlags::NONE,
+        ControlFlags::empty(),
     ),
     float_goal(1),
     IdleGoal::Stroll.keyed(8),
@@ -129,8 +128,8 @@ impl Default for WolfGoals {
 impl MobAi for WolfGoals {
     const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
 
-    fn rules(&self) -> &'static AiRules {
-        &IDLE_RULES
+    fn idle_reset_range(&self) -> f64 {
+        IDLE_RESET_RANGE
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {

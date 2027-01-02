@@ -173,19 +173,14 @@ fn context_parts(input: &str, position: usize) -> (&'static str, &str) {
     (ellipsis, before.get(from..).unwrap_or_default())
 }
 
-fn context_text(input: &str, position: usize) -> String {
-    let (ellipsis, shown) = context_parts(input, position);
-    format!("{ellipsis}{shown}")
-}
-
 pub fn parse_error_line<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> Text {
     let message = error_message(input, error);
     let Some(at) = error.position else {
         return message;
     };
     let position = before(input, at).chars().count();
-    let mut context = context_text(input, at);
-    context.push_str("<--[HERE]");
+    let (ellipsis, shown) = context_parts(input, at);
+    let context = format!("{ellipsis}{shown}<--[HERE]");
     Text::translate(
         "command.context.parse_error",
         vec![

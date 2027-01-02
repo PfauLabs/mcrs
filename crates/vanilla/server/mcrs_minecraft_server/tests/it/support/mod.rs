@@ -38,7 +38,7 @@ use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
-use mcrs_minecraft_registry_fixtures::{TestCorpus, TestLoaded, tag_members};
+use mcrs_minecraft_registry_fixtures::{TestCorpus, TestLoaded, item_table, tag_members};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_world_preset::FlatSettings;
@@ -46,7 +46,7 @@ use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGene
 use mcrs_minecraft_world_preset::dimension::{DimensionEntries, DimensionEntry, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use bevy_math::DVec3;
+use bevy_math::{DVec3, Vec2};
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
@@ -55,10 +55,12 @@ use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
+use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
+use mcrs_minecraft_engine_shared::PersistedSnapshot;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_protocol::Bounded;
@@ -217,6 +219,22 @@ pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
     }
 }
 
+pub fn joining_snapshot(
+    position: DVec3,
+    rotation: Vec2,
+    client_info: Option<ClientInfo>,
+) -> PersistedSnapshot {
+    let mut snapshot = PersistedSnapshot::default();
+    snapshot.insert_transform(Transform {
+        translation: position,
+        rotation: Rotation::new(rotation.x, rotation.y),
+    });
+    if let Some(info) = client_info {
+        snapshot.insert_client_info(&info);
+    }
+    snapshot
+}
+
 pub use mcrs_minecraft_region_disk::{CorpusBlockStates, RegistryBiomes};
 
 pub use mcrs_minecraft_worldgen_staging::SectionData;
@@ -329,24 +347,12 @@ pub fn reply(key: &'static str) -> Text<Named> {
 }
 
 pub fn stone_items() -> ItemTable {
-    let files: Vec<String> = ["air", "stone"]
-        .iter()
-        .zip(0..)
-        .map(|(name, id)| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
-            )
-        })
-        .collect();
-    item_bake(
-        files.iter().map(|bytes| DefinitionFile {
-            name: "test",
-            bytes: bytes.as_bytes(),
-        }),
-        report_names().expect("the report names load"),
-    )
-    .expect("the test items bake")
-    .table
+    item_table(["air", "stone"].map(|name| {
+        (
+            format!("minecraft:{name}"),
+            r#"{"minecraft:max_stack_size": 64}"#,
+        )
+    }))
 }
 
 pub enum Out {

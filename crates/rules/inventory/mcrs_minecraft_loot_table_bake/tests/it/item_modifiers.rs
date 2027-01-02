@@ -18,24 +18,20 @@ use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
-    ContextParam, LootContext, LootInputs, LootWorld, ParamNotAllowed, between, bounded,
+    ContextParam, LootContext, LootWorld, ParamNotAllowed, between, bounded,
 };
-use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
-use mcrs_minecraft_loot_table_bake::{
-    IssueOwner, LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
-};
+use mcrs_minecraft_loot_table::BakedLoot;
+use mcrs_minecraft_loot_table_bake::{IssueOwner, LootIssue, LootProblem, LootTableFile};
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_fixtures::{
-    load_registries, test_additions, test_item_table, test_packs,
-};
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 
 use crate::fixture::{
-    Around, blocks, context, exact_stacks, item, loot_registries, state, stream, tool,
+    Around, bake_pack, context, item, loot_registries, roll, state, stream, tool,
 };
 use crate::loot_tables::{ADDED, added_table};
 
@@ -90,25 +86,10 @@ pub fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
     ];
     for (name, expected) in cases {
         let table = added_table(name);
-        let mut random = stream(&ADDED.1.tables, table, 0);
-        let mut stacks = Vec::new();
-        ADDED
-            .1
-            .tables
-            .roll(
-                table,
-                LootInputs {
-                    named: &ADDED.1.named,
-                    context: &context(state("minecraft:stone", &[]), None),
-                    world: &BlockHost::none(),
-                },
-                &mut random,
-                &mut LootScratch::new(),
-                &mut stacks,
-            )
-            .expect("a block context");
+        let context = context(state("minecraft:stone", &[]), None);
+        let (stacks, random) = roll(&ADDED.1, table, &context, &BlockHost::none(), 0);
         assert_eq!(random, stream(&ADDED.1.tables, table, 0), "{name}");
-        assert!(exact_stacks(&stacks, &expected), "{name}");
+        assert_eq!(stacks, expected, "{name}");
     }
 }
 
@@ -387,8 +368,6 @@ const COMPONENT_VALUES: [(&str, &str); 6] = [
 ];
 
 static NAMED: LazyLock<(Registries, BakedLoot, Vec<LootIssue>)> = LazyLock::new(|| {
-    let mut additions = test_additions();
-    add_loot_tables(&mut additions);
     let tables = [
         ("filtered", FILTERED.to_owned()),
         ("looting", looting(CONSTANT_HALF, 0)),
@@ -406,14 +385,11 @@ static NAMED: LazyLock<(Registries, BakedLoot, Vec<LootIssue>)> = LazyLock::new(
             COMPONENT_VALUES
                 .map(|(name, text)| (format!("data/v/item_modifier/{name}.json"), text.to_owned())),
         );
-    for (path, text) in files {
-        additions.files.insert("n", path, text);
-    }
-    additions.embedded_packs.push("n".to_owned());
-    let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = bake_loot_tables(blocks(), &registries, &test_item_table())
-        .expect("the loot registries are declared");
-    (registries, loot, issues)
+    bake_pack("n", |added| {
+        for (path, text) in files {
+            added.insert("n", path, text);
+        }
+    })
 });
 
 fn named(name: &str) -> Id<LootTable> {
@@ -430,25 +406,7 @@ fn roll_named<W: LootWorld<()>>(
     context: &LootContext<'_, ()>,
     world: &W,
 ) -> (Vec<Option<ItemStack>>, XoroshiroRandom) {
-    let table = named(name);
-    let mut random = stream(&NAMED.1.tables, table, 0);
-    let mut stacks = Vec::new();
-    NAMED
-        .1
-        .tables
-        .roll(
-            table,
-            LootInputs {
-                named: &NAMED.1.named,
-                context,
-                world,
-            },
-            &mut random,
-            &mut LootScratch::new(),
-            &mut stacks,
-        )
-        .expect("a valid context");
-    (stacks, random)
+    roll(&NAMED.1, named(name), context, world, 0)
 }
 
 fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
@@ -513,10 +471,7 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
     ] {
         let (stacks, random) = roll_named(table, &context, &BlockHost::none());
         assert_eq!(random, stream(&NAMED.1.tables, named(table), 0), "{table}");
-        assert!(
-            exact_stacks(&stacks, &[Some(stack("minecraft:stick", count))]),
-            "{table}"
-        );
+        assert_eq!(stacks, [Some(stack("minecraft:stick", count))], "{table}");
     }
 }
 
@@ -539,8 +494,9 @@ fn loot_mod_052_filtered_applies_the_branch_of_the_test() {
         &BlockHost::none(),
     );
     assert_eq!(random, expected);
-    assert!(
-        exact_stacks(&stacks, &[Some(stack("minecraft:stick", count)), None]),
+    assert_eq!(
+        stacks,
+        [Some(stack("minecraft:stick", count)), None],
         "{stacks:?}"
     );
 }
@@ -591,8 +547,9 @@ fn loot_mod_013_enchanted_count_increase_reads_the_attacker_equipment() {
             stream(&NAMED.1.tables, named(table), 0),
             "{table} {attacker:?} {weapon:?}"
         );
-        assert!(
-            exact_stacks(&stacks, &[Some(stack("minecraft:stick", count))]),
+        assert_eq!(
+            stacks,
+            [Some(stack("minecraft:stick", count))],
             "{table} {attacker:?} {weapon:?}"
         );
     }
@@ -655,7 +612,7 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
         &BlockHost::none(),
     );
     assert_eq!(random, expected);
-    assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
+    assert_eq!(stacks, [Some(expected_sword)], "{stacks:?}");
 
     let hover: Tag = serde_json::from_str(
         r#"{"text": "a", "hover_event": {"action": "show_item", "id": "minecraft:stick"}}"#,

@@ -117,9 +117,7 @@ fn access_attribute(
             Action::BaseSet(_) | Action::BaseReset => DeadPlayers::Skip,
         };
         select(&context, &call.invocation.source, &target, dead, targets)?;
-        let view = targets
-            .first()
-            .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
+        let view = targets.one()?;
         let name = view.display_name();
         let not_a_holder = || {
             CommandFailure::translate(

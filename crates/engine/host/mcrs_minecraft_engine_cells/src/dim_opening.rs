@@ -11,7 +11,6 @@ use bevy_ecs::world::{Mut, World};
 use bevy_platform::cell::SyncCell;
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
-use mcrs_engine_cell::Tick;
 use mcrs_engine_store::{Backing, SharedStore};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_channel::{ChooseSpawn, DimOpened};
@@ -35,7 +34,7 @@ use mcrs_voxel::{BlockPos, ColumnPos};
 use tracing::error;
 
 use crate::dim::DimSubAppHandle;
-use crate::dim_cells::{Dim, DimCells};
+use crate::dim_cells::{Dim, DimCells, Tick};
 use crate::sub_app_builder::{
     CollectedDimension, DimSpawnRequest, DimensionFacts, FirstWrites, build_dimension,
     collect_dimension, world_placement,

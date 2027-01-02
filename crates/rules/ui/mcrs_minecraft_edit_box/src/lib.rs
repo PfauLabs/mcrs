@@ -8,6 +8,6 @@ mod edit_box_look;
 mod length_unit;
 
 pub use edit_box::{Anchor, Edit, EditBox, Edited, Step};
-pub use edit_box_draw::{EditBoxFrame, EditBoxHighlight, EditBoxHint, EditBoxPart};
+pub use edit_box_draw::{EditBoxFrame, EditBoxHighlight, EditBoxPart, HINT_COLOR};
 pub use edit_box_look::EditBoxLook;
 pub use length_unit::LengthUnit;

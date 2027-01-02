@@ -2,18 +2,16 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::Launch;
-use mcrs_voxel::BlockPos;
 
 use crate::fixture::FLOOR;
 use crate::fixture::PLAYER;
 use crate::fixture::STONE;
 use crate::fixture::app;
+use crate::fixture::at_rest;
 use crate::fixture::collector;
 use crate::fixture::items;
 use crate::fixture::launch;
@@ -21,6 +19,7 @@ use crate::fixture::move_collector;
 use crate::fixture::picked_up;
 use crate::fixture::run;
 use crate::fixture::slot_count;
+use crate::fixture::thrown_down;
 
 #[test]
 fn ien_spn_mrg_pck_a_thrown_stack_lands_merges_with_a_near_stack_and_is_picked_up() {
@@ -28,35 +27,12 @@ fn ien_spn_mrg_pck_a_thrown_stack_lands_merges_with_a_near_stack_and_is_picked_u
     let world = app.world_mut();
     let feet = DVec3::new(0.5, FLOOR, 0.5);
     let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), GameMode::Survival);
+    launch(world, STONE, 10, thrown_down(feet));
     launch(
         world,
         STONE,
         10,
-        Launch {
-            source: BirthSource::Entity(EntityUuid::from_u128(PLAYER)),
-            form: Form::Hand {
-                feet,
-                eye_height: 1.62,
-                velocity: HandVelocity::Look {
-                    yaw: 0.0,
-                    pitch: 90.0,
-                },
-            },
-            values: ItemEntity::with_pickup_delay(Cause::Throw.pickup_delay()),
-        },
-    );
-    launch(
-        world,
-        STONE,
-        10,
-        Launch {
-            source: BirthSource::Block(BlockPos::new(0, 0, 0)),
-            form: Form::Fixed(Start {
-                position: DVec3::new(0.6, FLOOR, 0.5),
-                velocity: DVec3::ZERO,
-            }),
-            values: ItemEntity::default(),
-        },
+        at_rest(DVec3::new(0.6, FLOOR, 0.5), ItemEntity::default()),
     );
 
     run(&mut app, 80);

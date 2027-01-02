@@ -1,7 +1,6 @@
 use core::fmt;
 use core::str::FromStr;
 
-use derive_more::{From, Into};
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 
 #[derive(
@@ -97,7 +96,7 @@ impl FromStr for GameMode {
     }
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, Default, Debug, From, Into)]
+#[derive(Copy, Clone, PartialEq, Eq, Default, Debug)]
 pub struct OptGameMode(pub Option<GameMode>);
 
 impl OptGameMode {
@@ -116,11 +115,8 @@ impl Decode<'_> for OptGameMode {
         if id == 0 {
             return Ok(Self(None));
         }
-        let mode = usize::try_from(id.wrapping_sub(1))
-            .ok()
-            .and_then(|index| GameMode::ALL.get(index));
-        match mode {
-            Some(&mode) => Ok(Self(Some(mode))),
+        match GameMode::from_id(id.wrapping_sub(1)) {
+            Some(mode) => Ok(Self(Some(mode))),
             None => Err(ErrorKind::OutOfRange {
                 what: "optional game mode",
                 value: id,

@@ -4,14 +4,13 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot_condition::{ContextParam, LootContext, LootInputs, ParamNotAllowed};
-use mcrs_minecraft_loot_table::LootScratch;
+use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table_bake::{LootProblem, LootTableFile};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::fixture::{context, exact_stacks, item, names, state, stream, tool};
+use crate::fixture::{context, item, names, roll, state, stream, tool};
 use crate::loot_tables::{ADDED, CHAIN, added_table, roll_with_stream};
 use mcrs_minecraft_registry_fixtures::test_item_table;
 
@@ -28,24 +27,7 @@ fn fresh(name: &str) -> XoroshiroRandom {
 }
 
 fn roll_in(name: &str, context: &LootContext<'_, ()>) -> (Vec<Option<ItemStack>>, XoroshiroRandom) {
-    let mut random = fresh(name);
-    let mut stacks = Vec::new();
-    ADDED
-        .1
-        .tables
-        .roll(
-            added_table(name),
-            LootInputs {
-                named: &ADDED.1.named,
-                context,
-                world: &BlockHost::none(),
-            },
-            &mut random,
-            &mut LootScratch::new(),
-            &mut stacks,
-        )
-        .expect("a block context");
-    (stacks, random)
+    roll(&ADDED.1, added_table(name), context, &BlockHost::none(), 0)
 }
 
 fn with_luck(luck: f32) -> LootContext<'static, ()> {
@@ -112,7 +94,7 @@ pub fn loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context() {
         context.sherds = sherds;
         let (stacks, random) = roll_in(table, &context);
         assert_eq!(random, fresh(table), "{table}");
-        assert!(exact_stacks(&stacks, &expected), "{table}");
+        assert_eq!(stacks, expected, "{table}");
     }
 }
 

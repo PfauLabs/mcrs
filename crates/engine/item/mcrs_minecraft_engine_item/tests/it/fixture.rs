@@ -9,17 +9,13 @@ use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameIds;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::bake;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_registry_fixtures::item_table;
 
 pub const PLAIN: Kind = Kind(0);
 pub const SWORD: Kind = Kind(1);
@@ -42,38 +38,8 @@ const DEFINITIONS: [(&str, &str); 4] = [
     ),
 ];
 
-struct ComponentNames;
-
-impl NameIds for ComponentNames {
-    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        if table != NameTable::DataComponentType {
-            return None;
-        }
-        let index = DataComponentType::ENTRIES
-            .iter()
-            .position(|known| *known == name)?;
-        u16::try_from(index).ok()
-    }
-}
-
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let sources: Vec<String> = (0u16..)
-        .zip(DEFINITIONS)
-        .map(|(id, (name, components))| {
-            format!(
-                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
-            )
-        })
-        .collect();
-    bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        &ComponentNames,
-    )
-    .expect("the test items bake")
-    .table
+    item_table(DEFINITIONS.map(|(name, components)| (name.to_owned(), components)))
 });
 
 pub fn repair_cost() -> ComponentType {

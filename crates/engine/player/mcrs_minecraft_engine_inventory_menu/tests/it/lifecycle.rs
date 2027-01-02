@@ -16,7 +16,18 @@ use crate::fixture::close;
 use crate::fixture::log;
 use crate::fixture::menus;
 use crate::fixture::open;
-use crate::fixture::seen;
+
+fn opened(viewer: Entity, menu: Entity) -> Logged {
+    Logged::Opened(MenuOpened { viewer, menu })
+}
+
+fn closed(viewer: Entity, menu: Entity) -> Logged {
+    Logged::Closed(MenuClosed {
+        viewer,
+        menu,
+        origin: CloseOrigin::Game,
+    })
+}
 
 #[test]
 fn a_second_open_closes_the_menu_above_the_first() {
@@ -29,27 +40,14 @@ fn a_second_open_closes_the_menu_above_the_first() {
     assert_eq!(
         log(&app),
         [
-            Logged::Opened(first),
-            Logged::Opened(above),
-            Logged::Closed(above),
-            Logged::Opened(next),
+            opened(viewer, first),
+            opened(viewer, above),
+            closed(viewer, above),
+            opened(viewer, next),
         ]
     );
     assert_eq!(menus(&app, viewer), [first, next]);
     assert!(app.world().get_entity(above).is_err());
-    let seen = seen(&app);
-    assert_eq!(
-        seen.opened,
-        [first, above, next].map(|menu| MenuOpened { viewer, menu })
-    );
-    assert_eq!(
-        seen.closed,
-        [MenuClosed {
-            viewer,
-            menu: above,
-            origin: CloseOrigin::Game,
-        }]
-    );
 }
 
 #[test]
@@ -64,10 +62,10 @@ fn close_despawns_the_menu_above_the_first_and_keeps_the_first() {
     assert_eq!(
         log(&app),
         [
-            Logged::Opened(first),
-            Logged::Opened(above),
-            Logged::Closed(above),
-            Logged::Closed(first),
+            opened(viewer, first),
+            opened(viewer, above),
+            closed(viewer, above),
+            closed(viewer, first),
         ]
     );
     assert_eq!(menus(&app, viewer), [first]);
@@ -82,15 +80,8 @@ fn a_refused_check_opens_no_menu_above_the_first() {
     let first = open(&mut app, viewer, &[]);
     open(&mut app, viewer, &[]);
 
-    assert_eq!(log(&app), [Logged::Opened(first)]);
+    assert_eq!(log(&app), [opened(viewer, first)]);
     assert_eq!(menus(&app, viewer), [first]);
-    assert_eq!(
-        seen(&app).opened,
-        [MenuOpened {
-            viewer,
-            menu: first
-        }]
-    );
 }
 
 #[derive(Resource)]
@@ -111,7 +102,7 @@ fn a_despawned_part_holder_closes_the_open_menu_in_the_same_update() {
     );
     app.update();
 
-    assert_eq!(log(&app).last(), Some(&Logged::Closed(above)));
+    assert_eq!(log(&app).last(), Some(&closed(viewer, above)));
     assert_eq!(menus(&app, viewer), [first]);
     assert!(app.world().get_entity(above).is_err());
 }

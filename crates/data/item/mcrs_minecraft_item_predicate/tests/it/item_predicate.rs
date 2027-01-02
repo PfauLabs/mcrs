@@ -10,7 +10,6 @@ use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_fixtures::enchanted;
@@ -22,6 +21,7 @@ use mcrs_minecraft_registry_fixtures::{
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
+use mcrs_minecraft_wire::VarInt;
 
 fn registries() -> &'static Registries {
     test_registries()
@@ -607,55 +607,6 @@ fn exact_and_presence_predicates_match_swing_and_piercing_components() {
     ]);
 }
 
-fn with_entry(entry: PatchEntry) -> ItemStack {
-    let template = ItemTemplate::new(
-        item_kind("minecraft:diamond_sword"),
-        Count::new(1).expect("one is a count"),
-    )
-    .with_entry(entry);
-    ItemStack::normalize(template, &*SWORD_TABLE)
-}
-
-#[test]
-fn matchers_read_a_component_outside_the_builtin_sum_pred_itm_004_006() {
-    let scale = ComponentType(DataComponentType::PotionDurationScale.id().number());
-    let value = |scale_value: f32, scale| {
-        with_entry(PatchEntry::Value(UndecodedWireValue::new(
-            scale,
-            scale_value.to_be_bytes().to_vec(),
-        )))
-    };
-    let held = value(1.5, scale);
-    let removed = with_entry(PatchEntry::Removal(scale));
-    let exact =
-        |json: &str| format!(r#"{{"components": {{"minecraft:potion_duration_scale": {json}}}}}"#);
-    let present = r#"{"predicates": {"minecraft:potion_duration_scale": {}}}"#;
-    check(&[
-        (
-            "PRED-ITM-004",
-            &exact("1.5"),
-            Held::Stack(held.clone()),
-            true,
-        ),
-        (
-            "PRED-ITM-004",
-            &exact("2.0"),
-            Held::Stack(held.clone()),
-            false,
-        ),
-        ("PRED-ITM-004", &exact("1.5"), Held::Stack(sword()), false),
-        (
-            "PRED-ITM-004",
-            &exact("1.5"),
-            Held::Stack(removed.clone()),
-            false,
-        ),
-        ("PRED-ITM-006", present, Held::Stack(held), true),
-        ("PRED-ITM-006", present, Held::Stack(sword()), false),
-        ("PRED-ITM-006", present, Held::Stack(removed), false),
-    ]);
-}
-
 pub(crate) fn wired(stack: ItemStack, component: DataComponentType, bytes: Vec<u8>) -> ItemStack {
     let template = stack
         .into_template()
@@ -676,15 +627,5 @@ fn without_max_damage(stack: ItemStack) -> ItemStack {
 }
 
 fn var_int(value: i32) -> Vec<u8> {
-    let mut bits = value as u32;
-    let mut bytes = Vec::new();
-    loop {
-        let low = (bits & 0x7f) as u8;
-        bits >>= 7;
-        if bits == 0 {
-            bytes.push(low);
-            return bytes;
-        }
-        bytes.push(low | 0x80);
-    }
+    VarInt(value).to_bytes().as_slice().to_vec()
 }

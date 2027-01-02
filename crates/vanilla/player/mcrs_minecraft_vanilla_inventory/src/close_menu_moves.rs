@@ -1,4 +1,4 @@
-use crate::close_inventory_menu::{Carried, CloseMove, Destination, close_inventory_menu};
+use crate::close_inventory_menu::{CloseMove, Destination, close_inventory_menu};
 use crate::close_place::close_place;
 use crate::player_inventories::PlayerInventories;
 use bevy_ecs::{
@@ -62,16 +62,7 @@ fn apply_close(
     let place = |from, index| close_place(world, player, holders, from, index);
     for CloseMove { from, to, count } in close_inventory_menu(&values, &table, &mut compare, place)
     {
-        let from = match from {
-            Carried::Cursor => SlotRef {
-                holder: holders.cursor,
-                index: 0,
-            },
-            Carried::CraftGrid(index) => SlotRef {
-                holder: holders.craft_grid,
-                index,
-            },
-        };
+        let from = from.slot(holders);
         request = match to {
             Destination::Inventory(index) => {
                 let to = SlotRef {
