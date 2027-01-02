@@ -200,36 +200,14 @@ fn double_click_and_enter_activate_the_row() {
     }
 }
 
-enum RowChange {
-    Insert(usize),
-    Remove(usize),
-    Replace(usize),
-}
-
 #[test]
-fn row_changes_move_the_selection_and_keep_the_bottom_distance() {
-    let cases = [
-        ("insert above", RowChange::Insert(0), Some(4), 126.0),
-        ("remove the first", RowChange::Remove(0), Some(2), 54.0),
-        ("remove the selected", RowChange::Remove(3), None, 90.0),
-        ("insert below", RowChange::Insert(5), Some(3), 90.0),
-        ("replace", RowChange::Replace(2), None, 0.0),
-    ];
-    for (name, change, row, expected_offset) in cases {
-        let mut screen = selection_screen();
-        screen.mouse_wheel(200.0, 100.0, -5.0, &mut Vec::new());
-        press(&mut screen, 200.0, 60.0, PointerButton::Left);
-        match change {
-            RowChange::Insert(index) => screen.insert_row(LIST, index),
-            RowChange::Remove(index) => screen.remove_row(LIST, index),
-            RowChange::Replace(rows) => screen.set_rows(LIST, rows),
-        }
-        assert_eq!(
-            (selected(&screen), offset(&screen)),
-            (row, Some(expected_offset)),
-            "{name}"
-        );
-    }
+fn a_replace_of_the_rows_drops_the_selection_and_fits_the_offset() {
+    let mut screen = selection_screen();
+    screen.mouse_wheel(200.0, 100.0, -5.0, &mut Vec::new());
+    press(&mut screen, 200.0, 60.0, PointerButton::Left);
+    assert_eq!((selected(&screen), offset(&screen)), (Some(3), Some(90.0)));
+    screen.set_rows(LIST, 2);
+    assert_eq!((selected(&screen), offset(&screen)), (None, Some(0.0)));
 }
 
 #[test]

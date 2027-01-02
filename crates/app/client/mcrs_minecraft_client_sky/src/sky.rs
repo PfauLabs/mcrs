@@ -690,6 +690,7 @@ fn log_array(name: &str, image: &Image) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_resource_fixtures::resource_set;
 
     mod jar {
         use super::*;
@@ -697,13 +698,7 @@ mod tests {
         #[test]
         fn every_layer_path_names_a_file_in_the_corpus() {
             for path in celestial_paths().chain([CLOUDS.to_owned()]) {
-                assert!(
-                    mcrs_minecraft_resource_set::resource_set::ResourceSet::corpus()
-                        .unwrap()
-                        .get(&path)
-                        .is_some(),
-                    "{path} is missing"
-                );
+                assert!(resource_set().get(&path).is_some(), "{path} is missing");
             }
         }
     }

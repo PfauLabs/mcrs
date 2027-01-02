@@ -42,12 +42,11 @@ fn parts_of(edit: &EditBox, now_ms: u64) -> Vec<EditBoxPart<'_>> {
     parts
 }
 
-fn set(screen: &mut Widgets, value: &str, caret: usize, anchor: Anchor) {
-    screen.change_edit_box(ID, &mono, &mut Vec::new(), |edit| {
-        edit.set(value);
-        edit.set_caret(caret, anchor);
-        false
-    });
+fn holding(value: &str, caret: usize, anchor: Anchor) -> EditBox {
+    let mut edit = EditBox::default();
+    edit.set(value);
+    edit.set_caret(caret, anchor);
+    edit
 }
 
 #[test]
@@ -174,8 +173,7 @@ fn an_edit_key_moves_or_deletes_by_a_word_with_ctrl_and_reports_a_new_value() {
         ),
     ];
     for (name, value, caret, pressed, expected, expected_caret, changed) in cases {
-        let mut screen = editing(EditBox::default());
-        set(&mut screen, value, caret, Anchor::Move);
+        let mut screen = editing(holding(value, caret, Anchor::Move));
         let events = key(&mut screen, pressed, CONTROL);
         let edit = edit_of(&screen);
         assert_eq!(
@@ -370,44 +368,13 @@ fn copy_and_cut_give_the_selection_and_nothing_without_one() {
         Cut,
     }
     let cases = [
-        ("copy", Op::Copy, true, 2, Some("c"), "abc", false),
-        (
-            "copy without a selection",
-            Op::Copy,
-            true,
-            3,
-            None,
-            "abc",
-            false,
-        ),
-        ("cut", Op::Cut, true, 2, Some("c"), "ab", true),
-        (
-            "cut without a selection",
-            Op::Cut,
-            true,
-            3,
-            None,
-            "abc",
-            false,
-        ),
-        (
-            "cut of a box that is not editable",
-            Op::Cut,
-            false,
-            2,
-            Some("c"),
-            "abc",
-            false,
-        ),
+        ("copy", Op::Copy, 2, Some("c"), "abc", false),
+        ("copy without a selection", Op::Copy, 3, None, "abc", false),
+        ("cut", Op::Cut, 2, Some("c"), "ab", true),
+        ("cut without a selection", Op::Cut, 3, None, "abc", false),
     ];
-    for (name, op, editable, anchor, clipboard, value, changed) in cases {
-        let mut screen = editing(EditBox::default());
-        screen.change_edit_box(ID, &mono, &mut Vec::new(), |edit| {
-            edit.set("abc");
-            edit.set_caret(anchor, Anchor::Keep);
-            edit.set_editable(editable);
-            false
-        });
+    for (name, op, anchor, clipboard, value, changed) in cases {
+        let mut screen = editing(holding("abc", anchor, Anchor::Keep));
         let mut events = Vec::new();
         let copied = match op {
             Op::Copy => screen.copy().map(str::to_owned),
@@ -449,59 +416,31 @@ fn tab_and_activation_start_edit_mode_and_an_arrow_does_not() {
 }
 
 #[test]
-fn the_options_of_a_box_filter_cut_keep_the_focus_and_colour_it() {
-    let cases: [(&str, fn() -> EditBox, &str, bool, u32); 6] = [
-        ("defaults", EditBox::default, "a1b", false, 0xFFE0_E0E0),
-        (
-            "a filter refuses a value",
-            || EditBox::default().with_filter(|value| !value.contains(char::is_numeric)),
-            "ab",
-            false,
-            0xFFE0_E0E0,
-        ),
-        (
-            "a width limit refuses a wider value",
-            || EditBox::default().with_width_limit(12),
-            "a1",
-            false,
-            0xFFE0_E0E0,
-        ),
+fn the_look_of_a_box_keeps_the_focus_and_colours_it() {
+    let cases: [(&str, EditBoxLook, bool, u32); 3] = [
+        ("defaults", EditBoxLook::Form, false, 0xFFE0_E0E0),
         (
             "a box that cannot lose the focus stays in edit mode",
-            || EditBox::new(EditBoxLook::CreativeSearch),
-            "a1b",
+            EditBoxLook::CreativeSearch,
             true,
             0xFFFF_FFFF,
         ),
         (
             "the chat box stays in edit mode",
-            || EditBox::new(EditBoxLook::Chat),
-            "a1b",
+            EditBoxLook::Chat,
             true,
             0xFFE0_E0E0,
         ),
-        (
-            "a box that is not editable takes its colour",
-            || {
-                let mut edit = EditBox::default();
-                edit.set_editable(false);
-                edit
-            },
-            "",
-            false,
-            0xFF70_7070,
-        ),
     ];
-    for (name, build, text, editing_after, color) in cases {
-        let edit = build();
+    for (name, look, editing_after, color) in cases {
         let mut screen = screen_of([
-            widget(1, BOX, WidgetKind::EditBox(edit)),
+            widget(1, BOX, WidgetKind::EditBox(EditBox::new(look))),
             button(2, 10, 50, 150, 20),
         ]);
         screen.focus_initial(Some(ID), 0, &mut Vec::new());
         screen.type_text("a1b", &mono, &mut Vec::new());
         let edit = edit_of(&screen);
-        assert_eq!(edit.text(), text, "{name}");
+        assert_eq!(edit.text(), "a1b", "{name}");
         let drawn = parts_of(&edit, 0).into_iter().find_map(|part| match part {
             EditBoxPart::Text { color, .. } => Some(color),
             _ => None,
@@ -516,25 +455,12 @@ fn the_options_of_a_box_filter_cut_keep_the_focus_and_colour_it() {
 #[test]
 fn a_paste_replaces_the_selection_and_reports_a_new_value() {
     let cases = [
-        ("over the selection", true, 2, "x\ny", "abxy", true),
-        ("at the cursor", true, 3, "xy", "abcxy", true),
-        ("of refused characters only", true, 3, "\n", "abc", false),
-        (
-            "into a box that is not editable",
-            false,
-            2,
-            "xy",
-            "abc",
-            false,
-        ),
+        ("over the selection", 2, "x\ny", "abxy", true),
+        ("at the cursor", 3, "xy", "abcxy", true),
+        ("of refused characters only", 3, "\n", "abc", false),
     ];
-    for (name, editable, anchor, pasted, value, changed) in cases {
-        let mut screen = editing(EditBox::default());
-        set(&mut screen, "abc", anchor, Anchor::Keep);
-        screen.change_edit_box(ID, &mono, &mut Vec::new(), |edit| {
-            edit.set_editable(editable);
-            false
-        });
+    for (name, anchor, pasted, value, changed) in cases {
+        let mut screen = editing(holding("abc", anchor, Anchor::Keep));
         let mut events = Vec::new();
         screen.paste(pasted, &mono, &mut events);
         assert_eq!(edit_of(&screen).text(), value, "{name}");

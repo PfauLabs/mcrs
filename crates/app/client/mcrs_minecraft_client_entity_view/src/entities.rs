@@ -155,7 +155,7 @@ mod tests {
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_view::EntityPasses;
     use mcrs_minecraft_registry_fixtures::{registries_declaring, test_registries};
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+    use mcrs_minecraft_resource_fixtures::shared_resource_set;
     use mcrs_molang::string_hash;
 
     use super::*;
@@ -169,7 +169,7 @@ mod tests {
             .add_message::<ColumnChange>()
             .add_plugins(ClientEntityRenderPlugin)
             .insert_resource(EntityPasses(true))
-            .insert_resource(ActiveResourceSet(ResourceSet::shared_corpus().unwrap()))
+            .insert_resource(ActiveResourceSet(shared_resource_set()))
             .insert_resource(CurrentRegistries::new(registries_declaring(Vec::new())));
         app.update();
         while !app.world().resource::<EntityAssetsBuild>().0.is_finished() {

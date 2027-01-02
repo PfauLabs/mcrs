@@ -122,11 +122,9 @@ impl OptionScreen for AccessibilitySettingsScreen {
         }
     }
 
-    fn open(widget: WidgetId, mut commands: Commands) -> bool {
-        if widget != CONTROLS {
-            return false;
+    fn open(widget: WidgetId, mut commands: Commands) {
+        if widget == CONTROLS {
+            commands.spawn(ControlsScreen);
         }
-        commands.spawn(ControlsScreen);
-        true
     }
 }

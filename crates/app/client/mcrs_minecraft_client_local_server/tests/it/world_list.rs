@@ -13,7 +13,7 @@ use mcrs_minecraft_datapack::PackStorage;
 use mcrs_minecraft_lang::{EN_US, Language};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use mcrs_minecraft_resource_fixtures::resource_set;
 use mcrs_minecraft_save::{
     NewWorld, NewWorldMode, SaveLock, WorldSummary, read_level_dat, write_level_dat,
 };
@@ -93,8 +93,7 @@ fn assert_world_types(app: &App) {
     let WorldTypes::Ready(types) = app.world().resource::<WorldTypes>() else {
         panic!("the world types are not loaded");
     };
-    let language =
-        Language::from_json(ResourceSet::corpus().unwrap().read(EN_US).unwrap()).unwrap();
+    let language = Language::from_json(resource_set().read(EN_US).unwrap()).unwrap();
     let texts: Vec<String> = types
         .iter()
         .map(|preset| {

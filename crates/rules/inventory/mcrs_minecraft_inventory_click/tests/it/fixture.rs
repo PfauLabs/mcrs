@@ -255,7 +255,7 @@ impl Menu for Window<'_> {
     type Slot = HeldSlot;
 
     fn entry_count(&self) -> u16 {
-        MenuLayout::INVENTORY.len()
+        MenuLayout::INVENTORY.indices().end
     }
 
     fn slot(&self, index: u16) -> Option<HeldSlot> {

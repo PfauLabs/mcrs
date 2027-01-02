@@ -2,7 +2,6 @@
 
 mod arithmetic;
 mod child;
-mod equal_gaps;
 mod frame;
 mod grid;
 mod grid_child;
@@ -13,7 +12,6 @@ mod stack;
 mod text_extent;
 
 pub use child::Child;
-pub use equal_gaps::EqualGaps;
 pub use frame::Frame;
 pub use grid::Grid;
 pub use grid_child::GridChild;

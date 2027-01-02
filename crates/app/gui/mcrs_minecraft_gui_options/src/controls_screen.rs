@@ -67,11 +67,9 @@ impl OptionScreen for ControlsScreen {
         Some(Menu::new(widgets_of(extent, input, widgets)?))
     }
 
-    fn open(widget: WidgetId, mut commands: Commands) -> bool {
-        if widget != MOUSE_SETTINGS {
-            return false;
+    fn open(widget: WidgetId, mut commands: Commands) {
+        if widget == MOUSE_SETTINGS {
+            commands.spawn(MouseSettingsScreen);
         }
-        commands.spawn(MouseSettingsScreen);
-        true
     }
 }

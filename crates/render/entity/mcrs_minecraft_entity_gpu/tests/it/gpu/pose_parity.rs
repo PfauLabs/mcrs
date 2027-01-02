@@ -9,11 +9,12 @@ use mcrs_minecraft_entity_animation::{
 };
 use mcrs_minecraft_entity_gpu::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
-    CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityLibrary, EntityPack, InputFrame,
-    MAX_LAYERS, PackEntity, StateRecord, TickRecord, f16_up, input_record,
+    CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityLibrary, InputFrame, MAX_LAYERS,
+    PackEntity, StateRecord, TickRecord, f16_up, input_record,
 };
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_resource_fixtures::entity_pack;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
 use serde::Deserialize;
@@ -527,7 +528,7 @@ fn the_gpu_pose_of_each_case_agrees_with_the_cpu_animation() {
     let Some(gpu) = support::Gpu::new() else {
         panic!("no adapter: the GPU pose parity needs a GPU");
     };
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let library = EntityLibrary::build(&pack.sources(), &[support::white_texture()], 2048);
     for definition in &library.definitions {
         assert!(

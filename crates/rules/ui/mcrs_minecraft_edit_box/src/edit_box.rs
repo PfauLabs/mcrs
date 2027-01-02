@@ -51,9 +51,6 @@ pub struct EditBox {
     editing: bool,
     focus_ms: u64,
     look: EditBoxLook,
-    width_limit: Option<i32>,
-    editable: bool,
-    filter: Option<fn(&str) -> bool>,
 }
 
 struct View {
@@ -178,31 +175,7 @@ impl EditBox {
             editing: false,
             focus_ms: 0,
             look,
-            width_limit: None,
-            editable: true,
-            filter: None,
         }
-    }
-
-    #[must_use]
-    pub fn with_width_limit(mut self, limit: i32) -> Self {
-        self.width_limit = Some(limit);
-        self
-    }
-
-    #[must_use]
-    pub fn with_filter(mut self, accepts: fn(&str) -> bool) -> Self {
-        self.filter = Some(accepts);
-        self
-    }
-
-    #[must_use]
-    pub const fn is_editable(&self) -> bool {
-        self.editable
-    }
-
-    pub fn set_editable(&mut self, editable: bool) {
-        self.editable = editable;
     }
 
     #[must_use]
@@ -260,17 +233,14 @@ impl EditBox {
     }
 
     pub fn insert(&mut self, text: &str) -> bool {
-        self.replace_selection(text, &|_| 0).is_some()
+        self.replace_selection(text).is_some()
     }
 
-    pub fn paste(&mut self, text: &str, width: &impl Fn(&str) -> i32) -> bool {
-        self.replace_selection(text, width) == Some(true)
+    pub fn paste(&mut self, text: &str) -> bool {
+        self.replace_selection(text) == Some(true)
     }
 
-    fn replace_selection(&mut self, text: &str, width: &impl Fn(&str) -> i32) -> Option<bool> {
-        if !self.editable {
-            return None;
-        }
+    fn replace_selection(&mut self, text: &str) -> Option<bool> {
         let Range { start, end } = self.selection();
         let kept_length = self
             .unit
@@ -292,16 +262,7 @@ impl EditBox {
         }
         self.text.extend_from_within(end..old_len);
         let (old, value) = self.text.split_at_checked(old_len).unwrap_or_default();
-        let refused = self.filter.is_some_and(|accepts| !accepts(value))
-            || self.width_limit.is_some_and(|limit| {
-                let new_width = width(value);
-                new_width > limit && new_width > width(old)
-            });
         let changed = old != value;
-        if refused {
-            self.text.truncate(old_len);
-            return None;
-        }
         self.text.replace_range(..old_len, "");
         self.caret = start + inserted;
         self.anchor = self.caret;
@@ -338,11 +299,11 @@ impl EditBox {
     }
 
     fn backspace(&mut self, step: Step) -> bool {
-        self.editable && self.remove_to(self.previous(step))
+        self.remove_to(self.previous(step))
     }
 
     fn delete(&mut self, step: Step) -> bool {
-        self.editable && self.remove_to(self.next(step))
+        self.remove_to(self.next(step))
     }
 
     fn move_caret(&mut self, to: usize, anchor: Anchor) -> Edited {
@@ -358,7 +319,7 @@ impl EditBox {
     }
 
     fn cut(&mut self) -> bool {
-        self.editable && self.caret != self.anchor && self.remove_to(self.caret)
+        self.caret != self.anchor && self.remove_to(self.caret)
     }
 
     pub fn draw<'a, H>(
@@ -393,11 +354,7 @@ impl EditBox {
         let in_view = first <= self.caret && self.caret <= last;
         let blink_on = (now_ms.saturating_sub(self.focus_ms) / BLINK_MS).is_multiple_of(2);
         let top = origin.y.saturating_sub(1);
-        let color = if self.editable {
-            self.look.text_color()
-        } else {
-            EditBoxLook::UNEDITABLE_COLOR
-        };
+        let color = self.look.text_color();
         if self.look.border() {
             out(EditBoxPart::Frame {
                 rect,

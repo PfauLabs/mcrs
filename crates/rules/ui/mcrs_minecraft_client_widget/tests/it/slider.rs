@@ -60,43 +60,34 @@ fn press(screen: &mut Widgets, x: f64, now_ms: u64) -> Vec<WidgetEvent> {
     events
 }
 
-fn drag(screen: &mut Widgets, x: f64, now_ms: u64) -> Vec<WidgetEvent> {
+fn drag(screen: &mut Widgets, x: f64) -> Vec<WidgetEvent> {
     let mut events = Vec::new();
-    screen.mouse_drag(x, now_ms, &mono, &mut events);
+    screen.mouse_drag(x, &mono, &mut events);
     events
 }
 
 const CHANGED: WidgetEvent = WidgetEvent::ValueChanged {
     widget: WidgetId(2),
 };
-const PENDING: WidgetEvent = WidgetEvent::ValuePending {
-    widget: WidgetId(2),
-};
 
 #[test]
 fn an_option_slider_gives_each_value_an_equal_part_of_the_bar() {
-    let range = || Slider::range(30, 110, 70).unwrap();
-    let list = || Slider::list(5, 2).unwrap();
     let cases = [
-        (range(), 0.0, Some(30), None),
-        (range(), 4.0, Some(30), None),
-        (range(), 102.0, Some(69), None),
-        (range(), 103.0, Some(70), None),
-        (range(), 105.0, Some(70), None),
-        (range(), 106.0, Some(71), None),
-        (range(), 204.0, Some(110), None),
-        (range(), 207.5, Some(110), None),
-        (list(), 83.0, None, Some(1)),
-        (list(), 105.0, None, Some(2)),
-        (list(), 204.0, None, Some(4)),
+        (0.0, 30),
+        (4.0, 30),
+        (102.0, 69),
+        (103.0, 70),
+        (105.0, 70),
+        (106.0, 71),
+        (204.0, 110),
+        (207.5, 110),
     ];
-    for (start, x, value, index) in cases {
-        let mut screen = slider_screen(start);
+    for (x, value) in cases {
+        let mut screen = slider_screen(Slider::range(30, 110, 70).unwrap());
         press(&mut screen, x, 0);
-        let slider = slider(&screen).unwrap();
         assert_eq!(
-            (slider.value(), slider.index()),
-            (value, index),
+            slider(&screen).and_then(|slider| slider.value()),
+            Some(value),
             "press at {x}"
         );
     }
@@ -108,9 +99,6 @@ fn the_handle_of_a_value_sits_at_the_position_of_that_value() {
         (Slider::range(30, 110, 70), 0.5, 100),
         (Slider::range(30, 110, 30), 0.0, 0),
         (Slider::range(30, 110, 110), 1.0, 200),
-        (Slider::list(5, 0), 0.0, 0),
-        (Slider::list(5, 4), 1.0, 200),
-        (Slider::list(5, 1), 0.25, 50),
         (Some(Slider::continuous(-3.0)), 0.0, 0),
     ];
     for (start, position, x) in cases {
@@ -122,28 +110,26 @@ fn the_handle_of_a_value_sits_at_the_position_of_that_value() {
         assert_eq!(handle_x(&screen), Some(x), "{start:?}");
     }
     assert_eq!(Slider::range(5, 5, 5), None);
-    assert_eq!(Slider::list(1, 0), None);
-    assert_eq!(Slider::list(3, 3), None);
 }
 
 #[test]
 fn handle_press_keeps_position_and_drag_past_end_applies_once() {
     let mut screen = slider_screen(Slider::range(30, 110, 70).unwrap());
     assert!(
-        drag(&mut screen, 150.0, 0).is_empty(),
+        drag(&mut screen, 150.0).is_empty(),
         "no drag before a press"
     );
     let focus = WidgetEvent::FocusChanged {
         focused: Some(WidgetId(2)),
     };
     assert_eq!(press(&mut screen, 104.0, 0), [focus]);
-    assert_eq!(drag(&mut screen, 300.0, 0), [CHANGED]);
-    assert!(drag(&mut screen, 400.0, 0).is_empty());
-    assert_eq!(drag(&mut screen, -50.0, 0), [CHANGED]);
+    assert_eq!(drag(&mut screen, 300.0), [CHANGED]);
+    assert!(drag(&mut screen, 400.0).is_empty());
+    assert_eq!(drag(&mut screen, -50.0), [CHANGED]);
     assert_eq!(slider(&screen).and_then(|slider| slider.value()), Some(30));
     screen.mouse_release(PointerButton::Left);
     assert!(
-        drag(&mut screen, 150.0, 0).is_empty(),
+        drag(&mut screen, 150.0).is_empty(),
         "no drag after the release"
     );
 }
@@ -162,36 +148,6 @@ fn the_handle_of_an_integer_slider_jumps_to_the_centre_of_its_part_at_the_releas
     screen.mouse_release(PointerButton::Left);
     assert_eq!(slider(&screen).and_then(|slider| slider.value()), Some(72));
     assert_eq!(handle_x(&screen), Some(104));
-}
-
-#[test]
-fn deferred_slider_stores_value_600_ms_after_the_last_change() {
-    let mut screen = slider_screen(Slider::range(30, 110, 70).unwrap().deferred());
-    assert_eq!(press(&mut screen, 110.0, 1000)[..1], [PENDING]);
-    screen.mouse_release(PointerButton::Left);
-    assert_eq!(
-        handle_x(&screen),
-        Some(106),
-        "the release does not move the handle"
-    );
-    let frames = [
-        (1000, false),
-        (1599, false),
-        (1600, true),
-        (1601, false),
-        (5000, false),
-    ];
-    for (now_ms, applies) in frames {
-        let mut events = Vec::new();
-        screen.apply_deferred(now_ms, &mut events);
-        assert_eq!(events == [CHANGED], applies, "frame at {now_ms} ms");
-    }
-    assert_eq!(handle_x(&screen), Some(104));
-    press(&mut screen, 150.0, 6000);
-    assert_eq!(drag(&mut screen, 160.0, 6500), [PENDING]);
-    let mut events = Vec::new();
-    screen.apply_deferred(7099, &mut events);
-    assert!(events.is_empty(), "the delay counts from the last change");
 }
 
 #[test]
@@ -246,8 +202,6 @@ fn a_key_step_moves_one_value_or_one_unit_of_the_bar_and_stops_at_the_ends() {
             200,
             true,
         ),
-        (Slider::list(3, 2), 204.0, GuiKey::Right, 200, false),
-        (Slider::list(3, 0), 4.0, GuiKey::Right, 100, true),
         (
             Some(Slider::continuous(0.5)),
             104.0,

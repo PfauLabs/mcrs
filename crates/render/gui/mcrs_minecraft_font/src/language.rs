@@ -277,10 +277,10 @@ impl ClientLanguage {
     }
 
     pub(crate) fn corpus() -> &'static ClientLanguage {
-        use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+        use mcrs_minecraft_resource_fixtures::resource_set;
 
         static LANGUAGE: std::sync::LazyLock<ClientLanguage> = std::sync::LazyLock::new(|| {
-            ClientLanguage::load(ResourceSet::corpus().unwrap().files())
+            ClientLanguage::load(resource_set().files())
                 .unwrap()
                 .language
         });

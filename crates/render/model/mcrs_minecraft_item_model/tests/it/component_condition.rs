@@ -16,8 +16,8 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registry_fixtures::{RegistryLookup, item_table, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_fixtures::resource_files;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
-use mcrs_minecraft_resource_set::vanilla_source::resource_files;
 use serde::Deserialize;
 
 use crate::pack_models::pack_models;

@@ -1,7 +1,6 @@
-use bevy::math::{IRect, IVec2, Vec2};
+use bevy::math::{IRect, Vec2};
 use mcrs_minecraft_client_widget::{ButtonSprite, Overflow, Widget, WidgetKind, WidgetSprite};
-use mcrs_minecraft_gui_geometry::{CHECKBOX_SIZE, GuiRect, LINE_HEIGHT};
-use mcrs_minecraft_widget_kernel::checkbox_label_origin;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 use crate::edit_box_draw::draw_edit_box;
 use crate::tab_bar_draw::draw_tab_bar;
@@ -61,23 +60,6 @@ fn draw_sprites(
             draw_sprite(
                 &atlas.sprite(id),
                 IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
-                out,
-            );
-        }
-        Some(WidgetSprite::Checkbox {
-            selected,
-            highlighted,
-        }) => {
-            let id = match (selected, highlighted) {
-                (false, false) => GuiSpriteId::Checkbox,
-                (false, true) => GuiSpriteId::CheckboxHighlighted,
-                (true, false) => GuiSpriteId::CheckboxSelected,
-                (true, true) => GuiSpriteId::CheckboxSelectedHighlighted,
-            };
-            let square = GuiRect::new(rect.x, rect.y, CHECKBOX_SIZE, CHECKBOX_SIZE);
-            draw_sprite(
-                &atlas.sprite(id),
-                IRect::new(square.x, square.y, square.right(), square.bottom()),
                 out,
             );
         }
@@ -149,15 +131,12 @@ fn draw_sprites(
 fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSink) -> bool {
     let caption = widget.caption.as_str();
     let color = widget.caption_color();
-    match *widget.kind() {
-        WidgetKind::Checkbox { .. } => {
-            let count = i32::try_from(caption.lines().count()).unwrap_or(i32::MAX);
-            let origin = checkbox_label_origin(widget.rect(), count).ivec2();
-            for (line, text) in (0..).zip(caption.lines()) {
-                let at = origin + IVec2::new(0, LINE_HEIGHT * line);
+    if let WidgetKind::MultiLineText { .. } = *widget.kind() {
+        for (line, text) in (0..).zip(caption.lines()) {
+            if let Some(origin) = widget.line_origin(line, font.str_width(text)) {
                 draw_str(
                     font,
-                    at.as_vec2(),
+                    origin.ivec2().as_vec2(),
                     text,
                     color,
                     GlyphStyle::default(),
@@ -165,75 +144,57 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
                     out,
                 );
             }
-            false
         }
-        WidgetKind::MultiLineText { .. } => {
-            for (line, text) in (0..).zip(caption.lines()) {
-                if let Some(origin) = widget.line_origin(line, font.str_width(text)) {
-                    draw_str(
-                        font,
-                        origin.ivec2().as_vec2(),
-                        text,
-                        color,
-                        GlyphStyle::default(),
-                        Shadow::Drawn,
-                        out,
-                    );
-                }
-            }
-            false
+        return false;
+    }
+    let width = font.str_width(caption);
+    let Some(layout) = widget.caption_layout(width, now_ms) else {
+        return false;
+    };
+    if let Some(clip) = layout.clip {
+        out.push(GuiQuad::Clip {
+            rect: IRect::new(clip.x, clip.y, clip.right(), clip.bottom()),
+        });
+    }
+    let origin = layout.origin.ivec2();
+    match cut_room(widget, width, font) {
+        Some(room) => {
+            let start = caption.get(..cut_end(font, caption, room)).unwrap_or("");
+            let x = draw_str(
+                font,
+                origin.as_vec2(),
+                start,
+                color,
+                GlyphStyle::default(),
+                Shadow::Drawn,
+                out,
+            );
+            draw_str(
+                font,
+                Vec2::new(x, origin.y as f32),
+                ELLIPSIS,
+                color,
+                GlyphStyle::default(),
+                Shadow::Drawn,
+                out,
+            );
         }
-        _ => {
-            let width = font.str_width(caption);
-            let Some(layout) = widget.caption_layout(width, now_ms) else {
-                return false;
-            };
-            if let Some(clip) = layout.clip {
-                out.push(GuiQuad::Clip {
-                    rect: IRect::new(clip.x, clip.y, clip.right(), clip.bottom()),
-                });
-            }
-            let origin = layout.origin.ivec2();
-            match cut_room(widget, width, font) {
-                Some(room) => {
-                    let start = caption.get(..cut_end(font, caption, room)).unwrap_or("");
-                    let x = draw_str(
-                        font,
-                        origin.as_vec2(),
-                        start,
-                        color,
-                        GlyphStyle::default(),
-                        Shadow::Drawn,
-                        out,
-                    );
-                    draw_str(
-                        font,
-                        Vec2::new(x, origin.y as f32),
-                        ELLIPSIS,
-                        color,
-                        GlyphStyle::default(),
-                        Shadow::Drawn,
-                        out,
-                    );
-                }
-                None => {
-                    draw_str(
-                        font,
-                        origin.as_vec2(),
-                        caption,
-                        color,
-                        GlyphStyle::default(),
-                        Shadow::Drawn,
-                        out,
-                    );
-                }
-            }
-            if layout.clip.is_some() {
-                out.push(GuiQuad::EndClip);
-            }
-            layout.scrolls
+        None => {
+            draw_str(
+                font,
+                origin.as_vec2(),
+                caption,
+                color,
+                GlyphStyle::default(),
+                Shadow::Drawn,
+                out,
+            );
         }
     }
+    if layout.clip.is_some() {
+        out.push(GuiQuad::EndClip);
+    }
+    layout.scrolls
 }
 
 fn cut_room(widget: &Widget, text_width: i32, font: &Font) -> Option<i32> {

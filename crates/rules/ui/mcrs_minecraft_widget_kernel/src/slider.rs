@@ -6,22 +6,18 @@ use crate::widget_id::WidgetId;
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_gui_geometry::SLIDER_HANDLE_WIDTH;
 
-const DEFERRED_APPLY_MS: u64 = 600;
 const LAST_POSITION: f64 = 0.999_99_f32 as f64;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Slider {
     position: f64,
     scale: Scale,
-    deferred: bool,
-    last_change_ms: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Scale {
     Continuous,
     Range { min: i32, max: i32 },
-    List { count: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,10 +28,9 @@ pub enum SliderStep {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SliderInput {
-    Pointer { x: f64, now_ms: u64 },
-    Step { step: SliderStep, now_ms: u64 },
+    Pointer { x: f64 },
+    Step(SliderStep),
     Release,
-    Tick { now_ms: u64 },
 }
 
 impl Slider {
@@ -59,23 +54,6 @@ impl Slider {
     }
 
     #[must_use]
-    pub fn list(count: usize, index: usize) -> Option<Self> {
-        if count < 2 || index >= count {
-            return None;
-        }
-        let scale = Scale::List { count };
-        Some(Self::at(scale, scale.position_of(index as f64)))
-    }
-
-    #[must_use]
-    pub const fn deferred(self) -> Self {
-        Self {
-            deferred: true,
-            ..self
-        }
-    }
-
-    #[must_use]
     pub const fn position(&self) -> f64 {
         self.position
     }
@@ -84,15 +62,7 @@ impl Slider {
     pub fn value(&self) -> Option<i32> {
         match self.scale {
             Scale::Range { .. } => Some(self.option_value() as i32),
-            Scale::Continuous | Scale::List { .. } => None,
-        }
-    }
-
-    #[must_use]
-    pub fn index(&self) -> Option<usize> {
-        match self.scale {
-            Scale::List { .. } => Some(self.option_value() as usize),
-            Scale::Continuous | Scale::Range { .. } => None,
+            Scale::Continuous => None,
         }
     }
 
@@ -107,38 +77,25 @@ impl Slider {
         )
     }
 
-    fn move_to(&mut self, widget: WidgetId, position: f64, now_ms: u64) -> Option<WidgetEvent> {
+    fn move_to(&mut self, widget: WidgetId, position: f64) -> Option<WidgetEvent> {
         let position = clamp_unit(position);
         if position == self.position {
             return None;
         }
         self.position = position;
-        if self.deferred {
-            self.last_change_ms = Some(now_ms);
-            Some(WidgetEvent::ValuePending { widget })
-        } else {
-            Some(WidgetEvent::ValueChanged { widget })
-        }
+        Some(WidgetEvent::ValueChanged { widget })
     }
 
-    fn step(
-        &mut self,
-        widget: WidgetId,
-        step: SliderStep,
-        bounds: GuiRect,
-        now_ms: u64,
-    ) -> Option<WidgetEvent> {
+    fn step(&mut self, widget: WidgetId, step: SliderStep, bounds: GuiRect) -> Option<WidgetEvent> {
         let sign = match step {
             SliderStep::Down => -1.0,
             SliderStep::Up => 1.0,
         };
         let target = match self.scale {
             Scale::Continuous => self.position + sign / travel(bounds),
-            Scale::Range { .. } | Scale::List { .. } => {
-                self.scale.position_of(self.option_value() + sign)
-            }
+            Scale::Range { .. } => self.scale.position_of(self.option_value() + sign),
         };
-        self.move_to(widget, target, now_ms)
+        self.move_to(widget, target)
     }
 
     pub fn apply(
@@ -148,24 +105,17 @@ impl Slider {
         input: SliderInput,
     ) -> Option<WidgetEvent> {
         match input {
-            SliderInput::Pointer { x, now_ms } => {
-                self.move_to(widget, Self::position_at(bounds, x), now_ms)
-            }
-            SliderInput::Step { step, now_ms } => self.step(widget, step, bounds, now_ms),
+            SliderInput::Pointer { x } => self.move_to(widget, Self::position_at(bounds, x)),
+            SliderInput::Step(step) => self.step(widget, step, bounds),
             SliderInput::Release => {
-                if !self.deferred {
-                    self.snap();
-                }
+                self.snap();
                 None
             }
-            SliderInput::Tick { now_ms } => self
-                .apply_due(now_ms)
-                .then_some(WidgetEvent::ValueChanged { widget }),
         }
     }
 
     pub fn adopt(&mut self, built: &Self) {
-        if self.scale == built.scale && self.last_change_ms.is_none() {
+        if self.scale == built.scale {
             self.position = built.position;
         }
     }
@@ -174,24 +124,10 @@ impl Slider {
         self.position = clamp_unit(self.scale.position_of(self.option_value()));
     }
 
-    fn apply_due(&mut self, now_ms: u64) -> bool {
-        let Some(changed) = self.last_change_ms else {
-            return false;
-        };
-        if now_ms.saturating_sub(changed) < DEFERRED_APPLY_MS {
-            return false;
-        }
-        self.last_change_ms = None;
-        self.snap();
-        true
-    }
-
     fn at(scale: Scale, position: f64) -> Self {
         Self {
             position: clamp_unit(position),
             scale,
-            deferred: false,
-            last_change_ms: None,
         }
     }
 
@@ -206,7 +142,6 @@ impl Slider {
             Scale::Range { min, max } => {
                 floor(f64::from(min) + unit * (f64::from(max) + 1.0 - f64::from(min)))
             }
-            Scale::List { count } => floor(unit * count as f64).min(count as f64 - 1.0),
         }
     }
 }
@@ -225,7 +160,6 @@ impl Scale {
                     (value + 0.5 - min) / (max + 1.0 - min)
                 }
             }
-            Self::List { count } => value / (count as f64 - 1.0),
         }
     }
 }
@@ -250,9 +184,6 @@ pub enum WidgetEvent {
         modifiers: KeyModifiers,
     },
     ValueChanged {
-        widget: WidgetId,
-    },
-    ValuePending {
         widget: WidgetId,
     },
     FocusChanged {

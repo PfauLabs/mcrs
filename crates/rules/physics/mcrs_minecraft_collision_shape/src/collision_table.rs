@@ -122,13 +122,8 @@ impl CollisionTable {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.states.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.states.is_empty()
+    pub fn state_id(&self, number: u16) -> Option<BlockStateId> {
+        BlockStateId::checked(number, self.states.len())
     }
 
     #[must_use]

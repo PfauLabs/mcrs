@@ -28,11 +28,6 @@ pub enum ScrollMotion {
         bottom: i32,
         keyboard: bool,
     },
-    RevealWidget {
-        top: i32,
-        bottom: i32,
-        keyboard: bool,
-    },
 }
 
 impl ScrollArea {
@@ -47,11 +42,6 @@ impl ScrollArea {
                 bottom,
                 keyboard,
             } => self.revealed_row(top, bottom, keyboard),
-            ScrollMotion::RevealWidget {
-                top,
-                bottom,
-                keyboard,
-            } => self.revealed_widget(top, bottom, keyboard),
         }
     }
 
@@ -147,23 +137,6 @@ impl ScrollArea {
             offset = self.clamp(offset - below as f64);
         }
         self.clamp(offset)
-    }
-
-    fn revealed_widget(self, top: i32, bottom: i32, keyboard: bool) -> f64 {
-        let shift = libm::floor(self.stored) as i64;
-        let area_top = i64::from(self.rect.y);
-        let area_bottom = area_top + i64::from(self.rect.height);
-        let (top, bottom) = (i64::from(top) - shift, i64::from(bottom) - shift);
-        let step = i64::from(self.wheel_step);
-        if !keyboard {
-            self.offset()
-        } else if top < area_top {
-            self.clamp(self.stored + (top - area_top - step) as f64)
-        } else if bottom > area_bottom {
-            self.clamp(self.stored + (bottom - area_bottom + step) as f64)
-        } else {
-            self.offset()
-        }
     }
 
     fn thumb_height(self) -> i64 {

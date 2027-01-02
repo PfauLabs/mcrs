@@ -8,12 +8,6 @@ use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_minecraft_render_controller::{RenderControllerLibrary, RenderControllers};
 use mcrs_minecraft_resource_pack::PackFiles;
-#[cfg(any(test, feature = "test-support"))]
-use {
-    crate::climate::host_properties,
-    mcrs_minecraft_entity_animation::PropertyError,
-    mcrs_minecraft_resource_set::resource_set::{PackLoadError, ResourceSet},
-};
 
 use crate::climate::CLIMATE_VARIANT;
 use crate::entity_diagnostic::{EntityDiagnostic, FileProblem};
@@ -60,13 +54,6 @@ pub struct EntityPack {
     pub diagnostics: Vec<EntityDiagnostic>,
 }
 
-#[cfg(any(test, feature = "test-support"))]
-#[derive(Debug)]
-pub enum CorpusError {
-    Resources(&'static PackLoadError),
-    Properties(PropertyError),
-}
-
 impl EntityPack {
     #[must_use]
     pub fn read(files: &PackFiles, properties: &PropertyDeclarations) -> Self {
@@ -93,17 +80,6 @@ impl EntityPack {
         );
         pack.diagnostics.extend(unreadable);
         pack
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn corpus() -> Result<&'static Self, &'static CorpusError> {
-        static PACK: std::sync::LazyLock<Result<EntityPack, CorpusError>> =
-            std::sync::LazyLock::new(|| {
-                let resources = ResourceSet::corpus().map_err(CorpusError::Resources)?;
-                let properties = host_properties().map_err(CorpusError::Properties)?;
-                Ok(EntityPack::read(resources.files(), &properties))
-            });
-        PACK.as_ref()
     }
 
     #[must_use]
@@ -336,9 +312,11 @@ impl<'a> GeometrySources<'a> {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_pack_file::FieldProblem;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_molang::WarningKind;
 
     use super::*;
+    use crate::climate::host_properties;
 
     const PARENT: &str = r#"{"format_version": "1.8.0", "geometry.parent": {
         "texturewidth": 16, "textureheight": 16,
@@ -348,7 +326,7 @@ mod tests {
 
     #[test]
     fn the_bedrock_files_of_the_resource_set_give_the_four_drawn_entities() {
-        let pack = EntityPack::corpus().unwrap();
+        let pack = EntityPack::read(resource_set().files(), &host_properties().unwrap());
         let identifiers: Vec<&str> = pack
             .entities
             .iter()

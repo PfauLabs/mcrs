@@ -1,32 +1,26 @@
 use std::sync::LazyLock;
 
 use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
+use mcrs_minecraft_resource_fixtures::resource_set;
 use mcrs_minecraft_resource_pack::PackFiles;
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_gui_atlas::inflate_zip;
 
 pub fn corpus_font() -> Option<&'static Font> {
     static FONT: LazyLock<Option<Font>> = LazyLock::new(|| {
-        Font::load(
-            ResourceSet::corpus().ok()?.files(),
-            FontOptions::default(),
-            inflate_zip,
-        )
-        .ok()
-        .map(|loaded| loaded.font)
+        Font::load(resource_set().files(), FontOptions::default(), inflate_zip)
+            .ok()
+            .map(|loaded| loaded.font)
     });
     FONT.as_ref()
 }
 
 pub fn corpus_language() -> Option<&'static ClientLanguage> {
     static LANGUAGE: LazyLock<Option<ClientLanguage>> = LazyLock::new(|| {
-        Some(
-            ClientLanguage::load(ResourceSet::corpus().ok()?.files())
-                .ok()?
-                .language,
-        )
+        ClientLanguage::load(resource_set().files())
+            .ok()
+            .map(|loaded| loaded.language)
     });
     LANGUAGE.as_ref()
 }
@@ -63,7 +57,7 @@ struct Definition {
 }
 
 pub fn font_of_one_provider(include: &str, kind: &str, ordinal: usize) -> Option<Font> {
-    let corpus = ResourceSet::corpus().ok()?.files();
+    let corpus = resource_set().files();
     let included: Definition = serde_json::from_slice(
         corpus
             .read(&format!("minecraft/font/{include}.json"))

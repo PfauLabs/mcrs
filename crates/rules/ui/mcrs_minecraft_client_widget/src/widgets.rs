@@ -12,7 +12,7 @@ use mcrs_minecraft_edit_box::{Anchor, Edit, EditBox, Edited};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 use mcrs_minecraft_widget_kernel::{
     ArrowDirection, KeyModifiers, ScrollArea, ScrollMotion, SliderInput, SliderStep, TabDirection,
-    TabInput, TabKey, TabOutcome, TooltipAnchor, TooltipRequest, WidgetEvent, WidgetId,
+    TabInput, TabKey, TabOutcome, TooltipAnchor, TooltipRequest, WidgetEvent, WidgetId, WidgetList,
     arrow_target, tab_target,
 };
 
@@ -32,6 +32,7 @@ pub(crate) struct Press {
 pub(crate) struct Member<'a> {
     pub(crate) index: usize,
     pub(crate) widget: &'a Widget,
+    pub(crate) list: &'a WidgetList,
     pub(crate) area: ScrollArea,
     pub(crate) row: usize,
 }
@@ -136,28 +137,6 @@ impl Widgets {
         }
     }
 
-    pub fn insert_row(&mut self, id: WidgetId, index: usize) {
-        let Some(widget) = self.get_mut(id) else {
-            return;
-        };
-        let rect = widget.rect;
-        if let WidgetKind::SelectionList(list) = &mut widget.kind {
-            list.insert_row(rect, index);
-        }
-        refit(widget);
-    }
-
-    pub fn remove_row(&mut self, id: WidgetId, index: usize) {
-        let Some(widget) = self.get_mut(id) else {
-            return;
-        };
-        let rect = widget.rect;
-        if let WidgetKind::SelectionList(list) = &mut widget.kind {
-            list.remove_row(rect, index);
-        }
-        refit(widget);
-    }
-
     pub fn set_scroll_offset(&mut self, id: WidgetId, offset: f64) {
         let Some(widget) = self.get_mut(id) else {
             return;
@@ -168,15 +147,6 @@ impl Widgets {
     #[must_use]
     pub const fn input(&self) -> GuiInput {
         self.input
-    }
-
-    pub fn apply_deferred(&mut self, now_ms: u64, events: &mut Vec<WidgetEvent>) {
-        for widget in &mut self.widgets {
-            let (id, rect) = (widget.id(), widget.rect);
-            if let WidgetKind::Slider(slider) = &mut widget.kind {
-                events.extend(slider.apply(id, rect, SliderInput::Tick { now_ms }));
-            }
-        }
     }
 
     pub(crate) fn index(&self, id: WidgetId) -> Option<usize> {
@@ -217,16 +187,15 @@ impl Widgets {
         let slot = widget.area?;
         let index = self.index(slot.area)?;
         let area_widget = self.widgets.get(index)?;
-        let row = match area_widget.kind {
-            WidgetKind::WidgetList(_) => slot.row,
-            WidgetKind::ScrollPanel(_) => 0,
-            _ => return None,
+        let WidgetKind::WidgetList(list) = &area_widget.kind else {
+            return None;
         };
         Some(Member {
             index,
             widget: area_widget,
-            area: area_widget.kind.scroll_area(area_widget.rect)?,
-            row,
+            list,
+            area: list.scroll_area(area_widget.rect),
+            row: slot.row,
         })
     }
 
@@ -264,13 +233,9 @@ impl Widgets {
             return false;
         };
         widget.takes_input()
-            && self.member(widget).is_none_or(|member| {
-                member.widget.takes_input()
-                    && match &member.widget.kind {
-                        WidgetKind::WidgetList(list) => member.row < list.rows(),
-                        _ => true,
-                    }
-            })
+            && self
+                .member(widget)
+                .is_none_or(|member| member.widget.takes_input() && member.row < member.list.rows())
     }
 }
 
@@ -291,10 +256,6 @@ pub(crate) fn activate(
                 modifiers,
             });
         }
-        WidgetKind::Checkbox { selected } => {
-            *selected = !*selected;
-            events.push(WidgetEvent::ValueChanged { widget: id });
-        }
         WidgetKind::CycleButton(cycle) => {
             if modifiers.shift {
                 cycle.select_previous();
@@ -308,7 +269,6 @@ pub(crate) fn activate(
         | WidgetKind::MultiLineText { .. }
         | WidgetKind::SelectionList(_)
         | WidgetKind::WidgetList(_)
-        | WidgetKind::ScrollPanel(_)
         | WidgetKind::SectionLabel
         | WidgetKind::TabBar(_)
         | WidgetKind::EditBox(_) => {
@@ -330,9 +290,6 @@ impl Widgets {
                 continue;
             };
             match (&mut widget.kind, &source.kind) {
-                (WidgetKind::Checkbox { selected }, WidgetKind::Checkbox { selected: built }) => {
-                    *selected = *built;
-                }
                 (WidgetKind::CycleButton(cycle), WidgetKind::CycleButton(built)) => {
                     *cycle = *built;
                 }
@@ -358,14 +315,13 @@ impl Widgets {
         };
         let clip = member.area.rect;
         let shift = member.area.shift();
-        let bounds = match &member.widget.kind {
-            WidgetKind::WidgetList(list) => list.row_rect(clip, member.row),
-            _ => Some(widget.rect),
-        };
-        let shown = bounds.is_some_and(|bounds| {
-            let bounds = bounds.shifted_up(shift);
-            bounds.bottom() >= clip.y && bounds.y <= clip.bottom()
-        });
+        let shown = member
+            .list
+            .row_rect(clip, member.row)
+            .is_some_and(|bounds| {
+                let bounds = bounds.shifted_up(shift);
+                bounds.bottom() >= clip.y && bounds.y <= clip.bottom()
+            });
         if member.widget.visible && shown {
             WidgetPlacement::Area { clip, shift }
         } else {
@@ -486,15 +442,10 @@ impl Widgets {
                     handle_rect: slider.handle(widget.rect),
                 })
             }
-            WidgetKind::Checkbox { selected } => Some(WidgetSprite::Checkbox {
-                selected,
-                highlighted,
-            }),
             WidgetKind::Text { .. }
             | WidgetKind::MultiLineText { .. }
             | WidgetKind::SelectionList(_)
             | WidgetKind::WidgetList(_)
-            | WidgetKind::ScrollPanel(_)
             | WidgetKind::SectionLabel
             | WidgetKind::TabBar(_)
             | WidgetKind::EditBox(_) => None,
@@ -521,12 +472,8 @@ impl Widgets {
             let dragged_slider = self.drag == Drag::Widget
                 && self.is_focused(widget)
                 && matches!(widget.kind, WidgetKind::Slider(_));
-            shape = if let WidgetKind::EditBox(edit) = &widget.kind {
-                if edit.is_editable() {
-                    PointerShape::Text
-                } else {
-                    PointerShape::NotAllowed
-                }
+            shape = if matches!(widget.kind, WidgetKind::EditBox(_)) {
+                PointerShape::Text
             } else if !widget.active {
                 PointerShape::NotAllowed
             } else if dragged_slider {
@@ -625,7 +572,7 @@ struct EditTarget<'a> {
 impl Widgets {
     #[must_use]
     pub fn captures_keyboard(&self) -> bool {
-        self.editing_box().is_some_and(EditBox::is_editable)
+        self.editing_box().is_some()
     }
 
     pub fn type_text(
@@ -634,16 +581,13 @@ impl Widgets {
         width: &impl Fn(&str) -> i32,
         events: &mut Vec<WidgetEvent>,
     ) -> bool {
-        if !self.captures_keyboard() {
-            return false;
-        }
         let Some(EditTarget { id, rect, edit }) = self.editing_box_mut() else {
             return false;
         };
         let mut changed = false;
         let mut buffer = [0_u8; 4];
         for c in text.chars() {
-            changed |= edit.paste(c.encode_utf8(&mut buffer), width);
+            changed |= edit.paste(c.encode_utf8(&mut buffer));
             edit.scroll(rect, width);
         }
         if changed {
@@ -661,7 +605,7 @@ impl Widgets {
         let Some(EditTarget { id, rect, edit }) = self.editing_box_mut() else {
             return;
         };
-        if edit.paste(text, width) {
+        if edit.paste(text) {
             events.push(WidgetEvent::ValueChanged { widget: id });
         }
         edit.scroll(rect, width);
@@ -695,27 +639,6 @@ impl Widgets {
     pub fn select_all(&mut self) {
         if let Some(target) = self.editing_box_mut() {
             target.edit.apply(Edit::SelectAll);
-        }
-    }
-
-    pub fn change_edit_box(
-        &mut self,
-        id: WidgetId,
-        width: &impl Fn(&str) -> i32,
-        events: &mut Vec<WidgetEvent>,
-        change: impl FnOnce(&mut EditBox) -> bool,
-    ) {
-        let Some(widget) = self.get_mut(id) else {
-            return;
-        };
-        let rect = widget.rect;
-        let WidgetKind::EditBox(edit) = &mut widget.kind else {
-            return;
-        };
-        let changed = change(edit);
-        edit.scroll(rect, width);
-        if changed {
-            events.push(WidgetEvent::ValueChanged { widget: id });
         }
     }
 
@@ -829,7 +752,7 @@ impl Widgets {
             FocusEntry::Edit
         };
         if !self.tab_bar_uses(key, modifiers, events)
-            && !self.focused_widget_uses(key, modifiers, now_ms, width, events)
+            && !self.focused_widget_uses(key, modifiers, width, events)
         {
             self.navigate(key, modifiers, arrow, events);
         }
@@ -876,7 +799,7 @@ impl Widgets {
         self.accepts(index)
             && (self.member(widget).is_some()
                 || match &widget.kind {
-                    WidgetKind::WidgetList(_) | WidgetKind::ScrollPanel(_) => false,
+                    WidgetKind::WidgetList(_) => false,
                     WidgetKind::SelectionList(list) => list.rows() > 0,
                     _ => true,
                 })
@@ -916,9 +839,7 @@ impl Widgets {
         let Some(widget) = self.widgets.get(from) else {
             return;
         };
-        if let Some(member) = self.member(widget)
-            && matches!(member.widget.kind, WidgetKind::WidgetList(_))
-        {
+        if let Some(member) = self.member(widget) {
             let (list, row) = (member.index, member.row);
             self.member_arrow(from, list, row, direction, events);
             return;
@@ -1082,16 +1003,11 @@ impl Widgets {
         widget: &Widget,
         direction: ArrowDirection,
     ) -> Option<(usize, GuiRect)> {
-        if !self.accepts(index) {
+        if !self.accepts(index) || self.member(widget).is_some() {
             return None;
-        }
-        if let Some(member) = self.member(widget) {
-            return matches!(member.widget.kind, WidgetKind::ScrollPanel(_))
-                .then(|| (index, widget.rect.shifted_up(member.area.shift())));
         }
         let candidate = match &widget.kind {
             WidgetKind::WidgetList(_) => self.list_entry(index, direction).is_some(),
-            WidgetKind::ScrollPanel(_) => false,
             WidgetKind::SelectionList(list) => list.rows() > 0,
             _ => true,
         };
@@ -1126,25 +1042,16 @@ impl Widgets {
         let Some(member) = self.member(widget) else {
             return;
         };
-        let target = match &member.widget.kind {
-            WidgetKind::WidgetList(list) => {
-                list.row_rect(member.area.rect, member.row)
-                    .map(|row| ScrollMotion::RevealRow {
-                        top: row.y,
-                        bottom: row.bottom(),
-                        keyboard,
-                    })
-            }
-            _ => Some(ScrollMotion::RevealWidget {
-                top: widget.rect.y,
-                bottom: widget.rect.bottom(),
-                keyboard,
-            }),
+        let Some(row) = member.list.row_rect(member.area.rect, member.row) else {
+            return;
+        };
+        let target = ScrollMotion::RevealRow {
+            top: row.y,
+            bottom: row.bottom(),
+            keyboard,
         };
         let area = member.index;
-        if let Some(target) = target
-            && let Some(area) = self.widgets.get_mut(area)
-        {
+        if let Some(area) = self.widgets.get_mut(area) {
             area.kind.scroll(area.rect, target);
         }
     }
@@ -1221,7 +1128,6 @@ impl Widgets {
         &mut self,
         key: GuiKey,
         modifiers: KeyModifiers,
-        now_ms: u64,
         width: &impl Fn(&str) -> i32,
         events: &mut Vec<WidgetEvent>,
     ) -> bool {
@@ -1252,7 +1158,7 @@ impl Widgets {
                 _ => return false,
             };
             if self.change_mode {
-                events.extend(slider.apply(id, rect, SliderInput::Step { step, now_ms }));
+                events.extend(slider.apply(id, rect, SliderInput::Step(step)));
             }
             return self.change_mode;
         }
@@ -1394,7 +1300,6 @@ impl Widgets {
     pub fn mouse_drag(
         &mut self,
         x: f64,
-        now_ms: u64,
         width: &impl Fn(&str) -> i32,
         events: &mut Vec<WidgetEvent>,
     ) {
@@ -1408,7 +1313,7 @@ impl Widgets {
                 let (id, rect) = (widget.id(), widget.rect);
                 match &mut widget.kind {
                     WidgetKind::Slider(slider) => {
-                        events.extend(slider.apply(id, rect, SliderInput::Pointer { x, now_ms }));
+                        events.extend(slider.apply(id, rect, SliderInput::Pointer { x }));
                     }
                     WidgetKind::EditBox(edit) => edit.drag(rect, x, width),
                     _ => {}
@@ -1499,10 +1404,7 @@ impl Widgets {
         if let Some(widget) = self.widgets.get_mut(index) {
             let (id, rect) = (widget.id(), widget.rect);
             if let WidgetKind::Slider(slider) = &mut widget.kind {
-                let input = SliderInput::Pointer {
-                    x: click.x,
-                    now_ms: click.now_ms,
-                };
+                let input = SliderInput::Pointer { x: click.x };
                 events.extend(slider.apply(id, rect, input));
             } else if let WidgetKind::EditBox(edit) = &mut widget.kind {
                 if click.double {

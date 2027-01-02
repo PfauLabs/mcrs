@@ -87,7 +87,7 @@ pub(crate) fn menu_pointer(
     let widgets = &mut menu.widgets;
     widgets.mouse_move(pointer.point());
     if buttons.pressed(MouseButton::Left) && !buttons.just_pressed(MouseButton::Left) {
-        widgets.mouse_drag(at.x, now_ms, &width, &mut events);
+        widgets.mouse_drag(at.x, &width, &mut events);
     }
     for (button, pressed) in BUTTONS {
         if buttons.just_pressed(button) {
@@ -241,25 +241,6 @@ impl Shortcut {
             }
         }
     }
-}
-
-pub(crate) fn menu_deferred(
-    shown: ShownMenu,
-    time: Res<Time<Real>>,
-    mut out: MessageWriter<MenuEvent>,
-    mut events: Local<Vec<WidgetEvent>>,
-) {
-    let (screen, mut menu) = shown.into_inner();
-    menu.bypass_change_detection()
-        .widgets
-        .apply_deferred(gui_clock(&time), &mut events);
-    if !events.is_empty() {
-        menu.set_changed();
-    }
-    out.write_batch(events.drain(..).map(|event| MenuEvent {
-        screen,
-        kind: MenuEventKind::Widget(event),
-    }));
 }
 
 pub fn modifiers(keys: &ButtonInput<KeyCode>) -> KeyModifiers {

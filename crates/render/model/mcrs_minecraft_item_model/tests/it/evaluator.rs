@@ -19,8 +19,8 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_fixtures::resource_set;
 use mcrs_minecraft_resource_set::colormap::{Colormap, ColormapKind};
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use crate::wire_value::argb;
 use crate::wire_value::with_wire;
@@ -29,11 +29,7 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
 static GRASS: LazyLock<Colormap> = LazyLock::new(|| {
     let mut failures = Vec::new();
-    let colormap = Colormap::load(
-        ResourceSet::corpus().unwrap(),
-        ColormapKind::Grass,
-        &mut failures,
-    );
+    let colormap = Colormap::load(resource_set(), ColormapKind::Grass, &mut failures);
     assert_eq!(failures, []);
     colormap
 });

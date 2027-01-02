@@ -18,7 +18,7 @@ impl MenuStacks {
         occupant: impl Fn(SlotRef) -> Option<Entity>,
     ) {
         self.entries.clear();
-        self.entries.extend((0..layout.len()).map(|menu| {
+        self.entries.extend(layout.indices().map(|menu| {
             layout
                 .entry(menu)
                 .and_then(|entry| parts.slot(entry))

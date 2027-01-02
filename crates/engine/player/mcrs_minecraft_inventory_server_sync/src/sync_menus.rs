@@ -249,7 +249,8 @@ fn collect<'m>(
             SyncWork::Menu { menu } => {
                 if let Ok((_, layout, ..)) = marks.menus.get(menu) {
                     dirty.extend(
-                        (0..layout.len())
+                        layout
+                            .indices()
                             .map(Entry::Menu)
                             .chain([Entry::Cursor])
                             .map(|entry| Dirty { menu, entry }),

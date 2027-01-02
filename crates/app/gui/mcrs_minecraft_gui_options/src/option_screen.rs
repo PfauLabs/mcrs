@@ -35,9 +35,7 @@ pub(crate) trait OptionScreen: Component {
 
     fn write_option(_options: &mut ClientOptions, _widget: &Widget, _input: OptionInput) {}
 
-    fn open(_widget: WidgetId, _commands: Commands) -> bool {
-        false
-    }
+    fn open(_widget: WidgetId, _commands: Commands) {}
 }
 
 #[derive(SystemParam)]
@@ -118,12 +116,11 @@ pub(crate) fn lay_out_option_screen<K: OptionScreen>(
 
 pub(crate) fn follow_option_screen<K: OptionScreen>(
     mut events: MessageReader<MenuEvent>,
-    mut screens: Query<&mut Menu, With<K>>,
+    screens: Query<&Menu, With<K>>,
     mut options: ResMut<ClientOptions>,
     keys: Res<ButtonInput<KeyCode>>,
     size: Res<GuiSize>,
     mut commands: Commands,
-    mut changes: Local<Vec<WidgetEvent>>,
 ) {
     let input = OptionInput {
         max_gui_scale: GuiSize::auto_scale(size.framebuffer).get(),
@@ -131,36 +128,24 @@ pub(crate) fn follow_option_screen<K: OptionScreen>(
     };
     let mut next = *options;
     for event in events.read() {
-        let Ok(mut menu) = screens.get_mut(event.screen) else {
+        let Ok(menu) = screens.get(event.screen) else {
             continue;
         };
-        let leaves = match event.kind {
-            MenuEventKind::Widget(change @ WidgetEvent::ValueChanged { .. }) => {
-                changes.push(change);
-                false
+        match event.kind {
+            MenuEventKind::Widget(WidgetEvent::ValueChanged { widget }) => {
+                if let Some(toggle) = K::TOGGLES.iter().find(|toggle| toggle.id == widget) {
+                    toggle.flip(&mut next);
+                } else if let Some(widget) = menu.widgets.get(widget) {
+                    K::write_option(&mut next, widget, input);
+                }
             }
             MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) if widget == K::DONE => {
                 commands.entity(event.screen).try_despawn();
-                true
             }
             MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) => {
-                K::open(widget, commands.reborrow())
+                K::open(widget, commands.reborrow());
             }
-            MenuEventKind::CloseRequested => true,
-            _ => false,
-        };
-        if leaves {
-            menu.widgets.apply_deferred(u64::MAX, &mut changes);
-        }
-        for change in changes.drain(..) {
-            let WidgetEvent::ValueChanged { widget } = change else {
-                continue;
-            };
-            if let Some(toggle) = K::TOGGLES.iter().find(|toggle| toggle.id == widget) {
-                toggle.flip(&mut next);
-            } else if let Some(widget) = menu.widgets.get(widget) {
-                K::write_option(&mut next, widget, input);
-            }
+            _ => {}
         }
     }
     options.set_if_neq(next);

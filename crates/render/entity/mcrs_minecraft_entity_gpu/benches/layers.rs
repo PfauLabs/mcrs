@@ -8,15 +8,16 @@ use std::hint::black_box;
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery};
-use mcrs_minecraft_entity_library::{EntityLibrary, EntityPack};
+use mcrs_minecraft_entity_library::EntityLibrary;
 use mcrs_minecraft_render_controller::RenderQuery;
+use mcrs_minecraft_resource_fixtures::entity_pack;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
 
 const FROGS: usize = 10_000;
 
 fn bench_frog_layers(c: &mut Criterion) {
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let library = EntityLibrary::build(&pack.sources(), &[], 2048);
     let (definition, frog) = pack.entity("minecraft:frog").unwrap();
     let tables = &library.definitions[definition];

@@ -143,6 +143,10 @@ the others.
 | `widget_kernel` (new) | `checkbox`, `cycle_button`, `slider`, `tab_bar`, `navigation`, `widget_id`, `key_modifiers`, `tooltip_request`, `scroll_area`, `scroll_panel`, `selection_list`, `list_frame`, `widget_list`, `saturate`; `tab` to `tab_bar`; `caption_layout` to `tab_bar`; `widget_event` to `slider`; `round` of `saturate` to `tooltip_request`; `scrollbar` to `scroll_area` after the cut, because `widget` names it today | 15 |
 | `client_widget` (the widget set) | `widget`, `widget_kind`, `widgets`, `gui_key`, `widget_value`, `widget_placement`, `widget_sprite`, `button_sprite`, `icon_form`, `overflow`, `gui_input`, `input_device`, `pointer_button`; the five `widgets_*` files to `widgets`; `area_slot` and `tooltip_delay` to `widget`; `widget_push_error`, `pointer_press`, `tab_sprite` and `pointer_shape` to `widgets` | 14 |
 
+Superseded: `checkbox`, `scroll_panel` and `equal_gaps` do not exist, because no screen used them.
+Each returns with the first screen that reads it, and so do the slider over a list, the slider that
+waits before it stores its value, and the edit box with a filter, a width limit or no editing.
+
 `EditBox` takes one command, `Edit`, and returns `Edited`. The eight edit methods are private, so
 the crate `edit_box` shows few functions. `gui_key` and `key_modifiers` map a key to an `Edit`.
 

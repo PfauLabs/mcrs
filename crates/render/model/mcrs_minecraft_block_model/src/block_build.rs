@@ -726,7 +726,7 @@ mod tests {
             for id in (0..block.state_count).filter_map(|offset| block.state_at(offset)) {
                 let state = crate::block_state_key::state_key(corpus, id).unwrap();
                 let info = super::build_one(
-                    &mut BlockModels::new(ResourceSet::corpus().unwrap()),
+                    &mut BlockModels::new(resource_set()),
                     corpus.block_index(id).and_then(Block::from_id).unwrap(),
                     &state,
                     &PropertyTable::of_block(&block.properties),
@@ -798,13 +798,13 @@ mod tests {
     use mcrs_minecraft_core::Direction;
     use mcrs_minecraft_mesh_block::state_variants::VariantShapes;
     use mcrs_minecraft_mesh_block::uv_orientation::UvOrientation;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
     fn baked(name: &str, props: &[(&str, &str)]) -> BakedBlock {
         let corpus = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
         let block = corpus.block(name).expect("the corpus has the block");
-        BlockModels::new(ResourceSet::corpus().unwrap())
+        BlockModels::new(resource_set())
             .bake_state(
                 name,
                 &PropertyTable::of_block(&block.properties),
@@ -826,7 +826,7 @@ mod tests {
         }
         let state = crate::block_state_key::state_key(corpus, id).unwrap();
         super::build_one(
-            &mut BlockModels::new(ResourceSet::corpus().unwrap()),
+            &mut BlockModels::new(resource_set()),
             corpus
                 .block_index(id)
                 .and_then(Block::from_id)

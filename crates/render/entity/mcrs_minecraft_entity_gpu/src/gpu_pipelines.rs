@@ -481,6 +481,7 @@ pub(crate) fn texture_arrays(
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_core::CardinalLight;
+    use mcrs_minecraft_resource_fixtures::entity_pack;
 
     use mcrs_minecraft_entity_model::{BONE_NEVER_RENDER, BoneRecord, ModelRecord, NO_PARENT};
     use mcrs_minecraft_entity_visual::HURT_TICKS;
@@ -497,8 +498,8 @@ mod tests {
     use crate::gpu_layouts as layouts;
     use mcrs_minecraft_entity_library::{
         CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CUTOUT_ENTIRE, CullRecord,
-        DefinitionRecord, EntityPack, NO_PALETTE, STATE_BABY, STATE_DYING, ScatterEntry,
-        StateRecord, TextureImage, TickRecord, VariantRecord,
+        DefinitionRecord, NO_PALETTE, STATE_BABY, STATE_DYING, ScatterEntry, StateRecord,
+        TextureImage, TickRecord, VariantRecord,
     };
     use mcrs_minecraft_entity_view::SCATTER_FRESH;
 
@@ -661,7 +662,7 @@ mod tests {
 
     #[test]
     fn each_pass_binds_what_its_shader_uses_within_the_limits_of_webgpu() {
-        let pack = EntityPack::corpus().unwrap();
+        let pack = entity_pack();
         let white = TextureImage {
             identifier: "test:white".into(),
             width: std::num::NonZero::new(16).unwrap(),

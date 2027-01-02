@@ -174,7 +174,7 @@ fn the_window_and_the_entry_corners_follow_the_menu_type() {
         assert_eq!(geometry.is_inventory(), name == "inventory", "{name}");
         if let Some(kind) = case.kind {
             assert_eq!(
-                usize::from(MenuLayout::of(kind).unwrap().len()),
+                MenuLayout::of(kind).unwrap().indices().len(),
                 geometry.entries().count(),
                 "{name}"
             );

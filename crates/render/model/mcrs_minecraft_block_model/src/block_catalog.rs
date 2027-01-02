@@ -89,6 +89,7 @@ pub fn extend(
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Direction;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_minecraft_resource_pack::{PackError, RgbaImage};
     use mcrs_minecraft_resource_set::sprite_atlas::MISSING_SPRITE;
     use mcrs_minecraft_resource_set::sprite_atlas::SpriteLimits;
@@ -169,7 +170,7 @@ mod tests {
                 }),
             ),
         ];
-        let stone = ResourceSet::corpus().unwrap().get(STONE).unwrap().to_vec();
+        let stone = resource_set().get(STONE).unwrap().to_vec();
         for (texture, error) in cases {
             let pack = ResourceSet::from_files(
                 [
@@ -230,7 +231,7 @@ mod tests {
         #[test]
         fn every_item_bakes_after_every_block_state() {
             let (pack, definitions) = (
-                ResourceSet::corpus().unwrap(),
+                resource_set(),
                 &mcrs_minecraft_registry_fixtures::test_corpus().0.0,
             );
             let mut catalog = empty();

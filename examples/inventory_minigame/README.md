@@ -9,7 +9,8 @@ its own file, and `src/main.rs` adds the plugins.
   `KitSnapshot` and gives the player the kit. At `LeaveGame`, the player gets the
   items of the snapshot back, and the snapshot goes away.
 - `ShopPlugin`: at `OpenShop`, the player gets a shop menu. Pressing an offer entry gives the
-  player the offered stack.
+  player the offered stack. The shop has a menu layout of its own: a shift-click moves a stack of
+  the player between the main inventory and the hotbar, and never into the shop.
 
 ```sh
 cargo run -p mcrs_minecraft_inventory_minigame
