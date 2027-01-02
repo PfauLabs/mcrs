@@ -2,9 +2,7 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
-use mcrs_minecraft_volume::{
-    Access, BlockVolume, ColumnLayout, SectionBox, SectionVolume, Unavailable, VisitOrder, Volume,
-};
+use mcrs_minecraft_volume::{Access, BlockVolume, ColumnLayout, SectionBox, Unavailable, Volume};
 
 use crate::paletted::PalettedSection;
 
@@ -31,7 +29,7 @@ impl Snapshot {
             layout,
             width: extent(area.min.x, area.max.x),
             depth: extent(area.min.z, area.max.z),
-            sections: area.iter(VisitOrder::SectionMajor).map(section).collect(),
+            sections: area.iter().map(section).collect(),
         }
     }
 
@@ -102,5 +100,3 @@ impl BlockVolume for Snapshot {
         self.shared(at).map(|section| PalettedSection(section))
     }
 }
-
-impl SectionVolume for Snapshot {}

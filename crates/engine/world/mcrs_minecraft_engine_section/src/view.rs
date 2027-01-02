@@ -2,7 +2,7 @@ use bevy_ecs::prelude::{Entity, Query};
 use bevy_ecs::system::{ResMut, SystemParam};
 use mcrs_minecraft_random_tick::TickingSectionMut;
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, SectionVolume, Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, Unavailable, Volume,
 };
 use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
@@ -121,8 +121,6 @@ impl BlockVolume for DimensionView<'_> {
     }
 }
 
-impl SectionVolume for DimensionView<'_> {}
-
 impl Volume for DimensionViewMut<'_> {
     fn bounds(&self) -> BoundingBox {
         bounds(self.layout)
@@ -163,8 +161,6 @@ impl BlockVolumeMut for DimensionViewMut<'_> {
             .ok_or(Denied::Unloaded)
     }
 }
-
-impl SectionVolume for DimensionViewMut<'_> {}
 
 #[cfg(test)]
 mod tests {

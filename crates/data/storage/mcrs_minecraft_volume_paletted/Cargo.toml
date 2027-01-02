@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_volume_paletted"
-description = "Block volumes over paletted section containers: the paletted section views, a shared snapshot and a sparse writable store"
+description = "Block volumes over paletted section containers: the paletted section views and a shared snapshot"
 version.workspace = true
 edition.workspace = true
 

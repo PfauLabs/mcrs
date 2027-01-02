@@ -8,11 +8,10 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
-use mcrs_minecraft_volume::BlockVolumeMut;
-use mcrs_minecraft_volume_paletted::SparseVolume;
+use mcrs_minecraft_volume::{BlockVolumeMut, BoxVolume};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::BoundingBox;
 
 use crate::spawn_blocks::{SpawnBlocks, SpawnColumnHeights};
 
@@ -50,11 +49,12 @@ enum Query {
     },
 }
 
-fn volume() -> SparseVolume {
-    let mut volume = SparseVolume::unbounded();
-    for y in 0..2 {
-        volume.insert(SectionPos::new(0, y, 0), BlockStateId::AIR);
-    }
+fn volume() -> BoxVolume {
+    let bounds = BoundingBox {
+        min: BlockPos::new(0, MIN_Y, 0),
+        max: BlockPos::new(15, MAX_Y, 15),
+    };
+    let mut volume = BoxVolume::filled(bounds, BlockStateId::AIR).unwrap();
     let stone = state_of("minecraft:stone");
     let blocks = [
         (0, 5, "minecraft:stone"),

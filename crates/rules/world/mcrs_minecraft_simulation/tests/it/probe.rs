@@ -4,6 +4,7 @@ use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, FactFlags, Movement, PlaceRequest, Placement, StateFacts,
     StepBlocks, StepSchedule, StepUpdates, StepWrites, WriteKind, WriteRefusal,
 };
+use mcrs_minecraft_chunk::SectionStates;
 use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, DirectionSet};
@@ -21,7 +22,7 @@ use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder,
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, PaletteBuffer, Unavailable, Volume,
 };
-use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut, SparseVolume};
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_minecraft_voxel_shape::Aabb as ShapeBox;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 use std::collections::{HashMap, VecDeque};
@@ -635,7 +636,8 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
 #[derive(Clone)]
 pub struct Host {
     pub write_access: VecDeque<Result<(), Denied>>,
-    volume: SparseVolume,
+    bounds: BoundingBox,
+    sections: HashMap<SectionPos, SectionStates>,
     overrides: HashMap<SectionPos, Access>,
     properties: HashMap<SectionPos, SectionProperties>,
     random_table: RandomTickTable,
@@ -660,7 +662,8 @@ impl Host {
     fn within(bounds: BoundingBox) -> Self {
         Self {
             write_access: VecDeque::new(),
-            volume: SparseVolume::new(bounds),
+            bounds,
+            sections: HashMap::new(),
             overrides: HashMap::new(),
             properties: HashMap::new(),
             random_table: RandomTickTable::default(),
@@ -669,7 +672,8 @@ impl Host {
     }
 
     pub fn insert(&mut self, at: SectionPos, state: BlockStateId) {
-        assert!(self.volume.insert(at, state), "section inside the bounds");
+        assert!(at.is_inside(self.bounds), "section inside the bounds");
+        self.sections.insert(at, SectionStates::Homogeneous(state));
         self.ticking.insert(at, TickingPositions::default());
         self.list_random_ticks(at);
     }
@@ -687,11 +691,15 @@ impl Host {
     }
 
     fn list_random_ticks(&mut self, at: SectionPos) {
-        let (Ok(section), Some(ticking)) = (self.volume.section(at), self.ticking.get_mut(&at))
+        let (Some(states), Some(ticking)) = (self.sections.get(&at), self.ticking.get_mut(&at))
         else {
             return;
         };
-        ticking.rebuild(&section, &self.random_table, &mut PaletteBuffer::default());
+        ticking.rebuild(
+            &PalettedSection(states),
+            &self.random_table,
+            &mut PaletteBuffer::default(),
+        );
     }
 
     pub fn random_ticking(&self, section: SectionPos) -> &[u16] {
@@ -722,17 +730,23 @@ impl Host {
     }
 
     pub fn state(&self, pos: BlockPos) -> BlockStateId {
-        self.volume.block(pos).expect("loaded section")
+        self.block(pos).expect("loaded section")
     }
 }
 
 impl Volume for Host {
     fn bounds(&self) -> BoundingBox {
-        self.volume.bounds()
+        self.bounds
     }
 
     fn access(&self, section: SectionPos) -> Access {
-        let held = self.volume.access(section);
+        let held = if !section.intersects(self.bounds) {
+            Access::Outside
+        } else if self.sections.contains_key(&section) {
+            Access::Write
+        } else {
+            Access::Unloaded
+        };
         self.overrides
             .get(&section)
             .map_or(held, |overridden| held.min(*overridden))
@@ -744,7 +758,10 @@ impl BlockVolume for Host {
 
     fn section(&self, at: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
         self.access(at).check_read()?;
-        self.volume.section(at)
+        self.sections
+            .get(&at)
+            .map(PalettedSection)
+            .ok_or(Unavailable::Unloaded)
     }
 }
 
@@ -756,7 +773,11 @@ impl BlockVolumeMut for Host {
             access?;
         }
         self.access(at).check_write()?;
-        let section = self.volume.section_mut(at)?;
+        let section = self
+            .sections
+            .get_mut(&at)
+            .map(PalettedSectionMut)
+            .ok_or(Denied::Unloaded)?;
         Ok(match self.ticking.get_mut(&at) {
             Some(ticking) => TickingSectionMut::new(section, ticking, &self.random_table),
             None => TickingSectionMut::untracked(section),
