@@ -261,7 +261,11 @@ impl PoseProgram {
             reads_rest: false,
         };
         generator.play(0..rig.animate.len(), 0)?;
-        let mut wgsl = format!("const READS_REST: bool = {};\n", generator.reads_rest);
+        let mut wgsl = format!(
+            "{}const READS_REST: bool = {};\n",
+            mcrs_molang_gpu::LIBRARY,
+            generator.reads_rest
+        );
         wgsl.push_str(&generator.functions);
         wgsl.push_str("fn pose_offsets(ctx: PoseContext) {\n");
         wgsl.push_str(&generator.body);
