@@ -287,12 +287,13 @@ fn convert(
     }
 }
 
-fn geometry_file(artefacts: &Artefacts, source: &GeometrySource) -> String {
-    let entry = artefacts.layer_entry(source.model, source.layer);
-    let pose = source
-        .pose
-        .map(|case| artefacts.pose(case, source.model, source.layer));
-    to_json(&convert(entry, source.identifier(), pose))
+fn geometry_file(artefacts: &Artefacts, source: &GeometrySource) -> Option<String> {
+    let entry = artefacts.layer_entry(source.model, source.layer)?;
+    let pose = match source.pose {
+        Some(case) => Some(artefacts.pose(case, source.model, source.layer)?),
+        None => None,
+    };
+    Some(to_json(&convert(entry, source.identifier(), pose)))
 }
 
 fn data_file(block: &BlockShapes) -> String {
@@ -332,52 +333,59 @@ fn to_json<T: Serialize>(value: &T) -> String {
 }
 
 fn collapse_number_arrays(pretty: &str) -> String {
-    let bytes = pretty.as_bytes();
     let mut out = String::with_capacity(pretty.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'[' {
-            let mut depth = 0;
-            let mut end = at;
-            for (offset, &byte) in bytes[at..].iter().enumerate() {
-                match byte {
-                    b'[' => depth += 1,
-                    b']' => {
-                        depth -= 1;
-                        if depth == 0 {
-                            end = at + offset;
-                            break;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            let inner = &pretty[at..=end];
-            if !inner.contains(['{', '"']) {
-                let compact: String = inner.split_whitespace().collect();
-                out.push_str(&compact.replace(',', ", "));
-                at = end + 1;
-                continue;
-            }
+    let mut rest = pretty;
+    while let Some((before, after)) = rest.split_once('[') {
+        out.push_str(before);
+        out.push('[');
+        rest = after;
+        if let Some((numbers, tail)) = split_number_array(after) {
+            let compact: String = numbers.split_whitespace().collect();
+            out.push_str(&compact.replace(',', ", "));
+            out.push(']');
+            rest = tail;
         }
-        let next = pretty[at..].chars().next().unwrap();
-        out.push(next);
-        at += next.len_utf8();
     }
+    out.push_str(rest);
     out
+}
+
+fn split_number_array(opened: &str) -> Option<(&str, &str)> {
+    let mut depth = 1;
+    for (at, c) in opened.char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => depth -= 1,
+            '{' | '"' => return None,
+            _ => {}
+        }
+        if depth == 0 {
+            return Some((opened.get(..at)?, opened.get(at..)?.strip_prefix(']')?));
+        }
+    }
+    None
 }
 
 fn generate() -> Result<BTreeMap<PathBuf, String>, UpdateError> {
     let artefacts = Artefacts::parse(
         &capture("entity_models")?.text()?,
         &capture("block_entity_poses")?.text()?,
-    );
+    )
+    .map_err(|error| UpdateError::json("block entity artefacts", error))?;
     let mut files = BTreeMap::new();
     for source in &block_entity_shapes::GEOMETRIES {
         let path = Path::new(GEOMETRY_DIRECTORY).join(format!("{}.json", source.identifier));
-        files.insert(path, geometry_file(&artefacts, source));
+        let geometry = geometry_file(&artefacts, source).ok_or_else(|| {
+            UpdateError::Invalid(format!(
+                "the artefacts have no model or no pose for {}",
+                source.identifier
+            ))
+        })?;
+        files.insert(path, geometry);
     }
-    for block in block_entity_shapes::all() {
+    let blocks =
+        block_entity_shapes::all().map_err(|error| UpdateError::Invalid(format!("{error:#}")))?;
+    for block in blocks {
         let path = Path::new(DATA_DIRECTORY).join(format!("{}.json", block.path()));
         files.insert(path, data_file(&block));
     }
