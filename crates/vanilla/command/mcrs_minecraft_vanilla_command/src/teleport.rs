@@ -31,7 +31,7 @@ use mcrs_minecraft_player_motion_state::{
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_replication::wire_id;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
     VanillaNodesExt, select, targets_or_self,
@@ -306,7 +306,7 @@ fn destination(
 }
 
 fn coordinate(value: f64) -> Text {
-    format!("{value:.6}").into_text()
+    Text::text(format!("{value:.6}"))
 }
 
 fn teleport_victims(
@@ -371,7 +371,7 @@ fn success_message(first: Text, moved: usize, at: DVec3, to_entity: Option<Text>
     let subject = if single {
         first
     } else {
-        moved.to_string().into_text()
+        Text::text(moved.to_string())
     };
     match to_entity {
         Some(entity) => Text::translate(

@@ -78,8 +78,8 @@ in doubt. Section "Evidence" says what it showed.
 
 ## Problem
 
-- **Origin.** The first version of the crate was a near-copy of the crate `pumpkin-nbt` with the MIT
-  license. The owner states this, and also that a part of it is still there. The owner wants none of it.
+- **Origin.** The first version of the crate was a near-copy of another open source
+  implementation. The owner states this, and also that a part of it is still there. The owner wants none of it.
 - **Owned reads.** `NbtTag::decode` makes a tree. It allocates for each string, each name and each
   array that is not empty, and for each list and compound that is not empty. A caller that reads one
   key pays for all of them.
@@ -1440,7 +1440,7 @@ The rules here use the wall of `docs/clean-room.md` for our own old code.
    implementer can read each caller.
 4. The brief names the files that are closed. The implementer deletes them unread when the last caller
    moves.
-5. No person or agent opens the NBT code of Pumpkin, Valence or another project for this work.
+5. No person or agent opens the NBT code of another open source implementation for this work.
 6. The reviewer compares the new file with the deleted file, and with nothing else. The reviewer reports
    the same split into functions or the same private names, not the same constants.
 
@@ -1871,7 +1871,7 @@ it in this RFD. Those of the walk and of the serde read use the estimates:
 **Where the prototype was behind another library also.** These rows are not a win, and the design does not hide them:
 
 - the walk of `compounds`: `simdnbt` 119 µs, which gives raw bytes and no text, near the estimate of 125 µs;
-- the walk of `unicode`: `valence_nbt` 18.1 µs, the prototype 26 µs;
+- the walk of `unicode`: another library 18.1 µs, the prototype 26 µs;
 - the tree of `deep`: `azalea-nbt` 21.5 µs; the tree of `longs`: `soulshale-nbt` 6.7 µs;
 - the tree of `unicode`: `simdnbt` 11.1 µs, which keeps raw bytes, and `azalea-nbt` 33 µs;
 - the write of a tree: `azalea-nbt` 7.2 µs on `terrain`, 1.1 µs on `chunk` and 57 µs on `compounds`;

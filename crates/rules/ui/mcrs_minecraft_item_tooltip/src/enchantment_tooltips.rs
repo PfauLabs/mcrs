@@ -8,7 +8,7 @@ use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Id, Resolve, ResolveError};
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{Color, Text};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
@@ -40,7 +40,7 @@ impl EnchantmentTooltips {
             .into_iter()
             .flat_map(Registry::iter)
             .map(|(id, name, file)| {
-                let description = file
+                let mut description = file
                     .description
                     .name(registries)
                     .and_then(|text| text.map(&ItemHoverMap))
@@ -48,12 +48,13 @@ impl EnchantmentTooltips {
                         unresolved(name, error);
                         Text::text(name.to_string())
                     });
+                description.style.color.get_or_insert(if is_curse(id) {
+                    Color::RED
+                } else {
+                    Color::GRAY
+                });
                 EnchantmentEntry {
-                    description: description.default_color(if is_curse(id) {
-                        Color::RED
-                    } else {
-                        Color::GRAY
-                    }),
+                    description,
                     max_level: u8::try_from(file.max_level.0).unwrap_or(u8::MAX),
                 }
             })

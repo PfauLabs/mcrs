@@ -1,11 +1,11 @@
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bus::{PacketTarget, announce_to};
 use mcrs_minecraft_engine_shared::{GameProfile, player_display_name};
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{Color, Style, Text};
 
 pub(crate) fn presence_text(profile: &GameProfile, key: &'static str) -> Text {
     let name = player_display_name(&profile.username, profile.id);
-    Text::translate(key, vec![name]).color(Color::YELLOW)
+    Text::translate(key, vec![name]).styled(Style::new().color(Color::YELLOW))
 }
 
 pub(crate) fn send_line(world: &mut World, message: Option<Text>, audience: PacketTarget) {

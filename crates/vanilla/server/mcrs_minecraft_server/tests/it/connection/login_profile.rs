@@ -68,7 +68,7 @@ use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_save::{PlayerDat, write_player_dat};
-use mcrs_minecraft_text::{Color, IntoText, ItemHover, Text};
+use mcrs_minecraft_text::{Color, ItemHover, Style, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 use mcrs_minecraft_vanilla_chat::{
     JoinAnnouncement, JoinAnnouncerPlugin, LeaveAnnouncement, LeaveAnnouncerPlugin,
@@ -541,8 +541,8 @@ fn an_observer_changes_or_removes_the_join_and_leave_messages() {
     let dim = dimension(&mut app);
     let alex = Uuid::from_u128(7);
     let line = |key, name: &str, id| {
-        let text =
-            Text::translate(key, vec![support::player_display_name(name, id)]).color(Color::YELLOW);
+        let text = Text::translate(key, vec![support::player_display_name(name, id)])
+            .styled(Style::new().color(Color::YELLOW));
         (PacketTarget::AllPlayers, text)
     };
     for (name, id, joined, left) in [

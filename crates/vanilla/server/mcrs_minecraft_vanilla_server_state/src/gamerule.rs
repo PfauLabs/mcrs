@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 struct Queried(GameRule);
@@ -88,8 +88,8 @@ fn query(call: Call<Queried>, rules: Res<GameRules>, mut output: CommandOutput) 
         Text::translate(
             "commands.gamerule.query",
             vec![
-                short_name(rule).into_text(),
-                value_text(rule, value).into_text(),
+                Text::text(short_name(rule)),
+                Text::text(value_text(rule, value)),
             ],
         ),
         Feedback::Source,
@@ -105,8 +105,8 @@ fn set(
 ) -> CommandResult {
     let Assigned { rule, value } = call.input;
     let args = vec![
-        TranslateArg::Text(short_name(rule).into_text()),
-        TranslateArg::Text(value_text(rule, value).into_text()),
+        TranslateArg::Text(Text::text(short_name(rule))),
+        TranslateArg::Text(Text::text(value_text(rule, value))),
     ];
     if rules.get(rule) == value {
         return Err(CommandFailure::translate("commands.gamerule.not_set", args));

@@ -13,7 +13,7 @@ use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::{HoverEvent, Style, Text};
 
 #[derive(Clone, Copy, Debug)]
 pub struct EntitySnapshot<'a> {
@@ -82,6 +82,11 @@ pub fn display_name(entity_type: EntityType, uuid: Uuid, custom_name: Option<Tex
     let type_name = Text::translate(key, vec![]);
     let name = custom_name.unwrap_or(type_name);
     name.clone()
-        .insertion(uuid.hyphenated().to_string())
-        .on_hover_show_entity(ResourceLocationBuf::from(location), uuid, Some(name))
+        .styled(Style::new().insertion(uuid.hyphenated().to_string()).hover(
+            HoverEvent::ShowEntity {
+                id: ResourceLocationBuf::from(location),
+                uuid,
+                name: Some(name),
+            },
+        ))
 }

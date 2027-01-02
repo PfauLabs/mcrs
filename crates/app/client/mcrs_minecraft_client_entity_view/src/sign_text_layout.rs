@@ -4,7 +4,6 @@ use mcrs_minecraft_block_entity::{SignText, Text as StoredText};
 use mcrs_minecraft_client_column_cache::{SignFamily, SignMount};
 use mcrs_minecraft_item::{DyeColor, Text};
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::IntoText;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_font::{Font, Span};
@@ -192,7 +191,7 @@ fn component(stored: &StoredText) -> Text<Named> {
             Ok(text) => text,
             Err(error) => {
                 warn!("a sign line is not a text component: {error}");
-                "".into_text()
+                Text::text("")
             }
         },
     }

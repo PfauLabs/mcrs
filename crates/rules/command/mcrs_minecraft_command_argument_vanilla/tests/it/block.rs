@@ -10,7 +10,7 @@ use mcrs_minecraft_command_argument_vanilla::{
     BlockError, BlockLookup, BlockPredicate, BlockPredicateArgument,
 };
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockStateId;
 use std::sync::LazyLock;
 
@@ -125,7 +125,7 @@ fn key(key: &'static str, with: &[&str]) -> Text {
     Text::translate(
         key,
         with.iter()
-            .map(|&text| text.to_owned().into_text())
+            .map(|&text| Text::text(text.to_owned()))
             .collect::<Vec<Text>>(),
     )
 }

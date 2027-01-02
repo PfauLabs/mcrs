@@ -50,7 +50,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundGameEvent, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
+use mcrs_minecraft_text::{ClickEvent, Style, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection::drain_queue;
@@ -82,7 +82,7 @@ fn run_echo(call: Call<i32>, mut feedback: CommandOutput) -> CommandResult {
     let times = call.input;
     feedback.success(
         call.invocation,
-        format!("echo {times}").into_text(),
+        format!("echo {times}").into(),
         Feedback::Source,
     );
     Ok(times)
@@ -454,19 +454,23 @@ pub(crate) fn error_context(before: &str, rest: &str, line: &str) -> Text<Named>
     use mcrs_minecraft_text::Color;
     let mut context = Text::text("");
     if !before.is_empty() {
-        context = context.add_child(before.to_owned());
+        context = context.child(before.to_owned());
     }
     if !rest.is_empty() {
-        context = context.add_child(rest.to_owned().color(Color::RED).underlined());
+        context = context
+            .child(Text::text(rest.to_owned()).styled(Style::new().color(Color::RED).underlined()));
     }
-    context = context.add_child(
+    context = context.child(
         Text::translate("command.context.here", vec![])
-            .color(Color::RED)
-            .italic(),
+            .styled(Style::new().color(Color::RED).italic()),
     );
-    red(context
-        .color(Color::GRAY)
-        .on_click_suggest_command(format!("/{line}")))
+    red(context.styled(
+        Style::new()
+            .color(Color::GRAY)
+            .click(ClickEvent::SuggestCommand {
+                command: format!("/{line}").into(),
+            }),
+    ))
 }
 
 #[test]
@@ -686,8 +690,11 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
             ),
         ],
     )
-    .color(mcrs_minecraft_text::Color::GRAY)
-    .italic();
+    .styled(
+        Style::new()
+            .color(mcrs_minecraft_text::Color::GRAY)
+            .italic(),
+    );
     let admin_to = |session: PlayerSession| -> Vec<Text<Named>> {
         packets
             .iter()
@@ -761,22 +768,21 @@ pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {
     Text::translate(
         key,
         with.iter()
-            .map(|&text| text.to_owned().into_text())
+            .map(|&text| Text::text(text.to_owned()))
             .collect::<Vec<Text<Named>>>(),
     )
 }
 
 pub(crate) fn moved_to(player: Text<Named>, at: [&str; 3]) -> Text<Named> {
     let mut with = vec![player];
-    with.extend(at.map(|axis| axis.to_owned().into_text()));
+    with.extend(at.map(|axis| Text::text(axis.to_owned())));
     Text::translate("commands.teleport.success.location.single", with)
 }
 
 pub(crate) fn red(text: Text<Named>) -> Text<Named> {
-    mcrs_minecraft_text::IntoText::color(
-        Text::text("").add_child(text),
-        mcrs_minecraft_text::Color::RED,
-    )
+    Text::text("")
+        .child(text)
+        .styled(Style::new().color(mcrs_minecraft_text::Color::RED))
 }
 
 #[test]

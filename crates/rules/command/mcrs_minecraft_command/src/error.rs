@@ -4,7 +4,7 @@ use mcrs_command_syntax::{ErrorKind, LibraryError, Span, StringSpan, SyntaxError
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::SnbtError;
-use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{ClickEvent, Color, Style, Text, TranslateArg};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -40,15 +40,15 @@ pub fn string_text(input: &str, string: StringSpan) -> Text {
     StringValue::new(input, string)
         .chars()
         .collect::<String>()
-        .into_text()
+        .into()
 }
 
 pub fn span_text(input: &str, span: Span) -> Text {
-    span.text(input).to_owned().into_text()
+    Text::text(span.text(input).to_owned())
 }
 
 pub fn identifier_text(input: &str, span: Span) -> Text {
-    identifier_string(input, span).into_text()
+    Text::text(identifier_string(input, span))
 }
 
 pub fn identifier_string(input: &str, span: Span) -> String {
@@ -96,7 +96,7 @@ fn library_text(input: &str, error: LibraryError) -> Text {
         LongTooHigh { value, max } => bound("argument.long.big", Tag::Long(max), Tag::Long(value)),
         ExpectedEndOfQuote => Text::translate("parsing.quote.expected.end", vec![]),
         InvalidEscape(c) => {
-            Text::translate("parsing.quote.escape", vec![c.to_string().into_text()])
+            Text::translate("parsing.quote.escape", vec![Text::text(c.to_string())])
         }
         InvalidBool(text) => {
             Text::translate("parsing.bool.invalid", vec![string_text(input, text)])
@@ -116,17 +116,17 @@ fn library_text(input: &str, error: LibraryError) -> Text {
             Text::translate("parsing.float.invalid", vec![span_text(input, token)])
         }
         ExpectedFloat => Text::translate("parsing.float.expected", vec![]),
-        ExpectedSymbol(c) => Text::translate("parsing.expected", vec![c.to_string().into_text()]),
+        ExpectedSymbol(c) => Text::translate("parsing.expected", vec![Text::text(c.to_string())]),
         UnknownCommand => Text::translate("command.unknown.command", vec![]),
         UnknownArgument => Text::translate("command.unknown.argument", vec![]),
         ExpectedSeparator => Text::translate("command.expected.separator", vec![]),
-        _ => error.to_string().into_text(),
+        _ => Text::text(error.to_string()),
     }
 }
 
 impl ErrorText for ResourceError {
     fn text(&self, input: &str) -> Text {
-        let registry = |registry: ResourceLocation<'static>| registry.to_string().into_text();
+        let registry = |registry: ResourceLocation<'static>| Text::text(registry.to_string());
         match *self {
             ResourceError::IdInvalid => Text::translate("argument.id.invalid", vec![]),
             ResourceError::ResourceNotFound { span, registry: r } => Text::translate(
@@ -145,7 +145,7 @@ pub fn snbt_text(input: &str, error: SnbtError) -> Text {
     let mut with = Vec::new();
     let mut argument = String::new();
     if error.kind.write_argument(input, &mut argument).is_ok() && !argument.is_empty() {
-        with.push(argument.into_text());
+        with.push(Text::text(argument));
     }
     Text::translate(error.kind.key(), with)
 }
@@ -185,8 +185,8 @@ pub fn parse_error_line<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> Te
         "command.context.parse_error",
         vec![
             message,
-            position.to_string().into_text(),
-            context.into_text(),
+            Text::text(position.to_string()),
+            Text::text(context),
         ],
     )
 }
@@ -196,25 +196,32 @@ fn error_context(input: &str, position: usize) -> Text {
     let mut context = Text::text("");
     for part in <[&str; 2]>::from(context_parts(input, position)) {
         if !part.is_empty() {
-            context = context.add_child(part.to_owned());
+            context = context.child(part.to_owned());
         }
     }
     if let Some(rest) = input.get(position..).filter(|rest| !rest.is_empty()) {
-        context = context.add_child(rest.to_owned().color(Color::RED).underlined());
+        context = context
+            .child(Text::text(rest.to_owned()).styled(Style::new().color(Color::RED).underlined()));
     }
     context
-        .add_child(
+        .child(
             Text::translate("command.context.here", vec![])
-                .color(Color::RED)
-                .italic(),
+                .styled(Style::new().color(Color::RED).italic()),
         )
-        .color(Color::GRAY)
-        .on_click_suggest_command(format!("/{input}"))
+        .styled(
+            Style::new()
+                .color(Color::GRAY)
+                .click(ClickEvent::SuggestCommand {
+                    command: format!("/{input}").into(),
+                }),
+        )
 }
 
 #[must_use]
 pub fn failure_line(text: Text) -> Text {
-    Text::text("").add_child(text).color(Color::RED)
+    Text::text("")
+        .child(text)
+        .styled(Style::new().color(Color::RED))
 }
 
 pub fn error_feedback<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> (Text, Option<Text>) {

@@ -4,8 +4,8 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_entity::damage_type::DeathMessageType;
-use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style};
 
 const BUG_REPORT: &str = "MCPE-28723";
 const BUG_REPORT_URL: &str = "https://bugs.mojang.com/browse/MCPE-28723";
@@ -32,8 +32,15 @@ pub fn death_message_text(
 
 fn bug_report_link(base: &str) -> Text {
     Text::text("[")
-        .add_child(Text::translate(format!("{base}.link"), Vec::new()))
-        .add_child(Text::text("]"))
-        .on_click_open_url(BUG_REPORT_URL)
-        .on_hover_show_text(Text::text(BUG_REPORT))
+        .child(Text::translate(format!("{base}.link"), Vec::new()))
+        .child(Text::text("]"))
+        .styled(
+            Style::new()
+                .click(ClickEvent::OpenUrl {
+                    url: BUG_REPORT_URL.into(),
+                })
+                .hover(HoverEvent::ShowText {
+                    value: Text::text(BUG_REPORT),
+                }),
+        )
 }

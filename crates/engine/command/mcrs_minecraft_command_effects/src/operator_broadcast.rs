@@ -1,6 +1,6 @@
 use bevy_ecs::event::Event;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{Color, Style, Text};
 
 #[derive(Event, Clone, Debug)]
 pub struct OperatorBroadcast {
@@ -16,7 +16,6 @@ impl OperatorBroadcast {
             "chat.type.admin",
             vec![self.source.clone(), self.message.clone()],
         )
-        .color(Color::GRAY)
-        .italic()
+        .styled(Style::new().color(Color::GRAY).italic())
     }
 }

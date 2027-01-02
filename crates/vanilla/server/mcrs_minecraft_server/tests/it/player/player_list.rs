@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
 use mcrs_minecraft_replication::Listing;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{Color, Style, Text};
 use mcrs_minecraft_vanilla_chat::{ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin};
 
 use crate::command::chat::line;
@@ -166,7 +166,7 @@ fn list_packet(id: i32, body: &[u8]) -> Seen {
 
 fn joiner_message(key: &'static str) -> Seen {
     let name = player_display_name("Joiner", JOINER);
-    Seen::Message(Text::translate(key, vec![name]).color(Color::YELLOW))
+    Seen::Message(Text::translate(key, vec![name]).styled(Style::new().color(Color::YELLOW)))
 }
 
 fn entries(uuids: &[Uuid]) -> Seen {
@@ -724,7 +724,7 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
     let mut lobby = Lobby::start();
     let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
     let player = lobby.server.player(lobby.near);
-    let red = Text::text("[A] ").color(Color::RED);
+    let red = Text::text("[A] ").styled(Style::new().color(Color::RED));
     lobby.server.world().entity_mut(player).insert((
         TabPrefix(red.clone()),
         TabName(Text::text("Neo")),
@@ -742,7 +742,7 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
     assert_eq!(
         *changed,
         [Row {
-            name: Some(Text::text("").add_child(red).add_child(Text::text("Neo"))),
+            name: Some(Text::text("").child(red).child(Text::text("Neo"))),
             order: shown.order,
             ..vanilla_row(NEAR)
         }]

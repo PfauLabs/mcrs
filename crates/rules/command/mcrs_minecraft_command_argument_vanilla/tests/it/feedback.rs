@@ -3,7 +3,7 @@ use mcrs_minecraft_command::error_feedback;
 use mcrs_minecraft_command_argument::KeywordError;
 use mcrs_minecraft_command_argument_vanilla::ArgumentError;
 use mcrs_minecraft_command_coordinate::CoordinatesError;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{ClickEvent, Color, Style, Text};
 
 #[test]
 fn an_error_shows_the_ten_characters_before_it() {
@@ -62,25 +62,32 @@ fn an_error_shows_the_ten_characters_before_it() {
         let (_, context) = error_feedback(input, &error);
         let mut expected = Text::text("");
         for part in parts {
-            expected = expected.add_child(*part);
+            expected = expected.child(*part);
         }
         if let Some(rest) = rest {
-            expected = expected.add_child(rest.color(Color::RED).underlined());
+            expected = expected
+                .child(Text::from(rest).styled(Style::new().color(Color::RED).underlined()));
         }
         let expected = red_line(
             expected
-                .add_child(
+                .child(
                     Text::translate("command.context.here", vec![])
-                        .color(Color::RED)
-                        .italic(),
+                        .styled(Style::new().color(Color::RED).italic()),
                 )
-                .color(Color::GRAY)
-                .on_click_suggest_command(format!("/{input}")),
+                .styled(
+                    Style::new()
+                        .color(Color::GRAY)
+                        .click(ClickEvent::SuggestCommand {
+                            command: format!("/{input}").into(),
+                        }),
+                ),
         );
         assert_eq!(context, Some(expected), "{case}: {input} at {position}");
     }
 }
 
 fn red_line(text: Text) -> Text {
-    Text::text("").add_child(text).color(Color::RED)
+    Text::text("")
+        .child(text)
+        .styled(Style::new().color(Color::RED))
 }

@@ -5366,7 +5366,6 @@ dependencies = [
  "mcrs_minecraft_resource_pack",
  "mcrs_minecraft_resource_set",
  "mcrs_minecraft_skin_textures",
- "mcrs_minecraft_text",
  "mcrs_minecraft_volume",
  "mcrs_molang",
  "mcrs_voxel",

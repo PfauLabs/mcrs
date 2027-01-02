@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_text::Color;
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::Style;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text::TranslateArg;
 
@@ -19,7 +19,10 @@ pub(crate) fn map_parts(
     parts: &mut Vec<Text>,
 ) {
     let Some(map) = inputs.maps.iter().find(|map| map.id == map_id) else {
-        parts.push(Text::translate("filled_map.unknown", Vec::new()).color(Color::GRAY));
+        parts.push(
+            Text::translate("filled_map.unknown", Vec::new())
+                .styled(Style::new().color(Color::GRAY)),
+        );
         return;
     };
     if !visible.holds(DataComponentType::CustomName) {
@@ -41,5 +44,5 @@ pub(crate) fn map_parts(
 }
 
 fn gray(key: &'static str, with: Vec<TranslateArg>) -> Text {
-    Text::translate_args(key, with).color(Color::GRAY)
+    Text::translate_args(key, with).styled(Style::new().color(Color::GRAY))
 }

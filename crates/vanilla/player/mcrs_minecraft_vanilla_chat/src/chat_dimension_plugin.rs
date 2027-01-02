@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{GameProfile, player_display_name};
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
-use mcrs_minecraft_text::{Color, IntoText, Text, is_allowed_chat_character};
+use mcrs_minecraft_text::{Color, Style, Text, is_allowed_chat_character};
 use tracing::warn;
 
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -59,7 +59,8 @@ fn handle_chat(
     }
 
     if chat_mode == Some(&ClientChatMode(ChatMode::Hidden)) {
-        let disabled: Text = Text::translate("chat.disabled.options", vec![]).color(Color::RED);
+        let disabled: Text =
+            Text::translate("chat.disabled.options", vec![]).styled(Style::new().color(Color::RED));
         packet_writer.write(system_message(owner.0, &disabled));
         return;
     }
@@ -75,7 +76,7 @@ fn handle_chat(
             uuid: Some(profile.id),
             name: player_display_name(&profile.username, profile.id),
         },
-        content: msg.to_owned().into_text(),
+        content: Text::text(msg.to_owned()),
         body: Some(PlayerBody {
             text: msg.to_owned(),
             timestamp: clock.unix_millis,

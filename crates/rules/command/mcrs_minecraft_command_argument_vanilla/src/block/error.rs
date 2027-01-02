@@ -4,7 +4,7 @@ use mcrs_minecraft_command::{
     ErrorText, ResourceError, identifier_string, identifier_text, snbt_text, string_text,
 };
 use mcrs_minecraft_snbt::SnbtError;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
@@ -66,11 +66,10 @@ impl From<ResourceError> for BlockError {
 }
 
 fn subject_text(input: &str, subject: BlockSubject) -> Text {
-    match subject {
+    Text::text(match subject {
         BlockSubject::Block(span) => identifier_string(input, span),
         BlockSubject::Tag(span) => format!("#{}", identifier_string(input, span)),
-    }
-    .into_text()
+    })
 }
 
 impl ErrorText for BlockError {

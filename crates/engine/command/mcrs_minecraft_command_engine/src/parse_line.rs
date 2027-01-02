@@ -8,7 +8,7 @@ use mcrs_minecraft_command_effects::CommandMessages;
 use mcrs_minecraft_engine_bus::{WallClock, system_message};
 use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{Color, Style, Text};
 
 pub(crate) enum ParseSource {
     Player(LinePacket),
@@ -53,7 +53,7 @@ pub(crate) fn parse_line<S: CommandSet>(
                 if !entries_match {
                     let refusal =
                         Text::translate("chat.disabled.invalid_command_signature", vec![])
-                            .color(Color::RED);
+                            .styled(Style::new().color(Color::RED));
                     return Err((refusal, None));
                 }
                 Some(signed_part().count())

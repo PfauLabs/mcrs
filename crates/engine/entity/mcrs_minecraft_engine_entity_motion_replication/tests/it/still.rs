@@ -23,7 +23,7 @@ use mcrs_minecraft_registry_fixtures::{tag_members, test_item_table, test_regist
 use mcrs_minecraft_replication::{
     MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
 };
-use mcrs_minecraft_text::{IntoText, RawText};
+use mcrs_minecraft_text::RawText;
 
 use crate::motion::{app, events};
 
@@ -56,7 +56,7 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
         .spawn((
             TextDisplay,
             still_entity(uuid, position, OrientationState::facing(90.0, 15.0)),
-            DisplayText("Lobby".into_text()),
+            DisplayText(Text::text("Lobby")),
             TextShadow(true),
             TextAlignment::Left,
             TrackingRange(4),
@@ -82,7 +82,7 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
                 },
                 look: SpawnLook::Custom { data: 0 },
                 entries: vec![
-                    entry(23, MetaDataValue::Text(wire(&"Lobby".into_text()))),
+                    entry(23, MetaDataValue::Text(wire(&Text::text("Lobby")))),
                     entry(27, MetaDataValue::Byte(0x09)),
                 ],
             })
@@ -93,12 +93,12 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
 
     app.world_mut()
         .entity_mut(hologram)
-        .insert(DisplayText("Arena".into_text()));
+        .insert(DisplayText(Text::text("Arena")));
     assert_eq!(
         events(&mut app),
         entries(vec![entry(
             23,
-            MetaDataValue::Text(wire(&"Arena".into_text()))
+            MetaDataValue::Text(wire(&Text::text("Arena")))
         )])
     );
 

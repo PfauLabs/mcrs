@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::{Bounded, uuid};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style, Text};
 use std::borrow::Cow;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,13 +30,16 @@ impl<'a> From<&'a GameProfile> for mcrs_minecraft_protocol::login::GameProfile<'
 
 #[must_use]
 pub fn player_display_name(name: &str, uuid: uuid::Uuid) -> Text {
-    name.to_owned()
-        .into_text()
-        .on_click_suggest_command(format!("/tell {name} "))
-        .insertion(name.to_owned())
-        .on_hover_show_entity(
-            ResourceLocationBuf::from(EntityType::Player.location()),
-            uuid,
-            Some(name.to_owned().into_text()),
-        )
+    Text::text(name.to_owned()).styled(
+        Style::new()
+            .click(ClickEvent::SuggestCommand {
+                command: format!("/tell {name} ").into(),
+            })
+            .insertion(name.to_owned())
+            .hover(HoverEvent::ShowEntity {
+                id: ResourceLocationBuf::from(EntityType::Player.location()),
+                uuid,
+                name: Some(Text::text(name.to_owned())),
+            }),
+    )
 }

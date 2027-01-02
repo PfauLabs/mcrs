@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_tab_list::{
     TabPrefix, TabText, ViewsList,
 };
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_text::{IntoText, NamedColor, Text};
+use mcrs_minecraft_text::{NamedColor, Style, Text};
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 const SECOND: u32 = 20;
@@ -70,7 +70,7 @@ struct OnlineSeconds(u32);
 struct Vanish;
 
 fn heading(text: &str) -> TabText {
-    TabText(text.to_owned().into_text().color(NamedColor::Yellow))
+    TabText(Text::text(text.to_owned()).styled(Style::new().color(NamedColor::Yellow)))
 }
 
 // The children of a list, in order, are its rows from top to bottom. A column holds its own.
@@ -78,8 +78,8 @@ fn spawn_lists(mut commands: Commands) {
     commands.spawn((
         TabList,
         DefaultTabList,
-        TabHeader("Tab menu".into_text().color(NamedColor::Gold)),
-        TabFooter("/arena  /vanish  /staff".into_text()),
+        TabHeader(Text::text("Tab menu").styled(Style::new().color(NamedColor::Gold))),
+        TabFooter(Text::text("/arena  /vanish  /staff")),
         children![
             (TabColumn, InfoColumn, children![heading("You")]),
             (
@@ -96,7 +96,7 @@ fn spawn_lists(mut commands: Commands) {
     commands.spawn((
         ArenaList,
         TabList,
-        TabHeader("Arena".into_text().color(NamedColor::Red)),
+        TabHeader(Text::text("Arena").styled(Style::new().color(NamedColor::Red))),
         children![heading("Fighters"), TabPlayers::Viewers],
     ));
 }
@@ -141,7 +141,7 @@ fn player_of(invocation: &Invocation, targets: &CommandTargets) -> Result<Entity
         .source
         .player
         .and_then(|session| targets.players.get(session)?.entity)
-        .ok_or_else(|| CommandFailure("Only a player can do this".into_text()))
+        .ok_or_else(|| CommandFailure(Text::text("Only a player can do this")))
 }
 
 fn answer(
@@ -149,7 +149,7 @@ fn answer(
     invocation: &Invocation,
     text: &'static str,
 ) -> CommandResult {
-    output.success(invocation, text.into_text(), Feedback::Source);
+    output.success(invocation, Text::text(text), Feedback::Source);
     Ok(1)
 }
 
@@ -206,7 +206,7 @@ fn toggle_staff(
     }
     commands.entity(player).insert((
         Sees(Vanish),
-        TabPrefix("[Staff] ".into_text().color(NamedColor::Aqua)),
+        TabPrefix(Text::text("[Staff] ").styled(Style::new().color(NamedColor::Aqua))),
         // A larger order is higher in its source.
         TabOrder(10),
     ));

@@ -26,7 +26,7 @@ use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_text::{IntoText, RawText, Text};
+use mcrs_minecraft_text::{RawText, Text};
 
 use super::player_list::{FAR, JOINER, Lobby, NEAR};
 use crate::host_app::{self, sent_to};
@@ -308,11 +308,7 @@ fn a_default_list_gives_the_columns_and_the_header_of_its_author() {
     ));
 
     let texts = |rows: &[&'static str]| rows.iter().map(|&row| Text::text(row)).collect();
-    let starred = |name| {
-        Text::text("")
-            .add_child(star.clone())
-            .add_child(Text::text(name))
-    };
+    let starred = |name| Text::text("").child(star.clone()).child(Text::text(name));
     let table = Table {
         header: Text::text("Server"),
         footer: Text::text("mc.example.org"),

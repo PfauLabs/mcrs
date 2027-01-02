@@ -2,7 +2,7 @@ use crate::dimension_targets::DimensionTargets;
 use crate::player_targets::{PlayerEntry, PlayerTargets};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_channel::SourceState;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 
 pub const SERVER_NAME: &str = "Server";
 
@@ -18,7 +18,7 @@ impl CommandTargets {
         match (source.player, source.mob) {
             (Some(session), _) => self.players.get(session).map(PlayerEntry::display_name),
             (None, Some(_)) => None,
-            (None, None) => Some(SERVER_NAME.into_text()),
+            (None, None) => Some(Text::text(SERVER_NAME)),
         }
     }
 }

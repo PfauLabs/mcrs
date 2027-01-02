@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::VanillaContext;
 
 pub(crate) fn chat_type(
@@ -48,7 +48,7 @@ pub(crate) fn source(
             (None, ChatSender { uuid: None, name }, None)
         }
         (None, None) => {
-            let name = SERVER_NAME.into_text();
+            let name = Text::text(SERVER_NAME);
             (
                 None,
                 ChatSender { uuid: None, name },

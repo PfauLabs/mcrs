@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_access::{BanEntry, BanList, EditBans};
 use mcrs_minecraft_engine_channel::edit_bans;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 const DEFAULT_REASON: &str = "multiplayer.disconnect.banned.reason.default";
@@ -62,7 +62,7 @@ fn online_or_offline(targets: &CommandTargets, name: &str) -> (Uuid, String) {
 
 pub(crate) fn reason_text(reason: Option<&str>) -> Text {
     match reason {
-        Some(reason) => reason.to_owned().into_text(),
+        Some(reason) => Text::text(reason.to_owned()),
         None => Text::translate(DEFAULT_REASON, vec![]),
     }
 }
@@ -88,7 +88,7 @@ fn pardon_player(
         call.invocation,
         Text::translate(
             "commands.pardon.success",
-            vec![entry.name.clone().into_text()],
+            vec![Text::text(entry.name.clone())],
         ),
         Feedback::SourceAndOperators,
     );
@@ -118,7 +118,7 @@ fn banish(
         call.invocation,
         Text::translate(
             "commands.ban.success",
-            vec![name.clone().into_text(), reason_text(reason.as_deref())],
+            vec![Text::text(name.clone()), reason_text(reason.as_deref())],
         ),
         Feedback::SourceAndOperators,
     );
@@ -150,8 +150,8 @@ fn list(call: Call, bans: Res<BanList>, mut output: CommandOutput) -> CommandRes
             Text::translate(
                 "commands.banlist.entry",
                 vec![
-                    entry.name.clone().into_text(),
-                    entry.source.clone().into_text(),
+                    Text::text(entry.name.clone()),
+                    Text::text(entry.source.clone()),
                     reason_text(entry.reason.as_deref()),
                 ],
             ),

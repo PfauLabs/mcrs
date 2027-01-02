@@ -25,7 +25,7 @@ fn non_object_data_types() {
         assert!(err.contains("a text component data type"), "{input}: {err}");
     }
     let txt: Text<Named> = serde_json::from_str(r#"["foo", "true"]"#).unwrap();
-    assert_eq!(txt, "foo".into_text() + "true");
+    assert_eq!(txt, Text::text("foo") + "true");
 }
 
 #[derive(Deserialize)]

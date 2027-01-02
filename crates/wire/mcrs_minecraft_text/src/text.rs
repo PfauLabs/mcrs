@@ -208,6 +208,42 @@ impl<I: TextTypes> Text<I> {
     }
 
     #[must_use]
+    pub fn styled(mut self, style: Style<I>) -> Self {
+        let Style {
+            color,
+            shadow_color,
+            bold,
+            italic,
+            underlined,
+            strikethrough,
+            obfuscated,
+            click_event,
+            hover_event,
+            insertion,
+            font,
+        } = style;
+        let own = &mut self.style;
+        own.color = color.or(own.color);
+        own.shadow_color = shadow_color.or(own.shadow_color);
+        own.bold = bold.or(own.bold);
+        own.italic = italic.or(own.italic);
+        own.underlined = underlined.or(own.underlined);
+        own.strikethrough = strikethrough.or(own.strikethrough);
+        own.obfuscated = obfuscated.or(own.obfuscated);
+        own.click_event = click_event.or(own.click_event.take());
+        own.hover_event = hover_event.or(own.hover_event.take());
+        own.insertion = insertion.or(own.insertion.take());
+        own.font = font.or(own.font.take());
+        self
+    }
+
+    #[must_use]
+    pub fn child(mut self, child: impl Into<Text<I>>) -> Self {
+        self.extra.push(child.into());
+        self
+    }
+
+    #[must_use]
     pub fn collapse_to_string(&self) -> Option<&str> {
         match &self.content {
             TextContent::Text { text, .. } if self.extra.is_empty() && self.style.is_empty() => {
@@ -240,9 +276,8 @@ impl<A: TextTypes> Text<A> {
 impl<I: TextTypes, T: Into<Text<I>>> ops::Add<T> for Text<I> {
     type Output = Self;
 
-    fn add(mut self, rhs: T) -> Self::Output {
-        self.extra.push(rhs.into());
-        self
+    fn add(self, rhs: T) -> Self::Output {
+        self.child(rhs)
     }
 }
 
@@ -470,6 +505,45 @@ impl<I: TextTypes> Default for Style<I> {
 }
 
 impl<I: TextTypes> Style<I> {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn color(mut self, color: impl Into<Color>) -> Self {
+        self.color = Some(color.into());
+        self
+    }
+
+    pub fn bold(mut self) -> Self {
+        self.bold = Some(true);
+        self
+    }
+
+    pub fn italic(mut self) -> Self {
+        self.italic = Some(true);
+        self
+    }
+
+    pub fn underlined(mut self) -> Self {
+        self.underlined = Some(true);
+        self
+    }
+
+    pub fn insertion(mut self, insertion: impl Into<Cow<'static, str>>) -> Self {
+        self.insertion = Some(insertion.into());
+        self
+    }
+
+    pub fn click(mut self, event: ClickEvent<I>) -> Self {
+        self.click_event = Some(event);
+        self
+    }
+
+    pub fn hover(mut self, event: HoverEvent<I>) -> Self {
+        self.hover_event = Some(event);
+        self
+    }
+
     pub fn is_empty(&self) -> bool {
         *self == Style::default()
     }

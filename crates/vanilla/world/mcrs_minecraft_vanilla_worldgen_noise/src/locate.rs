@@ -9,7 +9,7 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{ClickEvent, Color, HoverEvent, Style, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
 use mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE;
@@ -98,21 +98,28 @@ fn found(
         vec![Text::translate(
             "chat.coordinates",
             vec![
-                at.x.to_string().into_text(),
-                y.clone().into_text(),
-                at.z.to_string().into_text(),
+                Text::text(at.x.to_string()),
+                Text::text(y.clone()),
+                Text::text(at.z.to_string()),
             ],
         )],
     )
-    .color(Color::GREEN)
-    .on_click_suggest_command(format!("/tp @s {} {y} {}", at.x, at.z))
-    .on_hover_show_text(Text::translate("chat.coordinates.tooltip", vec![]));
+    .styled(
+        Style::new()
+            .color(Color::GREEN)
+            .click(ClickEvent::SuggestCommand {
+                command: format!("/tp @s {} {y} {}", at.x, at.z).into(),
+            })
+            .hover(HoverEvent::ShowText {
+                value: Text::translate("chat.coordinates.tooltip", vec![]),
+            }),
+    );
     let message = Text::translate(
         key,
         vec![
-            name.into_text(),
+            Text::text(name),
             coordinates,
-            length.to_string().into_text(),
+            Text::text(length.to_string()),
         ],
     );
     (message, length)

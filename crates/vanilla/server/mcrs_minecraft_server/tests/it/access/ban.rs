@@ -6,7 +6,6 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 
 use crate::host_app::PlayServer;
@@ -28,20 +27,20 @@ fn default_reason() -> Text<Named> {
 fn banned(name: &str, reason: Text<Named>) -> Text<Named> {
     Text::translate(
         "commands.ban.success",
-        vec![name.to_owned().into_text(), reason],
+        vec![Text::text(name.to_owned()), reason],
     )
 }
 
 fn unbanned(name: &str) -> Text<Named> {
-    Text::translate("commands.pardon.success", vec![name.to_owned().into_text()])
+    Text::translate("commands.pardon.success", vec![Text::text(name.to_owned())])
 }
 
 fn line(target: &str, source: &str, reason: Text<Named>) -> Text<Named> {
     Text::translate(
         "commands.banlist.entry",
         vec![
-            target.to_owned().into_text(),
-            source.to_owned().into_text(),
+            Text::text(target.to_owned()),
+            Text::text(source.to_owned()),
             reason,
         ],
     )
@@ -160,7 +159,7 @@ fn a_ban_with_a_reason_is_written(server: &mut PlayServer, admin: Entity, path: 
         replies(server, admin, "ban blreason griefing the spawn"),
         [banned(
             "blreason",
-            "griefing the spawn".to_owned().into_text()
+            Text::text("griefing the spawn".to_owned())
         )]
     );
     server.ticks(admin, 1);
@@ -271,7 +270,7 @@ fn an_expired_ban_is_pardoned_and_replaced_in_the_list_and_the_file() {
 
     assert_eq!(
         replies(&mut server, admin, "ban blexpired fresh"),
-        [banned("blexpired", "fresh".to_owned().into_text())]
+        [banned("blexpired", Text::text("fresh".to_owned()))]
     );
     server.ticks(admin, 1);
     let id = offline_player_uuid("blexpired");
