@@ -354,11 +354,6 @@ impl DimCells {
     }
 
     #[cfg(feature = "world-access")]
-    pub fn labels(&self) -> impl Iterator<Item = Entity> + '_ {
-        self.dims.keys().copied()
-    }
-
-    #[cfg(feature = "world-access")]
     pub fn cell_sub_apps_mut(&mut self, label: Entity) -> Option<&mut SubApp> {
         if !self.dims.contains_key(&label) {
             return None;

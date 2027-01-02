@@ -5,9 +5,10 @@ use bevy_app::{
 use bevy_ecs::prelude::*;
 use bevy_time::{Fixed, Time};
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
+use mcrs_minecraft_engine_cells::{DimSubAppHandle, apply_dim_edits, take_dim_outputs};
+use mcrs_minecraft_engine_channel::DimClosed;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_dimension::{Dimension, RunningDimensions};
 use mcrs_minecraft_engine_dimensions::StartList;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
@@ -29,7 +30,10 @@ fn dim_sub_apps_are_isolated_worlds_that_come_and_go() {
     host_app::enqueue_spawn(&mut app, "minecraft:overworld", "minecraft:overworld");
     host_app::enqueue_spawn(&mut app, "minecraft:the_nether", "minecraft:the_nether");
     crate::host_app::spawn_enqueued(&mut app);
-    assert_eq!(app.world().resource::<DimCells>().labels().count(), 2);
+    assert_eq!(
+        app.world().resource::<RunningDimensions>().iter().count(),
+        2
+    );
 
     let host_dimensions = app
         .world_mut()
@@ -76,10 +80,17 @@ fn dim_sub_apps_are_isolated_worlds_that_come_and_go() {
 
     app.world_mut().despawn(handles[0]);
     close_dimensions(&mut app);
-    let cells = app.world().resource::<DimCells>();
-    assert_eq!(cells.labels().count(), 1);
-    assert!(
-        cells.labels().any(|label| label == handles[1]),
+    let mut closed = Vec::new();
+    for _ in 0..8 {
+        app.update();
+        let edits = take_dim_outputs(app.world_mut());
+        apply_dim_edits(app.world_mut(), edits);
+        let mut ended = app.world_mut().resource_mut::<Messages<DimClosed>>();
+        closed.extend(ended.drain().map(|closed| closed.dim));
+    }
+    assert_eq!(
+        closed,
+        [handles[0]],
         "only the despawned dimension's world is removed"
     );
 }
