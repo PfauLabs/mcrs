@@ -155,12 +155,8 @@ impl Beard {
                 .any(|junction| junction_reach(junction).intersects(block))
     }
 
-    pub fn fill(&self, grid: &SampleGrid, out: &mut [f32], buffers: &mut BeardBuffers) {
-        assert_eq!(
-            out.len(),
-            grid.point_count(),
-            "the buffer must cover the grid"
-        );
+    pub fn fill(&self, grid: &SampleGrid, out: &mut Vec<f32>, buffers: &mut BeardBuffers) {
+        out.resize(grid.point_count(), 0.0);
         let Some(affected) = self.affected.filter(|_| self.intersects(grid)) else {
             return;
         };
@@ -467,7 +463,7 @@ mod tests {
     const CHUNK: ColumnPos = ColumnPos::new(0, 0);
 
     fn filled_at(beard: &Beard, x: i32, y: i32, z: i32) -> f32 {
-        let mut out = [0.0];
+        let mut out = vec![0.0];
         beard.fill(
             &SampleGrid::point(IVec3::new(x, y, z)),
             &mut out,

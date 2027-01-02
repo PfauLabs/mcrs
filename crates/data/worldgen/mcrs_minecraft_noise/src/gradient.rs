@@ -11,14 +11,6 @@ pub(crate) trait NoiseFloat:
 
     fn grad_dot_at(index: usize, x: Self, y: Self, z: Self) -> Self;
 
-    fn grad_dot_xz_at(index: usize, x: Self, z: Self) -> Self;
-
-    #[inline(always)]
-    fn grad_y_at(index: usize) -> Self {
-        let [_, y, _] = Self::gradient_at(index);
-        y
-    }
-
     #[inline(always)]
     fn gradient_at(index: usize) -> [Self; 3] {
         match Self::GRAD_FLAT
@@ -60,12 +52,6 @@ impl NoiseFloat for f64 {
         let [gx, gy, gz] = Self::gradient_at(index);
         mul_add64(gz, z, mul_add64(gy, y, gx * x))
     }
-
-    #[inline(always)]
-    fn grad_dot_xz_at(index: usize, x: f64, z: f64) -> f64 {
-        let [gx, _, gz] = Self::gradient_at(index);
-        mul_add64(gz, z, gx * x)
-    }
 }
 
 impl NoiseFloat for f32 {
@@ -80,12 +66,6 @@ impl NoiseFloat for f32 {
     fn grad_dot_at(index: usize, x: f32, y: f32, z: f32) -> f32 {
         let [gx, gy, gz] = Self::gradient_at(index);
         gz.mul_add(z, gy.mul_add(y, gx * x))
-    }
-
-    #[inline(always)]
-    fn grad_dot_xz_at(index: usize, x: f32, z: f32) -> f32 {
-        let [gx, _, gz] = Self::gradient_at(index);
-        gz.mul_add(z, gx * x)
     }
 }
 
@@ -582,19 +562,20 @@ pub(crate) struct Plane {
 #[cfg(any(test, feature = "fast"))]
 impl Plane {
     #[inline(always)]
+    fn corner(index: usize, x: f32, z: f32) -> (f32, f32) {
+        let [gx, gy, gz] = f32::gradient_at(index);
+        (gz.mul_add(z, gx * x), gy)
+    }
+
+    #[inline(always)]
     fn new(grads: [usize; 4], local_x: f32, local_z: f32, fade_x: f32, fade_z: f32) -> Self {
         let [g00, g10, g01, g11] = grads;
         let x1 = local_x - 1.0;
         let z1 = local_z - 1.0;
-        let c00 = f32::grad_dot_xz_at(g00, local_x, local_z);
-        let c10 = f32::grad_dot_xz_at(g10, x1, local_z);
-        let c01 = f32::grad_dot_xz_at(g01, local_x, z1);
-        let c11 = f32::grad_dot_xz_at(g11, x1, z1);
-
-        let y00 = f32::grad_y_at(g00);
-        let y10 = f32::grad_y_at(g10);
-        let y01 = f32::grad_y_at(g01);
-        let y11 = f32::grad_y_at(g11);
+        let (c00, y00) = Self::corner(g00, local_x, local_z);
+        let (c10, y10) = Self::corner(g10, x1, local_z);
+        let (c01, y01) = Self::corner(g01, local_x, z1);
+        let (c11, y11) = Self::corner(g11, x1, z1);
 
         Self {
             at_0: lerp(fade_z, lerp(fade_x, c00, c10), lerp(fade_x, c01, c11)),

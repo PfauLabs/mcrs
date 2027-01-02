@@ -4,7 +4,7 @@ use crate::mask::CarvingMask;
 use crate::water::{WaterMask, water_abort_scan};
 
 #[derive(Clone, Copy)]
-pub enum CarveShape<'a> {
+pub(crate) enum CarveShape<'a> {
     Cave {
         floor_level: f64,
     },
@@ -110,7 +110,7 @@ fn can_reach(
     dx * dx + dz * dz - remaining * remaining <= reach * reach
 }
 
-pub trait CarveTarget {
+pub(crate) trait CarveTarget {
     type Live: Copy;
 
     fn live(&self, source_x: i32, source_z: i32) -> Self::Live;
@@ -215,7 +215,7 @@ impl CarveTarget for SingleColumn<'_> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Columns(u64);
+pub(crate) struct Columns(u64);
 
 impl Columns {
     #[inline]
@@ -367,8 +367,8 @@ mod tests {
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_trig::Sine;
-
     use mcrs_minecraft_value_provider::HeightContext;
+
     use mcrs_minecraft_worldgen_fixtures::read;
 
     fn overworld() -> HeightContext {

@@ -3,7 +3,7 @@ use crate::branch::{self, Coverage, Fallback, GuardTest, Keep, Scope, Step};
 use crate::density_node::{BinaryOp, Node, NodeId};
 use crate::lattice::Lattice;
 use crate::noise_node::{SamplerId, ShiftedBuffers};
-use crate::program_shape_error::ProgramShapeError;
+use crate::program_error::{ProgramError, ScheduleError};
 use crate::window::{Window, element};
 use core::num::{NonZeroU32, NonZeroUsize};
 use core::ops::Range;
@@ -100,9 +100,9 @@ impl Program {
         ranges: Vec<Interval>,
         roots: Vec<NodeId>,
         samplers: Vec<NoiseStack<Octave>>,
-    ) -> Result<Self, ProgramShapeError> {
+    ) -> Result<Self, ProgramError> {
         if nodes.len() != axes.len() || nodes.len() != ranges.len() {
-            return Err(ProgramShapeError {
+            return Err(ProgramError::Shape {
                 nodes: nodes.len(),
                 axes: axes.len(),
                 ranges: ranges.len(),
@@ -114,7 +114,7 @@ impl Program {
             ranges,
             roots,
             samplers.into_boxed_slice(),
-        ))
+        )?)
     }
 
     fn assemble(
@@ -123,7 +123,7 @@ impl Program {
         ranges: Vec<Interval>,
         roots: Vec<NodeId>,
         samplers: Box<[NoiseStack<Octave>]>,
-    ) -> Self {
+    ) -> Result<Self, ScheduleError> {
         hoist_top_surface_inputs(&mut nodes, &axes);
         let mut entries: Vec<NodeId> = Vec::new();
         let add = |entries: &mut Vec<NodeId>, id: NodeId| {
@@ -165,7 +165,7 @@ impl Program {
             if let Some(plan) = plan_of.get_mut(entry as usize) {
                 *plan = index as u32;
             }
-            plans.push(Plan::new(&nodes, &axes, &ranges, entry, &[], &[]));
+            plans.push(Plan::new(&nodes, &axes, &ranges, entry, &[], &[])?);
         }
         let mut descent_of = vec![u32::MAX; nodes.len()];
         for (node, descent) in nodes.iter().zip(&mut descent_of) {
@@ -175,11 +175,11 @@ impl Program {
                 && !hoisted.is_empty()
             {
                 *descent = plans.len() as u32;
-                plans.push(Plan::new(&nodes, &axes, &ranges, *density, hoisted, &[]));
+                plans.push(Plan::new(&nodes, &axes, &ranges, *density, hoisted, &[])?);
             }
         }
 
-        Self {
+        Ok(Self {
             nodes: nodes.into_boxed_slice(),
             axes: axes.into_boxed_slice(),
             ranges: ranges.into_boxed_slice(),
@@ -189,7 +189,7 @@ impl Program {
             roots: roots.into_boxed_slice(),
             cell_count,
             samplers,
-        }
+        })
     }
 
     pub fn nodes(&self) -> &[Node] {
@@ -201,7 +201,7 @@ impl Program {
         self.samplers.get(id.index())
     }
 
-    pub fn with_roots(&self, roots: Vec<NodeId>) -> Program {
+    pub fn with_roots(&self, roots: Vec<NodeId>) -> Result<Program, ScheduleError> {
         Program::assemble(
             self.nodes.to_vec(),
             self.axes.to_vec(),
@@ -255,8 +255,10 @@ impl Program {
         }
     }
 
-    pub fn gather(&mut self, targets: &[NodeId]) -> Option<Gather> {
-        let (&first, rest) = targets.split_first()?;
+    pub fn gather(&mut self, targets: &[NodeId]) -> Result<Option<Gather>, ScheduleError> {
+        let Some((&first, rest)) = targets.split_first() else {
+            return Ok(None);
+        };
         let mut nodes = std::mem::take(&mut self.nodes).into_vec();
         let mut axes = std::mem::take(&mut self.axes).into_vec();
         let mut ranges = std::mem::take(&mut self.ranges).into_vec();
@@ -269,7 +271,7 @@ impl Program {
             };
             let range = |id: NodeId| ranges.get(id as usize).copied().unwrap_or(Interval::NAI);
             let range = node_bounds(&node, Bounds::Declared, range).unwrap_or(Interval::INFINITE);
-            sum = NodeId::try_from(nodes.len()).ok()?;
+            sum = nodes.len() as NodeId;
             nodes.push(node);
             axes.push(ALL_AXES);
             ranges.push(range);
@@ -278,22 +280,27 @@ impl Program {
         self.nodes = nodes.into_boxed_slice();
         self.axes = axes.into_boxed_slice();
         self.ranges = ranges.into_boxed_slice();
+        let plan = plan?;
         let mut plan_of = std::mem::take(&mut self.plan_of).into_vec();
         plan_of.resize(self.nodes.len(), u32::MAX);
         let mut plans = std::mem::take(&mut self.plans).into_vec();
         if let Some(index) = plan_of.get_mut(sum as usize) {
-            *index = u32::try_from(plans.len()).ok()?;
+            *index = plans.len() as u32;
         }
         plans.push(plan);
         self.plan_of = plan_of.into_boxed_slice();
         self.plans = plans.into_boxed_slice();
-        Some(Gather {
+        Ok(Some(Gather {
             root: sum,
             nodes: targets.into(),
-        })
+        }))
     }
 
-    pub fn seeded_plan(&mut self, target: NodeId, given: &Gather) -> Option<SeededPlan> {
+    pub fn seeded_plan(
+        &mut self,
+        target: NodeId,
+        given: &Gather,
+    ) -> Result<SeededPlan, ScheduleError> {
         let plan = Plan::new(
             &self.nodes,
             &self.axes,
@@ -301,15 +308,15 @@ impl Program {
             target,
             &given.nodes,
             &[],
-        );
+        )?;
         let id = SeededPlan {
-            plan: u32::try_from(self.plans.len()).ok()?,
+            plan: self.plans.len() as u32,
             target,
         };
         let mut plans = std::mem::take(&mut self.plans).into_vec();
         plans.push(plan);
         self.plans = plans.into_boxed_slice();
-        Some(id)
+        Ok(id)
     }
 
     pub fn fill_seeded(
@@ -933,7 +940,7 @@ impl Plan {
         target: NodeId,
         given: &[NodeId],
         kept: &[NodeId],
-    ) -> Self {
+    ) -> Result<Self, ScheduleError> {
         let mut live = vec![false; nodes.len()];
         if let Some(live) = live.get_mut(target as usize) {
             *live = true;
@@ -957,7 +964,7 @@ impl Plan {
                 lattice.push(i as NodeId);
             }
         }
-        let (order, steps) = branch::build(nodes, ranges, target, &order);
+        let (order, steps) = branch::build(nodes, ranges, target, &order)?;
 
         let mut last_use = vec![usize::MAX; nodes.len()];
         for (p, &id) in order.iter().enumerate() {
@@ -1018,7 +1025,7 @@ impl Plan {
             });
         }
 
-        Self {
+        Ok(Self {
             order: order.into_boxed_slice(),
             steps: steps.into_boxed_slice(),
             lattice: lattice.into_boxed_slice(),
@@ -1026,7 +1033,7 @@ impl Plan {
             given: given.into(),
             given_slot: given_slot.into_boxed_slice(),
             slot_count,
-        }
+        })
     }
 
     fn prepare(&self, program: &Program, ws: &mut Workspace, volume: &SampleGrid) {
@@ -1852,7 +1859,7 @@ mod tests {
             gradient(Axis::Y, 0.0, 8.0, 4.0, 4.0),
         ];
         let mut p = program(nodes, vec![ALL_AXES; 3], vec![0]);
-        let gather = p.gather(&[0, 1, 2]).unwrap();
+        let gather = p.gather(&[0, 1, 2]).unwrap().unwrap();
         let v = SampleGrid::point(IVec3::ZERO);
         let mut out = [0.0; 3];
         p.fill_gathered(&mut Workspace::new(), &v, &gather, &mut out);

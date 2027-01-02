@@ -4,7 +4,7 @@ use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_density_function::NoiseSettings;
-use mcrs_minecraft_worldgen_density_function::{Df, Functions};
+use mcrs_minecraft_worldgen_density_function::{DefinedTwice, Df, Functions};
 use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, RouterFunctions};
 
 const TEMPERATURE: ResourceLocation<'static> = rl!("minecraft:beta/temperature");
@@ -21,7 +21,7 @@ const TOP_SLIDE: ResourceLocation<'static> = rl!("minecraft:beta/top_slide");
 const CELL_WIDTH: f64 = 4.0;
 const SIMPLEX_STRETCH: f64 = 1.5;
 
-pub fn define(f: &mut Functions) {
+pub fn define(f: &mut Functions) -> Result<(), DefinedTwice> {
     let detail = Df::reference(CLIMATE_DETAIL);
     let temperature = (Df::noise(
         rl!("mcrs:beta/temperature"),
@@ -58,30 +58,31 @@ pub fn define(f: &mut Functions) {
         CLIMATE_DETAIL,
         (Df::noise(rl!("mcrs:beta/climate_detail"), 0.25 / SIMPLEX_STRETCH, 0.0) * 1.1 + 0.5)
             .cache(),
-    );
+    )?;
     f.define(
         TEMPERATURE,
         (1.0 - (1.0 - temperature).square()).clamp(0.0, 1.0).cache(),
-    );
-    f.define(VEGETATION, vegetation.clamp(0.0, 1.0).cache());
+    )?;
+    f.define(VEGETATION, vegetation.clamp(0.0, 1.0).cache())?;
     f.define(
         CLIMATE_FACTOR,
         1.0 - (1.0 - Df::reference(TEMPERATURE) * Df::reference(VEGETATION))
             .square()
             .square(),
-    );
-    f.define(SCALE, (0.5 + scale.clamp(0.0, 1.0)).cache());
+    )?;
+    f.define(SCALE, (0.5 + scale.clamp(0.0, 1.0)).cache())?;
     f.define(
         DEPTH_CURVE,
         Df::range_choice(&raw_depth, ..0.0, &raw_depth * -0.3, &raw_depth) * 3.0 + -2.0,
-    );
-    f.define(DEPTH, (8.5 + depth * 4.25).cache());
+    )?;
+    f.define(DEPTH, (8.5 + depth * 4.25).cache())?;
     f.define(
         EFFECTIVE_SCALE,
         Df::range_choice(Df::reference(DEPTH), ..8.5, 0.5, Df::reference(SCALE)),
-    );
-    f.define(FALLOFF, falloff.quarter_negative() * 4.0);
-    f.define(TOP_SLIDE, Df::y_gradient(104, 128, 0.0, 1.0));
+    )?;
+    f.define(FALLOFF, falloff.quarter_negative() * 4.0)?;
+    f.define(TOP_SLIDE, Df::y_gradient(104, 128, 0.0, 1.0))?;
+    Ok(())
 }
 
 pub fn noises() -> impl Iterator<Item = (ResourceLocationBuf, NoiseParam)> {

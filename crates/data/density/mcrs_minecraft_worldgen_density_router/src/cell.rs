@@ -5,6 +5,7 @@ use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_worldgen_density::bounds::{Bounds, node_bounds};
 use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, NodeId, UnaryOp};
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, SeededPlan, Workspace};
+use mcrs_minecraft_worldgen_density::program_error::ScheduleError;
 #[cfg(feature = "jit")]
 use mcrs_minecraft_worldgen_density_jit::CellJit;
 #[cfg(feature = "jit")]
@@ -143,7 +144,7 @@ impl CellBounds {
         &self,
         program: &mut Program,
         frontier: &Gather,
-    ) -> Option<Vec<SeededPlan>> {
+    ) -> Result<Vec<SeededPlan>, ScheduleError> {
         self.inputs
             .iter()
             .map(|&input| program.seeded_plan(input, frontier))

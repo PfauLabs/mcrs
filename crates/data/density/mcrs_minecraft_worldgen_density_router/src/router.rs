@@ -14,6 +14,7 @@ use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
+use mcrs_minecraft_worldgen_density::program_error::ScheduleError;
 use mcrs_minecraft_worldgen_density_function::{
     CLIMATE_ROOTS, FINAL_DENSITY, NoiseGeneratorSettings, NoiseSettings, TEMPERATURE, VEGETATION,
 };
@@ -65,15 +66,17 @@ impl NoiseRouter {
         world_seed: u64,
         blocks: RouterBlocks,
         spawn_targets: SpawnTargetRoots,
-    ) -> Self {
+    ) -> Result<Self, ScheduleError> {
         let cell_bounds = CellBounds::new(&program, program.root_node(FINAL_DENSITY));
         let key = RouterKey::new(world_seed);
         let column_bound = cell_bounds
             .chain_input()
-            .and_then(|input| ColumnBound::new(&mut program, key, input, &cell_bounds));
-        let climate = program.gather(&CLIMATE_ROOTS.map(|root| program.root_node(root)));
-        let spawn_targets = SpawnTargets::new(&mut program, spawn_targets);
-        Self {
+            .map(|input| ColumnBound::new(&mut program, key, input, &cell_bounds))
+            .transpose()?
+            .flatten();
+        let climate = program.gather(&CLIMATE_ROOTS.map(|root| program.root_node(root)))?;
+        let spawn_targets = SpawnTargets::new(&mut program, spawn_targets)?;
+        Ok(Self {
             program,
             sea_level: settings.sea_level,
             noise: settings.noise,
@@ -90,7 +93,7 @@ impl NoiseRouter {
             cell_jit: None,
             #[cfg(feature = "jit")]
             block_jit: None,
-        }
+        })
     }
 
     #[must_use]

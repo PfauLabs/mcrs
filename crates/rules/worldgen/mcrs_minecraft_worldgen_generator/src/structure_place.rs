@@ -56,9 +56,8 @@ fn frozen_template(
     id: TemplateId,
 ) -> Result<&FrozenTemplate, PlaceError> {
     frozen
-        .templates
-        .get(id.0 as usize)
-        .map(AsRef::as_ref)
+        .template(id)
+        .map(|loaded| loaded.template.as_ref())
         .ok_or(PlaceError::UnknownTemplate(id))
 }
 
@@ -231,7 +230,7 @@ pub fn place_start<W: WorldGenVolume>(
                     clip,
                     keep: None,
                 };
-                paint_swamp_hut(blocks, &mut canvas, start.structure.0, &frozen.variants);
+                paint_swamp_hut(blocks, &mut canvas, start.structure.0, frozen.variants());
             }
             Piece::BuriedTreasure(piece) => {
                 let Some(CompiledStructure::BuriedTreasure(blocks)) =

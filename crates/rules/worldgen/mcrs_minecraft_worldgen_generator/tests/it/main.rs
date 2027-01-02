@@ -45,6 +45,7 @@ mod terrain {
 mod bare_fill;
 mod corpus_generators;
 mod fault;
+mod pins;
 mod stages;
 mod support;
 mod surface;

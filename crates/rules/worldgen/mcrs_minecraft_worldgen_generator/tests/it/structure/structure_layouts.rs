@@ -157,7 +157,7 @@ fn render(
     element: ElementId,
 ) -> Checked<String> {
     let element = frozen
-        .elements
+        .elements()
         .get(element.0 as usize)
         .or_fault("a frozen element")?;
     match element {
@@ -251,10 +251,10 @@ mod exhaustive {
         let dump = read_dump().expect("the layouts dump");
         assert_eq!(dump.len(), 5, "the dump lost seeds");
         let frozen = frozen_shared();
-        let template_names: HashMap<TemplateId, &ResourceLocationBuf> = frozen
-            .template_ids
-            .iter()
-            .map(|(location, id)| (*id, location))
+        let template_names: HashMap<TemplateId, &ResourceLocationBuf> = (0..)
+            .map(TemplateId)
+            .zip(frozen.templates())
+            .map(|(id, loaded)| (id, &loaded.name))
             .collect();
         let mut cases = 0;
         let mut present = 0;
@@ -266,8 +266,9 @@ mod exhaustive {
                 let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
                     .expect("the structure index");
                 for structure in structures {
-                    let id =
-                        frozen.structure_ids[&ResourceLocationBuf::read(&structure.id).unwrap()];
+                    let id = frozen
+                        .structure_id(&ResourceLocationBuf::read(&structure.id).unwrap())
+                        .unwrap();
                     assert_eq!(structure.cases.len(), 16, "{}: cases", structure.id);
                     for case in &structure.cases {
                         let ColumnPos { x, z } = case.chunk;

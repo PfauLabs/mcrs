@@ -15,7 +15,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer::{FluidField, point_barrier};
 use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
-use mcrs_minecraft_worldgen_carver::modern::carve_source_into;
+use mcrs_minecraft_worldgen_carver::modern::{carve_column_source, carve_region_source};
 use mcrs_minecraft_worldgen_carver::target::{Region, SOURCE_RADIUS, SingleColumn};
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -411,12 +411,12 @@ pub fn carve_sources(
                         &mut LegacyRandom::new(seed as u64),
                     );
                 } else {
-                    carve_source_into(
+                    carve_column_source(
+                        &mut SingleColumn::new(chunk_x, chunk_z, &no_water, &mut mask),
                         config,
                         index,
                         world_seed,
                         height,
-                        &mut SingleColumn::new(chunk_x, chunk_z, &no_water, &mut mask),
                         source_x,
                         source_z,
                     );
@@ -445,12 +445,12 @@ pub(crate) fn carve_region(
         for source_z in sources.min_z..=sources.max_z {
             let carvers = biomes.carvers_of_source(window, source_x, source_z);
             for (index, config) in carvers.iter().enumerate() {
-                carve_source_into(
+                carve_region_source(
+                    &mut target,
                     config,
                     index,
                     world_seed,
                     height,
-                    &mut target,
                     source_x,
                     source_z,
                 );

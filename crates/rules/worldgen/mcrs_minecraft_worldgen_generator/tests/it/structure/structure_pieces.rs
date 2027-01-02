@@ -123,7 +123,9 @@ mod exhaustive {
         let mut compared = 0;
         let mut pieces = 0;
         for case in &dump {
-            let id = frozen.structure_ids[&ResourceLocationBuf::read(&case.structure).unwrap()];
+            let id = frozen
+                .structure_id(&ResourceLocationBuf::read(&case.structure).unwrap())
+                .unwrap();
             let label = format!(
                 "seed {} {} {} at {:?}",
                 case.seed, case.dimension, case.structure, case.chunk

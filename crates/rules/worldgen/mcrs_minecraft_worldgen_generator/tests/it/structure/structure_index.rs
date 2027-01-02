@@ -94,18 +94,14 @@ fn plains_villages() -> Checked<StructureIndex> {
 fn set(id: &str) -> Checked<SetId> {
     let location = ResourceLocationBuf::read(id)?;
     frozen_shared()
-        .set_ids
-        .get(&location)
-        .copied()
+        .set_id(&location)
         .or_fault(format!("no set {id}"))
 }
 
 fn structure(id: &str) -> Checked<StructureId> {
     let location = ResourceLocationBuf::read(id)?;
     frozen_shared()
-        .structure_ids
-        .get(&location)
-        .copied()
+        .structure_id(&location)
         .or_fault(format!("no structure {id}"))
 }
 
@@ -127,8 +123,7 @@ fn the_index_locates_the_nearest_starts_and_lists_reaching_ones_in_their_order()
     reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order(&index)?;
     let index = plains_villages()?;
     let column = ColumnPos::new(-31, 72);
-    let structure = frozen_shared().structure_ids
-        [&ResourceLocationBuf::read("minecraft:village_plains").unwrap()];
+    let structure = self::structure("minecraft:village_plains")?;
     let covering = |chunk: ColumnPos| {
         (
             chunk,
@@ -169,7 +164,7 @@ fn the_nearest_village_cell_yields_a_start(index: &StructureIndex) -> Checked {
     let villages = set("minecraft:villages")?;
     let frozen = frozen_shared();
     let entries: Vec<_> = frozen
-        .sets
+        .sets()
         .get(usize::from(villages.0))
         .or_fault("the villages set")?
         .entries
@@ -229,7 +224,7 @@ fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) -
         .copied()
         .or_fault("a stronghold ring position passes its biome test")?;
     let placement = &frozen
-        .sets
+        .sets()
         .get(usize::from(strongholds.0))
         .or_fault("the strongholds set")?
         .placement;
@@ -360,8 +355,9 @@ mod exhaustive {
     fn the_corner_columns_a_village_crosses_find_its_start() {
         let frozen = frozen_shared();
         let index = plains_villages().expect("the plains villages index");
-        let village =
-            frozen.structure_ids[&ResourceLocationBuf::read("minecraft:village_plains").unwrap()];
+        let village = frozen
+            .structure_id(&ResourceLocationBuf::read("minecraft:village_plains").unwrap())
+            .unwrap();
         let chunk = ColumnPos::new(-31, 72);
         let (_, start) = index
             .starts_reaching(chunk)

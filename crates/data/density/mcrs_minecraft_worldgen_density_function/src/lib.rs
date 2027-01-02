@@ -18,7 +18,7 @@ pub use args::{
     BlendedNoiseArguments, GradientArguments, ScaleValue, SmearScaleMultiplier, SurfaceLowerBound,
     UpscaleAxis, UpscaleMode,
 };
-pub use build::Functions;
+pub use build::{DefinedTwice, Functions};
 pub use constant_value::ConstantValue;
 pub use density_function::{
     ClampArguments, DensityFunctionHolder, Df, IntervalSelectArguments, ProtoDensityFunction,
@@ -31,7 +31,7 @@ pub use noise_generator_settings::{
     VEGETATION,
 };
 pub use noise_settings::NoiseSettings;
-pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue, NoiseValueOutOfRange};
+pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue};
 pub use settings::ValueRange;
 pub use spline::{SplineError, SplinePoints};
 pub use tiling::Tiling;
