@@ -588,11 +588,7 @@ impl Trunk {
         tree_height: i32,
         origin: BlockPos,
     ) {
-        let below = origin - IVec3::Y;
-        cx.place_below_trunk_block(site, below);
-        cx.place_below_trunk_block(site, below + IVec3::X);
-        cx.place_below_trunk_block(site, below + IVec3::Z);
-        cx.place_below_trunk_block(site, below + IVec3::X + IVec3::Z);
+        place_below_wide_trunk(cx, site, origin);
 
         for hh in 0..tree_height {
             self.place_log_if_free(cx, site, origin + IVec3::new(0, hh, 0));
@@ -648,11 +644,7 @@ impl Trunk {
         tree_height: i32,
         origin: BlockPos,
     ) {
-        let below = origin - IVec3::Y;
-        cx.place_below_trunk_block(site, below);
-        cx.place_below_trunk_block(site, below + IVec3::X);
-        cx.place_below_trunk_block(site, below + IVec3::Z);
-        cx.place_below_trunk_block(site, below + IVec3::X + IVec3::Z);
+        place_below_wide_trunk(cx, site, origin);
 
         let lean_direction = Direction::HORIZONTAL
             .get(site.rng.next_i32_bound(4) as usize)
@@ -1559,4 +1551,16 @@ mod tests {
             -8755759951304656740,
         ),
     ];
+}
+
+fn place_below_wide_trunk<W: WorldGenVolume>(
+    cx: &mut TreeContext<'_>,
+    site: &mut Site<'_, W>,
+    origin: BlockPos,
+) {
+    let below = origin - IVec3::Y;
+    cx.place_below_trunk_block(site, below);
+    cx.place_below_trunk_block(site, below + IVec3::X);
+    cx.place_below_trunk_block(site, below + IVec3::Z);
+    cx.place_below_trunk_block(site, below + IVec3::X + IVec3::Z);
 }

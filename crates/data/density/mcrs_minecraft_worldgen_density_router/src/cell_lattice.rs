@@ -93,7 +93,10 @@ impl CellLattice {
                             ..k * block.volume.point_count() + from + rows,
                     )?;
                     let at = k * self.volume.point_count() + to;
-                    self.values.get_mut(at..at + rows)?.copy_from_slice(source);
+                    let target = self.values.get_mut(at..at + rows)?;
+                    for (value, &bound) in target.iter_mut().zip(source) {
+                        *value = bound;
+                    }
                 }
             }
         }

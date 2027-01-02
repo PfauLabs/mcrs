@@ -95,10 +95,10 @@ pub fn paint_fortress<W: WorldGenVolume, R: Random>(
         FortressKind::CorridorBalcony => corridor_balcony(b, c),
         FortressKind::CastleEntrance => castle_entrance(b, c),
         FortressKind::SmallCorridorCrossing => small_corridor_crossing(b, c),
-        FortressKind::SmallCorridorLeftTurn { chest } => small_corridor_left_turn(b, c, chest),
+        FortressKind::SmallCorridorLeftTurn { chest } => small_corridor_turn(b, c, 4, chest),
         FortressKind::SmallCorridor => small_corridor(b, c),
         FortressKind::SmallCorridorRightTurn { chest } => {
-            small_corridor_right_turn(b, c, chest);
+            small_corridor_turn(b, c, 0, chest);
         }
         FortressKind::StalkRoom => stalk_room(b, c),
         FortressKind::MonsterThrone => monster_throne(b, c),
@@ -389,25 +389,34 @@ fn small_corridor_roof<W: WorldGenVolume, R: Random>(
     }
 }
 
-fn small_corridor_left_turn<W: WorldGenVolume, R: Random>(
+fn small_corridor_wall<W: WorldGenVolume, R: Random>(
     b: &FortressBlocks,
     c: &mut PieceCanvas<'_, W, R>,
+    x: i32,
+) {
+    c.solid(&b.bricks, [x, 2, 0], [x, 5, 4]);
+    c.solid(&b.fence_ns, [x, 3, 1], [x, 4, 1]);
+    c.solid(&b.fence_ns, [x, 3, 3], [x, 4, 3]);
+}
+
+fn small_corridor_turn<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+    wall_x: i32,
     chest: bool,
 ) {
     let nb = &b.bricks;
     c.solid(nb, [0, 0, 0], [4, 1, 4]);
     c.solid(&b.air, [0, 2, 0], [4, 5, 4]);
-    c.solid(nb, [4, 2, 0], [4, 5, 4]);
-    c.solid(&b.fence_ns, [4, 3, 1], [4, 4, 1]);
-    c.solid(&b.fence_ns, [4, 3, 3], [4, 4, 3]);
-    c.solid(nb, [0, 2, 0], [0, 5, 0]);
-    c.solid(nb, [0, 2, 4], [3, 5, 4]);
+    small_corridor_wall(b, c, wall_x);
+    c.solid(nb, [4 - wall_x, 2, 0], [4 - wall_x, 5, 0]);
+    c.solid(nb, [0, 2, 4], [4, 5, 4]);
     c.solid(&b.fence_we, [1, 3, 4], [1, 4, 4]);
     c.solid(&b.fence_we, [3, 3, 4], [3, 4, 4]);
     if chest {
         c.create_chest(
             &b.chest,
-            3,
+            wall_x.clamp(1, 3),
             2,
             3,
             mcrs_minecraft_loot::loot_table_keys::CHESTS_NETHER_BRIDGE,
@@ -420,39 +429,8 @@ fn small_corridor<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut Piec
     let nb = &b.bricks;
     c.solid(nb, [0, 0, 0], [4, 1, 4]);
     c.solid(&b.air, [0, 2, 0], [4, 5, 4]);
-    c.solid(nb, [0, 2, 0], [0, 5, 4]);
-    c.solid(nb, [4, 2, 0], [4, 5, 4]);
-    c.solid(&b.fence_ns, [0, 3, 1], [0, 4, 1]);
-    c.solid(&b.fence_ns, [0, 3, 3], [0, 4, 3]);
-    c.solid(&b.fence_ns, [4, 3, 1], [4, 4, 1]);
-    c.solid(&b.fence_ns, [4, 3, 3], [4, 4, 3]);
-    small_corridor_roof(b, c);
-}
-
-fn small_corridor_right_turn<W: WorldGenVolume, R: Random>(
-    b: &FortressBlocks,
-    c: &mut PieceCanvas<'_, W, R>,
-    chest: bool,
-) {
-    let nb = &b.bricks;
-    c.solid(nb, [0, 0, 0], [4, 1, 4]);
-    c.solid(&b.air, [0, 2, 0], [4, 5, 4]);
-    c.solid(nb, [0, 2, 0], [0, 5, 4]);
-    c.solid(&b.fence_ns, [0, 3, 1], [0, 4, 1]);
-    c.solid(&b.fence_ns, [0, 3, 3], [0, 4, 3]);
-    c.solid(nb, [4, 2, 0], [4, 5, 0]);
-    c.solid(nb, [1, 2, 4], [4, 5, 4]);
-    c.solid(&b.fence_we, [1, 3, 4], [1, 4, 4]);
-    c.solid(&b.fence_we, [3, 3, 4], [3, 4, 4]);
-    if chest {
-        c.create_chest(
-            &b.chest,
-            1,
-            2,
-            3,
-            mcrs_minecraft_loot::loot_table_keys::CHESTS_NETHER_BRIDGE,
-        );
-    }
+    small_corridor_wall(b, c, 0);
+    small_corridor_wall(b, c, 4);
     small_corridor_roof(b, c);
 }
 

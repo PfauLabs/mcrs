@@ -38,9 +38,12 @@ pub struct PosRule {
 
 impl PosRule {
     fn test<R: Random>(&self, world_pos: IVec3, reference: IVec3, rng: &mut R) -> bool {
+        let offset = (world_pos - reference).abs();
         let dist = match self.axis {
-            None => (world_pos - reference).abs().element_sum(),
-            Some(axis) => (world_pos - reference).abs()[axis as usize],
+            None => offset.element_sum(),
+            Some(Axis::X) => offset.x,
+            Some(Axis::Y) => offset.y,
+            Some(Axis::Z) => offset.z,
         };
         let l = &self.linear;
         rng.next_f32()

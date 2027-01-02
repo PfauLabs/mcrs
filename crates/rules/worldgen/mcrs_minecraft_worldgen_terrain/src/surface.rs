@@ -438,9 +438,7 @@ fn write_span(
         let lower = carved.map_or(bottom, |carved| carved + 1);
         if state != stone && lower <= upper {
             column.fill_strip(x, z, lower, upper, state);
-            if let Some(height) = tops.get_mut((z * 16 + x) as usize) {
-                *height = (*height).max(upper);
-            }
+            crate::column_fill::raise_top(tops, x, z, upper);
         }
         let Some(carved) = carved else {
             return;

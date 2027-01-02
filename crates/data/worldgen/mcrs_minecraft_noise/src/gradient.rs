@@ -111,9 +111,13 @@ impl GradientNoise {
         let offset_y = random.next_f64() * offset_scale;
         let offset_z = random.next_f64() * offset_scale;
         let mut perms: [u8; 256] = std::array::from_fn(|i| i as u8);
-        for i in 0..256 {
-            let j = random.next_u32_bound(256 - i);
-            perms.swap(i as usize, (i + j) as usize);
+        let mut rest = perms.as_mut_slice();
+        while let Some((slot, tail)) = rest.split_first_mut() {
+            let ahead = random.next_u32_bound(tail.len() as u32 + 1) as usize;
+            if let Some(other) = ahead.checked_sub(1).and_then(|at| tail.get_mut(at)) {
+                std::mem::swap(slot, other);
+            }
+            rest = tail;
         }
         Self {
             perms,

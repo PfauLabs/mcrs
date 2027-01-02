@@ -100,7 +100,7 @@ pub struct FeatureProgram {
     moss_patch: Option<Box<Generator>>,
     elements: Vec<Option<CompiledElement>>,
     structures: Vec<Option<CompiledStructure>>,
-    rungs: Arc<[Range<usize>]>,
+    rungs: Box<[Range<usize>]>,
 }
 
 struct SlotTables {
@@ -112,17 +112,21 @@ const DECORATION_STEPS: usize = DecorationStep::TopLayerModification as usize + 
 
 const RUNG_STARTS: [usize; 3] = [6, 9, 10];
 
-fn rungs_of(steps: &[Vec<StepFeature>], structures: &[FrozenStructure]) -> Arc<[Range<usize>]> {
+fn rungs_of(steps: &[Vec<StepFeature>], structures: &[FrozenStructure]) -> Box<[Range<usize>]> {
     let bounds = std::iter::once(0)
         .chain(RUNG_STARTS)
         .chain(std::iter::once(steps.len()))
         .filter(|bound| *bound <= steps.len());
     let mut cuts: Vec<usize> = bounds.collect();
     cuts.dedup();
-    cuts.windows(2)
-        .map(|pair| pair[0]..pair[1])
+    cuts.iter()
+        .zip(cuts.iter().skip(1))
+        .map(|(from, to)| *from..*to)
         .filter(|rung| {
-            steps[rung.clone()].iter().any(|step| !step.is_empty())
+            steps
+                .iter()
+                .enumerate()
+                .any(|(at, step)| rung.contains(&at) && !step.is_empty())
                 || structures.iter().any(|s| rung.contains(&(s.step as usize)))
         })
         .collect()
