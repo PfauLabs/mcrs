@@ -1,6 +1,8 @@
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 
+use bevy::app::PluginGroupBuilder;
+#[cfg(feature = "scene")]
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::asset::AssetPlugin;
 use bevy::asset::io::AssetSourceId;
@@ -18,7 +20,7 @@ use bevy::window::{
 use bevy::winit::WinitPlugin;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
-use mcrs_minecraft_datapack::{DirectoryPacks, PackStorage};
+use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_font::Font;
@@ -82,52 +84,222 @@ fn frame_mark() {
 #[cfg(feature = "scene")]
 const SCENE_SIZE: UVec2 = UVec2::new(854, 480);
 
-#[cfg(feature = "scene")]
-fn scene_dir(knobs: &Knobs) -> Option<PathBuf> {
-    knobs.scene_dir()
+enum Surface {
+    Window,
+    Offscreen(UVec2),
+    #[cfg(feature = "scene")]
+    Scene(PathBuf),
 }
 
-#[cfg(not(feature = "scene"))]
-fn scene_dir(_: &Knobs) -> Option<PathBuf> {
-    None
-}
-
-#[expect(
-    clippy::too_many_lines,
-    reason = "app setup reads top to bottom in the order added"
-)]
-pub fn run() -> AppExit {
-    let utc_offset = time::UtcOffset::current_local_offset().unwrap_or_else(|error| {
-        eprintln!("warning: the time zone of the system: {error}; the world list shows UTC");
-        time::UtcOffset::UTC
-    });
-    #[cfg(target_os = "macos")]
-    decline_app_nap();
-    let arguments = Arguments::read();
-    let world = arguments.world;
-    let game_directory = game_directory();
-    let knobs = knobs(game_directory.as_ref());
-    knobs.validate_screen();
-    let resolution = knobs.resolution();
-    let scene = scene_dir(&knobs);
-    let offscreen = scene.is_none().then(|| knobs.offscreen()).flatten();
-    let windowless = scene.is_some() || offscreen.is_some();
-    let view_distance = knobs.view_distance();
-    let assets = AssetPlugin::default().file_path;
-    let data_pack = match mcrs_minecraft_client_jar::vanilla_pack(
-        &mcrs_minecraft_client_jar::ClientJar::InstalledOrDownloaded,
-        &mcrs_minecraft_client_jar::Progress::default(),
-    ) {
-        Ok(pack) => pack,
-        Err(error) => {
-            eprintln!("error: the vanilla data pack: {error}");
-            return AppExit::error();
+impl Surface {
+    fn of(knobs: &Knobs) -> Self {
+        #[cfg(feature = "scene")]
+        if let Some(dir) = knobs.scene_dir() {
+            return Self::Scene(dir);
         }
-    };
-
-    if arguments.headless {
-        return run_headless(&knobs, arguments.control, assets, data_pack);
+        knobs.offscreen().map_or(Self::Window, Self::Offscreen)
     }
+
+    const fn is_scene(&self) -> bool {
+        match self {
+            Self::Window | Self::Offscreen(_) => false,
+            #[cfg(feature = "scene")]
+            Self::Scene(_) => true,
+        }
+    }
+}
+
+struct Launch {
+    knobs: Knobs,
+    game_directory: Option<GameDirectory>,
+    world: Option<PathBuf>,
+    packs: PackRoots,
+    surface: Surface,
+}
+
+impl Launch {
+    fn window(&self) -> Window {
+        let resolution = if let Surface::Offscreen(size) = self.surface {
+            Some((size.x, size.y))
+        } else {
+            self.knobs.resolution()
+        };
+        Window {
+            title: match &self.world {
+                Some(world) => format!("mcrs — {}", world.display()),
+                None => "mcrs".to_owned(),
+            },
+            mode: window_options::window_mode(self.knobs.fullscreen()),
+            position: WindowPosition::Centered(MonitorSelection::Primary),
+            window_level: if self.knobs.resolution().is_some() {
+                WindowLevel::AlwaysOnTop
+            } else {
+                WindowLevel::Normal
+            },
+            resolution: resolution.map_or_else(WindowResolution::default, |(width, height)| {
+                WindowResolution::new(width, height).with_scale_factor_override(1.0)
+            }),
+            present_mode: window_options::present_mode(self.knobs.vsync()),
+            #[cfg(feature = "dev")]
+            desired_maximum_frame_latency: self.knobs.frame_latency(),
+            ..default()
+        }
+    }
+
+    fn default_plugins(&self) -> PluginGroupBuilder {
+        let mut task_pool_options = bevy::app::TaskPoolOptions::default();
+        task_pool_options.async_compute.max_threads = self.knobs.async_threads();
+        task_pool_options.async_compute.percent = 1.0;
+        task_pool_options.io.max_threads = config::IO_THREADS;
+        let plugins = DefaultPlugins
+            .set(bevy::app::TaskPoolPlugin { task_pool_options })
+            .set(AssetPlugin {
+                file_path: self.packs.assets.clone(),
+                ..default()
+            })
+            .set(RenderPlugin {
+                render_creation: wgpu_settings().into(),
+                ..default()
+            })
+            .set(LogPlugin {
+                custom_layer: tracy_layer,
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: (!self.surface.is_scene()).then(|| self.window()),
+                exit_condition: if matches!(self.surface, Surface::Window) {
+                    ExitCondition::OnAllClosed
+                } else {
+                    ExitCondition::DontExit
+                },
+                ..default()
+            });
+        match self.surface {
+            Surface::Window => plugins,
+            Surface::Offscreen(_) => plugins.disable::<WinitPlugin>(),
+            #[cfg(feature = "scene")]
+            Surface::Scene(_) => plugins
+                .disable::<WinitPlugin>()
+                .add(ScheduleRunnerPlugin::default()),
+        }
+    }
+
+    fn client_plugins(&self) -> PluginGroupBuilder {
+        let plugins = ClientPlugins(self.knobs.clone())
+            .build()
+            .add_before::<SkyPlugin>(mcrs_minecraft_gui_slots::SlotIconPlugin)
+            .add_before::<SkyPlugin>(self.knobs.gui())
+            .add_before::<SkyPlugin>(mcrs_minecraft_gui_screen::GuiScreenPlugin);
+        let plugins = if self.surface.is_scene() {
+            plugins
+        } else {
+            plugins.add_before::<SkyPlugin>(mcrs_minecraft_gui_render::GuiRenderPlugin)
+        };
+        plugins.add(ScreenshotPlugin {
+            dir: self.knobs.screenshot_dir(),
+            capture: self.knobs.capture_path(),
+        })
+    }
+
+    fn add_capture(&self, app: &mut App) {
+        match &self.surface {
+            Surface::Window => {}
+            Surface::Offscreen(_) => {
+                app.add_plugins(OffscreenPlugin {
+                    frame_period: self.knobs.offscreen_frame(),
+                });
+            }
+            #[cfg(feature = "scene")]
+            Surface::Scene(dir) => {
+                app.add_plugins(SceneCapturePlugin {
+                    dir: dir.clone(),
+                    size: self.knobs.resolution().map_or(SCENE_SIZE, UVec2::from),
+                    record: self.knobs.scene_record(),
+                });
+            }
+        }
+    }
+
+    fn core_plugins(&self) -> PluginGroupBuilder {
+        ClientCorePlugins {
+            join: server_address(&self.knobs).map(|server| JoinRequest {
+                server,
+                username: self.knobs.username(),
+                profile_id: None,
+                view_distance: self.knobs.view_distance(),
+            }),
+            account: self.knobs.account(),
+        }
+        .set(ClientRegistriesPlugin {
+            defer_definitions: true,
+            local_corpus: Some(DirectoryPacks::new(
+                FileAssetReader::get_base_path().join(&self.packs.assets),
+                self.packs.vanilla.clone(),
+            )),
+        })
+        .set(ClientChatPlugin {
+            command_history: self
+                .knobs
+                .command_history()
+                .or_else(|| (self.game_directory.as_ref()).map(GameDirectory::command_history)),
+        })
+    }
+
+    #[cfg(feature = "singleplayer")]
+    fn add_local_server(&self, app: &mut App) {
+        #[cfg(feature = "dev")]
+        let extend_server = self.knobs.join_menu_server().unwrap_or(|_| {});
+        #[cfg(not(feature = "dev"))]
+        let extend_server: fn(&mut App) = |_| {};
+        let server = mcrs_minecraft_client_local_server::LocalServerPlugin {
+            asset_path: self.packs.assets.clone(),
+            data_pack: self.packs.vanilla.clone(),
+            ops_file: self.game_directory.as_ref().map(GameDirectory::ops_file),
+            username: self.knobs.username(),
+            open_to_lan: self.knobs.open_to_lan(),
+            world: self.knobs.world_settings(),
+            extend_server,
+        };
+        if let Some(game_directory) = &self.game_directory {
+            app.add_plugins(mcrs_minecraft_client_local_server::WorldListPlugin {
+                saves: game_directory.saves(),
+                server: server.clone(),
+            });
+        } else {
+            app.insert_resource(WorldList::Unavailable(WorldStoreError::Io(
+                std::io::ErrorKind::NotFound,
+            )));
+        }
+        app.add_plugins(server);
+    }
+
+    fn preselected_world(&self) -> Option<String> {
+        if !cfg!(feature = "singleplayer") || self.knobs.server().is_some() {
+            return None;
+        }
+        preselected_world(self.world.as_deref()?, self.game_directory.as_ref())
+    }
+
+    fn add_start_state(&self, app: &mut App) {
+        if self.knobs.opens_inventory() {
+            app.add_observer(open_start_inventory);
+        }
+        if self.knobs.opens_pause() {
+            app.add_systems(Startup, open_start_pause);
+        }
+        if let Some(start) = self.knobs.start_option_screens() {
+            app.insert_resource(start);
+        }
+        if let Some(rotation) = self.knobs.look_override() {
+            app.insert_resource(LookOverride(rotation));
+        }
+        if let Some(position) = self.knobs.position_override() {
+            app.insert_resource(PositionOverride(position));
+        }
+    }
+}
+
+fn wgpu_settings() -> WgpuSettings {
     let wgpu = WgpuSettings {
         features: WgpuFeatures::TIMESTAMP_QUERY,
         ..default()
@@ -142,220 +314,113 @@ pub fn run() -> AppExit {
         wgpu.instance_flags = (wgpu.instance_flags | InstanceFlags::DISCARD_HAL_LABELS).with_env();
         wgpu
     };
-    let mut task_pool_options = bevy::app::TaskPoolOptions::default();
-    task_pool_options.async_compute.max_threads = knobs.async_threads();
-    task_pool_options.async_compute.percent = 1.0;
-    task_pool_options.io.max_threads = config::IO_THREADS;
-    let mut app = App::new();
-    app.register_asset_source(
-        AssetSourceId::Default,
-        asset_source(&PackRoots {
-            assets: assets.clone(),
-            vanilla: data_pack.clone(),
-        }),
-    );
-    vanilla::register(&mut app, Vec::new());
-    let defaults = DefaultPlugins
-        .set(bevy::app::TaskPoolPlugin { task_pool_options })
-        .set(AssetPlugin {
-            file_path: assets.clone(),
-            ..default()
-        })
-        .set(RenderPlugin {
-            render_creation: wgpu.into(),
-            ..default()
-        })
-        .set(LogPlugin {
-            custom_layer: tracy_layer,
-            ..default()
-        })
-        .set(WindowPlugin {
-            primary_window: scene.is_none().then(|| Window {
-                title: match &world {
-                    Some(world) => format!("mcrs — {}", world.display()),
-                    None => "mcrs".to_owned(),
-                },
-                mode: window_options::window_mode(knobs.fullscreen()),
-                position: WindowPosition::Centered(MonitorSelection::Primary),
-                window_level: if resolution.is_some() {
-                    WindowLevel::AlwaysOnTop
-                } else {
-                    WindowLevel::Normal
-                },
-                resolution: match (offscreen, resolution) {
-                    (Some(size), _) => {
-                        WindowResolution::new(size.x, size.y).with_scale_factor_override(1.0)
-                    }
-                    (None, Some((width, height))) => {
-                        WindowResolution::new(width, height).with_scale_factor_override(1.0)
-                    }
-                    (None, None) => WindowResolution::default(),
-                },
-                present_mode: window_options::present_mode(knobs.vsync()),
-                #[cfg(feature = "dev")]
-                desired_maximum_frame_latency: knobs.frame_latency(),
-                ..default()
-            }),
-            exit_condition: if windowless {
-                ExitCondition::DontExit
-            } else {
-                ExitCondition::OnAllClosed
-            },
-            ..default()
-        });
-    app.add_plugins(if scene.is_some() {
-        defaults
-            .disable::<WinitPlugin>()
-            .add(ScheduleRunnerPlugin::default())
-    } else if offscreen.is_some() {
-        defaults.disable::<WinitPlugin>()
-    } else {
-        defaults
-    })
-    .add_plugins({
-        let plugins = ClientPlugins(knobs.clone())
-            .build()
-            .add_before::<SkyPlugin>(mcrs_minecraft_gui_slots::SlotIconPlugin)
-            .add_before::<SkyPlugin>(knobs.gui())
-            .add_before::<SkyPlugin>(mcrs_minecraft_gui_screen::GuiScreenPlugin);
-        if scene.is_none() {
-            plugins.add_before::<SkyPlugin>(mcrs_minecraft_gui_render::GuiRenderPlugin)
-        } else {
-            plugins
-        }
-        .add(ScreenshotPlugin {
-            dir: knobs.screenshot_dir(),
-            capture: knobs.capture_path(),
-        })
-    })
-    .init_resource::<StitchRequests>()
-    .add_systems(
-        First,
-        show_world.run_if(
-            any_match_filter::<Added<LocalPlayer>>.or_else(any_component_removed::<LocalPlayer>),
-        ),
-    )
-    .add_systems(Update, load_gui_atlas.run_if(resource_added::<Font>))
-    .add_systems(
-        Update,
-        log_registry_counts.run_if(resource_exists_and_changed::<CurrentRegistries>),
-    )
-    .add_systems(PostStartup, log_monitors);
+    wgpu
+}
 
-    #[cfg(feature = "scene")]
-    if let Some(dir) = scene {
-        app.add_plugins(SceneCapturePlugin {
-            dir,
-            size: resolution.map_or(SCENE_SIZE, |(width, height)| UVec2::new(width, height)),
-            record: knobs.scene_record(),
-        });
+struct ScreenPlugins {
+    worlds: WorldsPlugin,
+}
+
+impl PluginGroup for ScreenPlugins {
+    fn build(self) -> PluginGroupBuilder {
+        PluginGroupBuilder::start::<Self>()
+            .add(mcrs_minecraft_gui_hud::GameModeSwitcherPlugin)
+            .add(mcrs_minecraft_gui_hud::HudVisibilityPlugin)
+            .add(mcrs_minecraft_gui_hud::CrosshairPlugin)
+            .add(mcrs_minecraft_gui_hud::ExperienceHudPlugin)
+            .add(mcrs_minecraft_gui_hud::HealthHudPlugin)
+            .add(mcrs_minecraft_gui_hud::AirHudPlugin)
+            .add(mcrs_minecraft_gui_hud::HotbarPlugin)
+            .add(mcrs_minecraft_gui_hud::BossBarHudPlugin)
+            .add(mcrs_minecraft_gui_hud::TitleHudPlugin)
+            .add(DeathScreenPlugin)
+            .add(mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin)
+            .add(mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin)
+            .add(mcrs_minecraft_gui_figure::InventoryFigurePlugin)
+            .add(mcrs_minecraft_gui_chat::ChatScreenPlugin)
+            .add(mcrs_minecraft_gui_chat::ChatDrawPlugin)
+            .add(MenuPlugin)
+            .add(MenuDrawPlugin)
+            .add(OptionsPlugin)
+            .add(PausePlugin)
+            .add(TitlePlugin)
+            .add(SessionScreensPlugin)
+            .add(self.worlds)
     }
+}
 
-    if offscreen.is_some() {
-        app.add_plugins(OffscreenPlugin {
-            frame_period: knobs.offscreen_frame(),
-        });
-    }
-
-    let username = knobs.username();
-    let local_world = cfg!(feature = "singleplayer") && knobs.server().is_none();
-    let join = server_address(&knobs).map(|server| JoinRequest {
-        server,
-        username: username.clone(),
-        profile_id: None,
-        view_distance,
+pub fn run() -> AppExit {
+    let utc_offset = time::UtcOffset::current_local_offset().unwrap_or_else(|error| {
+        eprintln!("warning: the time zone of the system: {error}; the world list shows UTC");
+        time::UtcOffset::UTC
     });
-    app.add_plugins(
-        ClientCorePlugins {
-            join,
-            account: knobs.account(),
+    #[cfg(target_os = "macos")]
+    decline_app_nap();
+    let arguments = Arguments::read();
+    let game_directory = game_directory();
+    let knobs = knobs(game_directory.as_ref());
+    knobs.validate_screen();
+    let data_pack = match mcrs_minecraft_client_jar::vanilla_pack(
+        &mcrs_minecraft_client_jar::ClientJar::InstalledOrDownloaded,
+        &mcrs_minecraft_client_jar::Progress::default(),
+    ) {
+        Ok(pack) => pack,
+        Err(error) => {
+            eprintln!("error: the vanilla data pack: {error}");
+            return AppExit::error();
         }
-        .set(ClientRegistriesPlugin {
-            defer_definitions: true,
-            local_corpus: Some(DirectoryPacks::new(
-                FileAssetReader::get_base_path().join(&assets),
-                data_pack.clone(),
-            )),
-        })
-        .set(ClientChatPlugin {
-            command_history: knobs
-                .command_history()
-                .or_else(|| game_directory.as_ref().map(GameDirectory::command_history)),
-        }),
-    );
+    };
+    let packs = PackRoots {
+        assets: AssetPlugin::default().file_path,
+        vanilla: data_pack,
+    };
+    if arguments.headless {
+        return run_headless(&knobs, arguments.control, packs);
+    }
+
+    let launch = Launch {
+        surface: Surface::of(&knobs),
+        knobs,
+        game_directory,
+        world: arguments.world,
+        packs,
+    };
+    let mut app = App::new();
+    app.register_asset_source(AssetSourceId::Default, asset_source(&launch.packs));
+    vanilla::register(&mut app, Vec::new());
+    app.add_plugins(launch.default_plugins())
+        .add_plugins(launch.client_plugins())
+        .init_resource::<StitchRequests>()
+        .add_systems(
+            First,
+            show_world.run_if(
+                any_match_filter::<Added<LocalPlayer>>
+                    .or_else(any_component_removed::<LocalPlayer>),
+            ),
+        )
+        .add_systems(Update, load_gui_atlas.run_if(resource_added::<Font>))
+        .add_systems(
+            Update,
+            log_registry_counts.run_if(resource_exists_and_changed::<CurrentRegistries>),
+        )
+        .add_systems(PostStartup, log_monitors);
+
+    launch.add_capture(&mut app);
+    app.add_plugins(launch.core_plugins());
     #[cfg(feature = "singleplayer")]
-    {
-        #[cfg(feature = "dev")]
-        let extend_server = knobs.join_menu_server().unwrap_or(|_| {});
-        #[cfg(not(feature = "dev"))]
-        let extend_server: fn(&mut App) = |_| {};
-        let server = mcrs_minecraft_client_local_server::LocalServerPlugin {
-            asset_path: assets.clone(),
-            data_pack: data_pack.clone(),
-            ops_file: game_directory.as_ref().map(GameDirectory::ops_file),
-            username,
-            open_to_lan: knobs.open_to_lan(),
-            world: knobs.world_settings(),
-            extend_server,
-        };
-        if let Some(game_directory) = &game_directory {
-            app.add_plugins(mcrs_minecraft_client_local_server::WorldListPlugin {
-                saves: game_directory.saves(),
-                server: server.clone(),
-            });
-        } else {
-            app.insert_resource(WorldList::Unavailable(WorldStoreError::Io(
-                std::io::ErrorKind::NotFound,
-            )));
-        }
-        app.add_plugins(server);
-    }
-    app.add_plugins(mcrs_minecraft_gui_hud::GameModeSwitcherPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::HudVisibilityPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::CrosshairPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::ExperienceHudPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::HealthHudPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::AirHudPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::HotbarPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::BossBarHudPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::TitleHudPlugin);
-    app.add_plugins(DeathScreenPlugin);
-    app.add_plugins(mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin);
-    if knobs.opens_inventory() {
-        app.add_observer(open_start_inventory);
-    }
-    if knobs.opens_pause() {
-        app.add_systems(Startup, open_start_pause);
-    }
-    if let Some(start) = knobs.start_option_screens() {
-        app.insert_resource(start);
-    }
-    app.add_plugins((
-        mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin,
-        mcrs_minecraft_gui_figure::InventoryFigurePlugin,
-    ));
-    app.add_plugins(mcrs_minecraft_gui_chat::ChatScreenPlugin);
-    app.add_plugins(mcrs_minecraft_gui_chat::ChatDrawPlugin);
-    let preselected = world
-        .as_deref()
-        .filter(|_| local_world)
-        .and_then(|world| preselected_world(world, game_directory.as_ref()));
-    app.add_plugins((
-        MenuPlugin,
-        MenuDrawPlugin,
-        OptionsPlugin,
-        PausePlugin,
-        TitlePlugin,
-        SessionScreensPlugin,
-        WorldsPlugin {
+    launch.add_local_server(&mut app);
+    launch.add_start_state(&mut app);
+    let preselected = launch.preselected_world();
+    app.add_plugins(ScreenPlugins {
+        worlds: WorldsPlugin {
             preselected_world: preselected.clone(),
             utc_offset,
             singleplayer: cfg!(feature = "singleplayer"),
         },
-    ));
+    });
 
     app.add_plugins(ClientTerrainPlugin {
-        knobs: knobs.clone(),
+        knobs: launch.knobs.clone(),
         limits: TerrainLimits::NATIVE,
         cull_keys: CullKeys::Bound,
     });
@@ -368,21 +433,14 @@ pub fn run() -> AppExit {
     {
         app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
             preselected_world: preselected,
-            knobs: knobs.dev(),
+            knobs: launch.knobs.dev(),
         });
     }
 
     #[cfg(feature = "telemetry-tracy")]
     app.add_systems(Last, frame_mark);
-
-    if let Some(rotation) = knobs.look_override() {
-        app.insert_resource(LookOverride(rotation));
-    }
-    if let Some(position) = knobs.position_override() {
-        app.insert_resource(PositionOverride(position));
-    }
     #[cfg(feature = "dev")]
-    mcrs_minecraft_client_dev::script_flight(&mut app, knobs.scripted_flight());
+    mcrs_minecraft_client_dev::script_flight(&mut app, launch.knobs.scripted_flight());
     let control = arguments.control.as_deref();
     if !add_control(&mut app, control) {
         return AppExit::error();
@@ -395,22 +453,14 @@ pub fn run() -> AppExit {
     app.run()
 }
 
-fn run_headless(
-    knobs: &Knobs,
-    control: Option<String>,
-    assets: String,
-    data_pack: PackStorage,
-) -> AppExit {
+fn run_headless(knobs: &Knobs, control: Option<String>, packs: PackRoots) -> AppExit {
     let Some(server) = server_address(knobs) else {
         eprintln!("--headless needs MCRS_SERVER=<host>:<port>");
         return AppExit::error();
     };
     let mut app = App::new();
     app.add_plugins(HeadlessClientPlugin {
-        packs: PackRoots {
-            assets,
-            vanilla: data_pack,
-        },
+        packs,
         join: JoinRequest {
             server,
             username: knobs.username(),
