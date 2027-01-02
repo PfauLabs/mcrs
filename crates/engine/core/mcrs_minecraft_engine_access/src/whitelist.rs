@@ -64,7 +64,7 @@ impl Whitelist {
             EditWhitelist::Add(entry) => self.add(entry.clone()),
             EditWhitelist::Remove(id) => self.remove(id).is_some(),
             EditWhitelist::SetEnabled(enabled) => {
-                self.set_enabled(*enabled);
+                self.enabled = *enabled;
                 false
             }
             EditWhitelist::Reload => {
@@ -136,10 +136,6 @@ impl Whitelist {
 
     pub fn is_enabled(&self) -> bool {
         self.enabled
-    }
-
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
     }
 
     pub fn reload(&mut self) {

@@ -86,6 +86,8 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_ACCEPT_TRANSFERS` | off | Whether the server accepts players that another server transfers. |
 | `MCRS_ENABLE_STATUS` | on | Whether the server answers status requests (the server list ping). |
 | `MCRS_HIDE_ONLINE_PLAYERS` | off | Whether the status leaves out the names of online players. The counts stay. |
+| `MCRS_WHITE_LIST` | off | Whether only operators and the players in `whitelist.json` can join. `/whitelist on` and `/whitelist off` change it until the server stops; the next start reads the variable again. |
+| `MCRS_ENFORCE_WHITELIST` | off | Whether `/whitelist on`, `/whitelist remove` and `/whitelist reload` also disconnect the online players that are not on the list, operators included. It has an effect only while the whitelist is on. |
 | `MCRS_MAX_PLAYERS` | `20` | Players that the server admits at once. The server list ping shows the same number. With `0` nobody can join. |
 | `MCRS_MAX_PLAYERS_PER_IP` | `5` | Players that can be online from one address. A positive number, or `off` for no limit. Loopback addresses have no limit. |
 | `MCRS_JOIN_RATE` | `3/4` | Logins from one address: how many at once, then the seconds until one more. `3/4` means 3 logins in a row and then one every 4 seconds. `off` turns the limit off. Loopback addresses have no limit. |
