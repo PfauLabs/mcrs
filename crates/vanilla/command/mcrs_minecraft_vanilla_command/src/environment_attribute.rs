@@ -76,7 +76,7 @@ fn row_line(row: &TraceRow) -> String {
     if let Some(modifier) = &row.modifier {
         line.push_str(&format!(
             " {}",
-            ModifierText::new(modifier.operation, &modifier.argument, &NoHost)
+            ModifierText::new(modifier.operation, &modifier.argument)
         ));
     }
     line.push_str(&format!(" -> {}", ValueText::new(&row.value, &NoHost)));
