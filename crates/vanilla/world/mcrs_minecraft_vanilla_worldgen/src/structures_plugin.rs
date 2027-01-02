@@ -186,9 +186,15 @@ mod tests {
                 )
             }),
         );
-        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
-            .insert_resource(CurrentRegistries::new(registries))
-            .insert_resource(Blocks(Arc::clone(&blocks().0)));
+        app.add_plugins((
+            TaskPoolPlugin::default(),
+            AssetPlugin {
+                watch_for_changes_override: Some(false),
+                ..AssetPlugin::default()
+            },
+        ))
+        .insert_resource(CurrentRegistries::new(registries))
+        .insert_resource(Blocks(Arc::clone(&blocks().0)));
         plugins(&mut app);
         app.finish();
         assert!(app.should_exit().is_none());
