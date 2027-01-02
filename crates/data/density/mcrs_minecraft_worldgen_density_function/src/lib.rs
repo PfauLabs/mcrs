@@ -18,7 +18,7 @@ pub use args::{
     BlendedNoiseArguments, GradientArguments, ScaleValue, SmearScaleMultiplier, SurfaceLowerBound,
     UpscaleAxis, UpscaleMode,
 };
-pub use build::Functions;
+pub use build::{DefinedTwice, Functions};
 pub use constant_value::ConstantValue;
 pub use density_function::{
     ClampArguments, DensityFunctionHolder, Df, IntervalSelectArguments, ProtoDensityFunction,

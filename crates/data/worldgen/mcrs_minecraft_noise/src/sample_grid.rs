@@ -50,15 +50,8 @@ pub struct SampleGrid {
 
 impl SampleGrid {
     pub fn new(size: IVec3, min_block: IVec3, step: GridStep) -> Self {
-        assert!(
-            size.x > 0 && size.y > 0 && size.z > 0,
-            "size must be positive, was: {}x{}x{}",
-            size.x,
-            size.y,
-            size.z
-        );
         Self {
-            size,
+            size: size.max(IVec3::ZERO),
             min_block,
             step,
         }

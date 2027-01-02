@@ -108,7 +108,7 @@ fn cell_elimination_matches_the_block_by_block_fill() {
 }
 
 fn beard_at(beard: &Beard, at: IVec3) -> f32 {
-    let mut out = [0.0];
+    let mut out = vec![0.0];
     beard.fill(
         &SampleGrid::point(at),
         &mut out,

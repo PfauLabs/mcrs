@@ -82,11 +82,10 @@ impl Parameter {
         Self::span(value, value)
     }
 
-    pub fn span(min: f32, max: f32) -> Self {
-        assert!(min <= max, "climate span min > max: {min} > {max}");
+    pub fn span(from: f32, to: f32) -> Self {
         Parameter {
-            min: quantize_coord(min),
-            max: quantize_coord(max),
+            min: quantize_coord(from.min(to)),
+            max: quantize_coord(from.max(to)),
         }
     }
 
