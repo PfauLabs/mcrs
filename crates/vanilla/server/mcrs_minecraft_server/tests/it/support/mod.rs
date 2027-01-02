@@ -37,6 +37,11 @@ use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
+use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_mob_effect::Effect;
+use mcrs_minecraft_mob_effect::EffectDuration;
+use mcrs_minecraft_mob_effect::EffectFlags;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::Registries;
@@ -407,6 +412,26 @@ pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
 pub fn set_game_mode(server: &PlayServer, player: Entity, mode: GameMode) {
     server.at_tick_start(move |world| {
         world.get_mut::<PlayerGameMode>(player).unwrap().0 = mode;
+    });
+}
+
+pub fn give_effect(
+    server: &PlayServer,
+    player: Entity,
+    kind: MobEffect,
+    amplifier: u8,
+    duration: u32,
+) {
+    let effect = Effect::new(
+        kind,
+        amplifier,
+        EffectDuration::Ticks(duration),
+        EffectFlags::default(),
+    );
+    let mut effects = ActiveEffects::default();
+    let _ = effects.add(effect, &mut Vec::new());
+    server.at_tick_start(move |world| {
+        world.entity_mut(player).insert(effects);
     });
 }
 

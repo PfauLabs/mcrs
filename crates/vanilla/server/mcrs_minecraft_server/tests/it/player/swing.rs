@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::support::{test_item_table, test_registries};
+use crate::support::{give_effect, set_game_mode, test_item_table, test_registries};
 use bevy_app::FixedFirst;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Res, ResMut, Resource};
@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
-use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
@@ -148,19 +147,16 @@ fn action(action: PlayerAction) -> ServerboundPlayerAction {
 }
 
 fn confirm_move(server: &mut PlayServer, anchor: Entity, dim: Entity, to: DVec3) {
-    let player = server.player_in(dim, anchor).unwrap();
-    server
-        .world_in(dim)
-        .get_mut::<Transform>(player)
-        .unwrap()
-        .translation = to;
-    let _ = server.ticks_all(2);
-    if let Some(id) = server
-        .world_in(dim)
-        .get::<TeleportSync>(player)
-        .and_then(|teleport| teleport.pending())
-        .map(|pending| pending.id)
-    {
+    let player = server.on_player_in(dim, anchor, move |world, player| {
+        world.get_mut::<Transform>(player).unwrap().translation = to;
+        player
+    });
+    let _ = server.ticks_all(1);
+    let player = player.take().expect("the dimension ran its tick");
+    let (_, pending) = server.ticks_all_to_in(dim, 1, move |world| {
+        host_app::pending_teleport(world, player).map(|(id, _)| id)
+    });
+    if let Some(id) = pending {
         server.queue(
             anchor,
             &ServerboundAcceptTeleportation {
@@ -183,12 +179,17 @@ struct JoinedPair {
 fn join_pair(server: &mut PlayServer) -> JoinedPair {
     let (alice, _) = server.join(ALICE, "Alice");
     let (bob, _) = server.join(BOB, "Bob");
-    let _ = server.ticks_all(5);
+    let sessions = [alice, bob].map(|anchor| server.session_of(anchor).unwrap());
+    let (_, [alice_entity, bob_entity]) = server.ticks_all_to(5, move |world| {
+        sessions.map(|session| {
+            host_app::player_of(world, session).expect("the player is in the dimension")
+        })
+    });
     JoinedPair {
         alice,
         bob,
-        alice_entity: server.player(alice),
-        bob_entity: server.player(bob),
+        alice_entity,
+        bob_entity,
     }
 }
 
@@ -284,11 +285,11 @@ fn equip_test_items(server: &mut PlayServer, player: Entity) {
             ),
         ),
     ];
-    let world = server.world();
-    for (slot, stack) in items {
-        world.commands().spawn_stack(stack).put_at(player, slot);
-    }
-    world.flush();
+    server.at_tick_start(move |world| {
+        for (slot, stack) in items {
+            world.commands().spawn_stack(stack).put_at(player, slot);
+        }
+    });
 }
 
 fn swings_for(server: &mut PlayServer, viewer: Entity) -> Vec<ObservedSwing> {
@@ -361,7 +362,7 @@ fn swg_item_components_effects_and_cooldowns() {
     );
 
     server.queue(pair.alice, &ServerboundSetCarriedItem { slot: 3 });
-    server.push_effect(pair.alice_entity, MobEffect::MiningFatigue, 1, 10);
+    give_effect(&server, pair.alice_entity, MobEffect::MiningFatigue, 1, 10);
     server.queue(pair.alice, &ServerboundPunch);
     assert_eq!(
         swings_for(&mut server, pair.bob)[0].duration,
@@ -394,7 +395,7 @@ fn swg_spectator_range_late_viewer_and_dimension_change() {
     server.queue(pair.bob, &ServerboundPlayerLoaded);
     let _ = server.ticks_all(1);
 
-    server.set_game_mode(pair.bob_entity, GameMode::Spectator);
+    set_game_mode(&server, pair.bob_entity, GameMode::Spectator);
     let _ = server.ticks_all(1);
     server.queue(pair.bob, &ServerboundPunch);
     assert!(
@@ -495,11 +496,13 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
         },
     );
     let column = ColumnPos::new(0, 0);
-    let subscription = server.world().resource::<Subscriptions>().0[&column];
-    server.world().write_message(ColumnVersion {
-        column,
-        subscription,
-        packet: Bytes::from_static(b"chunk"),
+    server.at_tick_start(move |world| {
+        let subscription = world.resource::<Subscriptions>().0[&column];
+        world.write_message(ColumnVersion {
+            column,
+            subscription,
+            packet: Bytes::from_static(b"chunk"),
+        });
     });
     let _ = server.ticks_all(3);
 
@@ -507,12 +510,12 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
         &test_item_table(),
         r#"{id:"minecraft:stone",count:16,components:{"minecraft:interact_animation":{type:"stab",duration:8}}}"#,
     );
-    let world = server.world();
-    world
-        .commands()
-        .spawn_stack(off_stack)
-        .put_at(pair.alice_entity, 40);
-    world.flush();
+    server.at_tick_start(move |world| {
+        world
+            .commands()
+            .spawn_stack(off_stack)
+            .put_at(pair.alice_entity, 40);
+    });
 
     let place = ServerboundUseItemOn {
         hand: Hand::Off,
