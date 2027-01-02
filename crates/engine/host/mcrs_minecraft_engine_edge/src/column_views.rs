@@ -517,18 +517,12 @@ struct Picks {
 }
 
 impl ColumnViews {
-    #[cfg(any(test, feature = "world-access"))]
+    #[cfg(test)]
     #[must_use]
     pub fn holds(&self, session: PlayerSession, column: ColumnPos) -> bool {
         self.players
             .get(&session)
             .is_some_and(|player| player.state(column) == Some(ColumnState::Sent))
-    }
-
-    #[cfg(feature = "world-access")]
-    #[must_use]
-    pub fn view(&self, session: PlayerSession) -> Option<ChunkTrackingView> {
-        self.players.get(&session).map(|player| player.view)
     }
 
     pub(crate) fn stats(&self) -> EdgeStats {

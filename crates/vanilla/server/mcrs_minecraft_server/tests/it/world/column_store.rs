@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use crate::support::write_block;
@@ -7,10 +8,10 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{ResMut, Resource};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_bus::{ColumnChange, ColumnVersion, PacketPayload};
+use mcrs_minecraft_engine_bus::{ColumnChange, ColumnVersion, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{LOADING_RINGS, SimulationDistance};
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
-use mcrs_minecraft_engine_edge::{ColumnViews, MuxerLink};
+use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_section::{ColumnIndex, SectionStage};
 use mcrs_minecraft_engine_session::{PlayerSession, SentChunkView};
 use mcrs_minecraft_motion_state::Transform;
@@ -23,7 +24,7 @@ use mcrs_minecraft_wire::{Decode, VarInt};
 use mcrs_voxel::{BlockPos, ColumnPos};
 use rustc_hash::FxHashMap;
 
-use crate::host_app::{self, PlayServer, label_of, world as dimension_world};
+use crate::host_app::{self, PlayServer, label_of, sent_to, world as dimension_world};
 use crate::world::persistence::block_at;
 use crate::world::world_server::{
     OVERWORLD, WorldServer, block_state, dimension_of, spawn_viewer, tick_until,
@@ -43,35 +44,69 @@ fn server() -> (App, Entity) {
     (app, label)
 }
 
+struct Client {
+    session: PlayerSession,
+    player: Entity,
+    held: HashSet<ColumnPos>,
+}
+
+impl Client {
+    fn new(session: PlayerSession, player: Entity) -> Self {
+        Self {
+            session,
+            player,
+            held: HashSet::new(),
+        }
+    }
+
+    fn receive(&mut self, packets: &[OutboundPlayerPacket]) {
+        for packet in sent_to(self.session, packets.to_vec()) {
+            match packet {
+                PacketPayload::ChunkLoad { column, .. } => {
+                    self.held.insert(column);
+                }
+                PacketPayload::ChunkUnload(forget) => {
+                    self.held.remove(&ColumnPos::new(forget.x, forget.z));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn holds_whole_view(&self, world: &World) -> bool {
+        let Some(view) = world
+            .get::<SentChunkView>(self.player)
+            .and_then(|sent| sent.0)
+        else {
+            return false;
+        };
+        let mut whole = true;
+        view.each_column(|column| whole &= self.held.contains(&column));
+        whole
+    }
+}
+
 fn tick_until_sent(
     app: &mut App,
     label: Entity,
-    session: PlayerSession,
+    client: &mut Client,
     what: &str,
-    sent: impl Fn(&ColumnViews) -> bool,
+    sent: impl Fn(&Client, &World) -> bool,
     check: impl Fn(&mut World),
 ) {
     let deadline = Instant::now() + PATIENCE;
     loop {
-        check(dimension_world(app, label));
-        let mut link = app.world_mut().resource_mut::<MuxerLink>();
-        link.acknowledge_batch(session, 64.0);
-        let stage = link.inline_stage().expect("the views run inline");
-        if sent(stage.views()) {
+        app.world_mut()
+            .resource_mut::<MuxerLink>()
+            .acknowledge_batch(client.session, 64.0);
+        client.receive(&host_app::tick(app));
+        let world = dimension_world(app, label);
+        check(world);
+        if sent(client, world) {
             return;
         }
         assert!(Instant::now() < deadline, "{what} never happened");
-        host_app::tick(app);
     }
-}
-
-fn holds_whole_view(views: &ColumnViews, session: PlayerSession) -> bool {
-    let Some(view) = views.view(session) else {
-        return false;
-    };
-    let mut whole = true;
-    view.each_column(|column| whole &= views.holds(session, column));
-    whole
 }
 
 fn holds_column(world: &mut World, dimension: Entity, column: ColumnPos) -> bool {
@@ -94,9 +129,9 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
     tick_until_sent(
         &mut app,
         label,
-        session,
+        &mut Client::new(session, player),
         "the column was sent",
-        |views| views.holds(session, column),
+        |client, _| client.held.contains(&column),
         |_| {},
     );
     let world = dimension_world(&mut app, label);
@@ -278,18 +313,21 @@ fn a_view_wider_than_the_hot_area_is_sent_whole_and_moves_without_repeating_ligh
     let session = PlayerSession(1);
     let player = spawn_viewer(world, session, DVec3::new(8.5, 100.0, 8.5), 5);
 
+    let mut client = Client::new(session, player);
     the_view_is_sent_whole_without_loading_past_the_hot_area(
-        &mut app, label, dimension, session, player,
+        &mut app,
+        label,
+        dimension,
+        &mut client,
     );
-    columns_that_turn_hot_send_no_light_their_viewers_hold(&mut app, label, session, player, rows);
+    columns_that_turn_hot_send_no_light_their_viewers_hold(&mut app, label, &mut client, rows);
 }
 
 fn the_view_is_sent_whole_without_loading_past_the_hot_area(
     app: &mut App,
     label: Entity,
     dimension: Entity,
-    session: PlayerSession,
-    player: Entity,
+    client: &mut Client,
 ) {
     let loaded_reach = 2 + LOADING_RINGS;
     let loaded_past_the_hot_area = |world: &mut World| {
@@ -303,9 +341,9 @@ fn the_view_is_sent_whole_without_loading_past_the_hot_area(
     tick_until_sent(
         app,
         label,
-        session,
+        client,
         "the whole view was sent",
-        |views| holds_whole_view(views, session),
+        Client::holds_whole_view,
         |world| {
             assert!(
                 !loaded_past_the_hot_area(world),
@@ -314,7 +352,7 @@ fn the_view_is_sent_whole_without_loading_past_the_hot_area(
         },
     );
     let view = dimension_world(app, label)
-        .get::<SentChunkView>(player)
+        .get::<SentChunkView>(client.player)
         .and_then(|sent| sent.0)
         .expect("the view was applied");
     assert!(
@@ -323,14 +361,14 @@ fn the_view_is_sent_whole_without_loading_past_the_hot_area(
     );
 
     let world = dimension_world(app, label);
-    let late = PlayerSession(2);
-    spawn_viewer(world, late, DVec3::new(8.5, 100.0, 8.5), 5);
+    let session = PlayerSession(2);
+    let late = spawn_viewer(world, session, DVec3::new(8.5, 100.0, 8.5), 5);
     tick_until_sent(
         app,
         label,
-        late,
+        &mut Client::new(session, late),
         "the late view was sent",
-        |views| holds_whole_view(views, late),
+        Client::holds_whole_view,
         |world| {
             let generating = world
                 .query::<&SectionStage>()
@@ -351,26 +389,25 @@ fn the_view_is_sent_whole_without_loading_past_the_hot_area(
 fn columns_that_turn_hot_send_no_light_their_viewers_hold(
     app: &mut App,
     label: Entity,
-    session: PlayerSession,
-    player: Entity,
+    client: &mut Client,
     rows: usize,
 ) {
     for step in 1..=4 {
         dimension_world(app, label)
-            .get_mut::<Transform>(player)
+            .get_mut::<Transform>(client.player)
             .expect("the player stands somewhere")
             .translation
             .x = 8.5 + 16.0 * f64::from(step);
         tick_until_sent(
             app,
             label,
-            session,
+            client,
             "the moved view was sent",
-            |views| holds_whole_view(views, session),
+            Client::holds_whole_view,
             |_| {},
         );
         for _ in 0..40 {
-            host_app::tick(app);
+            client.receive(&host_app::tick(app));
         }
     }
 

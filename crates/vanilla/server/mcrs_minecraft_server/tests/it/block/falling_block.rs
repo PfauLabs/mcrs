@@ -21,7 +21,7 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_vanilla_falling_block::{FallingBlockSet, PendingFall};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::land_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::packet_viewer::PacketViewer;
 
@@ -127,8 +127,7 @@ impl Seen {
     }
 }
 
-fn block_at(server: &mut PlayServer, pos: BlockPos) -> Option<BlockStateId> {
-    let world = server.world();
+fn block_at(world: &mut World, pos: BlockPos) -> Option<BlockStateId> {
     let index = world
         .query_filtered::<&SectionIndex, With<Dimension>>()
         .single(world)
@@ -136,10 +135,6 @@ fn block_at(server: &mut PlayServer, pos: BlockPos) -> Option<BlockStateId> {
     index
         .blocks(SectionPos::from(pos))
         .map(|blocks| blocks.get(LocalPos::from(pos)))
-}
-
-fn place(server: &mut PlayServer, pos: BlockPos, state: BlockStateId) {
-    write_block(server.world(), pos, state, BlockUpdateFlags::all());
 }
 
 fn falling_block_add(seen: &[Seen], start: DVec3) -> usize {
@@ -169,7 +164,7 @@ fn fbk_net_001_requested_sand_falls_to_a_viewer_and_lands_on_the_floor() {
     app.add_plugins(VanillaEntityPhysicsPlugin);
     app.add_plugins(VanillaFallingBlockPlugin);
     let mut server = PlayServer::start(app, &[], 0);
-    load_stone_column(&mut server);
+    server.at_tick_start(|world| land_stone_column(world, 0, 0));
     let (viewer_anchor, _) = server.join(VIEWER, "viewer");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(viewer_anchor, 2));
@@ -179,18 +174,25 @@ fn fbk_net_001_requested_sand_falls_to_a_viewer_and_lands_on_the_floor() {
         .default_state("minecraft:sand")
         .unwrap();
     let start = BlockPos::new(4, 100, 4);
-    place(&mut server, start, sand);
-    viewer.receive(server.ticks(viewer_anchor, 2));
-    assert_eq!(block_at(&mut server, start), Some(sand), "the sand stands");
+    server.at_tick_start(move |world| {
+        write_block(world, start, sand, BlockUpdateFlags::all());
+    });
+    let (sent, standing) = server.ticks_to(viewer_anchor, 2, move |world| block_at(world, start));
+    viewer.receive(sent);
+    assert_eq!(standing, Some(sand), "the sand stands");
 
-    server
-        .world()
-        .resource_mut::<Messages<FallRequest>>()
-        .write(FallRequest {
-            pos: start,
-            state: sand,
-        });
-    viewer.receive(server.ticks(viewer_anchor, 100));
+    server.at_tick_start(move |world| {
+        world
+            .resource_mut::<Messages<FallRequest>>()
+            .write(FallRequest {
+                pos: start,
+                state: sand,
+            });
+    });
+    let (sent, [left, landed]) = server.ticks_to(viewer_anchor, 100, move |world| {
+        [start, BlockPos::new(4, 64, 4)].map(|pos| block_at(world, pos))
+    });
+    viewer.receive(sent);
 
     let seen = &viewer.seen;
     let add = falling_block_add(seen, start.bottom_centre());
@@ -247,15 +249,11 @@ fn fbk_net_001_requested_sand_falls_to_a_viewer_and_lands_on_the_floor() {
     );
 
     assert_eq!(
-        block_at(&mut server, start),
+        left,
         Some(BlockStateId::AIR),
         "the start holds the leftover"
     );
-    assert_eq!(
-        block_at(&mut server, BlockPos::new(4, 64, 4)),
-        Some(sand),
-        "the sand lands on the stone"
-    );
+    assert_eq!(landed, Some(sand), "the sand lands on the stone");
 }
 
 const CANCELLED_X: i32 = 11;
@@ -324,7 +322,7 @@ fn fbk_trg_003_placed_sand_falls_when_the_block_below_is_free() {
     app.add_plugins(VanillaFallingBlockPlugin);
     app.add_dimension_plugin(CancelOneColumn);
     let mut server = PlayServer::start(app, &[], 0);
-    load_stone_column(&mut server);
+    server.at_tick_start(|world| land_stone_column(world, 0, 0));
     server.join(VIEWER, "viewer");
     server.ticks_all(2);
 
@@ -332,36 +330,41 @@ fn fbk_trg_003_placed_sand_falls_when_the_block_below_is_free() {
     let sand = blocks.default_state("minecraft:sand").unwrap();
     let stone = blocks.default_state("minecraft:stone").unwrap();
     let at = |column: &Column, y| BlockPos::new(column.x, y, 4);
-    for column in &COLUMNS {
-        if let Some(y) = column.support {
-            write_block(server.world(), at(column, y), stone, BlockUpdateFlags::ALL);
+    server.at_tick_start(move |world| {
+        for column in &COLUMNS {
+            if let Some(y) = column.support {
+                write_block(world, at(column, y), stone, BlockUpdateFlags::ALL);
+            }
+            for &y in column.placed {
+                write_block(world, at(column, y), sand, BlockUpdateFlags::ALL);
+            }
         }
-        for &y in column.placed {
-            write_block(server.world(), at(column, y), sand, BlockUpdateFlags::ALL);
+    });
+    let (_, standing) = server.ticks_all_to(10, move |world| {
+        COLUMNS
+            .iter()
+            .filter(|column| column.support.is_some())
+            .map(|column| block_at(world, at(column, column.placed[0])))
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(standing, [Some(sand)], "the sand stands on its support");
+    server.at_tick_start(move |world| {
+        for column in &COLUMNS {
+            if let Some(y) = column.support {
+                let air = BlockStateId::AIR;
+                write_block(world, at(column, y), air, BlockUpdateFlags::ALL);
+            }
         }
-    }
-    server.ticks_all(10);
-    for column in &COLUMNS {
-        if let Some(y) = column.support {
-            assert_eq!(
-                block_at(&mut server, at(column, column.placed[0])),
-                Some(sand),
-                "the sand stands on its support"
-            );
-            write_block(
-                server.world(),
-                at(column, y),
-                BlockStateId::AIR,
-                BlockUpdateFlags::ALL,
-            );
-        }
-    }
-    server.ticks_all(120);
+    });
+    let (_, rests) = server.ticks_all_to(120, move |world| {
+        COLUMNS.each_ref().map(|column| {
+            (FLOOR_Y..=90)
+                .filter(|&y| block_at(world, at(column, y)) == Some(sand))
+                .collect::<Vec<i32>>()
+        })
+    });
 
-    for column in &COLUMNS {
-        let rest: Vec<i32> = (FLOOR_Y..=90)
-            .filter(|&y| block_at(&mut server, at(column, y)) == Some(sand))
-            .collect();
+    for (column, rest) in COLUMNS.iter().zip(rests) {
         assert_eq!(rest, column.rest, "the column at x = {}", column.x);
     }
 }

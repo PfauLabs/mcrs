@@ -49,7 +49,6 @@ const DEBUG: ResourceLocation<'static> = rl!("minecraft:debug");
 struct Visible {
     labels: Vec<String>,
     running: Vec<String>,
-    cells: usize,
 }
 
 impl Visible {
@@ -58,7 +57,6 @@ impl Visible {
         Self {
             labels: names.clone(),
             running: names,
-            cells: dimensions.len(),
         }
     }
 
@@ -76,11 +74,7 @@ impl Visible {
             .map(|dimension| dimension.key.as_str().to_owned())
             .collect();
         running.sort();
-        Self {
-            labels,
-            running,
-            cells: world.resource::<DimCells>().labels().count(),
-        }
+        Self { labels, running }
     }
 }
 

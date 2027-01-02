@@ -3,7 +3,7 @@ use bevy_ecs::query::With;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_cells::DimCells;
+use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimensions::StartList;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, runner};
@@ -99,7 +99,9 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     let mut app = playing(MinecraftServerPlugins::embedded());
 
     assert!(
-        app.world().resource::<DimCells>().labels().next().is_some(),
+        app.world()
+            .try_query::<&DimSubAppHandle>()
+            .is_some_and(|mut dimensions| dimensions.iter(app.world()).next().is_some()),
         "the preset spawned no dimension"
     );
     let mut generated: Vec<String> = app

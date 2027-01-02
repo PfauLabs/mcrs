@@ -160,6 +160,10 @@ pub(crate) fn load_stone_column(server: &mut PlayServer) {
 }
 
 pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, column_z: i32) {
+    land_stone_column(server.world(), column_x, column_z);
+}
+
+pub(crate) fn land_stone_column(world: &mut World, column_x: i32, column_z: i32) {
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
     use mcrs_minecraft_engine_section::{
@@ -173,7 +177,6 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
         .0
         .default_state("minecraft:stone")
         .unwrap();
-    let world = server.world();
     let (dimension, config) = world
         .query_filtered::<(Entity, &DimensionTypeConfig), With<Dimension>>()
         .single(world)

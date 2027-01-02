@@ -132,6 +132,7 @@ mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_player_file_fixtures.workspace = true
+mcrs_minecraft_dimension_job_fixtures.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
@@ -169,7 +170,7 @@ mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_bridge.workspace = true
-mcrs_minecraft_engine_edge = { workspace = true, features = ["world-access"] }
+mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_cells = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_block = { workspace = true, features = ["world-access"] }

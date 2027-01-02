@@ -9,7 +9,6 @@ use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_block::BlockSimulationConfig;
-use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::install_registries;
@@ -97,9 +96,8 @@ impl World {
         }
         let world = server.world();
         let dimension = world.get::<InDimension>(player).unwrap().0;
-        world
-            .entity_mut(dimension)
-            .insert(ColumnStreams::subscribed_to([ColumnPos::from(P)]));
+        host_app::want_column(world, ColumnPos::from(P));
+        server.ticks_all(1);
         let mut this = World {
             server,
             dimension,

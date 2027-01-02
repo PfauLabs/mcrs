@@ -2,7 +2,9 @@ use crate::mock_connection::placed_at;
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{
+    ColumnRequest, OutboundPlayerPacket, PacketPayload, PacketTarget, SubscriptionId,
+};
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
@@ -33,6 +35,7 @@ use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobAnswer, JobPoint};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
     BridgeFrames, DimInputs, DimInputsPlugin, DisconnectProtocolPlugin, HostAnchorRef, Latency,
@@ -41,6 +44,7 @@ use mcrs_minecraft_engine_bridge::{
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
+use mcrs_minecraft_engine_column_streams::ColumnRequests as StreamRequests;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_dimension::LevelEntropy;
 use mcrs_minecraft_engine_dimensions::{
@@ -256,6 +260,16 @@ fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
     slot.is_some_and(|entity| world.get::<SurfaceHeightmap>(entity).is_some())
 }
 
+pub fn want_column(world: &mut World, column: ColumnPos) {
+    world
+        .resource_mut::<StreamRequests>()
+        .0
+        .push(ColumnRequest::Want {
+            column,
+            subscription: SubscriptionId::default(),
+        });
+}
+
 pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
     app.world_mut().entity_mut(label).remove::<ColumnRequests>();
 }
@@ -362,6 +376,12 @@ impl PlayServer {
             bypasses_player_limit: false,
         })));
         app.insert_resource(DefaultOpLevel(PlayerOpLevel(default_level)));
+        for (id, _) in dimensions {
+            let key = id
+                .parse()
+                .expect("a test dimension id is a valid identifier");
+            DimensionJobs::add_to(&mut app, key);
+        }
         drive_to_playing(&mut app);
         materialise_sub_apps(&mut app, dimensions);
         let dim = label_of(&app, dimensions[0].0);
@@ -406,6 +426,50 @@ impl PlayServer {
         let session = self.session_of(anchor);
         let packets = self.ticks_all(n);
         session.map_or_else(Vec::new, |session| sent_to(session, packets))
+    }
+
+    pub fn at_tick_start<R: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        self.send_job(JobPoint::TickStart, job)
+    }
+
+    pub fn ticks_to<R: Send + 'static>(
+        &mut self,
+        anchor: Entity,
+        n: usize,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> (Vec<PacketPayload>, R) {
+        let session = self.session_of(anchor);
+        let (packets, answer) = self.ticks_all_to(n, job);
+        let packets = session.map_or_else(Vec::new, |session| sent_to(session, packets));
+        (packets, answer)
+    }
+
+    pub fn ticks_all_to<R: Send + 'static>(
+        &mut self,
+        n: usize,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> (Vec<OutboundPlayerPacket>, R) {
+        let mut packets = self.ticks_all(n - 1);
+        let answer = self.send_job(JobPoint::TickEnd, job);
+        packets.extend(self.ticks_all(1));
+        (packets, answer.take().expect("the dimension ran its tick"))
+    }
+
+    fn send_job<R: Send + 'static>(
+        &self,
+        point: JobPoint,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        let host = self.app.world();
+        let key = host
+            .get::<ResourceKeyBuf<Dimension>>(self.dim)
+            .expect("the dimension has a key");
+        host.resource::<DimensionJobs>()
+            .send(key, point, job)
+            .expect("the dimension runs the jobs of the test")
     }
 
     pub fn ticks_all(&mut self, n: usize) -> Vec<OutboundPlayerPacket> {

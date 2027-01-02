@@ -48,9 +48,6 @@ mcrs_minecraft_engine_tab_tables.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 
-[features]
-world-access = []
-
 [dev-dependencies]
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_protocol_field.workspace = true

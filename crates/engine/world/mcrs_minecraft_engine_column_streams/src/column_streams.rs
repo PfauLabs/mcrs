@@ -132,17 +132,6 @@ pub struct ColumnStreams {
 }
 
 impl ColumnStreams {
-    #[cfg(feature = "world-access")]
-    pub fn subscribed_to(columns: impl IntoIterator<Item = ColumnPos>) -> Self {
-        Self {
-            subscribed: columns
-                .into_iter()
-                .map(|column| (column, SubscriptionId::default()))
-                .collect(),
-            ..Self::default()
-        }
-    }
-
     #[must_use]
     pub fn is_subscribed(&self, column: ColumnPos) -> bool {
         self.subscribed.contains_key(&column)
