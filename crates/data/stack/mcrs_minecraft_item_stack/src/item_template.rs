@@ -29,13 +29,6 @@ impl ItemTemplate {
         &mut self.patch
     }
 
-    #[doc(hidden)]
-    #[must_use]
-    pub fn with_entry(mut self, entry: PatchEntry) -> Self {
-        self.put_entry(entry);
-        self
-    }
-
     pub fn put_entry(&mut self, entry: PatchEntry) {
         self.patch.put_entry(entry);
     }

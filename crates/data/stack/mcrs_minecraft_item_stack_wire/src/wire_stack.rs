@@ -11,7 +11,6 @@ use mcrs_minecraft_wire::{Encode, Sink};
 use crate::WireError;
 use crate::wire::Entries;
 use crate::wire::read_wire;
-use crate::wire::read_wire_not_empty;
 use crate::wire::write_wire;
 use crate::wire_frame::WireFrame;
 use crate::wire_scan::scan_wire;
@@ -57,15 +56,6 @@ impl WireStack {
         budget: &mut Budget,
     ) -> Result<Option<ItemTemplate>, WireError> {
         self.0.read(|input| read_wire(input, names, budget))
-    }
-
-    pub fn read_not_empty<L: NameIds + IdNames>(
-        &self,
-        names: &L,
-        budget: &mut Budget,
-    ) -> Result<ItemTemplate, WireError> {
-        self.0
-            .read(|input| read_wire_not_empty(input, names, budget))
     }
 
     #[must_use]

@@ -971,15 +971,6 @@ impl<'a> Record<'a> {
         Self { value, fields }
     }
 
-    #[must_use]
-    pub fn fields(&self) -> Fields<'a> {
-        Fields {
-            record: *self,
-            values: self.values(),
-            index: 0,
-        }
-    }
-
     fn values(&self) -> Elements<'a> {
         Elements::fields(self.value, self.fields)
     }
@@ -988,74 +979,6 @@ impl<'a> Record<'a> {
         self.values()
             .nth(usize::from(index))
             .ok_or(self.value.bad())?
-    }
-
-    fn default(&self, index: u8) -> Result<Option<&'a [u8]>, ShapeError> {
-        let field = self
-            .fields
-            .get(usize::from(index))
-            .ok_or(self.value.bad())?;
-        match field.default {
-            FieldDefault::Absent => Ok(Some(&[0])),
-            FieldDefault::Unstated => Ok(None),
-            FieldDefault::Constant(bytes) => Ok(Some(bytes)),
-            FieldDefault::Field(other) if other < index => Ok(Some(self.field(other)?.bytes())),
-            FieldDefault::Field(_) => Err(self.value.bad()),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Fields<'a> {
-    record: Record<'a>,
-    values: Elements<'a>,
-    index: u8,
-}
-
-impl<'a> Iterator for Fields<'a> {
-    type Item = Result<FieldRef<'a>, ShapeError>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let value = self.values.next()?;
-        let item = value.and_then(|value| {
-            Ok(FieldRef {
-                index: self.index,
-                value,
-                default: self.record.default(self.index)?,
-            })
-        });
-        self.index = self.index.wrapping_add(1);
-        Some(item)
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.values.size_hint()
-    }
-}
-
-impl ExactSizeIterator for Fields<'_> {}
-
-#[derive(Clone, Copy, Debug)]
-pub struct FieldRef<'a> {
-    index: u8,
-    value: ValueRef<'a>,
-    default: Option<&'a [u8]>,
-}
-
-impl<'a> FieldRef<'a> {
-    #[must_use]
-    pub fn index(&self) -> u8 {
-        self.index
-    }
-
-    #[must_use]
-    pub fn value(&self) -> ValueRef<'a> {
-        self.value
-    }
-
-    #[must_use]
-    pub fn is_default(&self) -> bool {
-        self.default == Some(self.value.bytes())
     }
 }
 

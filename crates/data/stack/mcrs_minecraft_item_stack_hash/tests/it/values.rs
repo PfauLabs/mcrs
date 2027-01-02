@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_stack_fixtures::ItemTemplateExt;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::Compare;
 use std::fs;

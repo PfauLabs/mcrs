@@ -10,7 +10,7 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{EntryRef, Leaf, NameIds, NameTable, ValueView, Values};
 use mcrs_minecraft_item_shape_codec::{Saved, read_wire, write_wire};
 use mcrs_minecraft_item_stack::{
-    Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
+    Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototype, Prototypes, UndecodedWireValue,
 };
 use mcrs_minecraft_item_table::ItemDefinitionFile;
 use mcrs_minecraft_item_table::StackWithTable;
@@ -23,6 +23,18 @@ use crate::common::items;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries};
 
 const VALUE_LEVEL: u32 = 3;
+
+fn components(prototype: &Prototype) -> Vec<(DataComponentType, ComponentType, &[u8])> {
+    let found: Vec<_> = (0..)
+        .zip(DataComponentType::ALL)
+        .filter_map(|(id, &kind)| {
+            let component = ComponentType(id);
+            Some((kind, component, prototype.opaque_value(component)?))
+        })
+        .collect();
+    assert_eq!(found.len(), prototype.len());
+    found
+}
 
 fn files() -> Vec<(String, Vec<u8>)> {
     let root = std::fs::canonicalize("../../../..")
@@ -54,9 +66,8 @@ fn every_prototype_writes_the_components_of_its_file() {
             .get(usize::from(file.item.description.protocol_id))
             .unwrap_or_else(|| panic!("{path} has a prototype"));
         let mut written = Compound::new();
-        for opaque in prototype.opaque() {
-            let kind = DataComponentType::ALL[usize::from(opaque.type_id)];
-            let saved = Saved::new(SHAPES, ComponentType(opaque.type_id), &opaque.value, &names)
+        for (kind, component, value) in components(prototype) {
+            let saved = Saved::new(SHAPES, component, value, &names)
                 .unwrap_or_else(|| panic!("{path}: {} is persistent", kind.location()));
             let json = serde_json::to_string(&saved)
                 .unwrap_or_else(|e| panic!("{path}: {}: {e}", kind.location()));
@@ -119,12 +130,10 @@ fn every_prototype_kind_is_round_tripped_by_the_protocol() {
     let table = test_item_table();
     let names = RegistryNames::new(test_registries(), &table);
     for (item, prototype) in table.prototypes().iter().enumerate() {
-        for opaque in prototype.opaque() {
-            let component = ComponentType(opaque.type_id);
-            let kind = DataComponentType::ALL[usize::from(opaque.type_id)];
+        for (kind, component, value) in components(prototype) {
             assert!(kind.is_persistent(), "item {item}: {}", kind.location());
             let mut wire = Vec::new();
-            write_wire(&SHAPES, component, &opaque.value, &names, &mut wire)
+            write_wire(&SHAPES, component, value, &names, &mut wire)
                 .unwrap_or_else(|error| panic!("item {item}: {}: {error:?}", kind.location()));
             let mut read = Vec::new();
             read_wire(
@@ -137,7 +146,7 @@ fn every_prototype_kind_is_round_tripped_by_the_protocol() {
                 &mut Budget::default(),
             )
             .unwrap_or_else(|error| panic!("item {item}: {}: {error:?}", kind.location()));
-            assert_eq!(read, opaque.value, "item {item}: {}", kind.location());
+            assert_eq!(read, value, "item {item}: {}", kind.location());
         }
     }
 }
@@ -221,10 +230,10 @@ fn the_plainest_item_carries_the_common_components() {
     let prototype = table.prototype(stick).unwrap();
     assert!(!prototype.is_empty());
     let mut restated = ItemTemplate::new(stick, Count::ONE);
-    for opaque in prototype.opaque() {
+    for (_, component, value) in components(prototype) {
         restated.put_entry(PatchEntry::Value(UndecodedWireValue::new(
-            ComponentType(opaque.type_id),
-            opaque.value.clone(),
+            component,
+            value.to_vec(),
         )));
     }
     assert!(ItemStack::normalize(restated, &table).patch().is_empty());

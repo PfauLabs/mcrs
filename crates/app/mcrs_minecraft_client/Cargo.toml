@@ -131,6 +131,7 @@ control = ["dep:mcrs_minecraft_client_control"]
 test-support = ["mcrs_minecraft_client_local_server?/test-support"]
 
 [dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_client_world_time.workspace = true
 mcrs_minecraft_client_local_player.workspace = true
 mcrs_minecraft_client_entity.workspace = true

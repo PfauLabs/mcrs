@@ -6,6 +6,7 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
+use mcrs_minecraft_item_stack_fixtures::ItemTemplateExt;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 fn template(kind: u16, count: u8) -> ItemTemplate {

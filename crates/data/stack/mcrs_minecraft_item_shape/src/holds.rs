@@ -24,11 +24,3 @@ impl<'a, H: Values, T: Typed<'a>> Holds<'a, T> for H {
         T::read(self.value(T::TYPE)?)
     }
 }
-
-pub struct NoComponents;
-
-impl Values for NoComponents {
-    fn value(&self, _component: ComponentType) -> Option<ValueRef<'_>> {
-        None
-    }
-}
