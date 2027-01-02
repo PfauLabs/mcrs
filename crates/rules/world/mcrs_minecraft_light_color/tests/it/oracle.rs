@@ -1,71 +1,13 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::common::*;
 use mcrs_minecraft_light_color::colors::LightType;
 use mcrs_minecraft_light_color::layout::{Emitter, PackedBrick, neighbours, pack, reaching_types};
-use mcrs_minecraft_light_color::region::{Palette, Region, section_bricks, section_output};
-use mcrs_minecraft_light_color::resolve::{Lanes, resolve};
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_minecraft_light_color::region::{section_bricks, section_output};
+use mcrs_voxel::SectionPos;
 use proptest::prelude::*;
 
 const CENTRE: SectionPos = SectionPos(glam::IVec3::new(0, 4, 0));
-
-fn resolve_one(levels: &[(LightType, u8)]) -> [u8; 4] {
-    let region = Region {
-        min: BlockPos::new(0, 0, 0),
-        size: 1,
-        blocks: Box::new([crate::common::AIR]),
-    };
-    let palette = Palette {
-        types: levels.iter().map(|&(t, _)| t).collect(),
-    };
-    let lanes = Lanes {
-        bytes: levels.len(),
-        levels: levels.iter().map(|&(_, level)| level).collect(),
-    };
-    resolve(&region, &lanes, &palette, &colours(), region.min, 1)[0]
-}
-
-fn assert_near(got: [u8; 3], want: [f32; 3]) {
-    for (g, w) in got.iter().zip(want) {
-        assert!((f32::from(*g) - w).abs() <= 1.0, "{got:?} is not {want:?}");
-    }
-}
-
-#[test]
-fn resolve_mixes_known_colours_by_the_light_weight() {
-    let (torch, soul) = (colour(TORCH_TYPE), colour(SOUL_TYPE));
-    let mixed = resolve_one(&[(TORCH_TYPE, 10), (SOUL_TYPE, 10)]);
-    let mean = [0, 1, 2].map(|i| (f32::from(torch[i]) + f32::from(soul[i])) / 2.0);
-    assert_near([mixed[0], mixed[1], mixed[2]], mean);
-    assert_eq!(mixed[3], 0);
-
-    assert_eq!(resolve_one(&[(LightType::DEFAULT, 12)]), [0, 0, 0, 255]);
-
-    let half = resolve_one(&[(LightType::DEFAULT, 9), (TORCH_TYPE, 9)]);
-    assert!(half[3] == 127 || half[3] == 128, "{half:?}");
-    assert_near(
-        [half[0], half[1], half[2]],
-        torch.map(|c| f32::from(c) / 2.0),
-    );
-
-    let brighter = resolve_one(&[(TORCH_TYPE, 15), (SOUL_TYPE, 5)]);
-    let distance = |to: [u8; 3]| {
-        (0..3)
-            .map(|i| u32::from(brighter[i].abs_diff(to[i])))
-            .sum::<u32>()
-    };
-    assert!(
-        distance(torch) < distance(soul),
-        "{brighter:?} leans to the dimmer light"
-    );
-
-    assert_eq!(
-        resolve_one(&[(TORCH_TYPE, 0), (LightType::DEFAULT, 0)]),
-        [0, 0, 0, 255]
-    );
-    assert_eq!(resolve_one(&[]), [0, 0, 0, 255]);
-}
 
 #[test]
 fn every_brick_matches_the_region_edge_costs() {
@@ -177,8 +119,13 @@ fn check_reach_palette(parts: WorldParts) -> Result<(), TestCaseError> {
         .collect();
     let reach = reaching_types(CENTRE, |s| packed.get(&s).map(|b| b.emitters.as_slice()));
     let (min, size) = section_output(CENTRE);
-    let region = Region::new(min, size, world.bounds, &registry, &world);
-    let present = Palette::of(&region, &registry, &colours).types;
+    let region = reached_region(min, size, world.bounds, &registry, &world);
+    let present: BTreeSet<LightType> = region
+        .blocks
+        .iter()
+        .filter(|&&id| !registry.emission(id).is_zero())
+        .map(|&id| colours.light_type(id))
+        .collect();
     for t in &reach {
         prop_assert!(
             present.contains(t),

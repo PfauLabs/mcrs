@@ -32,21 +32,6 @@ pub struct Region {
 }
 
 impl Region {
-    pub fn new(
-        output_min: BlockPos,
-        output_size: i32,
-        bounds: LightBounds,
-        registry: &LightRegistry,
-        blocks: &impl BlockVolume,
-    ) -> Region {
-        let min = BlockPos::new(
-            output_min.x - REACH,
-            output_min.y - REACH,
-            output_min.z - REACH,
-        );
-        Region::covering(min, output_size + 2 * REACH, bounds, registry, blocks)
-    }
-
     pub fn covering(
         min: BlockPos,
         size: i32,
@@ -215,32 +200,6 @@ struct Face {
     dir: Direction,
     inside: bool,
     stride: usize,
-}
-
-pub struct Palette {
-    pub types: Vec<LightType>,
-}
-
-impl Palette {
-    pub fn of(region: &Region, registry: &LightRegistry, colours: &LightColors) -> Palette {
-        let mut present = [false; 256];
-        for &id in &region.blocks {
-            if !registry.emission(id).is_zero()
-                && let Some(present) = present.get_mut(colours.light_type(id).0 as usize)
-            {
-                *present = true;
-            }
-        }
-        let types = (0..=u8::MAX)
-            .zip(present)
-            .filter_map(|(t, present)| present.then_some(LightType(t)))
-            .collect();
-        Palette { types }
-    }
-
-    pub fn lane(&self, t: LightType) -> Option<usize> {
-        self.types.binary_search(&t).ok()
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

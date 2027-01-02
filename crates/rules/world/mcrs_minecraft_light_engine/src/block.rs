@@ -24,30 +24,6 @@ impl LightProperties {
         occlusion: None,
     };
 
-    pub const fn transparent(dampening: u8) -> Self {
-        Self {
-            dampening,
-            emission: LightLevel::ZERO,
-            occlusion: None,
-        }
-    }
-
-    pub const fn emitter(emission: u8) -> Self {
-        Self {
-            dampening: 0,
-            emission: LightLevel::new(emission),
-            occlusion: None,
-        }
-    }
-
-    pub const fn shaped(dampening: u8, shape: &'static VoxelShape) -> Self {
-        Self {
-            dampening,
-            emission: LightLevel::ZERO,
-            occlusion: Some(shape),
-        }
-    }
-
     fn shape(&self) -> &'static VoxelShape {
         self.occlusion.unwrap_or_else(VoxelShape::empty)
     }

@@ -161,7 +161,7 @@ fn random_ticks(c: &mut Criterion) {
     let mut shard = BlockShard::new();
     let mut block_ticks = TickQueue::new();
     let mut fluid_ticks = TickQueue::new();
-    let mut tiles = TileScratch::new();
+    let mut tiles = TileScratch::default();
     let mut out = StepOutput::default();
     let mut now = 0;
 

@@ -32,3 +32,4 @@ mcrs_minecraft_engine_world.workspace = true
 
 [dev-dependencies]
 rayon.workspace = true
+mcrs_minecraft_core.workspace = true

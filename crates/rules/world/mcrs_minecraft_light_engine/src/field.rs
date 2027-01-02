@@ -247,20 +247,15 @@ impl SectionLevels {
 }
 
 pub struct LightField {
-    layout: FieldLayout,
     sections: Vec<SectionLevels>,
 }
 
 impl LightField {
-    pub fn new(layout: FieldLayout) -> Self {
+    pub fn new(layout: &FieldLayout) -> Self {
         let sections = (0..layout.section_count())
             .map(|_| SectionLevels::Kept(LightStorage::Empty))
             .collect();
-        Self { layout, sections }
-    }
-
-    pub fn layout(&self) -> &FieldLayout {
-        &self.layout
+        Self { sections }
     }
 
     #[inline]

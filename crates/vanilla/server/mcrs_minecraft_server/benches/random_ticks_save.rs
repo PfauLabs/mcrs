@@ -574,7 +574,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
     let mut shard = BlockShard::new();
     let mut block_ticks = TickQueue::new();
     let mut fluid_ticks = TickQueue::new();
-    let mut scratch = TileScratch::new();
+    let mut scratch = TileScratch::default();
     let mut out = StepOutput::default();
     let mut now = 0;
     for handler in [Handler::OneRead, Handler::FullBox] {

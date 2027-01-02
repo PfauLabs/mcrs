@@ -32,7 +32,7 @@ impl BlockBehaviour<ProbeKinds> for Spreading {
 
     fn reach(&self, state: BlockStateId) -> u8 {
         if state == UNBOUNDED {
-            Footprints::UNBOUNDED
+            u8::MAX
         } else {
             Footprints::DEFAULT
         }
@@ -162,7 +162,7 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
     let mut shard = BlockShard::new();
     let mut block_queue = TickQueue::new();
     let mut fluid_queue = TickQueue::new();
-    let mut tiles = TileScratch::new();
+    let mut tiles = TileScratch::default();
     let mut out = StepOutput::default();
     for now in 0..TICKS {
         for batch in batches(host.draw_hits(&listed(&host), SPEED, now)) {

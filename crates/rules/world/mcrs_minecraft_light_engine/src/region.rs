@@ -44,10 +44,6 @@ impl Influence {
         }
     }
 
-    pub fn around(pos: BlockPos) -> Self {
-        Self::new(BoundingBox::from_corners(pos, pos))
-    }
-
     pub fn contains(&self, pos: BlockPos) -> bool {
         distance(self.core, pos) <= INFLUENCE_RADIUS
     }
@@ -231,7 +227,7 @@ mod tests {
     #[test]
     fn one_block_costs_the_cells_of_its_reach() {
         assert_eq!(
-            Influence::around(BlockPos::new(-3, 64, 7)).marking_cost(),
+            Influence::new(cube([-3, 64, 7], [-3, 64, 7])).marking_cost(),
             31 * 31 * 31
         );
     }

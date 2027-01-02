@@ -7,8 +7,6 @@ pub struct Footprints {
 
 impl Footprints {
     pub const DEFAULT: u8 = 2;
-    pub const UNBOUNDED: u8 = u8::MAX;
-
     pub fn new(
         states: impl IntoIterator<Item = BlockStateId>,
         mut reach_of: impl FnMut(BlockStateId) -> u8,

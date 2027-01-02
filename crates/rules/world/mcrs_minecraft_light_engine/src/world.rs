@@ -176,10 +176,6 @@ impl LightWorld {
         self.sections.get_mut(&pos)
     }
 
-    pub fn loaded_sections(&self) -> impl Iterator<Item = (&SectionPos, &Section)> {
-        self.sections.iter()
-    }
-
     pub(crate) fn insert_section(&mut self, pos: SectionPos, section: Section) -> bool {
         let replaced = self.sections.insert(pos, section).is_some();
         let column = self.columns.entry(ColumnPos::from(pos)).or_default();
@@ -215,16 +211,6 @@ impl LightWorld {
 
     fn column_surface(&self, column: ColumnPos) -> Option<&ColumnHeights> {
         self.columns.get(&column)?.surface.as_deref()
-    }
-
-    pub fn block_at(&self, pos: BlockPos) -> VoxelId {
-        if self.bounds.is_outside(pos.y) {
-            return self.registry.outside();
-        }
-        match self.sections.get(&SectionPos::from(pos)) {
-            Some(section) => section.blocks.get(LocalPos::from(pos)).into(),
-            None => self.registry.unloaded(),
-        }
     }
 
     pub(crate) fn is_outside_world(&self, pos: SectionPos) -> bool {

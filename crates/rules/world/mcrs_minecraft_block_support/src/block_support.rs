@@ -260,11 +260,6 @@ impl BlockSupport {
         }
     }
 
-    pub fn is_two_part(&self, state: BlockStateId) -> bool {
-        self.subject(state)
-            .is_some_and(|subject| subject.part != Part::Whole)
-    }
-
     fn subject(&self, state: BlockStateId) -> Option<Subject> {
         self.subjects.get(state).copied().flatten()
     }

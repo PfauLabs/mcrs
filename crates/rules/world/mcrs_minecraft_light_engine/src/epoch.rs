@@ -181,8 +181,8 @@ fn fill_fields(
     layout: &FieldLayout,
     published: &[Option<(LightStorage, LightStorage)>],
 ) -> (LightField, LightField) {
-    let mut block_field = LightField::new(layout.clone());
-    let mut sky_field = LightField::new(layout.clone());
+    let mut block_field = LightField::new(layout);
+    let mut sky_field = LightField::new(layout);
     for (section_index, light) in published.iter().enumerate() {
         let Some((block_light, sky_light)) = light else {
             continue;
@@ -833,17 +833,6 @@ impl LightWorld {
             });
         }
         published
-    }
-
-    pub fn update_now(&mut self, edits: impl IntoIterator<Item = Edit>) -> EpochStats {
-        let work = self.apply_edits(edits);
-        let Some(job) = self.prepare_batch(work.into_iter().map(|(_, influence)| influence)) else {
-            return EpochStats::default();
-        };
-        let update = job.run();
-        let stats = update.stats;
-        self.apply(update);
-        stats
     }
 
     fn edit_block(&mut self, pos: BlockPos, block: BlockStateId) -> Option<Influence> {
