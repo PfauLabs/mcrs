@@ -25,7 +25,8 @@ use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_registries::{Names, Registries};
+use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_minecraft_save::StartDimensions;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
@@ -627,10 +628,16 @@ fn every_registry_resource_of_the_host_reaches_every_dimension(app: &mut App) {
         );
         let held = dimension.world().resource::<CurrentRegistries>();
         assert!(
-            Registries::ptr_eq(&host_registries, held),
+            std::ptr::eq(block_names(&host_registries), block_names(held)),
             "a dimension holds its own registries, not the host's"
         );
     }
+}
+
+fn block_names(registries: &Registries) -> &Names {
+    registries
+        .names_of(rl!("minecraft:block"))
+        .expect("the block registry is loaded")
 }
 
 fn is_registry_type(name: &str) -> bool {

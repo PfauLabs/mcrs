@@ -35,7 +35,7 @@ fn the_end_spikes_stand_around_the_origin() {
     ])
     .unwrap();
     let end = EndBiomes::from_lookup(|key| {
-        mcrs_minecraft_registries::Resolver::id(&registry, &key.into()).ok()
+        mcrs_minecraft_resource_id::Resolver::id(&registry, &key.into()).ok()
     })
     .expect("the registry holds the end biomes");
     let (terrain, material) =
@@ -95,7 +95,7 @@ fn the_end_spikes_stand_around_the_origin() {
     let holds_obsidian = region.values().any(|column| {
         column.sections.iter().flatten().any(|(palette, _)| {
             let mut found = false;
-            palette.for_each_distinct(|state| found |= state == obsidian);
+            palette.for_each_counted(|state, _| found |= state == obsidian);
             found
         })
     });

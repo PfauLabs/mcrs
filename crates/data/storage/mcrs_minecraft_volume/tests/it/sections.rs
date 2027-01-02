@@ -1,6 +1,5 @@
 use mcrs_minecraft_volume::{
-    BlockVolume, BlockVolumeMut, BoxVolume, SectionBlocks, SectionBlocksMut, SectionBox,
-    VisitOrder, Volume,
+    BlockVolume, BlockVolumeMut, BoxVolume, SectionBlocks, SectionBlocksMut, SectionBox, Volume,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, LocalPos, SectionPos};
 
@@ -15,35 +14,29 @@ fn ore() -> BlockStateId {
 }
 
 #[test]
-fn a_section_box_walks_section_major_or_column_major() {
-    let area = SectionBox {
-        min: SectionPos::new(0, -1, 0),
-        max: SectionPos::new(1, 0, 1),
+fn a_section_box_walks_its_sections_by_height_then_z_then_x() {
+    let walked = |min: [i32; 3], max: [i32; 3]| {
+        let area = SectionBox {
+            min: SectionPos::new(min[0], min[1], min[2]),
+            max: SectionPos::new(max[0], max[1], max[2]),
+        };
+        let seen: Vec<_> = area.iter().map(|at| (at.x, at.y, at.z)).collect();
+        seen
     };
-    let section_major: Vec<_> = area
-        .iter(VisitOrder::SectionMajor)
-        .map(|s| (s.x, s.y, s.z))
-        .collect();
-    assert_eq!(&section_major[..3], &[(0, -1, 0), (1, -1, 0), (0, -1, 1)]);
-    let column_major: Vec<_> = area
-        .iter(VisitOrder::ColumnMajor)
-        .map(|s| (s.x, s.y, s.z))
-        .collect();
-    assert_eq!(&column_major[..3], &[(0, -1, 0), (0, 0, 0), (0, -1, 1)]);
-    assert_eq!(area.len(), 8);
-    assert_eq!(section_major.len(), 8);
-
-    let everything = SectionBox {
-        min: SectionPos::new(i32::MIN, i32::MIN, i32::MIN),
-        max: SectionPos::new(i32::MAX, i32::MAX, i32::MAX),
-    };
-    assert_eq!(everything.len(), u64::MAX);
-    let inverted = SectionBox {
-        min: SectionPos::new(1, 0, 0),
-        max: SectionPos::new(0, 0, 0),
-    };
-    assert!(inverted.is_empty());
-    assert_eq!(inverted.iter(VisitOrder::SectionMajor).count(), 0);
+    assert_eq!(
+        walked([0, -1, 0], [1, 0, 1]),
+        [
+            (0, -1, 0),
+            (1, -1, 0),
+            (0, -1, 1),
+            (1, -1, 1),
+            (0, 0, 0),
+            (1, 0, 0),
+            (0, 0, 1),
+            (1, 0, 1),
+        ]
+    );
+    assert_eq!(walked([1, 0, 0], [0, 0, 0]), []);
 }
 
 fn origin(at: SectionPos) -> BlockPos {
@@ -79,7 +72,7 @@ fn a_box_section_reads_the_cells_the_box_reads_at_any_origin() {
             min: SectionPos::from(bounds.min),
             max: SectionPos::from(bounds.max),
         };
-        for at in touched.iter(VisitOrder::SectionMajor) {
+        for at in touched.iter() {
             let section = volume.section(at).expect("touched");
             let base = origin(at);
             for local in LocalPos::all() {

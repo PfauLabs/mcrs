@@ -181,7 +181,7 @@ fn block(server: &mut PlayServer, pos: BlockPos) -> Option<BlockStateId> {
         .expect("the dimension has an index");
     index
         .blocks(SectionPos::from(pos))
-        .map(|blocks| blocks.get(LocalPos::from(pos)))
+        .map(|blocks| blocks.get_local(LocalPos::from(pos)))
 }
 
 fn build_platform(server: &mut PlayServer, stone: BlockStateId) {

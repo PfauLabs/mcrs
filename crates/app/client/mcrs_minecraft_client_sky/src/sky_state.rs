@@ -213,7 +213,7 @@ pub struct SkyFrame {
 }
 
 #[cfg(test)]
-pub(crate) fn test_resolved<T: mcrs_minecraft_registries::Resolve>(named: T::Named) -> T {
+pub(crate) fn test_resolved<T: mcrs_minecraft_resource_id::Resolve>(named: T::Named) -> T {
     T::resolve(named, mcrs_minecraft_registry_fixtures::test_registries()).unwrap()
 }
 
@@ -222,6 +222,7 @@ pub(crate) fn test_clock_count() -> usize {
     mcrs_minecraft_registry_fixtures::test_registries()
         .registry::<mcrs_minecraft_environment::WorldClock>()
         .unwrap()
+        .values()
         .len()
 }
 

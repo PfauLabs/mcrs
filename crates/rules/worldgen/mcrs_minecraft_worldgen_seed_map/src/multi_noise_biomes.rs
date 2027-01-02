@@ -38,7 +38,7 @@ pub trait BiomeNames {
 impl BiomeNames for mcrs_minecraft_registries::Registry<BiomeFile> {
     fn biome_named(&self, name: ResourceLocation<'_>) -> Result<Id<Biome>, UnknownEntry> {
         self.by_name(name)
-            .and_then(|id| Id::checked(id.number(), self.len()))
+            .and_then(|id| Id::checked(id.number(), self.values().len()))
             .ok_or_else(|| UnknownEntry {
                 registry: self.key().into(),
                 name: name.to_string(),

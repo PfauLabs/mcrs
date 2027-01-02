@@ -41,7 +41,7 @@ mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_value_provider.workspace = true
-mcrs_minecraft_wire.workspace = true
+mcrs_minecraft_wire = { workspace = true, features = ["resource"] }
 serde = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
 

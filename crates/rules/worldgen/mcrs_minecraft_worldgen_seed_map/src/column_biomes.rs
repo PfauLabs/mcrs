@@ -7,7 +7,6 @@ use glam::IVec3;
 use mcrs_minecraft_biome::source::{
     BetaLandBiome, BiomeSource, MultiNoiseBiomeSource, beta_biome_from_climate,
 };
-use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -191,7 +190,7 @@ pub fn column_biome_palettes(
             (palettes, true)
         }
         ColumnBiomes::Fixed(biome) => (
-            vec![BiomePalette::homogeneous(*biome); layout.sections().get() as usize],
+            vec![BiomePalette::Homogeneous(*biome); layout.sections().get() as usize],
             true,
         ),
         ColumnBiomes::Beta(beta) => {
@@ -487,7 +486,7 @@ pub fn upscale_biomes(
     zoom_seed: i64,
     layout: ColumnLayout,
     cache: &mut FiddleCache,
-) -> Vec<VoxelPalette<u8, EDGE>> {
+) -> Vec<BiomePalette> {
     let (first, last) = (layout.min_section_y(), layout.max_section_y());
     let min = grid.volume().min_block();
     let column = UpscaleColumn {
@@ -514,7 +513,7 @@ pub fn upscale_biomes(
             let block_y = section_y * 16;
             let quarts = column.neighbourhood(block_x >> 2, section_y * 4, block_z >> 2);
             if let Some(biome) = quarts.single_biome() {
-                return VoxelPalette::homogeneous(biome);
+                return BiomePalette::Homogeneous(biome);
             }
 
             let common = quarts.most_common();
@@ -546,7 +545,7 @@ pub fn upscale_biomes(
                     }
                 }
             }
-            VoxelPalette::from_cube(cube)
+            BiomePalette::from_cube(cube)
         })
         .collect()
 }

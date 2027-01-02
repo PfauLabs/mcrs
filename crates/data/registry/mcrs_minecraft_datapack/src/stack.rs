@@ -3,7 +3,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::filter::Filter;
 use crate::metadata::{self, Metadata};
-use crate::pack::PackKind;
+use crate::pack::PackMetadata;
 use crate::{
     AvailablePack, Features, KnownPack, PackDiagnostic, PackSelection, PackStack, PackType,
     StackedPack, VANILLA_PACK,
@@ -26,14 +26,9 @@ fn disallowed(requested: &[ResourceLocationBuf], features: &Features) -> Vec<Res
 }
 
 fn known_pack(pack: &AvailablePack) -> Option<KnownPack> {
-    let id = match pack.kind {
-        PackKind::Vanilla => "core",
-        PackKind::Feature => pack.id.as_str(),
-        PackKind::Directory | PackKind::Zip | PackKind::Embedded => return None,
-    };
-    Some(KnownPack {
+    matches!(pack.metadata, PackMetadata::BuiltIn).then(|| KnownPack {
         namespace: "minecraft".to_owned(),
-        id: id.to_owned(),
+        id: "core".to_owned(),
         version: VERSION.id.to_owned(),
     })
 }
@@ -49,19 +44,18 @@ fn candidates<'a>(
         if out.iter().any(|seen| seen.pack.id == pack.id) {
             continue;
         }
-        let metadata = match (pack.kind, &pack.metadata) {
-            (PackKind::Vanilla, _) => Ok(Metadata {
+        let metadata = match &pack.metadata {
+            PackMetadata::BuiltIn => Ok(Metadata {
                 features: features.vanilla.clone(),
                 filter: None,
                 overlays: Vec::new(),
             }),
-            (PackKind::Embedded, None) => Ok(Metadata {
+            PackMetadata::Absent => Ok(Metadata {
                 features: Vec::new(),
                 filter: None,
                 overlays: Vec::new(),
             }),
-            (_, None) => Err("pack.mcmeta is missing".to_owned()),
-            (_, Some(bytes)) => {
+            PackMetadata::File(bytes) => {
                 metadata::read(pack_type, &pack.id, bytes, &features.known, diagnostics)
             }
         };
@@ -123,9 +117,7 @@ fn append_fresh<'c, 'a>(
         .iter()
         .filter(|candidate| {
             let pack = candidate.pack;
-            pack.kind != PackKind::Feature
-                && !selection.enabled.contains(&pack.id)
-                && !selection.disabled.contains(&pack.id)
+            !selection.enabled.contains(&pack.id) && !selection.disabled.contains(&pack.id)
         })
         .collect();
     fresh.sort_by(|a, b| a.pack.id.cmp(&b.pack.id));
@@ -141,40 +133,6 @@ fn append_fresh<'c, 'a>(
                 features: missing,
             });
         }
-    }
-}
-
-fn append_feature_packs<'c, 'a>(
-    chosen: &mut Vec<&'c Candidate<'a>>,
-    candidates: &'c [Candidate<'a>],
-    features: &Features,
-    diagnostics: &mut Vec<PackDiagnostic>,
-) {
-    let Some(world) = &features.world else {
-        return;
-    };
-    let provided = |chosen: &[&Candidate<'_>], feature: &ResourceLocationBuf| {
-        chosen
-            .iter()
-            .any(|candidate| candidate.metadata.features.contains(feature))
-    };
-    if world.iter().all(|feature| provided(chosen, feature)) {
-        return;
-    }
-    let mut feature_packs: Vec<&Candidate<'_>> = candidates
-        .iter()
-        .filter(|candidate| {
-            candidate.pack.kind == PackKind::Feature
-                && !is_chosen(chosen, &candidate.pack.id)
-                && disallowed(&candidate.metadata.features, features).is_empty()
-        })
-        .collect();
-    feature_packs.sort_by(|a, b| a.pack.id.cmp(&b.pack.id));
-    for candidate in feature_packs {
-        chosen.push(candidate);
-        diagnostics.push(PackDiagnostic::FeaturePackAppended {
-            pack: candidate.pack.id.clone(),
-        });
     }
 }
 
@@ -194,7 +152,6 @@ fn stacked(chosen: Vec<&Candidate<'_>>, diagnostics: &mut Vec<PackDiagnostic>) -
         });
         packs.push(StackedPack {
             id: pack.id.clone(),
-            kind: pack.kind,
             known_pack: known_pack(pack),
             overlays: candidate.metadata.overlays.clone(),
             filter,
@@ -236,7 +193,6 @@ pub fn pack_stack(
             features,
             &mut diagnostics,
         );
-        append_feature_packs(&mut chosen, &candidates, features, &mut diagnostics);
         if chosen.is_empty() {
             chosen.extend(find(&candidates, VANILLA_PACK));
             diagnostics.push(PackDiagnostic::EmptyStack);

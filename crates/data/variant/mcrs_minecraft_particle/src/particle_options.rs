@@ -8,12 +8,11 @@ use mcrs_minecraft_codec::{
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_registries::{
-    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
-    registry_value,
-};
+use mcrs_minecraft_registries::{Refs, Resolved, Wire, registry_value};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Sink, VarInt};
+use mcrs_minecraft_wire::{FromWire, WireNames};
 use mcrs_voxel::BlockPos;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

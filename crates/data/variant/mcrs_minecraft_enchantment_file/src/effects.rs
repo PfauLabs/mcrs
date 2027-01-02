@@ -4,10 +4,9 @@ use core::fmt;
 
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
-use mcrs_minecraft_registries::{
-    Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, registry_value,
-};
+use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_sound::Sound;
 use serde::de::{Error as _, IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};

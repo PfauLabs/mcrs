@@ -2,11 +2,11 @@ use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, check_dialog};
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::{from_compound, to_nbt_compound};
-use mcrs_minecraft_registries::{
-    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames,
-};
+use mcrs_minecraft_registries::{Refs, Resolved};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_text::{ItemHover, TextMap};
+use mcrs_minecraft_wire::{FromWire, WireNames};
 
 use crate::resolved_item::ResolverNames;
 use crate::{ItemValue, canonical_component};

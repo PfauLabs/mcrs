@@ -235,8 +235,8 @@ mod tests {
     use crate::column_loading::LOADING_RINGS;
     use crate::simulation::SectionSimulation;
     use bevy_ecs::message::Messages;
-    use mcrs_minecraft_chunk::ChunkBlocks;
-    use mcrs_minecraft_engine_section::{SectionStates, Ticking};
+    use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
+    use mcrs_minecraft_engine_section::Ticking;
     use mcrs_voxel::{BlockStateId, ColumnPos};
     use rustc_hash::FxHashSet;
     use std::ops::RangeInclusive;
@@ -294,7 +294,7 @@ mod tests {
             index.land(
                 pos,
                 section,
-                ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
                 None,
                 Ticking::Static,
             );

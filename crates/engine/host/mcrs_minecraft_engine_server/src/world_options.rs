@@ -17,8 +17,9 @@ use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_registries::{CurrentRegistries, Registries, Resolver};
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_save::{
     LevelDat, LevelVersion, RespawnData, SaveError, StartDimension, StartDimensions,
     WorldGenSettings, read_level_dat_or_backup, read_level_data_version, read_start_dimensions,

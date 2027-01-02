@@ -15,7 +15,7 @@ pub use block::{
     BlockVolume, BlockVolumeMut, Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut,
 };
 pub use block_entity::{BlockEntityVolume, BlockEntityVolumeMut};
-pub use bounds::{Missing, SectionBox, SectionVolume, VisitOptions, VisitOrder};
+pub use bounds::SectionBox;
 pub use box_volume::BoxVolume;
 pub use columns::{BiomeVolume, HeightVolume};
 pub use dense::DenseSection;

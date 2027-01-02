@@ -1,7 +1,8 @@
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_registries::{Registries, Resolver};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{
     DimensionEntries, DimensionEntry, StructureGeneration, bake, bake_list,

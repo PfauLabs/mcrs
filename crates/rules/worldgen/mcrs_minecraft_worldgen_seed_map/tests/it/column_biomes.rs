@@ -1,5 +1,5 @@
 use glam::IVec3;
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
+use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_random::QuartPos;
@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::upscale_biomes;
 use mcrs_voxel::BlockPos;
 
-type Container = VoxelPalette<u8, 16>;
+type Container = PalettedContainer<u8, 16>;
 
 fn grid_of(size: IVec3, min_block: IVec3, id: impl Fn(i32, i32, i32) -> u8) -> BiomeGrid {
     let volume = SampleGrid::new(size, min_block, GridStep::of(IVec3::splat(4)).unwrap());
@@ -48,9 +48,7 @@ fn assert_equals_plain_zoom(
                 for x in 0..16 {
                     let pos = BlockPos::new(min.x + 4 + x, section_y * 16 + y, min.z + 4 + z);
                     assert_eq!(
-                        container
-                            .get_cell(x as usize, y as usize, z as usize)
-                            .unwrap(),
+                        container.get(x as usize, y as usize, z as usize).unwrap(),
                         biome(upscale_at(zoom_seed, pos, |corner| corner)),
                         "block {x},{y},{z} of section {section_y}"
                     );
@@ -90,7 +88,7 @@ fn a_row_outside_the_column_is_answered_by_the_edge_row() {
     );
 
     for container in &containers {
-        container.for_each_distinct(|biome| assert_ne!(biome, MARGIN));
+        container.for_each_counted(|biome, _| assert_ne!(biome, MARGIN));
     }
     assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
         read(quart, 1, rows - 2)
@@ -132,7 +130,7 @@ fn a_uniform_neighbourhood_gives_a_single_value_container() {
         assert_eq!(containers.len(), sections.len());
         for container in &containers {
             assert!(
-                matches!(container.0, PalettedContainer::Homogeneous(5)),
+                matches!(container, PalettedContainer::Homogeneous(5)),
                 "margin {margin}"
             );
         }
@@ -155,7 +153,7 @@ fn a_uniform_cell_is_filled_with_its_corner_biome() {
     );
 
     for container in &containers {
-        assert!(matches!(container.0, PalettedContainer::Heterogeneous(_)));
+        assert!(matches!(container, PalettedContainer::Heterogeneous(_)));
     }
     assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
         grid.get(
@@ -186,7 +184,7 @@ fn a_single_row_grid_answers_every_height_from_that_row() {
 
     for container in &containers {
         let mut distinct = 0;
-        container.for_each_distinct(|_| distinct += 1);
+        container.for_each_counted(|_, _| distinct += 1);
         assert!(distinct > 1);
     }
     assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {

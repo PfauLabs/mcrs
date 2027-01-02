@@ -134,7 +134,7 @@ fn block_at(world: &mut World, pos: BlockPos) -> Option<BlockStateId> {
         .unwrap();
     index
         .blocks(SectionPos::from(pos))
-        .map(|blocks| blocks.get(LocalPos::from(pos)))
+        .map(|blocks| blocks.get_local(LocalPos::from(pos)))
 }
 
 fn falling_block_add(seen: &[Seen], start: DVec3) -> usize {

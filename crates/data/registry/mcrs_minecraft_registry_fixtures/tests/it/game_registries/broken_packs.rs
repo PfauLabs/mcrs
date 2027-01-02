@@ -101,7 +101,6 @@ fn each_broken_pack_over_vanilla_reports_its_one_error_with_pack_file_and_field(
             false,
             Diagnostic::Pack(PackDiagnostic::InvalidFileName {
                 pack: "file/invalid_name".to_owned(),
-                zip: false,
                 namespace: "t".to_owned(),
                 path: "damage_type/Bad.json".to_owned(),
             }),

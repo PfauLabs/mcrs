@@ -37,6 +37,7 @@ pub fn derive_from_wire(item: TokenStream) -> TokenStream {
 }
 
 struct Form {
+    krate: &'static str,
     trait_name: &'static str,
     mode: &'static str,
     to_resolved: &'static str,
@@ -45,7 +46,15 @@ struct Form {
     namer: &'static [&'static str],
 }
 
+impl Form {
+    fn home(&self) -> Tokens {
+        let krate = format_ident!("{}", self.krate);
+        quote!(::mcrs_minecraft_registries::#krate)
+    }
+}
+
 const RESOLVE: Form = Form {
+    krate: "__resource_id",
     trait_name: "Resolve",
     mode: "Named",
     to_resolved: "resolve",
@@ -55,6 +64,7 @@ const RESOLVE: Form = Form {
 };
 
 const FROM_WIRE: Form = Form {
+    krate: "__wire",
     trait_name: "FromWire",
     mode: "Wire",
     to_resolved: "from_wire",
@@ -275,7 +285,7 @@ struct Conversion {
 }
 
 fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> Result<Conversion> {
-    let krate = quote!(::mcrs_minecraft_registries);
+    let home = form.home();
     let trait_name = format_ident!("{}", form.trait_name);
     let to_resolved_fn = format_ident!("{}", form.to_resolved);
     let from_resolved_fn = format_ident!("{}", form.from_resolved);
@@ -288,8 +298,8 @@ fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> 
         let (to_resolved, to_named) = if mentions(&field.ty, mode) {
             let ty = substitute(&field.ty, mode, resolved_mode);
             (
-                quote!(<#ty as #krate::#trait_name>::#to_resolved_fn(#binding, ctx).map_err(|e| e.at(#label))?),
-                quote!(<#ty as #krate::#trait_name>::#from_resolved_fn(#binding, names).map_err(|e| e.at(#label))?),
+                quote!(<#ty as #home::#trait_name>::#to_resolved_fn(#binding, ctx).map_err(|e| e.at(#label))?),
+                quote!(<#ty as #home::#trait_name>::#from_resolved_fn(#binding, names).map_err(|e| e.at(#label))?),
             )
         } else {
             (
@@ -323,6 +333,7 @@ fn resolve(input: &DeriveInput, form: &Form) -> Result<Tokens> {
     let mode = mode_param(&input.generics)?;
     let krate = quote!(::mcrs_minecraft_registries);
     let resolved_mode: Type = parse_quote!(#krate::Resolved);
+    let home = form.home();
     let other = format_ident!("{}", form.mode);
     let trait_name = format_ident!("{}", form.trait_name);
     let to_resolved_fn = format_ident!("{}", form.to_resolved);
@@ -362,21 +373,21 @@ fn resolve(input: &DeriveInput, form: &Form) -> Result<Tokens> {
     }
     Ok(quote! {
         #[automatically_derived]
-        impl #krate::#trait_name for #resolved_ty {
+        impl #home::#trait_name for #resolved_ty {
             type #other = #other_ty;
 
-            fn #to_resolved_fn<C: #krate::#resolver>(
+            fn #to_resolved_fn<C: #home::#resolver>(
                 named: #other_ty,
                 ctx: &C,
-            ) -> ::core::result::Result<Self, #krate::ResolveError> {
+            ) -> ::core::result::Result<Self, #krate::__resource_id::ResolveError> {
                 let _ = ctx;
                 ::core::result::Result::Ok(match named { #(#resolve_arms,)* })
             }
 
-            fn #from_resolved_fn<C: #(#krate::#namer)+*>(
+            fn #from_resolved_fn<C: #(#home::#namer)+*>(
                 &self,
                 names: &C,
-            ) -> ::core::result::Result<#other_ty, #krate::ResolveError> {
+            ) -> ::core::result::Result<#other_ty, #krate::__resource_id::ResolveError> {
                 let _ = names;
                 ::core::result::Result::Ok(match self { #(#name_arms,)* })
             }

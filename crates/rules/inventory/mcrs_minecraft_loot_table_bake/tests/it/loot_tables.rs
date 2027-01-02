@@ -505,7 +505,7 @@ pub fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
             LootInputs {
                 named: &LOOT.0.named,
                 context: &context,
-                world: &BlockHost::none(),
+                world: &BlockHost::<_, ()>::new(|_| None),
             },
             &mut stream(&LOOT.0.tables, block_table(&LOOT.0.tables, stone), 0),
             &mut LootScratch::new(),
@@ -524,7 +524,13 @@ fn roll_added(name: &str) -> Vec<(String, u8)> {
 
 pub fn roll_with_stream(name: &str) -> (Vec<(String, u8)>, XoroshiroRandom) {
     let context = context(state("minecraft:stone", &[]), None);
-    let (stacks, random) = roll(&ADDED.1, added_table(name), &context, &BlockHost::none(), 0);
+    let (stacks, random) = roll(
+        &ADDED.1,
+        added_table(name),
+        &context,
+        &BlockHost::<_, ()>::new(|_| None),
+        0,
+    );
     (names(stacks), random)
 }
 
@@ -623,7 +629,7 @@ fn a_roll_of_a_block_table_allocates_nothing_after_warm_up() {
                 LootInputs {
                     named: &loot.named,
                     context: &context,
-                    world: &BlockHost::none(),
+                    world: &BlockHost::<_, ()>::new(|_| None),
                 },
                 &mut random,
                 scratch,

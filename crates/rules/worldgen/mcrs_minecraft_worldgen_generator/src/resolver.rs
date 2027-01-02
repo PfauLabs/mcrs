@@ -14,9 +14,10 @@ use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::{Direction, DirectionSet};
-use mcrs_minecraft_registries::{IdSet, KeySet, Named, Registries, Resolve, Tags};
+use mcrs_minecraft_registries::{IdSet, KeySet, Named, Registries, Tags};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf, TagKey, TagKeyBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_minecraft_voxel_shape::{
     Aabb, FACE_RESOLUTION, FaceMask, FaceRect, VoxelShape, is_full_face,
 };

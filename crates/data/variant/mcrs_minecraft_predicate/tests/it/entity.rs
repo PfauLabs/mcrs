@@ -10,11 +10,12 @@ use mcrs_minecraft_predicate::{
     ActiveEffect, BakedEntityPredicate, EntityPredicate, EntityView, PredicateIssue,
     PredicateScratch,
 };
-use mcrs_minecraft_registries::{Named, Resolve};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{
     RegistryLookup, block_state, corpus, registry_id, sword, test_registries,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_voxel::BlockPos;
 
 use crate::crowd::{Crowd, Held, Mob, Worn, alternate, nested_mobs, tables};
@@ -497,10 +498,16 @@ fn a_test_without_its_host_value_fails_pred_gen_004() {
         r#"{"slots": {"contents": {}}}"#,
     ];
     for json in passing {
-        assert!(passes(json, &BlockHost::none(), Some(())), "{json}");
+        assert!(
+            passes(json, &BlockHost::<_, ()>::new(|_| None), Some(())),
+            "{json}"
+        );
     }
     for json in failing {
-        assert!(!passes(json, &BlockHost::none(), Some(())), "{json}");
+        assert!(
+            !passes(json, &BlockHost::<_, ()>::new(|_| None), Some(())),
+            "{json}"
+        );
     }
 }
 

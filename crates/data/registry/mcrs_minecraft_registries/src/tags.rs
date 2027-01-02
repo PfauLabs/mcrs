@@ -12,7 +12,7 @@ use crate::registry::MAX_ENTRIES;
 #[derive(Debug)]
 struct Tag {
     name: ResourceLocationBuf,
-    members: Option<Box<[u16]>>,
+    members: Box<[u16]>,
     row: FixedBitSet,
 }
 
@@ -26,7 +26,7 @@ pub(crate) struct TagTable {
 impl TagTable {
     pub(crate) fn new(
         entries: usize,
-        tags: Vec<(ResourceLocationBuf, Option<Vec<u16>>)>,
+        tags: Vec<(ResourceLocationBuf, Vec<u16>)>,
     ) -> Result<Self, usize> {
         if tags.len() > MAX_ENTRIES {
             return Err(tags.len());
@@ -35,14 +35,11 @@ impl TagTable {
         let tags = tags
             .into_iter()
             .zip(0..=u16::MAX)
-            .map(|((name, resolved), number)| {
-                if resolved.is_some() {
-                    index.insert(name.clone(), number);
-                }
-                let row = resolved.iter().flatten().map(|&id| usize::from(id));
+            .map(|((name, members), number)| {
+                index.insert(name.clone(), number);
                 Tag {
-                    row: row.collect(),
-                    members: resolved.map(Vec::into_boxed_slice),
+                    row: members.iter().map(|&id| usize::from(id)).collect(),
+                    members: members.into_boxed_slice(),
                     name,
                 }
             })
@@ -58,19 +55,11 @@ impl TagTable {
         self.tags.len()
     }
 
-    pub(crate) fn resolved_count(&self) -> usize {
-        self.index.len()
-    }
-
-    pub(crate) fn names(&self) -> impl Iterator<Item = &ResourceLocationBuf> {
-        self.tags.iter().map(|tag| &tag.name)
-    }
-
-    pub(crate) fn resolved(&self) -> impl Iterator<Item = (u16, &ResourceLocationBuf, &[u16])> {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (u16, &ResourceLocationBuf, &[u16])> {
         self.tags
             .iter()
             .zip(0..=u16::MAX)
-            .filter_map(|(tag, number)| Some((number, &tag.name, tag.members.as_deref()?)))
+            .map(|(tag, number)| (number, &tag.name, &*tag.members))
     }
 
     pub(crate) fn id<R>(&self, name: ResourceLocation<'_>) -> Option<TagId<R>> {
@@ -90,7 +79,7 @@ impl TagTable {
     }
 
     pub(crate) fn members_of(&self, number: usize) -> Option<&[u16]> {
-        Some(self.tag(number)?.members.as_deref().unwrap_or_default())
+        Some(&self.tag(number)?.members)
     }
 
     fn members(&self, number: usize) -> &[u16] {
@@ -135,7 +124,7 @@ impl<R> Tags<R> {
     pub fn iter(&self) -> impl Iterator<Item = (TagId<R>, &ResourceLocationBuf)> {
         let len = self.table.len();
         self.table
-            .resolved()
+            .iter()
             .filter_map(move |(number, name, _)| Some((TagId::checked(number, len)?, name)))
     }
 }
@@ -143,7 +132,7 @@ impl<R> Tags<R> {
 impl<R> fmt::Debug for Tags<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Tags")
-            .field("tags", &self.table.resolved_count())
+            .field("tags", &self.table.len())
             .finish()
     }
 }

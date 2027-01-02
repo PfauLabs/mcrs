@@ -244,7 +244,7 @@ mod exhaustive {
                         .get_mut(world_y as usize)
                         .or_fault(format!("generated column has no Y {world_y}"))?;
                     *slot = mcrs_minecraft_registry_fixtures::corpus_state_of(
-                        blocks.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z))),
+                        blocks.get_local(LocalPos::from(BlockPos::new(local_x, local_y, local_z))),
                     )
                     .or_fault("section holds a voxel outside the corpus")?;
                 }

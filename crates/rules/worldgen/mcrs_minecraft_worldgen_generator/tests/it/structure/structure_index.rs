@@ -65,7 +65,12 @@ fn plains_villages() -> Checked<StructureIndex> {
         mcrs_minecraft_registry_fixtures::test_registries(),
         "minecraft:plains",
     )?;
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().or_fault("the corpus biomes")?.len());
+    let mut mask = FixedBitSet::with_capacity(
+        corpus_biomes()
+            .or_fault("the corpus biomes")?
+            .values()
+            .len(),
+    );
     mask.insert(plains.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),

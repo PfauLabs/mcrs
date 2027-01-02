@@ -21,7 +21,7 @@ fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<
     for y in 0..16 {
         for z in 0..16 {
             for x in 0..16 {
-                let id = blocks.get(LocalPos::from(BlockPos::new(x, y, z)));
+                let id = blocks.get_local(LocalPos::from(BlockPos::new(x, y, z)));
                 ids.extend_from_slice(&u32::from(id.0).to_le_bytes());
                 legend.entry(u32::from(id.0)).or_insert_with(|| {
                     corpus()

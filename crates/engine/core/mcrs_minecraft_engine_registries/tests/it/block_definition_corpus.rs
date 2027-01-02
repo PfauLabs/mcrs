@@ -5,16 +5,13 @@ use bevy_asset::{AssetPlugin, AssetServer};
 use glam::Vec3;
 use mcrs_minecraft_block::block_schema::{NoteBlockInstrument, PropertyValue};
 use mcrs_minecraft_block::definition::{
-    BlockDefinitions, BlockEntry, BlockSoundSets, BlockStateData, BlockStateFlags, LoadReport,
+    BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags, LoadReport,
 };
 use mcrs_minecraft_block::material::PushReaction;
 use mcrs_minecraft_block::material::map::MapColor;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_engine_registries::load_block_definitions;
-use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_sound::BlockSoundSet;
 use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::BlockStateId;
 
@@ -436,30 +433,6 @@ fn every_state_is_reachable_one_property_at_a_time() {
     }
 }
 
-fn every_sound_set_a_state_names_is_in_the_loaded_registry() {
-    let (definitions, _) = corpus();
-    let registry = test_registries()
-        .registry::<BlockSoundSet>()
-        .expect("the data pack registries hold minecraft:block_sound_set");
-    let resolved = BlockSoundSets::resolve(definitions, |key| {
-        let id = registry.by_name(key.location())?;
-        Id::checked(id.number(), registry.len())
-    })
-    .unwrap_or_else(|e| panic!("{e}"));
-    let mut named = 0;
-    let count = definitions.state_count();
-    for state in (0..count).filter_map(|n| BlockStateId::checked(n as u16, count)) {
-        if let Some(set) = definitions.state(state).sound_set {
-            assert!(resolved.get(set).is_some(), "state {}", state.number());
-            named += 1;
-        }
-    }
-    assert!(
-        named > definitions.state_count() / 2,
-        "{named} states name a sound set"
-    );
-}
-
 #[test]
 fn the_block_corpus_loads_once_and_answers_per_state() {
     every_file_parses_and_the_states_tile_the_id_space();
@@ -474,5 +447,4 @@ fn the_block_corpus_loads_once_and_answers_per_state() {
     a_button_selection_box_varies_with_every_property();
     one_property_at_a_time_walks_the_same_states_as_naming_them_all();
     every_state_is_reachable_one_property_at_a_time();
-    every_sound_set_a_state_names_is_in_the_loaded_registry();
 }

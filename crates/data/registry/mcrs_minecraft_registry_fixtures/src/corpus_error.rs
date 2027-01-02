@@ -1,5 +1,5 @@
-use mcrs_minecraft_registries::ResolveError;
 use mcrs_minecraft_registry_load::RegistryLoadError;
+use mcrs_minecraft_resource_id::ResolveError;
 use thiserror::Error;
 
 #[derive(Debug, Error)]

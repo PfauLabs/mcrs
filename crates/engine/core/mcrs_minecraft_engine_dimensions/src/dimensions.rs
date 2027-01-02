@@ -1,8 +1,9 @@
 use bevy_ecs::change_detection::{Res, ResMut};
 use bevy_ecs::system::{Commands, EntityCommands, SystemParam};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_registries::{CurrentRegistries, Namer};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf};
+use mcrs_minecraft_resource_id::Namer;
 use mcrs_minecraft_save::Autosave;
 use mcrs_minecraft_world_preset::registry_keys::WorldPreset as WorldPresetKey;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;

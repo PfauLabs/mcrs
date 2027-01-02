@@ -2,8 +2,6 @@
 
 mod paletted;
 mod snapshot;
-mod sparse;
 
 pub use paletted::{PalettedSection, PalettedSectionMut};
-pub use snapshot::{SharedSection, Snapshot};
-pub use sparse::SparseVolume;
+pub use snapshot::Snapshot;

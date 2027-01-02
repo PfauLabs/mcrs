@@ -61,10 +61,11 @@ mod tests {
     use mcrs_minecraft_client_jar::installed_vanilla;
     use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
     use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
-    use mcrs_minecraft_registries::{Registries, Resolver};
+    use mcrs_minecraft_registries::Registries;
     use mcrs_minecraft_registry_fixtures::{blocks, load_registries};
     use mcrs_minecraft_registry_load::RegistryAdditions;
     use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+    use mcrs_minecraft_resource_id::Resolver;
     use mcrs_minecraft_world_preset::dimension::StructureGeneration;
     use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
     use mcrs_minecraft_worldgen_fixtures::template;

@@ -44,13 +44,13 @@ impl AreaView<'_> {
     fn block(&self, x: i32, y: i32, z: i32) -> Option<VoxelId> {
         let column = self.column(x, z)?;
         let (blocks, _) = column.sections.get(column.slot(y)?)?.as_ref()?;
-        Some(blocks.get(local_pos(x, y, z)))
+        Some(blocks.get_local(local_pos(x, y, z)))
     }
 
     fn biome(&self, x: i32, y: i32, z: i32) -> Option<u8> {
         let column = self.column(x, z)?;
         let (_, biomes) = column.sections.get(column.slot(y)?)?.as_ref()?;
-        Some(biomes.get(local_pos(x, y, z)))
+        Some(biomes.get_local(local_pos(x, y, z)))
     }
 
     fn block_color(&self, block: VoxelId) -> Option<Rgba> {

@@ -4,8 +4,8 @@ use mcrs_minecraft_predicate::{
     BakedDamageSourcePredicate, DamageSource, DamageSourcePredicate, PredicateIssue,
     PredicateScratch,
 };
-use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::{SWORD_TABLE, corpus, registry_id, test_registries};
+use mcrs_minecraft_resource_id::Resolve;
 
 use crate::crowd::{Crowd, Mob, alternate, nested_mobs, tables};
 

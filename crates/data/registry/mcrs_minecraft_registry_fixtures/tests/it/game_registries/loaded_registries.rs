@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_client_jar::installed_vanilla;
+use mcrs_minecraft_client_jar::{installed_vanilla, vanilla_files};
 use mcrs_minecraft_datapack::{Level, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
@@ -19,7 +19,7 @@ use mcrs_minecraft_item::dialog::ResolvedDialog;
 use mcrs_minecraft_item_shape_codec::{Action, DialogBody, Input};
 use mcrs_minecraft_nbt::{Tag, TagRef};
 use mcrs_minecraft_registries::{
-    ClientPacks, Declaration, Diagnostic, IdSet, Registries, Resolve, Resolver, Stage,
+    ClientPacks, Declaration, Diagnostic, IdSet, Named, Registries, Stage,
 };
 use mcrs_minecraft_registry_fixtures::{
     every_registry, key_of, load_registries, sent_by, test_registries,
@@ -27,6 +27,8 @@ use mcrs_minecraft_registry_fixtures::{
 use mcrs_minecraft_registry_load::{RegistryAdditions, RegistryLoadError};
 use mcrs_minecraft_resource::{Registered, ResourceLocationBuf, TagKeyBuf, rl};
 use mcrs_minecraft_resource_id::{Id, TagId};
+use mcrs_minecraft_resource_id::{Resolve, Resolver};
+use mcrs_minecraft_trim::{TrimMaterial, TrimPattern};
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_worldgen_fixtures::vanilla_file;
@@ -492,6 +494,24 @@ fn round_trip_read<T: serde::de::DeserializeOwned + serde::Serialize>(
     let value: T = serde_json::from_str(json).unwrap_or_else(|e| panic!("{json}: {e}"));
     let text = serde_json::to_string(&value).unwrap();
     serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn every_vanilla_instrument_and_trim_file_writes_back_as_read() {
+    let registries: [(&str, fn(&str) -> serde_json::Value); 3] = [
+        ("instrument", round_trip_read::<InstrumentValue<Named>>),
+        ("trim_material", round_trip_read::<TrimMaterial<Named>>),
+        ("trim_pattern", round_trip_read::<TrimPattern<Named>>),
+    ];
+    for (registry, round_trip) in registries {
+        let paths = vanilla_files(registry, ".json").unwrap();
+        assert!(!paths.is_empty(), "{registry}");
+        for path in paths {
+            let text = String::from_utf8(vanilla_file(&path)).unwrap();
+            let read: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(round_trip(&text), read, "{path}");
+        }
+    }
 }
 
 fn assert_samples_round_trip(

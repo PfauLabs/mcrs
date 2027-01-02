@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{PalettedContainer, SectionStates, VoxelId};
 use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
-use mcrs_minecraft_light_engine::world::SectionBlocks;
 use mcrs_voxel::BlockStateId;
 
 pub const AIR: VoxelId = VoxelId(0);
@@ -14,8 +13,8 @@ pub fn state(block: VoxelId) -> BlockStateId {
     BlockStateId::checked(block.0, 3).expect("a block of the test table")
 }
 
-pub fn filled(block: VoxelId) -> SectionBlocks {
-    VoxelPalette(PalettedContainer::Homogeneous(state(block)))
+pub fn filled(block: VoxelId) -> SectionStates {
+    PalettedContainer::Homogeneous(state(block))
 }
 
 pub fn registry() -> Arc<LightRegistry> {

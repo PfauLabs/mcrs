@@ -782,7 +782,7 @@ mod tests {
         let biomes = mcrs_minecraft_registry_fixtures::corpus_biomes().unwrap();
         (
             biomes,
-            (0..biomes.len())
+            (0..biomes.values().len())
                 .map(|biome| {
                     mcrs_minecraft_worldgen_corpus_fixtures::support::carver_list(biome).unwrap()
                 })

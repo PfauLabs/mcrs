@@ -699,7 +699,7 @@ mod tests {
     use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
     use mcrs_minecraft_anvil::StoredSection;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
-    use mcrs_minecraft_chunk::{ChunkBlocks, LightStorage};
+    use mcrs_minecraft_chunk::{ChunkBlocks, LightStorage, SectionStates};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_core::MaxViewDistance;
     use mcrs_minecraft_engine_block_update::BlockPlaced;
@@ -710,7 +710,7 @@ mod tests {
         PendingColumnHeightmaps, WantKind,
     };
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, SectionStates};
+    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::BlockStateId;
@@ -995,7 +995,7 @@ mod tests {
             ColumnHeightmapSet::new(ColumnLayout::new(0, 1).expect("a column extent")),
         );
         stored.sections.push(StoredSection::new(
-            ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+            ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
             BiomePalette::default(),
             Some(BlockLight(LightStorage::Uniform(level))),
             None,

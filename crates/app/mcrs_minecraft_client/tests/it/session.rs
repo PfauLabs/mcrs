@@ -105,7 +105,7 @@ fn markers_by_clock(app: &App) -> BTreeMap<String, usize> {
     clocks
         .iter()
         .map(|(clock, name, _)| {
-            let clock = Id::checked(clock.number(), clocks.len()).unwrap();
+            let clock = Id::checked(clock.number(), clocks.values().len()).unwrap();
             (name.to_string(), markers.of_clock(clock).count())
         })
         .collect()
@@ -401,6 +401,7 @@ fn a_dimension_type_outside_the_session_registries_drops_the_connection() {
             .resource::<CurrentRegistries>()
             .registry::<DimensionTypeFile>()
             .unwrap()
+            .values()
             .len();
         PlayerSpawnInfo::new(
             Id::checked(u16::try_from(count).unwrap(), count + 1).unwrap(),
@@ -471,6 +472,7 @@ fn the_clock_markers_follow_the_session_set() {
             .resource::<CurrentRegistries>()
             .registry::<WorldClock>()
             .unwrap()
+            .values()
             .len()
     };
     receive_registries(&mut app, connection, |_| {});

@@ -163,7 +163,7 @@ pub(super) fn block_at(server: &mut PlayServer, dimension: Entity, pos: BlockPos
         .unwrap()
         .blocks(SectionPos::from(pos))
         .unwrap()
-        .get(LocalPos::from(pos))
+        .get_local(LocalPos::from(pos))
 }
 
 fn one(item: Item) -> Vec<(Kind, u8)> {

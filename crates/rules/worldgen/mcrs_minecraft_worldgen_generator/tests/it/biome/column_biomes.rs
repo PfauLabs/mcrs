@@ -1,7 +1,7 @@
 use crate::fault::{Checked, Fault, OrFault};
 use glam::IVec3;
 use mcrs_minecraft_biome::parameter_list::Preset;
-use mcrs_minecraft_chunk::VoxelPalette;
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, upscale_at};
@@ -23,8 +23,6 @@ use mcrs_minecraft_worldgen_terrain::dimension_layout;
 use mcrs_voxel::{BlockPos, ColumnPos};
 use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock};
-
-type Container = VoxelPalette<u8, 16>;
 
 const IDS: EndBiomes = EndBiomes {
     end: 1,
@@ -133,7 +131,7 @@ fn an_end_column_near_the_origin_stores_the_end_alone() {
     .expect("the column samples its biomes");
     let mut stored = BTreeSet::new();
     for palette in &palettes {
-        palette.for_each_distinct(|biome| {
+        palette.for_each_counted(|biome, _| {
             stored.insert(biome);
         });
     }
@@ -145,7 +143,7 @@ struct RealColumn {
     layout: ColumnLayout,
     zoom_seed: i64,
     grid: BiomeGrid,
-    containers: Vec<Container>,
+    containers: Vec<BiomePalette>,
 }
 
 fn real_column() -> Checked<RealColumn> {
@@ -172,7 +170,7 @@ fn real_column() -> Checked<RealColumn> {
         );
         let mixed = containers.iter().any(|container| {
             let mut distinct = 0;
-            container.for_each_distinct(|_| distinct += 1);
+            container.for_each_counted(|_, _| distinct += 1);
             distinct > 1
         });
         if mixed {
@@ -266,7 +264,7 @@ fn the_biomes_between_two_heights_hold_every_biome_read_between_them() {
         let mut covered = Vec::new();
         for y in lo..=hi {
             let section = ((y - lowest) / 16) as usize;
-            column.containers[section].for_each_distinct(|biome| covered.push(u16::from(biome)));
+            column.containers[section].for_each_counted(|biome, _| covered.push(u16::from(biome)));
         }
         for biome in &out {
             assert!(

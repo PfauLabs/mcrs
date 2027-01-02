@@ -81,7 +81,7 @@ fn float(json: &str) -> FloatProvider {
 
 fn read_int(json: &str, context: &LootContext<'_, ()>, random: &mut XoroshiroRandom) -> i32 {
     ConditionEvaluation::new(
-        inputs(&VANILLA, context, &BlockHost::none()),
+        inputs(&VANILLA, context, &BlockHost::<_, ()>::new(|_| None)),
         random,
         &mut PredicateScratch::default(),
     )
@@ -90,7 +90,7 @@ fn read_int(json: &str, context: &LootContext<'_, ()>, random: &mut XoroshiroRan
 
 fn read_float(json: &str, context: &LootContext<'_, ()>, random: &mut XoroshiroRandom) -> f32 {
     ConditionEvaluation::new(
-        inputs(&VANILLA, context, &BlockHost::none()),
+        inputs(&VANILLA, context, &BlockHost::<_, ()>::new(|_| None)),
         random,
         &mut PredicateScratch::default(),
     )
@@ -446,7 +446,11 @@ fn int_problems(
     });
     assert_eq!(
         ConditionEvaluation::new(
-            inputs(providers, &empty_context(), &BlockHost::none()),
+            inputs(
+                providers,
+                &empty_context(),
+                &BlockHost::<_, ()>::new(|_| None)
+            ),
             &mut fresh(),
             &mut PredicateScratch::default()
         )
@@ -574,7 +578,7 @@ fn loot_ctx_014_a_cycle_and_a_missing_key_are_faults() {
         });
         let context = empty_context();
         let passed = ConditionEvaluation::new(
-            inputs(providers, &context, &BlockHost::none()),
+            inputs(providers, &context, &BlockHost::<_, ()>::new(|_| None)),
             &mut fresh(),
             &mut PredicateScratch::default(),
         )
@@ -638,7 +642,7 @@ fn loot_ctx_017_a_key_refers_to_one_baked_entry() {
         assert_eq!(problems, [], "{json}");
         let context = empty_context();
         let read = ConditionEvaluation::new(
-            inputs(providers, &context, &BlockHost::none()),
+            inputs(providers, &context, &BlockHost::<_, ()>::new(|_| None)),
             &mut fresh(),
             &mut PredicateScratch::default(),
         )
@@ -652,12 +656,12 @@ fn reg_fld_722_the_vanilla_named_entries_bake() {
     assert!(
         registries
             .registry::<IntProviderFile>()
-            .is_some_and(|ints| !ints.is_empty())
+            .is_some_and(|ints| !ints.values().is_empty())
     );
     assert!(
         registries
             .registry::<FloatProviderFile>()
-            .is_some_and(|floats| !floats.is_empty())
+            .is_some_and(|floats| !floats.values().is_empty())
     );
     let issues = bake_named_entries(&test_corpus().0.0, registries, test_item_table())
         .expect("the loot registries are declared")

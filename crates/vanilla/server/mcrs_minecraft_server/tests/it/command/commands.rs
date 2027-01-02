@@ -164,10 +164,10 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
 }
 
 pub(crate) fn land_stone_column(world: &mut World, column_x: i32, column_z: i32) {
-    use mcrs_minecraft_chunk::ChunkBlocks;
+    use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
     use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
     use mcrs_minecraft_engine_section::{
-        ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, SectionStage, SectionStates, Ticking,
+        ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, SectionStage, Ticking,
     };
     use mcrs_minecraft_heightmap::{
         MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
@@ -197,7 +197,7 @@ pub(crate) fn land_stone_column(world: &mut World, column_x: i32, column_z: i32)
         index.land(
             pos,
             section,
-            ChunkBlocks::new(SectionStates::homogeneous(state)),
+            ChunkBlocks::new(SectionStates::Homogeneous(state)),
             None,
             Ticking::Static,
         );

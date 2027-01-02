@@ -7,9 +7,10 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundRespawn};
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
-use mcrs_minecraft_registries::{CurrentRegistries, Namer};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Namer;
 
 #[derive(Component, Clone, Debug)]
 pub struct JoinedGame {

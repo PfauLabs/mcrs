@@ -30,7 +30,7 @@ impl ColumnBlocks {
         let (slices, _) = self.cells.as_chunks_mut::<{ Self::SECTION_VOLUME }>();
         for (section, cells) in sections.iter().zip(slices) {
             let Some((blocks, _)) = section else { continue };
-            match &blocks.0 {
+            match &blocks {
                 PalettedContainer::Homogeneous(value) => cells.fill(*value),
                 PalettedContainer::Heterogeneous(data) => {
                     if let Ok(cube) = <&[VoxelId; Self::SECTION_VOLUME]>::try_from(
@@ -246,7 +246,7 @@ impl ColumnBlocks {
             .map(|cells| {
                 let first = cells.first().copied().unwrap_or_default();
                 if cells.iter().all(|&cell| cell == first) {
-                    return BlockPalette::homogeneous(first);
+                    return BlockPalette::Homogeneous(first);
                 }
                 let mut cube = Box::new(
                     [[[VoxelId::default(); SectionPos::SIZE]; SectionPos::SIZE]; SectionPos::SIZE],

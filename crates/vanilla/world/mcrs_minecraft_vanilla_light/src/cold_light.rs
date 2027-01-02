@@ -69,7 +69,7 @@ fn send_cold_light(mut production: ResMut<ColumnProduction>, mut light: ResMut<C
             ColdLightEdit::Load { pos, blocks } => Edit::LoadSection {
                 pos,
                 entity: 0,
-                blocks: blocks.0,
+                blocks,
             },
             ColdLightEdit::Unload { pos } => Edit::UnloadSection { pos },
             ColdLightEdit::SetBlock { pos, state } => Edit::SetBlock { pos, block: state },

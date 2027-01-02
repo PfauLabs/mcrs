@@ -1,7 +1,8 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
-use mcrs_minecraft_registries::{Named, ResolveError};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::ResolveError;
 use mcrs_minecraft_text::{ItemHover, RawText, TextMap};
 use serde::Serialize;
 use serde::de::DeserializeOwned;

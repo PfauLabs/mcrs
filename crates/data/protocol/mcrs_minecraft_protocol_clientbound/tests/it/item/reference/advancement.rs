@@ -8,9 +8,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAdvanceme
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     SeenAdvancementsAction, ServerboundSeenAdvancements,
 };
-use mcrs_minecraft_registries::FromWire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{Decode, Encode, FromWire};
 
 use crate::item::harness::{block_lookup, hex, json_of, read_json};
 use crate::item::reference::particle::{golden, to_hex};

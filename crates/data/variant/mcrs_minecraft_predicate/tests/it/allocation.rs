@@ -5,10 +5,10 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_predicate::{ActiveEffect, EntityPredicate, PredicateScratch};
-use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::{
     RegistryLookup, block_state, corpus, registry_id, sword, test_registries,
 };
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_test_alloc::{CountingAllocator, allocations};
 use mcrs_voxel::BlockPos;
 

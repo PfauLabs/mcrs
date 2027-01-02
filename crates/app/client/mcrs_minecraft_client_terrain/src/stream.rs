@@ -280,9 +280,12 @@ fn apply_dimension_shade(
     let Some(dimension_types) = registries.registry::<DimensionTypeFile>() else {
         return;
     };
-    let table = Id::checked(current.dimension_type.number(), dimension_types.len())
-        .and_then(|id| dimension_types.get(id))
-        .map_or(CardinalLight::Default, |file| file.cardinal_light);
+    let table = Id::checked(
+        current.dimension_type.number(),
+        dimension_types.values().len(),
+    )
+    .and_then(|id| dimension_types.get(id))
+    .map_or(CardinalLight::Default, |file| file.cardinal_light);
     shade.set_if_neq(TerrainShade(table));
 }
 
@@ -446,7 +449,7 @@ mod tests {
             fn biomes(set: &CurrentRegistries) -> &mcrs_minecraft_registries::Registry<BiomeFile> {
                 set.registry::<BiomeFile>().unwrap()
             }
-            assert_eq!(tints.len(), biomes(&first).len());
+            assert_eq!(tints.len(), biomes(&first).values().len());
 
             let second = session(|received| {
                 received
@@ -460,7 +463,7 @@ mod tests {
             app.insert_resource(second.clone());
             app.update();
             let replaced = app.world().resource::<BiomeTints>();
-            assert_eq!(replaced.len(), biomes(&second).len());
+            assert_eq!(replaced.len(), biomes(&second).values().len());
 
             let swamp = |set: &CurrentRegistries| {
                 biomes(set)

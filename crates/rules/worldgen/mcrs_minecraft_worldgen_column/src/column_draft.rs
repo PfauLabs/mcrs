@@ -55,8 +55,8 @@ impl ColumnDraft {
     }
 
     pub fn begin(&mut self, column: ColumnPos, biome: u8) {
-        let air = BlockPalette::homogeneous(VoxelId::from(BlockStateId::AIR));
-        let biomes = BiomePalette::homogeneous(biome);
+        let air = BlockPalette::Homogeneous(VoxelId::from(BlockStateId::AIR));
+        let biomes = BiomePalette::Homogeneous(biome);
         self.column = column;
         self.content = Content::Air;
         self.error = None;
@@ -89,7 +89,7 @@ impl ColumnDraft {
             .and_then(Option::as_mut);
         match section {
             Some((blocks, _)) => {
-                blocks.set(LocalPos::from(at), VoxelId::from(state));
+                blocks.set_local(LocalPos::from(at), VoxelId::from(state));
             }
             None => self.refuse(DraftError::Block(at)),
         }

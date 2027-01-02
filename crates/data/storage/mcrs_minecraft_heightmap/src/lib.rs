@@ -188,7 +188,7 @@ pub fn build_column_heightmaps(
         HeightmapKinds::all(),
         |index| {
             let (blocks, _) = sections.get(index)?.as_ref()?;
-            Some(SectionCells::Palette(&blocks.0))
+            Some(SectionCells::Palette(blocks))
         },
         predicates,
     )
@@ -337,7 +337,7 @@ pub fn rebuild_column_heightmaps(
         layout,
         |index| {
             let (blocks, _) = sections.get(index)?.as_ref()?;
-            Some(SectionCells::Palette(&blocks.0))
+            Some(SectionCells::Palette(blocks))
         },
         predicates,
     );

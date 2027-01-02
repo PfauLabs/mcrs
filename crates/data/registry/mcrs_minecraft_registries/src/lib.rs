@@ -22,10 +22,8 @@ pub use builder::{Coverage, Entry, EntryTable, RegistriesBuilder, RegistryInput,
 pub use declaration::{Content, DataDeclaration, Declaration, DeclarationSources};
 pub use diagnostics::{Diagnostic, Diagnostics, Missing, Referrer};
 pub use mcrs_minecraft_registries_derive::{FromWire, Resolve, registry_value};
-pub use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 pub use mcrs_minecraft_static_registry as static_key;
 pub use mcrs_minecraft_static_registry::static_registry;
-pub use mcrs_minecraft_wire::{FromWire, WireId, WireNames, wire_as_named};
 pub use network::{ClientPacks, NetworkSnapshot};
 pub use origin::Origin;
 pub use refs::{Checked, IdSet, Inline, KeySet, Named, Ref, Refs, Resolved, Wire, WireSet};
@@ -35,5 +33,7 @@ pub use source::Source;
 pub use tag_entry::TagEntry;
 pub use tags::Tags;
 
+#[doc(hidden)]
+pub use mcrs_minecraft_resource_id as __resource_id;
 #[doc(hidden)]
 pub use mcrs_minecraft_static_registry::{__serde, __wire};

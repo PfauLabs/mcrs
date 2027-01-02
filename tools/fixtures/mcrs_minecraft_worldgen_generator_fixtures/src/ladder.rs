@@ -95,7 +95,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         seed,
     );
     let biome = self::biome_id(test_registries(), biome_id).unwrap();
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().len());
+    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().values().len());
     mask.insert(biome.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
@@ -225,7 +225,7 @@ pub fn decode(sections: &[Option<SectionData>]) -> Column {
             if let Some((palette, _)) = section {
                 for (index, cell) in cells.iter_mut().enumerate() {
                     *cell = palette
-                        .get_cell(index & 15, index >> 8, (index >> 4) & 15)
+                        .get(index & 15, index >> 8, (index >> 4) & 15)
                         .unwrap();
                 }
             }

@@ -158,7 +158,7 @@ pub(crate) fn column_biomes_with(
     >,
 ) -> mcrs_minecraft_worldgen_seed_map::ColumnBiomes {
     let end = mcrs_minecraft_worldgen_seed_map::EndBiomes::from_lookup(|key| {
-        mcrs_minecraft_registries::Resolver::id(test_registries(), &key.into()).ok()
+        mcrs_minecraft_resource_id::Resolver::id(test_registries(), &key.into()).ok()
     })
     .expect("the corpus holds the End biomes");
     mcrs_minecraft_worldgen_seed_map::ColumnBiomes::new(source, multi_noise, end)
@@ -196,7 +196,7 @@ pub fn parameter_list_id(
     let key = ResourceKeyBuf::from_location(
         ResourceLocationBuf::read(&name).unwrap_or_else(|e| panic!("{name}: {e}")),
     );
-    mcrs_minecraft_registries::Resolver::id(test_registries(), &key)
+    mcrs_minecraft_resource_id::Resolver::id(test_registries(), &key)
         .unwrap_or_else(|e| panic!("{e}"))
 }
 
@@ -211,8 +211,8 @@ pub fn flat_snapshot(
         .map(|section_y| {
             let block = section_block(section_y)?;
             Some((
-                BlockPalette::homogeneous(block),
-                BiomePalette::homogeneous(0),
+                BlockPalette::Homogeneous(block),
+                BiomePalette::Homogeneous(0),
             ))
         })
         .collect();

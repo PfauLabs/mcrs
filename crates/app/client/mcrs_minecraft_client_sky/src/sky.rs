@@ -272,7 +272,7 @@ fn build_sky_environment(
         dimension_type,
         is_flat,
     } = &**current;
-    let type_id = Id::checked(dimension_type.number(), dimension_types.len());
+    let type_id = Id::checked(dimension_type.number(), dimension_types.values().len());
     let file = type_id.and_then(|id| dimension_types.get(id));
     let clock = file.and_then(|file| file.default_clock);
     let min_y = file.map_or(f32::MIN, |file| file.min_y as f32);
@@ -295,7 +295,7 @@ fn build_sky_environment(
         effects = ?key.effects,
         draws = key.draws(),
         clock = ?clock
-            .and_then(|clock| Id::checked(clock.number(), world_clocks.len()))
+            .and_then(|clock| Id::checked(clock.number(), world_clocks.values().len()))
             .and_then(|clock| world_clocks.name(clock))
             .map(ToString::to_string),
         "built the sky environment"
@@ -924,7 +924,7 @@ mod sky_regression {
 
     #[test]
     fn the_drift_follows_the_default_clock_by_id_and_reads_none_without_one() {
-        let overworld_clock = mcrs_minecraft_registries::Resolver::id(
+        let overworld_clock = mcrs_minecraft_resource_id::Resolver::id(
             mcrs_minecraft_registry_fixtures::test_registries(),
             &ResourceKeyBuf::from_location(
                 mcrs_minecraft_environment_key::world_clock_keys::OVERWORLD

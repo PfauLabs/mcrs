@@ -128,7 +128,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
     let distinct: std::collections::BTreeSet<u8> = column.iter().copied().collect();
     let mut stored = std::collections::BTreeSet::new();
     for palette in &palettes {
-        palette.for_each_distinct(|biome| {
+        palette.for_each_counted(|biome, _| {
             stored.insert(biome);
         });
     }
@@ -175,7 +175,7 @@ fn a_fixed_or_beta_biome_beyond_the_narrow_width_is_refused_once() {
     };
 
     let end = mcrs_minecraft_worldgen_seed_map::EndBiomes::from_lookup(|key| {
-        mcrs_minecraft_registries::Resolver::id(
+        mcrs_minecraft_resource_id::Resolver::id(
             mcrs_minecraft_registry_fixtures::test_registries(),
             &key.into(),
         )
@@ -259,9 +259,9 @@ fn the_shipped_parameter_lists_resolve_into_preset_tables() {
     let lists = mcrs_minecraft_registry_fixtures::test_registries()
         .registry::<MultiNoiseBiomeSourceParameterList>()
         .expect("the loaded registries hold the parameter lists");
-    assert!(!lists.is_empty());
+    assert!(!lists.values().is_empty());
     for (id, name, list) in lists.iter() {
-        let id = Id::checked(id.number(), lists.len()).expect("an id of the registry");
+        let id = Id::checked(id.number(), lists.values().len()).expect("an id of the registry");
         let table = tables.get(id).expect("every list has a resolved table");
         assert_eq!(
             table.climate().values().count(),
@@ -375,7 +375,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     assert!(
         palettes.iter().any(|palette| {
             let mut distinct = 0;
-            palette.for_each_distinct(|_| distinct += 1);
+            palette.for_each_counted(|_, _| distinct += 1);
             distinct > 1
         }),
         "a column with a section of several biomes"
@@ -400,7 +400,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
                         chunk_z * 16 + z as i32,
                     );
                     assert_eq!(
-                        palettes[index].get_cell(x, y, z).unwrap(),
+                        palettes[index].get(x, y, z).unwrap(),
                         plain_pick(block),
                         "block {x},{y},{z} of section {section_y}"
                     );

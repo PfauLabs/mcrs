@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use crate::common::{AIR, Reference, STONE, light_at, registry, state};
-use mcrs_minecraft_chunk::ColumnHeights;
 use mcrs_minecraft_chunk::LightLayer;
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
+use mcrs_minecraft_chunk::PalettedContainer;
+use mcrs_minecraft_chunk::{ChunkBlocks, ColumnHeights, SectionStates};
 use mcrs_minecraft_light_engine::epoch::LightUpdate;
 use mcrs_minecraft_light_engine::field_area::FieldArea;
 use mcrs_minecraft_light_engine::level::{BlockColumn, LightBounds};
 use mcrs_minecraft_light_engine::queue::LightQueue;
-use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 fn bounds() -> LightBounds {
@@ -20,23 +20,23 @@ fn surface_height(x: i32, z: i32) -> i32 {
     20 + step * 13 + (x.rem_euclid(16) / 8) + (z.rem_euclid(16) / 8)
 }
 
-fn section_blocks(pos: SectionPos) -> SectionBlocks {
+fn section_blocks(pos: SectionPos) -> SectionStates {
     let base_y = pos.y * 16;
     let mut solid = 0;
-    let mut blocks = VoxelPalette(PalettedContainer::Homogeneous(state(AIR)));
+    let mut blocks = PalettedContainer::Homogeneous(state(AIR));
     for local_z in 0..SectionPos::SIZE {
         for local_x in 0..SectionPos::SIZE {
             let top = surface_height(pos.x * 16 + local_x as i32, pos.z * 16 + local_z as i32);
             for local_y in 0..SectionPos::SIZE {
                 if base_y + local_y as i32 <= top {
-                    blocks.0.set(local_x, local_y, local_z, state(STONE));
+                    blocks.set(local_x, local_y, local_z, state(STONE));
                     solid += 1;
                 }
             }
         }
     }
     if solid == 0 {
-        return VoxelPalette(PalettedContainer::Homogeneous(state(AIR)));
+        return PalettedContainer::Homogeneous(state(AIR));
     }
     blocks
 }
@@ -62,7 +62,7 @@ fn column_edits(column: ColumnPos) -> Vec<Edit> {
             Edit::LoadSection {
                 entity: 0,
                 pos,
-                blocks: Arc::new(section_blocks(pos)),
+                blocks: ChunkBlocks::new(section_blocks(pos)),
             }
         })
         .collect();
@@ -164,7 +164,7 @@ fn sections_of_a_column_arriving_across_ticks_are_lit_like_one_pass() {
             pump.tick(vec![Edit::LoadSection {
                 entity: 0,
                 pos,
-                blocks: Arc::new(section_blocks(pos)),
+                blocks: ChunkBlocks::new(section_blocks(pos)),
             }]);
         }
         pump.tick(vec![Edit::SetColumnSurface {
@@ -212,7 +212,7 @@ fn a_roof_lit_across_column_seams_matches_one_pass() {
     let roofed = |x: i32, z: i32| (24..56).contains(&x) && (24..56).contains(&z);
     let blocks_of = |pos: SectionPos| {
         let base_y = pos.y * 16;
-        let mut blocks = VoxelPalette(PalettedContainer::Homogeneous(state(AIR)));
+        let mut blocks = PalettedContainer::Homogeneous(state(AIR));
         let mut solid = 0;
         for local in LocalPos::all() {
             let (local_x, local_y, local_z) = (
@@ -223,12 +223,12 @@ fn a_roof_lit_across_column_seams_matches_one_pass() {
             let (x, z) = (pos.x * 16 + local_x as i32, pos.z * 16 + local_z as i32);
             let y = base_y + local_y as i32;
             if y <= 20 || (y == 40 && roofed(x, z)) {
-                blocks.0.set(local_x, local_y, local_z, state(STONE));
+                blocks.set(local_x, local_y, local_z, state(STONE));
                 solid += 1;
             }
         }
         if solid == 0 {
-            return VoxelPalette(PalettedContainer::Homogeneous(state(AIR)));
+            return PalettedContainer::Homogeneous(state(AIR));
         }
         blocks
     };
@@ -241,7 +241,7 @@ fn a_roof_lit_across_column_seams_matches_one_pass() {
                 Edit::LoadSection {
                     entity: 0,
                     pos,
-                    blocks: Arc::new(blocks_of(pos)),
+                    blocks: ChunkBlocks::new(blocks_of(pos)),
                 }
             })
             .collect();
@@ -271,7 +271,7 @@ fn a_shaft_lights_a_tunnel_across_chunk_seams() {
     };
 
     let blocks_of = |pos: SectionPos| {
-        let mut blocks = VoxelPalette(PalettedContainer::Homogeneous(state(AIR)));
+        let mut blocks = PalettedContainer::Homogeneous(state(AIR));
         let mut solid = 0;
         for local in LocalPos::all() {
             let (local_x, local_y, local_z) = (
@@ -285,12 +285,12 @@ fn a_shaft_lights_a_tunnel_across_chunk_seams() {
                 pos.z * 16 + local_z as i32,
             );
             if !open(x, y, z) {
-                blocks.0.set(local_x, local_y, local_z, state(STONE));
+                blocks.set(local_x, local_y, local_z, state(STONE));
                 solid += 1;
             }
         }
         if solid == 0 {
-            return VoxelPalette(PalettedContainer::Homogeneous(state(AIR)));
+            return PalettedContainer::Homogeneous(state(AIR));
         }
         blocks
     };
@@ -304,7 +304,7 @@ fn a_shaft_lights_a_tunnel_across_chunk_seams() {
                     Edit::LoadSection {
                         entity: 0,
                         pos,
-                        blocks: Arc::new(blocks_of(pos)),
+                        blocks: ChunkBlocks::new(blocks_of(pos)),
                     }
                 })
                 .collect();

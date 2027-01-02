@@ -10,7 +10,7 @@ use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
@@ -27,7 +27,7 @@ use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::spawn_server_entity;
 use mcrs_minecraft_engine_physics_fixtures::{moving_state, rest_of, spawn_moving};
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
+use mcrs_minecraft_engine_section::{SectionIndex, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionPlugin;
@@ -88,7 +88,7 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
                 index.land(
                     pos,
                     section,
-                    ChunkBlocks::new(SectionStates::homogeneous(state)),
+                    ChunkBlocks::new(SectionStates::Homogeneous(state)),
                     None,
                     Ticking::Static,
                 );

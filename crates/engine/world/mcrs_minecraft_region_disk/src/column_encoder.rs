@@ -56,7 +56,9 @@ pub(crate) fn intern_blocks(
 ) -> Result<(), RegionDiskError> {
     for section in &column.sections {
         let mut states = Vec::new();
-        section.blocks.for_each_distinct(|state| states.push(state));
+        section
+            .blocks
+            .for_each_counted(|state, _| states.push(state));
         for state in states {
             if map.contains_key(&state.number()) {
                 continue;
@@ -93,12 +95,14 @@ pub(crate) fn intern_biomes(
         .ok_or(RegionDiskError::NoBiomes)?;
     for section in &column.sections {
         let mut values = Vec::new();
-        section.biomes.for_each_distinct(|value| values.push(value));
+        section
+            .biomes
+            .for_each_counted(|value, _| values.push(value));
         for value in values {
             if map.contains_key(&value) {
                 continue;
             }
-            let id = Id::checked(u16::from(value), biomes.len())
+            let id = Id::checked(u16::from(value), biomes.values().len())
                 .ok_or(RegionDiskError::UnknownBiome(value))?;
             let name = biomes
                 .name(id)
@@ -173,7 +177,7 @@ fn container_of(
     map: &FxHashMap<u16, VoxelId>,
 ) -> Result<PalettedContainer<VoxelId, { SectionPos::SIZE }>, RegionDiskError> {
     let mut unknown = None;
-    blocks.for_each_distinct(|value| {
+    blocks.for_each_counted(|value, _| {
         if !map.contains_key(&value.number()) {
             unknown = Some(value.number());
         }
@@ -181,10 +185,7 @@ fn container_of(
     if let Some(id) = unknown {
         return Err(RegionDiskError::UnknownBlock(id));
     }
-    Ok(blocks
-        .0
-        .0
-        .map(|value| map.get(&value.number()).copied().unwrap_or_default()))
+    Ok(blocks.map(|value| map.get(&value.number()).copied().unwrap_or_default()))
 }
 
 fn container_of_biomes(
@@ -192,7 +193,7 @@ fn container_of_biomes(
     map: &FxHashMap<u8, u8>,
 ) -> Result<PalettedContainer<u8, { SectionPos::SIZE }>, RegionDiskError> {
     let mut unknown = None;
-    biomes.for_each_distinct(|value| {
+    biomes.for_each_counted(|value, _| {
         if !map.contains_key(&value) {
             unknown = Some(value);
         }
@@ -200,9 +201,7 @@ fn container_of_biomes(
     if let Some(id) = unknown {
         return Err(RegionDiskError::UnknownBiome(id));
     }
-    Ok(biomes
-        .0
-        .map(|value| map.get(&value).copied().unwrap_or_default()))
+    Ok(biomes.map(|value| map.get(&value).copied().unwrap_or_default()))
 }
 
 fn saved_ticks(

@@ -22,7 +22,7 @@ pub(crate) fn block_palettes(layers: &[StateLayer], layout: ColumnLayout) -> Vec
 fn section(layers: &[StateLayer], min_y: i32, section_y: i32) -> BlockPalette {
     let bottom = section_y.saturating_mul(SECTION_HEIGHT);
     let top = bottom.saturating_add(SECTION_HEIGHT);
-    let mut palette = BlockPalette::homogeneous(VoxelId::default());
+    let mut palette = BlockPalette::Homogeneous(VoxelId::default());
     let mut y = min_y;
     for layer in layers {
         if y >= top {
@@ -63,7 +63,7 @@ mod tests {
             },
         ];
         let palettes = block_palettes(&layers, layout);
-        let at = |y: usize, x: usize, z: usize| palettes[0].get_cell(x, y, z).expect("inside");
+        let at = |y: usize, x: usize, z: usize| palettes[0].get(x, y, z).expect("inside");
         assert_eq!(
             [
                 at(0, 0, 0),

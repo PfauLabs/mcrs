@@ -1,12 +1,12 @@
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::mem;
 use std::sync::Arc;
 
 use crate::declaration::{Content, Declaration};
 use crate::diagnostics::{Diagnostic, Diagnostics, Missing, Referrer};
 use crate::origin::Origin;
-use crate::registries::{Erased, Kind, Registries, Stage, Table};
+use crate::registries::{Kind, Registries, Stage, Table};
 use crate::registry::Names;
 use crate::source::Source;
 use crate::tags::TagTable;
@@ -84,39 +84,19 @@ pub trait RegistryInput<'s> {
         TagFill::default()
     }
 
-    fn origins(&self, _stage: Stage) -> Vec<Origin> {
+    fn origins(&self) -> Vec<Origin> {
         Vec::new()
     }
 }
 
 pub struct RegistriesBuilder {
     declarations: Vec<Declaration>,
-    previous: Option<Registries>,
 }
 
 impl RegistriesBuilder {
     pub fn new(declarations: Vec<Declaration>) -> Result<Self, Diagnostics> {
         check(&declarations)?;
-        Ok(Self {
-            declarations,
-            previous: None,
-        })
-    }
-
-    #[must_use]
-    pub fn reload(previous: &Registries) -> Self {
-        let declarations = (previous.tables())
-            .map(|table| Declaration {
-                key: table.key.clone(),
-                stage: table.stage,
-                kind: table.kind.clone(),
-                names: Vec::new(),
-            })
-            .collect();
-        Self {
-            declarations,
-            previous: Some(previous.clone()),
-        }
+        Ok(Self { declarations })
     }
 
     #[must_use]
@@ -124,37 +104,22 @@ impl RegistriesBuilder {
         &self.declarations
     }
 
-    #[must_use]
-    pub fn previous(&self) -> Option<&Registries> {
-        self.previous.as_ref()
-    }
-
     pub fn build<'s, I: RegistryInput<'s>>(
         self,
         mut input: I,
     ) -> Result<(Registries, Diagnostics), Diagnostics> {
-        let Self {
-            mut declarations,
-            previous,
-        } = self;
-        let world: Arc<[Origin]> = match &previous {
-            Some(previous) => Arc::clone(&previous.world_origins),
-            None => input.origins(Stage::World).into(),
-        };
-        let reload: Arc<[Origin]> = input.origins(Stage::Reloadable).into();
-        let mut registries = Registries::new(Vec::new(), world, reload);
+        let Self { mut declarations } = self;
+        let mut registries = Registries::new(Vec::new(), input.origins().into());
         let mut diagnostics = Diagnostics::default();
         for stage in Stage::ALL {
             let mut report = Report::default();
             let mut decoding = Vec::new();
-            let origins = registries.origins(stage).len();
+            let origins = registries.origins().len();
             for declaration in &mut declarations {
                 if declaration.stage != stage {
                     continue;
                 }
-                let held = (previous.as_ref())
-                    .and_then(|previous| previous.table(declaration.key.as_location()));
-                let Some(filled) = fill(&mut input, declaration, held, origins, &mut report) else {
+                let Some(filled) = fill(&mut input, declaration, origins, &mut report) else {
                     continue;
                 };
                 if let (Kind::Data(_), Some(sources)) = (&declaration.kind, filled.sources) {
@@ -166,7 +131,7 @@ impl RegistriesBuilder {
                     kind: declaration.kind.clone(),
                     names: filled.names,
                     tags: Arc::new(filled.tags),
-                    registry: filled.kept,
+                    registry: None,
                 });
             }
             diagnostics.extend(report.skipped);
@@ -190,8 +155,7 @@ impl RegistriesBuilder {
         let tables = (declarations.iter())
             .filter_map(|declaration| registries.table(declaration.key.as_location()).cloned())
             .collect();
-        let (world, reload) = (registries.world_origins, registries.reload_origins);
-        Ok((Registries::new(tables, world, reload), diagnostics))
+        Ok((Registries::new(tables, registries.origins), diagnostics))
     }
 }
 
@@ -226,7 +190,7 @@ impl Report {
         &mut self,
         registry: &ResourceLocationBuf,
         entries: usize,
-        tags: Vec<(ResourceLocationBuf, Option<Vec<u16>>)>,
+        tags: Vec<(ResourceLocationBuf, Vec<u16>)>,
     ) -> Option<TagTable> {
         match TagTable::new(entries, tags) {
             Ok(tags) => Some(tags),
@@ -276,7 +240,6 @@ impl Report {
 struct Filled<'s> {
     names: Arc<Names>,
     tags: TagTable,
-    kept: Option<Erased>,
     sources: Option<Vec<Source<'s>>>,
 }
 
@@ -310,25 +273,16 @@ fn check(declarations: &[Declaration]) -> Result<(), Diagnostics> {
 fn fill<'s, I: RegistryInput<'s>>(
     input: &mut I,
     declaration: &mut Declaration,
-    held: Option<&Table>,
     origins: usize,
     report: &mut Report,
 ) -> Option<Filled<'s>> {
-    let kept = held.filter(|_| declaration.stage < Stage::Reloadable);
-    let (names, registry, sources) = if let Some(table) = kept {
-        (Arc::clone(&table.names), table.registry.clone(), None)
-    } else {
-        let entries = input.entries(declaration);
-        let (names, sources) = collect(declaration, entries, origins, report)?;
-        (names, None, sources)
-    };
+    let entries = input.entries(declaration);
+    let (names, sources) = collect(declaration, entries, origins, report)?;
     let filled = input.tags(declaration, EntryTable(&names));
     let tags = report.accept(&declaration.key, names.len(), filled);
-    let numbered = number(held.map(|table| &*table.tags), tags);
     Some(Filled {
-        tags: report.tags(&declaration.key, names.len(), numbered)?,
+        tags: report.tags(&declaration.key, names.len(), tags)?,
         names,
-        kept: registry,
         sources,
     })
 }
@@ -359,7 +313,7 @@ fn collect<'s>(
             continue;
         }
         if origin.is_some_and(|at| at >= origins) {
-            let message = "the origin is not in the origin list of the stage";
+            let message = "the origin is not in the origin list";
             report.errors.push(Diagnostic::entry(key, &name, message));
             continue;
         }
@@ -381,33 +335,8 @@ fn collect<'s>(
     Some((names, data.then_some(sources)))
 }
 
-fn number(
-    previous: Option<&TagTable>,
-    tags: Vec<(ResourceLocationBuf, Vec<u16>)>,
-) -> Vec<(ResourceLocationBuf, Option<Vec<u16>>)> {
-    let Some(previous) = previous else {
-        return (tags.into_iter())
-            .map(|(name, members)| (name, Some(members)))
-            .collect();
-    };
-    let index: HashMap<ResourceLocationBuf, usize> = (tags.iter().enumerate())
-        .map(|(at, (name, _))| (name.clone(), at))
-        .collect();
-    let mut slots: Vec<Option<(ResourceLocationBuf, Vec<u16>)>> =
-        tags.into_iter().map(Some).collect();
-    let mut numbered = Vec::with_capacity(slots.len());
-    for name in previous.names() {
-        let members = (index.get(name))
-            .and_then(|&at| slots.get_mut(at)?.take())
-            .map(|(_, members)| members);
-        numbered.push((name.clone(), members));
-    }
-    numbered.extend((slots.into_iter().flatten()).map(|(name, members)| (name, Some(members))));
-    numbered
-}
-
-fn origin_id(registries: &Registries, stage: Stage, origin: Option<usize>) -> Option<String> {
-    let origin = registries.origins(stage).get(origin?)?;
+fn origin_id(registries: &Registries, origin: Option<usize>) -> Option<String> {
+    let origin = registries.origins().get(origin?)?;
     Some(origin.id().to_owned())
 }
 
@@ -460,7 +389,7 @@ fn decode(
             errors.push(Diagnostic::Entry {
                 registry: key.clone(),
                 entry: entry.clone(),
-                pack: origin_id(registries, table.stage, origin),
+                pack: origin_id(registries, origin),
                 file: files.get(at).copied().flatten().map(str::to_owned),
                 field: error.path().map(str::to_owned),
                 message: error.message().to_owned(),
@@ -508,7 +437,6 @@ fn validate(
                     entry: entry.clone(),
                     pack: origin_id(
                         registries,
-                        table.stage,
                         number.and_then(|number| table.names.origin(number)),
                     ),
                     file: None,

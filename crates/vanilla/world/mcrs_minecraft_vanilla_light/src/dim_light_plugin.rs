@@ -82,7 +82,7 @@ fn feed_light_edits(
             queue(Edit::LoadSection {
                 pos: change.pos,
                 entity: change.section.to_bits(),
-                blocks: Arc::clone(&section_blocks.0),
+                blocks: section_blocks.clone(),
             });
         }
     }

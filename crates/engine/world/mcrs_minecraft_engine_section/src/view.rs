@@ -2,7 +2,7 @@ use bevy_ecs::prelude::{Entity, Query};
 use bevy_ecs::system::{ResMut, SystemParam};
 use mcrs_minecraft_random_tick::TickingSectionMut;
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, SectionVolume, Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, Unavailable, Volume,
 };
 use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
@@ -85,7 +85,7 @@ fn section(
         return Err(Unavailable::Outside);
     }
     let blocks = index.blocks(at).ok_or(Unavailable::Unloaded)?;
-    Ok(PalettedSection(&blocks.0.0))
+    Ok(PalettedSection(blocks))
 }
 
 fn access(index: &SectionIndex, layout: ColumnLayout, at: SectionPos, granted: Access) -> Access {
@@ -120,8 +120,6 @@ impl BlockVolume for DimensionView<'_> {
         section(self.index, self.layout, at)
     }
 }
-
-impl SectionVolume for DimensionView<'_> {}
 
 impl Volume for DimensionViewMut<'_> {
     fn bounds(&self) -> BoundingBox {
@@ -164,15 +162,13 @@ impl BlockVolumeMut for DimensionViewMut<'_> {
     }
 }
 
-impl SectionVolume for DimensionViewMut<'_> {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::palette::air_section;
     use crate::section::Ticking;
     use bevy_ecs::system::SystemState;
     use bevy_ecs::world::World;
+    use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
     use mcrs_voxel::BlockStateId;
 
     #[test]
@@ -183,7 +179,13 @@ mod tests {
         index.insert(loaded, world.spawn_empty().id());
         index.insert(generating, world.spawn_empty().id());
         let entity = index.get(loaded).expect("an indexed section");
-        index.land(loaded, entity, air_section(), None, Ticking::Static);
+        index.land(
+            loaded,
+            entity,
+            ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
+            None,
+            Ticking::Static,
+        );
         let dimension = world.spawn((index, DimensionTypeConfig::new(0, 32))).id();
 
         let mut state: SystemState<WorldViewMut> = SystemState::new(&mut world);

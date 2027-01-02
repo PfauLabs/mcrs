@@ -1,12 +1,12 @@
 use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
-use mcrs_minecraft_chunk::{LightLayer, PalettedContainer, VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, LightLayer, PalettedContainer, SectionStates, VoxelId};
 use mcrs_minecraft_core::{Direction, LightLevel};
 use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
 use mcrs_minecraft_light_engine::epoch::EpochStats;
 use mcrs_minecraft_light_engine::level::LightBounds;
-use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_minecraft_voxel_shape::{Aabb, VoxelShape};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
@@ -48,8 +48,8 @@ pub fn state(block: VoxelId) -> BlockStateId {
     BlockStateId::checked(block.0, 10).expect("a block of the test table")
 }
 
-pub fn filled(block: VoxelId) -> SectionBlocks {
-    VoxelPalette(PalettedContainer::Homogeneous(state(block)))
+pub fn filled(block: VoxelId) -> SectionStates {
+    PalettedContainer::Homogeneous(state(block))
 }
 
 fn emitter(emission: u8) -> LightProperties {
@@ -140,7 +140,7 @@ impl LightWorldExt for LightWorld {
             return self.registry().outside();
         }
         match self.section(SectionPos::from(pos)) {
-            Some(section) => section.blocks.get(LocalPos::from(pos)).into(),
+            Some(section) => section.blocks.get_local(LocalPos::from(pos)).into(),
             None => self.registry().unloaded(),
         }
     }
@@ -161,7 +161,7 @@ impl TestWorld {
                     (0..sections_x).map(move |x| Edit::LoadSection {
                         entity: 0,
                         pos: SectionPos::new(x, y, z),
-                        blocks: Arc::new(filled(AIR)),
+                        blocks: ChunkBlocks::new(filled(AIR)),
                     })
                 })
             })

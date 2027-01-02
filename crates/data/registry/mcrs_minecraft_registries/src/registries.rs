@@ -78,16 +78,11 @@ pub(crate) struct Table {
 pub struct Registries {
     tables: Arc<Vec<Table>>,
     index: Arc<hashbrown::HashMap<ResourceLocationBuf, usize>>,
-    pub(crate) world_origins: Arc<[Origin]>,
-    pub(crate) reload_origins: Arc<[Origin]>,
+    pub(crate) origins: Arc<[Origin]>,
 }
 
 impl Registries {
-    pub(crate) fn new(
-        tables: Vec<Table>,
-        world_origins: Arc<[Origin]>,
-        reload_origins: Arc<[Origin]>,
-    ) -> Self {
+    pub(crate) fn new(tables: Vec<Table>, origins: Arc<[Origin]>) -> Self {
         let index = tables
             .iter()
             .enumerate()
@@ -96,8 +91,7 @@ impl Registries {
         Self {
             tables: Arc::new(tables),
             index: Arc::new(index),
-            world_origins,
-            reload_origins,
+            origins,
         }
     }
 
@@ -162,12 +156,7 @@ impl Registries {
         key: ResourceLocation<'_>,
     ) -> Option<impl Iterator<Item = (&'s ResourceLocationBuf, &'s [u16])> + use<'s>> {
         let table = self.table(key)?;
-        Some(
-            table
-                .tags
-                .resolved()
-                .map(|(_, name, members)| (name, members)),
-        )
+        Some(table.tags.iter().map(|(_, name, members)| (name, members)))
     }
 
     pub fn tags<R: Registered>(&self) -> Option<Tags<R>> {
@@ -191,12 +180,7 @@ impl Registries {
 
     pub fn origin<R: Registered>(&self, id: Id<R>) -> Option<&Origin> {
         let table = self.table(key_of::<R>())?;
-        self.origins(table.stage)
-            .get(table.names.origin(id.number())?)
-    }
-
-    pub fn ptr_eq(a: &Registries, b: &Registries) -> bool {
-        Arc::ptr_eq(&a.tables, &b.tables)
+        self.origins.get(table.names.origin(id.number())?)
     }
 
     pub(crate) fn tables(&self) -> impl Iterator<Item = &Table> {
@@ -217,11 +201,8 @@ impl Registries {
         Arc::make_mut(&mut self.tables).push(table);
     }
 
-    pub(crate) fn origins(&self, stage: Stage) -> &[Origin] {
-        match stage {
-            Stage::Reloadable => &self.reload_origins,
-            _ => &self.world_origins,
-        }
+    pub(crate) fn origins(&self) -> &[Origin] {
+        &self.origins
     }
 }
 

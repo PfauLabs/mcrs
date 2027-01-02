@@ -18,10 +18,8 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{Direction, DirectionSet};
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_sound_key::registry_keys::BlockSoundSet;
-use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_voxel_shape::{Aabb, is_full_face};
 use mcrs_molang_vm::ScalarVm;
 use mcrs_voxel::BlockStateId;
@@ -54,12 +52,6 @@ pub struct ShapeId(pub u32);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LootId(pub u16);
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ExperienceId(pub u16);
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SoundSetId(pub u16);
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct FluidState {
@@ -98,9 +90,7 @@ pub struct BlockStateData {
     pub instrument: NoteBlockInstrument,
     pub redstone_power: u8,
     pub loot: Option<LootId>,
-    pub experience: Option<ExperienceId>,
     pub fluid: Option<FluidState>,
-    pub sound_set: Option<SoundSetId>,
     pub block_entity: Option<BlockEntityType>,
     pub flags: BlockStateFlags,
 }
@@ -211,8 +201,6 @@ pub struct BlockDefinitions {
     states: Box<[BlockStateData]>,
     shapes: Vec<Box<[Aabb]>>,
     loot: Vec<ResourceLocationBuf>,
-    experience: Vec<IntProvider>,
-    sound_sets: Vec<ResourceKeyBuf<BlockSoundSet>>,
     filters: Vec<PlacementFilter>,
     filter_of: FxHashMap<BlockStateId, u16>,
     support_of: FxHashMap<BlockStateId, ShapeId>,
@@ -224,7 +212,7 @@ pub struct BlockDefinitions {
 }
 
 const _: () = assert!(size_of::<Id<Block>>() == 2);
-const _: () = assert!(size_of::<BlockStateData>() <= 52);
+const _: () = assert!(size_of::<BlockStateData>() <= 44);
 
 impl BlockDefinitions {
     #[inline]
@@ -244,15 +232,6 @@ impl BlockDefinitions {
 
     pub fn loot_table_count(&self) -> usize {
         self.loot.len()
-    }
-
-    #[inline]
-    pub fn experience_drop(&self, id: ExperienceId) -> Option<&IntProvider> {
-        self.experience.get(usize::from(id.0))
-    }
-
-    pub fn sound_set(&self, id: SoundSetId) -> Option<&ResourceKeyBuf<BlockSoundSet>> {
-        self.sound_sets.get(usize::from(id.0))
     }
 
     pub fn state_count(&self) -> usize {
@@ -381,28 +360,6 @@ impl BlockDefinitions {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
-pub struct BlockSoundSets(Box<[Id<BlockSoundSet>]>);
-
-impl BlockSoundSets {
-    pub fn resolve(
-        blocks: &BlockDefinitions,
-        id_of: impl Fn(&ResourceKeyBuf<BlockSoundSet>) -> Option<Id<BlockSoundSet>>,
-    ) -> Result<Self, ResourceKeyBuf<BlockSoundSet>> {
-        blocks
-            .sound_sets
-            .iter()
-            .map(|key| id_of(key).ok_or_else(|| key.clone()))
-            .collect::<Result<_, _>>()
-            .map(BlockSoundSets)
-    }
-
-    pub fn get(&self, id: SoundSetId) -> Option<Id<BlockSoundSet>> {
-        self.0.get(usize::from(id.0)).copied()
-    }
-}
-
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct Blocks(pub Arc<BlockDefinitions>);
 
 impl std::ops::Deref for Blocks {
@@ -517,9 +474,7 @@ const UNCLAIMED: BlockStateData = BlockStateData {
     instrument: NoteBlockInstrument::Harp,
     redstone_power: 0,
     loot: None,
-    experience: None,
     fluid: None,
-    sound_set: None,
     block_entity: None,
     flags: BlockStateFlags::empty(),
 };
@@ -530,8 +485,6 @@ struct Builder {
     shapes: Vec<Box<[Aabb]>>,
     shape_ids: FxHashMap<Vec<u32>, ShapeId>,
     loot: Interner<ResourceLocationBuf>,
-    experience: Vec<IntProvider>,
-    sound_sets: Interner<ResourceKeyBuf<BlockSoundSet>>,
     filters: Vec<PlacementFilter>,
     filter_of: FxHashMap<BlockStateId, u16>,
     support_of: FxHashMap<BlockStateId, ShapeId>,
@@ -564,8 +517,6 @@ impl Builder {
             shapes: Vec::new(),
             shape_ids: FxHashMap::with_hasher(FxBuildHasher),
             loot: Interner::default(),
-            experience: Vec::new(),
-            sound_sets: Interner::default(),
             filters: Vec::new(),
             filter_of: FxHashMap::default(),
             support_of: FxHashMap::default(),
@@ -595,15 +546,6 @@ impl Builder {
 
     fn intern_loot(&mut self, table: &ResourceLocationBuf) -> LootId {
         LootId(self.loot.intern(table))
-    }
-
-    fn intern_experience(&mut self, drop: IntProvider) -> ExperienceId {
-        if let Some(index) = self.experience.iter().position(|v| *v == drop) {
-            ExperienceId(index as u16)
-        } else {
-            self.experience.push(drop);
-            ExperienceId(self.experience.len() as u16 - 1)
-        }
     }
 
     #[expect(clippy::too_many_lines, reason = "each error reads against its check")]
@@ -866,14 +808,6 @@ impl Builder {
             .loot
             .as_ref()
             .map(|table| self.intern_loot(table));
-        let experience = components
-            .experience_drop
-            .clone()
-            .map(|drop| self.intern_experience(drop));
-        let sound_set = components
-            .block_sound_set
-            .as_ref()
-            .map(|set| SoundSetId(self.sound_sets.intern(set)));
         let fluid = components.fluid_state.as_ref().map(|fluid| FluidState {
             fluid: fluid.fluid.id(),
             level: fluid.level,
@@ -902,9 +836,7 @@ impl Builder {
                 .0,
             redstone_power: components.redstone_producer.map_or(0, |p| p.power),
             loot,
-            experience,
             fluid,
-            sound_set,
             block_entity: components
                 .block_entity
                 .map(|block_entity| block_entity.kind),
@@ -964,8 +896,6 @@ impl Builder {
             states: std::mem::take(&mut self.states).into_boxed_slice(),
             shapes: std::mem::take(&mut self.shapes),
             loot: std::mem::take(&mut self.loot).into_values(),
-            experience: std::mem::take(&mut self.experience),
-            sound_sets: std::mem::take(&mut self.sound_sets).into_values(),
             filters: std::mem::take(&mut self.filters),
             filter_of: std::mem::take(&mut self.filter_of),
             support_of: std::mem::take(&mut self.support_of),
@@ -1406,64 +1336,6 @@ mod tests {
         };
         assert!(!solid(lit));
         assert!(solid(unlit));
-    }
-
-    #[test]
-    fn a_state_names_the_sound_set_its_components_state_or_none() {
-        let pot = file(
-            "minecraft:decorated_pot",
-            0,
-            r#", "properties": { "cracked": [true, false] }"#,
-            r#", "permutations": [
-                { "condition": "q.block_state('cracked') == true",
-                  "components": { "mcrs:block_sound_set": "minecraft:decorated_pot_cracked" } },
-                { "condition": "q.block_state('cracked') == false",
-                  "components": { "mcrs:block_sound_set": "minecraft:decorated_pot" } }
-            ]"#,
-        );
-        let definitions = build(&[pot, file("minecraft:water", 2, "", "")]).unwrap();
-        let states: Vec<BlockStateId> = definitions
-            .blocks()
-            .iter()
-            .flat_map(|block| (0..block.state_count).filter_map(|offset| block.state_at(offset)))
-            .collect();
-        let set_of = |state: usize| {
-            definitions
-                .state(states[state])
-                .sound_set
-                .and_then(|id| definitions.sound_set(id))
-                .map(ResourceKeyBuf::as_str)
-        };
-        assert_eq!(set_of(0), Some("minecraft:decorated_pot_cracked"));
-        assert_eq!(set_of(1), Some("minecraft:decorated_pot"));
-        assert_eq!(set_of(2), None);
-
-        const LOADED: [&str; 3] = [
-            "minecraft:stone",
-            "minecraft:decorated_pot",
-            "minecraft:decorated_pot_cracked",
-        ];
-        let id_of = |names: &'static [&'static str]| {
-            move |key: &ResourceKeyBuf<BlockSoundSet>| {
-                let at = names.iter().position(|name| *name == key.as_str())?;
-                Id::checked(u16::try_from(at).ok()?, names.len())
-            }
-        };
-        let missing =
-            BlockSoundSets::resolve(&definitions, id_of(&["minecraft:decorated_pot"])).unwrap_err();
-        assert_eq!(missing.as_str(), "minecraft:decorated_pot_cracked");
-
-        let resolved = BlockSoundSets::resolve(&definitions, id_of(&LOADED)).unwrap();
-        let resolved_of = |state: usize| {
-            definitions
-                .state(states[state])
-                .sound_set
-                .and_then(|id| resolved.get(id))
-                .and_then(|id| LOADED.get(id.index()).copied())
-        };
-        assert_eq!(resolved_of(0), Some("minecraft:decorated_pot_cracked"));
-        assert_eq!(resolved_of(1), Some("minecraft:decorated_pot"));
-        assert_eq!(resolved_of(2), None);
     }
 
     #[test]

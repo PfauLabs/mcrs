@@ -32,7 +32,7 @@ pub fn bake_loot_tables(
     let baked = baker::bake(definitions, registries, &names, &entries, &mut issues)?;
     let tables = baked.tables.into_boxed_slice();
     let reads = baked.reads.into_boxed_slice();
-    let named = files.len();
+    let named = files.values().len();
     let by_block = (0..definitions.loot_table_count())
         .map(|number| {
             let name = u16::try_from(number)

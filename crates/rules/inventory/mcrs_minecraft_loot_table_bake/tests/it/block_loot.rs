@@ -253,7 +253,13 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
     for (block, kind, terms, passes) in cases {
         let state = state(&format!("minecraft:{block}"), &[]);
         let table = block_table(&loot.tables, state);
-        let (out, _) = roll(&loot, table, &context(state, None), &BlockHost::none(), 0);
+        let (out, _) = roll(
+            &loot,
+            table,
+            &context(state, None),
+            &BlockHost::<_, ()>::new(|_| None),
+            0,
+        );
         assert_eq!(!out.is_empty(), passes, "{kind} {terms}");
     }
 }

@@ -11,7 +11,7 @@ fn every_noise_settings_compiles_into_a_router_from_the_loaded_set() {
     let registry = set
         .registry::<NoiseGeneratorSettings>()
         .expect("the set holds the noise settings registry");
-    assert_eq!(registry.len(), 8);
+    assert_eq!(registry.values().len(), 8);
 
     for (_, name, settings) in registry.iter() {
         let states = RefCell::new(BTreeMap::<String, u16>::new());

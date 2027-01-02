@@ -63,7 +63,7 @@ pub fn corpus_features() -> &'static LoadedFeatures {
 }
 
 fn placed_feature_tags() -> BTreeMap<ResourceLocationBuf, Vec<ResourceLocationBuf>> {
-    use mcrs_minecraft_registries::Namer;
+    use mcrs_minecraft_resource_id::Namer;
 
     let registries = test_registries();
     let tags = registries
@@ -144,7 +144,7 @@ pub fn try_build_program(
 
 pub fn possible_biome_mask(source: &mcrs_minecraft_biome::source::BiomeSource) -> FixedBitSet {
     let registries = test_registries();
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().len());
+    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().values().len());
     for name in mcrs_minecraft_worldgen_generator::features::possible_biomes(
         source,
         registries,

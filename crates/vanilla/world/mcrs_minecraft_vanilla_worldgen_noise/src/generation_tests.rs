@@ -283,7 +283,7 @@ fn region_of(
                     (0..ColumnBlocks::SECTION_VOLUME)
                         .map(|index| {
                             blocks
-                                .get_cell(index & 15, index >> 8, (index >> 4) & 15)
+                                .get(index & 15, index >> 8, (index >> 4) & 15)
                                 .unwrap()
                                 .into()
                         })
@@ -609,8 +609,8 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
             let local = mcrs_voxel::LocalPos::from_index(cell);
             let (x, ly, z) = (local.x() as usize, local.y() as usize, local.z() as usize);
             assert_eq!(
-                got.get_cell(x, ly, z).map(VoxelId::from),
-                want.0.get_cell(x, ly, z),
+                got.get(x, ly, z).map(VoxelId::from),
+                want.0.get(x, ly, z),
                 "{placement:?}: section {y} diverged at ({x}, {ly}, {z})"
             );
         }
@@ -1203,7 +1203,7 @@ fn a_filled_column_lays_its_bedrock_floor() {
         .as_ref()
         .expect("the bottom section carries blocks");
     let mut states = Vec::with_capacity(ColumnBlocks::SECTION_VOLUME);
-    palette.0.for_each(|state| states.push(state));
+    palette.for_each(|state| states.push(state));
     assert!(
         states[..256].iter().all(|state| *state == bedrock),
         "the bottom of the world is open: the material rules never ran over this dispatch"
@@ -1213,7 +1213,8 @@ fn a_filled_column_lays_its_bedrock_floor() {
 #[test]
 fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     use mcrs_minecraft_biome::source::BiomeSource;
-    use mcrs_minecraft_registries::{Named, Resolve, Resolver};
+    use mcrs_minecraft_registries::Named;
+    use mcrs_minecraft_resource_id::{Resolve, Resolver};
 
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_worldgen_terrain::fill_pooled;
@@ -1262,7 +1263,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
         for (x, y, z) in
             (0..16).flat_map(|x| (0..16).flat_map(move |y| (0..16).map(move |z| (x, y, z))))
         {
-            assert_eq!(biomes.get_cell(x, y, z), Some(desert));
+            assert_eq!(biomes.get(x, y, z), Some(desert));
             cells += 1;
         }
     }

@@ -1,8 +1,9 @@
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
 use mcrs_minecraft_item::{ItemHoverMap, ItemValue};
 use mcrs_minecraft_item_table::ItemDefinitionFile;
-use mcrs_minecraft_registries::{Named, Registries, Resolve};
+use mcrs_minecraft_registries::{Named, Registries};
 use mcrs_minecraft_registry_fixtures::{assets, test_registries};
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_minecraft_text::{ItemHover, TextMap};
 use mcrs_minecraft_worldgen_fixtures::json_files;
 use serde_json::{Map, Value, json};

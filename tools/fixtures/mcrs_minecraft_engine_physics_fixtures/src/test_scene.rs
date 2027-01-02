@@ -15,7 +15,7 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::Hit;
@@ -43,8 +43,8 @@ use crate::moving_entity::{mob_start, moving_state, rest_of, spawn_server_entity
 use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
-    WorldViewMut, reconcile_columns,
+    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking, WorldViewMut,
+    reconcile_columns,
 };
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -84,7 +84,7 @@ pub fn load_section(world: &mut World, dimension: Entity, at: SectionPos, state:
         return;
     };
     index.insert(at, section);
-    let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
+    let blocks = ChunkBlocks::new(SectionStates::Homogeneous(state));
     index.land(at, section, blocks, None, Ticking::Static);
     world.write_message(SectionStageChanged::spawned(section, at, dimension, stage));
     let _ = world.run_system_once(reconcile_columns);

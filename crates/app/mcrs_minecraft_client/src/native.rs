@@ -574,7 +574,7 @@ fn log_registry_counts(registries: Res<CurrentRegistries>) {
     ) -> usize {
         registries
             .registry::<V>()
-            .map_or(0, mcrs_minecraft_registries::Registry::len)
+            .map_or(0, |registry| registry.values().len())
     }
     info!(
         dimension_types = count::<DimensionTypeFile>(&registries),

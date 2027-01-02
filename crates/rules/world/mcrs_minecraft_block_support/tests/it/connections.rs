@@ -22,8 +22,9 @@ use mcrs_minecraft_simulation::{
     SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
-use mcrs_minecraft_volume::{Access, BlockVolume, BlockVolumeMut, Denied, Unavailable, Volume};
-use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut, SparseVolume};
+use mcrs_minecraft_volume::{
+    Access, BlockVolume, BlockVolumeMut, BoxVolume, Denied, Unavailable, Volume,
+};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 use super::{P, Props, block_and_props};
@@ -55,7 +56,7 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
 static FACTS: LazyLock<BlockFacts<WorldKinds>> =
     LazyLock::new(|| BlockFacts::bake(RULES.0).expect("the states fit the table"));
 
-struct Host(SparseVolume);
+struct Host(BoxVolume);
 
 impl Host {
     fn new() -> Self {
@@ -63,18 +64,11 @@ impl Host {
     }
 
     fn with_top(top: i32) -> Self {
-        let mut volume = SparseVolume::new(BoundingBox {
-            min: BlockPos::new(-64, 0, -64),
-            max: BlockPos::new(63, top, 63),
-        });
-        for x in -1..=1 {
-            for y in 3..=5 {
-                for z in -1..=1 {
-                    volume.insert(SectionPos::new(x, y, z), BlockStateId::AIR);
-                }
-            }
-        }
-        Self(volume)
+        let bounds = BoundingBox {
+            min: BlockPos::new(-16, 48, -16),
+            max: BlockPos::new(31, top, 31),
+        };
+        Self(BoxVolume::filled(bounds, BlockStateId::AIR).expect("a small box"))
     }
 }
 
@@ -89,17 +83,17 @@ impl Volume for Host {
 }
 
 impl BlockVolume for Host {
-    type Section<'a> = PalettedSection<'a>;
+    type Section<'a> = <BoxVolume as BlockVolume>::Section<'a>;
 
-    fn section(&self, at: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
+    fn section(&self, at: SectionPos) -> Result<Self::Section<'_>, Unavailable> {
         self.0.section(at)
     }
 }
 
 impl BlockVolumeMut for Host {
-    type SectionMut<'a> = PalettedSectionMut<'a>;
+    type SectionMut<'a> = <BoxVolume as BlockVolumeMut>::SectionMut<'a>;
 
-    fn section_mut(&mut self, at: SectionPos) -> Result<PalettedSectionMut<'_>, Denied> {
+    fn section_mut(&mut self, at: SectionPos) -> Result<Self::SectionMut<'_>, Denied> {
         self.0.section_mut(at)
     }
 }

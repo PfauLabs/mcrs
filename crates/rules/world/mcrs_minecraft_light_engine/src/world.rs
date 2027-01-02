@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
-use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, ColumnHeights, PalettedContainer, SectionStates, VoxelId};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 
 use crate::block::LightRegistry;
@@ -13,12 +13,10 @@ use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_volume::{Access, BlockVolume, ColumnLayout, SectionBox, Unavailable, Volume};
 use mcrs_minecraft_volume_paletted::{PalettedSection, Snapshot};
 
-pub type SectionBlocks = VoxelPalette<BlockStateId, { SectionPos::SIZE }>;
-
 #[derive(Clone, Debug)]
 pub struct Section {
     pub entity: u64,
-    pub blocks: Arc<SectionBlocks>,
+    pub blocks: ChunkBlocks,
     pub block_light: LightStorage,
     pub sky_light: LightStorage,
     pub lit: bool,
@@ -26,7 +24,7 @@ pub struct Section {
 }
 
 impl Section {
-    pub fn new(registry: &LightRegistry, entity: u64, blocks: Arc<SectionBlocks>) -> Self {
+    pub fn new(registry: &LightRegistry, entity: u64, blocks: ChunkBlocks) -> Self {
         let emits = holds_emitter(registry, &blocks);
         Self {
             entity,
@@ -39,8 +37,8 @@ impl Section {
     }
 }
 
-pub(crate) fn holds_emitter(registry: &LightRegistry, blocks: &SectionBlocks) -> bool {
-    match &blocks.0 {
+pub(crate) fn holds_emitter(registry: &LightRegistry, blocks: &SectionStates) -> bool {
+    match blocks {
         PalettedContainer::Homogeneous(block) => !registry.emission((*block).into()).is_zero(),
         PalettedContainer::Heterogeneous(data) => data
             .entries()
@@ -95,12 +93,12 @@ pub enum Edit {
     LoadSection {
         pos: SectionPos,
         entity: u64,
-        blocks: Arc<SectionBlocks>,
+        blocks: ChunkBlocks,
     },
     ReplaceSection {
         pos: SectionPos,
         entity: u64,
-        blocks: Arc<SectionBlocks>,
+        blocks: ChunkBlocks,
     },
     UnloadSection {
         pos: SectionPos,
@@ -126,7 +124,7 @@ impl Edit {
 #[derive(Clone, Copy)]
 enum SkyColumnSection<'a> {
     Uniform(VoxelId),
-    Blocks(&'a SectionBlocks),
+    Blocks(&'a SectionStates),
 }
 
 #[derive(Default)]
@@ -308,7 +306,7 @@ impl LightWorld {
         self.bounds.light_sections().rev().map(move |section_y| {
             let pos = SectionPos::new(section_column.x, section_y, section_column.z);
             let section = match self.sections.get(&pos) {
-                Some(section) => match &section.blocks.0 {
+                Some(section) => match &*section.blocks {
                     PalettedContainer::Homogeneous(block) => {
                         SkyColumnSection::Uniform((*block).into())
                     }
@@ -354,7 +352,7 @@ impl LightWorld {
                 },
                 SkyColumnSection::Blocks(blocks) if section_y * SECTION_WIDTH >= surface => {
                     let air = blocks
-                        .get(LocalPos::new(local_x, SectionPos::MASK as u8, local_z))
+                        .get_local(LocalPos::new(local_x, SectionPos::MASK as u8, local_z))
                         .into();
                     match top(air) {
                         Ok(block) => above = block,
@@ -363,7 +361,9 @@ impl LightWorld {
                 }
                 SkyColumnSection::Blocks(blocks) => {
                     for local_y in (0..SectionPos::SIZE as u8).rev() {
-                        let below = blocks.get(LocalPos::new(local_x, local_y, local_z)).into();
+                        let below = blocks
+                            .get_local(LocalPos::new(local_x, local_y, local_z))
+                            .into();
                         if self.registry.breaks_sky_column(above, below) {
                             return section_y * SECTION_WIDTH + i32::from(local_y) + 1;
                         }
@@ -434,7 +434,7 @@ impl Volume for LightWorld {
 }
 
 impl LightWorld {
-    fn shared(&self, at: SectionPos) -> Result<&Arc<SectionBlocks>, Unavailable> {
+    fn shared(&self, at: SectionPos) -> Result<&ChunkBlocks, Unavailable> {
         match self.sections.get(&at) {
             Some(section) => Ok(&section.blocks),
             None if self.is_outside_world(at) => Err(Unavailable::Outside),
@@ -447,7 +447,7 @@ impl BlockVolume for LightWorld {
     type Section<'a> = PalettedSection<'a>;
 
     fn section(&self, at: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
-        self.shared(at).map(|blocks| PalettedSection(&blocks.0))
+        self.shared(at).map(|blocks| PalettedSection(blocks))
     }
 }
 

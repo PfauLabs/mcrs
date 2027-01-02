@@ -225,7 +225,7 @@ fn variant(
             let id = registry.by_name(location)?;
             Some(VariantId::Pig(Id::<PigVariant>::checked(
                 id.number(),
-                registry.len(),
+                registry.values().len(),
             )?))
         }
         EntityType::Frog => {
@@ -233,7 +233,7 @@ fn variant(
             let id = registry.by_name(location)?;
             Some(VariantId::Frog(Id::<FrogVariant>::checked(
                 id.number(),
-                registry.len(),
+                registry.values().len(),
             )?))
         }
         _ => None,

@@ -1,18 +1,15 @@
-use mcrs_minecraft_chunk::PalettedContainer;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::{LocalPos, SectionPos};
+use mcrs_minecraft_chunk::{PalettedContainer, SectionStates};
+use mcrs_voxel::{BlockStateId, LocalPos};
 
 use mcrs_minecraft_volume::{Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut};
 
-pub(crate) type Container = PalettedContainer<BlockStateId, { SectionPos::SIZE }>;
-
 #[derive(Clone, Copy, Debug)]
-pub struct PalettedSection<'a>(pub &'a Container);
+pub struct PalettedSection<'a>(pub &'a SectionStates);
 
 #[derive(Debug)]
-pub struct PalettedSectionMut<'a>(pub &'a mut Container);
+pub struct PalettedSectionMut<'a>(pub &'a mut SectionStates);
 
-fn palette_of(container: &Container) -> Palette<'_> {
+fn palette_of(container: &SectionStates) -> Palette<'_> {
     match container {
         PalettedContainer::Homogeneous(value) => Palette::uniform(*value),
         PalettedContainer::Heterogeneous(data) => Palette::listed(data.entries()),

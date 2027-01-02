@@ -44,7 +44,7 @@ fn loot_cnd_a_test_without_saved_data_allocates_nothing_after_warm_up() {
     });
     let mut random = XoroshiroRandom::new(42);
     let mut scratch = PredicateScratch::default();
-    let world = BlockHost::none();
+    let world = BlockHost::<_, ()>::new(|_| None);
     let inputs = inputs(&VANILLA, &context, &world);
     assert!(ConditionEvaluation::new(inputs, &mut random, &mut scratch).test(&tree));
     let before = allocations();

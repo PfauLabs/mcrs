@@ -9,9 +9,8 @@ use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt_serde::as_int_array;
 use mcrs_minecraft_numeric::{ByFirst, OnEqual, SortedVec};
-use mcrs_minecraft_registries::{
-    Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
-};
+use mcrs_minecraft_registries::{Named, Refs, Registries, Resolved, registry_value};
+use mcrs_minecraft_resource_id::{Resolve, ResolveError};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

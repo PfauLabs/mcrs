@@ -313,7 +313,7 @@ fn index_random_ticks(world: &mut World) {
         for (pos, _, blocks) in section_index.with_blocks() {
             let random_ticked =
                 simulation.is_some_and(|simulation| simulation.is_entity_ticking(pos));
-            index.insert(pos, &PalettedSection(&blocks.0.0), random_ticked);
+            index.insert(pos, &PalettedSection(blocks), random_ticked);
         }
     }
     world.insert_resource(index);

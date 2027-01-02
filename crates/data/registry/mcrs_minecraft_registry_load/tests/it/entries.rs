@@ -313,32 +313,27 @@ fn file_names_become_keys_or_are_skipped() {
         ("data/t/item/Stone.json", "{}".to_owned()),
     ];
     let files: Vec<(&str, &str)> = files.iter().map(|(p, c)| (*p, c.as_str())).collect();
-    for (zip, level) in [(false, Level::Error), (true, Level::Warning)] {
-        let packs = if !zip {
-            Packs::new().world("a", &files)
-        } else {
-            Packs::new().zip("a", &files)
-        };
-        let (registries, diagnostics) = packs.load(declarations()).unwrap();
-        assert_eq!(names::<DamageType>(&registries), ["t:", "t:sub/dir"]);
-        let skipped: Vec<(String, Level)> = diagnostics
-            .iter()
-            .filter_map(|d| match d {
-                Diagnostic::Pack(PackDiagnostic::InvalidFileName { path, .. }) => {
-                    Some((path.clone(), d.level()))
-                }
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            skipped,
-            [
-                ("damage_type/Bad.json".to_owned(), level),
-                ("damage_type/Upper.JSON".to_owned(), level),
-            ],
-            "zip: {zip}"
-        );
-    }
+    let (registries, diagnostics) = Packs::new()
+        .world("a", &files)
+        .load(declarations())
+        .unwrap();
+    assert_eq!(names::<DamageType>(&registries), ["t:", "t:sub/dir"]);
+    let skipped: Vec<(String, Level)> = diagnostics
+        .iter()
+        .filter_map(|d| match d {
+            Diagnostic::Pack(PackDiagnostic::InvalidFileName { path, .. }) => {
+                Some((path.clone(), d.level()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        skipped,
+        [
+            ("damage_type/Bad.json".to_owned(), Level::Error),
+            ("damage_type/Upper.JSON".to_owned(), Level::Error),
+        ],
+    );
 }
 
 #[test]

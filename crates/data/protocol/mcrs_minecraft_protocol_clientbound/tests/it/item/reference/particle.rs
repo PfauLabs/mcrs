@@ -12,9 +12,9 @@ use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLevelParticles, ParticleRandomization,
 };
-use mcrs_minecraft_registries::{FromWire, Wire};
+use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_registry_catalog::Names;
-use mcrs_minecraft_wire::{Decode, Encode, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, FromWire, VarInt};
 
 use crate::item::harness::{block_lookup, hex, named, read_json};
 

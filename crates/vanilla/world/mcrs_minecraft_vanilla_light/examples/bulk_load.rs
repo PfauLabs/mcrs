@@ -14,18 +14,18 @@ use std::time::{Duration, Instant};
 use bevy_app::{App, Last, TaskPoolPlugin};
 use bevy_ecs::schedule::ScheduleLabel;
 use mcrs_engine_link::Placement;
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, SectionStates, VoxelId};
 use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
 use mcrs_minecraft_light_engine::epoch::LightUpdate;
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::queue::{LightQueue, Priority};
-use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_minecraft_vanilla_light::{COLUMNS_PER_ROUND, LightBudget, LightLink, LightPlugin};
 use mcrs_voxel::{BlockStateId, ColumnPos, SectionPos};
 
-fn filled(block: VoxelId) -> SectionBlocks {
+fn filled(block: VoxelId) -> SectionStates {
     let state = BlockStateId::checked(block.0, 2).expect("a block of the example table");
-    VoxelPalette(PalettedContainer::Homogeneous(state))
+    PalettedContainer::Homogeneous(state)
 }
 use rayon::prelude::*;
 
@@ -61,8 +61,8 @@ fn main() {
     let mut world = LightWorld::new(registry(), bounds);
     let mut queue = LightQueue::default();
 
-    let air = Arc::new(filled(AIR));
-    let stone = Arc::new(filled(STONE));
+    let air = ChunkBlocks::new(filled(AIR));
+    let stone = ChunkBlocks::new(filled(STONE));
 
     let mut edits = Vec::new();
     let mut columns = 0usize;
@@ -70,11 +70,7 @@ fn main() {
         for z in -radius..=radius {
             columns += 1;
             for y in bounds.min_section_y..=bounds.max_section_y {
-                let blocks = if y == 0 {
-                    Arc::clone(&stone)
-                } else {
-                    Arc::clone(&air)
-                };
+                let blocks = if y == 0 { stone.clone() } else { air.clone() };
                 edits.push(Edit::LoadSection {
                     entity: 0,
                     pos: SectionPos::new(x, y, z),

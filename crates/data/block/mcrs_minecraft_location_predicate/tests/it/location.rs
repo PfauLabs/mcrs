@@ -8,12 +8,11 @@ use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
 };
 use mcrs_minecraft_nbt::{Compound, CompoundRef};
-use mcrs_minecraft_registries::{
-    Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
-};
+use mcrs_minecraft_registries::{Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput};
 use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_registries};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::grid::{Grid, smoke};
@@ -409,7 +408,11 @@ fn a_test_without_its_value_fails_pred_gen_004_and_pred_gen_005() {
         (r#"{"position": {"x": {"min": 0.0}}, "block": {}}"#, false),
     ];
     for (json, expected) in cases {
-        assert_eq!(passes(json, &BlockHost::none()), expected, "{json}");
+        assert_eq!(
+            passes(json, &BlockHost::<_, ()>::new(|_| None)),
+            expected,
+            "{json}"
+        );
     }
 }
 
