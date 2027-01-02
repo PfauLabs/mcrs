@@ -407,7 +407,17 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ## 9. Intentional deviations
 
-None.
+### SIGN-DEV-001: The client does not select the filtered messages
+
+- **Rule:** SIGN-LINE-001, items 1 and 2.
+- **Reference:** when the filtering flag is on, the client draws the filtered messages.
+- **Deviation:** the client does not implement the filtering flag. It draws the messages of the
+  side text.
+- **Reason:** the client does not read the profanity filter of an account.
+- **Visible to the client:** yes, for a player whose account has the filter on. The sign shows the
+  messages that are not filtered.
+- **Bug reference:** none.
+- **Test:** the test compares only the rows `filtering` with the flag off.
 
 ---
 
