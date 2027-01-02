@@ -1,14 +1,11 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_attribute_key::{AttributeModifier, HomeSlot, Modifier, fold};
 use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_collision_query::{NoEntities, Scratch, View};
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity::SPRINT_MODIFIER;
-use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_value::{FallFlying, SleepingPosition, SpinAttacking};
@@ -150,45 +147,17 @@ fn set_motion_inputs(
 ) {
     let instances = attributes.instances();
     state.attributes = MotionAttributes::of(instances);
-    if let (Some(current), Some(other)) = (
-        instances.value(Attribute::MovementSpeed),
-        movement_speed_with(instances, (!state.sprint0).then_some(SPRINT_MODIFIER)),
-    ) {
-        let [walking, sprinting] = if state.sprint0 {
-            [other, current]
-        } else {
-            [current, other]
-        };
-        state.walking_speed = WalkingSpeed(walking);
-        state.sprint_speed = SprintSpeed(sprinting);
+    state.walking_speed = WalkingSpeed::of(instances);
+    state.sprint_speed = SprintSpeed::of(instances);
+    let current = instances.value_or_default(Attribute::MovementSpeed);
+    if state.sprint0 {
+        state.sprint_speed = SprintSpeed(current);
+    } else {
+        state.walking_speed = WalkingSpeed(current);
     }
-    if let Some(sneaking) = instances.value(Attribute::SneakingSpeed) {
-        state.sneaking_speed = SneakingSpeed(sneaking);
-    }
+    state.sneaking_speed = SneakingSpeed::of(instances);
     state.may_fly = abilities.may_fly;
     state.flight_speed = ability_speeds.flying;
-}
-
-fn movement_speed_with(
-    instances: &AttributeInstances,
-    sprint_modifier: Option<AttributeModifier<'static>>,
-) -> Option<f64> {
-    let attribute = Attribute::MovementSpeed;
-    let base = instances.base(attribute)?;
-    let modifiers: &[InstanceModifier] = instances
-        .set()
-        .instance(attribute)
-        .map_or(&[], Instance::modifiers);
-    let kept = modifiers
-        .iter()
-        .filter(|kept| kept.id() != SPRINT_MODIFIER.id)
-        .map(|kept| Modifier {
-            operation: kept.operation(),
-            amount: kept.amount(),
-            slot: HomeSlot::from(kept.id()),
-        });
-    let value = fold(base, kept.chain(sprint_modifier.map(Modifier::from)));
-    Some(attribute.definition().range.clamp(value))
 }
 
 fn held(input: MovementInput, health: Option<&Health>) -> MovementInput {
@@ -219,14 +188,15 @@ fn keys(input: MovementInput) -> Keys {
 mod tests {
     use super::*;
     use crate::local_player_plugin::LocalPlayerPlugin;
+    use mcrs_minecraft_attribute_key::AttributeModifier;
     use mcrs_minecraft_client_player::{ClientPlayerPlugin, PlayerLoad, player_at};
     use mcrs_minecraft_client_session_fixtures::{
         FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info, stone_floor,
     };
     use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-    use mcrs_minecraft_entity::attribute_bases;
-    use mcrs_minecraft_entity_attribute::AttributeSnapshot;
+    use mcrs_minecraft_entity::{SPRINT_MODIFIER, attribute_bases};
+    use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
     use mcrs_minecraft_protocol_clientbound::clientbound::{

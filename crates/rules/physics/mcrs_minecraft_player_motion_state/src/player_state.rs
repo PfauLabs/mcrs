@@ -1,5 +1,9 @@
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::{Modifier, fold};
 use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_entity::SPRINT_MODIFIER;
+use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_motion_state::{BodyState, MotionAttributes, MotionEffects};
 use mcrs_minecraft_pose::Pose;
@@ -82,6 +86,13 @@ impl PlayerState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WalkingSpeed(pub f64);
 
+impl WalkingSpeed {
+    #[must_use]
+    pub fn of(instances: &AttributeInstances) -> Self {
+        Self(movement_speed(instances, None))
+    }
+}
+
 impl Default for WalkingSpeed {
     fn default() -> Self {
         Self(f64::from(0.1_f32))
@@ -90,6 +101,13 @@ impl Default for WalkingSpeed {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SneakingSpeed(pub f64);
+
+impl SneakingSpeed {
+    #[must_use]
+    pub fn of(instances: &AttributeInstances) -> Self {
+        Self(instances.value_or_default(Attribute::SneakingSpeed))
+    }
+}
 
 impl Default for SneakingSpeed {
     fn default() -> Self {
@@ -100,8 +118,32 @@ impl Default for SneakingSpeed {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SprintSpeed(pub f64);
 
+impl SprintSpeed {
+    #[must_use]
+    pub fn of(instances: &AttributeInstances) -> Self {
+        Self(movement_speed(
+            instances,
+            Some(Modifier::from(SPRINT_MODIFIER)),
+        ))
+    }
+}
+
 impl Default for SprintSpeed {
     fn default() -> Self {
         Self(f64::from(0.1_f32) * (1.0 + f64::from(0.3_f32)))
     }
+}
+
+fn movement_speed(instances: &AttributeInstances, sprint: Option<Modifier>) -> f64 {
+    let attribute = Attribute::MovementSpeed;
+    let definition = attribute.definition();
+    let others = instances
+        .set()
+        .instance(attribute)
+        .map_or(&[][..], Instance::modifiers)
+        .iter()
+        .filter(|modifier| modifier.id() != SPRINT_MODIFIER.id)
+        .map(InstanceModifier::to_modifier);
+    let base = instances.base(attribute).unwrap_or(definition.default);
+    definition.range.clamp(fold(base, others.chain(sprint)))
 }
