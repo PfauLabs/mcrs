@@ -2,7 +2,7 @@ use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_kind::{ClientMotion, PreciseSync, TracksVelocity, UpdateInterval};
-use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundRotateHead,
     ClientboundSetEntityData, ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep,
@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, position_delta};
+use mcrs_minecraft_wire::VarInt;
 use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;

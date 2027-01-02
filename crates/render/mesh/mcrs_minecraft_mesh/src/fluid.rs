@@ -1,26 +1,24 @@
-use mcrs_minecraft_core::put;
-use mcrs_minecraft_core::{CardinalLight, Direction};
-use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
+use crate::biome_tint::BlendLayers;
+use crate::cells::{
+    AxisColumns, COLUMNS, COVER_SEE_THROUGH, Cells, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, Section,
+    border_index, cell, column_index, fluid_kind, front_index, mark, section_cell,
+};
+use crate::face::{FLUID_KEY, Face, PASS_KEY_BITS, set_corners};
+use crate::model::{self, Quad};
+use crate::model_groups::{ModelGroups, UNGROUPED};
+use mcrs_minecraft_core::{CardinalLight, Direction, put};
+use mcrs_minecraft_mesh_block::block::Fluid;
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
-use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::face_shade::face_normal;
 use mcrs_minecraft_mesh_format::pack::{
     FACE_FLUID, FACE_FLUID_SHADE, FACE_NONE, FACE_SPRITE, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
+    SECTION_SIZE, SECTION_VOLUME, Value,
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
-
-use super::cube;
-use super::model::{self, UNGROUPED};
-use super::scratch::{
-    COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, Face, NOT_FLAT,
-    Scratch, Sloped, block_info, border_index, cell, column_index, fluid_kind, section_cell,
-    set_bit,
-};
-use super::sweep::{FLUID_KEY, PASS_KEY_BITS};
-use crate::biome_tint::BlockColors;
-use crate::quad_sink::Sink;
-use mcrs_minecraft_mesh_format::face_shade::face_normal;
 use mcrs_minecraft_volume::BiomeVolume;
+
+const NOT_FLAT: u8 = 0xff;
 
 const FLUID_FULL: u8 = 9;
 
@@ -72,7 +70,7 @@ fn weigh(num: &mut i32, den: &mut i32, sample: Option<u8>) {
 }
 
 #[inline]
-fn group_face(kind: usize, face: usize) -> u64 {
+pub(super) fn group_face(kind: usize, face: usize) -> u64 {
     if kind == fluid_kind(FLUID_LAVA) {
         face as u64
     } else {
@@ -88,10 +86,30 @@ fn side_sprite(fluid: Fluid, front_cover: u8) -> u16 {
     }
 }
 
-impl Scratch {
-    pub(super) fn fluid_surfaces(&mut self) {
+pub(super) struct FluidSurfaces {
+    flat_columns: Box<[AxisColumns; FLUID_KINDS]>,
+    flat_drop: Box<[u8; SECTION_VOLUME]>,
+    sloped: Vec<Sloped>,
+}
+
+struct Sloped {
+    cell: [i32; 3],
+    corners: [f32; 4],
+    flow: Option<f32>,
+}
+
+impl FluidSurfaces {
+    pub(super) fn new() -> Self {
+        Self {
+            flat_columns: Box::new([[[0; COLUMNS]; 3]; FLUID_KINDS]),
+            flat_drop: Box::new([NOT_FLAT; SECTION_VOLUME]),
+            sloped: Vec::new(),
+        }
+    }
+
+    pub(super) fn find(&mut self, cells: &Cells) {
         self.sloped.clear();
-        if self.fluid_kinds == 0 {
+        if cells.fluid_kinds == 0 {
             return;
         }
         *self.flat_columns = [[[0; COLUMNS]; 3]; FLUID_KINDS];
@@ -100,14 +118,14 @@ impl Scratch {
         for z in 0..SECTION_SIZE as i32 {
             for x in 0..SECTION_SIZE as i32 {
                 let column = column_index(1, x, 0, z);
-                let [[_, water, _], [_, lava, _]] = &*self.fluid_columns;
+                let [[_, water, _], [_, lava, _]] = &*cells.fluid_columns;
                 let mut rows = (cell(water, column) | cell(lava, column)) & IN_SECTION;
                 while rows != 0 {
                     let y = rows.trailing_zeros() as i32 - 1;
                     rows &= rows - 1;
-                    let here = cell(&*self.fluid, border_index(x, y, z));
+                    let here = cell(&*cells.fluid, border_index(x, y, z));
                     let kind = fluid_kind(here);
-                    let above = cell(&*self.fluid, border_index(x, y + 1, z));
+                    let above = cell(&*cells.fluid, border_index(x, y + 1, z));
                     let own = if same_fluid(above, kind) {
                         FLUID_FULL
                     } else {
@@ -118,13 +136,14 @@ impl Scratch {
                         continue;
                     }
 
+                    let seen = FluidCells { cells, kind };
                     let corners = [
-                        self.corner_height([x, y, z], kind, own, -1, -1),
-                        self.corner_height([x, y, z], kind, own, -1, 1),
-                        self.corner_height([x, y, z], kind, own, 1, 1),
-                        self.corner_height([x, y, z], kind, own, 1, -1),
+                        seen.corner_height([x, y, z], own, -1, -1),
+                        seen.corner_height([x, y, z], own, -1, 1),
+                        seen.corner_height([x, y, z], own, 1, 1),
+                        seen.corner_height([x, y, z], own, 1, -1),
                     ];
-                    let flow = self.flow_angle([x, y, z], kind, own);
+                    let flow = seen.flow_angle([x, y, z], own);
                     let level = exact_ninths(corners[0]).filter(|_| {
                         flow.is_none()
                             && corners
@@ -146,48 +165,280 @@ impl Scratch {
         }
     }
 
-    fn mark_flat(&mut self, [x, y, z]: [i32; 3], kind: usize, drop: u8) {
+    fn mark_flat(&mut self, at: [i32; 3], kind: usize, drop: u8) {
+        let [x, y, z] = at;
         put(&mut *self.flat_drop, section_cell(x, y, z), drop);
-        let Some(flat) = self.flat_columns.get_mut(kind) else {
-            return;
-        };
-        for (axis, (columns, along)) in flat.iter_mut().zip([x, y, z]).enumerate() {
-            set_bit(columns, column_index(axis, x, y, z), 1 << (along + 1));
+        if let Some(columns) = self.flat_columns.get_mut(kind) {
+            mark(columns, at);
         }
     }
 
-    fn height_sample(&self, x: i32, y: i32, z: i32, kind: usize) -> Option<u8> {
+    pub(super) fn flat(&self, kind: usize) -> Option<&AxisColumns> {
+        self.flat_columns.get(kind)
+    }
+
+    pub(super) fn face<W>(
+        &self,
+        section: &Section<W>,
+        local: [i32; 3],
+        face: usize,
+    ) -> Option<Face> {
+        let cells = section.cells;
+        let here = border_index(local[0], local[1], local[2]);
+        let info = section.block(here);
+        let fluid = info.fluid?;
+        let drop = cell(&*self.flat_drop, section_cell(local[0], local[1], local[2]));
+
+        if cell(&*cells.cover, here) >> face & 1 == 1 {
+            return None;
+        }
+        let front_cover = cell(&*cells.cover, front_index(local, face));
+        if front_cover >> (face ^ 1) & 1 == 1 && !(face == 1 && drop > 0) {
+            return None;
+        }
+
+        let vertical = front_index(local, usize::from(face != 0));
+        let light = fluid_light(
+            cell(&*cells.light, here),
+            cell(&*cells.light, vertical),
+            info.light.emission,
+        );
+
+        let sprite = if face < 2 {
+            fluid.still
+        } else {
+            side_sprite(fluid, front_cover)
+        };
+
+        let mut words = [0u32; FACE_WORDS];
+        FACE_SPRITE.set(&mut words, sprite.into());
+        set_corners(&mut words, [Value::ZERO; 4], [light; 4]);
+        FACE_FLUID_SHADE.set(&mut words, true.into());
+        FACE_FLUID.set(&mut words, (face >= 2).into());
+        Some(Face {
+            key: fluid_pass(fluid) as u8 | drop << PASS_KEY_BITS | FLUID_KEY,
+            tint: fluid_tint(fluid),
+            tint_at: local,
+            words,
+        })
+    }
+
+    pub(super) fn models(
+        &self,
+        section: &Section<impl BiomeVolume>,
+        blend: &mut BlendLayers,
+        models: &mut ModelGroups,
+    ) {
+        for slope in &self.sloped {
+            let [x, y, z] = slope.cell;
+            let here = border_index(x, y, z);
+            let info = section.block(here);
+            let Some(fluid) = info.fluid else {
+                continue;
+            };
+            let sloped = SlopedCell {
+                cells: section.cells,
+                slope,
+                here,
+                fluid,
+                emission: info.light.emission,
+                tint: section.colors.color(blend, fluid_tint(fluid), slope.cell),
+                shade: section.shade,
+            };
+            sloped.push_quads(&mut models.of_mut(fluid_pass(fluid))[UNGROUPED]);
+        }
+    }
+}
+
+struct SlopedCell<'a> {
+    cells: &'a Cells,
+    slope: &'a Sloped,
+    here: usize,
+    fluid: Fluid,
+    emission: u8,
+    tint: u32,
+    shade: CardinalLight,
+}
+
+impl SlopedCell<'_> {
+    fn push_quads(&self, out: &mut Vec<u32>) {
+        let top = self.top_shown();
+        let corners = if top {
+            self.slope.corners.map(|corner| corner - FLUID_INSET)
+        } else {
+            self.slope.corners
+        };
+        if top {
+            model::push(out, &self.top(corners));
+        }
+        let bottom = if self.open(0) {
+            model::push(out, &self.bottom(FLUID_INSET));
+            FLUID_INSET
+        } else {
+            0.0
+        };
+        for (face, [first, second]) in (2..6usize).zip(SIDE_CORNERS) {
+            if self.open(face)
+                && let (Some(&first_top), Some(&second_top)) =
+                    (corners.get(first), corners.get(second))
+            {
+                let edges = [(first, first_top), (second, second_top)];
+                model::push(out, &self.side(face, edges, bottom));
+            }
+        }
+    }
+
+    fn beside(&self, face: usize) -> usize {
+        front_index(self.slope.cell, face)
+    }
+
+    fn exposed(&self, face: usize) -> bool {
+        let cells = self.cells;
+        let kind = fluid_kind(cell(&*cells.fluid, self.here));
+        cell(&*cells.cover, self.here) >> face & 1 == 0
+            && !same_fluid(cell(&*cells.fluid, self.beside(face)), kind)
+    }
+
+    fn covered(&self, face: usize) -> bool {
+        cell(&*self.cells.cover, self.beside(face)) >> (face ^ 1) & 1 == 1
+    }
+
+    fn open(&self, face: usize) -> bool {
+        self.exposed(face) && !self.covered(face)
+    }
+
+    fn top_shown(&self) -> bool {
+        self.exposed(1) && (!self.covered(1) || self.slope.corners.iter().any(|&c| c < 1.0))
+    }
+
+    fn light(&self, first: usize, second: usize) -> [VertexLight; 4] {
+        let light = &*self.cells.light;
+        [fluid_light(cell(light, first), cell(light, second), self.emission); 4]
+    }
+
+    fn at(&self, [dx, dy, dz]: [f32; 3]) -> [f32; 3] {
+        let [x, y, z] = self.slope.cell;
+        [x as f32 + dx, y as f32 + dy, z as f32 + dz]
+    }
+
+    fn top(&self, [nw, sw, se, ne]: [f32; 4]) -> Quad {
+        let (sprite, uvs) = match self.slope.flow {
+            None => (self.fluid.still, CORNER_XZ),
+            Some(angle) => {
+                let (sin, cos) = (angle.sin() * 0.25, angle.cos() * 0.25);
+                (
+                    self.fluid.flow,
+                    [
+                        [0.5 - cos - sin, 0.5 - cos + sin],
+                        [0.5 - cos + sin, 0.5 + cos + sin],
+                        [0.5 + cos + sin, 0.5 + cos - sin],
+                        [0.5 + cos - sin, 0.5 - cos - sin],
+                    ],
+                )
+            }
+        };
+        Quad {
+            positions: [
+                [0.0, nw, 0.0],
+                [0.0, sw, 1.0],
+                [1.0, se, 1.0],
+                [1.0, ne, 0.0],
+            ]
+            .map(|corner| self.at(corner)),
+            uvs,
+            shade: [fluid_shade_byte(self.shade, Direction::Up); 4],
+            light: self.light(self.here, self.beside(1)),
+            tint: self.tint,
+            sprite,
+        }
+    }
+
+    fn bottom(&self, height: f32) -> Quad {
+        let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        Quad {
+            positions: uvs.map(|[x, z]| self.at([x, height, z])),
+            uvs,
+            shade: [fluid_shade_byte(self.shade, Direction::Down); 4],
+            light: self.light(self.beside(0), self.here),
+            tint: self.tint,
+            sprite: self.fluid.still,
+        }
+    }
+
+    fn side(
+        &self,
+        face: usize,
+        [(first, first_top), (second, second_top)]: [(usize, f32); 2],
+        bottom: f32,
+    ) -> Quad {
+        let [x0, z0] = side_corner_xz(face, first);
+        let [x1, z1] = side_corner_xz(face, second);
+        let facing = if face < 4 {
+            Direction::North
+        } else {
+            Direction::East
+        };
+        Quad {
+            positions: [
+                [x0, first_top, z0],
+                [x1, second_top, z1],
+                [x1, bottom, z1],
+                [x0, bottom, z0],
+            ]
+            .map(|corner| self.at(corner)),
+            uvs: [
+                [0.0, (1.0 - first_top) * 0.5],
+                [0.5, (1.0 - second_top) * 0.5],
+                [0.5, 0.5],
+                [0.0, 0.5],
+            ],
+            shade: [fluid_shade_byte(self.shade, facing); 4],
+            light: self.light(self.here, self.beside(1)),
+            tint: self.tint,
+            sprite: side_sprite(self.fluid, cell(&*self.cells.cover, self.beside(face))),
+        }
+    }
+}
+
+fn fluid_pass(fluid: Fluid) -> Pass {
+    if fluid.lava {
+        Pass::Solid
+    } else {
+        Pass::Translucent
+    }
+}
+
+struct FluidCells<'a> {
+    cells: &'a Cells,
+    kind: usize,
+}
+
+impl FluidCells<'_> {
+    fn height_sample(&self, x: i32, y: i32, z: i32) -> Option<u8> {
         let index = border_index(x, y, z);
-        let here = cell(&*self.fluid, index);
-        if same_fluid(here, kind) {
-            let above = cell(&*self.fluid, border_index(x, y + 1, z));
-            return Some(if same_fluid(above, kind) {
+        let here = cell(&*self.cells.fluid, index);
+        if same_fluid(here, self.kind) {
+            let above = cell(&*self.cells.fluid, border_index(x, y + 1, z));
+            return Some(if same_fluid(above, self.kind) {
                 FLUID_FULL
             } else {
                 here & FLUID_AMOUNT
             });
         }
-        (!cell(&*self.occludes, index)).then_some(0)
+        (!cell(&*self.cells.occludes, index)).then_some(0)
     }
 
-    fn corner_height(
-        &self,
-        [x, y, z]: [i32; 3],
-        kind: usize,
-        own: u8,
-        dx: i32,
-        dz: i32,
-    ) -> (i32, i32) {
+    fn corner_height(&self, [x, y, z]: [i32; 3], own: u8, dx: i32, dz: i32) -> (i32, i32) {
         let full = (i32::from(FLUID_FULL), 1);
-        let a = self.height_sample(x + dx, y, z, kind);
-        let b = self.height_sample(x, y, z + dz, kind);
+        let a = self.height_sample(x + dx, y, z);
+        let b = self.height_sample(x, y, z + dz);
         if a == Some(FLUID_FULL) || b == Some(FLUID_FULL) {
             return full;
         }
         let mut num = 0;
         let mut den = 0;
         if a.unwrap_or(0) > 0 || b.unwrap_or(0) > 0 {
-            let diagonal = self.height_sample(x + dx, y, z + dz, kind);
+            let diagonal = self.height_sample(x + dx, y, z + dz);
             if diagonal == Some(FLUID_FULL) {
                 return full;
             }
@@ -199,7 +450,7 @@ impl Scratch {
         (num, den)
     }
 
-    fn flow_angle(&self, [x, y, z]: [i32; 3], kind: usize, own: u8) -> Option<f32> {
+    fn flow_angle(&self, [x, y, z]: [i32; 3], own: u8) -> Option<f32> {
         let ninth = 1.0 / f32::from(FLUID_FULL);
         let own_height = f32::from(own) * ninth;
         let mut flow_x = 0.0f32;
@@ -208,17 +459,20 @@ impl Scratch {
             let normal = face_normal(face);
             let side = [x + normal[0], y + normal[1], z + normal[2]];
             let index = border_index(side[0], side[1], side[2]);
-            let fluid = cell(&*self.fluid, index);
-            if fluid != 0 && fluid_kind(fluid) != kind {
+            let fluid = cell(&*self.cells.fluid, index);
+            if fluid != 0 && fluid_kind(fluid) != self.kind {
                 continue;
             }
             let distance = if fluid != 0 {
                 own_height - f32::from(fluid & FLUID_AMOUNT) * ninth
-            } else if cell(&*self.occludes, index) {
+            } else if cell(&*self.cells.occludes, index) {
                 0.0
             } else {
-                let below = cell(&*self.fluid, border_index(side[0], side[1] - 1, side[2]));
-                if same_fluid(below, kind) {
+                let below = cell(
+                    &*self.cells.fluid,
+                    border_index(side[0], side[1] - 1, side[2]),
+                );
+                if same_fluid(below, self.kind) {
                     own_height - (f32::from(below & FLUID_AMOUNT) * ninth - 8.0 * ninth)
                 } else {
                     0.0
@@ -228,247 +482,6 @@ impl Scratch {
             flow_z += normal[2] as f32 * distance;
         }
         (flow_x != 0.0 || flow_z != 0.0).then(|| flow_z.atan2(flow_x) - std::f32::consts::FRAC_PI_2)
-    }
-
-    pub(super) fn greedy_fluids(
-        &mut self,
-        catalog: &[BlockInfo],
-        colors: &BlockColors<impl BiomeVolume>,
-        sink: &mut Sink,
-    ) {
-        for kind in 0..FLUID_KINDS {
-            if self.fluid_kinds >> kind & 1 == 0 {
-                continue;
-            }
-            for face in 0..6usize {
-                self.sweep(
-                    catalog,
-                    colors,
-                    sink,
-                    Columns::Fluid(kind),
-                    face,
-                    group_face(kind, face),
-                );
-            }
-        }
-    }
-
-    pub(super) fn fluid_face(
-        &self,
-        catalog: &[BlockInfo],
-        local: [i32; 3],
-        face: usize,
-    ) -> Option<Face> {
-        let here = border_index(local[0], local[1], local[2]);
-        let info = block_info(catalog, cell(&*self.states, here));
-        let fluid = info.fluid?;
-        let drop = cell(&*self.flat_drop, section_cell(local[0], local[1], local[2]));
-
-        if cell(&*self.cover, here) >> face & 1 == 1 {
-            return None;
-        }
-        let normal = face_normal(face);
-        let front = [
-            local[0] + normal[0],
-            local[1] + normal[1],
-            local[2] + normal[2],
-        ];
-        let front_index = border_index(front[0], front[1], front[2]);
-        let front_cover = cell(&*self.cover, front_index);
-        if front_cover >> (face ^ 1) & 1 == 1 && !(face == 1 && drop > 0) {
-            return None;
-        }
-
-        let vertical = if face == 0 {
-            border_index(local[0], local[1] - 1, local[2])
-        } else {
-            border_index(local[0], local[1] + 1, local[2])
-        };
-        let light = fluid_light(
-            cell(&*self.light, here),
-            cell(&*self.light, vertical),
-            info.light.emission,
-        );
-
-        let sprite = if face < 2 {
-            fluid.still
-        } else {
-            side_sprite(fluid, front_cover)
-        };
-
-        let mut words = [0u32; FACE_WORDS];
-        FACE_SPRITE.set(&mut words, u64::from(sprite));
-        cube::set_corners(&mut words, [0; 4], [light; 4]);
-        FACE_FLUID_SHADE.set(&mut words, 1);
-        if face >= 2 {
-            FACE_FLUID.set(&mut words, 1);
-        }
-
-        let pass = if fluid.lava {
-            Pass::Solid
-        } else {
-            Pass::Translucent
-        };
-        Some(Face {
-            key: pass as u8 | drop << PASS_KEY_BITS | FLUID_KEY,
-            tint: fluid_tint(fluid),
-            tint_at: local,
-            words,
-        })
-    }
-
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one loop shares the cell's corner heights, light and faces"
-    )]
-    pub(super) fn fluid_models(
-        &mut self,
-        catalog: &[BlockInfo],
-        colors: &BlockColors<impl BiomeVolume>,
-    ) {
-        let sloped = std::mem::take(&mut self.sloped);
-        for slope in &sloped {
-            let [x, y, z] = slope.cell;
-            let here = border_index(x, y, z);
-            let info = block_info(catalog, cell(&*self.states, here));
-            let Some(fluid) = info.fluid else {
-                continue;
-            };
-            let kind = fluid_kind(cell(&*self.fluid, here));
-            let emission = info.light.emission;
-            let pass = if fluid.lava {
-                Pass::Solid
-            } else {
-                Pass::Translucent
-            };
-            let tint = colors.color(&mut self.blend, fluid_tint(fluid), slope.cell);
-            let out = &mut pass.of_mut(&mut self.models_by_pass)[UNGROUPED];
-
-            let mut corners = slope.corners;
-            let facing = |face: usize| {
-                let normal = face_normal(face);
-                border_index(x + normal[0], y + normal[1], z + normal[2])
-            };
-            let open = |face: usize| {
-                let index = facing(face);
-                cell(&*self.cover, here) >> face & 1 == 0
-                    && !same_fluid(cell(&*self.fluid, index), kind)
-                    && cell(&*self.cover, index) >> (face ^ 1) & 1 == 0
-            };
-            let lowest = corners.iter().copied().fold(f32::INFINITY, f32::min);
-            let above = facing(1);
-            let up = cell(&*self.cover, here) >> 1 & 1 == 0
-                && !same_fluid(cell(&*self.fluid, above), kind)
-                && (cell(&*self.cover, above) & 1 == 0 || lowest < 1.0);
-            let down = open(0);
-            let bottom = if down { FLUID_INSET } else { 0.0 };
-
-            let light = |a: usize, b: usize| {
-                [fluid_light(cell(&*self.light, a), cell(&*self.light, b), emission); 4]
-            };
-            let side_light = light(here, above);
-
-            let (fx, fy, fz) = (x as f32, y as f32, z as f32);
-            if up {
-                corners = corners.map(|corner| corner - FLUID_INSET);
-                let [nw, sw, se, ne] = corners;
-                let (sprite, uvs) = match slope.flow {
-                    None => (
-                        fluid.still,
-                        [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]],
-                    ),
-                    Some(angle) => {
-                        let (sin, cos) = (angle.sin() * 0.25, angle.cos() * 0.25);
-                        (
-                            fluid.flow,
-                            [
-                                [0.5 - cos - sin, 0.5 - cos + sin],
-                                [0.5 - cos + sin, 0.5 + cos + sin],
-                                [0.5 + cos + sin, 0.5 + cos - sin],
-                                [0.5 + cos - sin, 0.5 - cos - sin],
-                            ],
-                        )
-                    }
-                };
-                model::push(
-                    out,
-                    &model::Quad {
-                        positions: [
-                            [fx, fy + nw, fz],
-                            [fx, fy + sw, fz + 1.0],
-                            [fx + 1.0, fy + se, fz + 1.0],
-                            [fx + 1.0, fy + ne, fz],
-                        ],
-                        uvs,
-                        shade: [fluid_shade_byte(self.shade, Direction::Up); 4],
-                        light: light(here, above),
-                        tint,
-                        sprite,
-                    },
-                );
-            }
-
-            if down {
-                model::push(
-                    out,
-                    &model::Quad {
-                        positions: [
-                            [fx, fy + bottom, fz],
-                            [fx + 1.0, fy + bottom, fz],
-                            [fx + 1.0, fy + bottom, fz + 1.0],
-                            [fx, fy + bottom, fz + 1.0],
-                        ],
-                        uvs: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-                        shade: [fluid_shade_byte(self.shade, Direction::Down); 4],
-                        light: light(border_index(x, y - 1, z), here),
-                        tint,
-                        sprite: fluid.still,
-                    },
-                );
-            }
-
-            for (face, [i0, i1]) in (2..6usize).zip(SIDE_CORNERS) {
-                if !open(face) {
-                    continue;
-                }
-                let (Some(&c0), Some(&c1)) = (corners.get(i0), corners.get(i1)) else {
-                    continue;
-                };
-                let [x0, z0] = side_corner_xz(face, i0);
-                let [x1, z1] = side_corner_xz(face, i1);
-                let (x0, z0) = (fx + x0, fz + z0);
-                let (x1, z1) = (fx + x1, fz + z1);
-                model::push(
-                    out,
-                    &model::Quad {
-                        positions: [
-                            [x0, fy + c0, z0],
-                            [x1, fy + c1, z1],
-                            [x1, fy + bottom, z1],
-                            [x0, fy + bottom, z0],
-                        ],
-                        uvs: [
-                            [0.0, (1.0 - c0) * 0.5],
-                            [0.5, (1.0 - c1) * 0.5],
-                            [0.5, 0.5],
-                            [0.0, 0.5],
-                        ],
-                        shade: [fluid_shade_byte(
-                            self.shade,
-                            if face < 4 {
-                                Direction::North
-                            } else {
-                                Direction::East
-                            },
-                        ); 4],
-                        light: side_light,
-                        tint,
-                        sprite: side_sprite(fluid, cell(&*self.cover, facing(face))),
-                    },
-                );
-            }
-        }
-        self.sloped = sloped;
     }
 }
 
@@ -534,7 +547,8 @@ mod tests {
     fn the_two_fluid_paths_put_a_surface_in_the_same_place() {
         for ninths in 0..=FLUID_FULL {
             let merged = MODEL_STEPS - f32::from(drop_steps(ninths));
-            let model = fixed(f32::from(ninths) / f32::from(FLUID_FULL)) as f32 - fixed(0.0) as f32;
+            let model = fixed(f32::from(ninths) / f32::from(FLUID_FULL)).get() as f32
+                - fixed(0.0).get() as f32;
             assert_eq!(
                 merged, model,
                 "{ninths} ninths of a block lands in two places"
@@ -639,7 +653,7 @@ mod tests {
                 pass: Pass::Translucent as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::default(),
             }; 6],
         );
 

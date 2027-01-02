@@ -1,13 +1,14 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
+use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::EntityTeleportChange;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
@@ -15,8 +16,9 @@ use mcrs_minecraft_text::{Color, TextContent};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_wire::Bounded;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;
 
@@ -36,12 +38,12 @@ fn start() -> PlayServer {
         VanillaEntityAttributesPlugin,
         VanillaRespawnPlugin::default(),
     ));
-    let mut server = PlayServer::start(
+    let server = PlayServer::start(
         app,
         &[(OPERATOR, 4), (VICTIM, 4), (SECOND, 4), (THIRD, 4)],
         0,
     );
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     server
 }
 
@@ -54,7 +56,30 @@ fn in_one_tick(server: &mut PlayServer, anchor: Entity, lines: &[&str]) -> Vec<(
             },
         );
     }
-    chats(&server.ticks(anchor, 2))
+    let packets = server.ticks(anchor, 2);
+    answers(&packets)
+}
+
+fn in_one_tick_to<R: Send + 'static>(
+    server: &mut PlayServer,
+    anchor: Entity,
+    lines: &[&str],
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> (Vec<(String, bool)>, R) {
+    for line in lines {
+        server.queue(
+            anchor,
+            &ServerboundChatCommand {
+                command: Bounded(line),
+            },
+        );
+    }
+    let (packets, read) = server.ticks_to(anchor, 2, job);
+    (answers(&packets), read)
+}
+
+fn answers(packets: &[PacketPayload]) -> Vec<(String, bool)> {
+    chats(packets)
         .into_iter()
         .map(|reply| {
             let shown = crate::support::unwrapped(&reply);
@@ -94,7 +119,7 @@ fn each_hit_applies_before_the_next_command(server: &mut PlayServer, operator: E
         "damage @e[type=minecraft:pig,limit=1] 1 minecraft:cactus".to_owned(),
     ];
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let answers = in_one_tick(server, operator, &lines);
+    let (answers, health) = in_one_tick_to(server, operator, &lines, mob_health);
     let expected = [
         ("commands.damage.success", false),
         ("commands.damage.invulnerable", true),
@@ -105,13 +130,15 @@ fn each_hit_applies_before_the_next_command(server: &mut PlayServer, operator: E
     ]
     .map(|(key, failed)| (key.to_owned(), failed));
     assert_eq!(answers, expected);
-    let world = server.world();
-    let health: Vec<f32> = world
+    assert_eq!(health, [0.0], "the fourth hit kills the pig");
+}
+
+fn mob_health(world: &mut World) -> Vec<f32> {
+    world
         .query_filtered::<&Health, With<Mob>>()
         .iter(world)
         .map(|health| health.state().health)
-        .collect();
-    assert_eq!(health, [0.0], "the fourth hit kills the pig");
+        .collect()
 }
 
 #[test]
@@ -125,19 +152,24 @@ fn a_cancelled_teleport_is_not_reported_as_a_success() {
         &["summon minecraft:pig 4 64 4 {NoAI:1b,UUID:[I;9,9,9,9]}"],
     );
     server.ticks(operator, 2);
-    server
-        .world()
-        .add_observer(|mut change: On<EntityTeleportChange>| change.event_mut().cancelled = true);
-    let before = pig_positions(&mut server);
-    let answers = in_one_tick(&mut server, operator, &[&format!("tp {PIG} 8 64 8")]);
+    server.at_tick_start(|world| {
+        world.add_observer(|mut change: On<EntityTeleportChange>| {
+            change.event_mut().cancelled = true;
+        });
+    });
+    let before = server.at_tick_start(pig_positions);
+    let line = format!("tp {PIG} 8 64 8");
+    let (answers, after) = in_one_tick_to(&mut server, operator, &[&line], pig_positions);
     assert_eq!(
-        (answers, pig_positions(&mut server)),
-        (vec![("command.failed".to_owned(), true)], before)
+        (answers, after),
+        (
+            vec![("command.failed".to_owned(), true)],
+            before.take().expect("the dimension ran its tick")
+        )
     );
 }
 
-fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
-    let world = server.world();
+fn pig_positions(world: &mut World) -> Vec<DVec3> {
     world
         .query_filtered::<&Transform, With<Mob>>()
         .iter(world)
@@ -148,8 +180,7 @@ fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
 fn a_killed_player_is_not_selected(server: &mut PlayServer, operator: Entity) {
     let (victim, _) = server.join(VICTIM, "Victim");
     server.ticks(operator, 5);
-    let player = server.player(victim);
-    let before = *server.world().get::<Transform>(player).unwrap();
+    let before = server.seen(victim).transform;
     let answers = in_one_tick(server, operator, &["kill Victim", "tp Victim ~ ~10 ~"]);
     assert_eq!(
         answers,
@@ -159,7 +190,7 @@ fn a_killed_player_is_not_selected(server: &mut PlayServer, operator: Entity) {
         ]
     );
     assert_eq!(
-        *server.world().get::<Transform>(player).unwrap(),
+        server.seen(victim).transform,
         before,
         "the dead player stays in place"
     );
@@ -188,16 +219,15 @@ fn a_hit_reads_the_new_game_mode(server: &mut PlayServer, operator: Entity) {
         server.ticks(operator, 5);
         in_one_tick(server, operator, &[&format!("gamemode {before} {name}")]);
         let switch = format!("gamemode {after} {name}");
-        let answers = in_one_tick(server, operator, &[&switch, &format!("damage {name} 5")]);
-        let player = server.player(victim);
+        let hit = format!("damage {name} 5");
+        let player = server.seen(victim).entity;
+        let (answers, left) = in_one_tick_to(server, operator, &[&switch, &hit], move |world| {
+            world
+                .get::<Health>(player)
+                .map(|health| health.state().health)
+        });
         assert_eq!(
-            (
-                answers.last().cloned(),
-                server
-                    .world()
-                    .get::<Health>(player)
-                    .map(|health| health.state().health),
-            ),
+            (answers.last().cloned(), left),
             (Some((answer.0.to_owned(), answer.1)), Some(health)),
             "{before} to {after}: the hit in the same tick sees the new game mode"
         );
@@ -213,16 +243,10 @@ fn a_hit_settles_against_the_lower_maximum(server: &mut PlayServer, operator: En
     server.ticks(operator, 2);
     let lower = format!("attribute {LOWERED_PIG} minecraft:max_health base set 2");
     let hit = format!("damage {LOWERED_PIG} 2 minecraft:cactus");
-    let answers = in_one_tick(server, operator, &[&lower, &hit]);
+    let (answers, health) = in_one_tick_to(server, operator, &[&lower, &hit], mob_health);
     assert_eq!(
         answers.last(),
         Some(&("commands.damage.success".to_owned(), false))
     );
-    let world = server.world();
-    let health: Vec<f32> = world
-        .query_filtered::<&Health, With<Mob>>()
-        .iter(world)
-        .map(|health| health.state().health)
-        .collect();
     assert_eq!(health, [0.0], "the hit takes the 2 health that remain");
 }

@@ -33,8 +33,8 @@ pub(crate) fn menu_content(
 ) -> ClientboundContainerSetContent {
     let state_id = sync.advance_state_id();
     sync.view_mut().fill_empty();
-    let mut slot_data = Vec::with_capacity(usize::from(menu.layout.len()));
-    for index in 0..menu.layout.len() {
+    let mut slot_data = Vec::with_capacity(menu.layout.indices().len());
+    for index in menu.layout.indices() {
         let stack = menu
             .slot(index)
             .and_then(|slot| slot.stack(holders))

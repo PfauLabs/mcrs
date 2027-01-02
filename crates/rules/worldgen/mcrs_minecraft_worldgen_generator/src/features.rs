@@ -4,8 +4,9 @@ use mcrs_minecraft_biome::parameter_list::ParameterLists;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_codec::Holder;
-use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
+use mcrs_minecraft_registries::{IdSet, Registries, Tags};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Namer;
 use mcrs_minecraft_worldgen_feature::compile::FeatureSteps;
 use mcrs_minecraft_worldgen_feature::proto::FeatureStepList;
 use std::collections::BTreeMap;
@@ -64,7 +65,7 @@ pub(crate) fn biome_set(registries: &Registries, names: &[ResourceLocationBuf]) 
     let Some(biomes) = registries.registry::<BiomeFile>() else {
         return FixedBitSet::new();
     };
-    let mut set = FixedBitSet::with_capacity(biomes.len());
+    let mut set = FixedBitSet::with_capacity(biomes.values().len());
     set.extend(
         names
             .iter()

@@ -1,8 +1,9 @@
+use std::collections::HashMap;
+
 use crate::support::test_registries;
 use bevy_app::App;
-use bevy_ecs::entity::Entity;
-use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
 use mcrs_minecraft_engine_dimension::{
     DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
@@ -31,28 +32,72 @@ fn host_spawning(dimensions: &DimensionEntries) -> App {
             (key, ListedRecipe { source, entry })
         });
     app.insert_resource(StartList::new(listed, StartDimensions::new()));
+    for (key, _) in support::baked(dimensions, test_registries()) {
+        DimensionJobs::add_to(
+            &mut app,
+            key.as_str().parse().expect("a valid dimension id"),
+        );
+    }
     host_app::drive_to_playing(&mut app);
     host_app::carry_out_orders_until(&mut app, |app| support::start_list_is_open(app));
     app
 }
 
-fn in_world<T>(app: &mut App, label: Entity, read: impl FnOnce(&mut World) -> T) -> T {
-    read(crate::host_app::world(app, label))
+struct Spawned {
+    config: Option<DimensionTypeConfig>,
+    dimension_type: Option<DimensionTypeId>,
+    has_sky: bool,
+    has_weather: bool,
 }
 
-fn config_of(app: &mut App, label: Entity) -> DimensionTypeConfig {
-    in_world(app, label, |world| {
-        *world
-            .query::<&DimensionTypeConfig>()
-            .single(world)
-            .expect("one dimension in its world")
-    })
+fn spawned_in<'a>(app: &mut App, keys: &[&'a str]) -> HashMap<&'a str, Spawned> {
+    let jobs = app.world().resource::<DimensionJobs>();
+    let asked: Vec<_> = keys
+        .iter()
+        .map(|&key| {
+            let dimension = key.parse().expect("a valid dimension id");
+            let answer = jobs.send(&dimension, JobPoint::TickEnd, |world| Spawned {
+                config: world
+                    .query::<&DimensionTypeConfig>()
+                    .single(world)
+                    .ok()
+                    .copied(),
+                dimension_type: world
+                    .query::<&DimensionTypeId>()
+                    .single(world)
+                    .ok()
+                    .copied(),
+                has_sky: world.query::<&HasSkyLight>().iter(world).count() == 1,
+                has_weather: world.query::<&HasWeather>().iter(world).count() == 1,
+            });
+            (
+                key,
+                answer.expect("the dimension runs the jobs of the test"),
+            )
+        })
+        .collect();
+    app.update();
+    asked
+        .into_iter()
+        .map(|(key, answer)| (key, answer.take().expect("the dimension ran its tick")))
+        .collect()
 }
 
-fn a_dimension_named_unlike_its_type_spawns_with_its_entry_type(app: &mut App) {
+fn run_jobs_in(app: &mut App, keys: &[&str]) {
+    for key in keys {
+        DimensionJobs::add_to(app, key.parse().expect("a valid dimension id"));
+    }
+}
+
+fn a_dimension_named_unlike_its_type_spawns_with_its_entry_type(
+    app: &mut App,
+    spawned: &HashMap<&str, Spawned>,
+) {
     let overworld = host_app::label_of(app, "minecraft:overworld");
 
-    let config = config_of(app, overworld);
+    let config = spawned["minecraft:overworld"]
+        .config
+        .expect("one dimension in its world");
     assert_eq!((config.min_y, config.height), (0, 128));
     assert_eq!(config.section_count, 8);
 
@@ -67,21 +112,15 @@ fn a_dimension_named_unlike_its_type_spawns_with_its_entry_type(app: &mut App) {
 fn every_shipped_preset_dimension_spawns_with_its_entry_type(
     name: &str,
     dimensions: &DimensionEntries,
-    app: &mut App,
+    held: &HashMap<&str, Spawned>,
 ) {
     let types = test_registries()
         .registry::<DimensionTypeFile>()
         .expect("the dimension types are loaded");
     for (key, entry) in support::baked(dimensions, test_registries()) {
-        let label = host_app::label_of(app, key.as_str());
-        let (spawned, has_sky) = in_world(app, label, |world| {
-            let spawned = *world
-                .query::<&DimensionTypeId>()
-                .single(world)
-                .expect("one dimension in its world");
-            let has_sky = world.query::<&HasSkyLight>().iter(world).count() == 1;
-            (spawned, has_sky)
-        });
+        let held = &held[key.as_str()];
+        let spawned = held.dimension_type.expect("one dimension in its world");
+        let has_sky = held.has_sky;
         assert_eq!(spawned.0, entry.dimension_type, "{name}: {key}");
         assert_eq!(
             has_sky,
@@ -124,7 +163,7 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
     include: impl Fn(&str) -> bool,
 ) {
     let presets = test_registries().registry::<WorldPreset>().unwrap();
-    assert!(presets.len() > 1, "the shipped presets are loaded");
+    assert!(presets.values().len() > 1, "the shipped presets are loaded");
 
     let mut ran = false;
     for (_, name, _) in presets.iter() {
@@ -140,6 +179,12 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
             }
         }
         let mut app = host_spawning(&dimensions);
+        let keys: Vec<String> = support::baked(&dimensions, test_registries())
+            .into_iter()
+            .map(|(key, _)| key.as_str().to_owned())
+            .collect();
+        let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+        let spawned = spawned_in(&mut app, &keys);
         row(
             failed,
             &format!("{name} spawns each dimension with its entry type"),
@@ -147,7 +192,7 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
                 every_shipped_preset_dimension_spawns_with_its_entry_type(
                     name,
                     &dimensions,
-                    &mut app,
+                    &spawned,
                 );
             },
         );
@@ -155,7 +200,7 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
             row(
                 failed,
                 "a dimension named unlike its type spawns with its entry type",
-                || a_dimension_named_unlike_its_type_spawns_with_its_entry_type(&mut app),
+                || a_dimension_named_unlike_its_type_spawns_with_its_entry_type(&mut app, &spawned),
             );
             row(
                 failed,
@@ -204,13 +249,23 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed:
         [("minecraft:the_end", "minecraft:overworld", false)];
 
     let mut app = host_app::make_host_app();
+    let bound_keys: Vec<String> = (0..bounds.len())
+        .map(|index| format!("test:bounds_{index}"))
+        .collect();
+    let keys: Vec<&str> = bound_keys
+        .iter()
+        .map(String::as_str)
+        .chain(weather.map(|(key, ..)| key))
+        .collect();
+    run_jobs_in(&mut app, &keys);
     for (index, (dimension_type, ..)) in bounds.iter().enumerate() {
-        host_app::enqueue_spawn(&mut app, &format!("test:bounds_{index}"), dimension_type);
+        host_app::enqueue_spawn(&mut app, &bound_keys[index], dimension_type);
     }
     for (key, dimension_type, _) in weather {
         host_app::enqueue_spawn(&mut app, key, dimension_type);
     }
     crate::host_app::spawn_enqueued(&mut app);
+    let spawned = spawned_in(&mut app, &keys);
 
     for (index, (dimension_type, height, min_y, sections, min_section)) in
         bounds.into_iter().enumerate()
@@ -219,8 +274,9 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed:
             failed,
             &format!("{dimension_type} gives vanilla sections"),
             || {
-                let label = host_app::label_of(&app, &format!("test:bounds_{index}"));
-                let config = config_of(&mut app, label);
+                let config = spawned[bound_keys[index].as_str()]
+                    .config
+                    .expect("one dimension in its world");
                 assert_eq!(
                     (config.height, config.min_y, config.section_count),
                     (height, min_y, sections),
@@ -234,26 +290,30 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed:
         row(
             failed,
             &format!("{key} of type {dimension_type} has weather"),
-            || assert_has_weather(&mut app, key, dimension_type, expected),
+            || assert_has_weather(&spawned, key, dimension_type, expected),
         );
     }
 
     for (key, dimension_type, expected) in weather_of_another_type_under_a_used_key {
         let mut apart = host_app::make_host_app();
+        run_jobs_in(&mut apart, &[key]);
         host_app::enqueue_spawn(&mut apart, key, dimension_type);
         crate::host_app::spawn_enqueued(&mut apart);
+        let spawned = spawned_in(&mut apart, &[key]);
         row(
             failed,
             &format!("{key} of type {dimension_type} has weather"),
-            || assert_has_weather(&mut apart, key, dimension_type, expected),
+            || assert_has_weather(&spawned, key, dimension_type, expected),
         );
     }
 }
 
-fn assert_has_weather(app: &mut App, key: &str, dimension_type: &str, expected: bool) {
-    let label = host_app::label_of(app, key);
-    let has_weather = in_world(app, label, |world| {
-        world.query::<&HasWeather>().iter(world).count() == 1
-    });
+fn assert_has_weather(
+    spawned: &HashMap<&str, Spawned>,
+    key: &str,
+    dimension_type: &str,
+    expected: bool,
+) {
+    let has_weather = spawned[key].has_weather;
     assert_eq!(has_weather, expected, "{key} of type {dimension_type}");
 }

@@ -15,7 +15,7 @@ use crate::light_stage_io::{LightInput, LightOutput};
 pub(crate) struct ColdLightPlugin;
 
 #[derive(Resource)]
-pub struct ColdLightLink(LightLink);
+pub(crate) struct ColdLightLink(LightLink);
 
 impl ColdLightLink {
     pub(crate) fn open(world: LightWorld, host: StageHost<'_>) -> Self {
@@ -23,10 +23,6 @@ impl ColdLightLink {
             LightStage::awaited_only(world),
             host,
         )))
-    }
-
-    pub async fn answered(&mut self) {
-        self.0.answered().await;
     }
 }
 
@@ -69,7 +65,7 @@ fn send_cold_light(mut production: ResMut<ColumnProduction>, mut light: ResMut<C
             ColdLightEdit::Load { pos, blocks } => Edit::LoadSection {
                 pos,
                 entity: 0,
-                blocks: blocks.0,
+                blocks,
             },
             ColdLightEdit::Unload { pos } => Edit::UnloadSection { pos },
             ColdLightEdit::SetBlock { pos, state } => Edit::SetBlock { pos, block: state },

@@ -41,7 +41,7 @@ pub struct BaseColumn<'a> {
 }
 
 impl BaseColumn<'_> {
-    pub fn block(&self, y: i32) -> VoxelId {
+    pub(crate) fn block(&self, y: i32) -> VoxelId {
         usize::try_from(y - self.min_y)
             .ok()
             .and_then(|index| self.states.get(index))

@@ -24,10 +24,6 @@ impl CameraOrigin {
     pub fn eye(&self) -> DVec3 {
         self.section.as_dvec3() * SECTION_SIZE as f64 + self.offset.as_dvec3()
     }
-
-    pub fn relative(&self, block: IVec3) -> Vec3 {
-        (block - self.section * SECTION_SIZE as i32).as_vec3()
-    }
 }
 
 pub fn clip_from_relative(clip_from_view: Mat4, rotation: Quat, offset: Vec3) -> Mat4 {
@@ -41,6 +37,10 @@ mod tests {
 
     use super::*;
 
+    fn relative(origin: &CameraOrigin, block: IVec3) -> Vec3 {
+        (block - origin.section * SECTION_SIZE as i32).as_vec3()
+    }
+
     fn ndc(clip: Vec4) -> Vec2 {
         clip.xy() / clip.w
     }
@@ -52,7 +52,7 @@ mod tests {
         let far = (origin.section + IVec3::new(96, 0, -96)) * SECTION_SIZE as i32;
         let truth = (far.as_dvec3() - eye).as_vec3();
 
-        assert_eq!(origin.relative(far) - origin.offset, truth);
+        assert_eq!(relative(&origin, far) - origin.offset, truth);
         assert_ne!(far.as_vec3() - eye.as_vec3(), truth);
     }
 
@@ -71,7 +71,7 @@ mod tests {
             * block.as_dvec3().extend(1.0))
         .as_vec4());
         let relative = ndc(clip_from_relative(clip_from_view, rotation, origin.offset)
-            * origin.relative(block).extend(1.0));
+            * relative(&origin, block).extend(1.0));
         let absolute = ndc(clip_from_view
             * Mat4::from_rotation_translation(rotation, eye.as_vec3()).inverse()
             * block.as_vec3().extend(1.0));

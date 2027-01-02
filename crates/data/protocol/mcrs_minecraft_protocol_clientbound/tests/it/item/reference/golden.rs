@@ -18,10 +18,10 @@ use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::Budget;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::write_compound;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::item::harness::hex;
 

@@ -14,7 +14,7 @@ const LOWEST_Y: i32 = 10;
 const START_Y: i32 = 64;
 const REACH: i32 = 112;
 
-pub fn site(
+pub(crate) fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
@@ -79,7 +79,7 @@ struct Layout {
     start_min: IVec3,
 }
 
-pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
+pub(crate) fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     use FortressKind::{
         BridgeCrossing, BridgeStraight, CastleEntrance, CorridorBalcony, CorridorStairs,
         MonsterThrone, RoomCrossing, SmallCorridor, SmallCorridorCrossing, SmallCorridorLeftTurn,

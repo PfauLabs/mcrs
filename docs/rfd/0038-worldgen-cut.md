@@ -462,7 +462,7 @@ of them are in the items that move. The table gives each one.
 | Place | Findings | Operation today | New form |
 |---|---|---|---|
 | `structure_index`, 7 reads of `frozen.sets[..]` | 7 | An index by a set id. | `get`. An absent set gives the result that the function has for "no": `false` in `gate`, `None` in `selected_site`, and no entry in `new`, `gated_chunks`, `locate` and `ring_sets`. |
-| `structure_index`, 4 reads of `frozen.structures[..]` | 4 | An index by a structure id. | `FrozenStructures::structure`. `context` returns `Option`, and `site_in`, `start_of` and `start_in` pass `None` on. `places_in` gives `false`. `beard_from` gives no piece. The sort key of `step_key` holds an `Option` of the step. |
+| `structure_index`, 4 reads of `frozen.structures[..]` | 4 | An index by a structure id. | `FrozenStructures::structure`. `context` returns `Option`, and `site`, `start` and `selected` pass `None` on. `places_in` gives `false`. `beard_from` gives no piece. The sort key of `step_key` holds an `Option` of the step. |
 | `plane_admits`, `column_admits`, `all_biomes_within` | 18 | Six reads `values[k * cells + at]` in each loop. | One private function gives the target points of a climate buffer. It takes the six rows with `chunks_exact` and joins them with `zip`. It gives no point when the count of cells is 0. |
 | `gate` | 1 | `expect` on the spread placement. | `is_some_and`. |
 | `ring_sets` | 1 | `expect` on the preferred biomes. | `?` in the `filter_map`. A ring set without the mask has no positions. |

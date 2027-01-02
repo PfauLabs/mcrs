@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::common::*;
+use mcrs_minecraft_chunk::ChunkBlocks;
 
 fn combined(world: &LightWorld, pos: BlockPos, sky_darken: u8) -> u8 {
     LightLevel::brightness(
@@ -216,7 +217,7 @@ fn loading_a_section_lets_light_in_from_its_neighbour() {
     world.update_now([Edit::LoadSection {
         entity: 0,
         pos: SectionPos::new(0, 0, 0),
-        blocks: Arc::new(filled(AIR)),
+        blocks: ChunkBlocks::new(filled(AIR)),
     }]);
     world.update_now([Edit::SetBlock {
         pos: BlockPos::new(15, 8, 8),
@@ -230,7 +231,7 @@ fn loading_a_section_lets_light_in_from_its_neighbour() {
     world.update_now([Edit::LoadSection {
         entity: 0,
         pos: SectionPos::new(1, 0, 0),
-        blocks: Arc::new(filled(AIR)),
+        blocks: ChunkBlocks::new(filled(AIR)),
     }]);
     assert_eq!(
         light_at(&world, BlockPos::new(16, 8, 8), LightLayer::Block).get(),
@@ -251,7 +252,7 @@ fn unloading_a_section_takes_its_light_with_it() {
         world.update_now([Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(x, 0, 0),
-            blocks: Arc::new(filled(AIR)),
+            blocks: ChunkBlocks::new(filled(AIR)),
         }]);
     }
     world.update_now([Edit::SetBlock {
@@ -288,7 +289,7 @@ fn a_column_that_leaves_and_comes_back_in_one_batch_is_lit_like_one_pass() {
             slices(row).map(move |(y, block)| Edit::LoadSection {
                 entity: 0,
                 pos: SectionPos::new(x, y, z),
-                blocks: Arc::new(filled(block)),
+                blocks: ChunkBlocks::new(filled(block)),
             })
         };
         let mut world = TestWorld::new(3, TOP + 1, 3);
@@ -471,7 +472,7 @@ fn uniform_sections_agree_with_the_reference_solver() {
         .map(|y| Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(0, y, 0),
-            blocks: Arc::new(filled(match y {
+            blocks: ChunkBlocks::new(filled(match y {
                 2 => GLASS,
                 1 => WATER,
                 _ => AIR,

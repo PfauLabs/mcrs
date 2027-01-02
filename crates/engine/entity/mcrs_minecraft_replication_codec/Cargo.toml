@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
@@ -40,4 +41,3 @@ mcrs_minecraft_item_stack_wire.workspace = true
 [dev-dependencies]
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_wire.workspace = true

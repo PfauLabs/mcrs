@@ -482,13 +482,11 @@ fn shipped_block_tags_load_as_the_reported_set() {
 }
 
 #[test]
-fn a_replacing_feature_pack_tag_holds_only_its_own_members() {
+fn a_replacing_pack_tag_holds_only_its_own_members() {
     let declarations: Vec<Declaration> = vec![Declaration::data::<VillagerTrade>().into()];
     let trade = |path: &str| format!("datapacks/trade_rebalance/{path}");
-    let mut packs = Packs::new().feature(
-        "trade_rebalance",
-        vanilla_file(&trade("pack.mcmeta")).unwrap(),
-    );
+    let meta = String::from_utf8(vanilla_file(&trade("pack.mcmeta")).unwrap()).unwrap();
+    let mut packs = Packs::new().world_with_meta("trade_rebalance", &meta, &[]);
     vanilla_under(
         "villager_trade",
         "data/minecraft/villager_trade",
@@ -501,7 +499,7 @@ fn a_replacing_feature_pack_tag_holds_only_its_own_members() {
         "vanilla",
         &mut packs,
     );
-    vanilla_under(&trade("data"), "data", "trade_rebalance", &mut packs);
+    vanilla_under(&trade("data"), "data", "file/trade_rebalance", &mut packs);
     let (registries, _) = packs.load(declarations).unwrap();
 
     #[derive(Deserialize)]
@@ -519,4 +517,33 @@ fn a_replacing_feature_pack_tag_holds_only_its_own_members() {
         tag::<VillagerTrade>(&registries, "librarian/level_1"),
         Some(file.values)
     );
+}
+
+#[test]
+fn a_tag_is_found_by_the_key_of_its_registry() {
+    let (registries, _) = Packs::new()
+        .world(
+            "a",
+            &[
+                ("data/t/damage_type/x.json", &damage("t:x")),
+                ("data/t/tags/damage_type/t.json", r#"{"values":["t:x"]}"#),
+                ("data/t/tags/item/i.json", r#"{"values":["stone"]}"#),
+            ],
+        )
+        .load(declarations())
+        .unwrap();
+    let cases = [
+        ("item", "t:i", Some(0), 0, Some("t:i")),
+        ("damage_type", "t:t", Some(0), 0, Some("t:t")),
+        ("item", "t:t", None, 1, None),
+        ("nope", "t:i", None, 0, None),
+    ];
+    for (key, name, id, number, named) in cases {
+        let key = rl(key);
+        assert_eq!(registries.tag_id_of(&key, &rl(name)), id, "{key} {name}");
+        let found = registries
+            .tag_name_of(&key, number)
+            .map(ToString::to_string);
+        assert_eq!(found.as_deref(), named, "{key} {number}");
+    }
 }

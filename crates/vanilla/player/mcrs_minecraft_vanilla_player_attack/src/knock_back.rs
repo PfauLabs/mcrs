@@ -2,25 +2,22 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::{
     message::{MessageReader, MessageWriter},
     query::{With, Without},
-    system::{Query, Res, ResMut},
+    system::{Commands, Query, Res, ResMut},
 };
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity_motion::Still;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
-use mcrs_minecraft_engine_player::PlayerSignal;
-use mcrs_minecraft_engine_player_state::{PlayerFood, PlayerRequest, player_network_id};
+use mcrs_minecraft_engine_player::{PlayerSignal, VelocitySent, send_velocity};
+use mcrs_minecraft_engine_player_state::{PlayerFood, PlayerRequest};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
 use mcrs_minecraft_motion_state::{OnGround, Transform, Velocity};
-use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
-use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_replication::MobSignal;
 
 use crate::attack_knockback::{AttackHit, AttackKnockbacks};
@@ -48,6 +45,7 @@ fn footing(on_ground: bool) -> Footing {
 }
 
 pub(crate) fn knock_back(
+    mut commands: Commands,
     mut knockbacks: ResMut<AttackKnockbacks>,
     mut hits: MessageReader<Damaged>,
     rules: Option<Res<DamageTypeRules>>,
@@ -88,11 +86,11 @@ pub(crate) fn knock_back(
                     footing(on_ground.0),
                     &KeyedStream::new(uuid, tick),
                 );
-                let packet = ClientboundSetEntityMotion {
-                    entity_id: VarInt(player_network_id(owner.0)),
-                    velocity: LpVec3(velocity),
+                let sent = VelocitySent {
+                    entity: hit.target,
+                    velocity,
                 };
-                send_own_entity_state(&mut packets, owner.0, &packet, "knockback");
+                send_velocity(&mut commands, &mut packets, owner, sent);
                 if attack.hit == AttackHit::Sweep {
                     signals.write(PlayerSignal::new(
                         hit.target,

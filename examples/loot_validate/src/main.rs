@@ -1,20 +1,16 @@
 use std::env;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Context;
-use mcrs_minecraft_block::definition::{self, BlockDefinitions, CORPUS_DIRECTORY};
-use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block::definition::{CORPUS_DIRECTORY, build_vanilla_block_definitions};
 use mcrs_minecraft_client_jar::{ClientJar, Progress, vanilla_pack};
-use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource};
-use mcrs_minecraft_game_registries::registries::declarations;
-use mcrs_minecraft_game_registries::registries::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
+use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource, read_json_files};
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS_DIRECTORY;
 use mcrs_minecraft_item_registries::loaded_items::items_from_files;
 use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_registries::{Diagnostic, RegistriesBuilder};
-use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
+use mcrs_minecraft_registries::Diagnostic;
+use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_stacked};
 
 const USAGE: &str = "usage: mcrs_minecraft_loot_validate \
                      <data pack directory> <assets directory>";
@@ -64,7 +60,7 @@ fn run() -> anyhow::Result<Findings> {
     let assets = PathBuf::from(args.next().context(USAGE)?);
     anyhow::ensure!(args.next().is_none(), USAGE);
     let vanilla = vanilla_pack(&ClientJar::InstalledOrDownloaded, &Progress::default())?;
-    let packs = DirectoryPacks::new(assets.clone(), vanilla).with_pack(&pack)?;
+    let packs = DirectoryPacks::new(assets, vanilla).with_pack(&pack)?;
     let name = packs
         .standard_packs()
         .first()
@@ -73,19 +69,11 @@ fn run() -> anyhow::Result<Findings> {
     let pack_id = format!("file/{name}");
     let mut additions = RegistryAdditions::default();
     add_loot_tables(&mut additions);
-    let extra = std::mem::take(&mut additions.declarations);
-    let reports = Reports {
-        datapack: &packs.read(DATAPACK_REPORT)?,
-        registries: &packs.read(REGISTRY_REPORT)?,
-    };
-    let declarations = declarations(reports, extra)?;
-    let builder =
-        RegistriesBuilder::new(declarations).map_err(|error| anyhow::anyhow!("{error}"))?;
     let Loaded {
         registries,
         diagnostics,
         ..
-    } = load_packs(&packs, builder, additions)?;
+    } = load_stacked(&packs, additions)?;
     let mut reported = Vec::new();
     for diagnostic in diagnostics {
         if let Diagnostic::Pack(
@@ -102,9 +90,9 @@ fn run() -> anyhow::Result<Findings> {
             reported.push(diagnostic);
         }
     }
-    let blocks = block_definitions(&assets)?;
+    let (blocks, _) = build_vanilla_block_definitions(read_json_files(&packs, CORPUS_DIRECTORY)?)?;
     let items = items_from_files(
-        corpus_files(&assets.join(ITEM_CORPUS_DIRECTORY))?,
+        read_json_files(&packs, ITEM_CORPUS_DIRECTORY)?,
         &registries,
         &blocks,
     )?;
@@ -125,7 +113,6 @@ fn named_pack(diagnostic: &Diagnostic) -> Option<&str> {
             | PackDiagnostic::PackFeaturesDisabled { pack, .. }
             | PackDiagnostic::PackFound { pack }
             | PackDiagnostic::PackNotAppended { pack, .. }
-            | PackDiagnostic::FeaturePackAppended { pack }
             | PackDiagnostic::FilterIgnored { pack, .. }
             | PackDiagnostic::InvalidFileName { pack, .. },
         )
@@ -135,29 +122,4 @@ fn named_pack(diagnostic: &Diagnostic) -> Option<&str> {
         } => Some(pack),
         _ => None,
     }
-}
-
-fn corpus_files(directory: &Path) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
-    let mut files = Vec::new();
-    for entry in fs::read_dir(directory).with_context(|| directory.display().to_string())? {
-        let path = entry?.path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "json")
-        {
-            let bytes = fs::read(&path).with_context(|| path.display().to_string())?;
-            files.push((path.display().to_string(), bytes));
-        }
-    }
-    Ok(files)
-}
-
-fn block_definitions(assets: &Path) -> anyhow::Result<BlockDefinitions> {
-    let files = corpus_files(&assets.join(CORPUS_DIRECTORY))?;
-    let names: Vec<&str> = Block::ALL
-        .iter()
-        .map(|block| block.as_static_str())
-        .collect();
-    let (definitions, _) = definition::build_block_definitions(&names, files)?;
-    Ok(definitions)
 }

@@ -2,7 +2,6 @@ use crate::aquifer_config::AquiferConfig;
 use crate::beta::BetaTerrainNoises;
 use crate::compile::{CompileError, Compiler};
 use crate::router::{NoiseRouter, RouterBlocks};
-use crate::router_key::RouterBuild;
 use crate::spawn_targets::{KeyRange, SpawnTargetRoots};
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
@@ -26,7 +25,6 @@ pub struct RouterBuilder<'a> {
     roots: Vec<NodeId>,
     settings: &'a NoiseGeneratorSettings,
     seed: u64,
-    build: RouterBuild,
 }
 
 impl<'a> RouterBuilder<'a> {
@@ -35,14 +33,12 @@ impl<'a> RouterBuilder<'a> {
         registry: &'a BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
         noises: &'a BTreeMap<ResourceLocationBuf, NoiseParam>,
         seed: u64,
-        build: RouterBuild,
     ) -> Result<Self, CompileError> {
         let mut builder = Self {
             compiler: Compiler::new(registry, noises, seed, settings.legacy_random_source),
             roots: Vec::with_capacity(8),
             settings,
             seed,
-            build,
         };
         for holder in settings.noise_router.roots() {
             builder.add_root(holder)?;
@@ -79,14 +75,7 @@ impl<'a> RouterBuilder<'a> {
             .transpose()?;
         let spawn_targets = self.compile_spawn_targets(&settings.spawn_target)?;
         let program = self.compiler.into_program(self.roots)?;
-        let router = NoiseRouter::new(
-            program,
-            settings,
-            self.seed,
-            self.build,
-            blocks,
-            spawn_targets,
-        );
+        let router = NoiseRouter::new(program, settings, self.seed, blocks, spawn_targets)?;
         let beta = settings
             .legacy_random_source
             .then(|| BetaTerrainNoises::new(self.seed));

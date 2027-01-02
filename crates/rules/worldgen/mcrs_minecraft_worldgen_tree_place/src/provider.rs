@@ -72,7 +72,7 @@ pub struct IntProperty {
 }
 
 impl IntProperty {
-    pub fn set(&self, state: VoxelId, value: i32) -> VoxelId {
+    pub(crate) fn set(&self, state: VoxelId, value: i32) -> VoxelId {
         let index = value - self.min;
         if !(0..i32::from(self.count)).contains(&index) {
             return state;
@@ -106,7 +106,7 @@ pub struct Rotations {
 }
 
 impl Rotations {
-    pub fn rotate(&self, state: VoxelId, direction: Direction) -> VoxelId {
+    pub(crate) fn rotate(&self, state: VoxelId, direction: Direction) -> VoxelId {
         let mut state = state;
         if let Some(axis) = &self.axis {
             state = axis.set(state, direction);
@@ -360,8 +360,8 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, PropertyLayout};
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const A: VoxelId = VoxelId(11);
     const B: VoxelId = VoxelId(22);

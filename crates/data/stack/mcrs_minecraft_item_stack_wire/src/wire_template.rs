@@ -73,16 +73,6 @@ impl WireTemplate {
     }
 
     #[must_use]
-    pub fn kind(&self) -> Kind {
-        self.kind
-    }
-
-    #[must_use]
-    pub fn count(&self) -> Count {
-        self.count
-    }
-
-    #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

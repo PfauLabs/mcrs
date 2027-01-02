@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use bevy_app::App;
-use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_edge::MuxerLink;
@@ -12,7 +11,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, sent_to};
 use crate::support::client_information;
-use crate::world::world_server::{OVERWORLD, WorldServer, lockstep_tick, wait_for_generation};
+use crate::world::world_server::{OVERWORLD, WorldServer, wait_for_generation};
 
 const QUIET_TICKS: usize = 30;
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -23,12 +22,7 @@ struct Shift {
     forgotten: Vec<(i32, i32)>,
 }
 
-fn settle(
-    app: &mut App,
-    label: Entity,
-    session: PlayerSession,
-    held: &mut BTreeSet<(i32, i32)>,
-) -> Shift {
+fn settle(app: &mut App, session: PlayerSession, held: &mut BTreeSet<(i32, i32)>) -> Shift {
     let deadline = Instant::now() + PATIENCE;
     let mut shift = Shift::default();
     let mut quiet = 0;
@@ -38,7 +32,7 @@ fn settle(
         app.world_mut()
             .resource_mut::<MuxerLink>()
             .acknowledge_batch(session, 64.0);
-        for packet in sent_to(session, lockstep_tick(app, label)) {
+        for packet in sent_to(session, host_app::tick(app)) {
             match packet {
                 PacketPayload::ChunkLoad { column, .. } => {
                     held.insert((column.x, column.z));
@@ -61,7 +55,7 @@ fn settle(
 fn a_client_information_in_play_shrinks_and_grows_the_view() {
     let app = WorldServer::default().start();
     let label = label_of(&app, OVERWORLD);
-    let mut server = PlayServer { app, dim: label };
+    let mut server = PlayServer::over(app, label);
     wait_for_generation(&mut server.app, label);
     let arrival = Arrival {
         uuid: Uuid::from_u128(1),
@@ -72,12 +66,12 @@ fn a_client_information_in_play_shrinks_and_grows_the_view() {
     let anchor = host_app::admit(&mut server.app, label, &arrival);
     let session = server.session_of(anchor).expect("a placed session");
     let mut held = BTreeSet::new();
-    settle(&mut server.app, label, session, &mut held);
+    settle(&mut server.app, session, &mut held);
     let wide = held.clone();
 
     server.queue(anchor, &client_information(8, ChatMode::Enabled));
     server.queue(anchor, &client_information(2, ChatMode::Enabled));
-    let shrunk = settle(&mut server.app, label, session, &mut held);
+    let shrunk = settle(&mut server.app, session, &mut held);
     assert_eq!(shrunk.loaded, [], "a smaller view sends no column");
     let lost: BTreeSet<(i32, i32)> = shrunk.forgotten.iter().copied().collect();
     assert_eq!(
@@ -97,7 +91,7 @@ fn a_client_information_in_play_shrinks_and_grows_the_view() {
     let narrow = held.clone();
 
     server.queue(anchor, &client_information(3, ChatMode::Enabled));
-    let grown = settle(&mut server.app, label, session, &mut held);
+    let grown = settle(&mut server.app, session, &mut held);
     assert_eq!(grown.forgotten, [], "a larger view forgets no column");
     assert_eq!(held, wide, "the view of 3 comes back");
     let mut sent = grown.loaded;

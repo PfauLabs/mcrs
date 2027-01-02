@@ -91,7 +91,8 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_volume::BlockVolume;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses};
+    use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     fn place(config: &OreConfig, origin: BlockPos, world: &mut BoxRegion, rng: &mut LegacyRandom) {
         let states = world.world.clone();
@@ -154,12 +155,11 @@ mod tests {
 
         assert!(
             world
-                .blocks
-                .iter()
+                .cells()
                 .all(|(_, state)| [stone(), coal_ore(), BlockStateId::AIR].contains(&state)),
             "ore placer must only write the target ore state"
         );
-        assert!(world.blocks.iter().any(|(_, state)| state == coal_ore()));
+        assert!(world.cells().any(|(_, state)| state == coal_ore()));
         assert_eq!(
             world.block(non),
             Ok(BlockStateId::AIR),
@@ -182,8 +182,7 @@ mod tests {
             );
 
             let lowest = world
-                .blocks
-                .iter()
+                .cells()
                 .filter(|(_, state)| *state == coal_ore())
                 .map(|(at, _)| at.y)
                 .min()

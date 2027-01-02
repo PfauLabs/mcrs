@@ -5,10 +5,11 @@ use mcrs_minecraft_protocol::configuration::{
     ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::wire::decode_whole;
-use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketSide};
 use mcrs_minecraft_protocol_translation_core::{
     CorePack, Direction, MALFORMED, Phase, Plan, Schema, SessionState, TranslateError, put_record,
 };
+use mcrs_minecraft_wire::Encode;
 
 const MAX_ANSWERED: usize = 64;
 

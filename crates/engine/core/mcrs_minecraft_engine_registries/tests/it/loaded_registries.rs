@@ -111,7 +111,13 @@ fn the_fallback_serves_only_structure_templates() {
             })))
         }),
     );
-    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+    app.add_plugins((
+        TaskPoolPlugin::default(),
+        AssetPlugin {
+            watch_for_changes_override: Some(false),
+            ..AssetPlugin::default()
+        },
+    ));
     let asset_server = app.world().resource::<AssetServer>().clone();
     let source = asset_server.get_source(AssetSourceId::Default).unwrap();
     let bytes = bevy_tasks::block_on(read_whole(
@@ -221,7 +227,13 @@ fn layered_asset_app() -> App {
         AssetSourceId::Default,
         layered_file_source(&pack_roots(), &pack_layering()),
     );
-    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+    app.add_plugins((
+        TaskPoolPlugin::default(),
+        AssetPlugin {
+            watch_for_changes_override: Some(false),
+            ..AssetPlugin::default()
+        },
+    ));
     app
 }
 

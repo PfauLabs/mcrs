@@ -6,4 +6,4 @@ pub(crate) use bench::{
     answers_status, connect,
 };
 pub use bench::{args, run};
-pub(crate) use ticks::{TickWindow, mcrs_tick_millis, mean, nearest_rank, round, tick_windows};
+pub(crate) use ticks::{TickWindow, mcrs_tick_millis, mean, nearest_rank, tick_windows};

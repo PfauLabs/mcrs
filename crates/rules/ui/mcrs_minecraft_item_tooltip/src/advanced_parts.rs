@@ -7,7 +7,6 @@ use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -25,7 +24,7 @@ pub(crate) fn advanced_parts(visible: &Visible<'_>, parts: &mut Vec<Text>) {
     }
     let view = visible.view;
     if let Some(item) = view.table().name(view.kind().0) {
-        parts.push(Text::text(item.to_string()).styled(Style::new().color(Color::DARK_GRAY)));
+        parts.push(Text::plain(item.to_string()).styled(Style::new().color(Color::DARK_GRAY)));
     }
     let components = effective_components(view);
     if components > 0 {
@@ -61,7 +60,7 @@ fn effective_components(view: StackWithTable<'_, ItemTable>) -> usize {
     let in_opaque = |component: ComponentType| {
         prototype.is_some_and(|prototype| prototype.opaque_value(component).is_some())
     };
-    let prototype_components = prototype.map_or(0, Prototype::len);
+    let prototype_components = prototype.map_or(0, |prototype| prototype.components().len());
     view.patch()
         .iter()
         .fold(prototype_components, |count, entry| {

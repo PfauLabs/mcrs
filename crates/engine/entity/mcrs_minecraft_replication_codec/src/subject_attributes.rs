@@ -2,8 +2,9 @@ use bytes::BytesMut;
 use mcrs_minecraft_attribute_key::AttributeBases;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
-use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_replication::AttributeState;
 

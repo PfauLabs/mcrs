@@ -6,18 +6,19 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::Text;
 use uuid::Uuid;
 
+use crate::RawBytes;
 use crate::wire::{decode_count, encode_count};
-use crate::{Bounded, Decode, Encode, RawBytes};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode};
 
 pub const BRAND_CHANNEL: ResourceLocation<'static> = rl!("minecraft:brand");
-pub const MOD_LIST_CHANNEL: ResourceLocation<'static> = rl!("minecraft:mod_list");
+const MOD_LIST_CHANNEL: ResourceLocation<'static> = rl!("minecraft:mod_list");
 
 pub const MAX_CLIENTBOUND_PAYLOAD: usize = 0x100000;
 pub const MAX_SERVERBOUND_PAYLOAD: usize = 32767;
-pub const MAX_MOD_ENTRIES: usize = 8192;
-pub const MAX_PROPERTIES: usize = 32;
-pub const MAX_PROPERTY_CHARS: usize = 128;
+const MAX_MOD_ENTRIES: usize = 8192;
+const MAX_PROPERTIES: usize = 32;
+const MAX_PROPERTY_CHARS: usize = 128;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
 pub struct Brand<'a> {
@@ -37,7 +38,7 @@ pub enum ClientboundPayload<'a> {
 }
 
 impl Encode for ClientboundPayload<'_> {
-    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         match self {
             ClientboundPayload::Brand(brand) => {
                 BRAND_CHANNEL.encode(out)?;
@@ -45,7 +46,9 @@ impl Encode for ClientboundPayload<'_> {
             }
             ClientboundPayload::Raw(raw) => {
                 if raw.channel == BRAND_CHANNEL {
-                    return Err(crate::Error::invalid("the channel is a typed payload"));
+                    return Err(mcrs_minecraft_wire::Error::invalid(
+                        "the channel is a typed payload",
+                    ));
                 }
                 raw.encode(out)
             }
@@ -54,7 +57,7 @@ impl Encode for ClientboundPayload<'_> {
 }
 
 impl<'a> Decode<'a> for ClientboundPayload<'a> {
-    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
         let channel = ResourceLocation::decode(r)?;
         if channel == BRAND_CHANNEL {
             return Ok(ClientboundPayload::Brand(Brand::decode(r)?));
@@ -94,7 +97,7 @@ pub struct PropertyMap<'a>(pub Vec<(ResourceLocation<'a>, &'a str)>);
 pub struct ModList<'a>(pub Vec<(ResourceLocation<'a>, PropertyMap<'a>)>);
 
 impl Encode for PropertyMap<'_> {
-    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         encode_count(self.0.len(), MAX_PROPERTIES, out)?;
         for (key, value) in &self.0 {
             key.encode(out)?;
@@ -105,7 +108,7 @@ impl Encode for PropertyMap<'_> {
 }
 
 impl<'a> Decode<'a> for PropertyMap<'a> {
-    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
         let len = decode_count(r, MAX_PROPERTIES)?;
         let mut pairs = Vec::with_capacity(len);
         for _ in 0..len {
@@ -118,7 +121,7 @@ impl<'a> Decode<'a> for PropertyMap<'a> {
 }
 
 impl Encode for ModList<'_> {
-    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         encode_count(self.0.len(), MAX_MOD_ENTRIES, out)?;
         for (key, properties) in &self.0 {
             key.encode(out)?;
@@ -129,7 +132,7 @@ impl Encode for ModList<'_> {
 }
 
 impl<'a> Decode<'a> for ModList<'a> {
-    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
         let len = decode_count(r, MAX_MOD_ENTRIES)?;
         let mut entries = Vec::with_capacity(len);
         for _ in 0..len {
@@ -147,7 +150,7 @@ pub enum ServerboundPayload<'a> {
 }
 
 impl Encode for ServerboundPayload<'_> {
-    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         match self {
             ServerboundPayload::Brand(brand) => {
                 BRAND_CHANNEL.encode(out)?;
@@ -159,7 +162,9 @@ impl Encode for ServerboundPayload<'_> {
             }
             ServerboundPayload::Raw(raw) => {
                 if raw.channel == BRAND_CHANNEL || raw.channel == MOD_LIST_CHANNEL {
-                    return Err(crate::Error::invalid("the channel is a typed payload"));
+                    return Err(mcrs_minecraft_wire::Error::invalid(
+                        "the channel is a typed payload",
+                    ));
                 }
                 raw.encode(out)
             }
@@ -168,7 +173,7 @@ impl Encode for ServerboundPayload<'_> {
 }
 
 impl<'a> Decode<'a> for ServerboundPayload<'a> {
-    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
         let channel = ResourceLocation::decode(r)?;
         if channel == BRAND_CHANNEL {
             return Ok(ServerboundPayload::Brand(Brand::decode(r)?));
@@ -206,7 +211,7 @@ pub enum ResourcePackStatus {
     Discarded,
 }
 
-pub const MAX_CLICK_PAYLOAD: usize = 65536;
+const MAX_CLICK_PAYLOAD: usize = 65536;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct CustomClickAction<'a> {
@@ -215,13 +220,13 @@ pub struct CustomClickAction<'a> {
 }
 
 impl Encode for CustomClickAction<'_> {
-    fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         self.id.encode(out)?;
         let body = self
             .payload
             .map_or(&[END_ID][..], |payload| payload.as_bytes());
         if body.len() > MAX_CLICK_PAYLOAD {
-            return Err(crate::ErrorKind::TooLong {
+            return Err(mcrs_minecraft_wire::ErrorKind::TooLong {
                 len: body.len(),
                 max: MAX_CLICK_PAYLOAD,
             }
@@ -232,18 +237,23 @@ impl Encode for CustomClickAction<'_> {
 }
 
 impl<'a> Decode<'a> for CustomClickAction<'a> {
-    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
         let id = ResourceLocation::decode(r)?;
         let Bounded(mut body) = Bounded::<&[u8], MAX_CLICK_PAYLOAD>::decode(r)?;
         let payload = NetworkTag::read_optional(&mut body, &mut Budget::unlimited())?;
         if !body.is_empty() {
-            return Err(crate::ErrorKind::TrailingBytes(body.len()).into());
+            return Err(mcrs_minecraft_wire::ErrorKind::TrailingBytes(body.len()).into());
         }
         Ok(Self { id, payload })
     }
 }
 
-pub const MAX_COOKIE_PAYLOAD: usize = 5 * 1024;
+pub(crate) const MAX_COOKIE_PAYLOAD: usize = 5 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct CookieRequest<'a> {
+    pub key: ResourceLocation<'a>,
+}
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode, Into)]
 pub struct CookieResponse<'a> {
@@ -254,8 +264,8 @@ pub struct CookieResponse<'a> {
 #[cfg(test)]
 mod tests {
     use super::{MAX_MOD_ENTRIES, MAX_PROPERTIES, MAX_PROPERTY_CHARS, ModList, PropertyMap};
-    use crate::{Decode, Encode, VarInt};
     use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
     fn key(path: &str) -> ResourceLocation<'_> {
         ResourceLocation::read(path).unwrap()
@@ -267,7 +277,7 @@ mod tests {
         bytes
     }
 
-    fn encoded(value: &impl Encode) -> crate::Result<Vec<u8>> {
+    fn encoded(value: &impl Encode) -> mcrs_minecraft_wire::Result<Vec<u8>> {
         let mut bytes = Vec::new();
         value.encode(&mut bytes)?;
         Ok(bytes)

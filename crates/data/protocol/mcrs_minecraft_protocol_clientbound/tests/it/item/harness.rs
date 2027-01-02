@@ -3,14 +3,15 @@ use std::fmt;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_field::WireLookup;
-use mcrs_minecraft_registries::FromWire;
-use mcrs_minecraft_registries::{IdSet, Registries, Resolve, Resolver};
+use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::{Resolve, Resolver};
+use mcrs_minecraft_wire::FromWire;
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 pub use crate::common::hex;
 

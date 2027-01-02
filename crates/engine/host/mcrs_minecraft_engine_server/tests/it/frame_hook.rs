@@ -11,10 +11,10 @@ use mcrs_minecraft_protocol::login::{
     ClientboundLoginFinished, LoginCompression, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, Decode, EndpointProfile, PROTOCOL_26_3, Packet, PacketEncoder,
-    SwitchMode, VarInt,
+    CompressionThreshold, EndpointProfile, PROTOCOL_26_3, Packet, PacketEncoder, SwitchMode,
 };
 use mcrs_minecraft_protocol_translation::Selector;
+use mcrs_minecraft_wire::{Decode, VarInt};
 use tokio::net::TcpStream;
 
 use crate::connection_limits::with_server;

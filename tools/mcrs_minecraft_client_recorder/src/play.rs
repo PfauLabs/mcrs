@@ -1,3 +1,4 @@
+use anyhow::Context;
 use glam::DVec3;
 use mcrs_minecraft_client_ticks::Abilities;
 use mcrs_minecraft_client_ticks::Attribute;
@@ -18,8 +19,6 @@ use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::table::game_clientbound;
 use mcrs_minecraft_protocol::table::game_serverbound;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
@@ -45,6 +44,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerStatu
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerCommand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerInput;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::names::Names;
 use crate::stack_text::hashed_stack_text;
@@ -227,7 +228,11 @@ pub(crate) fn decode_serverbound(id: i32, mut body: &[u8]) -> anyhow::Result<Pla
             Event::Click(Click {
                 container: packet.container_id.0,
                 state: packet.state_seqno.0,
-                slot: i16::try_from(packet.click.clicked)?,
+                slot: packet
+                    .click
+                    .clicked
+                    .index()
+                    .context("the clicked entry is past the largest slot index")?,
                 button: packet.click.button,
                 input: input_name(packet.click.kind).to_owned(),
                 cursor: hashed_stack_text(packet.carried_item.as_ref()),

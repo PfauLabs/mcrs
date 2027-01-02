@@ -1,7 +1,6 @@
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
@@ -35,7 +34,7 @@ fn beta_sections_outside_noise_range_are_air() {
 
     let functions = load_beta_density_functions();
     let noises = BTreeMap::new();
-    let terrain = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
+    let terrain = RouterBuilder::new(&settings, &functions, &noises, 42)
         .and_then(|builder| {
             builder.build(mcrs_minecraft_worldgen_density_router::RouterBlocks {
                 default_block: mcrs_minecraft_chunk::VoxelId(1),
@@ -80,7 +79,7 @@ fn beta_sections_outside_noise_range_are_air() {
 
         if !inside_range {
             assert!(
-                blocks.0 == BlockPalette::default().0,
+                *blocks == BlockPalette::default(),
                 "section sy={sy} (Y {section_min_y}..{section_max_y}) is outside beta noise range [0,128) but contains non-air blocks",
             );
         }

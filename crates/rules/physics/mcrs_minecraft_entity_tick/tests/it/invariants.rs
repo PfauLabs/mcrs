@@ -1,17 +1,18 @@
+use core::ops::ControlFlow;
+
 use glam::DVec3;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Probe;
 use mcrs_minecraft_collision_query::Resolved;
 use mcrs_minecraft_collision_query::Scratch;
-use mcrs_minecraft_collision_query::SourcedCollider;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::collide;
-use mcrs_minecraft_collision_query::query_colliders;
 use mcrs_minecraft_collision_query::resolve;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::Collider;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_collision_world::QueryVariant;
+use mcrs_minecraft_collision_world::ShapeContext;
+use mcrs_minecraft_collision_world::scan;
 use mcrs_minecraft_entity_tick::Mover;
 use mcrs_minecraft_entity_tick::MoverKind;
 use mcrs_minecraft_entity_tick::Side;
@@ -114,16 +115,22 @@ impl Fixture {
     }
 
     fn colliders(&self, case: &Case, query: Aabb) -> Vec<Collider> {
-        let mut found: Vec<SourcedCollider> = Vec::new();
-        query_colliders(
-            self.view(),
-            &case.entity,
-            query,
-            None,
-            QueryVariant::Collision,
-            &mut found,
+        let context = ShapeContext {
+            entity: &case.entity,
+            feet: case.entity.position.y,
+        };
+        let mut found = Vec::new();
+        let _ = scan(
+            &self.base.world,
+            &self.base.tables.collision,
+            &context,
+            &query,
+            |collider| {
+                found.push(collider);
+                ControlFlow::Continue(())
+            },
         );
-        found.into_iter().map(|found| found.collider).collect()
+        found
     }
 
     fn neighbourhood(&self, case: &Case) -> Vec<Collider> {

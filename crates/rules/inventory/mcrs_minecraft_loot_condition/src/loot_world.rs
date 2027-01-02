@@ -9,10 +9,10 @@ use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 
-pub trait LootWorld<E>:
+pub trait LootWorld:
     LocationView
-    + EntityView<Entity = E>
-    + ScoreView<E>
+    + EntityView
+    + ScoreView<<Self as EntityView>::Entity>
     + StorageView
     + EnvironmentView
     + WeatherView
@@ -20,10 +20,10 @@ pub trait LootWorld<E>:
 {
 }
 
-impl<E, W> LootWorld<E> for W where
+impl<W> LootWorld for W where
     W: LocationView
-        + EntityView<Entity = E>
-        + ScoreView<E>
+        + EntityView
+        + ScoreView<<W as EntityView>::Entity>
         + StorageView
         + EnvironmentView
         + WeatherView
@@ -64,7 +64,7 @@ pub enum NbtNumber {
 
 impl NbtNumber {
     #[must_use]
-    pub fn to_i32(self) -> i32 {
+    pub(crate) fn to_i32(self) -> i32 {
         match self {
             NbtNumber::Byte(value) => i32::from(value),
             NbtNumber::Short(value) => i32::from(value),
@@ -76,7 +76,7 @@ impl NbtNumber {
     }
 
     #[must_use]
-    pub fn to_f32(self) -> f32 {
+    pub(crate) fn to_f32(self) -> f32 {
         match self {
             NbtNumber::Byte(value) => f32::from(value),
             NbtNumber::Short(value) => f32::from(value),

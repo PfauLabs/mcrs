@@ -8,7 +8,7 @@ use mcrs_minecraft_client_ticks::Recording;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
-use mcrs_minecraft_motion_state::MotionEffects;
+use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::Change;
 use mcrs_minecraft_move_predict::ChangeStates;
@@ -19,14 +19,13 @@ use mcrs_minecraft_move_predict::Outcome;
 use mcrs_minecraft_move_predict::Prediction;
 use mcrs_minecraft_move_predict::Pusher;
 use mcrs_minecraft_move_report::Move;
+use mcrs_minecraft_physics_fixtures::RecordedStats;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
-use mcrs_minecraft_physics_fixtures::set_attribute;
-use mcrs_minecraft_physics_fixtures::set_effect;
 use mcrs_minecraft_physics_fixtures::teleport_of;
 use mcrs_minecraft_physics_fixtures::test_state;
-use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::apply_teleport;
+use mcrs_minecraft_player_motion_state::{PlayerState, SneakingSpeed, SprintSpeed, WalkingSpeed};
 use mcrs_voxel::BlockPos;
 
 fn honest() -> [PathBuf; 2] {
@@ -177,8 +176,7 @@ struct Server {
     tables: Tables,
     world: TestWorld,
     prediction: Prediction,
-    stats: PlayerState,
-    effects: MotionEffects,
+    stats: RecordedStats,
     rotation: OrientationState,
     tick: ClientTick,
     applied: u64,
@@ -198,8 +196,7 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
         blocks,
         world,
         prediction: Prediction::new(PlayerState::new(DVec3::ZERO), Limits::default()),
-        stats: PlayerState::default(),
-        effects: MotionEffects::default(),
+        stats: RecordedStats::of_player().ok_or("a player has attributes")?,
         rotation: OrientationState::default(),
         tick: ClientTick::default(),
         applied: 0,
@@ -213,7 +210,7 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
     let mut sends = timed
         .iter()
         .enumerate()
-        .filter(|(_, (_, event))| event.is_clientbound())
+        .filter(|(_, (_, event))| is_clientbound(event))
         .peekable();
     let mut tally = Tally::default();
     let mut ticks = 0;
@@ -223,7 +220,7 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
         {
             server.send(sent)?;
         }
-        let outcome = if event.is_clientbound() {
+        let outcome = if is_clientbound(event) {
             server.apply(event)?
         } else if *event == Event::TickEnd {
             ticks += 1;
@@ -267,27 +264,17 @@ impl Server {
                 flight_speed: abilities.flying_speed,
             },
             Event::Attribute(attribute) => {
-                set_attribute(
-                    &mut self.stats,
-                    &attribute.name,
-                    attribute.base,
-                    attribute.parsed_modifiers(),
-                );
+                self.stats.set_attribute(attribute)?;
+                let instances = &self.stats.attributes;
                 Change::Attributes {
-                    attributes: self.stats.attributes,
-                    walking_speed: self.stats.walking_speed,
-                    sneaking_speed: self.stats.sneaking_speed,
-                    sprint_speed: self.stats.sprint_speed,
+                    attributes: MotionAttributes::of(instances),
+                    walking_speed: WalkingSpeed::of(instances),
+                    sneaking_speed: SneakingSpeed::of(instances),
+                    sprint_speed: SprintSpeed::of(instances),
                 }
             }
-            Event::Effect(effect) => {
-                set_effect(&mut self.effects, &effect.name, Some(effect.amplifier));
-                Change::Effects(self.effects)
-            }
-            Event::RemoveEffect(effect) => {
-                set_effect(&mut self.effects, effect, None);
-                Change::Effects(self.effects)
-            }
+            Event::Effect(effect) => Change::Effects(self.stats.set_effect(effect)),
+            Event::RemoveEffect(effect) => Change::Effects(self.stats.remove_effect(effect)),
             Event::Block(block) => {
                 let [x, y, z] = block.position;
                 let at = BlockPos::new(x, y, z);
@@ -362,7 +349,6 @@ impl Server {
                 }
                 tick.reported = Move {
                     position: step.position.map(DVec3::from_array),
-                    look: None,
                     on_ground: step.on_ground,
                     horizontal_collision: step.horizontal_collision,
                 };
@@ -370,4 +356,21 @@ impl Server {
             _ => {}
         }
     }
+}
+
+fn is_clientbound(event: &Event) -> bool {
+    !matches!(
+        event,
+        Event::Input(_)
+            | Event::Sprinting(_)
+            | Event::Command(_)
+            | Event::Interact(_)
+            | Event::UseItem
+            | Event::ReleaseUseItem
+            | Event::Action(_)
+            | Event::Click(_)
+            | Event::Removed(_)
+            | Event::Move(_)
+            | Event::TickEnd
+    )
 }

@@ -29,11 +29,12 @@ use mcrs_minecraft_loot_condition_file::{
 use mcrs_minecraft_predicate::{
     BakedEntityPredicate, DamageSourcePredicate, EntityPredicate, PredicateIssue,
 };
-use mcrs_minecraft_registries::{Named, Registries, Registry, Resolve};
+use mcrs_minecraft_registries::{Named, Registries, Registry};
 use mcrs_minecraft_resource::{
     Registered, RegistryValue, ResourceLocation, ResourceLocationBuf, TagKey,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_minecraft_value_provider::WeightedDistribution;
 
 use crate::condition_problem::ConditionProblem;

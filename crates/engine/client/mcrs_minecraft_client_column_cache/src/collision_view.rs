@@ -1,13 +1,10 @@
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_collision_world::CollisionSection;
+use mcrs_minecraft_collision_table::BlockSection;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_volume::DenseSection;
-use mcrs_minecraft_volume::SectionBlocks;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
 use mcrs_minecraft_client_column::Columns;
@@ -25,15 +22,9 @@ impl<'a, C: Columns> ClientBlocks<'a, C> {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct ClientSection<'a> {
-    blocks: DenseSection<'a>,
-    masks: SectionMasks,
-}
-
 impl<C: Columns> CollisionWorld for ClientBlocks<'_, C> {
     type Section<'s>
-        = ClientSection<'s>
+        = BlockSection<DenseSection<'s>>
     where
         Self: 's;
 
@@ -48,14 +39,14 @@ impl<C: Columns> CollisionWorld for ClientBlocks<'_, C> {
             return SectionLookup::Unloaded;
         };
         let section = match column.stored_blocks(at.y) {
-            Some(stored) => ClientSection {
+            Some(stored) => BlockSection {
                 blocks: DenseSection(&stored.cells),
                 masks: SectionMasks::from_palette(
                     &self.tables.collision,
                     stored.states.iter().copied(),
                 ),
             },
-            None => ClientSection {
+            None => BlockSection {
                 blocks: DenseSection::air(),
                 masks: SectionMasks::EMPTY,
             },
@@ -65,16 +56,6 @@ impl<C: Columns> CollisionWorld for ClientBlocks<'_, C> {
 
     fn border(&self) -> Option<&WorldBorder> {
         None
-    }
-}
-
-impl CollisionSection for ClientSection<'_> {
-    fn masks(&self) -> Option<&SectionMasks> {
-        Some(&self.masks)
-    }
-
-    fn state(&self, at: LocalPos) -> BlockStateId {
-        self.blocks.get(at)
     }
 }
 

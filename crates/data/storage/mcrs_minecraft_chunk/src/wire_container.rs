@@ -16,7 +16,7 @@ pub fn direct_bits(registry_len: usize) -> u32 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PaletteForm {
+pub(crate) enum PaletteForm {
     Single,
     Indirect { bits: u32 },
     Direct { bits: u32 },
@@ -441,7 +441,7 @@ impl<'a> PackedWords<'a> {
         for (cell, &entry) in cells.iter_mut().zip(entries.iter()) {
             *cell = value(entry)?;
         }
-        Ok(PalettedContainer::from_cube(cube))
+        Ok(PalettedContainer::from_cube(&cube))
     }
 
     fn ids(self) -> impl Iterator<Item = u16> + use<'a> {

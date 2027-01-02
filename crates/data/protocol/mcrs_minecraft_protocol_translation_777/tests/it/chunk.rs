@@ -5,13 +5,13 @@ use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{Bits, PackedArray};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_core::{Domain, Remap, Schema, Settings};
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::zoom::{FiddleCache, cell_corners, obfuscate_seed};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt, VarLong};
 use mcrs_voxel::BlockPos;
 
 use crate::driver::{Driver, login_body, packet, var_int};

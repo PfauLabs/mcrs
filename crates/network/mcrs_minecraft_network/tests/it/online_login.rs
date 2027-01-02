@@ -18,8 +18,9 @@ use mcrs_minecraft_protocol::login::{
 };
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, Packet};
+use mcrs_minecraft_protocol::{PROTOCOL_26_3, Packet};
 use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest, SessionCall};
+use mcrs_minecraft_wire::Bounded;
 use std::borrow::Cow;
 use std::net::SocketAddr;
 use std::sync::Mutex;

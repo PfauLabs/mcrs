@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::climate::{
     ClimateCursor, EmptyParameterList, ParameterList, ParameterPoint, TargetPoint,
 };
@@ -38,7 +38,7 @@ pub trait BiomeNames {
 impl BiomeNames for mcrs_minecraft_registries::Registry<BiomeFile> {
     fn biome_named(&self, name: ResourceLocation<'_>) -> Result<Id<Biome>, UnknownEntry> {
         self.by_name(name)
-            .and_then(|id| Id::checked(id.number(), self.len()))
+            .and_then(|id| Id::checked(id.number(), self.values().len()))
             .ok_or_else(|| UnknownEntry {
                 registry: self.key().into(),
                 name: name.to_string(),
@@ -98,14 +98,6 @@ impl MultiNoiseBiomeTable {
     pub fn cursor(&self) -> ClimateCursor<'_, u8> {
         self.table.cursor()
     }
-
-    pub fn len(&self) -> usize {
-        self.table.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.table.len() == 0
-    }
 }
 
 pub fn climate_target_at(
@@ -116,7 +108,7 @@ pub fn climate_target_at(
     quart_z: i32,
 ) -> TargetPoint {
     let volume = SampleGrid::new(
-        IVec3::ONE,
+        UVec3::ONE,
         IVec3::new(quart_x * 4, quart_y * 4, quart_z * 4),
         GridStep::ONE,
     );
@@ -159,7 +151,7 @@ mod tests {
         ];
         let table =
             MultiNoiseBiomeTable::from_entries(&entries).expect("an explicit list resolves");
-        assert_eq!(table.len(), 2);
+        assert_eq!(table.climate().values().count(), 2);
         assert_eq!(
             table.biome_at(mcrs_minecraft_biome::climate::TargetPoint::new(
                 -1.0, 0.0, 0.0, 0.0, 0.0, 0.0

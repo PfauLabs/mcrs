@@ -7,7 +7,7 @@ use mcrs_minecraft_resource_set::block_entity_model::{
     BlockEntityModels, DATA_DIRECTORY, GEOMETRY_DIRECTORY, LoadedBlockEntityModels, ShapeQuad,
 };
 
-use mcrs_minecraft_block_entity_oracle::artefact::{Artefacts, Part, PartTransform};
+use mcrs_minecraft_block_entity_oracle::artefact::{Artefacts, Part, PartTransform, PoseCase};
 use mcrs_minecraft_block_entity_oracle::shapes::{
     self, BlockShapes, Literal, Shape, block_properties,
 };
@@ -104,12 +104,36 @@ impl Walk<'_> {
     }
 }
 
+fn placement_rows(artefacts: &Artefacts, shape_name: &str, state_name: &str) -> [[f64; 4]; 4] {
+    artefacts
+        .poses
+        .cases
+        .iter()
+        .find_map(|case| match case {
+            PoseCase::Placement {
+                shape,
+                state,
+                matrix,
+            } if shape == shape_name && state == state_name => Some(*matrix),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the pose artefact has no placement {shape_name} {state_name}"))
+}
+
+fn literal_text(literal: &Literal) -> String {
+    match literal {
+        Literal::Text(text) => (*text).to_owned(),
+        Literal::Number(number) => number.to_string(),
+        Literal::Boolean(value) => value.to_string(),
+    }
+}
+
 fn expected_faces(artefacts: &Artefacts, shape: &Shape) -> Vec<ExpectedFace> {
     let source = shape.geometry;
-    let entry = artefacts.layer_entry(source.model, source.layer);
+    let entry = artefacts.layer_entry(source.model, source.layer).unwrap();
     let placement = match &shape.artefact_placement {
         Some(reference) => {
-            let rows = artefacts.placement(reference.shape, &reference.state);
+            let rows = placement_rows(artefacts, reference.shape, &reference.state);
             let matrix = DMat4::from_cols_array_2d(&rows).transpose();
             let formula = shape.placement.to_cols_array();
             for (ours, theirs) in formula.iter().zip(matrix.to_cols_array()) {
@@ -130,7 +154,7 @@ fn expected_faces(artefacts: &Artefacts, shape: &Shape) -> Vec<ExpectedFace> {
         shape,
         pose: source
             .pose
-            .map(|case| artefacts.pose(case, source.model, source.layer)),
+            .map(|case| artefacts.pose(case, source.model, source.layer).unwrap()),
         placement,
         texture_side: entry.texture_width.max(entry.texture_height),
     };
@@ -141,7 +165,7 @@ fn expected_faces(artefacts: &Artefacts, shape: &Shape) -> Vec<ExpectedFace> {
 
 fn states(path: &str) -> Vec<Vec<(String, String)>> {
     let mut states = vec![Vec::new()];
-    for (name, values) in block_properties(path) {
+    for (name, values) in block_properties(path).unwrap() {
         let mut next = Vec::with_capacity(states.len() * values.len());
         for state in &states {
             for value in &values {
@@ -159,7 +183,7 @@ fn holds(conditions: &[(&str, Literal)], state: &[(String, String)]) -> bool {
     conditions.iter().all(|(property, literal)| {
         state
             .iter()
-            .any(|(name, value)| name == property && *value == literal.text())
+            .any(|(name, value)| name == property && *value == literal_text(literal))
     })
 }
 
@@ -224,8 +248,9 @@ fn baked_static_block_entities_agree_with_the_artefacts() {
     let artefacts = Artefacts::parse(
         &fixture("entity_models").text(),
         &fixture("block_entity_poses").text(),
-    );
-    let blocks = shapes::all();
+    )
+    .unwrap();
+    let blocks = shapes::all().unwrap();
     let loaded = models(&blocks);
     assert_eq!(loaded.errors, []);
     let models = loaded.models;

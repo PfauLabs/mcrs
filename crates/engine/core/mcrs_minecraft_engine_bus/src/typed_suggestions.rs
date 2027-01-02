@@ -1,7 +1,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Debug)]
 pub struct TypedSuggestions {

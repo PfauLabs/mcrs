@@ -1,8 +1,9 @@
 use anyhow::{Context, bail, ensure};
 use bytes::BytesMut;
 use flate2::{Decompress, FlushDecompress};
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::frame::{MAX_UNCOMPRESSED_PACKET, split_frame};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, VarInt};
+use mcrs_minecraft_wire::{Decode, VarInt};
 use tokio::io::AsyncReadExt;
 
 use crate::heads::{HEAD_BYTES, Heads};

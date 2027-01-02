@@ -1,40 +1,45 @@
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
-use crate::support::write_block;
-use bevy_app::{App, Last};
+use bevy_app::{App, Last, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{ResMut, Resource};
+use bevy_ecs::prelude::{IntoScheduleConfigs, ResMut, Resource};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_bus::{ColumnChange, ColumnVersion, PacketPayload};
+use mcrs_minecraft_dimension_job_fixtures::{JobPoint, TickEndJobs};
+use mcrs_minecraft_engine_bus::{ColumnChange, ColumnVersion, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{LOADING_RINGS, SimulationDistance};
-use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
-use mcrs_minecraft_engine_edge::{ColumnViews, MuxerLink};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionTypeConfig};
+use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_section::{ColumnIndex, SectionStage};
-use mcrs_minecraft_engine_session::{PlayerSession, SentChunkView};
+use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, SentChunkView};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, RowLight, unpack_light_data};
-use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_wire::{Decode, VarInt};
 use mcrs_voxel::{BlockPos, ColumnPos};
 use rustc_hash::FxHashMap;
 
-use crate::host_app::{self, PlayServer, label_of, world as dimension_world};
-use crate::world::persistence::block_at;
+use crate::host_app::{self, PlayServer, label_of, player_of, sent_to};
+use crate::world::persistence::{block_at, block_in, landed};
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, dimension_of, spawn_viewer, tick_until,
-    wait_for_generation,
+    OVERWORLD, WorldServer, admit_viewer, block_state, dimension_of, in_dimension, in_dimension_to,
+    place, tick_until, wait_for_generation,
 };
 
 const PATIENCE: Duration = Duration::from_secs(120);
 
 fn server() -> (App, Entity) {
+    server_with(|_| {})
+}
+
+fn server_with(extend: fn(&mut App)) -> (App, Entity) {
     let mut app = WorldServer {
         worlds: mcrs_minecraft_engine_world::WorldPlacement::Thread,
+        extend,
         ..WorldServer::default()
     }
     .start();
@@ -43,38 +48,90 @@ fn server() -> (App, Entity) {
     (app, label)
 }
 
-fn tick_until_sent(
-    app: &mut App,
-    label: Entity,
+pub(crate) struct Client {
     session: PlayerSession,
-    what: &str,
-    sent: impl Fn(&ColumnViews) -> bool,
-    check: impl Fn(&mut World),
-) {
-    let deadline = Instant::now() + PATIENCE;
-    loop {
-        check(dimension_world(app, label));
-        let mut link = app.world_mut().resource_mut::<MuxerLink>();
-        link.acknowledge_batch(session, 64.0);
-        let stage = link.inline_stage().expect("the views run inline");
-        if sent(stage.views()) {
-            return;
+    held: HashSet<ColumnPos>,
+}
+
+impl Client {
+    pub(crate) fn new(session: PlayerSession) -> Self {
+        Self {
+            session,
+            held: HashSet::new(),
         }
-        assert!(Instant::now() < deadline, "{what} never happened");
-        host_app::tick(app);
+    }
+
+    pub(crate) fn receive(&mut self, app: &mut App, packets: &[OutboundPlayerPacket]) {
+        app.world_mut()
+            .resource_mut::<MuxerLink>()
+            .acknowledge_batch(self.session, 64.0);
+        for packet in sent_to(self.session, packets.to_vec()) {
+            match packet {
+                PacketPayload::ChunkLoad { column, .. } => {
+                    self.held.insert(column);
+                }
+                PacketPayload::ChunkUnload(forget) => {
+                    self.held.remove(&ColumnPos::new(forget.x, forget.z));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    pub(crate) fn holds_whole_view(&self, view: Option<ChunkTrackingView>) -> bool {
+        let Some(view) = view else {
+            return false;
+        };
+        let mut whole = true;
+        view.each_column(|column| whole &= self.held.contains(&column));
+        whole
     }
 }
 
-fn holds_whole_view(views: &ColumnViews, session: PlayerSession) -> bool {
-    let Some(view) = views.view(session) else {
-        return false;
-    };
-    let mut whole = true;
-    view.each_column(|column| whole &= views.holds(session, column));
-    whole
+pub(crate) fn sent_view(world: &mut World, session: PlayerSession) -> Option<ChunkTrackingView> {
+    let player = player_of(world, session)?;
+    world.get::<SentChunkView>(player)?.0
 }
 
-fn holds_column(world: &mut World, dimension: Entity, column: ColumnPos) -> bool {
+fn tick_until_sent(
+    app: &mut App,
+    label: Entity,
+    client: &mut Client,
+    what: &str,
+    sent: impl Fn(&Client, Option<ChunkTrackingView>) -> bool,
+    broken: fn(&mut World) -> Option<&'static str>,
+) {
+    let deadline = Instant::now() + PATIENCE;
+    let session = client.session;
+    loop {
+        let (broken, view) = in_dimension_to(
+            app,
+            label,
+            JobPoint::TickEnd,
+            move |world| (broken(world), sent_view(world, session)),
+            |app, packets| client.receive(app, packets),
+        );
+        assert_eq!(broken, None);
+        if sent(client, view) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "{what} never happened");
+    }
+}
+
+fn stand_at(app: &mut App, label: Entity, session: PlayerSession, x: f64) {
+    in_dimension(app, label, JobPoint::TickStart, move |world| {
+        let player = player_of(world, session).expect("the player is in the world");
+        world
+            .get_mut::<Transform>(player)
+            .expect("the player stands somewhere")
+            .translation
+            .x = x;
+    });
+}
+
+fn holds_column(world: &mut World, column: ColumnPos) -> bool {
+    let dimension = dimension_of(world);
     world
         .get::<ColumnIndex>(dimension)
         .is_some_and(|index| index.contains_key(&column))
@@ -84,46 +141,33 @@ fn holds_column(world: &mut World, dimension: Entity, column: ColumnPos) -> bool
 fn a_change_survives_the_column_going_cold_and_coming_back() {
     let (mut app, label) = server();
     let glowstone = block_state(&app, "minecraft:glowstone");
-    let world = dimension_world(&mut app, label);
-    let dimension = dimension_of(world);
-    let session = PlayerSession(1);
-    let player = spawn_viewer(world, session, DVec3::new(8.5, 100.0, 8.5), 2);
+    let session = admit_viewer(&mut app, label, DVec3::new(8.5, 100.0, 8.5), 2);
     let pos = BlockPos::new(8, 120, 8);
     let column = ColumnPos::new(0, 0);
 
     tick_until_sent(
         &mut app,
         label,
-        session,
+        &mut Client::new(session),
         "the column was sent",
-        |views| views.holds(session, column),
-        |_| {},
+        |client, _| client.held.contains(&column),
+        |_| None,
     );
-    let world = dimension_world(&mut app, label);
-    assert_ne!(block_at(world, dimension, pos), Some(glowstone));
-    write_block(world, pos, glowstone, BlockUpdateFlags::all());
-    tick_until(&mut app, label, "the block was placed", |world| {
+    assert_ne!(block_in(&mut app, label, pos), Some(glowstone));
+    place(&mut app, label, session, pos, glowstone);
+    tick_until(&mut app, label, "the block was placed", move |world| {
+        let dimension = dimension_of(world);
         block_at(world, dimension, pos) == Some(glowstone)
     });
 
-    let moved = |app: &mut App, x: f64| {
-        let world = dimension_world(app, label);
-        world
-            .get_mut::<Transform>(player)
-            .expect("the player stands somewhere")
-            .translation
-            .x = x;
-    };
-    moved(&mut app, 16.0 * 40.0);
-    tick_until(&mut app, label, "the column unloaded", |world| {
-        !holds_column(world, dimension, column)
+    stand_at(&mut app, label, session, 16.0 * 40.0);
+    tick_until(&mut app, label, "the column unloaded", move |world| {
+        !holds_column(world, column)
     });
-    moved(&mut app, 8.5);
-    tick_until(&mut app, label, "the column loaded again", |world| {
-        block_at(world, dimension, pos).is_some()
-    });
+    stand_at(&mut app, label, session, 8.5);
+    landed(&mut app, label, pos);
     assert_eq!(
-        block_at(dimension_world(&mut app, label), dimension, pos),
+        block_in(&mut app, label, pos),
         Some(glowstone),
         "the column came back from the generator, not from the data layer"
     );
@@ -136,6 +180,16 @@ enum PublishedColumn {
     Version(ColumnVersion),
     Light(ColumnPos, LightData<'static>),
     Block(ColumnPos),
+}
+
+#[derive(Clone)]
+struct CapturePublished;
+
+impl Plugin for CapturePublished {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Published>()
+            .add_systems(Last, capture_published.before(TickEndJobs));
+    }
 }
 
 fn capture_published(
@@ -162,11 +216,10 @@ fn capture_published(
 
 #[test]
 fn a_dimension_without_a_generator_streams_every_column_of_a_view() {
-    let mut server = PlayServer::start(host_app::make_host_app(), &[], 0);
+    let mut app = host_app::make_host_app();
+    app.add_dimension_plugin(CapturePublished);
+    let mut server = PlayServer::start(app, &[], 0);
     let dim = server.dim;
-    let sub_app = host_app::sub_app(&mut server.app, dim);
-    sub_app.init_resource::<Published>();
-    sub_app.add_systems(Last, capture_published);
     server.join(Uuid::from_u128(1), "player");
 
     tick_until(
@@ -259,91 +312,84 @@ fn light_updates_without_a_block_change(published: &[PublishedColumn]) -> Vec<Co
 
 #[test]
 fn a_view_wider_than_the_hot_area_is_sent_whole_and_moves_without_repeating_light() {
-    let (mut app, label) = server();
-    let sub_app = host_app::sub_app(&mut app, label);
-    sub_app.init_resource::<Published>();
-    sub_app.add_systems(Last, capture_published);
-    let world = dimension_world(&mut app, label);
-    world.insert_resource(SimulationDistance {
-        horizontal: 1,
-        vertical: u8::MAX,
+    let (mut app, label) = server_with(|app| {
+        app.add_dimension_plugin(CapturePublished)
+            .add_dimension_plugin(|app: &mut App| {
+                app.insert_resource(SimulationDistance {
+                    horizontal: 1,
+                    vertical: u8::MAX,
+                });
+            });
     });
-    let rows = world
-        .query::<&DimensionTypeConfig>()
-        .single(world)
-        .expect("the dimension's shape")
-        .section_count as usize
-        + 2;
-    let dimension = dimension_of(world);
-    let session = PlayerSession(1);
-    let player = spawn_viewer(world, session, DVec3::new(8.5, 100.0, 8.5), 5);
+    let session = admit_viewer(&mut app, label, DVec3::new(8.5, 100.0, 8.5), 5);
+    let rows = in_dimension(&mut app, label, JobPoint::TickStart, |world| {
+        world
+            .query::<&DimensionTypeConfig>()
+            .single(world)
+            .expect("the dimension's shape")
+            .section_count as usize
+            + 2
+    });
 
-    the_view_is_sent_whole_without_loading_past_the_hot_area(
-        &mut app, label, dimension, session, player,
-    );
-    columns_that_turn_hot_send_no_light_their_viewers_hold(&mut app, label, session, player, rows);
+    let mut client = Client::new(session);
+    the_view_is_sent_whole_without_loading_past_the_hot_area(&mut app, label, &mut client);
+    columns_that_turn_hot_send_no_light_their_viewers_hold(&mut app, label, &mut client, rows);
+}
+
+const LOADED_REACH: i32 = 2 + LOADING_RINGS;
+
+fn loaded_past_the_hot_area(world: &mut World) -> bool {
+    let dimension = dimension_of(world);
+    world.get::<ColumnIndex>(dimension).is_some_and(|index| {
+        index
+            .keys()
+            .any(|column| column.x.abs().max(column.z.abs()) > LOADED_REACH)
+    })
 }
 
 fn the_view_is_sent_whole_without_loading_past_the_hot_area(
     app: &mut App,
     label: Entity,
-    dimension: Entity,
-    session: PlayerSession,
-    player: Entity,
+    client: &mut Client,
 ) {
-    let loaded_reach = 2 + LOADING_RINGS;
-    let loaded_past_the_hot_area = |world: &mut World| {
-        world.get::<ColumnIndex>(dimension).is_some_and(|index| {
-            index
-                .keys()
-                .any(|column| column.x.abs().max(column.z.abs()) > loaded_reach)
-        })
-    };
-
     tick_until_sent(
         app,
         label,
-        session,
+        client,
         "the whole view was sent",
-        |views| holds_whole_view(views, session),
+        Client::holds_whole_view,
         |world| {
-            assert!(
-                !loaded_past_the_hot_area(world),
-                "a column past the hot area was loaded into the dimension"
-            );
+            loaded_past_the_hot_area(world)
+                .then_some("a column past the hot area was loaded into the dimension")
         },
     );
-    let view = dimension_world(app, label)
-        .get::<SentChunkView>(player)
-        .and_then(|sent| sent.0)
-        .expect("the view was applied");
+    let session = client.session;
+    let view = in_dimension(app, label, JobPoint::TickEnd, move |world| {
+        sent_view(world, session)
+    })
+    .expect("the view was applied");
     assert!(
-        i32::from(view.distance) > loaded_reach,
+        i32::from(view.distance) > LOADED_REACH,
         "the view reaches past the loaded columns"
     );
 
-    let world = dimension_world(app, label);
-    let late = PlayerSession(2);
-    spawn_viewer(world, late, DVec3::new(8.5, 100.0, 8.5), 5);
+    let late = admit_viewer(app, label, DVec3::new(8.5, 100.0, 8.5), 5);
     tick_until_sent(
         app,
         label,
-        late,
+        &mut Client::new(late),
         "the late view was sent",
-        |views| holds_whole_view(views, late),
+        Client::holds_whole_view,
         |world| {
             let generating = world
                 .query::<&SectionStage>()
                 .iter(world)
                 .any(|stage| *stage == SectionStage::Generating);
-            assert!(
-                !generating,
-                "a column the data layer holds was generated again"
-            );
-            assert!(
-                !loaded_past_the_hot_area(world),
-                "a cold column was loaded instead of sent from the data layer"
-            );
+            if generating {
+                return Some("a column the data layer holds was generated again");
+            }
+            loaded_past_the_hot_area(world)
+                .then_some("a cold column was loaded instead of sent from the data layer")
         },
     );
 }
@@ -351,41 +397,39 @@ fn the_view_is_sent_whole_without_loading_past_the_hot_area(
 fn columns_that_turn_hot_send_no_light_their_viewers_hold(
     app: &mut App,
     label: Entity,
-    session: PlayerSession,
-    player: Entity,
+    client: &mut Client,
     rows: usize,
 ) {
     for step in 1..=4 {
-        dimension_world(app, label)
-            .get_mut::<Transform>(player)
-            .expect("the player stands somewhere")
-            .translation
-            .x = 8.5 + 16.0 * f64::from(step);
+        stand_at(app, label, client.session, 8.5 + 16.0 * f64::from(step));
         tick_until_sent(
             app,
             label,
-            session,
+            client,
             "the moved view was sent",
-            |views| holds_whole_view(views, session),
-            |_| {},
+            Client::holds_whole_view,
+            |_| None,
         );
         for _ in 0..40 {
-            host_app::tick(app);
+            let packets = host_app::tick(app);
+            client.receive(app, &packets);
         }
     }
 
-    let published = &dimension_world(app, label).resource::<Published>().0;
+    let published = in_dimension(app, label, JobPoint::TickEnd, |world| {
+        std::mem::take(&mut world.resource_mut::<Published>().0)
+    });
     let lit = published
         .iter()
         .filter(|entry| matches!(entry, PublishedColumn::Light(..)))
         .count();
     assert_eq!(
-        light_updates_changing_nothing(rows, published),
+        light_updates_changing_nothing(rows, &published),
         0,
         "of {lit} light updates, some repeated the light that the viewers held"
     );
     assert_eq!(
-        light_updates_without_a_block_change(published),
+        light_updates_without_a_block_change(&published),
         [],
         "a column goes out with its final light, so only a changed block changes it"
     );

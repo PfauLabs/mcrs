@@ -24,9 +24,9 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_wire::Encode;
 
 use crate::local_world::{self, InventoryScreen, LocalWorld};
 use crate::stacks::{self, AGREED, Entry, Item, Stack};

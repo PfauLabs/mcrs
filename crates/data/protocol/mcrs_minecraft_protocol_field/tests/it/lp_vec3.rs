@@ -1,6 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_field::LpVec3;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 fn encode(vec: DVec3) -> Vec<u8> {
     let mut buf = Vec::new();

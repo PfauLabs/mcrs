@@ -11,9 +11,9 @@ use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{PlayerEnteredWorld, TileEvents};
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_replication::{EntityDataRecord, EntryBytes, PlayerData, PlayerEntryReport};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::player_entries::PlayerEntries;
 use crate::replicated::Replicated;

@@ -141,6 +141,8 @@ edges decide the design.
 - `world-access` (`engine_host`, `engine_edge`, `engine_server`): gates items inside
   `dim_cells.rs`, `column_views.rs`, `entity_replication.rs`, `muxer_link.rs` and
   `muxer_stage.rs`. It adds no dependency. Step 2 of RFD 26 gives no part.
+  **Superseded**: the feature `world-access` is deleted. The server tests run jobs in a dimension
+  through `tools/fixtures/mcrs_minecraft_dimension_job_fixtures`.
 - `client-jar` (`engine_server`): gates items of `data_pack.rs`, one file of 51 lines, and the
   dependency `client_jar`. Step 2 of RFD 26 rejects a part of one function. The file stays.
 - `test-support` (`engine_shared`): gates one function of `background_writer.rs`.

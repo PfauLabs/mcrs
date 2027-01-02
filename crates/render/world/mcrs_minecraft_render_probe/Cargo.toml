@@ -27,4 +27,5 @@ bytemuck = { version = "1", features = ["derive"] }
 wgpu = { version = "30", default-features = false }
 
 [dev-dependencies]
+anyhow.workspace = true
 wgpu = { version = "30", features = ["metal", "wgsl"] }

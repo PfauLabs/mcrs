@@ -1,5 +1,5 @@
 use bevy::ecs::entity::Entity;
-use bevy::math::{DVec3, IVec3};
+use bevy::math::{BVec3, DVec3, IVec3};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_world::sign;
 use mcrs_minecraft_core::Direction;
@@ -92,31 +92,22 @@ fn cast<'s>(
 ) -> Option<BlockHit> {
     let mut cell = eye.floor().as_ivec3();
     let step = IVec3::new(sign(direction.x), sign(direction.y), sign(direction.z));
-    let next_boundary = |axis: usize, cell: IVec3| {
-        let d = direction[axis];
-        if d == 0.0 {
-            return f64::INFINITY;
-        }
-        let boundary = f64::from(cell[axis] + i32::from(d > 0.0));
-        (boundary - eye[axis]) / d
-    };
-    let mut t_max = DVec3::new(
-        next_boundary(0, cell),
-        next_boundary(1, cell),
-        next_boundary(2, cell),
-    );
+    let boundary = (cell + IVec3::from(direction.cmpgt(DVec3::ZERO))).as_dvec3();
+    let parallel = direction.cmpeq(DVec3::ZERO);
+    let mut t_max = DVec3::select(parallel, DVec3::INFINITY, (boundary - eye) / direction);
     let t_delta = direction.abs().recip();
     loop {
         let pos = BlockPos::from(cell);
         if let Some(hit) = clip(eye, direction, length, pos, outline_at(pos)) {
             return Some(hit);
         }
-        let axis = t_max.min_position();
-        if t_max[axis] > length {
+        if t_max.min_element() > length {
             return None;
         }
-        cell[axis] += step[axis];
-        t_max[axis] += t_delta[axis];
+        let nearest = t_max.min_position();
+        let crossed = BVec3::new(nearest == 0, nearest == 1, nearest == 2);
+        cell = IVec3::select(crossed, cell + step, cell);
+        t_max = DVec3::select(crossed, t_max + t_delta, t_max);
     }
 }
 
@@ -153,42 +144,29 @@ fn enter(eye: DVec3, direction: DVec3, min: DVec3, max: DVec3) -> Option<(f64, D
             facing_against(direction, direction.abs().max_position()),
         ));
     }
-    let mut t_enter = f64::NEG_INFINITY;
-    let mut t_exit = f64::INFINITY;
-    let mut enter_axis = 0;
-    for axis in 0..3 {
-        let d = direction[axis];
-        if d == 0.0 {
-            if eye[axis] < min[axis] || eye[axis] > max[axis] {
-                return None;
-            }
-            continue;
-        }
-        let (near, far) = if d > 0.0 {
-            (min[axis], max[axis])
-        } else {
-            (max[axis], min[axis])
-        };
-        let t_near = (near - eye[axis]) / d;
-        let t_far = (far - eye[axis]) / d;
-        if t_near > t_enter {
-            t_enter = t_near;
-            enter_axis = axis;
-        }
-        t_exit = t_exit.min(t_far);
+    let parallel = direction.cmpeq(DVec3::ZERO);
+    let outside = eye.cmplt(min) | eye.cmpgt(max);
+    if (parallel & outside).any() {
+        return None;
     }
-    (t_enter >= 0.0 && t_enter <= t_exit).then(|| (t_enter, facing_against(direction, enter_axis)))
+    let forward = direction.cmpgt(DVec3::ZERO);
+    let near = (DVec3::select(forward, min, max) - eye) / direction;
+    let far = (DVec3::select(forward, max, min) - eye) / direction;
+    let near = DVec3::select(parallel, DVec3::NEG_INFINITY, near);
+    let far = DVec3::select(parallel, DVec3::INFINITY, far);
+    let t_enter = near.max_element();
+    (t_enter >= 0.0 && t_enter <= far.min_element())
+        .then(|| (t_enter, facing_against(direction, near.max_position())))
 }
 
 fn facing_against(direction: DVec3, axis: usize) -> Direction {
-    let positive = direction[axis] > 0.0;
-    match (axis, positive) {
-        (0, true) => Direction::West,
-        (0, false) => Direction::East,
-        (1, true) => Direction::Down,
-        (1, false) => Direction::Up,
-        (_, true) => Direction::North,
-        (_, false) => Direction::South,
+    match axis {
+        0 if direction.x > 0.0 => Direction::West,
+        0 => Direction::East,
+        1 if direction.y > 0.0 => Direction::Down,
+        1 => Direction::Up,
+        _ if direction.z > 0.0 => Direction::North,
+        _ => Direction::South,
     }
 }
 

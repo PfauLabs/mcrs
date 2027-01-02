@@ -167,17 +167,8 @@ impl ModifierMap {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    #[must_use]
     pub fn get(&self, attribute: EnvironmentAttribute) -> Option<&ModifierEntry> {
         self.0.get(&attribute)
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (EnvironmentAttribute, &ModifierEntry)> {
-        self.0.iter().map(|(attribute, entry)| (*attribute, entry))
     }
 
     #[must_use]

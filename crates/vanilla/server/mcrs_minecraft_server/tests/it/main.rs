@@ -1,6 +1,5 @@
 #![cfg(test)]
 #![recursion_limit = "256"]
-#![expect(clippy::unreachable, reason = "a test reports a failure by panicking")]
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_types,
@@ -85,6 +84,7 @@ mod player {
     mod drowning;
     mod flight;
     mod inventory;
+    mod move_check;
     mod own_attributes;
     mod player_attack;
     mod player_list;
@@ -107,7 +107,7 @@ mod runtime {
     mod tick_record;
 }
 mod world {
-    mod column_store;
+    pub(crate) mod column_store;
     mod first_spawn;
     mod light_engine_e2e;
     pub(crate) mod persistence;
@@ -122,4 +122,6 @@ mod host_app;
 mod mock_connection;
 #[path = "common/packet_viewer.rs"]
 mod packet_viewer;
+#[path = "common/routed_inputs.rs"]
+mod routed_inputs;
 mod support;

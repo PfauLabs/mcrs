@@ -1,29 +1,11 @@
-use crate::CarveShape;
 use crate::config::{CanyonShape, CarverConfig, RANGE};
-use crate::mask::CarvingMask;
-use crate::target::{CarveTarget, SingleColumn};
-use crate::water::WaterMask;
+use crate::target::{CarveShape, CarveTarget};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_value_provider::HeightContext;
 
-pub fn carve_canyon<R: Random>(
-    config: &CarverConfig,
-    context: HeightContext,
-    chunk_x: i32,
-    chunk_z: i32,
-    source_x: i32,
-    source_z: i32,
-    water: &WaterMask,
-    mask: &mut CarvingMask,
-    rng: &mut R,
-) {
-    let mut target = SingleColumn::new(chunk_x, chunk_z, water, mask);
-    carve_canyon_into(config, context, &mut target, source_x, source_z, rng);
-}
-
-pub fn carve_canyon_into<T: CarveTarget, R: Random>(
+pub(crate) fn carve_canyon_into<T: CarveTarget, R: Random>(
     config: &CarverConfig,
     context: HeightContext,
     target: &mut T,
@@ -168,7 +150,25 @@ fn update_vertical_radius(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mask::CarvingMask;
+    use crate::target::SingleColumn;
+    use crate::water::WaterMask;
     use mcrs_minecraft_value_provider::{FloatProvider, HeightProvider, VerticalAnchor};
+
+    fn carve_canyon<R: Random>(
+        config: &CarverConfig,
+        context: HeightContext,
+        chunk_x: i32,
+        chunk_z: i32,
+        source_x: i32,
+        source_z: i32,
+        water: &WaterMask,
+        mask: &mut CarvingMask,
+        rng: &mut R,
+    ) {
+        let mut target = SingleColumn::new(chunk_x, chunk_z, water, mask);
+        carve_canyon_into(config, context, &mut target, source_x, source_z, rng);
+    }
 
     fn overworld() -> HeightContext {
         HeightContext {
@@ -336,7 +336,7 @@ mod tests {
             &mut rng,
         );
         let mut cave = empty_mask();
-        crate::carve_ellipsoid(
+        crate::target::carve_ellipsoid(
             0,
             0,
             8.0,

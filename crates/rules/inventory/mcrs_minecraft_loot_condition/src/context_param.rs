@@ -42,7 +42,7 @@ impl ContextParam {
     ];
 
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    const fn as_str(self) -> &'static str {
         match self {
             ContextParam::ThisEntity => "this_entity",
             ContextParam::InteractingEntity => "interacting_entity",

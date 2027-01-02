@@ -32,7 +32,6 @@ use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_motion_state::{BodyState, OnGround, Transform, Velocity};
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -48,12 +47,13 @@ use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsP
 use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 
-use crate::command::commands::{load_stone_column, load_stone_column_at};
-use crate::host_app::{self, Arrival, Kill, PlayServer, health_updates, kills, sent_to};
+use crate::command::commands::queue_stone_column;
+use crate::host_app::{self, Arrival, Kill, PlayServer, health_updates, kills, player_of, sent_to};
 use crate::mob::item_summon;
 use crate::packet_viewer::PacketViewer;
-use crate::support::chats;
+use crate::support::{chats, game_mode_of};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 const WATCHER: Uuid = Uuid::from_u128(2);
@@ -255,8 +255,7 @@ pub(crate) struct MobEntity {
     pub(crate) entity_type: EntityType,
 }
 
-pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
-    let world = server.world();
+pub(crate) fn mobs_in(world: &mut World) -> Vec<MobEntity> {
     let mut mobs: Vec<MobEntity> = world
         .query_filtered::<(Entity, &MotionId, Kinematics, &EntityUuid, &EntityType), With<Mob>>()
         .iter(world)
@@ -272,11 +271,8 @@ pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
     mobs
 }
 
-fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
-    mob_entities(server)
-        .iter()
-        .map(|mob| mob.state.position)
-        .collect()
+fn pig_rows(mobs: &[MobEntity]) -> Vec<DVec3> {
+    mobs.iter().map(|mob| mob.state.position).collect()
 }
 
 #[test]
@@ -289,7 +285,7 @@ fn a_summoned_pig_is_shown_edited_hurt_and_killed() {
 
 fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -306,9 +302,8 @@ fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
     };
     assert_eq!(translate, "commands.summon.success");
     viewer.receive(replies);
-    viewer.receive(server.ticks(operator, 60));
-
-    let mobs = mob_entities(&mut server);
+    let (packets, mobs) = server.ticks_to(operator, 60, mobs_in);
+    viewer.receive(packets);
     assert_eq!(mobs.len(), 1, "one summon makes one mob");
     let id = wire_id(mobs[0].id).0;
     let uuid = Uuid::from_u128(mobs[0].key.as_u128());
@@ -340,7 +335,7 @@ fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
         }),
         "the landing sends the absolute position with the ground flag"
     );
-    let rows = pig_rows(&mut server);
+    let rows = pig_rows(&mobs);
     assert_eq!(
         rows,
         [DVec3::new(4.5, 64.0, 4.5)],
@@ -359,7 +354,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaEntityAttributesPlugin));
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -369,8 +364,9 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
         &mut viewer,
         "summon minecraft:pig 4 64 4",
     );
-    viewer.receive(server.ticks(operator, 5));
-    let pig = &mob_entities(&mut server)[0];
+    let (packets, mobs) = server.ticks_to(operator, 5, mobs_in);
+    viewer.receive(packets);
+    let pig = &mobs[0];
     let (entity, id) = (pig.entity, wire_id(pig.id).0);
     let attribute_updates = |viewer: &mut Viewer| -> Vec<Seen> {
         viewer
@@ -397,7 +393,8 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
         "a pig of its type has no entry"
     );
 
-    server.world().trigger(slow(Attribute::MovementSpeed));
+    let speed = slow(Attribute::MovementSpeed);
+    server.at_tick_start(move |world| world.trigger(speed));
     viewer.receive(server.ticks(operator, 3));
     assert_eq!(
         attribute_updates(&mut viewer),
@@ -414,16 +411,15 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     viewer.receive(server.ticks(operator, 10));
     assert_eq!(attribute_updates(&mut viewer), [], "the entry goes once");
 
-    server.world().trigger(slow(Attribute::FollowRange));
-    viewer.receive(server.ticks(operator, 10));
-    assert_eq!(
-        server
-            .world()
+    let follow_range = slow(Attribute::FollowRange);
+    server.at_tick_start(move |world| world.trigger(follow_range));
+    let (packets, instances) = server.ticks_to(operator, 10, move |world| {
+        world
             .get::<Attributes>(entity)
-            .map(|attributes| attributes.instances().set().instances().count()),
-        Some(2),
-        "the edit of follow_range applies"
-    );
+            .map(|attributes| attributes.instances().set().instances().count())
+    });
+    viewer.receive(packets);
+    assert_eq!(instances, Some(2), "the edit of follow_range applies");
     assert_eq!(
         attribute_updates(&mut viewer),
         [],
@@ -457,22 +453,33 @@ fn run(
     viewer: &mut Viewer,
     line: &str,
 ) -> (String, Vec<String>) {
-    let packets = server.send(
+    run_to(server, operator, viewer, line, |_| ()).0
+}
+
+fn run_to<R: Send + 'static>(
+    server: &mut PlayServer,
+    operator: Entity,
+    viewer: &mut Viewer,
+    line: &str,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> ((String, Vec<String>), R) {
+    let (packets, answer) = server.send_to(
         operator,
         &ServerboundChatCommand {
             command: Bounded(line),
         },
+        job,
     );
     let reply = chats(&packets)
         .pop()
         .unwrap_or_else(|| panic!("{line} replies"));
     viewer.receive(packets);
-    translated(&reply)
+    (translated(&reply), answer)
 }
 
 fn cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_time() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -569,17 +576,17 @@ fn cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_ti
         key, "commands.execute.conditional.fail",
         "a dying pig is not selected"
     );
-    viewer.receive(server.ticks(operator, 25));
+    let (packets, mobs) = server.ticks_to(operator, 25, mobs_in);
+    viewer.receive(packets);
 
-    let mobs = mob_entities(&mut server).len();
-    assert_eq!(mobs, 0, "the pigs left the world");
-    assert!(pig_rows(&mut server).is_empty(), "and their rows");
+    assert_eq!(mobs.len(), 0, "the pigs left the world");
+    assert!(pig_rows(&mobs).is_empty(), "and their rows");
     assert_each_death_in_order(&viewer);
 }
 
 fn a_hit_in_the_cooldown_sends_the_lower_health_of_a_resting_pig() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -682,8 +689,8 @@ enum Move {
 #[test]
 fn a_search_finds_each_entity_through_the_section_that_holds_it() {
     let mut server = item_summon::start();
-    load_stone_column(&mut server);
-    load_stone_column_at(&mut server, 1, 0);
+    queue_stone_column(&server, 0, 0);
+    queue_stone_column(&server, 1, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -731,49 +738,61 @@ fn a_search_finds_each_entity_through_the_section_that_holds_it() {
         ),
     ];
     for (case, kind, summon, movement, near, far) in cases {
-        let before = entities_of(&mut server, kind);
+        let before = server.at_tick_start(move |world| entities_of(world, kind));
         let (key, _) = run(&mut server, operator, &mut viewer, summon);
         assert_eq!(key, "commands.summon.success", "{case}");
-        viewer.receive(server.ticks(operator, 1));
-        let added: Vec<Entity> = entities_of(&mut server, kind)
-            .into_iter()
-            .filter(|entity| !before.contains(entity))
-            .collect();
-        let [entity] = added[..] else {
-            panic!("{case}: one entity is summoned, not {added:?}");
+        let before = before.take().expect("the dimension ran its tick");
+        let teleport = match movement {
+            Move::Teleport(position) => Some(Transform::default().with_translation(position)),
+            Move::Walk | Move::Stay => None,
         };
-        match movement {
-            Move::Walk => {
-                server
-                    .world()
+        let walks = matches!(movement, Move::Walk);
+        let (packets, (entity, outcome, found)) = server.ticks_to(operator, 1, move |world| {
+            let added: Vec<Entity> = entities_of(world, kind)
+                .into_iter()
+                .filter(|entity| !before.contains(entity))
+                .collect();
+            let [entity] = added[..] else {
+                panic!("{case}: one entity is summoned, not {added:?}");
+            };
+            let outcome = teleport.map(|to| {
+                EntityTeleportRequest::to(entity, to)
+                    .apply(world)
+                    .map(|place| place.transform)
+            });
+            let found = (!walks).then(|| [near, far].map(|area| finds(world, area, kind, entity)));
+            (entity, outcome, found)
+        });
+        viewer.receive(packets);
+        assert_eq!(outcome, teleport.map(Ok), "{case}");
+        let found = found.unwrap_or_else(|| {
+            server.at_tick_start(move |world| {
+                world
                     .entity_mut(entity)
                     .insert(Velocity(DVec3::new(0.8, 0.0, 0.0)));
-                viewer.receive(server.ticks(operator, 3));
-                server.freeze();
-            }
-            Move::Teleport(position) => {
-                let to = Transform::default().with_translation(position);
-                let outcome = EntityTeleportRequest::to(entity, to).apply(server.world());
-                assert_eq!(outcome.map(|place| place.transform), Ok(to), "{case}");
-            }
-            Move::Stay => {}
-        }
-        let mut finds = |area: Aabb| {
-            server
-                .world()
-                .run_system_once(move |entities: NearbyEntities| {
-                    let mut found = false;
-                    entities.of_types_near(area, &[kind], |other| found |= other == entity);
-                    found
-                })
-                .expect("the search runs")
-        };
-        assert_eq!((finds(near), finds(far)), (true, false), "{case}");
+            });
+            let (packets, found) = server.ticks_to(operator, 3, move |world| {
+                [near, far].map(|area| finds(world, area, kind, entity))
+            });
+            viewer.receive(packets);
+            server.freeze();
+            found
+        });
+        assert_eq!(found, [true, false], "{case}");
     }
 }
 
-fn entities_of(server: &mut PlayServer, kind: EntityType) -> Vec<Entity> {
-    let world = server.world();
+fn finds(world: &mut World, area: Aabb, kind: EntityType, entity: Entity) -> bool {
+    world
+        .run_system_once(move |entities: NearbyEntities| {
+            let mut found = false;
+            entities.of_types_near(area, &[kind], |other| found |= other == entity);
+            found
+        })
+        .expect("the search runs")
+}
+
+fn entities_of(world: &mut World, kind: EntityType) -> Vec<Entity> {
     world
         .query::<(Entity, &EntityType)>()
         .iter(world)
@@ -791,7 +810,7 @@ fn commands_select_mobs_and_players() {
 
 fn execute_as_sorted_entities_forks_players_and_mobs_in_one_order() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -822,7 +841,7 @@ fn execute_as_sorted_entities_forks_players_and_mobs_in_one_order() {
 
 fn teleport_goes_to_a_mob_and_moves_it() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -850,28 +869,36 @@ fn teleport_goes_to_a_mob_and_moves_it() {
     );
 
     server.freeze();
-    let pig = mob_entities(&mut server)[0].entity;
-    server
-        .world()
-        .entity_mut(pig)
-        .insert((Velocity(DVec3::new(0.5, -1.0, 0.5)), OnGround(false)));
-    let (key, _) = run(
+    let pig = server.at_tick_start(|world| {
+        let pig = mobs_in(world)[0].entity;
+        world
+            .entity_mut(pig)
+            .insert((Velocity(DVec3::new(0.5, -1.0, 0.5)), OnGround(false)));
+        pig
+    });
+    let session = server.session_of(operator).unwrap();
+    let ((key, _), (pig, x, moved)) = run_to(
         &mut server,
         operator,
         &mut viewer,
         "tp @e[type=minecraft:pig] ~ 70 8.5",
+        move |world| {
+            let pig = pig.take().expect("the dimension ran its tick");
+            let operator_entity =
+                player_of(world, session).expect("the player is in the dimension");
+            let operator_x = world.get::<Transform>(operator_entity);
+            let x = operator_x.expect("the operator has a place").translation.x;
+            let moved = Moved {
+                position: world.get::<Transform>(pig).map(|at| at.translation),
+                velocity: world.get::<Velocity>(pig).copied(),
+                on_ground: world.get::<OnGround>(pig).copied(),
+            };
+            (pig, x, moved)
+        },
     );
     assert_eq!(key, "commands.teleport.success.location.single");
-    let operator_entity = server.player(operator);
-    let operator_x = server.world().get::<Transform>(operator_entity);
-    let x = operator_x.expect("the operator has a place").translation.x;
-    let world = server.world();
     assert_eq!(
-        Moved {
-            position: world.get::<Transform>(pig).map(|at| at.translation),
-            velocity: world.get::<Velocity>(pig).copied(),
-            on_ground: world.get::<OnGround>(pig).copied(),
-        },
+        moved,
         Moved {
             position: Some(DVec3::new(x, 70.0, 8.5)),
             velocity: Some(Velocity(DVec3::new(0.5, 0.0, 0.0))),
@@ -888,16 +915,16 @@ fn teleport_goes_to_a_mob_and_moves_it() {
     assert_eq!(key, "commands.attribute.base_value.set.success");
     let pig_type = entity_dimensions(EntityType::Pig, None).expect("a pig has a size");
     let eyes = 70.0 + 2.0 * f64::from(pig_type.eye_height);
-    let (key, _) = run(
+    let ((key, _), turned) = run_to(
         &mut server,
         operator,
         &mut viewer,
         &format!(
             "execute anchored eyes run tp @e[type=minecraft:pig] 8.5 70 8.5 facing 8.5 {eyes} 18.5"
         ),
+        move |world| world.get::<Transform>(pig).copied(),
     );
     assert_eq!(key, "commands.teleport.success.location.single");
-    let turned = server.world().get::<Transform>(pig);
     let pitch = turned.expect("the pig has a place").rotation.pitch();
     assert!(pitch.abs() < 1e-3, "the scaled eyes look level: {pitch}");
     let (key, _) = run(
@@ -927,27 +954,27 @@ fn a_player_is_hurt_dies_and_respawns() {
     a_respawn_request_restores_a_dead_player_and_shows_it_again();
 }
 
+fn only_player_health(world: &mut World) -> host_app::HealthView {
+    let player = world
+        .query_filtered::<Entity, With<Player>>()
+        .single(world)
+        .expect("one player");
+    host_app::health_view(world, player).expect("the player has health")
+}
+
 fn damage_and_kill_hit_the_source_player() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaEntityAttributesPlugin));
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
-    let player_health = |server: &mut PlayServer| {
-        let world = server.world();
-        let player = world
-            .query_filtered::<Entity, With<Player>>()
-            .single(world)
-            .expect("one player");
-        host_app::health_view(world, player).expect("the player has health")
-    };
-
-    assert_eq!(server.game_mode(operator), GameMode::Creative);
+    let mode = server.on_player(operator, game_mode_of);
     let (key, _) = run(&mut server, operator, &mut viewer, "gamemode survival");
+    assert_eq!(mode.take(), Some(GameMode::Creative));
     assert_eq!(key, "commands.gamemode.success.self");
     server.ticks(operator, 1);
     let (key, args) = run(&mut server, operator, &mut viewer, "damage @s 4");
@@ -958,21 +985,21 @@ fn damage_and_kill_hit_the_source_player() {
             vec!["Float(4.0)".to_owned(), "op".to_owned()]
         )
     );
-    server.ticks(operator, 1);
-    assert_eq!(player_health(&mut server).health.health, 16.0);
+    let (_, health) = server.ticks_to(operator, 1, only_player_health);
+    assert_eq!(health.health.health, 16.0);
 
     let (key, _) = run(&mut server, operator, &mut viewer, "gamemode creative");
     assert_eq!(key, "commands.gamemode.success.self");
     server.ticks(operator, 1);
     let (key, _) = run(&mut server, operator, &mut viewer, "damage @s 6");
     assert_eq!(key, "commands.damage.invulnerable");
-    server.ticks(operator, 1);
-    assert_eq!(player_health(&mut server).health.health, 16.0);
+    let (_, health) = server.ticks_to(operator, 1, only_player_health);
+    assert_eq!(health.health.health, 16.0);
 
     let (key, _) = run(&mut server, operator, &mut viewer, "kill @s");
     assert_eq!(key, "commands.kill.success.single");
-    server.ticks(operator, 1);
-    assert!(player_health(&mut server).death_time.is_some());
+    let (_, health) = server.ticks_to(operator, 1, only_player_health);
+    assert!(health.death_time.is_some());
 }
 
 fn damage_sends_the_new_health_to_its_owner_once() {
@@ -981,7 +1008,7 @@ fn damage_sends_the_new_health_to_its_owner_once() {
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaEntityAttributesPlugin));
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, mut joined) = server.join(OPERATOR, "op");
     joined.extend(server.ticks(operator, 2));
     let login = joined
@@ -1030,7 +1057,7 @@ fn describe_deaths(
         if described.contains(death.target) {
             messages.write(DeathMessage {
                 player: death.target,
-                text: WireText::text(DESCRIBED),
+                text: WireText::plain(DESCRIBED),
             });
         }
     }
@@ -1131,7 +1158,7 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaEntityAttributesPlugin));
     app.add_dimension_plugin(describe_plugin);
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (target, _) = server.join(OPERATOR, "op");
     let (watcher, _) = server.join(WATCHER, "watcher");
     let _ = server.ticks_all(5);
@@ -1139,8 +1166,9 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     let watcher_session = server.session_of(watcher).unwrap();
     let id = player_network_id(target_session);
     let watcher_id = player_network_id(watcher_session);
-    let watcher_player = server.player(watcher);
-    server.world().entity_mut(watcher_player).insert(Described);
+    server.on_player(watcher, |world, player| {
+        world.entity_mut(player).insert(Described);
+    });
     let sessions = [target_session, watcher_session];
     let run = |server: &mut PlayServer, command| run_command(server, target, sessions, command);
     let _ = run(&mut server, "gamemode survival");
@@ -1220,7 +1248,7 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
             Vec::new(),
             vec![Kill {
                 id: watcher_id,
-                message: WireText::text(DESCRIBED)
+                message: WireText::plain(DESCRIBED)
             }]
         ],
         "a dead player gets no second kill packet; a described death carries its text"
@@ -1265,7 +1293,8 @@ fn assert_removed_after_death_and_shown_again(
 ) {
     let target_session = server.session_of(target).unwrap();
     let id = player_network_id(target_session);
-    let raw = server.ticks_all(25);
+    let (raw, target_player) =
+        server.ticks_all_to(25, move |world| player_of(world, target_session));
     let removed = |packets: Vec<PacketPayload>| {
         let mut viewer = Viewer::new();
         viewer.receive(packets);
@@ -1295,11 +1324,11 @@ fn assert_removed_after_death_and_shown_again(
         Vec::new(),
         "the dead player is not removed from its own view"
     );
-    let target_player = server.player(target);
     assert!(
-        server.session_of(target).is_some() && server.world().get_entity(target_player).is_ok(),
+        server.session_of(target).is_some() && target_player.is_some(),
         "the dead player keeps its connection and its entity"
     );
+    let target_player = target_player.expect("the dead player keeps its entity");
 
     let (late, mut joined) = server.join(Uuid::from_u128(3), "late");
     let late_session = server.session_of(late).unwrap();
@@ -1319,7 +1348,7 @@ fn assert_removed_after_death_and_shown_again(
         "a viewer that comes into range gets no spawn of the removed player"
     );
 
-    host_app::set_health(server.world(), target_player, 20.0);
+    server.at_tick_start(move |world| host_app::set_health(world, target_player, 20.0));
     let raw = server.ticks_all(2);
     assert_eq!(
         [
@@ -1362,24 +1391,26 @@ fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaEntityAttributesPlugin));
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (target, _) = server.join(OPERATOR, "op");
     let (watcher, _) = server.join(WATCHER, "watcher");
     let _ = server.ticks_all(5);
     let target_session = server.session_of(target).unwrap();
     let watcher_session = server.session_of(watcher).unwrap();
     let id = player_network_id(target_session);
-    let player = server.player(target);
     server.queue(
         target,
         &ServerboundChatCommand {
             command: Bounded("kill @s"),
         },
     );
-    let _ = server.ticks_all(2);
-    let dimension = server.world().resource::<DimensionLabel>().0;
-    let at =
-        server.world().get::<Transform>(player).unwrap().translation + DVec3::new(3.0, 0.0, 0.0);
+    let (_, (player, dimension, position)) = server.ticks_all_to(2, move |world| {
+        let player = player_of(world, target_session).expect("the player is in the dimension");
+        let dimension = world.resource::<DimensionLabel>().0;
+        let position = world.get::<Transform>(player).unwrap().translation;
+        (player, dimension, position)
+    });
+    let at = position + DVec3::new(3.0, 0.0, 0.0);
     let request = RespawnRequest {
         player,
         dimension,
@@ -1399,8 +1430,10 @@ fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
             .collect::<Vec<_>>()
     };
 
-    server.world().write_message(request);
-    let raw = server.ticks_all(3);
+    server.at_tick_start(move |world| {
+        world.write_message(request);
+    });
+    let (raw, health) = server.ticks_all_to(3, move |world| host_app::health_view(world, player));
     assert_eq!(
         respawned(&sent_to(target_session, raw.clone())),
         vec![
@@ -1413,7 +1446,7 @@ fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
         "PLD-NET-001: respawn, then the position, then the restored health"
     );
     assert_eq!(
-        host_app::health_view(server.world(), player).unwrap(),
+        health.unwrap(),
         host_app::HealthView::alive(20.0),
         "PLD-RST-002: the respawned player is alive with its max health"
     );
@@ -1423,7 +1456,9 @@ fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
         "PLD-NET-005: the viewer removes the dead player, then spawns it with the same id"
     );
 
-    server.world().write_message(request);
+    server.at_tick_start(move |world| {
+        world.write_message(request);
+    });
     let raw = server.ticks_all(3);
     assert_eq!(
         respawned(&sent_to(target_session, raw.clone())),
@@ -1438,7 +1473,7 @@ fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
 
 fn kill_of_players_and_mobs_counts_each_victim() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
@@ -1464,7 +1499,7 @@ fn kill_of_players_and_mobs_counts_each_victim() {
 
 fn two_summons_with_one_uuid_in_one_tick_make_one_mob() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     for x in [2, 6] {
         let line = format!("summon minecraft:pig {x} 64 4 {{UUID:[I;1,2,3,4]}}");
@@ -1475,7 +1510,7 @@ fn two_summons_with_one_uuid_in_one_tick_make_one_mob() {
             },
         );
     }
-    let packets = server.ticks(operator, 3);
+    let (packets, mobs) = server.ticks_to(operator, 3, |world| mobs_in(world).len());
     let keys: Vec<String> = chats(&packets)
         .iter()
         .map(|reply| translated(reply).0)
@@ -1485,9 +1520,5 @@ fn two_summons_with_one_uuid_in_one_tick_make_one_mob() {
         ["commands.summon.success", "commands.summon.failed.uuid"],
         "the second summon answers the refusal"
     );
-    assert_eq!(
-        mob_entities(&mut server).len(),
-        1,
-        "the second pig with the UUID does not spawn"
-    );
+    assert_eq!(mobs, 1, "the second pig with the UUID does not spawn");
 }

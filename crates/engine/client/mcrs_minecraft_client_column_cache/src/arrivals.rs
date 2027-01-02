@@ -15,7 +15,6 @@ use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
 use mcrs_minecraft_dimension_environment::dimension_type::{DimensionTypeFile, dimension_type_of};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::Instant;
-use mcrs_minecraft_protocol::{Decode, Error};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockEntityData, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundChunksBiomes,
@@ -24,6 +23,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, unpack_light_data};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_wire::{Decode, Error};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_store::KeptSquare;
@@ -157,7 +157,7 @@ impl Arrivals {
 fn biome_count_of(registries: Option<&CurrentRegistries>) -> Option<usize> {
     registries?
         .registry::<BiomeFile>()
-        .map(mcrs_minecraft_registries::Registry::len)
+        .map(|registry| registry.values().len())
 }
 
 fn extent_of(dimension_type: &DimensionTypeFile) -> Option<ColumnLayout> {
@@ -481,7 +481,7 @@ mod tests {
                 .unwrap();
             CurrentDimension {
                 key: dimension,
-                dimension_type: Id::checked(id.number(), types.len()).unwrap(),
+                dimension_type: Id::checked(id.number(), types.values().len()).unwrap(),
                 is_flat: false,
             }
         };
@@ -502,7 +502,8 @@ mod tests {
         );
         let past = CurrentDimension {
             key: OVERWORLD.into(),
-            dimension_type: Id::checked(types.len() as u16, types.len() + 1).unwrap(),
+            dimension_type: Id::checked(types.values().len() as u16, types.values().len() + 1)
+                .unwrap(),
             is_flat: false,
         };
         assert_eq!(reach(&past), None, "no such dimension type");

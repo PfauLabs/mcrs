@@ -1,11 +1,11 @@
 use crate::bare_fill::fill_bare;
 use crate::fault::Checked;
 use crate::fault::OrFault;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_worldgen::beard::Beard;
+use mcrs_minecraft_worldgen::beard::{Beard, BeardBuffers};
 use mcrs_minecraft_worldgen_aquifer::aquifer::point_barrier;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
@@ -57,10 +57,10 @@ fn cell_elimination_matches_the_block_by_block_fill() {
 
     for section_y in layout.section_ys() {
         let volume = SampleGrid::dense(
-            IVec3::splat(16),
+            UVec3::splat(16),
             IVec3::new(section_x * 16, section_y * 16, section_z * 16),
         );
-        let mut density = vec![0.0f32; volume.len()];
+        let mut density = vec![0.0f32; volume.point_count()];
         terrain
             .router
             .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);
@@ -105,6 +105,16 @@ fn cell_elimination_matches_the_block_by_block_fill() {
         settled, 256,
         "every strip of an overworld column holds blocks"
     );
+}
+
+fn beard_at(beard: &Beard, at: IVec3) -> Checked<f32> {
+    let mut out = Vec::new();
+    beard.fill(
+        &SampleGrid::point(at),
+        &mut out,
+        &mut BeardBuffers::default(),
+    );
+    out.pop().or_fault("a grid of one point has one sample")
 }
 
 #[test]
@@ -160,10 +170,10 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         let mut barrier = point_barrier(terrain, &mut barrier_ws);
         for section_y in layout.section_ys() {
             let volume = SampleGrid::dense(
-                IVec3::splat(16),
+                UVec3::splat(16),
                 IVec3::new(col.x * 16, section_y * 16, col.z * 16),
             );
-            let mut density = vec![0.0f32; volume.len()];
+            let mut density = vec![0.0f32; volume.point_count()];
             terrain
                 .router
                 .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);
@@ -175,7 +185,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
                         let summed = *density
                             .get(volume.index_unchecked(x, y, z))
                             .or_fault("the density holds the cell")?
-                            + beard.sample(at.x, at.y, at.z);
+                            + beard_at(&beard, at)?;
                         let expected = oracle
                             .substance(at.x, at.y, at.z, f64::from(summed), &mut barrier)
                             .unwrap_or(stone);

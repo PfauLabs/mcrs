@@ -3,9 +3,9 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::{NodeId, Shape};
 use mcrs_minecraft_protocol::wire::Sink;
 use mcrs_minecraft_protocol::wire::{Error, Result};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 pub(crate) struct Modifier {
     pub(crate) attribute: &'static str,

@@ -2,8 +2,9 @@ use bytes::Bytes;
 use mcrs_minecraft_command::{CommandLevel, NoLookup, Source, WireArgument};
 use mcrs_minecraft_command_context::{CommandSet, SetGraph};
 use mcrs_minecraft_engine_shared::CommandTreePackets;
-use mcrs_minecraft_protocol::{Error, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
+use mcrs_minecraft_wire::Error;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum CommandTreeError<E: core::error::Error + 'static> {

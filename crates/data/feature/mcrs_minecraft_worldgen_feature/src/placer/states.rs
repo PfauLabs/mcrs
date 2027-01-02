@@ -86,7 +86,7 @@ impl BlockLayout {
         self.properties.iter().find(|p| &*p.name == name)
     }
 
-    pub fn value_index(&self, state: VoxelId, property: &PropertyLayout) -> u16 {
+    fn value_index(&self, state: VoxelId, property: &PropertyLayout) -> u16 {
         digit(
             state,
             self.base,
@@ -95,7 +95,7 @@ impl BlockLayout {
         )
     }
 
-    pub fn with_index(&self, state: VoxelId, property: &PropertyLayout, index: u16) -> VoxelId {
+    fn with_index(&self, state: VoxelId, property: &PropertyLayout, index: u16) -> VoxelId {
         with_digit(
             state,
             self.base,
@@ -115,12 +115,7 @@ impl BlockLayout {
         }
     }
 
-    pub fn with_properties_of(
-        &self,
-        state: VoxelId,
-        from: &BlockLayout,
-        source: VoxelId,
-    ) -> VoxelId {
+    fn with_properties_of(&self, state: VoxelId, from: &BlockLayout, source: VoxelId) -> VoxelId {
         from.properties.iter().fold(state, |state, property| {
             match property
                 .values

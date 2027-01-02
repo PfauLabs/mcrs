@@ -181,9 +181,7 @@ impl FilledSnapshot {
             .sections
             .iter()
             .flatten()
-            .map(|(blocks, biomes)| {
-                palette_bytes(&blocks.0).saturating_add(palette_bytes(&biomes.0))
-            })
+            .map(|(blocks, biomes)| palette_bytes(blocks).saturating_add(palette_bytes(biomes)))
             .fold(0, usize::saturating_add);
         [
             size_of::<Self>(),
@@ -453,7 +451,8 @@ impl StagingStore {
             .filter_map(|(col, entry)| Some((*col, entry.stage?)))
     }
 
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub fn columns_held(&self) -> usize {
         self.columns.len()
     }
 
@@ -463,10 +462,6 @@ impl StagingStore {
             .values()
             .map(ColumnEntry::bytes_held)
             .fold(0, usize::saturating_add)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.columns.is_empty()
     }
 }
 
@@ -491,7 +486,7 @@ pub fn merge_column(
         if let Some(Some((blocks, _))) = merged.sections.get_mut(slot) {
             let local = LocalPos::from_index(index);
 
-            blocks.0.set(
+            blocks.set(
                 local.x() as usize,
                 local.y() as usize,
                 local.z() as usize,
@@ -554,7 +549,7 @@ fn settle_block_entities<'a>(
             .slot(at.y)
             .and_then(|slot| merged.sections.get(slot)?.as_ref())
             .and_then(|(blocks, _)| {
-                *block_entity_of_state.get(usize::from(blocks.0.get_local(local).0))?
+                *block_entity_of_state.get(usize::from(blocks.get_local(local).0))?
             })
             .is_some_and(|of_block| entity.kind() == Some(of_block))
     });
@@ -660,7 +655,7 @@ mod tests {
             }
         }
         assert!(store.region(centre, 0).is_none());
-        assert_eq!(store.len(), 1);
+        assert_eq!(store.columns_held(), 1);
     }
 
     #[test]

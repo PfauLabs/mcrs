@@ -27,13 +27,14 @@ use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, Subjects, TransformFault, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::nbt::{Compound, Tag, TagRef};
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_layout::{Layouts, Walker, layouts};
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform, TranslationBuffers};
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::value::RawValue;

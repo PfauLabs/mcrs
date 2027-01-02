@@ -30,7 +30,7 @@ impl<T> MinMaxBounds<T> {
     }
 }
 
-pub trait Bound: Copy + Serialize {
+trait Bound: Copy + Serialize {
     fn read<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error>;
     fn compare(self, other: Self) -> Ordering;
     fn java_string(self) -> String;

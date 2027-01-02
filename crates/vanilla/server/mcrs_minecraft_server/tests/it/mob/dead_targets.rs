@@ -1,10 +1,12 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
@@ -14,10 +16,11 @@ use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_wire::Bounded;
 
-use crate::command::commands::{load_stone_column, moved_to};
-use crate::host_app::{self, PlayServer};
-use crate::support::{chats, player_display_name};
+use crate::command::commands::{moved_to, queue_stone_column};
+use crate::host_app::{self, PlayServer, player_of};
+use crate::support::{chats, game_mode_of, player_display_name};
 
 const DEAD: Uuid = Uuid::from_u128(1);
 const LIVE: Uuid = Uuid::from_u128(2);
@@ -67,7 +70,7 @@ impl Fixture {
             &[(DEAD, 3), (LIVE, 3), (FAR, 3)],
             0,
         );
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let nether = host_app::label_of(&server.app, "minecraft:the_nether");
         let (dead, _) = server.join(DEAD, "Dead");
         let (live, _) = server.join(LIVE, "Live");
@@ -77,17 +80,18 @@ impl Fixture {
         world.run(live, "tp @s ~5 ~ ~");
         world.run(dead, "kill @s");
         world.run(far, "kill @s");
-        let _ = world.server.ticks_all(2);
-        let dead_player = world.server.player(dead);
-        let far_player = world.server.player_in(nether, far).unwrap();
-        for (dim, player) in [(world.server.dim, dead_player), (nether, far_player)] {
-            assert!(
-                !host_app::health_view(world.server.world_in(dim), player)
-                    .unwrap()
-                    .health
-                    .has_health(),
-                "the kill leaves the player dead"
-            );
+        let _ = world.server.ticks_all(1);
+        let dead_session = world.server.session_of(dead).unwrap();
+        let far_session = world.server.session_of(far).unwrap();
+        let far_health = world
+            .server
+            .at_tick_end_in(nether, move |world| health_of(world, far_session));
+        let (_, dead_health) = world
+            .server
+            .ticks_all_to(1, move |world| health_of(world, dead_session));
+        let far_health = far_health.take().expect("the nether ran its tick");
+        for health in [dead_health, far_health] {
+            assert!(!health, "the kill leaves the player dead");
         }
         world
     }
@@ -101,10 +105,32 @@ impl Fixture {
         ))
     }
 
-    fn position(&mut self, anchor: Entity) -> Transform {
-        let player = self.server.player(anchor);
-        *self.server.world().get::<Transform>(player).unwrap()
+    fn seen(&self) -> impl FnOnce(&mut World) -> Seen + Send + 'static {
+        let [dead, live] = [self.dead, self.live].map(|anchor| self.server.session_of(anchor));
+        move |world| {
+            let dead = dead.and_then(|session| player_of(world, session));
+            let live = live.and_then(|session| player_of(world, session));
+            Seen {
+                dead: dead.and_then(|player| world.get::<Transform>(player).copied()),
+                live: live.and_then(|player| world.get::<Transform>(player).copied()),
+                dead_mode: dead.map(|player| game_mode_of(world, player)),
+            }
+        }
     }
+}
+
+struct Seen {
+    dead: Option<Transform>,
+    live: Option<Transform>,
+    dead_mode: Option<GameMode>,
+}
+
+fn health_of(world: &mut World, session: PlayerSession) -> bool {
+    let player = player_of(world, session).expect("the player is in the dimension");
+    host_app::health_view(world, player)
+        .unwrap()
+        .health
+        .has_health()
 }
 
 fn not_found(key: &'static str) -> Text<Named> {
@@ -286,15 +312,22 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
             world = Fixture::start();
             link = world.server.connect(world.dead);
         }
-        while link.1.try_recv().is_ok() {}
-        let dead_before = world.position(world.dead);
-        let live_before = world.position(world.live);
-        let mode_before = world.server.game_mode(world.dead);
+        link.1.by_ref().for_each(drop);
+        let before = world.server.at_tick_start(world.seen());
         let runner = match case.runner {
             Runner::Dead => world.dead,
             Runner::Live => world.live,
         };
-        let replies = world.run(runner, case.line);
+        let seen = world.seen();
+        let (packets, after) = world.server.send_to(
+            runner,
+            &ServerboundChatCommand {
+                command: Bounded(case.line),
+            },
+            seen,
+        );
+        let replies = chats(&packets);
+        let before = before.take().expect("the dimension ran its tick");
         assert_eq!(replies.first(), Some(&(case.reply)()), "{}", case.line);
         let dead_disconnected = world
             .server
@@ -308,24 +341,18 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
         } = case.after
         else {
             assert!(dead_disconnected, "{}", case.line);
-            let live_moved = world.position(world.live) != live_before;
-            assert!(!live_moved, "{}", case.line);
+            assert!(after.live == before.live, "{}", case.line);
             continue;
         };
         assert!(!dead_disconnected, "{}", case.line);
-        let live_moved = world.position(world.live) != live_before;
-        let dead_moved = world.position(world.dead) != dead_before;
+        let live_moved = after.live != before.live;
+        let dead_moved = after.dead != before.dead;
         assert_eq!(
             (dead_moved, live_moved),
             (dead_moves, live_moves),
             "{}",
             case.line
         );
-        assert_eq!(
-            world.server.game_mode(world.dead),
-            mode_before,
-            "{}",
-            case.line
-        );
+        assert_eq!(after.dead_mode, before.dead_mode, "{}", case.line);
     }
 }

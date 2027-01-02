@@ -77,7 +77,7 @@ impl TabPlayer {
             session_list,
             report,
         } = joiner;
-        let plain_name = encoded(&Text::text(username), &NoNames, &mut Vec::new())?;
+        let plain_name = encoded(&Text::plain(username), &NoNames, &mut Vec::new())?;
         Some(Self {
             uuid,
             session: report.session,

@@ -7,22 +7,9 @@ use crate::cell_held::CellHeld;
 use crate::cell_output::CellOutput;
 use crate::cell_stage::{CellStage, Command, Reply};
 use crate::cell_world::CellWorld;
-use crate::lent::Lent;
-use crate::tick_error::TickError;
 
 pub struct Cells<W: CellWorld> {
-    cells: Vec<(Entity, Cell<W>)>,
-}
-
-struct Cell<W: CellWorld> {
-    link: Link<CellStage<W>>,
-    whereabouts: Whereabouts,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Whereabouts {
-    Home,
-    Lent,
+    cells: Vec<(Entity, Link<CellStage<W>>)>,
 }
 
 impl<W: CellWorld> Default for Cells<W> {
@@ -38,35 +25,27 @@ impl<W: CellWorld> Cells<W> {
         world: W,
         host: impl Into<StageHost<'a>>,
     ) -> Result<(), CellHeld> {
-        if self.entry_mut(cell).is_some() {
+        if self.cells.iter().any(|(held, _)| *held == cell) {
             return Err(CellHeld { cell });
         }
-        let link = Link::new(CellStage::new(world), host);
-        self.cells.push((
-            cell,
-            Cell {
-                link,
-                whereabouts: Whereabouts::Home,
-            },
-        ));
+        self.cells
+            .push((cell, Link::new(CellStage::new(world), host)));
         Ok(())
     }
 
     pub fn remove(&mut self, cell: Entity) -> impl Future<Output = Option<W>> + Send + use<W> {
         let removed = self
             .cells
-            .extract_if(.., |(held, entry)| {
-                *held == cell && entry.whereabouts == Whereabouts::Home
-            })
-            .map(|(_, entry)| entry)
+            .extract_if(.., |(held, _)| *held == cell)
+            .map(|(_, link)| link)
             .next();
         async move {
-            let mut entry = removed?;
-            entry.link.send(Command::Stop);
-            entry.link.answered().await;
-            entry.link.outputs().find_map(|reply| match reply {
+            let mut link = removed?;
+            link.send(Command::Stop);
+            link.answered().await;
+            link.outputs().find_map(|reply| match reply {
                 Reply::Stopped(world) => Some(world),
-                Reply::Ticked(_) | Reply::Lent(_) => None,
+                Reply::Ticked(_) => None,
             })
         }
     }
@@ -75,30 +54,23 @@ impl<W: CellWorld> Cells<W> {
         &mut self,
         cells: &BTreeSet<Entity>,
         mut input: impl FnMut(Entity) -> W::Input,
-    ) -> Result<Vec<CellOutput<W::Output>>, TickError> {
-        let lent = self
-            .cells
-            .iter()
-            .find(|(cell, entry)| entry.whereabouts == Whereabouts::Lent && cells.contains(cell));
-        if let Some(&(cell, _)) = lent {
-            return Err(TickError::Lent { cell });
-        }
-        for (cell, entry) in &mut self.cells {
+    ) -> Vec<CellOutput<W::Output>> {
+        for (cell, link) in &mut self.cells {
             if cells.contains(cell) {
-                entry.link.send(Command::Tick(input(*cell)));
+                link.send(Command::Tick(input(*cell)));
             }
         }
-        for (cell, entry) in &mut self.cells {
+        for (cell, link) in &mut self.cells {
             if cells.contains(cell) {
-                entry.link.answered().await;
+                link.answered().await;
             }
         }
         let mut outputs = Vec::with_capacity(cells.len());
-        for (cell, entry) in &mut self.cells {
+        for (cell, link) in &mut self.cells {
             if !cells.contains(cell) {
                 continue;
             }
-            for reply in entry.link.outputs() {
+            for reply in link.outputs() {
                 if let Reply::Ticked(output) = reply {
                     outputs.push(CellOutput {
                         cell: *cell,
@@ -107,40 +79,7 @@ impl<W: CellWorld> Cells<W> {
                 }
             }
         }
-        Ok(outputs)
-    }
-
-    pub async fn lend(&mut self, cell: Entity) -> Option<Lent<W>> {
-        let entry = self.entry_mut(cell)?;
-        if entry.whereabouts == Whereabouts::Lent {
-            return None;
-        }
-        entry.link.send(Command::Lend);
-        entry.link.answered().await;
-        let world = entry.link.outputs().find_map(|reply| match reply {
-            Reply::Lent(world) => Some(world),
-            Reply::Ticked(_) | Reply::Stopped(_) => None,
-        })?;
-        entry.whereabouts = Whereabouts::Lent;
-        Some(Lent { cell, world })
-    }
-
-    pub fn give_back(&mut self, lent: Lent<W>) {
-        let Some(entry) = self
-            .entry_mut(lent.cell)
-            .filter(|entry| entry.whereabouts == Whereabouts::Lent)
-        else {
-            return;
-        };
-        entry.link.send(Command::Return(lent.world));
-        entry.whereabouts = Whereabouts::Home;
-    }
-
-    fn entry_mut(&mut self, cell: Entity) -> Option<&mut Cell<W>> {
-        self.cells
-            .iter_mut()
-            .find(|(held, _)| *held == cell)
-            .map(|(_, entry)| entry)
+        outputs
     }
 }
 
@@ -154,43 +93,6 @@ mod tests {
     use std::sync::mpsc::{Receiver, Sender};
 
     use bevy_tasks::block_on;
-
-    struct Sum {
-        total: u64,
-    }
-
-    impl CellWorld for Sum {
-        type Input = u64;
-        type Output = u64;
-
-        fn tick(&mut self, input: u64) -> u64 {
-            self.total += input;
-            self.total
-        }
-    }
-
-    #[test]
-    fn a_lent_world_keeps_what_the_borrower_changed() {
-        for placement in [Placement::Inline, Placement::Thread] {
-            let mut cells = Cells::default();
-            let cell = World::new().spawn_empty().id();
-            cells
-                .add(cell, Sum { total: 0 }, placement)
-                .expect("a new label");
-            let mut lent = block_on(cells.lend(cell)).expect("the world is home");
-            assert_eq!(
-                block_on(cells.tick(&BTreeSet::from([cell]), |_| 0)),
-                Err(TickError::Lent { cell })
-            );
-            lent.world_mut().total = 40;
-            cells.give_back(lent);
-
-            let outputs =
-                block_on(cells.tick(&BTreeSet::from([cell]), |_| 2)).expect("the world is back");
-
-            assert_eq!(outputs, [CellOutput { cell, output: 42 }]);
-        }
-    }
 
     struct Gated {
         name: u8,
@@ -244,8 +146,7 @@ mod tests {
             .expect("a new label");
 
         let input = |cell| if cell == first { 3 } else { 4 };
-        let outputs = block_on(cells.tick(&BTreeSet::from([second, first]), input))
-            .expect("no world is lent");
+        let outputs = block_on(cells.tick(&BTreeSet::from([second, first]), input));
 
         assert_eq!(
             outputs,
@@ -281,7 +182,7 @@ mod tests {
         cells
             .add(cell, Alive { _alive: alive }, Placement::Thread)
             .expect("a new label");
-        block_on(cells.tick(&BTreeSet::from([cell]), |_| ())).expect("no world is lent");
+        block_on(cells.tick(&BTreeSet::from([cell]), |_| ()));
 
         drop(cells);
 

@@ -52,7 +52,7 @@ pub(crate) fn close_menu_sync(
         layout: first_layout,
         parts: first_parts,
     };
-    for index in 0..first_slots.layout.len() {
+    for index in first_slots.layout.indices() {
         let Some(slot) = first_slots.slot(index) else {
             continue;
         };

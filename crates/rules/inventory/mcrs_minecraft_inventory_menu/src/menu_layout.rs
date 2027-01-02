@@ -1,5 +1,6 @@
 use alloc::borrow::Cow;
 use alloc::vec::Vec;
+use core::ops::Range;
 
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::EquipSlot;
@@ -221,27 +222,13 @@ impl MenuLayout {
     }
 
     #[must_use]
-    pub fn len(&self) -> u16 {
-        u16::try_from(self.entries.len()).unwrap_or(u16::MAX)
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+    pub fn indices(&self) -> Range<u16> {
+        0..u16::try_from(self.entries.len()).unwrap_or(u16::MAX)
     }
 
     #[must_use]
     pub fn entry(&self, index: u16) -> Option<MenuEntry> {
         self.entries.get(usize::from(index)).copied()
-    }
-
-    #[must_use]
-    pub fn index_of(&self, entry: MenuEntry) -> Option<u16> {
-        let position = self
-            .entries
-            .iter()
-            .position(|candidate| *candidate == entry)?;
-        u16::try_from(position).ok()
     }
 
     pub fn routes(&self, source: u16) -> impl Iterator<Item = Route> + '_ {
@@ -253,12 +240,12 @@ impl MenuLayout {
 
     #[must_use]
     pub fn permits_pick_up_all(&self, index: u16) -> bool {
-        index < self.len() && Some(index) != self.pick_up_all_skips
+        self.indices().contains(&index) && Some(index) != self.pick_up_all_skips
     }
 
     #[must_use]
     pub fn permits_drag(&self, index: u16) -> bool {
-        index < self.len()
+        self.indices().contains(&index)
     }
 
     #[must_use]

@@ -11,10 +11,10 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Transform, Velocity};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundChatCommand,
 };
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use serde_json::{Value, json};
 
 use mcrs_minecraft_protocol_clientbound::clientbound::LookAtEntity;
@@ -25,7 +25,8 @@ use crate::mob::summon_keys::rows_of;
 use crate::support::{chats, player_display_name};
 
 use crate::command::commands::{
-    GUEST, THIRD, command, command_host, moved_to, red, transform, transform_in, translated,
+    GUEST, THIRD, command, command_host, command_to, moved_to, red, transform, transform_in,
+    translated,
 };
 
 const RELATIVE: Uuid = Uuid::from_u128(11);
@@ -223,8 +224,8 @@ fn a_move_is_ignored_until_the_accept(server: &mut PlayServer) {
 }
 
 fn a_command_starts_from_the_teleported_position(server: &mut PlayServer) {
-    use mcrs_minecraft_protocol::Bounded;
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+    use mcrs_minecraft_wire::Bounded;
     let (op, _) = server.join(CHAINED, "Chained");
     for line in ["tp 0.5 64 20.5", "tp ~ ~ ~5"] {
         server.queue(
@@ -234,9 +235,9 @@ fn a_command_starts_from_the_teleported_position(server: &mut PlayServer) {
             },
         );
     }
-    let packets = server.ticks(op, 2);
-    let player = server.player(op);
-    let pending = host_app::pending_teleport(server.world(), player);
+    let (packets, pending) = server.ticks_to_player(op, 2, |world, player| {
+        host_app::pending_teleport(world, player)
+    });
     let end = DVec3::new(0.5, 64.0, 25.5);
     assert_eq!(
         (
@@ -415,8 +416,10 @@ fn a_teleport_gives_the_recorded_state_of_each_pig() {
     const LAUNCHED: &str = "Motion:[1d,-2d,3d],fall_distance:7.5d,";
     let (mut server, operator) = mob_loot::start(Observing::Nothing);
     command(&mut server, operator, "tp @s 8 64 8 0 0");
-    server.world().init_resource::<Teleported>();
-    server.world().add_observer(record_teleport);
+    server.at_tick_start(|world| {
+        world.init_resource::<Teleported>();
+        world.add_observer(record_teleport);
+    });
     let rows = rows_of("command");
     let runnable = rows.iter().filter(|row| {
         command_of(row, 0).starts_with("summon pig ") && command_of(row, 1).starts_with("tp ")
@@ -433,24 +436,22 @@ fn a_teleport_gives_the_recorded_state_of_each_pig() {
                 .replacen('{', &format!("{{UUID:[I;0,0,0,{number}],"), 1);
         command(&mut server, operator, &summon);
         server.ticks(operator, 2);
-        let world = server.world();
-        let pig = world
-            .query::<(Entity, &EntityUuid)>()
-            .iter(world)
-            .find_map(|(entity, uuid)| (uuid.0 == key).then_some(entity))
-            .expect("the pig is summoned");
-        if launched {
-            world
-                .entity_mut(pig)
-                .insert((Velocity(DVec3::new(1.0, -2.0, 3.0)), FallDistance(7.5)));
-        }
-        command(
-            &mut server,
-            operator,
-            &teleport.replace("@e[tag=t]", &key.to_string()),
-        );
-
-        let states = std::mem::take(&mut server.world().resource_mut::<Teleported>().0);
+        server.at_tick_start(move |world| {
+            let pig = world
+                .query::<(Entity, &EntityUuid)>()
+                .iter(world)
+                .find_map(|(entity, uuid)| (uuid.0 == key).then_some(entity))
+                .expect("the pig is summoned");
+            if launched {
+                world
+                    .entity_mut(pig)
+                    .insert((Velocity(DVec3::new(1.0, -2.0, 3.0)), FallDistance(7.5)));
+            }
+        });
+        let line = teleport.replace("@e[tag=t]", &key.to_string());
+        let (_, states) = command_to(&mut server, operator, &line, |world| {
+            std::mem::take(&mut world.resource_mut::<Teleported>().0)
+        });
         let [states] = states.as_slice() else {
             panic!("{teleport}: {states:?}");
         };

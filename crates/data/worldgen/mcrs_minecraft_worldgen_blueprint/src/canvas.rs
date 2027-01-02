@@ -122,10 +122,6 @@ impl Canvas {
         }
     }
 
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "lining test inline, rings laid from the outside in"
-    )]
     pub fn hip_roof(
         &mut self,
         stairs: &str,
@@ -142,24 +138,24 @@ impl Canvas {
             }
             for x in a..=c {
                 for z in b..=d {
-                    let facing = match (x == a, x == c, z == b, z == d) {
-                        (true, _, true, _) => South,
-                        (_, true, true, _) => West,
-                        (_, true, _, true) => North,
-                        (true, ..) => East,
-                        (_, true, ..) => West,
-                        (_, _, true, _) => South,
-                        (_, _, _, true) => North,
-                        _ => {
-                            if let Some(lining) = lining
-                                && (x == a + 1 || x == c - 1 || z == b + 1 || z == d - 1)
-                            {
-                                self.put((x, min[1] + i, z), lining.clone());
-                            }
-                            continue;
-                        }
+                    let eave = match (x == a, x == c, z == b, z == d) {
+                        (true, _, true, _) => Some(South),
+                        (_, true, true, _) => Some(West),
+                        (_, true, _, true) => Some(North),
+                        (true, ..) => Some(East),
+                        (_, true, ..) => Some(West),
+                        (_, _, true, _) => Some(South),
+                        (_, _, _, true) => Some(North),
+                        _ => None,
                     };
-                    self.put((x, min[1] + i, z), cell::stairs(stairs, facing));
+                    let lined = x == a + 1 || x == c - 1 || z == b + 1 || z == d - 1;
+                    let block = match eave {
+                        Some(facing) => Some(cell::stairs(stairs, facing)),
+                        None => lining.filter(|_| lined).cloned(),
+                    };
+                    if let Some(block) = block {
+                        self.put((x, min[1] + i, z), block);
+                    }
                 }
             }
         }
@@ -229,7 +225,7 @@ impl Canvas {
             .insert((at[0], at[1], at[2]), chest(loot_table));
     }
 
-    pub fn block_entity(&mut self, at: [i32; 3], data: Fields) {
+    fn block_entity(&mut self, at: [i32; 3], data: Fields) {
         let data = BlockData::Fixed(compound(data));
         self.block_data.insert((at[0], at[1], at[2]), data);
     }
@@ -251,7 +247,7 @@ impl Canvas {
         }
     }
 
-    pub fn cells(&self) -> Result<BTreeMap<Pos, PaletteState>, BlueprintError> {
+    pub(crate) fn cells(&self) -> Result<BTreeMap<Pos, PaletteState>, BlueprintError> {
         if let Some(fault) = &self.fault {
             return Err(fault.clone());
         }

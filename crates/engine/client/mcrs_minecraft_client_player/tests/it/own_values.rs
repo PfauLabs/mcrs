@@ -4,7 +4,6 @@ use mcrs_minecraft_entity_value::{
     FallFlying, FrozenTicks, Invisible, NameVisible, SleepingPosition, SpinAttacking, UsingItem,
 };
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRespawn, ClientboundSetEntityData,
@@ -14,6 +13,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
     LIVING_FLAG_SPIN_ATTACK, LIVING_FLAG_USING_ITEM, LIVING_FLAGS, NAME_VISIBLE,
     SHARED_FLAG_FALL_FLYING, SHARED_FLAG_INVISIBLE, SHARED_FLAGS, SLEEPING_POSITION, TICKS_FROZEN,
 };
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
 use crate::support::session;

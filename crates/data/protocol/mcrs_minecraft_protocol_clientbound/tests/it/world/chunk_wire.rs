@@ -3,11 +3,11 @@ use mcrs_minecraft_chunk::{
     ContainerError, PackedArray, PalettedContainer, SectionKind, VoxelId, decode_container,
     direct_bits, encode_container,
 };
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkSection, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
+use mcrs_minecraft_wire::{Encode, VarInt};
 use std::borrow::Cow;
 
 type BlockContainer = PalettedContainer<VoxelId, { Blocks::SIZE }>;
@@ -149,7 +149,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
     for id in [2, 0, 1] {
         VarInt(id).encode(&mut bytes).unwrap();
     }
-    for word in &PackedArray::pack_from(bits_of(4), &indices, |&index| u32::from(index)) {
+    for word in PackedArray::pack_words(bits_of(4), &indices, |&index| u32::from(index)) {
         word.encode(&mut bytes).unwrap();
     }
     assert!(decoded_blocks(&mut bytes.as_slice()).is_err());

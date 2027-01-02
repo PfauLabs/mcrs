@@ -72,7 +72,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const DIRT: VoxelId = VoxelId(1);
     const PODZOL: VoxelId = VoxelId(2);

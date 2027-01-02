@@ -113,13 +113,14 @@ mod tests {
     use super::*;
     use mcrs_minecraft_mesh_format::tint::Tint;
     use mcrs_minecraft_registry_fixtures::test_registries;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_minecraft_wire::Hex;
     use std::sync::LazyLock;
 
     fn tints_of(biome: &str) -> BiomeTint {
         static TINTS: LazyLock<BiomeTints> = LazyLock::new(|| {
-            let (tints, failures) = derive_tints(ResourceSet::corpus().unwrap(), test_registries())
-                .expect("the corpus holds biomes");
+            let (tints, failures) =
+                derive_tints(resource_set(), test_registries()).expect("the corpus holds biomes");
             assert!(failures.is_empty(), "{failures:?}");
             tints
         });

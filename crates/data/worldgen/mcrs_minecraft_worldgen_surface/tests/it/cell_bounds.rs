@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
 use mcrs_minecraft_worldgen_density_router::{
     CellBounds, CellLattice, ColumnSeeds, CompileError, JitBuffers, NoiseRouter, RouterBlocks,
-    RouterBuild, RouterBuilder,
+    RouterBuilder,
 };
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
@@ -37,7 +37,6 @@ fn router(seed: u64) -> Result<NoiseRouter, CompileError> {
         &corpus::registry("density_function"),
         &corpus::registry("noise"),
         seed,
-        RouterBuild::default(),
     )
     .and_then(|builder| builder.build(BLOCKS))
     .map(|terrain| terrain.router)
@@ -57,7 +56,6 @@ fn material_router(seed: u64) -> Result<(NoiseRouter, MaterialProgram), CompileE
         &corpus::registry("density_function"),
         &corpus::registry("noise"),
         seed,
-        RouterBuild::default(),
         BLOCKS,
         &inputs,
     )
@@ -108,7 +106,7 @@ fn check_root(
     let cell = step.to_ivec3();
     let height = router.noise.height.get() as i32;
     let size = lattice_size(cell, height);
-    let volume = SampleGrid::new(size, IVec3::new(0, router.noise.min_y, 0), step);
+    let volume = SampleGrid::new(size.as_uvec3(), IVec3::new(0, router.noise.min_y, 0), step);
     let mut lattice = CellLattice::default();
     let mut ws = Workspace::new();
     let mut jit = JitBuffers::default();
@@ -134,8 +132,8 @@ fn check_root(
                 let Some(bounds) = eval(&corners, origin, origin + cell - 1) else {
                     continue;
                 };
-                let dense = SampleGrid::dense(cell, origin);
-                let mut density = vec![0.0f32; dense.len()];
+                let dense = SampleGrid::dense(cell.as_uvec3(), origin);
+                let mut density = vec![0.0f32; dense.point_count()];
                 router.fill_roots(&mut ws, &dense, &[root], &mut density);
                 for (i, &value) in density.iter().enumerate() {
                     assert!(

@@ -82,11 +82,11 @@ fn read_dump() -> Result<(Vec<f32>, Vec<Case>), String> {
             let size = read_ivec3(&mut r);
             let step = read_ivec3(&mut r);
             let grid = SampleGrid::new(
-                size,
+                size.as_uvec3(),
                 min,
                 GridStep::of(step).ok_or_else(|| format!("{name}: bad grid step"))?,
             );
-            let expected = (0..grid.len()).map(|_| r.get_f32_le()).collect();
+            let expected = (0..grid.point_count()).map(|_| r.get_f32_le()).collect();
             Ok(Case {
                 name,
                 beard: Beard {
@@ -128,20 +128,26 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn sample_and_fill_match_the_reference_bit_for_bit() {
+    fn point_and_grid_fills_match_the_reference_bit_for_bit() {
         let (_, cases) = read_dump().expect("the beard dump parses");
         assert!(!cases.is_empty(), "the dump holds no cases");
         let mut failures = Vec::new();
         for case in &cases {
             let grid = case.grid;
-            let mut filled = vec![0.0f32; grid.len()];
+            let mut filled = vec![0.0f32; grid.point_count()];
             case.beard
                 .fill(&grid, &mut filled, &mut BeardBuffers::default());
 
             for (label, produce) in [
                 (
-                    "sample",
-                    &(|x, y, z| case.beard.sample(x, y, z)) as &dyn Fn(i32, i32, i32) -> f32,
+                    "point",
+                    &(|x, y, z| {
+                        let mut out = vec![0.0];
+                        let point = SampleGrid::point(IVec3::new(x, y, z));
+                        case.beard
+                            .fill(&point, &mut out, &mut BeardBuffers::default());
+                        out[0]
+                    }) as &dyn Fn(i32, i32, i32) -> f32,
                 ),
                 ("fill", &|x, y, z| {
                     let index = grid
@@ -169,7 +175,7 @@ mod exhaustive {
                     failures.push(format!(
                         "{} ({label}): {count} of {} points differ; first at ({bx}, {by}, {bz}): ours {ours:e} ({:#010x}), reference {reference:e} ({:#010x})",
                         case.name,
-                        grid.len(),
+                        grid.point_count(),
                         ours.to_bits(),
                         reference.to_bits(),
                     ));

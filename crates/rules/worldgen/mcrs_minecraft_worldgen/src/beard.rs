@@ -8,7 +8,7 @@ use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-pub const KERNEL_RADIUS: i32 = 12;
+const KERNEL_RADIUS: i32 = 12;
 const KERNEL_SIZE: i32 = KERNEL_RADIUS * 2;
 pub const KERNEL_LEN: usize = (KERNEL_SIZE * KERNEL_SIZE * KERNEL_SIZE) as usize;
 const PIECE_REACH: i32 = 12;
@@ -155,22 +155,8 @@ impl Beard {
                 .any(|junction| junction_reach(junction).intersects(block))
     }
 
-    pub fn sample(&self, x: i32, y: i32, z: i32) -> f32 {
-        match self.affected {
-            Some(affected)
-                if affected.contains(BoundingBox::from_corners(
-                    BlockPos::new(x, y, z),
-                    BlockPos::new(x, y, z),
-                )) =>
-            {
-                self.sample_unchecked(&KERNEL, x, y, z)
-            }
-            _ => 0.0,
-        }
-    }
-
-    pub fn fill(&self, grid: &SampleGrid, out: &mut [f32], buffers: &mut BeardBuffers) {
-        assert_eq!(out.len(), grid.len(), "the buffer must cover the grid");
+    pub fn fill(&self, grid: &SampleGrid, out: &mut Vec<f32>, buffers: &mut BeardBuffers) {
+        out.resize(grid.point_count(), 0.0);
         let Some(affected) = self.affected.filter(|_| self.intersects(grid)) else {
             return;
         };
@@ -248,20 +234,6 @@ impl Beard {
                 });
             }
         }
-    }
-
-    fn sample_unchecked(&self, kernel: &[f32; KERNEL_LEN], x: i32, y: i32, z: i32) -> f32 {
-        let mut noise = 0.0f32;
-        for rigid in &self.rigids {
-            let bounds = rigid.bounds;
-            let dx = 0.max((bounds.min.x - x).max(x - bounds.max.x));
-            let dz = 0.max((bounds.min.z - z).max(z - bounds.max.z));
-            noise += rigid_contribution(kernel, rigid, dx, dz, y);
-        }
-        for junction in &self.junctions {
-            noise += junction_contribution(kernel, junction, x - junction.x, z - junction.z, y);
-        }
-        noise
     }
 }
 
@@ -400,7 +372,7 @@ pub enum BeardifierPlacement {
     Misplaced,
 }
 
-pub fn beardifier_placement(
+pub(crate) fn beardifier_placement(
     final_density: &DensityFunctionHolder,
     registry: &BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
 ) -> BeardifierPlacement {
@@ -483,12 +455,43 @@ fn contains_beardifier(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_density_function::Df;
 
     const CHUNK: ColumnPos = ColumnPos::new(0, 0);
+
+    fn filled_at(beard: &Beard, x: i32, y: i32, z: i32) -> f32 {
+        let mut out = vec![0.0];
+        beard.fill(
+            &SampleGrid::point(IVec3::new(x, y, z)),
+            &mut out,
+            &mut BeardBuffers::default(),
+        );
+        out[0]
+    }
+
+    fn scanned(beard: &Beard, x: i32, y: i32, z: i32) -> f32 {
+        let at = BlockPos::new(x, y, z);
+        if !beard
+            .affected
+            .is_some_and(|affected| affected.contains(BoundingBox::from_corners(at, at)))
+        {
+            return 0.0;
+        }
+        let mut noise = 0.0f32;
+        for rigid in &beard.rigids {
+            let bounds = rigid.bounds;
+            let dx = 0.max((bounds.min.x - x).max(x - bounds.max.x));
+            let dz = 0.max((bounds.min.z - z).max(z - bounds.max.z));
+            noise += rigid_contribution(&KERNEL, rigid, dx, dz, y);
+        }
+        for junction in &beard.junctions {
+            noise += junction_contribution(&KERNEL, junction, x - junction.x, z - junction.z, y);
+        }
+        noise
+    }
 
     fn cube(min: [i32; 3], max: [i32; 3]) -> BoundingBox {
         BoundingBox {
@@ -654,12 +657,12 @@ mod tests {
         assert_eq!(far, Beard::default());
         assert_eq!(collect(Vec::new()).affected, None);
 
-        let grid = SampleGrid::dense(IVec3::new(16, 384, 16), IVec3::new(0, -64, 0));
+        let grid = SampleGrid::dense(UVec3::new(16, 384, 16), IVec3::new(0, -64, 0));
         assert!(!far.intersects(&grid));
-        let mut out = vec![1.5; grid.len()];
+        let mut out = vec![1.5; grid.point_count()];
         far.fill(&grid, &mut out, &mut BeardBuffers::default());
         assert!(out.iter().all(|&v| v == 1.5));
-        assert_eq!(far.sample(0, 0, 0), 0.0);
+        assert_eq!(filled_at(&far, 0, 0, 0), 0.0);
     }
 
     #[test]
@@ -689,11 +692,11 @@ mod tests {
             affected: Some(cube([5, -60, -3], [9, -50, 100])),
         };
         let grid = SampleGrid::new(
-            IVec3::new(5, 49, 5),
+            UVec3::new(5, 49, 5),
             IVec3::new(0, -64, 0),
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
-        let mut out = vec![-0.0f32; grid.len()];
+        let mut out = vec![-0.0f32; grid.point_count()];
         beard.fill(&grid, &mut out, &mut BeardBuffers::default());
         let written: Vec<_> = (0..5)
             .flat_map(|z| (0..5).flat_map(move |x| (0..49).map(move |y| (x, y, z))))
@@ -725,11 +728,11 @@ mod tests {
             ],
         );
         let grid = SampleGrid::new(
-            IVec3::new(5, 49, 5),
+            UVec3::new(5, 49, 5),
             IVec3::new(-4, -64, -4),
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
-        let mut out = vec![0.0f32; grid.len()];
+        let mut out = vec![0.0f32; grid.point_count()];
         beard.fill(&grid, &mut out, &mut BeardBuffers::default());
         for z in 0..5 {
             for x in 0..5 {
@@ -737,7 +740,7 @@ mod tests {
                     let (bx, by, bz) = (grid.block_x(x), grid.block_y(y), grid.block_z(z));
                     assert_eq!(
                         out[grid.index_unchecked(x, y, z)].to_bits(),
-                        beard.sample(bx, by, bz).to_bits(),
+                        scanned(&beard, bx, by, bz).to_bits(),
                         "at ({bx}, {by}, {bz})"
                     );
                 }
@@ -778,8 +781,8 @@ mod tests {
         for x in affected.min.x..=affected.max.x {
             for y in affected.min.y..=affected.max.y {
                 for z in affected.min.z..=affected.max.z {
-                    let block = SampleGrid::dense(IVec3::ONE, IVec3::new(x, y, z));
-                    if beard.sample(x, y, z) != 0.0 {
+                    let block = SampleGrid::dense(UVec3::ONE, IVec3::new(x, y, z));
+                    if scanned(&beard, x, y, z) != 0.0 {
                         assert!(beard.reaches(&block), "at ({x}, {y}, {z})");
                     } else if !beard.reaches(&block) {
                         zero_unreached += 1;
@@ -921,7 +924,7 @@ mod tests {
                 jigsaw(cube([0, 63, 0], [8, 70, 8]), Projection::Rigid, Vec::new()),
             )],
         );
-        assert!(beard.sample(4, 60, 4) > 0.0);
-        assert!(beard.sample(4, 68, 4) < 0.0);
+        assert!(filled_at(&beard, 4, 60, 4) > 0.0);
+        assert!(filled_at(&beard, 4, 68, 4) < 0.0);
     }
 }

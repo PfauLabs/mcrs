@@ -45,6 +45,27 @@ struct Pending {
     depth: i32,
 }
 
+struct Parent {
+    piece: usize,
+    bounds: PieceBox,
+    projection: Projection,
+    ground_level_delta: i32,
+}
+
+struct Socket<'a> {
+    jigsaw: &'a PlacedJigsaw<'a>,
+    target: IVec3,
+    space: usize,
+    surface: Option<i32>,
+}
+
+struct Candidate {
+    element: ElementId,
+    projection: Projection,
+    rotation: Rotation,
+    expand_to: i32,
+}
+
 #[derive(Default)]
 struct PriorityQueue(BTreeMap<i32, VecDeque<Pending>>);
 
@@ -74,7 +95,7 @@ struct Assembly<'a, W> {
     queue: PriorityQueue,
 }
 
-pub fn layout(
+pub(crate) fn layout(
     ctx: &mut Context<'_, impl SiteWorld>,
     config: &JigsawConfig,
     site: Site,
@@ -129,9 +150,13 @@ pub fn layout(
         queue: PriorityQueue::default(),
     };
     if config.size.0 > 0 {
-        assembly.attach_children(0, 0, 0);
+        assembly.attach_children(Pending {
+            piece: 0,
+            space: 0,
+            depth: 0,
+        });
         while let Some(pending) = assembly.queue.pop() {
-            assembly.attach_children(pending.piece, pending.space, pending.depth);
+            assembly.attach_children(pending);
         }
     }
     assembly.pieces
@@ -150,12 +175,12 @@ fn can_attach(source: &PlacedJigsaw<'_>, target: &PlacedJigsaw<'_>) -> bool {
             .is_none_or(|name| source.block.target == *name)
 }
 
-impl<W: SiteWorld> Assembly<'_, W> {
+impl<'a, W: SiteWorld> Assembly<'a, W> {
     fn pool(&self, name: &ResourceLocationBuf) -> Option<PoolId> {
         self.aliases
             .get(name)
-            .or_else(|| self.frozen.pool_ids.get(name))
             .copied()
+            .or_else(|| self.frozen.pool_id(name))
     }
 
     fn expansion_of(
@@ -198,202 +223,197 @@ impl<W: SiteWorld> Assembly<'_, W> {
             .unwrap_or(0)
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "random draws keep the reference's order"
-    )]
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "random draws keep the reference's order"
-    )]
-    fn attach_children(&mut self, source: usize, space: usize, depth: i32) {
+    fn usable_pools(&self, jigsaw: &JigsawBlock) -> Option<(&'a FrozenPool, &'a FrozenPool)> {
+        let usable = |pool| self.frozen.pool(pool).filter(|pool| pool_is_usable(pool));
+        let pool = usable(self.pool(&jigsaw.pool)?)?;
+        Some((pool, usable(pool.fallback)?))
+    }
+
+    fn attach_children(&mut self, pending: Pending) {
         let frozen = self.frozen;
         let size = self.config.size.0;
-        let Some(source_piece) = self.pieces.get(source) else {
+        let Some(piece) = self.pieces.get(pending.piece) else {
             return;
         };
-        let (source_element, source_position, source_rotation) = (
-            source_piece.element,
-            source_piece.position,
-            source_piece.rotation,
-        );
-        let source_projection = source_piece.projection;
-        let source_rigid = source_projection == Projection::Rigid;
-        let source_bounds = source_piece.bounds;
-        let source_box_y = source_bounds.min.y;
-        let source_ground_level_delta = source_piece.ground_level_delta;
+        let parent = Parent {
+            piece: pending.piece,
+            bounds: piece.bounds,
+            projection: piece.projection,
+            ground_level_delta: piece.ground_level_delta,
+        };
         let mut interior: Option<usize> = None;
-
-        let source_jigsaws = shuffled_jigsaws(
+        let jigsaws = shuffled_jigsaws(
             frozen,
-            source_element,
-            source_position,
-            source_rotation,
+            piece.element,
+            piece.position,
+            piece.rotation,
             &mut self.rng,
         );
-        for source_jigsaw in &source_jigsaws {
-            let front = source_jigsaw.front;
-            let source_jigsaw_pos = source_jigsaw.pos;
-            let target_jigsaw_pos = source_jigsaw_pos + front.normal();
-            let source_jigsaw_local_y = source_jigsaw_pos.y - source_box_y;
-            let mut base_height: Option<i32> = None;
-            let Some(pool) = self
-                .pool(&source_jigsaw.block.pool)
-                .and_then(|pool| frozen.pool(pool))
-            else {
+        for jigsaw in &jigsaws {
+            let Some((pool, fallback)) = self.usable_pools(jigsaw.block) else {
                 continue;
             };
-            if !pool_is_usable(pool) {
-                continue;
+            let mut candidates = Vec::new();
+            if pending.depth != size {
+                candidates.extend(shuffled(&pool.expanded, &mut self.rng));
             }
-            let Some(fallback) = frozen.pool(pool.fallback) else {
-                continue;
-            };
-            if !pool_is_usable(fallback) {
-                continue;
-            }
-            let children_space = if source_bounds
-                .block_box()
-                .is_inside(target_jigsaw_pos.into())
-            {
+            candidates.extend(shuffled(&fallback.expanded, &mut self.rng));
+
+            let target = jigsaw.pos + jigsaw.front.normal();
+            let parent_box = parent.bounds.block_box();
+            let space = if parent_box.is_inside(target.into()) {
                 *interior.get_or_insert_with(|| {
                     self.spaces.push(FreeSpace {
-                        bounds: source_bounds.block_box(),
+                        bounds: parent_box,
                         holes: Vec::new(),
                     });
                     self.spaces.len() - 1
                 })
             } else {
-                space
+                pending.space
             };
-
-            let mut candidates = Vec::new();
-            if depth != size {
-                candidates.extend(shuffled(&pool.expanded, &mut self.rng));
-            }
-            candidates.extend(shuffled(&fallback.expanded, &mut self.rng));
-            let placement_priority = source_jigsaw.block.placement_priority;
-
-            'candidates: for candidate in candidates {
-                let Some(target_projection) = frozen
-                    .element(candidate)
-                    .and_then(FrozenElement::projection)
+            let mut socket = Socket {
+                jigsaw,
+                target,
+                space,
+                surface: None,
+            };
+            for element in candidates {
+                let Some(projection) = frozen.element(element).and_then(FrozenElement::projection)
                 else {
                     break;
                 };
-                let target_rigid = target_projection == Projection::Rigid;
-                let mut rotations = Rotation::ALL;
-                shuffle(&mut rotations, &mut self.rng);
-                for target_rotation in rotations {
-                    let target_jigsaws = shuffled_jigsaws(
-                        frozen,
-                        candidate,
-                        IVec3::ZERO,
-                        target_rotation,
-                        &mut self.rng,
-                    );
-                    let expand_to = self.expansion_of(candidate, target_rotation, &target_jigsaws);
-                    for target_jigsaw in &target_jigsaws {
-                        if !can_attach(source_jigsaw, target_jigsaw) {
-                            continue;
-                        }
-                        let target_jigsaw_local = target_jigsaw.pos;
-                        let raw_target_box_pos = target_jigsaw_pos - target_jigsaw_local;
-                        let Some(raw_target_bounds) =
-                            element_bounds(frozen, candidate, raw_target_box_pos, target_rotation)
-                        else {
-                            continue;
+                if let Some(piece) = self.attach_element(&parent, &mut socket, element, projection)
+                {
+                    if pending.depth < size {
+                        let next = Pending {
+                            piece,
+                            space,
+                            depth: pending.depth + 1,
                         };
-                        let target_jigsaw_local_y = target_jigsaw_local.y;
-                        let delta_y =
-                            source_jigsaw_local_y - target_jigsaw_local_y + front.normal().y;
-                        let target_box_y = if source_rigid && target_rigid {
-                            source_box_y + delta_y
-                        } else {
-                            self.surface_at(&mut base_height, source_jigsaw_pos)
-                                - target_jigsaw_local_y
-                        };
-                        let lift = IVec3::new(0, target_box_y - raw_target_bounds.min.y, 0);
-                        let mut target_bounds = raw_target_bounds.moved(lift);
-                        let target_box_pos = raw_target_box_pos + lift;
-                        if expand_to > 0 {
-                            let new_size =
-                                (expand_to + 1).max(target_bounds.max.y - target_bounds.min.y);
-                            target_bounds = target_bounds.with_height(new_size + 1);
-                        }
-                        let Some(free) = self.spaces.get_mut(children_space) else {
-                            continue;
-                        };
-                        if !free.fits(&target_bounds) {
-                            continue;
-                        }
-                        free.holes.push(target_bounds.block_box());
-
-                        let target_ground_level_delta = if target_rigid {
-                            source_ground_level_delta - delta_y
-                        } else {
-                            1
-                        };
-                        let junction_y = if source_rigid {
-                            source_box_y + source_jigsaw_local_y
-                        } else if target_rigid {
-                            target_box_y + target_jigsaw_local_y
-                        } else {
-                            self.surface_at(&mut base_height, source_jigsaw_pos) + delta_y / 2
-                        };
-                        if let Some(source_piece) = self.pieces.get_mut(source) {
-                            source_piece.junctions.push(Junction {
-                                source_x: target_jigsaw_pos.x,
-                                source_ground_y: junction_y - source_jigsaw_local_y
-                                    + source_ground_level_delta,
-                                source_z: target_jigsaw_pos.z,
-                                delta_y,
-                                dest_projection: target_projection,
-                            });
-                        }
-                        self.pieces.push(JigsawPiece {
-                            element: candidate,
-                            position: target_box_pos,
-                            rotation: target_rotation,
-                            bounds: target_bounds,
-                            projection: target_projection,
-                            ground_level_delta: target_ground_level_delta,
-                            junctions: vec![Junction {
-                                source_x: source_jigsaw_pos.x,
-                                source_ground_y: junction_y - target_jigsaw_local_y
-                                    + target_ground_level_delta,
-                                source_z: source_jigsaw_pos.z,
-                                delta_y: -delta_y,
-                                dest_projection: source_projection,
-                            }],
-                        });
-                        if depth < size {
-                            self.queue.push(
-                                placement_priority,
-                                Pending {
-                                    piece: self.pieces.len() - 1,
-                                    space: children_space,
-                                    depth: depth + 1,
-                                },
-                            );
-                        }
-                        break 'candidates;
+                        self.queue.push(jigsaw.block.placement_priority, next);
                     }
+                    break;
                 }
             }
         }
     }
 
-    fn surface_at(&mut self, cached: &mut Option<i32>, jigsaw: IVec3) -> i32 {
-        *cached.get_or_insert_with(|| {
+    fn attach_element(
+        &mut self,
+        parent: &Parent,
+        socket: &mut Socket<'_>,
+        element: ElementId,
+        projection: Projection,
+    ) -> Option<usize> {
+        let mut rotations = Rotation::ALL;
+        shuffle(&mut rotations, &mut self.rng);
+        for rotation in rotations {
+            let jigsaws =
+                shuffled_jigsaws(self.frozen, element, IVec3::ZERO, rotation, &mut self.rng);
+            let candidate = Candidate {
+                element,
+                projection,
+                rotation,
+                expand_to: self.expansion_of(element, rotation, &jigsaws),
+            };
+            let attached = jigsaws
+                .iter()
+                .filter(|jigsaw| can_attach(socket.jigsaw, jigsaw))
+                .find_map(|jigsaw| self.attach(parent, socket, &candidate, jigsaw.pos));
+            if attached.is_some() {
+                return attached;
+            }
+        }
+        None
+    }
+
+    fn attach(
+        &mut self,
+        parent: &Parent,
+        socket: &mut Socket<'_>,
+        candidate: &Candidate,
+        plug: IVec3,
+    ) -> Option<usize> {
+        let parent_rigid = parent.projection == Projection::Rigid;
+        let child_rigid = candidate.projection == Projection::Rigid;
+        let parent_y = parent.bounds.min.y;
+        let socket_local_y = socket.jigsaw.pos.y - parent_y;
+        let raw_position = socket.target - plug;
+        let raw_bounds = element_bounds(
+            self.frozen,
+            candidate.element,
+            raw_position,
+            candidate.rotation,
+        )?;
+        let delta_y = socket_local_y - plug.y + socket.jigsaw.front.normal().y;
+        let child_y = if parent_rigid && child_rigid {
+            parent_y + delta_y
+        } else {
+            self.surface_at(socket) - plug.y
+        };
+        let lift = IVec3::new(0, child_y - raw_bounds.min.y, 0);
+        let mut bounds = raw_bounds.moved(lift);
+        if candidate.expand_to > 0 {
+            let height = (candidate.expand_to + 1).max(bounds.max.y - bounds.min.y);
+            bounds = bounds.with_height(height + 1);
+        }
+        let free = self.spaces.get_mut(socket.space)?;
+        if !free.fits(&bounds) {
+            return None;
+        }
+        free.holes.push(bounds.block_box());
+
+        let ground_level_delta = if child_rigid {
+            parent.ground_level_delta - delta_y
+        } else {
+            1
+        };
+        let junction_y = if parent_rigid {
+            parent_y + socket_local_y
+        } else if child_rigid {
+            child_y + plug.y
+        } else {
+            self.surface_at(socket) + delta_y / 2
+        };
+        if let Some(piece) = self.pieces.get_mut(parent.piece) {
+            piece.junctions.push(Junction {
+                source_x: socket.target.x,
+                source_ground_y: junction_y - socket_local_y + parent.ground_level_delta,
+                source_z: socket.target.z,
+                delta_y,
+                dest_projection: candidate.projection,
+            });
+        }
+        self.pieces.push(JigsawPiece {
+            element: candidate.element,
+            position: raw_position + lift,
+            rotation: candidate.rotation,
+            bounds,
+            projection: candidate.projection,
+            ground_level_delta,
+            junctions: vec![Junction {
+                source_x: socket.jigsaw.pos.x,
+                source_ground_y: junction_y - plug.y + ground_level_delta,
+                source_z: socket.jigsaw.pos.z,
+                delta_y: -delta_y,
+                dest_projection: parent.projection,
+            }],
+        });
+        Some(self.pieces.len() - 1)
+    }
+
+    fn surface_at(&mut self, socket: &mut Socket<'_>) -> i32 {
+        let pos = socket.jigsaw.pos;
+        *socket.surface.get_or_insert_with(|| {
             self.world
-                .free_height(jigsaw.x, jigsaw.z, HeightmapName::WorldSurfaceWg)
+                .free_height(pos.x, pos.z, HeightmapName::WorldSurfaceWg)
         })
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PlacedJigsaw<'a> {
+struct PlacedJigsaw<'a> {
     pub block: &'a JigsawBlock,
     pub pos: IVec3,
     pub front: Direction,
@@ -518,13 +538,13 @@ fn resolve_aliases(
     for binding in bindings {
         match binding {
             PoolAlias::Direct { alias, target } => {
-                if let Some(&pool) = frozen.pool_ids.get(target) {
+                if let Some(pool) = frozen.pool_id(target) {
                     out.insert(alias.clone(), pool);
                 }
             }
             PoolAlias::Random { alias, targets } => {
                 if let Some(target) = pick_weighted_by(&targets.0, |w| w.weight.0, rng)
-                    && let Some(&pool) = frozen.pool_ids.get(&target.data)
+                    && let Some(pool) = frozen.pool_id(&target.data)
                 {
                     out.insert(alias.clone(), pool);
                 }
@@ -538,7 +558,7 @@ fn resolve_aliases(
     }
 }
 
-pub fn shuffled_jigsaws<'a>(
+fn shuffled_jigsaws<'a>(
     frozen: &'a FrozenStructures,
     element: ElementId,
     position: IVec3,
@@ -595,7 +615,7 @@ pub fn shuffled_jigsaws<'a>(
     jigsaws
 }
 
-pub fn element_bounds(
+fn element_bounds(
     frozen: &FrozenStructures,
     element: ElementId,
     position: IVec3,
@@ -626,6 +646,8 @@ pub fn element_bounds(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frozen::FrozenStructuresBuilder;
+    use crate::spawn_condition::VariantTables;
 
     fn cube(min: [i32; 3], max: [i32; 3]) -> BoundingBox {
         BoundingBox {
@@ -683,19 +705,19 @@ mod tests {
 
     #[test]
     fn a_list_element_with_no_elements_has_no_jigsaws() {
-        let frozen = FrozenStructures {
-            elements: vec![FrozenElement::List {
+        let mut frozen = FrozenStructuresBuilder::default();
+        let list = frozen
+            .add_element(FrozenElement::List {
                 elements: Vec::new(),
                 projection: Projection::Rigid,
-            }],
-            ..FrozenStructures::default()
-        };
+            })
+            .unwrap();
+        let frozen = frozen.build(VariantTables::default());
         let mut rng = LegacyRandom::new(0);
-        let jigsaws =
-            shuffled_jigsaws(&frozen, ElementId(0), IVec3::ZERO, Rotation::None, &mut rng);
+        let jigsaws = shuffled_jigsaws(&frozen, list, IVec3::ZERO, Rotation::None, &mut rng);
         assert!(jigsaws.is_empty());
         assert_eq!(
-            element_bounds(&frozen, ElementId(0), IVec3::ZERO, Rotation::None),
+            element_bounds(&frozen, list, IVec3::ZERO, Rotation::None),
             None
         );
     }

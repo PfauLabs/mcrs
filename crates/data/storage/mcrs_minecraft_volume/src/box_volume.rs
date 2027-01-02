@@ -43,14 +43,6 @@ impl BoxVolume {
         }
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (BlockPos, BlockStateId)> + '_ {
-        let (min, max) = (self.bounds.min, self.bounds.max);
-        let positions = (min.y..=max.y).flat_map(move |y| {
-            (min.z..=max.z).flat_map(move |z| (min.x..=max.x).map(move |x| BlockPos::new(x, y, z)))
-        });
-        positions.zip(self.cells.iter().copied())
-    }
-
     fn index(&self, at: BlockPos) -> Option<usize> {
         if !within(self.bounds, at) {
             return None;

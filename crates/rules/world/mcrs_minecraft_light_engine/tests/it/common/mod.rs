@@ -1,12 +1,12 @@
 use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
-use mcrs_minecraft_chunk::{LightLayer, PalettedContainer, VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, LightLayer, PalettedContainer, SectionStates, VoxelId};
 use mcrs_minecraft_core::{Direction, LightLevel};
-use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry};
 use mcrs_minecraft_light_engine::epoch::EpochStats;
 use mcrs_minecraft_light_engine::level::LightBounds;
-use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_minecraft_voxel_shape::{Aabb, VoxelShape};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
@@ -48,29 +48,44 @@ pub fn state(block: VoxelId) -> BlockStateId {
     BlockStateId::checked(block.0, 10).expect("a block of the test table")
 }
 
-pub fn filled(block: VoxelId) -> SectionBlocks {
-    VoxelPalette(PalettedContainer::Homogeneous(state(block)))
+pub fn filled(block: VoxelId) -> SectionStates {
+    PalettedContainer::Homogeneous(state(block))
+}
+
+fn emitter(emission: u8) -> LightProperties {
+    LightProperties {
+        emission: LightLevel::new(emission),
+        ..LightProperties::AIR
+    }
+}
+
+fn transparent(dampening: u8) -> LightProperties {
+    LightProperties {
+        dampening,
+        ..LightProperties::AIR
+    }
+}
+
+fn shaped(shape: &'static VoxelShape) -> LightProperties {
+    LightProperties {
+        occlusion: Some(shape),
+        ..LightProperties::AIR
+    }
 }
 
 pub fn registry() -> Arc<LightRegistry> {
-    Arc::new(LightRegistry::new(
-        vec![
-            LightProperties::AIR,
-            LightProperties::SOLID,
-            LightProperties::transparent(0),
-            LightProperties::transparent(1),
-            LightProperties::transparent(1),
-            LightProperties::transparent(15),
-            LightProperties::emitter(14),
-            LightProperties::emitter(15),
-            LightProperties::shaped(0, bottom_slab_shape()),
-            LightProperties::shaped(0, top_slab_shape()),
-        ],
-        SpecialBlocks {
-            unloaded: STONE,
-            outside: AIR,
-        },
-    ))
+    Arc::new(LightRegistry::new(vec![
+        LightProperties::AIR,
+        LightProperties::SOLID,
+        LightProperties::AIR,
+        transparent(1),
+        transparent(1),
+        transparent(15),
+        emitter(14),
+        emitter(15),
+        shaped(bottom_slab_shape()),
+        shaped(top_slab_shape()),
+    ]))
 }
 
 pub fn offset(pos: BlockPos, dir: Direction) -> BlockPos {
@@ -97,6 +112,34 @@ pub fn light_at(world: &LightWorld, pos: BlockPos, layer: LightLayer) -> LightLe
     ))
 }
 
+pub trait LightWorldExt {
+    fn update_now(&mut self, edits: impl IntoIterator<Item = Edit>) -> EpochStats;
+    fn block_at(&self, pos: BlockPos) -> VoxelId;
+}
+
+impl LightWorldExt for LightWorld {
+    fn update_now(&mut self, edits: impl IntoIterator<Item = Edit>) -> EpochStats {
+        let work = self.apply_edits(edits);
+        let Some(job) = self.prepare_batch(work.into_iter().map(|(_, influence)| influence)) else {
+            return EpochStats::default();
+        };
+        let update = job.run();
+        let stats = update.stats;
+        self.apply(update);
+        stats
+    }
+
+    fn block_at(&self, pos: BlockPos) -> VoxelId {
+        if self.bounds().is_outside(pos.y) {
+            return VoxelId::OUTSIDE;
+        }
+        match self.section(SectionPos::from(pos)) {
+            Some(section) => section.blocks.get_local(LocalPos::from(pos)).into(),
+            None => VoxelId::UNLOADED,
+        }
+    }
+}
+
 pub struct TestWorld {
     pub world: LightWorld,
     pub sections: (i32, i32, i32),
@@ -112,7 +155,7 @@ impl TestWorld {
                     (0..sections_x).map(move |x| Edit::LoadSection {
                         entity: 0,
                         pos: SectionPos::new(x, y, z),
-                        blocks: Arc::new(filled(AIR)),
+                        blocks: ChunkBlocks::new(filled(AIR)),
                     })
                 })
             })

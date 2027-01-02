@@ -3,11 +3,10 @@ use crate::climate_box::{BiomeBuffers, ClimateBox, ClimateSampleError, QUART_STE
 use crate::end_biomes::{EndBiomes, is_central_end_chunk};
 use crate::multi_noise_biomes::{BiomeTableError, MultiNoiseBiomeTable, climate_target_at};
 use core::num::NonZeroUsize;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::source::{
     BetaLandBiome, BiomeSource, MultiNoiseBiomeSource, beta_biome_from_climate,
 };
-use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -64,7 +63,7 @@ impl BetaBiomes {
     }
 
     #[inline]
-    pub fn biome_at(&self, temperature: f32, rain: f32) -> u8 {
+    pub(crate) fn biome_at(&self, temperature: f32, rain: f32) -> u8 {
         let [
             ice_desert,
             tundra,
@@ -127,7 +126,7 @@ impl ColumnBiomes {
             Self::Fixed(biome) => *biome,
             Self::Beta(beta) => {
                 let volume = SampleGrid::new(
-                    IVec3::ONE,
+                    UVec3::ONE,
                     IVec3::new(quart.x << 2, 0, quart.z << 2),
                     GridStep::ONE,
                 );
@@ -191,7 +190,7 @@ pub fn column_biome_palettes(
             (palettes, true)
         }
         ColumnBiomes::Fixed(biome) => (
-            vec![BiomePalette::homogeneous(*biome); layout.sections().get() as usize],
+            vec![BiomePalette::Homogeneous(*biome); layout.sections().get() as usize],
             true,
         ),
         ColumnBiomes::Beta(beta) => {
@@ -229,19 +228,7 @@ pub fn multi_noise_palettes(
     with_column_window(noise_router, table, climate, col, layout, buffers, upscale)
 }
 
-pub fn multi_noise_grid(
-    noise_router: &NoiseRouter,
-    table: &MultiNoiseBiomeTable,
-    climate: Option<&ClimateBox>,
-    col: ColumnPos,
-    layout: ColumnLayout,
-    buffers: &mut BiomeBuffers,
-) -> Result<BiomeGrid, ClimateSampleError> {
-    let copy = BiomeGrid::from_window;
-    with_column_window(noise_router, table, climate, col, layout, buffers, copy)
-}
-
-fn with_column_window<R>(
+pub fn with_column_window<R>(
     noise_router: &NoiseRouter,
     table: &MultiNoiseBiomeTable,
     climate: Option<&ClimateBox>,
@@ -272,11 +259,11 @@ pub fn beta_biome_grid<'b>(
     buffers: &'b mut BiomeBuffers,
 ) -> BiomeWindow<'b> {
     let volume = SampleGrid::new(
-        IVec3::new(6, 1, 6),
+        UVec3::new(6, 1, 6),
         IVec3::new(block_x - 4, 0, block_z - 4),
         QUART_COLUMN_STEP,
     );
-    let points = volume.len();
+    let points = volume.point_count();
     let BiomeBuffers {
         climate,
         beta_climate,
@@ -300,39 +287,6 @@ pub fn beta_biome_grid<'b>(
     BiomeWindow::new(volume, volume, 0, 0, ids)
 }
 
-pub struct BiomeGrid {
-    pub volume: SampleGrid,
-    pub ids: Vec<u8>,
-}
-
-impl BiomeGrid {
-    #[must_use]
-    pub fn from_window(window: BiomeWindow<'_>) -> Self {
-        let volume = window.volume();
-        let size = volume.size();
-        let mut ids = Vec::with_capacity(volume.len());
-        for z in 0..size.z {
-            for x in 0..size.x {
-                for y in 0..size.y {
-                    ids.push(window.get(x, y, z));
-                }
-            }
-        }
-        Self { volume, ids }
-    }
-
-    #[inline]
-    pub fn get(&self, x: i32, y: i32, z: i32) -> u8 {
-        let index = self.volume.index_unchecked(x, y, z);
-        self.ids.get(index).copied().unwrap_or_default()
-    }
-
-    #[must_use]
-    pub fn window(&self) -> BiomeWindow<'_> {
-        BiomeWindow::new(self.volume, self.volume, 0, 0, &self.ids)
-    }
-}
-
 pub fn end_biome_grid<'b>(
     noise_router: &NoiseRouter,
     end: &EndBiomes<u8>,
@@ -342,15 +296,12 @@ pub fn end_biome_grid<'b>(
 ) -> Result<BiomeWindow<'b>, ClimateSampleError> {
     use ClimateSampleError::OutOfRange;
     let (first, last) = (layout.min_section_y(), layout.max_section_y());
-    let rows = || last.checked_sub(first)?.checked_add(1)?.checked_mul(4);
+    let rows = || u32::try_from(last.checked_sub(first)?.checked_add(1)?.checked_mul(4)?).ok();
     let rows = rows().ok_or(OutOfRange)?;
-    let row_count = usize::try_from(rows)
-        .ok()
-        .and_then(NonZeroUsize::new)
-        .ok_or(OutOfRange)?;
+    let row_count = NonZeroUsize::new(rows as usize).ok_or(OutOfRange)?;
     let (chunk_x, chunk_z) = (col.x, col.z);
     let volume = SampleGrid::new(
-        IVec3::new(6, rows, 6),
+        UVec3::new(6, rows, 6),
         IVec3::new(chunk_x * 16 - 4, first * 16, chunk_z * 16 - 4),
         QUART_STEP,
     );
@@ -363,16 +314,16 @@ pub fn end_biome_grid<'b>(
     ids.clear();
     let mut ring = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (chunk_x + dx, chunk_z + dz)));
     if ring.all(|(x, z)| is_central_end_chunk(x, z)) {
-        ids.resize(volume.len(), end.end);
+        ids.resize(volume.point_count(), end.end);
         return Ok(BiomeWindow::new(volume, volume, 0, 0, ids));
     }
     let centres = SampleGrid::new(
-        IVec3::new(3, rows, 3),
+        UVec3::new(3, rows, 3),
         IVec3::new(chunk_x * 16 - 8, first * 16, chunk_z * 16 - 8),
         EROSION_CENTRE_STEP,
     );
     erosion.clear();
-    erosion.resize(centres.len(), 0.0);
+    erosion.resize(centres.point_count(), 0.0);
     noise_router.fill_roots(&mut climate.ws, &centres, &[EROSION], erosion);
 
     let mut rest = erosion.as_slice();
@@ -532,7 +483,7 @@ pub fn upscale_biomes(
     zoom_seed: i64,
     layout: ColumnLayout,
     cache: &mut FiddleCache,
-) -> Vec<VoxelPalette<u8, EDGE>> {
+) -> Vec<BiomePalette> {
     let (first, last) = (layout.min_section_y(), layout.max_section_y());
     let min = grid.volume().min_block();
     let column = UpscaleColumn {
@@ -559,7 +510,7 @@ pub fn upscale_biomes(
             let block_y = section_y * 16;
             let quarts = column.neighbourhood(block_x >> 2, section_y * 4, block_z >> 2);
             if let Some(biome) = quarts.single_biome() {
-                return VoxelPalette::homogeneous(biome);
+                return BiomePalette::Homogeneous(biome);
             }
 
             let common = quarts.most_common();
@@ -591,205 +542,7 @@ pub fn upscale_biomes(
                     }
                 }
             }
-            VoxelPalette::from_cube(cube)
+            BiomePalette::from_cube(&cube)
         })
         .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::column_biomes::{BiomeGrid, upscale_biomes};
-    use glam::IVec3;
-    use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
-    use mcrs_minecraft_noise::sample_grid::GridStep;
-    use mcrs_minecraft_noise::sample_grid::SampleGrid;
-    use mcrs_minecraft_random::QuartPos;
-    use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, quart_cell};
-    use mcrs_minecraft_volume::ColumnLayout;
-    use mcrs_voxel::BlockPos;
-
-    type Container = VoxelPalette<u8, 16>;
-
-    fn grid_of(size: IVec3, min_block: IVec3, id: impl Fn(i32, i32, i32) -> u8) -> BiomeGrid {
-        let volume = SampleGrid::new(size, min_block, GridStep::of(IVec3::splat(4)).unwrap());
-        let mut ids = vec![0u8; volume.len()];
-        for x in 0..size.x {
-            for y in 0..size.y {
-                for z in 0..size.z {
-                    ids[volume.index_unchecked(x, y, z)] = id(x, y, z);
-                }
-            }
-        }
-        BiomeGrid { volume, ids }
-    }
-
-    fn ringed_grid(sections: &[i32], id: impl Fn(i32, i32, i32) -> u8) -> BiomeGrid {
-        let rows = sections.len() as i32 * 4 + 2;
-        grid_of(
-            IVec3::new(6, rows, 6),
-            IVec3::new(48 - 4, sections[0] * 16 - 4, -32 - 4),
-            id,
-        )
-    }
-
-    fn assert_equals_plain_zoom(
-        grid: &BiomeGrid,
-        zoom_seed: i64,
-        sections: &[i32],
-        containers: &[Container],
-        biome: impl Fn(QuartPos) -> u8,
-    ) {
-        let min = grid.volume.min_block();
-        assert_eq!(containers.len(), sections.len());
-        for (container, &section_y) in containers.iter().zip(sections) {
-            for y in 0..16 {
-                for z in 0..16 {
-                    for x in 0..16 {
-                        let pos = BlockPos::new(min.x + 4 + x, section_y * 16 + y, min.z + 4 + z);
-                        assert_eq!(
-                            container
-                                .get_cell(x as usize, y as usize, z as usize)
-                                .unwrap(),
-                            biome(quart_cell(zoom_seed, pos)),
-                            "block {x},{y},{z} of section {section_y}"
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_row_outside_the_column_is_answered_by_the_edge_row() {
-        const MARGIN: u8 = 99;
-        let sections = [-2, -1, 0, 1];
-        let zoom_seed = obfuscate_seed(5);
-        let grid = ringed_grid(&sections, |x, y, z| {
-            if y == 0 || y == sections.len() as i32 * 4 + 1 {
-                MARGIN
-            } else {
-                ((x + y + 2 * z) % 3) as u8
-            }
-        });
-        let min = grid.volume.min_block();
-        let rows = grid.volume.size().y;
-        let read = |quart: QuartPos, low: i32, high: i32| {
-            grid.get(
-                quart.x - (min.x >> 2),
-                (quart.y - (min.y >> 2)).clamp(low, high),
-                quart.z - (min.z >> 2),
-            )
-        };
-
-        let containers = upscale_biomes(
-            grid.window(),
-            zoom_seed,
-            ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
-            &mut FiddleCache::default(),
-        );
-
-        for container in &containers {
-            container.for_each_distinct(|biome| assert_ne!(biome, MARGIN));
-        }
-        assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
-            read(quart, 1, rows - 2)
-        });
-
-        let reads_margin = (0..16).any(|y| {
-            (0..16).any(|z| {
-                (0..16).any(|x| {
-                    let pos = BlockPos::new(min.x + 4 + x, sections[0] * 16 + y, min.z + 4 + z);
-                    read(quart_cell(zoom_seed, pos), 0, rows - 1) == MARGIN
-                })
-            })
-        });
-        assert!(
-            reads_margin,
-            "the margin rows are never reached by the zoom"
-        );
-    }
-
-    #[test]
-    fn a_uniform_neighbourhood_gives_a_single_value_container() {
-        let sections = [0, 1, 2];
-        let zoom_seed = obfuscate_seed(5);
-        let rows = sections.len() as i32 * 4 + 2;
-
-        for margin in [5, 6] {
-            let grid = ringed_grid(
-                &sections,
-                |_, y, _| {
-                    if y == 0 || y == rows - 1 { margin } else { 5 }
-                },
-            );
-            let containers = upscale_biomes(
-                grid.window(),
-                zoom_seed,
-                ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
-                &mut FiddleCache::default(),
-            );
-            assert_eq!(containers.len(), sections.len());
-            for container in &containers {
-                assert!(
-                    matches!(container.0, PalettedContainer::Homogeneous(5)),
-                    "margin {margin}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn a_uniform_cell_is_filled_with_its_corner_biome() {
-        let sections = [0, 1];
-        let zoom_seed = obfuscate_seed(11);
-        let grid = ringed_grid(&sections, |x, _, _| if x < 3 { 1 } else { 2 });
-        let min = grid.volume.min_block();
-        let rows = grid.volume.size().y;
-
-        let containers = upscale_biomes(
-            grid.window(),
-            zoom_seed,
-            ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
-            &mut FiddleCache::default(),
-        );
-
-        for container in &containers {
-            assert!(matches!(container.0, PalettedContainer::Heterogeneous(_)));
-        }
-        assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
-            grid.get(
-                quart.x - (min.x >> 2),
-                (quart.y - (min.y >> 2)).clamp(1, rows - 2),
-                quart.z - (min.z >> 2),
-            )
-        });
-    }
-
-    #[test]
-    fn a_single_row_grid_answers_every_height_from_that_row() {
-        let sections = [-2, -1, 0, 1];
-        let zoom_seed = obfuscate_seed(23);
-        let grid = grid_of(
-            IVec3::new(6, 1, 6),
-            IVec3::new(48 - 4, 0, -32 - 4),
-            |x, _, z| ((x + 2 * z) % 4) as u8,
-        );
-        let min = grid.volume.min_block();
-
-        let containers = upscale_biomes(
-            grid.window(),
-            zoom_seed,
-            ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
-            &mut FiddleCache::default(),
-        );
-
-        for container in &containers {
-            let mut distinct = 0;
-            container.for_each_distinct(|_| distinct += 1);
-            assert!(distinct > 1);
-        }
-        assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
-            grid.get(quart.x - (min.x >> 2), 0, quart.z - (min.z >> 2))
-        });
-    }
 }

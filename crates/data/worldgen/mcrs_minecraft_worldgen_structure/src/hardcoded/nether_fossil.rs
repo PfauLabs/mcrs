@@ -11,7 +11,7 @@ use crate::piece::{NetherFossilPiece, Piece};
 use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 
-pub fn site(
+pub(crate) fn site(
     height: &HeightProvider,
     ctx: &mut Context<'_, impl SiteWorld>,
     rng: &mut LegacyRandom,
@@ -37,7 +37,7 @@ pub fn site(
     (y > sea_level).then_some((IVec3::new(x, y, z), Stub::Fossil))
 }
 
-pub fn layout(
+pub(crate) fn layout(
     templates: &[TemplateId],
     ctx: &mut Context<'_, impl SiteWorld>,
     mut site: Site,

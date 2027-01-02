@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_health::HurtTimerCountPlugin;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
-use mcrs_minecraft_engine_player_flow::write_player;
+use mcrs_minecraft_engine_player_flow::save_player;
 use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerFileState, PlayerFood};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying,
@@ -92,38 +92,21 @@ fn flags(keys: &[&'static str], value: i8) -> Vec<(&'static str, Tag)> {
     keys.iter().map(|key| (*key, Tag::Byte(value))).collect()
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the file is one table with a row for each key of the layout"
-)]
-fn vanilla_player() -> Compound {
+fn ints(values: &[i32]) -> Tag {
+    Tag::from(values.to_vec())
+}
+
+fn entity(id: &str) -> Tag {
+    compound(vec![
+        ("id", s(id)),
+        ("Pos", doubles([1.0, 2.0, 3.0])),
+        ("UUID", ints(&[7, 8, 9, 10])),
+    ])
+}
+
+fn entity_entries() -> Vec<(&'static str, Tag)> {
     let uuid = Tag::from(vec![0, 0, 0, UUID as i32]);
-    let ints = |values: &[i32]| Tag::from(values.to_vec());
-    let entity = |id: &str| {
-        compound(vec![
-            ("id", s(id)),
-            ("Pos", doubles([1.0, 2.0, 3.0])),
-            ("UUID", ints(&[7, 8, 9, 10])),
-        ])
-    };
-    let mut recipe_book = vec![
-        ("recipes", list_of(vec![s("minecraft:stick")])),
-        ("toBeDisplayed", list_of(vec![s("minecraft:stick")])),
-    ];
-    recipe_book.extend(flags(
-        &[
-            "isGuiOpen",
-            "isFilteringCraftable",
-            "isFurnaceGuiOpen",
-            "isFurnaceFilteringCraftable",
-            "isBlastingFurnaceGuiOpen",
-            "isBlastingFurnaceFilteringCraftable",
-            "isSmokerGuiOpen",
-            "isSmokerFilteringCraftable",
-        ],
-        1,
-    ));
-    let entries: Vec<(&str, Tag)> = vec![
+    vec![
         ("Pos", doubles([1.5, 64.0, -2.5])),
         ("Motion", doubles([0.125, 0.0, -0.25])),
         (
@@ -137,7 +120,7 @@ fn vanilla_player() -> Compound {
         ("Invulnerable", Tag::Byte(0)),
         ("PortalCooldown", Tag::Int(5)),
         ("invulnerable_time", Tag::Int(10)),
-        ("UUID", uuid.clone()),
+        ("UUID", uuid),
         ("CustomName", s("Steve")),
         ("CustomNameVisible", Tag::Byte(1)),
         ("Silent", Tag::Byte(1)),
@@ -151,6 +134,11 @@ fn vanilla_player() -> Compound {
             compound(vec![("foo", Tag::Int(1)), ("bar", ints(&[1, 2]))]),
         ),
         ("Passengers", list_of(vec![entity("minecraft:pig")])),
+    ]
+}
+
+fn living_entries() -> Vec<(&'static str, Tag)> {
+    vec![
         ("Health", Tag::Float(17.5)),
         ("HurtTime", Tag::Short(2)),
         ("DeathTime", Tag::Short(0)),
@@ -229,6 +217,11 @@ fn vanilla_player() -> Compound {
         ),
         ("current_explosion_impact_pos", doubles([4.0, 5.0, 6.0])),
         ("current_impulse_context_reset_grace_time", Tag::Int(4)),
+    ]
+}
+
+fn player_entries() -> Vec<(&'static str, Tag)> {
+    vec![
         ("Dimension", s("minecraft:overworld")),
         ("playerGameType", Tag::Int(0)),
         ("previousPlayerGameType", Tag::Int(1)),
@@ -278,6 +271,28 @@ fn vanilla_player() -> Compound {
             ])]),
         ),
         ("SleepTimer", Tag::Short(0)),
+    ]
+}
+
+fn world_entries() -> Vec<(&'static str, Tag)> {
+    let mut recipe_book = vec![
+        ("recipes", list_of(vec![s("minecraft:stick")])),
+        ("toBeDisplayed", list_of(vec![s("minecraft:stick")])),
+    ];
+    recipe_book.extend(flags(
+        &[
+            "isGuiOpen",
+            "isFilteringCraftable",
+            "isFurnaceGuiOpen",
+            "isFurnaceFilteringCraftable",
+            "isBlastingFurnaceGuiOpen",
+            "isBlastingFurnaceFilteringCraftable",
+            "isSmokerGuiOpen",
+            "isSmokerFilteringCraftable",
+        ],
+        1,
+    ));
+    vec![
         (
             "LastDeathLocation",
             compound(vec![
@@ -327,8 +342,19 @@ fn vanilla_player() -> Compound {
                 ("Pos", doubles([0.0, 1.0, 2.0])),
             ])]),
         ),
-    ];
-    compound_of(entries)
+    ]
+}
+
+fn vanilla_player() -> Compound {
+    compound_of(
+        [
+            entity_entries(),
+            living_entries(),
+            player_entries(),
+            world_entries(),
+        ]
+        .concat(),
+    )
 }
 
 fn write_file(dir: &std::path::Path, root: Compound) {
@@ -349,6 +375,11 @@ fn the_player_file_round_trips_and_refuses_keys_outside_the_layout() {
     an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key();
 }
 
+fn save(app: &mut App, dir: &std::path::Path, player: Entity) {
+    let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
+    write_player_dat(dir, test_profile().id, &dat).unwrap();
+}
+
 fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     let dir = temp_world_dir().unwrap();
     let written = vanilla_player();
@@ -364,7 +395,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     assert_eq!(world.get::<Slots>(player).unwrap().occupied().count(), 5);
     assert_eq!(world.get::<EnderItems>(player).unwrap().0.len(), 1);
 
-    write_player(app.world_mut(), player, CaptureCause::Autosave);
+    save(&mut app, &dir, player);
     let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
 
     assert_eq!(
@@ -427,7 +458,7 @@ fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
             .as_deref(),
         Some("red")
     );
-    write_player(app.world_mut(), player, CaptureCause::Autosave);
+    save(&mut app, &dir, player);
 
     let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
     assert!(rewritten.get("Team").is_none());

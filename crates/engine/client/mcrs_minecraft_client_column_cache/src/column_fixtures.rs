@@ -1,9 +1,9 @@
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkSection, LightChunk, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume};
+use mcrs_minecraft_wire::Encode;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_change::ColumnChange;
@@ -95,7 +95,7 @@ pub(crate) fn section_of_states(ids: &[u32]) -> ChunkSection {
 pub(crate) fn one_lit_cell(cell: usize, level: u8) -> LightChunk {
     let mut nibbles = [0u8; 2048];
     nibbles[cell / 2] = level << ((cell % 2) * 4);
-    LightChunk::new(nibbles)
+    LightChunk(nibbles)
 }
 
 pub(crate) fn drained(store: &mut ColumnStore) -> Vec<ColumnChange> {

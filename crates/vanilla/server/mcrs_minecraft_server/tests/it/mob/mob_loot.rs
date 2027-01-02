@@ -7,6 +7,7 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
+use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::DamageSource;
@@ -39,7 +40,7 @@ use mcrs_minecraft_vanilla_mob_loot::MobDeathDrops;
 use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, DeathTable};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::{StackValue, dropped, replies, set_host};
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
@@ -240,13 +241,19 @@ pub(crate) fn start(observing: Observing) -> (PlayServer, Entity) {
     ));
     app.add_dimension_plugin(observing);
     let mut server = PlayServer::start(app, &[(OPERATOR, 4)], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     server.ticks(operator, 2);
     (server, operator)
 }
 
-fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&str>) {
+fn kill<R: Send + 'static>(
+    server: &mut PlayServer,
+    operator: Entity,
+    kind: &str,
+    table: Option<&'static str>,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> R {
     replies(
         server,
         operator,
@@ -254,20 +261,18 @@ fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&st
     );
     server.ticks(operator, 2);
     if let Some(table) = table {
-        let world = server.world_in(server.dim);
-        let mob = world
-            .query_filtered::<Entity, With<Mob>>()
-            .single(world)
-            .unwrap();
-        let table = world
-            .resource::<CurrentRegistries>()
-            .entries()
-            .unwrap()
-            .by_name(ResourceLocation::parse(table).unwrap())
-            .unwrap();
-        world.entity_mut(mob).insert(DeathLootTable {
-            table: DeathTable::Table(table),
-            seed: None,
+        server.at_tick_start(move |world| {
+            let mob = only_mob(world);
+            let table = world
+                .resource::<CurrentRegistries>()
+                .entries()
+                .unwrap()
+                .by_name(ResourceLocation::parse(table).unwrap())
+                .unwrap();
+            world.entity_mut(mob).insert(DeathLootTable {
+                table: DeathTable::Table(table),
+                seed: None,
+            });
         });
     }
     replies(
@@ -275,25 +280,26 @@ fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&st
         operator,
         "kill 00000009-0000-0009-0000-000900000009",
     );
-    server.ticks(operator, 2);
+    server.ticks_to(operator, 2, job).1
 }
 
-fn summoned(server: &mut PlayServer, operator: Entity, summon: &str) -> Entity {
-    replies(server, operator, summon);
-    server.ticks(operator, 2);
-    let world = server.world_in(server.dim);
+fn only_mob(world: &mut World) -> Entity {
     world
         .query_filtered::<Entity, With<Mob>>()
         .single(world)
         .unwrap()
 }
 
-fn player_key(server: &mut PlayServer) -> EntityUuid {
-    let world = server.world_in(server.dim);
-    *world
-        .query_filtered::<&EntityUuid, With<Player>>()
-        .single(world)
-        .unwrap()
+fn summoned(server: &mut PlayServer, operator: Entity, summon: &str) -> (Entity, EntityUuid) {
+    replies(server, operator, summon);
+    let (_, found) = server.ticks_to(operator, 2, |world| {
+        let player = *world
+            .query_filtered::<&EntityUuid, With<Player>>()
+            .single(world)
+            .unwrap();
+        (only_mob(world), player)
+    });
+    found
 }
 
 fn die(
@@ -302,16 +308,7 @@ fn die(
     mob: Entity,
     causing: Option<EntityUuid>,
     deaths: u16,
-) {
-    let generic = server
-        .world_in(server.dim)
-        .resource::<CurrentRegistries>()
-        .entries::<DamageType>()
-        .unwrap()
-        .by_name(rl!("minecraft:generic"))
-        .unwrap();
-    let mut source = DamageSource::of(generic);
-    source.cause.causing = causing;
+) -> Vec<StackValue> {
     for death in 0..deaths {
         let position = DVec3::new(
             f64::from(death % 16),
@@ -319,41 +316,49 @@ fn die(
             f64::from(death / 16 % 16),
         );
         server.app.insert_resource(GameTime(i64::from(death)));
-        server
-            .world_in(server.dim)
-            .resource_mut::<Messages<Died>>()
-            .write(Died {
+        server.at_tick_start(move |world| {
+            let generic = world
+                .resource::<CurrentRegistries>()
+                .entries::<DamageType>()
+                .unwrap()
+                .by_name(rl!("minecraft:generic"))
+                .unwrap();
+            let mut source = DamageSource::of(generic);
+            source.cause.causing = causing;
+            world.resource_mut::<Messages<Died>>().write(Died {
                 target: mob,
                 position,
                 source,
             });
+        });
         server.ticks(operator, 1);
     }
-    server.ticks(operator, 2);
+    server.ticks_to(operator, 2, dropped).1
 }
 
-fn give_looting_sword(server: &mut PlayServer) {
-    let world = server.world_in(server.dim);
-    let looting = world
-        .resource::<CurrentRegistries>()
-        .entries::<Enchantment>()
-        .and_then(|entries| entries.by_name(rl!("minecraft:looting")))
-        .unwrap();
-    let sword = ItemStack::new(
-        Kind(Item::IronSword.id().number()),
-        Count::new(1).expect("a count above 0"),
-    );
-    let level = EnchantmentLevel {
-        enchantment: looting,
-        level: NonZeroU8::new(3).unwrap(),
-    };
-    let sword = enchanted(sword, &[level], &NoNames, &test_item_table()).unwrap();
-    let player = world
-        .query_filtered::<Entity, With<Player>>()
-        .single(world)
-        .unwrap();
-    world.commands().entity(player).give(sword);
-    world.flush();
+fn give_looting_sword(server: &PlayServer) {
+    server.at_tick_start(|world| {
+        let looting = world
+            .resource::<CurrentRegistries>()
+            .entries::<Enchantment>()
+            .and_then(|entries| entries.by_name(rl!("minecraft:looting")))
+            .unwrap();
+        let sword = ItemStack::new(
+            Kind(Item::IronSword.id().number()),
+            Count::new(1).expect("a count above 0"),
+        );
+        let level = EnchantmentLevel {
+            enchantment: looting,
+            level: NonZeroU8::new(3).unwrap(),
+        };
+        let sword = enchanted(sword, &[level], &NoNames, &test_item_table()).unwrap();
+        let player = world
+            .query_filtered::<Entity, With<Player>>()
+            .single(world)
+            .unwrap();
+        world.commands().entity(player).give(sword);
+        world.flush();
+    });
 }
 
 fn total(dropped: &[StackValue], item: Item) -> u32 {
@@ -368,22 +373,19 @@ fn total(dropped: &[StackValue], item: Item) -> u32 {
 fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
     for case in &CASES {
         let (mut server, operator) = start(Observing::Nothing);
-        match case.how {
-            How::Command => kill(&mut server, operator, case.kind, case.table),
+        let dropped = match case.how {
+            How::Command => kill(&mut server, operator, case.kind, case.table, dropped),
             How::Looting => {
-                give_looting_sword(&mut server);
+                give_looting_sword(&server);
                 let summon = format!("summon {} 8 64 8", case.kind);
-                let mob = summoned(&mut server, operator, &summon);
-                let player = player_key(&mut server);
-                die(&mut server, operator, mob, Some(player), REPEATS);
+                let (mob, player) = summoned(&mut server, operator, &summon);
+                die(&mut server, operator, mob, Some(player), REPEATS)
             }
             How::Seeded => {
                 let summon = format!("summon {} 8 64 8 {{DeathLootTableSeed:7L}}", case.kind);
-                let mob = summoned(&mut server, operator, &summon);
-                die(&mut server, operator, mob, None, 1);
-                let first = dropped(server.world_in(server.dim));
-                die(&mut server, operator, mob, None, REPEATS);
-                let all = dropped(server.world_in(server.dim));
+                let (mob, _) = summoned(&mut server, operator, &summon);
+                let first = die(&mut server, operator, mob, None, 1);
+                let all = die(&mut server, operator, mob, None, REPEATS);
                 for &CountRange { item, .. } in case.drops {
                     assert_eq!(
                         total(&all, item),
@@ -391,9 +393,9 @@ fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
                         "{item:?}"
                     );
                 }
+                all
             }
-        }
-        let dropped = dropped(server.world_in(server.dim));
+        };
         let mut matched = 0;
         for &CountRange { item, least, most } in case.drops {
             matched += dropped.iter().filter(|stack| stack.item == item).count();
@@ -471,17 +473,20 @@ fn an_observer_and_a_game_rule_decide_what_a_death_drops() {
     {
         let (mut server, operator) = start(observing);
         replies(&mut server, operator, setup);
-        kill(&mut server, operator, "minecraft:chicken", table);
-        let world = server.world_in(server.dim);
-        assert_eq!(dropped(world), drops, "{setup}");
-        let in_slots: Vec<Kind> = world
-            .query_filtered::<&Kind, With<InSlot>>()
-            .iter(world)
-            .copied()
-            .collect();
+        let (found, in_slots, stacks) =
+            kill(&mut server, operator, "minecraft:chicken", table, |world| {
+                let found = dropped(world);
+                let in_slots: Vec<Kind> = world
+                    .query_filtered::<&Kind, With<InSlot>>()
+                    .iter(world)
+                    .copied()
+                    .collect();
+                let stacks = world.query::<&Kind>().iter(world).count();
+                (found, in_slots, stacks)
+            });
+        assert_eq!(found, drops, "{setup}");
         let expected: Vec<Kind> = held.iter().map(|item| Kind(item.id().number())).collect();
         assert_eq!(in_slots, expected, "{setup}");
-        let stacks = world.query::<&Kind>().iter(world).count();
         assert_eq!(stacks, drops.len() + held.len(), "stack entities: {setup}");
     }
 }
@@ -491,32 +496,20 @@ fn a_death_by_a_command_in_a_pause_still_drops() {
     let (mut server, operator) = start(Observing::Nothing);
     set_host(&mut server, PauseWish::Pause);
     server.ticks(operator, 2);
-    kill(&mut server, operator, "minecraft:chicken", None);
+    kill(&mut server, operator, "minecraft:chicken", None, |_| ());
     server.ticks(operator, 3);
     set_host(&mut server, PauseWish::Run);
-    server.ticks(operator, 3);
-    assert_ne!(dropped(server.world_in(server.dim)), []);
+    let (_, found) = server.ticks_to(operator, 3, dropped);
+    assert_ne!(found, []);
 }
 
 #[test]
 fn only_a_death_by_a_player_drops_what_needs_a_player() {
     let (mut server, operator) = start(Observing::Nothing);
-    replies(
-        &mut server,
-        operator,
-        "summon minecraft:zombified_piglin 8 64 8",
-    );
-    server.ticks(operator, 2);
-    let dim = server.dim;
-    let world = server.world_in(dim);
-    let mob = world
-        .query_filtered::<Entity, With<Mob>>()
-        .single(world)
-        .unwrap();
-    let player = player_key(&mut server);
+    let summon = "summon minecraft:zombified_piglin 8 64 8";
+    let (mob, player) = summoned(&mut server, operator, summon);
     for (causing, gold) in [(None, false), (Some(player), true)] {
-        die(&mut server, operator, mob, causing, 400);
-        let found = dropped(server.world_in(dim))
+        let found = die(&mut server, operator, mob, causing, 400)
             .iter()
             .any(|stack| stack.item == Item::GoldIngot);
         assert_eq!(found, gold, "{causing:?}");

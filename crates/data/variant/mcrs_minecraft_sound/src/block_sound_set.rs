@@ -34,7 +34,7 @@ pub struct BlockSoundSet<M: Refs = Resolved> {
 }
 
 impl BlockSoundSet {
-    pub const EMPTY: BlockSoundSet = BlockSoundSet {
+    const EMPTY: BlockSoundSet = BlockSoundSet {
         break_sound: None,
         fall_sound: None,
         hit_sound: None,
@@ -43,8 +43,8 @@ impl BlockSoundSet {
         step_sound: None,
         volume: 1.0,
     };
-    pub const VOLUME: RangeInclusive<f32> = 1.0e-5..=10.0;
-    pub const PITCH: RangeInclusive<f32> = 1.0e-5..=2.0;
+    const VOLUME: RangeInclusive<f32> = 1.0e-5..=10.0;
+    const PITCH: RangeInclusive<f32> = 1.0e-5..=2.0;
 }
 
 impl Default for BlockSoundSet {

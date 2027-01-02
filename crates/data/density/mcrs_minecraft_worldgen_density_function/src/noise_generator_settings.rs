@@ -6,17 +6,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const ROOT_NAMES: [&str; 8] = [
-    "temperature",
-    "vegetation",
-    "continents",
-    "erosion",
-    "depth",
-    "ridges",
-    "chunk_surface_level",
-    "final_density",
-];
-
 pub const TEMPERATURE: usize = 0;
 pub const VEGETATION: usize = 1;
 pub const CONTINENTS: usize = 2;

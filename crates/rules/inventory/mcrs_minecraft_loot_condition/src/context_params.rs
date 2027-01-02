@@ -27,7 +27,7 @@ impl ContextParams {
     }
 
     #[must_use]
-    pub const fn with(self, param: ContextParam) -> Self {
+    pub(crate) const fn with(self, param: ContextParam) -> Self {
         Self(self.0 | bit(param))
     }
 

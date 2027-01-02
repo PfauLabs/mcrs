@@ -522,6 +522,7 @@ mod tests {
     use crate::versioned_chunk::ChunkVersion;
     use mcrs_engine_link::{InlineEnd, Link, Placement};
     use rustc_hash::FxHashMap;
+    use std::sync::mpsc;
 
     #[derive(Default)]
     struct MapDisk {
@@ -542,6 +543,7 @@ mod tests {
         sizes: Vec<(&'static str, RecordSize)>,
         unforced: Vec<u32>,
         forced: Vec<u32>,
+        written: Option<mpsc::Sender<(u32, VersionedChunk<&'static str>)>>,
     }
 
     #[derive(Default)]
@@ -667,8 +669,11 @@ mod tests {
                     .get(&record.key)
                     .is_none_or(|held| held.version <= record.version)
                 {
-                    self.chunks
-                        .insert(record.key, version(record.version.0, record.encoded));
+                    let chunk = version(record.version.0, record.encoded);
+                    if let Some(written) = &self.written {
+                        let _ = written.send((record.key, chunk.clone()));
+                    }
+                    self.chunks.insert(record.key, chunk);
                 }
                 if !self.unforced.contains(&Self::region_of(record.key)) {
                     self.unforced.push(Self::region_of(record.key));
@@ -918,16 +923,20 @@ mod tests {
 
     #[test]
     fn an_inline_link_writes_every_dirty_column_with_no_flush() {
-        let mut link = Link::new(
-            StoreStage::new(Backing::ReadWrite(MapDisk::default())),
-            Placement::Inline,
-        );
+        let (written, on_disk) = mpsc::channel();
+        let disk = MapDisk {
+            written: Some(written),
+            ..MapDisk::default()
+        };
+        let mut link = Link::new(StoreStage::new(Backing::ReadWrite(disk)), Placement::Inline);
         link.send(put(1, 1, "a"));
         link.send(put(40, 1, "b"));
         bevy_tasks::block_on(link.answered());
-        let disk = disk_of(link.inline_stage().expect("the stage runs inline"));
-        assert_eq!(disk.chunks.get(&1), Some(&version(1, "a")));
-        assert_eq!(disk.chunks.get(&40), Some(&version(1, "b")));
+        let on_disk: FxHashMap<_, _> = on_disk.try_iter().collect();
+        assert_eq!(
+            on_disk,
+            FxHashMap::from_iter([(1, version(1, "a")), (40, version(1, "b"))])
+        );
     }
 
     #[test]

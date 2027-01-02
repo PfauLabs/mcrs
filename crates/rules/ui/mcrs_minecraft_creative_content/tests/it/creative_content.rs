@@ -369,7 +369,8 @@ fn expected_stacks(expected: &[Expected], names: &RegistryNames<'_>) -> Vec<Item
             }
             Expected::StoredSpan(group, list) => {
                 let stored = STORED
-                    .tab(group.tab())
+                    .tabs()
+                    .find(|tab| tab.id() == group.tab())
                     .expect("the stored report has each items tab")
                     .list(list);
                 let span = stored

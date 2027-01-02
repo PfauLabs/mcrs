@@ -50,11 +50,6 @@ impl CreativeReport {
         self.tabs.iter()
     }
 
-    #[must_use]
-    pub fn tab(&self, id: ResourceLocation<'_>) -> Option<&ItemsTab> {
-        self.tabs.iter().find(|tab| tab.id == id)
-    }
-
     pub fn item_features(
         &self,
         item: ResourceLocation<'_>,

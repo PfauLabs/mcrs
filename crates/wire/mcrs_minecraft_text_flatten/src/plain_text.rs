@@ -23,7 +23,7 @@ mod tests {
     #[test]
     fn the_plain_string_stops_at_the_unit_bound() {
         let language = Language::from_json(br#"{"grow":"%1$s%1$s%1$s%1$s"}"#).expect("valid JSON");
-        let mut text: Text<ItemHover> = Text::text("a".repeat(30_000));
+        let mut text: Text<ItemHover> = Text::plain("a".repeat(30_000));
         for _ in 0..3 {
             text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
         }
@@ -43,7 +43,7 @@ mod tests {
             (
                 Text::translate_args(
                     "sprint",
-                    vec![4000.into(), TranslateArg::Text(Text::text("0.25"))],
+                    vec![4000.into(), TranslateArg::Text(Text::plain("0.25"))],
                 ),
                 "Sprint completed with 4000 ticks per second, or 0.25 ms per tick",
             ),
@@ -51,8 +51,8 @@ mod tests {
                 Text::translate_args(
                     "swap",
                     vec![
-                        TranslateArg::Text(Text::text("a")),
-                        TranslateArg::Text(Text::text("b")),
+                        TranslateArg::Text(Text::plain("a")),
+                        TranslateArg::Text(Text::plain("b")),
                     ],
                 ),
                 "b then a, 100%",

@@ -1,4 +1,3 @@
-use core::hash::Hash;
 use core::time::Duration;
 use std::sync::Arc;
 
@@ -7,8 +6,8 @@ use hashbrown::hash_map::EntryRef;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 
 use crate::block_schema::{
-    BlockDefinitionFile, BlockProperties, BlockProperty, Components, LavaFlammable, ModelBox,
-    NoteBlockInstrument, PlacementFilter, PropertyValue, Sticky,
+    BlockDefinitionFile, BlockProperties, BlockProperty, Components, Description, LavaFlammable,
+    ModelBox, NoteBlockInstrument, Permutation, PlacementFilter, PropertyValue, Sticky,
 };
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
@@ -18,10 +17,8 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{Direction, DirectionSet};
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_sound_key::registry_keys::BlockSoundSet;
-use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_voxel_shape::{Aabb, is_full_face};
 use mcrs_molang_vm::ScalarVm;
 use mcrs_voxel::BlockStateId;
@@ -54,12 +51,6 @@ pub struct ShapeId(pub u32);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LootId(pub u16);
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ExperienceId(pub u16);
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct SoundSetId(pub u16);
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct FluidState {
@@ -98,16 +89,14 @@ pub struct BlockStateData {
     pub instrument: NoteBlockInstrument,
     pub redstone_power: u8,
     pub loot: Option<LootId>,
-    pub experience: Option<ExperienceId>,
     pub fluid: Option<FluidState>,
-    pub sound_set: Option<SoundSetId>,
     pub block_entity: Option<BlockEntityType>,
     pub flags: BlockStateFlags,
 }
 
 impl BlockStateData {
-    pub const SHADED_OCCLUSION_SHADE: f32 = 0.2;
-    pub const OPEN_OCCLUSION_SHADE: f32 = 1.0;
+    const SHADED_OCCLUSION_SHADE: f32 = 0.2;
+    const OPEN_OCCLUSION_SHADE: f32 = 1.0;
 
     #[must_use]
     pub fn occlusion_shade(&self) -> f32 {
@@ -152,11 +141,20 @@ impl BlockEntry {
         property: &str,
         value: &PropertyValue,
     ) -> Option<BlockStateId> {
+        self.with_matching(id, property, |v| v == value)
+    }
+
+    fn with_matching(
+        &self,
+        id: BlockStateId,
+        property: &str,
+        chosen: impl FnMut(&PropertyValue) -> bool,
+    ) -> Option<BlockStateId> {
         if !self.owns(id) {
             return None;
         }
         let (property, stride) = self.digit(property)?;
-        let target = property.values.iter().position(|v| v == value)? as u16;
+        let target = property.values.iter().position(chosen)? as u16;
         let offset = id.number() - self.base_state_id.number();
         let current = offset / stride % property.values.len() as u16;
         self.state_at(offset - current * stride + target * stride)
@@ -186,29 +184,7 @@ impl BlockEntry {
     }
 
     pub fn with_text(&self, id: BlockStateId, property: &str, text: &str) -> Option<BlockStateId> {
-        let value = self
-            .properties
-            .0
-            .iter()
-            .find(|p| &*p.name == property)?
-            .values
-            .iter()
-            .find(|value| value.renders_to(text))?
-            .clone();
-        self.with(id, property, &value)
-    }
-
-    pub fn state_id(&self, values: &[(&str, PropertyValue)]) -> Option<BlockStateId> {
-        if values.len() != self.properties.0.len() {
-            return None;
-        }
-        let mut offset = 0u16;
-        for property in &self.properties.0 {
-            let (_, value) = values.iter().find(|(name, _)| *name == &*property.name)?;
-            let index = property.values.iter().position(|v| v == value)?;
-            offset = offset * property.values.len() as u16 + index as u16;
-        }
-        self.state_at(offset)
+        self.with_matching(id, property, |value| value.renders_to(text))
     }
 
     fn digit(&self, property: &str) -> Option<(&BlockProperty, u16)> {
@@ -219,13 +195,14 @@ impl BlockEntry {
     }
 }
 
+const IDS_OF_ABSENT_BLOCKS: usize = 2;
+const MAX_STATES: usize = u16::MAX as usize + 1 - IDS_OF_ABSENT_BLOCKS;
+
 #[derive(Debug)]
 pub struct BlockDefinitions {
     states: Box<[BlockStateData]>,
     shapes: Vec<Box<[Aabb]>>,
     loot: Vec<ResourceLocationBuf>,
-    experience: Vec<IntProvider>,
-    sound_sets: Vec<ResourceKeyBuf<BlockSoundSet>>,
     filters: Vec<PlacementFilter>,
     filter_of: FxHashMap<BlockStateId, u16>,
     support_of: FxHashMap<BlockStateId, ShapeId>,
@@ -237,7 +214,7 @@ pub struct BlockDefinitions {
 }
 
 const _: () = assert!(size_of::<Id<Block>>() == 2);
-const _: () = assert!(size_of::<BlockStateData>() <= 52);
+const _: () = assert!(size_of::<BlockStateData>() <= 44);
 
 impl BlockDefinitions {
     #[inline]
@@ -257,15 +234,6 @@ impl BlockDefinitions {
 
     pub fn loot_table_count(&self) -> usize {
         self.loot.len()
-    }
-
-    #[inline]
-    pub fn experience_drop(&self, id: ExperienceId) -> Option<&IntProvider> {
-        self.experience.get(usize::from(id.0))
-    }
-
-    pub fn sound_set(&self, id: SoundSetId) -> Option<&ResourceKeyBuf<BlockSoundSet>> {
-        self.sound_sets.get(usize::from(id.0))
     }
 
     pub fn state_count(&self) -> usize {
@@ -340,7 +308,7 @@ impl BlockDefinitions {
             .copied()
     }
 
-    pub fn table_bytes(&self) -> usize {
+    fn table_bytes(&self) -> usize {
         let states = self.states.len() * size_of::<BlockStateData>()
             + self.owners.len() * size_of::<Id<Block>>();
         let shapes: usize = self
@@ -389,28 +357,6 @@ impl BlockDefinitions {
                 .collect()
         };
         Some((entry.identifier.clone(), properties))
-    }
-}
-
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
-pub struct BlockSoundSets(Box<[Id<BlockSoundSet>]>);
-
-impl BlockSoundSets {
-    pub fn resolve(
-        blocks: &BlockDefinitions,
-        id_of: impl Fn(&ResourceKeyBuf<BlockSoundSet>) -> Option<Id<BlockSoundSet>>,
-    ) -> Result<Self, ResourceKeyBuf<BlockSoundSet>> {
-        blocks
-            .sound_sets
-            .iter()
-            .map(|key| id_of(key).ok_or_else(|| key.clone()))
-            .collect::<Result<_, _>>()
-            .map(BlockSoundSets)
-    }
-
-    pub fn get(&self, id: SoundSetId) -> Option<Id<BlockSoundSet>> {
-        self.0.get(usize::from(id.0)).copied()
     }
 }
 
@@ -482,8 +428,18 @@ pub enum BlockError {
     MissingComponent { state: u16, component: &'static str },
 }
 
-pub fn build_block_definitions<S: AsRef<str>>(
-    blocks: &[S],
+pub fn build_vanilla_block_definitions(
+    files: impl IntoIterator<Item = (String, Vec<u8>)>,
+) -> Result<(BlockDefinitions, LoadReport), LoadError> {
+    let names: Vec<&str> = Block::ALL
+        .iter()
+        .map(|block| block.as_static_str())
+        .collect();
+    build_block_definitions(&names, files)
+}
+
+pub fn build_block_definitions(
+    blocks: &[&str],
     files: impl IntoIterator<Item = (String, Vec<u8>)>,
 ) -> Result<(BlockDefinitions, LoadReport), LoadError> {
     let mut builder = Builder::new(blocks)?;
@@ -530,9 +486,7 @@ const UNCLAIMED: BlockStateData = BlockStateData {
     instrument: NoteBlockInstrument::Harp,
     redstone_power: 0,
     loot: None,
-    experience: None,
     fluid: None,
-    sound_set: None,
     block_entity: None,
     flags: BlockStateFlags::empty(),
 };
@@ -542,9 +496,7 @@ struct Builder {
     owners: Vec<Option<Id<Block>>>,
     shapes: Vec<Box<[Aabb]>>,
     shape_ids: FxHashMap<Vec<u32>, ShapeId>,
-    loot: Interner<ResourceLocationBuf>,
-    experience: Vec<IntProvider>,
-    sound_sets: Interner<ResourceKeyBuf<BlockSoundSet>>,
+    loot: LootTables,
     filters: Vec<PlacementFilter>,
     filter_of: FxHashMap<BlockStateId, u16>,
     support_of: FxHashMap<BlockStateId, ShapeId>,
@@ -553,19 +505,90 @@ struct Builder {
     ids: hashbrown::HashMap<ResourceLocationBuf, Id<Block>>,
     blocks: Vec<Option<BlockEntry>>,
     permutations: usize,
-    condition_states:
-        hashbrown::HashMap<BlockProperties, FxHashMap<Box<str>, Box<[bool]>>, FxBuildHasher>,
+    condition_states: hashbrown::HashMap<BlockProperties, ConditionStates, FxBuildHasher>,
+}
+
+struct StateRange {
+    base: u16,
+    count: usize,
+    end: usize,
+    base_id: BlockStateId,
+    default_id: BlockStateId,
+}
+
+impl StateRange {
+    fn of(description: &Description) -> Result<Self, BlockError> {
+        let base = description.base_state_id;
+        let count = description.properties.state_count();
+        let end = usize::from(base) + count;
+        let space = || BlockError::StateSpace {
+            base,
+            states: count,
+        };
+        if count == 0 || end > MAX_STATES {
+            return Err(space());
+        }
+        let default = description.default_state_id;
+        let default_id = BlockStateId::checked(default, end)
+            .filter(|_| default >= base)
+            .ok_or(BlockError::DefaultOutOfRange {
+                base,
+                default,
+                states: count,
+            })?;
+        Ok(Self {
+            base,
+            count,
+            end,
+            base_id: BlockStateId::checked(base, end).ok_or_else(space)?,
+            default_id,
+        })
+    }
+
+    fn out_of_space(&self) -> BlockError {
+        BlockError::StateSpace {
+            base: self.base,
+            states: self.count,
+        }
+    }
+}
+
+type ConditionStates = FxHashMap<Box<str>, Box<[bool]>>;
+
+fn matching_conditions<'a>(
+    known: &'a mut hashbrown::HashMap<BlockProperties, ConditionStates, FxBuildHasher>,
+    properties: &BlockProperties,
+    permutations: &[Permutation],
+) -> Result<&'a ConditionStates, BlockError> {
+    let by_condition = match known.entry_ref(properties) {
+        EntryRef::Occupied(entry) => entry.into_mut(),
+        EntryRef::Vacant(entry) => {
+            entry.insert_with_key(properties.clone(), ConditionStates::default())
+        }
+    };
+    for permutation in permutations {
+        let text = permutation.condition.as_str();
+        if by_condition.contains_key(text) {
+            continue;
+        }
+        let matching =
+            matching_states(text, properties).map_err(|source| BlockError::Condition {
+                condition: permutation.condition.clone(),
+                source,
+            })?;
+        by_condition.insert(text.into(), matching);
+    }
+    Ok(by_condition)
 }
 
 impl Builder {
-    fn new<S: AsRef<str>>(names: &[S]) -> Result<Self, LoadError> {
+    fn new(names: &[&str]) -> Result<Self, LoadError> {
         let mut ids = hashbrown::HashMap::with_capacity(names.len());
         let mut read = Vec::with_capacity(names.len());
         for (number, name) in (0..=u16::MAX).zip(names) {
-            let name =
-                ResourceLocationBuf::read(name.as_ref()).map_err(|_| LoadError::InvalidName {
-                    name: name.as_ref().to_owned(),
-                })?;
+            let name = ResourceLocationBuf::read(name).map_err(|_| LoadError::InvalidName {
+                name: (*name).to_owned(),
+            })?;
             if let Some(id) = Id::checked(number, names.len()) {
                 ids.insert(name.clone(), id);
             }
@@ -576,9 +599,7 @@ impl Builder {
             owners: Vec::new(),
             shapes: Vec::new(),
             shape_ids: FxHashMap::with_hasher(FxBuildHasher),
-            loot: Interner::default(),
-            experience: Vec::new(),
-            sound_sets: Interner::default(),
+            loot: LootTables::default(),
             filters: Vec::new(),
             filter_of: FxHashMap::default(),
             support_of: FxHashMap::default(),
@@ -606,20 +627,6 @@ impl Builder {
         id
     }
 
-    fn intern_loot(&mut self, table: &ResourceLocationBuf) -> LootId {
-        LootId(self.loot.intern(table))
-    }
-
-    fn intern_experience(&mut self, drop: IntProvider) -> ExperienceId {
-        if let Some(index) = self.experience.iter().position(|v| *v == drop) {
-            ExperienceId(index as u16)
-        } else {
-            self.experience.push(drop);
-            ExperienceId(self.experience.len() as u16 - 1)
-        }
-    }
-
-    #[expect(clippy::too_many_lines, reason = "each error reads against its check")]
     fn add(&mut self, file: BlockDefinitionFile) -> Result<(), BlockError> {
         let description = file.block.description;
         let id = *self
@@ -636,45 +643,13 @@ impl Builder {
         if self.blocks.get(id.index()).ok_or_else(unknown)?.is_some() {
             return Err(BlockError::DuplicateBlock);
         }
+        let range = StateRange::of(&description)?;
         let properties = description.properties;
-        let base = description.base_state_id;
-        let state_count = properties.state_count();
-        if state_count == 0 || base as usize + state_count > u16::MAX as usize + 1 {
-            return Err(BlockError::StateSpace {
-                base,
-                states: state_count,
-            });
-        }
-        let default = description.default_state_id;
-        if default < base || (default - base) as usize >= state_count {
-            return Err(BlockError::DefaultOutOfRange {
-                base,
-                default,
-                states: state_count,
-            });
-        }
-
         let components = file.block.components;
 
         let mut condition_states = std::mem::take(&mut self.condition_states);
-        let by_condition = match condition_states.entry_ref(&properties) {
-            EntryRef::Occupied(entry) => entry.into_mut(),
-            EntryRef::Vacant(entry) => {
-                entry.insert_with_key(properties.clone(), FxHashMap::default())
-            }
-        };
-        for permutation in &file.block.permutations {
-            let text = permutation.condition.as_str();
-            if by_condition.contains_key(text) {
-                continue;
-            }
-            let matching =
-                matching_states(text, &properties).map_err(|source| BlockError::Condition {
-                    condition: permutation.condition.clone(),
-                    source,
-                })?;
-            by_condition.insert(text.into(), matching);
-        }
+        let by_condition =
+            matching_conditions(&mut condition_states, &properties, &file.block.permutations)?;
         let mut permutations = Vec::with_capacity(file.block.permutations.len());
         for permutation in &file.block.permutations {
             if let Some(matching) = by_condition.get(permutation.condition.as_str()) {
@@ -683,18 +658,8 @@ impl Builder {
         }
         self.permutations += permutations.len();
 
-        let end = base as usize + state_count;
-        let space = || BlockError::StateSpace {
-            base,
-            states: state_count,
-        };
-        let base_state_id = BlockStateId::checked(base, end).ok_or_else(space)?;
-        let default_state_id =
-            BlockStateId::checked(default, end).ok_or(BlockError::DefaultOutOfRange {
-                base,
-                default,
-                states: state_count,
-            })?;
+        let end = range.end;
+        let space = || range.out_of_space();
         if self.states.len() < end {
             self.states.resize(end, UNCLAIMED);
             self.owners.resize(end, None);
@@ -703,7 +668,7 @@ impl Builder {
         let air = [Block::Air, Block::CaveAir, Block::VoidAir]
             .map(Block::id)
             .contains(&id);
-        for index in 0..state_count {
+        for index in 0..range.count {
             let mut resolved = components.clone();
             for (matching, overlay) in &permutations {
                 if matching.get(index) == Some(&true) {
@@ -711,7 +676,7 @@ impl Builder {
                 }
             }
 
-            let state = base as usize + index;
+            let state = usize::from(range.base) + index;
             let owner = self.owners.get_mut(state).ok_or_else(space)?;
             if let Some(owner) = *owner {
                 return Err(BlockError::OverlappingState {
@@ -734,30 +699,16 @@ impl Builder {
             data.flags.set(BlockStateFlags::IS_AIR, air);
             *self.states.get_mut(state).ok_or_else(space)? = data;
             let id = BlockStateId::checked(state as u16, end).ok_or_else(space)?;
-            if let Some(support) = &resolved.support {
-                let shape = self.intern_shape(&support.boxes.0);
-                self.support_of.insert(id, shape);
-            }
-            if let Some(odds) = resolved
-                .flammable
-                .map(|f| f.catch_chance_modifier)
-                .filter(|odds| *odds > 0)
-            {
-                self.ignite_of.insert(id, odds);
-            }
-            if let Some(filter) = &resolved.placement_filter {
-                let filter = intern(&mut self.filters, filter);
-                self.filter_of.insert(id, filter);
-            }
+            self.add_sparse(id, &resolved);
         }
         self.condition_states = condition_states;
 
         let identifier = description.identifier.clone();
         *self.blocks.get_mut(id.index()).ok_or_else(unknown)? = Some(BlockEntry {
             identifier,
-            base_state_id,
-            default_state_id,
-            state_count: state_count as u16,
+            base_state_id: range.base_id,
+            default_state_id: range.default_id,
+            state_count: range.count as u16,
             properties,
             container_slots: components
                 .block_entity
@@ -768,10 +719,24 @@ impl Builder {
         Ok(())
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "resolves one state's components in the reference's declaration order, so each reads against it"
-    )]
+    fn add_sparse(&mut self, id: BlockStateId, resolved: &Components) {
+        if let Some(support) = &resolved.support {
+            let shape = self.intern_shape(&support.boxes.0);
+            self.support_of.insert(id, shape);
+        }
+        if let Some(odds) = resolved
+            .flammable
+            .map(|f| f.catch_chance_modifier)
+            .filter(|odds| *odds > 0)
+        {
+            self.ignite_of.insert(id, odds);
+        }
+        if let Some(filter) = &resolved.placement_filter {
+            let filter = intern(&mut self.filters, filter);
+            self.filter_of.insert(id, filter);
+        }
+    }
+
     fn resolve(&mut self, components: &Components) -> Result<BlockStateData, &'static str> {
         let destructible_by_mining = components
             .destructible_by_mining
@@ -797,80 +762,7 @@ impl Builder {
             .0;
         let movable = components.movable.ok_or("minecraft:movable")?;
 
-        let mut flags = BlockStateFlags::empty();
-        let mut flag = |set: bool, bit: BlockStateFlags| {
-            if set {
-                flags |= bit;
-            }
-        };
-        flag(
-            !destructible_by_mining.harvested_by.is_empty(),
-            BlockStateFlags::REQUIRES_CORRECT_TOOL_FOR_DROPS,
-        );
-        flag(
-            components.replaceable.is_some(),
-            BlockStateFlags::REPLACEABLE,
-        );
-        flag(
-            components
-                .flammable
-                .is_some_and(|f| f.lava_flammable == Some(LavaFlammable::Always)),
-            BlockStateFlags::IGNITED_BY_LAVA,
-        );
-        flag(
-            components
-                .use_shape_for_light_occlusion
-                .ok_or("mcrs:use_shape_for_light_occlusion")?,
-            BlockStateFlags::USE_SHAPE_FOR_LIGHT_OCCLUSION,
-        );
-        flag(
-            light_dampening == 0,
-            BlockStateFlags::PROPAGATES_SKYLIGHT_DOWN,
-        );
-        flag(
-            components
-                .emissive_rendering
-                .ok_or("mcrs:emissive_rendering")?,
-            BlockStateFlags::EMISSIVE_RENDERING,
-        );
-        flag(
-            fills_the_cube(occlusion_shape),
-            BlockStateFlags::IS_SOLID_RENDER,
-        );
-        flag(
-            fills_the_cube(collision_box),
-            BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK,
-        );
-        flag(
-            components
-                .solid
-                .unwrap_or_else(|| legacy_solid(collision_box)),
-            BlockStateFlags::LEGACY_SOLID,
-        );
-        flag(
-            components
-                .occlusion_shade
-                .map_or(fills_the_cube(collision_box), |shade| {
-                    shade < BlockStateData::OPEN_OCCLUSION_SHADE
-                }),
-            BlockStateFlags::SHADES_CORNERS,
-        );
-        flag(
-            components.redstone_producer.is_some(),
-            BlockStateFlags::IS_SIGNAL_SOURCE,
-        );
-        flag(movable.sticky == Sticky::Same, BlockStateFlags::STICKY);
-        flag(
-            components.opens_menu.unwrap_or(false),
-            BlockStateFlags::OPENS_MENU,
-        );
-        flag(
-            components
-                .redstone_conductivity
-                .ok_or("minecraft:redstone_conductivity")?
-                .redstone_conductor,
-            BlockStateFlags::REDSTONE_CONDUCTOR,
-        );
+        let flags = state_flags(components, collision_box, occlusion_shape)?;
 
         let collision_shape = self.intern_shape(collision_box);
         let selection_shape = self.intern_shape(selection_box);
@@ -878,15 +770,7 @@ impl Builder {
         let loot = components
             .loot
             .as_ref()
-            .map(|table| self.intern_loot(table));
-        let experience = components
-            .experience_drop
-            .clone()
-            .map(|drop| self.intern_experience(drop));
-        let sound_set = components
-            .block_sound_set
-            .as_ref()
-            .map(|set| SoundSetId(self.sound_sets.intern(set)));
+            .map(|table| self.loot.intern(table));
         let fluid = components.fluid_state.as_ref().map(|fluid| FluidState {
             fluid: fluid.fluid.id(),
             level: fluid.level,
@@ -915,9 +799,7 @@ impl Builder {
                 .0,
             redstone_power: components.redstone_producer.map_or(0, |p| p.power),
             loot,
-            experience,
             fluid,
-            sound_set,
             block_entity: components
                 .block_entity
                 .map(|block_entity| block_entity.kind),
@@ -976,9 +858,7 @@ impl Builder {
         Ok(BlockDefinitions {
             states: std::mem::take(&mut self.states).into_boxed_slice(),
             shapes: std::mem::take(&mut self.shapes),
-            loot: std::mem::take(&mut self.loot).into_values(),
-            experience: std::mem::take(&mut self.experience),
-            sound_sets: std::mem::take(&mut self.sound_sets).into_values(),
+            loot: std::mem::take(&mut self.loot).names,
             filters: std::mem::take(&mut self.filters),
             filter_of: std::mem::take(&mut self.filter_of),
             support_of: std::mem::take(&mut self.support_of),
@@ -1020,6 +900,96 @@ fn intern(table: &mut Vec<PlacementFilter>, value: &PlacementFilter) -> u16 {
         table.push(value.clone());
         table.len() as u16 - 1
     }
+}
+
+fn state_flags(
+    components: &Components,
+    collision_box: &[ModelBox],
+    occlusion_shape: &[ModelBox],
+) -> Result<BlockStateFlags, &'static str> {
+    let mut flags = BlockStateFlags::empty();
+    let mut flag = |set: bool, bit: BlockStateFlags| {
+        if set {
+            flags |= bit;
+        }
+    };
+    flag(
+        components
+            .destructible_by_mining
+            .as_ref()
+            .is_some_and(|mining| !mining.harvested_by.is_empty()),
+        BlockStateFlags::REQUIRES_CORRECT_TOOL_FOR_DROPS,
+    );
+    flag(
+        components.replaceable.is_some(),
+        BlockStateFlags::REPLACEABLE,
+    );
+    flag(
+        components
+            .flammable
+            .is_some_and(|f| f.lava_flammable == Some(LavaFlammable::Always)),
+        BlockStateFlags::IGNITED_BY_LAVA,
+    );
+    flag(
+        components
+            .use_shape_for_light_occlusion
+            .ok_or("mcrs:use_shape_for_light_occlusion")?,
+        BlockStateFlags::USE_SHAPE_FOR_LIGHT_OCCLUSION,
+    );
+    flag(
+        components.light_dampening == Some(0),
+        BlockStateFlags::PROPAGATES_SKYLIGHT_DOWN,
+    );
+    flag(
+        components
+            .emissive_rendering
+            .ok_or("mcrs:emissive_rendering")?,
+        BlockStateFlags::EMISSIVE_RENDERING,
+    );
+    flag(
+        fills_the_cube(occlusion_shape),
+        BlockStateFlags::IS_SOLID_RENDER,
+    );
+    flag(
+        fills_the_cube(collision_box),
+        BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK,
+    );
+    flag(
+        components
+            .solid
+            .unwrap_or_else(|| legacy_solid(collision_box)),
+        BlockStateFlags::LEGACY_SOLID,
+    );
+    flag(
+        components
+            .occlusion_shade
+            .map_or(fills_the_cube(collision_box), |shade| {
+                shade < BlockStateData::OPEN_OCCLUSION_SHADE
+            }),
+        BlockStateFlags::SHADES_CORNERS,
+    );
+    flag(
+        components.redstone_producer.is_some(),
+        BlockStateFlags::IS_SIGNAL_SOURCE,
+    );
+    flag(
+        components
+            .movable
+            .is_some_and(|movable| movable.sticky == Sticky::Same),
+        BlockStateFlags::STICKY,
+    );
+    flag(
+        components.opens_menu.unwrap_or(false),
+        BlockStateFlags::OPENS_MENU,
+    );
+    flag(
+        components
+            .redstone_conductivity
+            .ok_or("minecraft:redstone_conductivity")?
+            .redstone_conductor,
+        BlockStateFlags::REDSTONE_CONDUCTOR,
+    );
+    Ok(flags)
 }
 
 fn fills_the_cube(boxes: &[ModelBox]) -> bool {
@@ -1071,33 +1041,21 @@ fn to_engine_aabb(value: &ModelBox) -> Aabb {
     }
 }
 
-struct Interner<T> {
-    values: Vec<T>,
-    index: FxHashMap<T, u16>,
+#[derive(Default)]
+struct LootTables {
+    names: Vec<ResourceLocationBuf>,
+    index: FxHashMap<ResourceLocationBuf, LootId>,
 }
 
-impl<T> Default for Interner<T> {
-    fn default() -> Self {
-        Self {
-            values: Vec::new(),
-            index: FxHashMap::default(),
+impl LootTables {
+    fn intern(&mut self, name: &ResourceLocationBuf) -> LootId {
+        if let Some(&id) = self.index.get(name) {
+            return id;
         }
-    }
-}
-
-impl<T: Clone + Eq + Hash> Interner<T> {
-    fn intern(&mut self, value: &T) -> u16 {
-        if let Some(&index) = self.index.get(value) {
-            return index;
-        }
-        let index = self.values.len() as u16;
-        self.values.push(value.clone());
-        self.index.insert(value.clone(), index);
-        index
-    }
-
-    fn into_values(self) -> Vec<T> {
-        self.values
+        let id = LootId(self.names.len() as u16);
+        self.names.push(name.clone());
+        self.index.insert(name.clone(), id);
+        id
     }
 }
 
@@ -1419,64 +1377,6 @@ mod tests {
         };
         assert!(!solid(lit));
         assert!(solid(unlit));
-    }
-
-    #[test]
-    fn a_state_names_the_sound_set_its_components_state_or_none() {
-        let pot = file(
-            "minecraft:decorated_pot",
-            0,
-            r#", "properties": { "cracked": [true, false] }"#,
-            r#", "permutations": [
-                { "condition": "q.block_state('cracked') == true",
-                  "components": { "mcrs:block_sound_set": "minecraft:decorated_pot_cracked" } },
-                { "condition": "q.block_state('cracked') == false",
-                  "components": { "mcrs:block_sound_set": "minecraft:decorated_pot" } }
-            ]"#,
-        );
-        let definitions = build(&[pot, file("minecraft:water", 2, "", "")]).unwrap();
-        let states: Vec<BlockStateId> = definitions
-            .blocks()
-            .iter()
-            .flat_map(|block| (0..block.state_count).filter_map(|offset| block.state_at(offset)))
-            .collect();
-        let set_of = |state: usize| {
-            definitions
-                .state(states[state])
-                .sound_set
-                .and_then(|id| definitions.sound_set(id))
-                .map(ResourceKeyBuf::as_str)
-        };
-        assert_eq!(set_of(0), Some("minecraft:decorated_pot_cracked"));
-        assert_eq!(set_of(1), Some("minecraft:decorated_pot"));
-        assert_eq!(set_of(2), None);
-
-        const LOADED: [&str; 3] = [
-            "minecraft:stone",
-            "minecraft:decorated_pot",
-            "minecraft:decorated_pot_cracked",
-        ];
-        let id_of = |names: &'static [&'static str]| {
-            move |key: &ResourceKeyBuf<BlockSoundSet>| {
-                let at = names.iter().position(|name| *name == key.as_str())?;
-                Id::checked(u16::try_from(at).ok()?, names.len())
-            }
-        };
-        let missing =
-            BlockSoundSets::resolve(&definitions, id_of(&["minecraft:decorated_pot"])).unwrap_err();
-        assert_eq!(missing.as_str(), "minecraft:decorated_pot_cracked");
-
-        let resolved = BlockSoundSets::resolve(&definitions, id_of(&LOADED)).unwrap();
-        let resolved_of = |state: usize| {
-            definitions
-                .state(states[state])
-                .sound_set
-                .and_then(|id| resolved.get(id))
-                .and_then(|id| LOADED.get(id.index()).copied())
-        };
-        assert_eq!(resolved_of(0), Some("minecraft:decorated_pot_cracked"));
-        assert_eq!(resolved_of(1), Some("minecraft:decorated_pot"));
-        assert_eq!(resolved_of(2), None);
     }
 
     #[test]

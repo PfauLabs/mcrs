@@ -7,9 +7,11 @@ use bevy::asset::io::AssetSourceId;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use mcrs_minecraft_assets::packs::PackRoots;
-use mcrs_minecraft_client_connection::{ClientAccount, JoinRequest};
+use mcrs_minecraft_client_connection::{ClientAccount, JoinRequest, accept_code_of_conduct};
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, RequestedViewDistance, asset_source};
 use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_protocol::configuration::ClientboundCodeOfConduct;
 
 use crate::ClientCorePlugins;
 
@@ -48,6 +50,17 @@ impl Plugin for HeadlessClientPlugin {
                 defer_definitions: false,
             }),
         ))
-        .insert_resource(RequestedViewDistance(self.join.view_distance));
+        .insert_resource(RequestedViewDistance(self.join.view_distance))
+        .add_observer(on_code_of_conduct);
+    }
+}
+
+fn on_code_of_conduct(event: On<Received<ClientboundCodeOfConduct<'static>>>, commands: Commands) {
+    if let Some(conduct) = event.packet() {
+        info!(
+            "accepting the code of conduct of the server: {}",
+            conduct.text
+        );
+        accept_code_of_conduct(commands, event.entity);
     }
 }

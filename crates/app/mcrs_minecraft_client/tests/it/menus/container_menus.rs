@@ -26,11 +26,11 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::local_world::LocalWorld;
 use crate::stacks::AGREED;
@@ -128,13 +128,13 @@ fn a_server_container_menu_is_held_clicked_and_closed_by_the_client() {
     let menu = open_chest(app, viewer, 1);
     let world = app.world();
     assert_eq!(
-        world.get::<MenuLayout>(menu).map(MenuLayout::len),
-        Some(MENU_ENTRIES),
+        world.get::<MenuLayout>(menu).map(MenuLayout::indices),
+        Some(0..MENU_ENTRIES),
         "a generic_9x3 menu has 63 entries"
     );
     assert_eq!(
         world.get::<MenuTitle>(menu),
-        Some(&MenuTitle(Text::text("Chest"))),
+        Some(&MenuTitle(Text::plain("Chest"))),
         "the title of open_screen"
     );
     let mut expected: Vec<Option<Stack>> = (0..MENU_ENTRIES).map(|_| None).collect();
@@ -285,7 +285,8 @@ fn container_holder(world: &World, menu: Entity) -> Entity {
 pub(crate) fn menu_stacks(world: &World, menu: Entity) -> Vec<Option<Stack>> {
     let layout = world.get::<MenuLayout>(menu).unwrap();
     let parts = world.get::<MenuParts>(menu).unwrap();
-    (0..layout.len())
+    layout
+        .indices()
         .map(|index| {
             let slot = parts.slot(layout.entry(index).unwrap()).unwrap();
             stack_at(world, slot.holder, slot.index)
@@ -334,7 +335,7 @@ fn open_chest_for_player(
         MenuLayout::of(MenuType::Generic9x3).unwrap(),
         MenuParts::new([chest, player]).unwrap(),
         MenuButtons::default(),
-        MenuTitle(Text::text("Chest")),
+        MenuTitle(Text::plain("Chest")),
     );
 }
 

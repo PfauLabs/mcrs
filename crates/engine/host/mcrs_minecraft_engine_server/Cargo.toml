@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_region_file.workspace = true
@@ -64,6 +65,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 bevy_state.workspace = true
 mcrs_minecraft_key_exchange.workspace = true
@@ -89,7 +91,6 @@ oldest-770 = ["oldest-771", "mcrs_minecraft_engine_connection/oldest-770"]
 oldest-769 = ["oldest-770", "mcrs_minecraft_engine_connection/oldest-769"]
 default = ["client-jar"]
 client-jar = ["dep:mcrs_minecraft_client_jar"]
-world-access = ["mcrs_minecraft_engine_cells/world-access", "mcrs_minecraft_engine_edge/world-access"]
 telemetry-tracy = ["bevy_ecs/trace", "mcrs_minecraft_engine_connection/telemetry-tracy", "mcrs_minecraft_engine_world/telemetry-tracy", "mcrs_minecraft_engine_player/telemetry-tracy", "mcrs_minecraft_engine_bridge/telemetry-tracy"]
 
 [package.metadata.cargo-machete]

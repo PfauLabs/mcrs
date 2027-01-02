@@ -264,8 +264,6 @@ fn each_part_of_a_tall_plant_stays_while_the_other_part_and_the_base_do() {
         let stays = support().stays_after_update(state(part), P, *from, world(blocks));
         assert_eq!(stays, *expected, "{part} from {from} among {blocks:?}");
     }
-    assert!(support().is_two_part(state(lower)));
-    assert!(!support().is_two_part(state("poppy")));
     assert_eq!(
         support().can_stay::<Infallible>(state(lower), P, {
             let mut read = world(&[(Down, "dirt")]);

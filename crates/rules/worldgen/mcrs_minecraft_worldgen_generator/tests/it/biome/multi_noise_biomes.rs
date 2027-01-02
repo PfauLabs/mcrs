@@ -3,6 +3,7 @@ use mcrs_minecraft_random::zoom::FiddleCache;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::{BiomeGrid, multi_noise_grid};
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -11,14 +12,14 @@ use mcrs_minecraft_biome::climate::{ClimateParameters, TargetPoint};
 use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
 use mcrs_minecraft_biome::parameter_list::{MultiNoiseBiomeSourceParameterList, Preset};
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
-use mcrs_minecraft_random::zoom::{obfuscate_seed, quart_cell};
+use mcrs_minecraft_random::zoom::{obfuscate_seed, upscale_at};
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 
 use crate::fault::Checked;
 use crate::fault::OrFault;
@@ -28,13 +29,11 @@ use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-use mcrs_minecraft_worldgen_seed_map::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeNames, BiomeTableError, MultiNoiseBiomeTable, UnknownEntry, climate_target_at,
 };
 use mcrs_minecraft_worldgen_seed_map::{
-    ClimateBox, ClimateSampleError, ColumnBiomes, column_biome_palettes, multi_noise_grid,
-    multi_noise_palettes,
+    ClimateBox, ClimateSampleError, ColumnBiomes, column_biome_palettes, multi_noise_palettes,
 };
 use mcrs_minecraft_worldgen_terrain::PresetBiomeTables;
 
@@ -75,7 +74,10 @@ fn the_overworld_parameter_list_builds_the_overworld_table() {
         biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
     )
     .expect("the overworld preset resolves");
-    assert_eq!(table.len(), overworld_parameter_list().len());
+    assert_eq!(
+        table.climate().values().count(),
+        overworld_parameter_list().values().count()
+    );
 
     let mut digest = 0xcbf2_9ce4_8422_2325_u64;
     for index in 0..STEPS.len().pow(6) {
@@ -126,7 +128,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
     let distinct: std::collections::BTreeSet<u8> = column.iter().copied().collect();
     let mut stored = std::collections::BTreeSet::new();
     for palette in &palettes {
-        palette.for_each_distinct(|biome| {
+        palette.for_each_counted(|biome, _| {
             stored.insert(biome);
         });
     }
@@ -173,7 +175,7 @@ fn a_fixed_or_beta_biome_beyond_the_narrow_width_is_refused_once() {
     };
 
     let end = mcrs_minecraft_worldgen_seed_map::EndBiomes::from_lookup(|key| {
-        mcrs_minecraft_registries::Resolver::id(
+        mcrs_minecraft_resource_id::Resolver::id(
             mcrs_minecraft_registry_fixtures::test_registries(),
             &key.into(),
         )
@@ -240,7 +242,15 @@ fn table_of_picks_the_named_or_inline_table() {
         at(0.0, "minecraft:desert"),
         at(1.0, "minecraft:swamp"),
     ]);
-    assert_eq!(tables.table_of(&inline).expect("an inline list").len(), 3);
+    assert_eq!(
+        tables
+            .table_of(&inline)
+            .expect("an inline list")
+            .climate()
+            .values()
+            .count(),
+        3
+    );
 }
 
 #[test]
@@ -249,11 +259,15 @@ fn the_shipped_parameter_lists_resolve_into_preset_tables() {
     let lists = mcrs_minecraft_registry_fixtures::test_registries()
         .registry::<MultiNoiseBiomeSourceParameterList>()
         .expect("the loaded registries hold the parameter lists");
-    assert!(!lists.is_empty());
+    assert!(!lists.values().is_empty());
     for (id, name, list) in lists.iter() {
-        let id = Id::checked(id.number(), lists.len()).expect("an id of the registry");
+        let id = Id::checked(id.number(), lists.values().len()).expect("an id of the registry");
         let table = tables.get(id).expect("every list has a resolved table");
-        assert_eq!(table.len(), list.preset.parameter_list().len(), "{name}");
+        assert_eq!(
+            table.climate().values().count(),
+            list.preset.parameter_list().values().count(),
+            "{name}"
+        );
     }
 }
 
@@ -361,7 +375,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     assert!(
         palettes.iter().any(|palette| {
             let mut distinct = 0;
-            palette.for_each_distinct(|_| distinct += 1);
+            palette.for_each_counted(|_, _| distinct += 1);
             distinct > 1
         }),
         "a column with a section of several biomes"
@@ -372,7 +386,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     let origin = IVec3::new(min.x >> 2, min.y >> 2, min.z >> 2);
     let (first_row, last_row) = (first * 4, sections.max_section_y() * 4 + 3);
     let plain_pick = |block: BlockPos| {
-        let quart = quart_cell(zoom_seed, block);
+        let quart = upscale_at(zoom_seed, block, |corner| corner);
         let row = quart.y.clamp(first_row, last_row) - origin.y;
         grid.get(quart.x - origin.x, row, quart.z - origin.z)
     };
@@ -386,7 +400,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
                         chunk_z * 16 + z as i32,
                     );
                     assert_eq!(
-                        palettes[index].get_cell(x, y, z).unwrap(),
+                        palettes[index].get(x, y, z).unwrap(),
                         plain_pick(block),
                         "block {x},{y},{z} of section {section_y}"
                     );
@@ -422,12 +436,12 @@ fn column_quarts_sampled_alone(
     let (first, last) = (sections.min_section_y(), sections.max_section_y());
     let height = (last - first + 1) * 4;
     let volume = SampleGrid::new(
-        IVec3::new(6, height, 6),
+        UVec3::new(6, height as u32, 6),
         IVec3::new(col.x * 16 - 4, first * 16, col.z * 16 - 4),
         GridStep::of(IVec3::splat(4)).or_fault("the step is positive")?,
     );
     let roots = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
-    let points = volume.len();
+    let points = volume.point_count();
     let mut values = vec![0.0f32; roots.len() * points];
     router.fill_roots(&mut Workspace::new(), &volume, &roots, &mut values);
     let mut cursor = table.cursor();
@@ -555,7 +569,6 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     use mcrs_minecraft_biome::climate::ParameterRange;
     use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
     use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, RouterFunctions};
-    use mcrs_minecraft_worldgen_density_router::RouterBuild;
 
     let at = |temperature: f64| ClimateParameters {
         temperature: ParameterRange::Point(temperature),
@@ -605,7 +618,6 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         &mcrs_minecraft_worldgen_fixtures::registry("density_function"),
         &mcrs_minecraft_worldgen_fixtures::registry("noise"),
         0,
-        RouterBuild::default(),
     )
     .and_then(|builder| {
         builder.build(

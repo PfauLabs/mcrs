@@ -1,5 +1,4 @@
 use mcrs_minecraft_command_tree::{KIND_ARGUMENT, KIND_MASK, RESTRICTED, SUGGESTIONS};
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_layout::registry_ids::v770::command_argument_type as older;
 use mcrs_minecraft_protocol_layout::registry_ids::v771::command_argument_type as newer;
 use mcrs_minecraft_protocol_translation_core::{
@@ -8,6 +7,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{
     argument_id, argument_parser, resource_location_id,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 const ASK_SERVER: &str = "minecraft:ask_server";
 

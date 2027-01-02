@@ -20,7 +20,7 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn towards(&self, to: &Placement, t: f32) -> Placement {
+    pub(crate) fn towards(&self, to: &Placement, t: f32) -> Placement {
         Placement {
             position: self.position.lerp(to.position, f64::from(t)),
             look: Look {

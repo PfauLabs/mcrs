@@ -209,14 +209,7 @@ impl BlendedNoise {
             column.fill_where_read(&inner.fbm.max_limit, 0.0, run, max, read);
 
             for ((slot, &min), &max) in run.iter_mut().zip(&*min).zip(&*max) {
-                let alpha = *slot;
-                *slot = if alpha == 0.0 {
-                    min
-                } else if alpha == 1.0 {
-                    max
-                } else {
-                    jmath::lerp(alpha, min, max)
-                };
+                *slot = jmath::sampler_lerp(*slot, min, max);
             }
         });
     }
@@ -283,12 +276,12 @@ impl fmt::Debug for BlendedNoise {
 mod tests {
     use super::*;
     use crate::sample_grid::GridStep;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_random::RandomAlgorithm;
 
     fn column() -> SampleGrid {
         SampleGrid::new(
-            IVec3::new(1, 6, 1),
+            UVec3::new(1, 6, 1),
             IVec3::new(7, -32, -13),
             GridStep::of(IVec3::new(1, 4, 1)).unwrap(),
         )
@@ -318,17 +311,17 @@ mod tests {
     fn a_box_agrees_with_the_columns_it_covers() {
         let params = overworld();
         let ext = SampleGrid::new(
-            IVec3::new(2, 6, 2),
+            UVec3::new(2, 6, 2),
             IVec3::new(7, -32, -13),
             GridStep::of(IVec3::new(3, 4, 5)).unwrap(),
         );
-        let mut whole = vec![0.0f32; ext.len()];
+        let mut whole = vec![0.0f32; ext.point_count()];
         params.eval(&mut whole, &ext, &mut BlendedBuffers::default());
 
         for iz in 0..2 {
             for ix in 0..2 {
                 let single = SampleGrid::new(
-                    IVec3::new(1, 6, 1),
+                    UVec3::new(1, 6, 1),
                     IVec3::new(ext.block_x(ix), -32, ext.block_z(iz)),
                     GridStep::of(IVec3::new(1, 4, 1)).unwrap(),
                 );
@@ -380,11 +373,11 @@ mod tests {
     fn the_output_stays_inside_the_declared_limit_range() {
         let params = overworld();
         let ext = SampleGrid::new(
-            IVec3::new(4, 8, 4),
+            UVec3::new(4, 8, 4),
             IVec3::new(-74, -64, -82),
             GridStep::of(IVec3::new(37, 8, 41)).unwrap(),
         );
-        let mut out = vec![0.0f32; ext.len()];
+        let mut out = vec![0.0f32; ext.point_count()];
         params.eval(&mut out, &ext, &mut BlendedBuffers::default());
         for v in out {
             assert!(v.abs() <= 2.1670623, "{v} escapes the published bound");
@@ -396,13 +389,13 @@ mod tests {
         let params = overworld();
         let inner = &params.inner;
         let ext = SampleGrid::new(
-            IVec3::new(1, 49, 1),
+            UVec3::new(1, 49, 1),
             IVec3::new(0, -64, 0),
             GridStep::of(IVec3::new(1, 8, 1)).unwrap(),
         );
         let mut buffers = ColumnBuffers::default();
         let mut fill = |stack: &NoiseStack<SmearedPerlinNoise>, xz: f64, y: f64| {
-            let mut column = vec![0.0f32; ext.len()];
+            let mut column = vec![0.0f32; ext.point_count()];
             stack.fill_column_at(&mut column, 0, 0, &ext, xz, y, &mut buffers);
             column
         };
@@ -435,7 +428,7 @@ mod tests {
             "the column must hold a fractional factor"
         );
 
-        let mut run = vec![0.0f32; ext.len()];
+        let mut run = vec![0.0f32; ext.point_count()];
         params.eval(&mut run, &ext, &mut BlendedBuffers::default());
         for (row, &value) in run.iter().enumerate() {
             let expected = match alphas[row] {

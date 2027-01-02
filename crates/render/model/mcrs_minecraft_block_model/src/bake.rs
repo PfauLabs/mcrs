@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 use std::mem;
 
-use bevy::math::Vec3;
-use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_mesh_block::variant_pick::{PartSource, VariantPick};
 use mcrs_minecraft_mesh_format::pass::Pass;
 
@@ -33,19 +31,13 @@ pub struct BakedBlock {
     pub ambient_occlusion: bool,
 }
 
-pub fn intern(sprites: &mut Vec<String>, id: &str) -> usize {
+pub(crate) fn intern(sprites: &mut Vec<String>, id: &str) -> usize {
     if let Some(index) = sprites.iter().position(|sprite| sprite == id) {
         index
     } else {
         sprites.push(id.to_owned());
         sprites.len() - 1
     }
-}
-
-#[must_use]
-pub fn nearest(normal: Vec3) -> Option<Direction> {
-    let normal = normal.as_dvec3();
-    (normal.length_squared() > 0.0 && normal.is_finite()).then(|| face_bake::nearest(normal))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -77,7 +69,7 @@ impl StateParts {
 }
 
 #[must_use]
-pub fn seed_offset(properties: &PropertyTable, state: &[usize]) -> [i32; 3] {
+fn seed_offset(properties: &PropertyTable, state: &[usize]) -> [i32; 3] {
     let has_values = |name: &str, values: [&str; 2]| {
         properties.index_of(name).is_some_and(|index| {
             properties.properties.get(index).is_some_and(|domain| {
@@ -127,7 +119,7 @@ impl<'a> BlockModels<'a> {
     }
 
     #[must_use]
-    pub fn set(&self) -> &'a ResourceSet {
+    pub(crate) fn set(&self) -> &'a ResourceSet {
         self.set
     }
 
@@ -143,7 +135,7 @@ impl<'a> BlockModels<'a> {
         mem::take(&mut self.lacking)
     }
 
-    pub fn ambient_occlusion(&mut self, model: &str) -> bool {
+    pub(crate) fn ambient_occlusion(&mut self, model: &str) -> bool {
         self.resolver.resolve(model).ambient_occlusion
     }
 
@@ -233,7 +225,7 @@ impl<'a> BlockModels<'a> {
         }
     }
 
-    pub fn bake(&mut self, variants: &[&Variant]) -> Result<BakedBlock, BakeError> {
+    pub(crate) fn bake(&mut self, variants: &[&Variant]) -> Result<BakedBlock, BakeError> {
         let mut baked = BakedBlock::default();
         for (index, variant) in variants.iter().enumerate() {
             let model = self.resolver.resolve(&variant.model);

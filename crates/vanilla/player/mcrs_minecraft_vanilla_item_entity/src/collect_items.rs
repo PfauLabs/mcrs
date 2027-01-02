@@ -198,7 +198,7 @@ fn pick_up(
     let stacking = Stacking::from_damage(damage.map_or(0, |damage| damage.0));
     let slot = |index: u16| match slots.get(usize::from(index)) {
         _ if refuses(offer.refused, index) => Slot::Other,
-        None if usize::from(index) < slots.len() => Slot::Empty,
+        None if slots.has_slot(usize::from(index)) => Slot::Empty,
         Some(held) if reader.mergeable(offer.stack, held) => {
             let held_count = reader.count(held).map_or(max, Count::get);
             Slot::Alike {

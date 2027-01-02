@@ -1,17 +1,12 @@
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_collision_query::ColliderSource;
-use mcrs_minecraft_collision_query::EntityColliders;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
-use mcrs_minecraft_collision_query::SourcedCollider;
 use mcrs_minecraft_collision_query::View;
-use mcrs_minecraft_collision_query::query_colliders;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_world::BlockOverlay;
 use mcrs_minecraft_collision_world::CollisionWorld;
-use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_player_motion_state::PlayerState;
@@ -26,11 +21,8 @@ use crate::Limits;
 use crate::Pusher;
 use crate::kept_changes::KeptChanges;
 use crate::push_bound::PushBound;
-use crate::rollback::Rollback;
 
 const SILENT_DISTANCE: f64 = 2.0e-4;
-
-const CONTACT: f64 = 1.0e-7;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Candidate {
@@ -43,12 +35,11 @@ pub(crate) struct Record {
     pub(crate) start: Vec<Candidate>,
     pub(crate) tick: ClientTick,
     pub(crate) reference: DVec3,
-    pub(crate) rollback: Option<Rollback>,
     pub(crate) explored: bool,
 }
 
-pub(crate) struct Context<'a, W, B> {
-    pub(crate) view: View<'a, W, B>,
+pub(crate) struct Context<'a, W> {
+    pub(crate) view: View<'a, W, NoEntities>,
     pub(crate) pushers: &'a [Pusher],
     pub(crate) kept: &'a KeptChanges,
     pub(crate) limits: &'a Limits,
@@ -60,7 +51,6 @@ pub(crate) struct Work {
     pub(crate) undone: FxHashMap<BlockPos, BlockStateId>,
     pub(crate) pushers: Vec<Pusher>,
     pub(crate) actions: Vec<BlockAction>,
-    colliders: Vec<SourcedCollider>,
     pub(crate) scratch: Scratch,
     pub(crate) matched: Vec<Candidate>,
 }
@@ -75,7 +65,6 @@ pub(crate) enum Search {
 pub(crate) enum Stop {
     Steps,
     Unbounded,
-    Unsettled,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,12 +80,11 @@ struct Trial {
     sprint: Option<bool>,
     flight: Option<bool>,
     item_use: Option<bool>,
-    position: Option<DVec3>,
     differs: u64,
 }
 
-pub(crate) fn run_tick<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
+pub(crate) fn run_tick<W: CollisionWorld>(
+    context: &Context<'_, W>,
     record: &mut Record,
     search: Search,
     steps: &mut u32,
@@ -104,7 +92,6 @@ pub(crate) fn run_tick<W: CollisionWorld, B: EntityColliders>(
 ) -> Result<Option<Scored>, Stop> {
     let mut trials = mem::take(&mut work.trials);
     plan(record, &mut trials);
-    add_moves_back(context, record, &mut trials, work);
     let result = run_trials(context, record, &trials, search, steps, work);
     work.trials = trials;
     let (best, explored) = result?;
@@ -112,8 +99,8 @@ pub(crate) fn run_tick<W: CollisionWorld, B: EntityColliders>(
     Ok(best)
 }
 
-fn run_trials<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
+fn run_trials<W: CollisionWorld>(
+    context: &Context<'_, W>,
     record: &Record,
     trials: &[Trial],
     search: Search,
@@ -168,8 +155,8 @@ struct Score {
     matches: bool,
 }
 
-fn run_trial<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
+fn run_trial<W: CollisionWorld>(
+    context: &Context<'_, W>,
     record: &Record,
     candidate: &mut Candidate,
     steps: &mut u32,
@@ -179,8 +166,7 @@ fn run_trial<W: CollisionWorld, B: EntityColliders>(
     let limits = context.limits;
     let start = candidate.state;
     let bound = push_bound(context, tick, &start, work)?;
-    let rollback = record.rollback.as_ref();
-    world_view(context.kept, rollback, candidate.applied, &mut work.undone);
+    context.kept.undo_from(candidate.applied, &mut work.undone);
     let world = BlockOverlay {
         base: context.view.world,
         blocks: &work.undone,
@@ -208,15 +194,6 @@ fn run_trial<W: CollisionWorld, B: EntityColliders>(
         Ok(())
     };
     step(&input, &mut candidate.state)?;
-    if let Some(rollback) = rollback {
-        let dimensions = start.attributes.player_dimensions(start.pose);
-        let grown = Aabb::of_entity(start.body.position, dimensions.width, dimensions.height)
-            .expand_towards(candidate.state.body.position - start.body.position)
-            .inflate(DVec3::splat(CONTACT));
-        if rollback.unsettled(candidate.applied, &grown) {
-            return Err(Stop::Unsettled);
-        }
-    }
     let Some(position) = tick.reported.position else {
         let distance = candidate.state.body.position.distance(record.reference);
         let tolerance = SILENT_DISTANCE + bound.reach();
@@ -236,20 +213,8 @@ fn run_trial<W: CollisionWorld, B: EntityColliders>(
     })
 }
 
-pub(crate) fn world_view(
-    kept: &KeptChanges,
-    rollback: Option<&Rollback>,
-    applied: u64,
-    blocks: &mut FxHashMap<BlockPos, BlockStateId>,
-) {
-    kept.undo_from(applied, blocks);
-    if let Some(rollback) = rollback {
-        rollback.cover(applied, blocks);
-    }
-}
-
-fn push_bound<W, B>(
-    context: &Context<'_, W, B>,
+fn push_bound<W: CollisionWorld>(
+    context: &Context<'_, W>,
     tick: &ClientTick,
     start: &PlayerState,
     work: &mut Work,
@@ -297,76 +262,12 @@ fn plan(record: &Record, trials: &mut Vec<Trial>) {
                     sprint,
                     flight,
                     item_use,
-                    position: None,
                     differs: high - applied + sprint_differs + flight_differs + item_differs,
                 });
             }
         }
         if let Some(group) = trials.get_mut(first..) {
             group.sort_by_key(|trial| trial.differs);
-        }
-    }
-}
-
-fn add_moves_back<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
-    record: &Record,
-    trials: &mut Vec<Trial>,
-    work: &mut Work,
-) {
-    let Some(Rollback {
-        edits,
-        ack: Some(ack),
-    }) = &record.rollback
-    else {
-        return;
-    };
-    for index in 0..trials.len() {
-        let Some(trial) = trials.get(index).copied() else {
-            continue;
-        };
-        let Some(from) = record.start.get(trial.start) else {
-            continue;
-        };
-        if from.applied > *ack || trial.applied <= *ack {
-            continue;
-        }
-        context.kept.undo_from(trial.applied, &mut work.undone);
-        let world = BlockOverlay {
-            base: context.view.world,
-            blocks: &work.undone,
-        };
-        let view = View::new(&world, context.view.colliders, context.view.tables);
-        let state = &from.state;
-        let dimensions = state.attributes.player_dimensions(state.pose);
-        let bounds = Aabb::of_entity(state.body.position, dimensions.width, dimensions.height);
-        let entity = QueryEntity {
-            key: state.key,
-            position: state.body.position,
-            fall_distance: state.body.fall_distance,
-            shift: state.shift0,
-            powder_snow_solid: false,
-            walks_on_powder_snow: false,
-        };
-        work.colliders.clear();
-        query_colliders(
-            view,
-            &entity,
-            bounds,
-            None,
-            QueryVariant::Collision,
-            &mut work.colliders,
-        );
-        for edit in edits {
-            let meets = work.colliders.iter().any(|collider| {
-                matches!(collider.source, ColliderSource::Block { pos, .. } if pos == edit.block)
-            });
-            if meets {
-                trials.push(Trial {
-                    position: Some(edit.position),
-                    ..trial
-                });
-            }
         }
     }
 }
@@ -417,9 +318,6 @@ impl Trial {
         }
         if let Some(using) = self.item_use {
             state.item_use.using = using;
-        }
-        if let Some(position) = self.position {
-            state.body.position = position;
         }
     }
 }

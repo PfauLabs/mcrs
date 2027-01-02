@@ -20,17 +20,8 @@ impl Prototype {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.opaque.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.opaque.is_empty()
-    }
-
-    pub fn opaque(&self) -> impl ExactSizeIterator<Item = &OpaqueComponent> {
-        self.opaque.iter()
+    pub fn components(&self) -> &[OpaqueComponent] {
+        &self.opaque
     }
 
     #[must_use]
@@ -42,7 +33,7 @@ impl Prototype {
     }
 
     #[must_use]
-    pub fn opaque_same(&self, component: ComponentType, bytes: &[u8]) -> bool {
+    pub(crate) fn opaque_same(&self, component: ComponentType, bytes: &[u8]) -> bool {
         let Some(base) = self.opaque_value(component) else {
             return false;
         };

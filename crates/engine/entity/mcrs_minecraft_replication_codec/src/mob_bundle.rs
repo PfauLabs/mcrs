@@ -1,7 +1,8 @@
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;

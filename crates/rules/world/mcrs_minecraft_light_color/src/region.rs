@@ -9,9 +9,9 @@ use crate::colors::{LightColors, LightType};
 
 pub const REACH: i32 = 14;
 
-pub const EAST_FACE: u8 = 1 << 0;
-pub const UP_FACE: u8 = 1 << 1;
-pub const SOUTH_FACE: u8 = 1 << 2;
+const EAST_FACE: u8 = 1 << 0;
+const UP_FACE: u8 = 1 << 1;
+const SOUTH_FACE: u8 = 1 << 2;
 
 pub fn section_output(section: SectionPos) -> (BlockPos, i32) {
     let size = SectionPos::SIZE as i32;
@@ -32,26 +32,10 @@ pub struct Region {
 }
 
 impl Region {
-    pub fn new(
-        output_min: BlockPos,
-        output_size: i32,
-        bounds: LightBounds,
-        registry: &LightRegistry,
-        blocks: &impl BlockVolume,
-    ) -> Region {
-        let min = BlockPos::new(
-            output_min.x - REACH,
-            output_min.y - REACH,
-            output_min.z - REACH,
-        );
-        Region::covering(min, output_size + 2 * REACH, bounds, registry, blocks)
-    }
-
     pub fn covering(
         min: BlockPos,
         size: i32,
         bounds: LightBounds,
-        registry: &LightRegistry,
         blocks: &impl BlockVolume,
     ) -> Region {
         let max = BlockPos::new(min.x + size - 1, min.y + size - 1, min.z + size - 1);
@@ -68,9 +52,9 @@ impl Region {
                 for sx in low.x..=high.x {
                     let section = SectionPos::new(sx, sy, sz);
                     let source = if sy < bounds.min_section_y || sy > bounds.max_section_y {
-                        Err(registry.outside())
+                        Err(VoxelId::OUTSIDE)
                     } else {
-                        blocks.section(section).map_err(|_| registry.unloaded())
+                        blocks.section(section).map_err(|_| VoxelId::UNLOADED)
                     };
                     let base = BlockPos::new(sx * width, sy * width, sz * width);
                     region.fill_section(base, max, source);
@@ -113,7 +97,7 @@ impl Region {
         (x + self.size * (z + self.size * y)) as usize
     }
 
-    pub fn cell_count(&self) -> usize {
+    fn cell_count(&self) -> usize {
         self.blocks.len()
     }
 }
@@ -217,32 +201,6 @@ struct Face {
     stride: usize,
 }
 
-pub struct Palette {
-    pub types: Vec<LightType>,
-}
-
-impl Palette {
-    pub fn of(region: &Region, registry: &LightRegistry, colours: &LightColors) -> Palette {
-        let mut present = [false; 256];
-        for &id in &region.blocks {
-            if !registry.emission(id).is_zero()
-                && let Some(present) = present.get_mut(colours.light_type(id).0 as usize)
-            {
-                *present = true;
-            }
-        }
-        let types = (0..=u8::MAX)
-            .zip(present)
-            .filter_map(|(t, present)| present.then_some(LightType(t)))
-            .collect();
-        Palette { types }
-    }
-
-    pub fn lane(&self, t: LightType) -> Option<usize> {
-        self.types.binary_search(&t).ok()
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Seed {
     pub light_type: LightType,
@@ -263,7 +221,7 @@ pub fn section_bricks(
     blocks: &impl BlockVolume,
 ) -> SectionBricks {
     let (min, size) = section_output(section);
-    let region = Region::covering(min, size, bounds, registry, blocks);
+    let region = Region::covering(min, size, bounds, blocks);
     let costs = EdgeCosts::new(&region, registry);
     let mut bricks = SectionBricks {
         entry: vec![0; LocalPos::COUNT].into_boxed_slice(),

@@ -5,7 +5,7 @@ mod connection_end;
 mod join;
 
 pub use crate::client_network_plugin::{ClientNetworkPlugin, ClientNetworkSystems};
-pub use crate::configuration::{RegistriesReceived, finish_configuration};
+pub use crate::configuration::{RegistriesReceived, accept_code_of_conduct, finish_configuration};
 pub use crate::connection::{
     ClientConnection, DeferredRows, PlayConnection, PlayConnectionItem, PlayWriter,
 };

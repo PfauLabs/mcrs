@@ -3,13 +3,12 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bevy::ecs::system::SystemParam;
-use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 
 use crate::arenas::{Pending, Placement};
-use crate::budget::TerrainBudget;
+use crate::budget::{TerrainBudget, UploadAllowance};
 use crate::stats::FrameCounts;
 use crate::terrain::{FrameParams, Terrain, WorldView};
 use mcrs_minecraft_render_deferred::Lightmap;
@@ -100,10 +99,6 @@ pub(crate) struct UploadParams<'w> {
     budget: Res<'w, TerrainBudget>,
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one loop resumes a half-copied geometry upload"
-)]
 pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEncoder) {
     let UploadParams {
         terrain,
@@ -136,11 +131,9 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
         device,
     };
     let limit = budget.sprites.upload;
-    let deadline = Instant::now().checked_add(budget.upload_time);
-    let late = || deadline.is_some_and(|deadline| Instant::now() >= deadline);
-    let mut budget = limit;
+    let mut allowance = UploadAllowance::new(limit, budget.upload_time);
 
-    while budget > 0 && !late() {
+    while allowance.bytes > 0 && !allowance.is_late() {
         let mut pending = match terrain.arenas.pending.take() {
             Some(pending) => pending,
             None => match uploads.pop() {
@@ -157,7 +150,7 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
                     if rebound {
                         terrain.rebuild_draw(sprites, lightmap, device, pipeline_cache);
                     }
-                    budget = budget.saturating_sub(spent);
+                    allowance.spend(spent);
                     continue;
                 }
                 Some(Upload::Geometry(placement)) => {
@@ -174,48 +167,11 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
                             cull.rebind(&terrain.arenas, device, pipeline_cache);
                         }
                     }
-                    Pending {
-                        placement,
-                        part: 0,
-                        done: 0,
-                    }
+                    Pending::new(placement)
                 }
             },
         };
-        let parts = pending.placement.parts(&terrain.arenas);
-        let copying = info_span!("upload copy").entered();
-        while budget > 0
-            && let Some(&(words, offset, data)) = parts.get(pending.part)
-        {
-            if data.is_empty() {
-                pending.part += 1;
-                pending.done = 0;
-                continue;
-            }
-            let left = data.len() - pending.done;
-            let mut take = left.min(budget);
-            if take < left {
-                take -= take % COPY_BUFFER_ALIGNMENT as usize;
-                if take == 0 {
-                    break;
-                }
-            }
-            let Some(chunk) = data.get(pending.done..pending.done + take) else {
-                break;
-            };
-            words.stage(offset + pending.done as u64, chunk, &mut staged);
-            budget = budget.saturating_sub(take);
-            pending.done += take;
-            if pending.done == data.len() {
-                pending.part += 1;
-                pending.done = 0;
-            }
-            if late() {
-                break;
-            }
-        }
-        drop(copying);
-        if pending.part < parts.len() {
+        if !pending.copy(&terrain.arenas, &mut allowance, &mut staged) {
             terrain.arenas.pending = Some(pending);
             break;
         }
@@ -236,7 +192,7 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
         staged.belt.finish();
     }
     counts.upload_bytes.store(
-        (limit - budget).try_into().unwrap_or(u32::MAX),
+        (limit - allowance.bytes).try_into().unwrap_or(u32::MAX),
         Ordering::Relaxed,
     );
     let _flushing = info_span!("upload flush params").entered();

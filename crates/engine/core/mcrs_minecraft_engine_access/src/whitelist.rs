@@ -28,13 +28,9 @@ impl WhitelistEntry {
 #[derive(Resource, Clone, Debug, Default)]
 pub struct Whitelist {
     enabled: bool,
-    enforced: bool,
     entries: Arc<FxHashMap<Uuid, WhitelistEntry>>,
     path: Option<Arc<Path>>,
 }
-
-#[derive(Event, Clone, Copy, Debug)]
-pub struct EnforceWhitelist;
 
 #[derive(Event, Clone, Debug, PartialEq, Eq)]
 pub enum EditWhitelist {
@@ -48,7 +44,6 @@ impl Whitelist {
     pub fn new(entries: impl IntoIterator<Item = WhitelistEntry>) -> Self {
         Self {
             enabled: false,
-            enforced: false,
             entries: Arc::new(
                 entries
                     .into_iter()
@@ -64,7 +59,7 @@ impl Whitelist {
             EditWhitelist::Add(entry) => self.add(entry.clone()),
             EditWhitelist::Remove(id) => self.remove(id).is_some(),
             EditWhitelist::SetEnabled(enabled) => {
-                self.set_enabled(*enabled);
+                self.enabled = *enabled;
                 false
             }
             EditWhitelist::Reload => {
@@ -80,19 +75,19 @@ impl Whitelist {
             .map(|entry| entry.name.as_str())
             .collect()
     }
-    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+    fn save(&self, path: &Path) -> std::io::Result<()> {
         let entries: Vec<_> = self.entries.values().collect();
         mcrs_atomic_file::write_atomic(path, serde_json::to_string_pretty(&entries)?.as_bytes())
     }
 
-    pub fn remove(&mut self, id: &Uuid) -> Option<WhitelistEntry> {
+    pub(crate) fn remove(&mut self, id: &Uuid) -> Option<WhitelistEntry> {
         if self.entries.contains_key(id) {
             return Arc::make_mut(&mut self.entries).remove(id);
         }
         None
     }
 
-    pub fn add(&mut self, entry: WhitelistEntry) -> bool {
+    pub(crate) fn add(&mut self, entry: WhitelistEntry) -> bool {
         if self.entries.contains_key(&entry.uuid) {
             return false;
         }
@@ -125,24 +120,11 @@ impl Whitelist {
         self
     }
 
-    pub fn enforced(mut self, enforced: bool) -> Self {
-        self.enforced = enforced;
-        self
-    }
-
-    pub fn enforces(&self) -> bool {
-        self.enabled && self.enforced
-    }
-
     pub fn is_enabled(&self) -> bool {
         self.enabled
     }
 
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    pub fn reload(&mut self) {
+    fn reload(&mut self) {
         let Some(path) = self.path.clone() else {
             return;
         };
@@ -163,7 +145,7 @@ impl Whitelist {
         !self.enabled || self.entries.contains_key(id)
     }
 
-    pub fn read_entries(path: &Path) -> Vec<WhitelistEntry> {
+    pub(crate) fn read_entries(path: &Path) -> Vec<WhitelistEntry> {
         read_json_list(path).unwrap_or_else(|err| {
             tracing::warn!("failed to read {}: {err}", path.display());
             vec![]
@@ -243,7 +225,7 @@ mod tests {
     #[test]
     fn wl_file_002_a_reload_reads_the_file_and_keeps_the_state_of_the_check() {
         let path = temp_file("wl_file_002");
-        let mut whitelist = Whitelist::read(&path).enabled(true).enforced(true);
+        let mut whitelist = Whitelist::read(&path).enabled(true);
         std::fs::write(
             &path,
             r#"[{"uuid": "2ab59332-79f8-3b40-9c54-ea9d7be549c8", "name": "wa"}]"#,
@@ -255,7 +237,6 @@ mod tests {
 
         assert!(whitelist.contains(&WA));
         assert!(whitelist.is_enabled());
-        assert!(whitelist.enforces());
     }
 
     #[test]

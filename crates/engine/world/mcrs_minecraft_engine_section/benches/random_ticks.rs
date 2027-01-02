@@ -6,9 +6,9 @@ use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, FactFlags, StateFacts, StepBlocks, StepSchedule, StepUpdates,
     StepWrites,
 };
-use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionStates};
+use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, Serial, ShardId, StreamSeed,
@@ -97,7 +97,7 @@ impl BlockVolume for World {
     type Section<'a> = PalettedSection<'a>;
 
     fn section(&self, _: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
-        Ok(PalettedSection(&self.template.0.0))
+        Ok(PalettedSection(&self.template))
     }
 }
 
@@ -116,8 +116,8 @@ impl SimulatedSections for World {
 }
 
 fn world(stone: BlockStateId, grass: BlockStateId, table: &Baked<RandomTickTable>) -> World {
-    let mut template = ChunkBlocks::new(SectionStates::homogeneous(stone));
-    let mut blocks = PalettedSectionMut(&mut template.make_mut().0);
+    let mut template = ChunkBlocks::new(SectionStates::Homogeneous(stone));
+    let mut blocks = PalettedSectionMut(template.make_mut());
     for slot in 0..TICKING_PER_SECTION {
         blocks.set(
             LocalPos::from_index(slot * 4096 / TICKING_PER_SECTION),
@@ -128,7 +128,7 @@ fn world(stone: BlockStateId, grass: BlockStateId, table: &Baked<RandomTickTable
     for x in 0..128 {
         for z in 0..128 {
             for y in -4..12 {
-                let section = PalettedSection(&template.0.0);
+                let section = PalettedSection(&template);
                 index.insert(SectionPos::new(x, y, z), &section, true);
             }
         }
@@ -161,7 +161,7 @@ fn random_ticks(c: &mut Criterion) {
     let mut shard = BlockShard::new();
     let mut block_ticks = TickQueue::new();
     let mut fluid_ticks = TickQueue::new();
-    let mut tiles = TileScratch::new();
+    let mut tiles = TileScratch::default();
     let mut out = StepOutput::default();
     let mut now = 0;
 

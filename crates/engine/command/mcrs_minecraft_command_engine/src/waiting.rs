@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::VarInt;
 use rustc_hash::FxHashSet;
 use std::time::Duration;
 

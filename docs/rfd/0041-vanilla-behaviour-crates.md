@@ -132,8 +132,8 @@ type.
 - `CoordinatorPlugin` of `engine_host` adds `BanListHostPlugin`, `WhitelistHostPlugin`,
   `OpListHostPlugin`, `WorldClockHostPlugin` and `ServerStateHostPlugin`.
 - `login.rs` of `engine_server` holds the gate. `Admission::admit` refuses a banned profile and a
-  profile that the whitelist does not allow. The observers `enforce_bans` and `enforce_whitelist`
-  end the connections of a profile that a list refuses after an edit.
+  profile that the whitelist does not allow. The observer `enforce_bans` ends the connections of a
+  profile that the ban list refuses after an edit. An edit of the whitelist ends no connection.
 - `local_server.rs` of the client names `OpList`. It names no ban list and no whitelist. `mcrs`
   reads the three lists from their files.
 
@@ -589,7 +589,7 @@ Each crate is of layer 6 and uses Bevy. The entries include `lib.rs`.
 
 | Crate | Directory | Entries | Content |
 |---|---|---|---|
-| `vanilla_access`, new | `crates/vanilla/server` | 8 | the gate, the two enforce observers, the two host plugins, `ban.rs`, `whitelist.rs`, `op.rs`, one plugin file |
+| `vanilla_access`, new | `crates/vanilla/server` | 8 | the gate, the observer `enforce_bans`, the two host plugins, `ban.rs`, `whitelist.rs`, `op.rs`, one plugin file |
 | `vanilla_server_state`, new | `crates/vanilla/server` | 9 | `time`, `weather`, `gamerule`, `tick`, `list`, `advance_time_rule`, `clear_weather_count`, one plugin file |
 | `vanilla_worldgen` | `crates/vanilla/world` | 15 | one file more: `locate.rs` |
 | `vanilla_command` | `crates/vanilla/command` | 15 | the 15 files of section "The count" |

@@ -411,6 +411,9 @@ The project allows three open migrations. Step 1 starts when a place is free.
 Issue #1162 replaces `GameRules` with `GameRuleValues`. It runs after step 2 and puts
 `GameRuleValues` into the set of the vanilla crates.
 
+**Superseded**: `GameRuleValues` is deleted. The rule presets and the `mcrs:` game rules had no
+effect, so they are removed. This also applies to the row `GameRules` in the table below.
+
 Each row below names an old type and the step that deletes it.
 
 **Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `DimensionList` goes away with RFD 89, not with step 1.

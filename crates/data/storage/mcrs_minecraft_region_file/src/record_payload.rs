@@ -44,11 +44,6 @@ impl RecordPayload {
     }
 
     #[must_use]
-    pub fn compression(&self) -> RecordCompression {
-        self.compression
-    }
-
-    #[must_use]
     pub fn record_bytes(&self) -> u64 {
         (CHUNK_HEADER_BYTES + self.bytes.len()) as u64
     }
@@ -86,7 +81,7 @@ mod tests {
     fn an_lz4_payload_holds_blocks_of_at_most_64_kib_and_ends_with_an_empty_raw_block() {
         let nbt: Vec<u8> = (0..150_000u32).map(|i| (i % 251) as u8).collect();
         let payload = RecordPayload::compress(&nbt, RecordCompression::Lz4).unwrap();
-        assert_eq!(payload.compression().id(), 4);
+        assert_eq!(payload.compression.id(), 4);
         let bytes = &payload.bytes;
         let mut at = 0;
         let mut originals = Vec::new();

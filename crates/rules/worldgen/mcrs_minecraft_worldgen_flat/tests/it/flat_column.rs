@@ -43,7 +43,7 @@ fn block_at(column: &StoredColumn, min_y: i32, y: i32) -> Option<BlockStateId> {
     Some(
         section
             .blocks
-            .get(LocalPos::new(0, u8::try_from(offset % 16).ok()?, 0)),
+            .get_local(LocalPos::new(0, u8::try_from(offset % 16).ok()?, 0)),
     )
 }
 
@@ -66,8 +66,8 @@ fn the_layer_column_starts_at_min_y_and_the_biome_fills_every_section() {
     assert_eq!(column.sections.len(), 24, "each section is present");
     for section in &column.sections {
         let biomes = &section.biomes;
-        assert_eq!(biomes.get_cell(3, 15, 9), desert, "above the layers");
-        assert_eq!(biomes.get_cell(0, 0, 0), desert, "at the base");
+        assert_eq!(biomes.get(3, 15, 9), desert, "above the layers");
+        assert_eq!(biomes.get(0, 0, 0), desert, "at the base");
     }
     assert_eq!(
         column.heightmaps.surface.0.get(5, 7),
@@ -94,7 +94,7 @@ fn a_missing_or_unknown_biome_is_plains() {
     for name in ["nobiome", "badbiome"] {
         let column = generate(name, layout).unwrap_or_else(|| panic!("{name} generates"));
         assert_eq!(
-            column.sections[0].biomes.get_cell(0, 0, 0),
+            column.sections[0].biomes.get(0, 0, 0),
             biome_id("minecraft:plains"),
             "{name}"
         );

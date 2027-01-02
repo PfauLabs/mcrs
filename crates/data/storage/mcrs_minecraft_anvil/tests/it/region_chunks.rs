@@ -109,7 +109,8 @@ fn container(
         c.insert(
             "data",
             Tag::from(
-                mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
+                mcrs_minecraft_chunk::PackedArray::pack_words(bits, &indices, |&i| u32::from(i))
+                    .collect::<Box<[i64]>>()
                     .into_vec(),
             ),
         );

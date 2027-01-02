@@ -1,6 +1,7 @@
 use std::io::BufRead;
 use std::io::Write;
 
+use serde::Deserialize;
 use serde_json::Value;
 use serde_json::json;
 
@@ -26,33 +27,50 @@ pub fn serve(tools: &Value, mut call: impl FnMut(&str, &Value) -> Value) {
     }
 }
 
+#[derive(Deserialize)]
+struct Request {
+    id: Option<Value>,
+    #[serde(default)]
+    method: String,
+    #[serde(default)]
+    params: Value,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Params {
+    protocol_version: Option<String>,
+    name: String,
+    arguments: Value,
+}
+
 pub fn handle_line(
     line: &str,
     tools: &Value,
     call: &mut impl FnMut(&str, &Value) -> Value,
 ) -> Option<Value> {
-    let message: Value = match serde_json::from_str(line) {
-        Ok(message) => message,
+    let request: Request = match serde_json::from_str(line) {
+        Ok(request) => request,
         Err(error) => return Some(error_reply(&Value::Null, -32700, &error.to_string())),
     };
-    let id = message.get("id")?;
-    let params = &message["params"];
-    let result = match message["method"].as_str().unwrap_or_default() {
+    let id = request.id?;
+    let params = match Option::<Params>::deserialize(request.params) {
+        Ok(params) => params.unwrap_or_default(),
+        Err(error) => return Some(error_reply(&id, -32602, &error.to_string())),
+    };
+    let result = match request.method.as_str() {
         "initialize" => json!({
-            "protocolVersion": negotiate(params),
+            "protocolVersion": negotiate(params.protocol_version.as_deref()),
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "mcrs", "version": env!("CARGO_PKG_VERSION") },
             "instructions": INSTRUCTIONS,
         }),
         "ping" => json!({}),
         "tools/list" => json!({ "tools": tools }),
-        "tools/call" => call(
-            params["name"].as_str().unwrap_or_default(),
-            &params["arguments"],
-        ),
+        "tools/call" => call(&params.name, &params.arguments),
         method => {
             return Some(error_reply(
-                id,
+                &id,
                 -32601,
                 &format!("Method not found: {method}"),
             ));
@@ -61,8 +79,7 @@ pub fn handle_line(
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
-fn negotiate(params: &Value) -> &'static str {
-    let wanted = params["protocolVersion"].as_str();
+fn negotiate(wanted: Option<&str>) -> &'static str {
     VERSIONS
         .into_iter()
         .find(|version| Some(*version) == wanted)

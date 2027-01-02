@@ -16,7 +16,7 @@ pub fn random_rotation<R: Random>(rng: &mut R) -> Rotation {
     }
 }
 
-pub trait Boxed {
+pub(crate) trait Boxed {
     fn bounds(&self) -> PieceBox;
     fn move_by(&mut self, delta: IVec3);
 }
@@ -31,21 +31,14 @@ pub enum Orientation {
 }
 
 impl Orientation {
-    pub const ALL: [Orientation; 4] = [
+    pub(crate) const ALL: [Orientation; 4] = [
         Orientation::South,
         Orientation::West,
         Orientation::North,
         Orientation::East,
     ];
 
-    pub const HORIZONTAL: [Orientation; 4] = [
-        Orientation::North,
-        Orientation::East,
-        Orientation::South,
-        Orientation::West,
-    ];
-
-    pub fn random<R: Random>(rng: &mut R) -> Self {
+    pub(crate) fn random<R: Random>(rng: &mut R) -> Self {
         match rng.next_i32_bound(4) {
             0 => Orientation::North,
             1 => Orientation::East,
@@ -54,15 +47,11 @@ impl Orientation {
         }
     }
 
-    pub fn from_data_2d(value: i32) -> Option<Self> {
-        Self::ALL.get(usize::try_from(value).ok()?).copied()
-    }
-
     pub const fn data_2d(self) -> i32 {
         self as i32
     }
 
-    pub const fn mirror_rotation(self) -> (Mirror, Rotation) {
+    const fn mirror_rotation(self) -> (Mirror, Rotation) {
         match self {
             Orientation::South => (Mirror::LeftRight, Rotation::None),
             Orientation::West => (Mirror::LeftRight, Rotation::Clockwise90),
@@ -98,7 +87,7 @@ impl Oriented {
     }
 }
 
-pub fn orient_box(
+pub(crate) fn orient_box(
     orientation: Orientation,
     origin: IVec3,
     width: i32,
@@ -115,7 +104,7 @@ pub fn orient_box(
     }
 }
 
-pub fn orient_box_at(
+pub(crate) fn orient_box_at(
     orientation: Orientation,
     foot: IVec3,
     offset: IVec3,
@@ -164,13 +153,13 @@ pub(crate) fn union_of<P: Boxed>(pieces: &[P]) -> Option<PieceBox> {
         .map(PieceBox::new)
 }
 
-pub fn offset_vertically<P: Boxed>(pieces: &mut [P], dy: i32) {
+pub(crate) fn offset_vertically<P: Boxed>(pieces: &mut [P], dy: i32) {
     for piece in pieces {
         piece.move_by(IVec3::new(0, dy, 0));
     }
 }
 
-pub fn move_below_sea_level<P: Boxed, R: Random>(
+pub(crate) fn move_below_sea_level<P: Boxed, R: Random>(
     pieces: &mut [P],
     sea_level: i32,
     min_y: i32,
@@ -190,7 +179,7 @@ pub fn move_below_sea_level<P: Boxed, R: Random>(
     dy
 }
 
-pub fn move_inside_heights<P: Boxed, R: Random>(
+pub(crate) fn move_inside_heights<P: Boxed, R: Random>(
     pieces: &mut [P],
     rng: &mut R,
     lowest_allowed: i32,
@@ -208,7 +197,7 @@ pub fn move_inside_heights<P: Boxed, R: Random>(
     offset_vertically(pieces, bottom - bounds.min.y);
 }
 
-pub fn find_collision<P: Boxed>(pieces: &[P], probe: PieceBox) -> Option<&P> {
+pub(crate) fn find_collision<P: Boxed>(pieces: &[P], probe: PieceBox) -> Option<&P> {
     pieces
         .iter()
         .find(|piece| piece.bounds().block_box().intersects(probe.block_box()))
@@ -230,14 +219,18 @@ mod tests {
     fn a_random_orientation_reads_the_horizontal_plane_in_face_order() {
         let mut rng = LegacyRandom::new(5);
         let mut replay = rng.clone();
+        let horizontal = [
+            Orientation::North,
+            Orientation::East,
+            Orientation::South,
+            Orientation::West,
+        ];
         let picked: Vec<_> = (0..8).map(|_| Orientation::random(&mut rng)).collect();
         let expected: Vec<_> = (0..8)
-            .map(|_| Orientation::HORIZONTAL[replay.next_i32_bound(4) as usize])
+            .map(|_| horizontal[replay.next_i32_bound(4) as usize])
             .collect();
         assert_eq!(picked, expected);
-        assert_eq!(Orientation::from_data_2d(2), Some(Orientation::North));
         assert_eq!(Orientation::East.data_2d(), 3);
-        assert_eq!(Orientation::from_data_2d(-1), None);
     }
 
     #[test]

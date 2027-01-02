@@ -1,4 +1,5 @@
-use crate::{ConnectionState, Decode, Packet, PacketSide};
+use crate::{ConnectionState, Packet, PacketSide};
+use mcrs_minecraft_wire::Decode;
 
 pub const fn row_of(names: &[&str], name: &str) -> Option<i32> {
     let mut row = 0;
@@ -88,7 +89,7 @@ macro_rules! for_each_packet_table {
                 "login_finished",
                 "setup_compression" => LoginCompression,
                 "custom_query" => CustomQuery<'a>,
-                "cookie_request",
+                "cookie_request" => ClientboundCookieRequest<'a>,
                 "apply_options",
             }
             login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::login) {
@@ -100,18 +101,18 @@ macro_rules! for_each_packet_table {
                 "options_applied",
             }
             configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::configuration) {
-                "cookie_request",
+                "cookie_request" => ClientboundCookieRequest<'a>,
                 "custom_payload" => ClientboundCustomPayload<'a>,
                 "disconnect" => ClientboundDisconnect<'a>,
                 "finish_configuration" => ClientboundFinishConfiguration,
                 "keep_alive" => ClientboundKeepAlive,
-                "ping",
+                "ping" => ClientboundPing,
                 "reset_chat",
                 "registry_data" => ClientboundRegistryData<'a>,
                 "resource_pack_pop",
-                "resource_pack_push",
+                "resource_pack_push" => ClientboundResourcePackPush<'a>,
                 "post_effects",
-                "store_cookie",
+                "store_cookie" => ClientboundStoreCookie<'a>,
                 "transfer",
                 "update_enabled_features" => ClientboundUpdateEnabledFeatures<'a>,
                 "update_tags" => ClientboundUpdateTags<'a>,
@@ -120,7 +121,7 @@ macro_rules! for_each_packet_table {
                 "server_links",
                 "clear_dialog",
                 "show_dialog" => ClientboundShowDialog,
-                "code_of_conduct",
+                "code_of_conduct" => ClientboundCodeOfConduct<'a>,
                 "commands",
             }
             configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::configuration) {
@@ -423,7 +424,7 @@ macro_rules! tables {
                             fn $charge(
                                 &self,
                                 budget: &mut $crate::nbt::Budget,
-                            ) -> $crate::Result<()> {
+                            ) -> $crate::wire::Result<()> {
                                 self.charge_held_nbt(budget)
                             }
                         )?
@@ -443,7 +444,7 @@ macro_rules! tables {
                 ) -> Result<$crate::table::Decoded<$enum $(<$tlt>)?>, $crate::BodyError> {
                     $($(
                         if id == <rows::$ty as $crate::Packet>::ID {
-                            return <rows::$ty as $crate::Decode>::decode(r)
+                            return <rows::$ty as $crate::wire::Decode>::decode(r)
                                 .map($enum::$ty)
                                 .map($crate::table::Decoded::Packet)
                                 .map_err($crate::BodyError::of::<rows::$ty>);
@@ -583,7 +584,7 @@ macro_rules! extend_packet_table {
                             fn $charge(
                                 &self,
                                 budget: &mut $crate::nbt::Budget,
-                            ) -> $crate::Result<()> {
+                            ) -> $crate::wire::Result<()> {
                                 self.charge_held_nbt(budget)
                             }
                         )?
@@ -605,7 +606,7 @@ macro_rules! extend_packet_table {
                     use $crate::table::Decoded;
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
-                            return <rows::$ty as $crate::Decode>::decode(r)
+                            return <rows::$ty as $crate::wire::Decode>::decode(r)
                                 .map($enum::$ty)
                                 .map(Decoded::Packet)
                                 .map_err($crate::BodyError::of::<rows::$ty>);
@@ -628,7 +629,7 @@ macro_rules! extend_packet_table {
                 ) -> Result<$crate::table::Decoded<V::Output>, $crate::BodyError> {
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
-                            return <rows::$ty as $crate::Decode>::decode(r)
+                            return <rows::$ty as $crate::wire::Decode>::decode(r)
                                 .map(|packet| $crate::table::Decoded::Packet(
                                     visitor.row::<$crate::__table_row!(rows, $ty $(, $lt)?)>(&packet),
                                 ))

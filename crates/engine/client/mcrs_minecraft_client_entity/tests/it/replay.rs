@@ -2,7 +2,6 @@ use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent,
     ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,
@@ -12,6 +11,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
+use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -378,8 +378,8 @@ fn assert_walk(actual: f32, expected: f32, what: &str) {
     );
 }
 
-fn has_path(client: &mut Client, network_id: i32) -> bool {
-    client.inputs(network_id, |inputs| inputs.motion.interpolation.has_path())
+fn is_interpolated(client: &mut Client, network_id: i32) -> bool {
+    client.inputs(network_id, |inputs| inputs.motion.interpolation.is_active())
 }
 
 fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
@@ -411,7 +411,7 @@ fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
             context("on ground")
         );
         assert_eq!(
-            motion.interpolation.has_path(),
+            motion.interpolation.is_active(),
             row.path_after_update,
             "{}",
             context("path after")
@@ -465,7 +465,7 @@ fn replay(scene: &str) {
         let paths_before: Vec<bool> = row
             .entities
             .iter()
-            .map(|entity| has_path(&mut client, entity.entity))
+            .map(|entity| is_interpolated(&mut client, entity.entity))
             .collect();
         client.tick();
         for (entity, path_before) in row.entities.iter().zip(paths_before) {

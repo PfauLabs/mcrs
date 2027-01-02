@@ -20,7 +20,7 @@ use mcrs_minecraft_worldgen_density::end_island::EndIslandParams;
 use mcrs_minecraft_worldgen_density::gradient::GradientParams;
 use mcrs_minecraft_worldgen_density::noise_node::{NoiseFunctionParams, SamplerId};
 use mcrs_minecraft_worldgen_density::program::{Program, drops_offset};
-use mcrs_minecraft_worldgen_density::program_shape_error::ProgramShapeError;
+use mcrs_minecraft_worldgen_density::program_error::{ProgramError, ScheduleError};
 use mcrs_minecraft_worldgen_density::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_worldgen_density_function::{
     BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, DistanceMetric,
@@ -57,7 +57,9 @@ pub enum CompileError {
     #[error("gradient from {from} to {to} has no extent at single precision")]
     GradientExtent { from: i32, to: i32 },
     #[error(transparent)]
-    ProgramShape(#[from] ProgramShapeError),
+    Program(#[from] ProgramError),
+    #[error(transparent)]
+    Schedule(#[from] ScheduleError),
 }
 
 pub(crate) struct Compiler<'a> {
@@ -115,7 +117,7 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    pub(crate) fn into_program(self, roots: Vec<NodeId>) -> Result<Program, ProgramShapeError> {
+    pub(crate) fn into_program(self, roots: Vec<NodeId>) -> Result<Program, ProgramError> {
         let (nodes, axes, ranges, roots) = prune(self.nodes, self.axes, self.node_ranges, roots);
         Program::new(nodes, axes, ranges, roots, self.sampler_table)
     }
@@ -1102,18 +1104,15 @@ fn prune(
 
     let mut map = vec![0 as NodeId; nodes.len()];
     let mut next = 0usize;
-    for (i, (slot, &live)) in map.iter_mut().zip(&live).enumerate() {
+    for (slot, &live) in map.iter_mut().zip(&live) {
         *slot = next as NodeId;
         if live {
-            nodes.swap(next, i);
-            axes.swap(next, i);
-            ranges.swap(next, i);
             next += 1;
         }
     }
-    nodes.truncate(next);
-    axes.truncate(next);
-    ranges.truncate(next);
+    retain_live(&mut nodes, &live);
+    retain_live(&mut axes, &live);
+    retain_live(&mut ranges, &live);
     for node in &mut nodes {
         remap_inputs(node, &map);
     }
@@ -1122,6 +1121,11 @@ fn prune(
         .map(|root| map.get(root as usize).copied().unwrap_or_default())
         .collect();
     (nodes, axes, ranges, roots)
+}
+
+fn retain_live<T>(items: &mut Vec<T>, live: &[bool]) {
+    let mut live = live.iter();
+    items.retain(|_| live.next() == Some(&true));
 }
 
 fn is_power_of_two(value: f32) -> bool {
@@ -1222,8 +1226,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::router::RouterBlocks;
     use crate::router_builder::RouterBuilder;
-    use crate::router_key::RouterBuild;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z};
     use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -1289,7 +1292,7 @@ pub(crate) mod tests {
             .into_program(vec![root])
             .expect("pruning keeps one axis set and one range per node");
         let volume = SampleGrid::point(at);
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut Workspace::new(), &volume, 0, &mut out);
         out[0]
     }
@@ -1571,14 +1574,14 @@ pub(crate) mod tests {
             "noise_settings",
             &rl!("minecraft:end").to_buf(),
         );
-        let router = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
+        let router = RouterBuilder::new(&settings, &functions, &noises, 42)
             .unwrap()
             .build(TEST_BLOCKS)
             .unwrap()
             .router;
 
-        let volume = SampleGrid::dense(IVec3::new(1, 32, 1), IVec3::new(-25, 0, -25));
-        let mut out = vec![0.0; volume.len()];
+        let volume = SampleGrid::dense(UVec3::new(1, 32, 1), IVec3::new(-25, 0, -25));
+        let mut out = vec![0.0; volume.point_count()];
         let mut ws = Workspace::new();
         router.fill_roots(&mut ws, &volume, &[EROSION], &mut out);
 
@@ -1590,8 +1593,8 @@ pub(crate) mod tests {
             "the slice pins y, so the column is one value: {out:?}"
         );
 
-        let volume = SampleGrid::dense(IVec3::new(8, 32, 8), IVec3::new(-32, 0, -32));
-        let mut out = vec![0.0; volume.len()];
+        let volume = SampleGrid::dense(UVec3::new(8, 32, 8), IVec3::new(-32, 0, -32));
+        let mut out = vec![0.0; volume.point_count()];
         router.fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut out);
         let solid = out.iter().filter(|v| **v > 0.0).count();
         assert!(

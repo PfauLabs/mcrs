@@ -8,7 +8,6 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::Compound;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
@@ -21,6 +20,7 @@ use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
     DataEntry, DataPacket, Walks, entity_ref, map_entity_data_with, map_entity_value, map_particle,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::profile;
 use crate::stack;

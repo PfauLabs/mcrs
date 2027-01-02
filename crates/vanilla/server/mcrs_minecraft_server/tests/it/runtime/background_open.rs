@@ -1,15 +1,18 @@
+use crate::mock_connection::placed_at;
+use crate::support::found;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, First};
+use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_state::prelude::NextState;
 use bevy_tasks::IoTaskPool;
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
 use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::{ClosedDoor, DimCells, DimSubAppHandle};
@@ -21,7 +24,7 @@ use mcrs_minecraft_engine_dimensions::{
 };
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_server::{close_dimensions, open_dimensions, take_dim_outputs};
-use mcrs_minecraft_engine_session::{Place, SessionPlacement};
+use mcrs_minecraft_engine_session::Place;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 use mcrs_minecraft_region_disk::RegionDisk;
@@ -47,7 +50,6 @@ const DEBUG: ResourceLocation<'static> = rl!("minecraft:debug");
 struct Visible {
     labels: Vec<String>,
     running: Vec<String>,
-    cells: usize,
 }
 
 impl Visible {
@@ -56,7 +58,6 @@ impl Visible {
         Self {
             labels: names.clone(),
             running: names,
-            cells: dimensions.len(),
         }
     }
 
@@ -74,20 +75,18 @@ impl Visible {
             .map(|dimension| dimension.key.as_str().to_owned())
             .collect();
         running.sort();
-        Self {
-            labels,
-            running,
-            cells: world.resource::<DimCells>().len(),
-        }
+        Self { labels, running }
     }
 }
 
-#[derive(Resource, Default)]
-struct Ticks(u32);
+fn nether_key() -> ResourceKeyBuf<Dimension> {
+    NETHER.parse().expect("a valid dimension id")
+}
 
 fn running_server() -> App {
     let mut app = host_app::make_host_app();
     app.insert_resource(WorldPlacement::Thread);
+    DimensionJobs::add_to(&mut app, nether_key());
     host_app::materialise_sub_apps(&mut app, &[("minecraft:overworld", "minecraft:overworld")]);
     assert_eq!(
         Visible::now(&mut app),
@@ -155,13 +154,14 @@ fn a_dimension_that_opens_on_a_running_server_is_absent_until_it_lands_and_then_
         Visible::of(&["minecraft:overworld", NETHER])
     );
 
-    let label = host_app::label_of(&app, NETHER);
-    let sub_app = host_app::sub_app(&mut app, label);
-    sub_app.init_resource::<Ticks>();
-    sub_app.add_systems(First, |mut ticks: ResMut<Ticks>| ticks.0 += 1);
+    let ran = app
+        .world()
+        .resource::<DimensionJobs>()
+        .send(&nether_key(), JobPoint::TickEnd, |_| ())
+        .expect("the dimension runs the jobs of the test");
     tick(&mut app);
     tick(&mut app);
-    assert!(host_app::world(&mut app, label).resource::<Ticks>().0 > 0);
+    assert!(ran.take().is_some(), "the dimension ticks");
 }
 
 #[test]
@@ -674,10 +674,7 @@ fn a_call_that_waits_behind_its_own_key_leaves_the_folders_to_later_calls() {
     ask_open(&mut app, BLOCKED);
     tick_until_answered(&mut app);
     let label = host_app::label_of(&app, BLOCKED);
-    let visitor = app
-        .world_mut()
-        .spawn(SessionPlacement::new(Place::InDim(label)))
-        .id();
+    let visitor = app.world_mut().spawn(placed_at(Place::InDim(label))).id();
 
     host_app::order_dimension(&mut app, BLOCKED, DimensionAction::Evict);
     host_app::order_dimension(&mut app, BLOCKED, DimensionAction::Open);
@@ -711,8 +708,8 @@ fn an_opening_waits_for_the_columns_that_the_earlier_close_of_its_folder_writes(
     let mut written = StoredColumn::new(ChunkStatus::Full, 0, ColumnHeightmapSet::new(layout));
     written.inhabited_time = 7;
     written.sections = vec![StoredSection::new(
-        ChunkBlocks::new(VoxelPalette::homogeneous(BlockStateId::AIR)),
-        VoxelPalette::homogeneous(0),
+        ChunkBlocks::new(PalettedContainer::Homogeneous(BlockStateId::AIR)),
+        PalettedContainer::Homogeneous(0),
         None,
         None,
     )];
@@ -742,7 +739,7 @@ fn an_opening_waits_for_the_columns_that_the_earlier_close_of_its_folder_writes(
         (**app.world().resource::<CurrentRegistries>()).clone(),
     );
     for column in columns() {
-        let read = disk.read_column(column).unwrap().chunk();
+        let read = found(disk.read_column(column).unwrap());
         assert_eq!(
             read.map(|read| read.chunk.inhabited_time),
             Some(7),

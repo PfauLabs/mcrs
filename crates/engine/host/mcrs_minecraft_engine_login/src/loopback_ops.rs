@@ -42,17 +42,19 @@ pub(crate) mod tests {
     use crate::login::LoginPlugin;
     use bevy_app::App;
     use bevy_ecs::entity::Entity;
+    use mcrs_minecraft_connection_fixtures::PlayedConnection;
     use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
     use mcrs_minecraft_engine_connection::LoginMode;
     use mcrs_minecraft_engine_packet_events::Received;
     use mcrs_minecraft_engine_session::PlayerSessionCounter;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
-    use mcrs_minecraft_network::RawConnection;
+    use mcrs_minecraft_network::Inbound;
     use mcrs_minecraft_profile::offline_player_uuid;
     use mcrs_minecraft_protocol::ConnectionState;
+    use mcrs_minecraft_protocol::EndpointProfile;
     use mcrs_minecraft_protocol::login::ServerboundHello;
     use mcrs_minecraft_protocol::uuid::Uuid;
-    use mcrs_minecraft_protocol::{Bounded, Encode};
+    use mcrs_minecraft_wire::{Bounded, Encode};
 
     use std::net::IpAddr;
 
@@ -76,7 +78,9 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn hello(app: &mut App, peer: Peer, username: &str) -> Entity {
-        let (mut raw, _outgoing, _inbound) = RawConnection::new_for_test_full(16);
+        let mut raw = PlayedConnection::new(Inbound::FromClient, EndpointProfile::NATIVE)
+            .unwrap()
+            .raw;
         raw.set_peer(peer);
         let connection = app
             .world_mut()

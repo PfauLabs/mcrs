@@ -23,7 +23,6 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{ServerboundPlayerAction, ServerboundPunch};
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -31,6 +30,7 @@ use mcrs_minecraft_registry_fixtures::{item_table, test_registries};
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_swing::SwingTracker;
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
+use mcrs_minecraft_wire::{Encode, VarInt};
 use mcrs_voxel::BlockPos;
 
 const STICK: Kind = Kind(1);

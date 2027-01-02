@@ -3,8 +3,9 @@ use mcrs_minecraft_registry_fixtures::sorted_json;
 use mcrs_minecraft_client_jar::{vanilla_file, vanilla_files};
 use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
-use mcrs_minecraft_registries::{Named, Resolve};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{read_named, test_registries};
+use mcrs_minecraft_resource_id::Resolve;
 
 #[test]
 fn each_vanilla_enchantment_writes_its_source_and_reads_back_from_nbt() {

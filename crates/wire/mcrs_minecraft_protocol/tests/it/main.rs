@@ -10,7 +10,7 @@ mod identifier_wire;
 mod packet_io;
 mod registry_data;
 
-fn encoded(value: &impl mcrs_minecraft_protocol::Encode) -> Vec<u8> {
+fn encoded(value: &impl mcrs_minecraft_wire::Encode) -> Vec<u8> {
     let mut out = Vec::new();
     value.encode(&mut out).unwrap();
     out

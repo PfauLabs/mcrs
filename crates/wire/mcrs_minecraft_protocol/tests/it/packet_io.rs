@@ -2,8 +2,9 @@ use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, Encode, EncodedBody, Packet, PacketDecoder, PacketEncoder, WritePacket,
+    CompressionThreshold, EncodedBody, Packet, PacketDecoder, PacketEncoder, WritePacket,
 };
+use mcrs_minecraft_wire::Encode;
 
 use crate::encoded;
 

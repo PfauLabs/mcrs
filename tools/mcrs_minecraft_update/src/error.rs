@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 use std::process::ExitStatus;
 
+use mcrs_minecraft_captures::CaptureError;
 use mcrs_minecraft_client_jar::JarError;
 use mcrs_minecraft_creative_report::ReportError as CreativeReportError;
-use mcrs_minecraft_fixtures::FixtureError;
 use mcrs_minecraft_reports::ReportError;
 use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_zip::ZipError;
@@ -29,7 +29,7 @@ pub enum UpdateError {
     #[error("{0}")]
     Report(#[from] ReportError),
     #[error("{0}")]
-    Fixture(#[from] FixtureError),
+    Fixture(#[from] CaptureError),
     #[error("{}: {source}", path.display())]
     CreativeReport {
         path: PathBuf,

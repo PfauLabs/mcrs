@@ -2,6 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
+use mcrs_minecraft_worldgen_density::program_error::ScheduleError;
 use mcrs_minecraft_worldgen_density_function::ValueRange;
 
 const QUANTIZATION: f32 = 10_000.0;
@@ -51,20 +52,23 @@ pub(crate) struct SpawnTargets {
 }
 
 impl SpawnTargets {
-    pub(crate) fn new(program: &mut Program, roots: SpawnTargetRoots) -> Option<Self> {
+    pub(crate) fn new(
+        program: &mut Program,
+        roots: SpawnTargetRoots,
+    ) -> Result<Option<Self>, ScheduleError> {
         if roots.targets.is_empty() {
-            return None;
+            return Ok(None);
         }
         let nodes: Vec<NodeId> = roots
             .keys
             .iter()
             .map(|&root| program.root_node(root))
             .collect();
-        Some(Self {
-            keys: program.gather(&nodes),
+        Ok(Some(Self {
+            keys: program.gather(&nodes)?,
             key_count: nodes.len(),
             targets: roots.targets.into(),
-        })
+        }))
     }
 
     pub(crate) fn distance(

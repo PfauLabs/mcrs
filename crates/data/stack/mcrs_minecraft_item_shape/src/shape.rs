@@ -133,7 +133,7 @@ impl Field {
     }
 
     #[must_use]
-    pub const fn written_always(self) -> Self {
+    pub(crate) const fn written_always(self) -> Self {
         Self {
             write: Write::Always,
             ..self
@@ -141,7 +141,7 @@ impl Field {
     }
 
     #[must_use]
-    pub const fn read_leniently(self) -> Self {
+    pub(crate) const fn read_leniently(self) -> Self {
         Self {
             read: Read::Lenient,
             ..self
@@ -149,7 +149,7 @@ impl Field {
     }
 
     #[must_use]
-    pub const fn not_held(self) -> Self {
+    pub(crate) const fn not_held(self) -> Self {
         Self {
             held: Held::No,
             ..self
@@ -188,7 +188,7 @@ pub struct Word {
 
 impl Word {
     #[must_use]
-    pub const fn new(id: i32, name: &'static str) -> Self {
+    pub(crate) const fn new(id: i32, name: &'static str) -> Self {
         Self { id, name }
     }
 }

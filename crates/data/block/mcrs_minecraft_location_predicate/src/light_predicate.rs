@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::location_view::LocationView;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-pub struct LightPredicate {
+pub(crate) struct LightPredicate {
     #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     light: MinMaxBounds<i32>,
 }

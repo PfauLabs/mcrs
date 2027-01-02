@@ -1,7 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "an application has no caller to return an error to"
-)]
 #![recursion_limit = "256"]
 
 mod client_plugins;

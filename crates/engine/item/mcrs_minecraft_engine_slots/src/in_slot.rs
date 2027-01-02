@@ -34,11 +34,6 @@ impl InSlot {
         self.holder
     }
 
-    #[must_use]
-    pub fn index(&self) -> u16 {
-        self.index
-    }
-
     pub fn slot_ref(self) -> SlotRef {
         SlotRef {
             holder: self.holder,

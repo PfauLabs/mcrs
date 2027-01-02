@@ -1,41 +1,17 @@
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::{Commands, On, Res, ResMut};
-use mcrs_minecraft_engine_access::{EditWhitelist, EnforceWhitelist, Whitelist};
-
-use mcrs_minecraft_engine_bus::DisconnectCause;
-
-use crate::check_access_lists::{OnlinePlayers, not_whitelisted_reason};
+use bevy_ecs::prelude::{On, ResMut};
+use mcrs_minecraft_engine_access::{EditWhitelist, Whitelist};
 
 pub(crate) struct WhitelistHostPlugin;
 
 impl Plugin for WhitelistHostPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(apply_whitelist_edit);
-        app.add_observer(enforce_whitelist);
     }
 }
 
-fn apply_whitelist_edit(
-    edit: On<EditWhitelist>,
-    mut whitelist: ResMut<Whitelist>,
-    mut commands: Commands,
-) {
+fn apply_whitelist_edit(edit: On<EditWhitelist>, mut whitelist: ResMut<Whitelist>) {
     if whitelist.apply(edit.event()) {
         whitelist.write_file();
     }
-    if !matches!(*edit, EditWhitelist::Add(_)) && whitelist.enforces() {
-        commands.trigger(EnforceWhitelist);
-    }
-}
-
-fn enforce_whitelist(
-    _: On<EnforceWhitelist>,
-    whitelist: Res<Whitelist>,
-    mut players: OnlinePlayers,
-) {
-    players.disconnect_where(
-        DisconnectCause::NotWhitelisted,
-        &not_whitelisted_reason(),
-        |profile| !whitelist.contains(&profile.id),
-    );
 }

@@ -3,7 +3,8 @@ use derive_more::{From, Into};
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use thiserror::Error;
 
-use crate::{ConnectionState, Decode, EndpointProfile, VarInt};
+use crate::{ConnectionState, EndpointProfile};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 pub const MAX_FRAME_BODY: usize = 2_097_151;
 
@@ -324,12 +325,7 @@ fn joined(first: VarInt, second: VarInt) -> Joined {
 }
 
 fn insert_before_packet(buf: &mut Vec<u8>, start: usize, (prefix, width): Joined) {
-    let end = buf.len();
-    buf.resize(end + width, 0);
-    buf.copy_within(start..end, start + width);
-    if let (Some(slot), Some(prefix)) = (buf.get_mut(start..start + width), prefix.get(..width)) {
-        slot.copy_from_slice(prefix);
-    }
+    buf.splice(start..start, prefix.into_iter().take(width));
 }
 
 pub fn split_frame(buf: &mut BytesMut) -> Result<Bytes, FrameError> {
@@ -736,8 +732,8 @@ mod tests {
     use rand::{RngExt, SeedableRng};
 
     use super::*;
-    use crate::Encode;
-    use crate::VarInt;
+    use mcrs_minecraft_wire::Encode;
+    use mcrs_minecraft_wire::VarInt;
 
     #[global_allocator]
     static GLOBAL: CountingAllocator = CountingAllocator;

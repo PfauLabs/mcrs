@@ -254,7 +254,9 @@ impl PaletteLookup<VoxelId> for &TestRegistry {
         match name {
             "minecraft:air" => Some(AIR),
             "minecraft:stone" => Some(STONE),
-            "minecraft:oak_log" if properties.get("axis") == Some("y") => Some(OAK_LOG_Y),
+            "minecraft:oak_log" if properties.iter().any(|it| it == ("axis", "y")) => {
+                Some(OAK_LOG_Y)
+            }
             "minecraft:oak_log" => Some(OAK_LOG),
             "minecraft:bedrock" => Some(BEDROCK),
             "minecraft:deepslate" => Some(DEEPSLATE),

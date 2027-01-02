@@ -34,7 +34,7 @@ pub(crate) fn on_player_combat_kill(
             RespawnScreen::default()
         }
     };
-    let message = server_text(&packet.message).unwrap_or_else(|| Text::text(""));
+    let message = server_text(&packet.message).unwrap_or_else(|| Text::plain(""));
     killed.write(PlayerKilled {
         message,
         respawn_screen,
@@ -50,11 +50,12 @@ mod tests {
     use mcrs_minecraft_engine_health::{Dying, Health, InitialHealth, spawn_health};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_item_stack_fixtures::raw_text;
-    use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
+    use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ClientCommandAction, ServerboundClientCommand,
     };
+    use mcrs_minecraft_wire::{Decode, VarInt};
 
     use crate::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_client_player::{ClientPlayerPlugin, FoodLevel, RespawnScreen, player_at};
@@ -100,7 +101,7 @@ mod tests {
             connection,
             &ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: raw_text(&<mcrs_minecraft_text::Text>::text("fell"))
+                message: raw_text(&<mcrs_minecraft_text::Text>::plain("fell"))
                     .expect("the text encodes"),
             },
         )
@@ -129,7 +130,7 @@ mod tests {
         session
             .receive(ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: raw_text(&<mcrs_minecraft_text::Text>::text("fell"))
+                message: raw_text(&<mcrs_minecraft_text::Text>::plain("fell"))
                     .expect("the text encodes"),
             })
             .unwrap();

@@ -17,6 +17,7 @@ use super::structure_sites::build_index;
 use super::structure_sites::dimension;
 use mcrs_minecraft_structure_piece::piece::Junction;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
+use mcrs_minecraft_worldgen_seed_map::StartBuffers;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenElement, FrozenStructures, TemplateId,
 };
@@ -157,7 +158,7 @@ fn render(
     element: ElementId,
 ) -> Checked<String> {
     let element = frozen
-        .elements
+        .elements()
         .get(element.0 as usize)
         .or_fault("a frozen element")?;
     match element {
@@ -251,10 +252,10 @@ mod exhaustive {
         let dump = read_dump().expect("the layouts dump");
         assert_eq!(dump.len(), 5, "the dump lost seeds");
         let frozen = frozen_shared();
-        let template_names: HashMap<TemplateId, &ResourceLocationBuf> = frozen
-            .template_ids
-            .iter()
-            .map(|(location, id)| (*id, location))
+        let template_names: HashMap<TemplateId, &ResourceLocationBuf> = (0..)
+            .map(TemplateId)
+            .zip(frozen.templates())
+            .map(|(id, loaded)| (id, &loaded.name))
             .collect();
         let mut cases = 0;
         let mut present = 0;
@@ -265,15 +266,21 @@ mod exhaustive {
             for (dimension_id, structures) in &entry.dimensions {
                 let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
                     .expect("the structure index");
+                let mut buffers = StartBuffers::default();
+                let mut reader = index.reader(&mut buffers);
                 for structure in structures {
-                    let id =
-                        frozen.structure_ids[&ResourceLocationBuf::read(&structure.id).unwrap()];
+                    let id = frozen
+                        .structure_id(&ResourceLocationBuf::read(&structure.id).unwrap())
+                        .unwrap();
                     assert_eq!(structure.cases.len(), 16, "{}: cases", structure.id);
                     for case in &structure.cases {
                         let ColumnPos { x, z } = case.chunk;
                         let label = format!("seed {seed} {} at chunk ({x}, {z})", structure.id);
                         cases += 1;
-                        let ours = index.start_of(case.chunk, id);
+                        let ours = reader
+                            .site(case.chunk, id)
+                            .filter(|site| site.biome_ok)
+                            .and_then(|site| reader.start(case.chunk, id, site));
                         assert_eq!(ours.is_some(), case.start.is_some(), "{label}: present");
                         let pair = ours.as_ref().zip(case.start.as_ref());
                         present += usize::from(pair.is_some());

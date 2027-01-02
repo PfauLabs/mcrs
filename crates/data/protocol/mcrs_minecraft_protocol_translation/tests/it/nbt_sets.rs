@@ -5,10 +5,11 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
-use mcrs_minecraft_protocol::{Decode, Encode, EndpointProfile, VarInt, record_packets};
+use mcrs_minecraft_protocol::{EndpointProfile, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Transform, TranslationBuffers};
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::capture::{records_of, split};
 use crate::known_names::{client_shapes, cursor_and_creative};

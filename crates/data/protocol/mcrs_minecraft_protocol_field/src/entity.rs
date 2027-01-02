@@ -16,13 +16,14 @@ use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_profile::Profile;
-use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
-use mcrs_minecraft_registries::{FromWire, ResolveError, Wire, WireId};
+use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::ResolveError;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{BlockStates, Decode, Encode, Sink};
+use mcrs_minecraft_wire::{FromWire, Result, VarInt, VarLong, WireId};
 use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use mcrs_voxel::BlockPos;
 use uuid::Uuid;
@@ -33,10 +34,10 @@ pub struct MetadataEntry<'a> {
     pub value: MetaDataValue<'a>,
 }
 
-impl mcrs_minecraft_protocol::Encode for MetadataEntry<'_> {
+impl mcrs_minecraft_wire::Encode for MetadataEntry<'_> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         if self.index == METADATA_END {
-            return Err(mcrs_minecraft_protocol::Error::invalid(
+            return Err(mcrs_minecraft_wire::Error::invalid(
                 "an entity data index is the end marker",
             ));
         }
@@ -45,7 +46,7 @@ impl mcrs_minecraft_protocol::Encode for MetadataEntry<'_> {
     }
 }
 
-impl<'a> mcrs_minecraft_protocol::Decode<'a> for MetadataEntry<'a> {
+impl<'a> mcrs_minecraft_wire::Decode<'a> for MetadataEntry<'a> {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         Ok(Self {
             index: u8::decode(r)?,
@@ -65,7 +66,7 @@ pub struct MobLooks {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Metadata<'a>(pub Vec<MetadataEntry<'a>>);
 
-impl mcrs_minecraft_protocol::Encode for Metadata<'_> {
+impl mcrs_minecraft_wire::Encode for Metadata<'_> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         for entry in &self.0 {
             entry.encode(out)?;
@@ -74,7 +75,7 @@ impl mcrs_minecraft_protocol::Encode for Metadata<'_> {
     }
 }
 
-impl<'a> mcrs_minecraft_protocol::Decode<'a> for Metadata<'a> {
+impl<'a> mcrs_minecraft_wire::Decode<'a> for Metadata<'a> {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         let mut entries = Vec::new();
         loop {
@@ -213,13 +214,13 @@ pub enum MetaDataValue<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct OptionalBlockState(pub Option<BlockStateNumber>);
 
-impl mcrs_minecraft_protocol::Encode for OptionalBlockState {
+impl mcrs_minecraft_wire::Encode for OptionalBlockState {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         encode_registry_id(self.0.map_or(0, |state| state.0), out)
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for OptionalBlockState {
+impl mcrs_minecraft_wire::Decode<'_> for OptionalBlockState {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let id = decode_registry_id(r)?;
         Ok(Self((id != 0).then_some(BlockStateNumber(id))))
@@ -229,13 +230,13 @@ impl mcrs_minecraft_protocol::Decode<'_> for OptionalBlockState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct OptionalUnsignedInt(pub Option<u32>);
 
-impl mcrs_minecraft_protocol::Encode for OptionalUnsignedInt {
+impl mcrs_minecraft_wire::Encode for OptionalUnsignedInt {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         VarInt(self.0.map_or(0, |value| value as i32 + 1)).encode(out)
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for OptionalUnsignedInt {
+impl mcrs_minecraft_wire::Decode<'_> for OptionalUnsignedInt {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let raw = VarInt::decode(r)?.0;
         Ok(Self((raw != 0).then(|| raw as u32 - 1)))

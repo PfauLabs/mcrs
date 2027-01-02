@@ -10,5 +10,3 @@ pub mod modern;
 pub mod target;
 pub mod tunnel;
 pub mod water;
-
-pub use target::{CarveShape, carve_ellipsoid};

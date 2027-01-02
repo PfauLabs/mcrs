@@ -16,6 +16,8 @@ pub enum JoinError {
     Refused(Text),
     #[error("the server ended the configuration: {0}")]
     Kicked(Text),
+    #[error("the server asks for the acceptance of its code of conduct")]
+    CodeOfConduct,
     #[error("no login switch mode is known for protocol version {0}")]
     UnknownProtocol(i32),
     #[error("unexpected login packet {0:#04x}")]

@@ -11,8 +11,7 @@ use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, PreparedPart, Subjects, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, Decode, Encode, EncodedBody, EndpointProfile, Packet, PacketDecoder,
-    write_record,
+    CompressionThreshold, EncodedBody, EndpointProfile, Packet, PacketDecoder, write_record,
 };
 use mcrs_minecraft_protocol_translation::{
     HopStates, Installed, PreparedConfiguration, PreparedConfigurationBuilder, Selector, Transform,
@@ -22,6 +21,7 @@ use mcrs_minecraft_protocol_translation_core::{ReaderFacts, SessionState, put_ra
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::test_network;
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::capture::{CAPTURE, records_of, split};
 use crate::copies::{CONFIGURATION, LOGIN};

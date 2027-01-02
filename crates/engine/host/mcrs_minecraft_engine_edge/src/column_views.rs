@@ -10,14 +10,15 @@ use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_column_lifecycle::MAX_SPAWNS_PER_TICK;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, VIEW_MARGIN};
 use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec, clear_scratch, kept_capacity};
+use mcrs_minecraft_protocol::PackedPacket;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::FrameError;
-use mcrs_minecraft_protocol::{PackedPacket, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
     ClientboundChunkCacheRadius, ClientboundForgetLevelChunk, ClientboundPing,
     ClientboundSetChunkCacheCenter,
 };
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
@@ -516,18 +517,12 @@ struct Picks {
 }
 
 impl ColumnViews {
-    #[cfg(any(test, feature = "world-access"))]
+    #[cfg(test)]
     #[must_use]
     pub fn holds(&self, session: PlayerSession, column: ColumnPos) -> bool {
         self.players
             .get(&session)
             .is_some_and(|player| player.state(column) == Some(ColumnState::Sent))
-    }
-
-    #[cfg(feature = "world-access")]
-    #[must_use]
-    pub fn view(&self, session: PlayerSession) -> Option<ChunkTrackingView> {
-        self.players.get(&session).map(|player| player.view)
     }
 
     pub(crate) fn stats(&self) -> EdgeStats {

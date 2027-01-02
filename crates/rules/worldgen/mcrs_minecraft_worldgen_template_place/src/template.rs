@@ -38,9 +38,12 @@ pub struct PosRule {
 
 impl PosRule {
     fn test<R: Random>(&self, world_pos: IVec3, reference: IVec3, rng: &mut R) -> bool {
+        let offset = (world_pos - reference).abs();
         let dist = match self.axis {
-            None => (world_pos - reference).abs().element_sum(),
-            Some(axis) => (world_pos - reference).abs()[axis as usize],
+            None => offset.element_sum(),
+            Some(Axis::X) => offset.x,
+            Some(Axis::Y) => offset.y,
+            Some(Axis::Z) => offset.z,
         };
         let l = &self.linear;
         rng.next_f32()
@@ -518,7 +521,7 @@ fn run_processor<W: WorldGenVolume>(
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Processed {
+struct Processed {
     pub world_pos: IVec3,
     pub template_pos: IVec3,
     pub state: VoxelId,
@@ -890,11 +893,12 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_feature::placer::{
-        BlockLayout, BoxRegion, DeniedAccesses, PropertyLayout, mask_of,
+        BlockLayout, DeniedAccesses, PropertyLayout, mask_of,
     };
     use mcrs_minecraft_worldgen_feature::template::{
         FrozenBlock, FrozenPalette, Template, TemplateBlock,
     };
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const AIR: VoxelId = VoxelId(0);
     const STRUCTURE_BLOCK: VoxelId = VoxelId(1);

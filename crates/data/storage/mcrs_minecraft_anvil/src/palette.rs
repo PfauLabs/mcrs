@@ -2,86 +2,34 @@ use std::borrow::Cow;
 use std::fmt;
 
 use serde::de::{DeserializeSeed, Error, MapAccess, Visitor};
-use serde::ser::{SerializeSeq, SerializeStruct};
+use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use smallvec::SmallVec;
 
-type Span = (u32, u32);
-
-#[inline]
-fn slice(text: &str, span: Span) -> &str {
-    &text[span.0 as usize..(span.0 + span.1) as usize]
+#[derive(Debug)]
+pub(crate) struct NamedEntry {
+    name: Box<str>,
+    properties: Box<[NamedProperty]>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct BlockStateList {
-    text: String,
-    entries: Vec<Entry>,
-    props: Vec<(Span, Span)>,
+#[derive(Debug)]
+struct NamedProperty {
+    key: Box<str>,
+    value: Box<str>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Entry {
-    name: Span,
-    props: Span,
-}
-
-impl BlockStateList {
-    pub(crate) fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    pub(crate) fn get(&self, index: usize) -> Option<(&str, ListedProperties<'_>)> {
-        let entry = self.entries.get(index)?;
-        let start = entry.props.0 as usize;
-        let props = self.props.get(start..start + entry.props.1 as usize)?;
-        Some((
-            slice(&self.text, entry.name),
-            ListedProperties {
-                text: &self.text,
-                props,
-            },
-        ))
-    }
-
-    fn push_str(&mut self, value: &str) -> Span {
-        let start = self.text.len() as u32;
-        self.text.push_str(value);
-        (start, value.len() as u32)
-    }
-
-    pub(crate) fn push<'p>(
-        &mut self,
-        name: &str,
-        properties: impl IntoIterator<Item = (&'p str, &'p str)>,
-    ) {
-        let name = self.push_str(name);
-        let start = self.props.len() as u32;
-        for (key, value) in properties {
-            let key = self.push_str(key);
-            let value = self.push_str(value);
-            self.props.push((key, value));
+impl NamedEntry {
+    pub(crate) fn new(name: &str, properties: &[(&str, &str)]) -> Self {
+        Self {
+            name: name.into(),
+            properties: properties
+                .iter()
+                .map(|&(key, value)| NamedProperty {
+                    key: key.into(),
+                    value: value.into(),
+                })
+                .collect(),
         }
-        let props = (start, self.props.len() as u32 - start);
-        self.entries.push(Entry { name, props });
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct ListedProperties<'a> {
-    text: &'a str,
-    props: &'a [(Span, Span)],
-}
-
-impl<'a> ListedProperties<'a> {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.props.is_empty()
-    }
-
-    pub(crate) fn iter(&self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
-        self.props
-            .iter()
-            .map(|&(k, v)| (slice(self.text, k), slice(self.text, v)))
     }
 }
 
@@ -91,10 +39,6 @@ type Text<'a> = Cow<'a, str>;
 pub struct Properties<'a>(&'a [(Text<'a>, Text<'a>)]);
 
 impl<'a> Properties<'a> {
-    pub fn get(&self, key: &str) -> Option<&'a str> {
-        self.iter().find(|&(k, _)| k == key).map(|(_, v)| v)
-    }
-
     pub fn iter(&self) -> impl Iterator<Item = (&'a str, &'a str)> + '_ {
         self.0.iter().map(|(k, v)| (&**k, &**v))
     }
@@ -115,40 +59,27 @@ pub trait PaletteLookup<V> {
     fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<V>;
 }
 
-impl Serialize for BlockStateList {
+impl Serialize for NamedEntry {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut seq = serializer.serialize_seq(Some(self.len()))?;
-        for (name, properties) in (0..self.len()).filter_map(|index| self.get(index)) {
-            if properties.is_empty() {
-                seq.serialize_element(name)?;
-            } else {
-                seq.serialize_element(&BlockState {
-                    id: name,
-                    properties,
-                })?;
-            }
+        if self.properties.is_empty() {
+            return serializer.serialize_str(&self.name);
         }
-        seq.end()
-    }
-}
-
-struct BlockState<'a> {
-    id: &'a str,
-    properties: ListedProperties<'a>,
-}
-
-impl Serialize for BlockState<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut state = serializer.serialize_struct("BlockState", 2)?;
-        state.serialize_field("id", self.id)?;
-        state.serialize_field("properties", &self.properties)?;
+        state.serialize_field("id", &self.name)?;
+        state.serialize_field("properties", &NamedProperties(&self.properties))?;
         state.end()
     }
 }
 
-impl Serialize for ListedProperties<'_> {
+struct NamedProperties<'a>(&'a [NamedProperty]);
+
+impl Serialize for NamedProperties<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_map(self.iter())
+        serializer.collect_map(
+            self.0
+                .iter()
+                .map(|property| (&property.key, &property.value)),
+        )
     }
 }
 

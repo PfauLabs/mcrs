@@ -9,7 +9,7 @@ pub(crate) async fn advance<H: Host>(host: &mut H, ticks: u32) -> anyhow::Result
         commands.push(format!("tick step {ticks}"));
     }
     let deadline = time::Instant::now() + Duration::from_secs(5);
-    let status = console_before(host, &commands, deadline)?;
+    let status = console_before(host, &commands, deadline, time::Instant::now)?;
     anyhow::ensure!(
         status.iter().any(|line| line == "The game is frozen"),
         "expected a frozen server, got {status:?}"
@@ -18,7 +18,7 @@ pub(crate) async fn advance<H: Host>(host: &mut H, ticks: u32) -> anyhow::Result
     let target = start + i64::from(ticks);
     let query = ["time query gametime".to_owned()];
     loop {
-        let current = game_time(&console_before(host, &query, deadline)?)?;
+        let current = game_time(&console_before(host, &query, deadline, time::Instant::now)?)?;
         if current == target {
             return Ok(());
         }
@@ -38,16 +38,11 @@ pub(crate) fn console_before<H: Host>(
     host: &mut H,
     lines: &[String],
     deadline: time::Instant,
+    mut now: impl FnMut() -> time::Instant,
 ) -> anyhow::Result<Vec<String>> {
-    anyhow::ensure!(
-        time::Instant::now() < deadline,
-        "console checkpoint timed out"
-    );
+    anyhow::ensure!(now() < deadline, "console checkpoint timed out");
     let output = host.console_before(lines, deadline.into_std())?;
-    anyhow::ensure!(
-        time::Instant::now() < deadline,
-        "console checkpoint timed out"
-    );
+    anyhow::ensure!(now() < deadline, "console checkpoint timed out");
     Ok(output)
 }
 
@@ -87,9 +82,8 @@ mod tests {
         fn console_before(
             &mut self,
             _lines: &[String],
-            deadline: Instant,
+            _deadline: Instant,
         ) -> anyhow::Result<Vec<String>> {
-            std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
             Ok(vec!["The game time is 42 tick(s)".to_owned()])
         }
 
@@ -100,11 +94,14 @@ mod tests {
 
     #[test]
     fn console_reply_at_deadline_is_rejected_even_when_it_contains_the_target() {
-        let deadline = time::Instant::now() + Duration::from_millis(10);
+        let start = time::Instant::now();
+        let deadline = start + Duration::from_millis(10);
+        let mut times = [start, deadline].into_iter();
         let result = console_before(
             &mut LateConsole,
             &["time query gametime".to_owned()],
             deadline,
+            || times.next().unwrap(),
         );
         assert!(
             result.unwrap_err().to_string().contains("timed out"),

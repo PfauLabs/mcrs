@@ -62,6 +62,7 @@ mcrs_minecraft_core.workspace = true
 objc2-metal = { version = "0.3", default-features = false, features = ["std", "MTLCaptureManager", "MTLDevice"] }
 
 [dev-dependencies]
+mcrs_minecraft_resource_fixtures.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true
@@ -73,7 +74,6 @@ mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_registry_receive.workspace = true
-mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_snbt.workspace = true
 serde.workspace = true
 serde_json.workspace = true

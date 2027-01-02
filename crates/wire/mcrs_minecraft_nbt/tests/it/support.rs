@@ -221,7 +221,7 @@ pub(crate) fn positive_zero(mut bytes: &[u8]) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {
-    let path = mcrs_minecraft_fixtures::workspace_root()
+    let path = mcrs_minecraft_dev_machine::workspace_root()
         .expect("the workspace root")
         .join("docs/spec/fixtures")
         .join(name);

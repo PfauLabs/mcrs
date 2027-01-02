@@ -152,12 +152,12 @@ impl FallingBlockTable {
     }
 
     #[must_use]
-    pub fn holds_water(&self, state: BlockStateId) -> bool {
+    pub(crate) fn holds_water(&self, state: BlockStateId) -> bool {
         self.flags(state).contains(StateFlags::HOLDS_WATER)
     }
 
     #[must_use]
-    pub fn is_concrete_powder(&self, state: BlockStateId) -> bool {
+    pub(crate) fn is_concrete_powder(&self, state: BlockStateId) -> bool {
         self.row(state).is_some_and(|row| row.concrete.is_some())
     }
 
@@ -199,8 +199,9 @@ impl FallingBlockTable {
     }
 }
 
-pub const GRAVITY_BLOCKS: TagKey<'static, Block> = TagKey::new(rl!("mcrs:gravity_blocks"));
-pub const BREAKS_AFTER_FALL: TagKey<'static, Block> = TagKey::new(rl!("mcrs:breaks_after_fall"));
+const GRAVITY_BLOCKS: TagKey<'static, Block> = TagKey::new(rl!("mcrs:gravity_blocks"));
+pub(crate) const BREAKS_AFTER_FALL: TagKey<'static, Block> =
+    TagKey::new(rl!("mcrs:breaks_after_fall"));
 
 bitflags::bitflags! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::identifier_rows::{ROWS, outcome};
 

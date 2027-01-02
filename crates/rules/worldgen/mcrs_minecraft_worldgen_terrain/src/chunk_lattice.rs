@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen::beard::{Beard, BeardBuffers};
@@ -116,7 +116,11 @@ pub(crate) fn chunk_cells(
         return None;
     }
     Some(SampleGrid::new(
-        IVec3::new(16 / cell.x, height / cell.y, 16 / cell.z),
+        UVec3::new(
+            (16 / cell.x) as u32,
+            (height / cell.y) as u32,
+            (16 / cell.z) as u32,
+        ),
         IVec3::new(block_x, noise_router.noise.min_y, block_z),
         step,
     ))
@@ -124,7 +128,11 @@ pub(crate) fn chunk_cells(
 
 pub(crate) fn cell_nodes(cells: &SampleGrid, rows: i32) -> SampleGrid {
     SampleGrid::new(
-        IVec3::new(cells.size().x + 1, rows, cells.size().z + 1),
+        UVec3::new(
+            (cells.size().x + 1) as u32,
+            rows as u32,
+            (cells.size().z + 1) as u32,
+        ),
         cells.min_block(),
         cells.step(),
     )
@@ -156,7 +164,7 @@ impl DensityBuffers {
                             cells.block_y(cell_y),
                             cells.block_z(cell_z),
                         );
-                        beard.intersects(&SampleGrid::dense(cells.step_block(), world))
+                        beard.intersects(&SampleGrid::dense(cells.step_block().as_uvec3(), world))
                     })
                 })
             })
@@ -359,7 +367,7 @@ impl LatticeBlocks<'_> {
     ) -> Option<()> {
         let volume = &self.volume;
         let part = SampleGrid::new(
-            size,
+            size.as_uvec3(),
             IVec3::new(
                 volume.block_x(origin.x),
                 volume.block_y(origin.y),
@@ -408,7 +416,7 @@ mod tests {
 
     #[test]
     fn a_lattice_node_does_not_depend_on_the_volume_around_it() {
-        use glam::IVec3;
+        use glam::{IVec3, UVec3};
 
         let router = build_settings_router("overworld", 777).unwrap().router;
         let step = router.cell_size().expect("the router has a cell lattice");
@@ -423,7 +431,7 @@ mod tests {
         fill.extend_lattice(&router, &cells, &mut planes);
         let ws = &mut fill.ws;
         let part = SampleGrid::new(
-            IVec3::new(4, rows, 4),
+            UVec3::new(4, rows as u32, 4),
             IVec3::new(cell.x, min_y, cell.z),
             step,
         );
@@ -603,7 +611,7 @@ mod tests {
                         chunk.block_y(at.y),
                         chunk.block_z(at.z),
                     );
-                    let volume = SampleGrid::dense(cell, min);
+                    let volume = SampleGrid::dense(cell.as_uvec3(), min);
                     let verdict = fill.classify_cell(router, at, &volume, &mut fluid);
                     fill.lattice.corner_bounds(at, &mut fill.corners);
                     let Some(bound) = router.final_density_cell_bounds(

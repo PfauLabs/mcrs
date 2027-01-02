@@ -504,21 +504,11 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
         count: i32,
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let end = output.len();
-        self.put_var_int(count, output)?;
-        let size = output.len().saturating_sub(end);
-        output
-            .get_mut(count_at..)
-            .ok_or(self.bad())?
-            .rotate_right(size);
-        let old = count_at.saturating_add(size)..items.saturating_add(size);
-        let removed = old.len();
-        output
-            .get_mut(old.start..)
-            .filter(|tail| tail.len() >= removed)
-            .ok_or(self.bad())?
-            .rotate_left(removed);
-        output.truncate(output.len().saturating_sub(removed));
+        if output.get(count_at..items).is_none() {
+            return Err(self.bad());
+        }
+        let count = VarInt(count).to_bytes();
+        output.splice(count_at..items, count.as_slice().iter().copied());
         Ok(())
     }
 

@@ -9,7 +9,6 @@ use mcrs_test_alloc::process_totals;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
@@ -19,6 +18,7 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Teleport, TranslateError,
 };
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::driver::{Packet, hop_up, id, lengthed, unlengthed};
 use mcrs_minecraft_item_shape::SHAPES_776;

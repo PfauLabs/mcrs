@@ -26,7 +26,7 @@ pub struct Bits {
 }
 
 impl Bits {
-    pub const MAX: u32 = 32;
+    pub(crate) const MAX: u32 = 32;
 
     #[must_use]
     pub fn new(width: u32) -> Option<Self> {
@@ -40,7 +40,7 @@ impl Bits {
     }
 
     #[must_use]
-    pub const fn holding(max: NonZeroU32) -> Self {
+    pub(crate) const fn holding(max: NonZeroU32) -> Self {
         let width = NonZeroU8::MIN.saturating_add(max.ilog2() as u8);
         Self {
             width,
@@ -56,7 +56,7 @@ impl Bits {
 
     #[inline]
     #[must_use]
-    pub const fn entries_per_long(self) -> NonZeroUsize {
+    pub(crate) const fn entries_per_long(self) -> NonZeroUsize {
         self.per_long
     }
 }
@@ -92,10 +92,6 @@ impl<'a> PackedArray<'a> {
     pub fn packed_len(bits: Bits, entry_count: usize) -> usize {
         let per_long = bits.entries_per_long();
         entry_count / per_long + usize::from(entry_count % per_long != 0)
-    }
-
-    pub fn pack_from<T>(bits: Bits, cells: &[T], id: impl FnMut(&T) -> u32) -> Box<[i64]> {
-        Self::pack_words(bits, cells, id).collect()
     }
 
     pub fn pack_words<'c, T>(
@@ -161,7 +157,7 @@ impl<'a> PackedArray<'a> {
     }
 
     #[must_use]
-    pub fn first_entry_past(self, limit: usize) -> Option<u16> {
+    pub(crate) fn first_entry_past(self, limit: usize) -> Option<u16> {
         if !self.any_entry_past(limit) {
             return None;
         }

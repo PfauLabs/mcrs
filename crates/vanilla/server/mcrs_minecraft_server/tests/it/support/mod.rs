@@ -1,20 +1,23 @@
+use mcrs_engine_store::{DiskRead, VersionedChunk};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
-use bevy_app::App;
+use bevy_app::{App, Last, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
+use mcrs_minecraft_dimension_job_fixtures::TickEndJobs;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
@@ -30,17 +33,24 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
+use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_mob_effect::Effect;
+use mcrs_minecraft_mob_effect::EffectDuration;
+use mcrs_minecraft_mob_effect::EffectFlags;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registries::{Registries, Resolver};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{TestCorpus, TestLoaded, item_table, tag_members};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_world_preset::FlatSettings;
 use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
 use mcrs_minecraft_world_preset::dimension::{DimensionEntries, DimensionEntry, bake};
@@ -56,14 +66,12 @@ use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -82,6 +90,7 @@ use mcrs_minecraft_simulation::CellWrite;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::{self, PlayServer};
@@ -141,7 +150,7 @@ pub fn flat_template(dimension_type: impl std::fmt::Display) -> DimensionTemplat
 }
 
 pub fn air_section() -> ChunkBlocks {
-    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR))
+    ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR))
 }
 
 pub fn flat_without_layers() -> ChunkGenerator {
@@ -250,10 +259,7 @@ pub fn column_sections(
                 .next()
                 .map(|section| (section.block_states, section.biomes))
                 .unwrap_or_default();
-            Some((
-                mcrs_minecraft_chunk::VoxelPalette(blocks.unwrap_or_default()),
-                mcrs_minecraft_chunk::VoxelPalette(biomes.unwrap_or_default()),
-            ))
+            Some((blocks.unwrap_or_default(), biomes.unwrap_or_default()))
         })
         .collect()
 }
@@ -363,7 +369,17 @@ pub enum Out {
 #[derive(Resource, Default)]
 pub struct Captured(pub Vec<Out>);
 
-pub fn capture(
+#[derive(Clone)]
+pub struct CapturePlugin;
+
+impl Plugin for CapturePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Captured>();
+        app.add_systems(Last, capture.before(TickEndJobs));
+    }
+}
+
+fn capture(
     mut packets: MessageReader<OutboundPlayerPacket>,
     mut changes: MessageReader<ColumnChange>,
     mut acks: MessageReader<BlockActionAck>,
@@ -402,8 +418,54 @@ pub fn write_block(world: &mut World, pos: BlockPos, state: BlockStateId, flags:
 }
 
 pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
-    server.ticks_all(n);
-    std::mem::take(&mut server.world().resource_mut::<Captured>().0)
+    server.ticks_all_to(n, take_captured).1
+}
+
+pub fn set_game_mode(server: &PlayServer, player: Entity, mode: GameMode) {
+    server.at_tick_start(move |world| {
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = mode;
+    });
+}
+
+pub fn give_effect(
+    server: &PlayServer,
+    player: Entity,
+    kind: MobEffect,
+    amplifier: u8,
+    duration: u32,
+) {
+    let effect = Effect::new(
+        kind,
+        amplifier,
+        EffectDuration::Ticks(duration),
+        EffectFlags::default(),
+    );
+    let mut effects = ActiveEffects::default();
+    let _ = effects.add(effect, &mut Vec::new());
+    server.at_tick_start(move |world| {
+        world.entity_mut(player).insert(effects);
+    });
+}
+
+pub fn game_mode_of(world: &mut World, player: Entity) -> GameMode {
+    world.get::<PlayerGameMode>(player).unwrap().0
+}
+
+#[derive(Clone, Copy)]
+pub struct Pose {
+    pub position: DVec3,
+    pub pending: Option<i32>,
+}
+
+pub fn pose(world: &World, player: Entity) -> Pose {
+    Pose {
+        position: world.get::<Transform>(player).unwrap().translation,
+        pending: host_app::pending_teleport(world, player).map(|(id, _)| id),
+    }
+}
+
+pub fn take_captured(world: &mut World) -> Vec<Out> {
+    std::mem::take(&mut world.resource_mut::<Captured>().0)
 }
 
 pub fn access_server(access: AccessPlugin) -> PlayServer {
@@ -444,7 +506,7 @@ pub fn temp_file(prefix: &str, test: &str) -> PathBuf {
 }
 
 pub fn named(key: &'static str, name: &str) -> Text<Named> {
-    Text::translate(key, vec![Text::text(name.to_owned())])
+    Text::translate(key, vec![Text::plain(name.to_owned())])
 }
 
 pub fn unwrapped(reply: &Text<Named>) -> &Text<Named> {
@@ -520,7 +582,7 @@ pub fn block_definitions() -> &'static BlockDefinitions {
 
 pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
     use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style};
-    let mut text = Text::text(player.to_owned()).styled(
+    let mut text = Text::plain(player.to_owned()).styled(
         Style::new()
             .click(ClickEvent::SuggestCommand {
                 command: format!("/tell {player} ").into(),
@@ -530,7 +592,7 @@ pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
     text.style.hover_event = Some(HoverEvent::ShowEntity {
         id: ResourceKeyBuf::from_location(ResourceLocationBuf::new("minecraft", "player").unwrap()),
         uuid,
-        name: Some(Text::text(player.to_owned())),
+        name: Some(Text::plain(player.to_owned())),
     });
     text
 }
@@ -613,9 +675,8 @@ pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
     .expect("the packet packs")
 }
 
-pub fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
+pub fn add_section(world: &mut World, dimension: Entity, pos: BlockPos) {
     let section_pos = SectionPos::from(pos);
-    let world = server.world();
     if world
         .get::<SectionIndex>(dimension)
         .unwrap()
@@ -646,4 +707,11 @@ pub fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
         dimension,
         SectionStage::Loaded,
     ));
+}
+
+pub fn found<C>(read: DiskRead<C>) -> Option<VersionedChunk<C>> {
+    match read {
+        DiskRead::Missing => None,
+        DiskRead::Found(chunk) | DiskRead::Recovered(chunk) => Some(chunk),
+    }
 }

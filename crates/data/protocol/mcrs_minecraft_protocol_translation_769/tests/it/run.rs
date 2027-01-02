@@ -6,7 +6,6 @@ use std::sync::LazyLock;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound::REGISTRY_DATA;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SYSTEM_CHAT;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::SET_CREATIVE_MODE_SLOT;
@@ -19,6 +18,7 @@ use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::json_to_text;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 

@@ -1,5 +1,5 @@
 use crate::chunk_lattice::{CellFill, DensityBuffers, KEPT_COLUMNS, LatticePlanes, chunk_cells};
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -32,7 +32,7 @@ impl Default for FillCache {
 }
 
 impl FillCache {
-    pub fn with_capacity(columns: usize) -> Self {
+    pub(crate) fn with_capacity(columns: usize) -> Self {
         Self {
             owner: None,
             planes: LatticePlanes::with_capacity(columns),
@@ -41,7 +41,7 @@ impl FillCache {
         }
     }
 
-    pub fn retarget(&mut self, router: &NoiseRouter) {
+    fn retarget(&mut self, router: &NoiseRouter) {
         let owner = router.key();
         if self.owner != Some(owner) {
             self.owner = Some(owner);
@@ -85,7 +85,7 @@ impl FillCache {
         })
     }
 
-    pub fn fill_column_blocks<'a>(
+    pub(crate) fn fill_column_blocks<'a>(
         &mut self,
         column: &mut ColumnBlocks,
         section_x: i32,
@@ -149,7 +149,7 @@ impl FillCache {
                         continue;
                     };
                     let base = IVec3::new(cell_x * cell.x, world.y & 15, cell_z * cell.z);
-                    let grid = SampleGrid::dense(cell, world);
+                    let grid = SampleGrid::dense(cell.as_uvec3(), world);
                     let verdict = if beard.is_some_and(|beard| beard.reaches(&grid)) {
                         CellFill::Mixed
                     } else {
@@ -221,7 +221,7 @@ fn fill_column_dense(
             continue;
         }
         let volume = SampleGrid::dense(
-            IVec3::splat(16),
+            UVec3::splat(16),
             IVec3::new(block_x, section_min_y, block_z),
         );
         fill_blocks(
@@ -246,7 +246,7 @@ fn record_tops(tops: &mut [i32; 256], base: IVec3, cell: IVec3, top: i32) {
     }
 }
 
-fn raise_top(tops: &mut [i32; 256], x: i32, z: i32, top: i32) {
+pub(crate) fn raise_top(tops: &mut [i32; 256], x: i32, z: i32, top: i32) {
     if let Some(slot) = tops.get_mut((z * 16 + x) as usize) {
         *slot = (*slot).max(top);
     }
@@ -292,7 +292,7 @@ fn fill_blocks(
         ..
     } = fill;
     density.clear();
-    density.resize(volume.len(), 0.0);
+    density.resize(volume.point_count(), 0.0);
     noise_router.fill_final_density(ws, volume, density);
     if let Some(beard) = beard {
         beard.fill(volume, density, beard_buffers);
@@ -329,7 +329,7 @@ fn fill_blocks(
     }
 }
 
-pub struct FilledBlocks<'a> {
+pub(crate) struct FilledBlocks<'a> {
     pub tops: [i32; 256],
     pub fluid: FluidField<'a>,
 }

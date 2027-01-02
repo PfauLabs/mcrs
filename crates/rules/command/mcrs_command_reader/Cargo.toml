@@ -14,3 +14,4 @@ workspace = true
 
 [dependencies]
 mcrs_command_syntax.workspace = true
+mcrs_minecraft_snbt.workspace = true

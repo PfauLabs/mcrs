@@ -61,395 +61,95 @@ use crate::PotionEffect;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
 impl Potion {
-    #[expect(clippy::too_many_lines, reason = "one arm per potion the game ships")]
     pub const fn effects(self) -> &'static [PotionEffect] {
         match self {
-            Self::Awkward => &[],
-            Self::FireResistance => &[PotionEffect {
-                effect: MobEffect::FireResistance,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Freezing => &[PotionEffect {
-                effect: MobEffect::Freezing,
-                amplifier: 0,
-                duration: 900,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Harming => &[PotionEffect {
-                effect: MobEffect::InstantDamage,
-                amplifier: 0,
-                duration: 1,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Healing => &[PotionEffect {
-                effect: MobEffect::InstantHealth,
-                amplifier: 0,
-                duration: 1,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Infested => &[PotionEffect {
-                effect: MobEffect::Infested,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Invisibility => &[PotionEffect {
-                effect: MobEffect::Invisibility,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Leaping => &[PotionEffect {
-                effect: MobEffect::JumpBoost,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongFireResistance => &[PotionEffect {
-                effect: MobEffect::FireResistance,
-                amplifier: 0,
-                duration: 9600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongFreezing => &[PotionEffect {
-                effect: MobEffect::Freezing,
-                amplifier: 0,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongInvisibility => &[PotionEffect {
-                effect: MobEffect::Invisibility,
-                amplifier: 0,
-                duration: 9600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongLeaping => &[PotionEffect {
-                effect: MobEffect::JumpBoost,
-                amplifier: 0,
-                duration: 9600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongNightVision => &[PotionEffect {
-                effect: MobEffect::NightVision,
-                amplifier: 0,
-                duration: 9600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongPoison => &[PotionEffect {
-                effect: MobEffect::Poison,
-                amplifier: 0,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongRegeneration => &[PotionEffect {
-                effect: MobEffect::Regeneration,
-                amplifier: 0,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongSlowFalling => &[PotionEffect {
-                effect: MobEffect::SlowFalling,
-                amplifier: 0,
-                duration: 4800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongSlowness => &[PotionEffect {
-                effect: MobEffect::Slowness,
-                amplifier: 0,
-                duration: 4800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongStrength => &[PotionEffect {
-                effect: MobEffect::Strength,
-                amplifier: 0,
-                duration: 9600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongSwiftness => &[PotionEffect {
-                effect: MobEffect::Speed,
-                amplifier: 0,
-                duration: 9600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongTurtleMaster => &[
-                PotionEffect {
-                    effect: MobEffect::Slowness,
-                    amplifier: 3,
-                    duration: 800,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                },
-                PotionEffect {
-                    effect: MobEffect::Resistance,
-                    amplifier: 2,
-                    duration: 800,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                },
-            ],
-            Self::LongWaterBreathing => &[PotionEffect {
-                effect: MobEffect::WaterBreathing,
-                amplifier: 0,
-                duration: 9600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::LongWeakness => &[PotionEffect {
-                effect: MobEffect::Weakness,
-                amplifier: 0,
-                duration: 4800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Luck => &[PotionEffect {
-                effect: MobEffect::Luck,
-                amplifier: 0,
-                duration: 6000,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Mundane => &[],
-            Self::NightVision => &[PotionEffect {
-                effect: MobEffect::NightVision,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Oozing => &[PotionEffect {
-                effect: MobEffect::Oozing,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Poison => &[PotionEffect {
-                effect: MobEffect::Poison,
-                amplifier: 0,
-                duration: 900,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Regeneration => &[PotionEffect {
-                effect: MobEffect::Regeneration,
-                amplifier: 0,
-                duration: 900,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::SlowFalling => &[PotionEffect {
-                effect: MobEffect::SlowFalling,
-                amplifier: 0,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Slowness => &[PotionEffect {
-                effect: MobEffect::Slowness,
-                amplifier: 0,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Strength => &[PotionEffect {
-                effect: MobEffect::Strength,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongHarming => &[PotionEffect {
-                effect: MobEffect::InstantDamage,
-                amplifier: 1,
-                duration: 1,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongHealing => &[PotionEffect {
-                effect: MobEffect::InstantHealth,
-                amplifier: 1,
-                duration: 1,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongLeaping => &[PotionEffect {
-                effect: MobEffect::JumpBoost,
-                amplifier: 1,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongPoison => &[PotionEffect {
-                effect: MobEffect::Poison,
-                amplifier: 1,
-                duration: 432,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongRegeneration => &[PotionEffect {
-                effect: MobEffect::Regeneration,
-                amplifier: 1,
-                duration: 450,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongSlowness => &[PotionEffect {
-                effect: MobEffect::Slowness,
-                amplifier: 3,
-                duration: 400,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongStrength => &[PotionEffect {
-                effect: MobEffect::Strength,
-                amplifier: 1,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongSwiftness => &[PotionEffect {
-                effect: MobEffect::Speed,
-                amplifier: 1,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::StrongTurtleMaster => &[
-                PotionEffect {
-                    effect: MobEffect::Slowness,
-                    amplifier: 5,
-                    duration: 400,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                },
-                PotionEffect {
-                    effect: MobEffect::Resistance,
-                    amplifier: 3,
-                    duration: 400,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                },
-            ],
-            Self::Swiftness => &[PotionEffect {
-                effect: MobEffect::Speed,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Thick => &[],
-            Self::TurtleMaster => &[
-                PotionEffect {
-                    effect: MobEffect::Slowness,
-                    amplifier: 3,
-                    duration: 400,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                },
-                PotionEffect {
-                    effect: MobEffect::Resistance,
-                    amplifier: 2,
-                    duration: 400,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                },
-            ],
-            Self::Water => &[],
-            Self::WaterBreathing => &[PotionEffect {
-                effect: MobEffect::WaterBreathing,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Weakness => &[PotionEffect {
-                effect: MobEffect::Weakness,
-                amplifier: 0,
-                duration: 1800,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::Weaving => &[PotionEffect {
-                effect: MobEffect::Weaving,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
-            Self::WindCharged => &[PotionEffect {
-                effect: MobEffect::WindCharged,
-                amplifier: 0,
-                duration: 3600,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-            }],
+            Self::Awkward => const { &[] },
+            Self::FireResistance => {
+                const { &[PotionEffect::new(MobEffect::FireResistance, 0, 3600)] }
+            }
+            Self::Freezing => const { &[PotionEffect::new(MobEffect::Freezing, 0, 900)] },
+            Self::Harming => const { &[PotionEffect::new(MobEffect::InstantDamage, 0, 1)] },
+            Self::Healing => const { &[PotionEffect::new(MobEffect::InstantHealth, 0, 1)] },
+            Self::Infested => const { &[PotionEffect::new(MobEffect::Infested, 0, 3600)] },
+            Self::Invisibility => const { &[PotionEffect::new(MobEffect::Invisibility, 0, 3600)] },
+            Self::Leaping => const { &[PotionEffect::new(MobEffect::JumpBoost, 0, 3600)] },
+            Self::LongFireResistance => {
+                const { &[PotionEffect::new(MobEffect::FireResistance, 0, 9600)] }
+            }
+            Self::LongFreezing => const { &[PotionEffect::new(MobEffect::Freezing, 0, 1800)] },
+            Self::LongInvisibility => {
+                const { &[PotionEffect::new(MobEffect::Invisibility, 0, 9600)] }
+            }
+            Self::LongLeaping => const { &[PotionEffect::new(MobEffect::JumpBoost, 0, 9600)] },
+            Self::LongNightVision => {
+                const { &[PotionEffect::new(MobEffect::NightVision, 0, 9600)] }
+            }
+            Self::LongPoison => const { &[PotionEffect::new(MobEffect::Poison, 0, 1800)] },
+            Self::LongRegeneration => {
+                const { &[PotionEffect::new(MobEffect::Regeneration, 0, 1800)] }
+            }
+            Self::LongSlowFalling => {
+                const { &[PotionEffect::new(MobEffect::SlowFalling, 0, 4800)] }
+            }
+            Self::LongSlowness => const { &[PotionEffect::new(MobEffect::Slowness, 0, 4800)] },
+            Self::LongStrength => const { &[PotionEffect::new(MobEffect::Strength, 0, 9600)] },
+            Self::LongSwiftness => const { &[PotionEffect::new(MobEffect::Speed, 0, 9600)] },
+            Self::LongTurtleMaster => {
+                const {
+                    &[
+                        PotionEffect::new(MobEffect::Slowness, 3, 800),
+                        PotionEffect::new(MobEffect::Resistance, 2, 800),
+                    ]
+                }
+            }
+            Self::LongWaterBreathing => {
+                const { &[PotionEffect::new(MobEffect::WaterBreathing, 0, 9600)] }
+            }
+            Self::LongWeakness => const { &[PotionEffect::new(MobEffect::Weakness, 0, 4800)] },
+            Self::Luck => const { &[PotionEffect::new(MobEffect::Luck, 0, 6000)] },
+            Self::Mundane => const { &[] },
+            Self::NightVision => const { &[PotionEffect::new(MobEffect::NightVision, 0, 3600)] },
+            Self::Oozing => const { &[PotionEffect::new(MobEffect::Oozing, 0, 3600)] },
+            Self::Poison => const { &[PotionEffect::new(MobEffect::Poison, 0, 900)] },
+            Self::Regeneration => const { &[PotionEffect::new(MobEffect::Regeneration, 0, 900)] },
+            Self::SlowFalling => const { &[PotionEffect::new(MobEffect::SlowFalling, 0, 1800)] },
+            Self::Slowness => const { &[PotionEffect::new(MobEffect::Slowness, 0, 1800)] },
+            Self::Strength => const { &[PotionEffect::new(MobEffect::Strength, 0, 3600)] },
+            Self::StrongHarming => const { &[PotionEffect::new(MobEffect::InstantDamage, 1, 1)] },
+            Self::StrongHealing => const { &[PotionEffect::new(MobEffect::InstantHealth, 1, 1)] },
+            Self::StrongLeaping => const { &[PotionEffect::new(MobEffect::JumpBoost, 1, 1800)] },
+            Self::StrongPoison => const { &[PotionEffect::new(MobEffect::Poison, 1, 432)] },
+            Self::StrongRegeneration => {
+                const { &[PotionEffect::new(MobEffect::Regeneration, 1, 450)] }
+            }
+            Self::StrongSlowness => const { &[PotionEffect::new(MobEffect::Slowness, 3, 400)] },
+            Self::StrongStrength => const { &[PotionEffect::new(MobEffect::Strength, 1, 1800)] },
+            Self::StrongSwiftness => const { &[PotionEffect::new(MobEffect::Speed, 1, 1800)] },
+            Self::StrongTurtleMaster => {
+                const {
+                    &[
+                        PotionEffect::new(MobEffect::Slowness, 5, 400),
+                        PotionEffect::new(MobEffect::Resistance, 3, 400),
+                    ]
+                }
+            }
+            Self::Swiftness => const { &[PotionEffect::new(MobEffect::Speed, 0, 3600)] },
+            Self::Thick => const { &[] },
+            Self::TurtleMaster => {
+                const {
+                    &[
+                        PotionEffect::new(MobEffect::Slowness, 3, 400),
+                        PotionEffect::new(MobEffect::Resistance, 2, 400),
+                    ]
+                }
+            }
+            Self::Water => const { &[] },
+            Self::WaterBreathing => {
+                const { &[PotionEffect::new(MobEffect::WaterBreathing, 0, 3600)] }
+            }
+            Self::Weakness => const { &[PotionEffect::new(MobEffect::Weakness, 0, 1800)] },
+            Self::Weaving => const { &[PotionEffect::new(MobEffect::Weaving, 0, 3600)] },
+            Self::WindCharged => const { &[PotionEffect::new(MobEffect::WindCharged, 0, 3600)] },
         }
     }
 }

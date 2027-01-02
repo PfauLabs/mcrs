@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::VERSION;
-use mcrs_voxel::{BlockPos, ColumnPos, LocalPos};
+use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::hash::Hash;
 
@@ -60,42 +60,6 @@ pub struct ChunkDecodeReport {
 impl ChunkDecodeReport {
     pub fn is_clean(&self) -> bool {
         self.dropped_structures.is_empty()
-    }
-}
-
-impl Chunk {
-    pub fn set_block(&mut self, pos: BlockPos, state: VoxelId) -> Result<VoxelId, ChunkError> {
-        let [x, y, z] = pos.to_array();
-        if ColumnPos::from(pos) != self.pos {
-            return Err(ChunkError::BlockOutsideChunk {
-                x,
-                y,
-                z,
-                chunk_x: self.pos.x,
-                chunk_z: self.pos.z,
-            });
-        }
-        let section_y = y >> 4;
-        let states = self
-            .sections
-            .iter_mut()
-            .find(|section| i32::from(section.y) == section_y)
-            .and_then(|section| section.block_states.as_mut())
-            .ok_or(ChunkError::NoBlockStates {
-                x: self.pos.x,
-                z: self.pos.z,
-                section_y,
-            })?;
-        let previous = states.set_local(LocalPos::new(x as u8, y as u8, z as u8), state);
-        if previous != state {
-            self.is_light_on = false;
-            self.heightmaps = Heightmaps::default();
-            for section in &mut self.sections {
-                section.block_light = None;
-                section.sky_light = None;
-            }
-        }
-        Ok(previous)
     }
 }
 
@@ -211,15 +175,6 @@ fn wrong_version(nbt: &[u8]) -> Option<ChunkError> {
         }),
         Some(_) => None,
     }
-}
-
-pub fn parse(
-    nbt: &[u8],
-    blocks: &mut impl PaletteLookup<VoxelId>,
-    biomes: &mut impl PaletteLookup<u8>,
-    is_structure: impl Fn(ResourceLocation<'_>) -> bool,
-) -> Result<Chunk, ChunkError> {
-    parse_column(nbt, blocks, biomes, is_structure)?.ok_or(ChunkError::MissingStatus)
 }
 
 pub fn parse_in_slot(

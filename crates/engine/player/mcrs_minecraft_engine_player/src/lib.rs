@@ -18,7 +18,7 @@ pub use despawn_inbound_player::despawn_inbound_player;
 pub use dim_player_plugin::{DimPlayerPlugin, InboundDispatch};
 pub use drain_player_despawn::drain_inbound_player_despawn;
 pub use player_respawned::PlayerRespawned;
-pub use player_signal::PlayerSignal;
+pub use player_signal::{PlayerSignal, VelocitySent, send_velocity};
 pub use player_swing_broadcast::PlayerSwingBroadcastPlugin;
 pub use player_tracker::PlayerTrackerPlugin;
 pub use pose_systems::PoseSystems;

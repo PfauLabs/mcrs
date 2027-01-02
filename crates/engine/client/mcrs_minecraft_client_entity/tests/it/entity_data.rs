@@ -7,7 +7,6 @@ use mcrs_minecraft_entity_value::{
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{
@@ -18,6 +17,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 };
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
 use crate::{Client, add_entity};
@@ -97,7 +97,7 @@ fn byte(index: u8, flags: u8) -> Entry {
 fn name(text: Option<&str>) -> Entry {
     let raw = text.map(|text| {
         let mut scratch = Vec::new();
-        write_text(&Text::text(text.to_owned()), &NoNames, &mut scratch)
+        write_text(&Text::plain(text.to_owned()), &NoNames, &mut scratch)
             .expect("the name encodes")
             .into_owned()
     });
@@ -142,7 +142,7 @@ fn each_kind_holds_the_values_of_its_own_entries_that_differ_from_the_default() 
             EntityType::Pig,
             name(Some("Pig")),
             Held {
-                custom_name: Some(CustomName(Some(Text::text("Pig")))),
+                custom_name: Some(CustomName(Some(Text::plain("Pig")))),
                 ..Held::default()
             },
         ),

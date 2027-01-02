@@ -1,8 +1,8 @@
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChat, ServerboundChatCommandSigned,
 };
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 
 const LAST_SEEN: MessageSignature = MessageSignature {
     offset: VarInt(300),

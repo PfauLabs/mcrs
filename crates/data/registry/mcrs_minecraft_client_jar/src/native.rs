@@ -669,11 +669,19 @@ impl Backoff {
     }
 
     fn wait(&mut self) {
-        if self.due {
-            std::thread::sleep(self.next);
-            self.next = (self.next * 2).min(MAX_BACKOFF);
-            self.due = false;
+        if let Some(delay) = self.take_delay() {
+            std::thread::sleep(delay);
         }
+    }
+
+    fn take_delay(&mut self) -> Option<Duration> {
+        if !self.due {
+            return None;
+        }
+        let delay = self.next;
+        self.next = (delay * 2).min(MAX_BACKOFF);
+        self.due = false;
+        Some(delay)
     }
 
     fn reset(&mut self) {
@@ -744,8 +752,7 @@ mod tests {
     use std::io::Write;
     use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::{Arc, Mutex};
-    use std::time::Instant;
+    use std::sync::{Arc, Condvar, Mutex};
 
     use crate::fonts::{FontHint, is_texture};
     use crate::schedule::{ASSETS, DIRECTORY, FONTS, HINTED_FONTS, REST, TEXTURES};
@@ -768,13 +775,31 @@ mod tests {
     struct Behaviour {
         ignore_range: bool,
         cut_after: Option<usize>,
-        delay: Duration,
+        together: usize,
+    }
+
+    #[derive(Default)]
+    struct Gathering {
+        arrived: Mutex<usize>,
+        changed: Condvar,
+    }
+
+    impl Gathering {
+        fn wait_for(&self, together: usize) {
+            let mut arrived = self.arrived.lock().unwrap();
+            *arrived += 1;
+            self.changed.notify_all();
+            drop(
+                self.changed
+                    .wait_while(arrived, |arrived| *arrived < together)
+                    .unwrap(),
+            );
+        }
     }
 
     struct Server {
         url: String,
         requests: Arc<Mutex<Vec<Range<u64>>>>,
-        peak: Arc<AtomicUsize>,
     }
 
     fn serve(jar: &[u8], json: &[u8], behaviour: Behaviour) -> Server {
@@ -782,24 +807,27 @@ mod tests {
         let server = Server {
             url: format!("http://{}", listener.local_addr().unwrap()),
             requests: Arc::default(),
-            peak: Arc::default(),
         };
-        let (requests, peak) = (server.requests.clone(), server.peak.clone());
+        let requests = server.requests.clone();
         let (jar, json) = (Arc::new(jar.to_vec()), Arc::new(json.to_vec()));
-        let live = Arc::new(AtomicUsize::new(0));
+        let gathering = Arc::new(Gathering::default());
         std::thread::spawn(move || {
             for stream in listener.incoming() {
-                let (jar, json, requests, peak, live) = (
+                let (jar, json, requests, gathering) = (
                     jar.clone(),
                     json.clone(),
                     requests.clone(),
-                    peak.clone(),
-                    live.clone(),
+                    gathering.clone(),
                 );
                 std::thread::spawn(move || {
-                    peak.fetch_max(live.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
-                    respond(stream.unwrap(), &jar, &json, behaviour, &requests);
-                    live.fetch_sub(1, Ordering::SeqCst);
+                    respond(
+                        stream.unwrap(),
+                        &jar,
+                        &json,
+                        behaviour,
+                        &requests,
+                        &gathering,
+                    );
                 });
             }
         });
@@ -812,6 +840,7 @@ mod tests {
         json: &[u8],
         behaviour: Behaviour,
         requests: &Mutex<Vec<Range<u64>>>,
+        gathering: &Gathering,
     ) {
         let mut head = Vec::new();
         let mut byte = [0];
@@ -837,8 +866,8 @@ mod tests {
             });
         if !wants_json && let Some(range) = &range {
             requests.lock().unwrap().push(range.clone());
+            gathering.wait_for(behaviour.together);
         }
-        std::thread::sleep(behaviour.delay);
         let (status, start, end) = match range {
             Some(range) if !behaviour.ignore_range => (
                 "206 Partial Content",
@@ -1033,7 +1062,7 @@ mod tests {
             &jar,
             JSON,
             Behaviour {
-                delay: Duration::from_millis(100),
+                together: 3,
                 ..Behaviour::default()
             },
         );
@@ -1046,7 +1075,6 @@ mod tests {
 
         assert_eq!(files, entries(&jar, |_| true));
         assert_complete(&dir, release);
-        assert!(server.peak.load(Ordering::SeqCst) >= 3);
     }
 
     #[test]
@@ -1151,14 +1179,7 @@ mod tests {
     #[test]
     fn a_restart_resumes_from_the_sidecar() {
         let jar = sample_jar();
-        let server = serve(
-            &jar,
-            JSON,
-            Behaviour {
-                delay: Duration::from_millis(20),
-                ..Behaviour::default()
-            },
-        );
+        let server = serve(&jar, JSON, Behaviour::default());
         let release = release(&jar, &server.url, hint_text(&hint(&jar)));
         let dir = scratch("restart");
 
@@ -1215,16 +1236,14 @@ mod tests {
     }
 
     #[test]
-    fn a_backoff_waits_the_delay_it_was_given_and_doubles_it() {
+    fn a_backoff_waits_once_per_failure_and_doubles_the_delay() {
         let mut backoff = Backoff::new(Duration::from_millis(7));
 
         let first = backoff.failed("unreachable");
-        let started = Instant::now();
-        backoff.wait();
-        let waited = started.elapsed();
+        let delays = [backoff.take_delay(), backoff.take_delay()];
         let second = backoff.failed("unreachable");
 
-        assert!(waited >= Duration::from_millis(7), "{waited:?}");
+        assert_eq!(delays, [Some(Duration::from_millis(7)), None]);
         assert_eq!(
             [first, second],
             [

@@ -1,9 +1,10 @@
 use mcrs_minecraft_enchantment_file::EnchantmentEffectsFile;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
-use mcrs_minecraft_registries::{Named, Resolve};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_registry_fixtures::{read_named, test_registries};
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_minecraft_snbt::parse_tag;
 
 #[test]

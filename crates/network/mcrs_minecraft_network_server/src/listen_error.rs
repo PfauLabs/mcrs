@@ -12,7 +12,7 @@ pub enum EncodeError {
     #[error(transparent)]
     Packet(#[from] PacketError),
     #[error(transparent)]
-    Text(mcrs_minecraft_protocol::Error),
+    Text(mcrs_minecraft_wire::Error),
 }
 
 #[derive(Debug, Error)]

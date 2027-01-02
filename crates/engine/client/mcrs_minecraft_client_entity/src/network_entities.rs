@@ -27,11 +27,6 @@ impl NetworkEntities {
             commands.entity(entity).try_despawn();
         }
     }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
 }
 
 pub(crate) fn clear_network_entities(

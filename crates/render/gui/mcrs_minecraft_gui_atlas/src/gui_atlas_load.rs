@@ -334,7 +334,7 @@ mod tests {
     use super::*;
     use crate::inflate_zip;
     use mcrs_minecraft_font::FontOptions;
-    use mcrs_minecraft_resource_set::vanilla_source::resource_files;
+    use mcrs_minecraft_resource_fixtures::{resource_files, resource_set};
     use std::sync::LazyLock;
 
     const GUI_FOLDERS: [&str; 5] = [
@@ -346,13 +346,9 @@ mod tests {
     ];
 
     static FONT: LazyLock<Font> = LazyLock::new(|| {
-        Font::load(
-            ResourceSet::corpus().unwrap().files(),
-            FontOptions::default(),
-            inflate_zip,
-        )
-        .unwrap()
-        .font
+        Font::load(resource_set().files(), FontOptions::default(), inflate_zip)
+            .unwrap()
+            .font
     });
 
     static GUI_FILES: LazyLock<Vec<(String, Vec<u8>)>> = LazyLock::new(|| {
@@ -401,12 +397,8 @@ mod tests {
 
     fn every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite() {
         let font = &*FONT;
-        let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
-            ResourceSet::corpus().unwrap(),
-            font,
-            &StitchRequests::default(),
-            2048,
-        );
+        let GuiAtlasParts { layout: atlas, .. } =
+            build_gui_atlas(resource_set(), font, &StitchRequests::default(), 2048);
         for id in GuiSpriteId::ALL {
             assert_ne!(atlas.sprite(id), atlas.missing, "{}", id.name());
         }

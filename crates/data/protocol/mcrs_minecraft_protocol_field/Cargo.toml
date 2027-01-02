@@ -21,7 +21,6 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_particle.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["wire"] }
-mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
@@ -36,7 +35,7 @@ mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_core.workspace = true
 glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_wire = { workspace = true, features = ["glam", "uuid", "serde", "voxel"] }
+mcrs_minecraft_wire = { workspace = true, features = ["glam", "resource", "uuid", "serde", "voxel"] }
 uuid = { workspace = true, features = ["serde"] }
 serde.workspace = true
 derive_more = { workspace = true, features = ["from", "into", "deref", "deref_mut", "as_ref"] }

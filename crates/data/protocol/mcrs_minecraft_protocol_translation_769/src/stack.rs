@@ -8,7 +8,6 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, MALFORMED, Malformed, Part, Remap, Remaps, RepeatedIds, TranslateError,
     id_set, mapped_id_set,
@@ -19,6 +18,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     slot_display,
 };
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::body::NBT_RULES;
 use crate::component_form::{ingredient, property, template};
@@ -558,11 +558,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| {
             for _ in 0..*e.length()?.value() {
                 let name = e.read::<&str>()?;
-                let value = e.read::<&str>()?;
-                if let Some(heart) = property(direction, name.value(), value.value()) {
-                    e.replace(&name, &heart.name)?;
-                    e.replace(&value, &heart.value)?;
-                }
+                heart_state(direction, e, &name)?;
             }
             Ok(())
         })
@@ -612,9 +608,17 @@ fn state_matcher(direction: Direction, e: &mut Editor<'_, '_>) -> Result<(), Tra
     if !*e.read::<bool>()?.value() {
         return e.read::<(Option<&str>, Option<&str>)>().map(drop);
     }
+    heart_state(direction, e, &name)
+}
+
+fn heart_state<'a>(
+    direction: Direction,
+    e: &mut Editor<'a, '_>,
+    name: &Part<'a, &'a str>,
+) -> Result<(), TranslateError> {
     let value = e.read::<&str>()?;
     if let Some(heart) = property(direction, name.value(), value.value()) {
-        e.replace(&name, &heart.name)?;
+        e.replace(name, &heart.name)?;
         e.replace(&value, &heart.value)?;
     }
     Ok(())

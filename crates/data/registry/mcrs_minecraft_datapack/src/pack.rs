@@ -25,60 +25,38 @@ impl PackType {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PackKind {
-    Vanilla,
-    Feature,
-    Directory,
-    Zip,
-    Embedded,
+#[derive(Debug, Clone)]
+pub(crate) enum PackMetadata {
+    BuiltIn,
+    File(Vec<u8>),
+    Absent,
 }
 
 #[derive(Debug, Clone)]
 pub struct AvailablePack {
     pub(crate) id: String,
-    pub(crate) kind: PackKind,
-    pub(crate) metadata: Option<Vec<u8>>,
+    pub(crate) metadata: PackMetadata,
 }
 
 impl AvailablePack {
     pub fn vanilla() -> Self {
         Self {
             id: VANILLA_PACK.to_owned(),
-            kind: PackKind::Vanilla,
-            metadata: None,
-        }
-    }
-
-    pub fn feature(id: impl Into<String>, metadata: impl Into<Vec<u8>>) -> Self {
-        Self {
-            id: id.into(),
-            kind: PackKind::Feature,
-            metadata: Some(metadata.into()),
+            metadata: PackMetadata::BuiltIn,
         }
     }
 
     pub fn directory(file_name: &str, metadata: impl Into<Vec<u8>>) -> Self {
         Self {
             id: format!("file/{file_name}"),
-            kind: PackKind::Directory,
-            metadata: Some(metadata.into()),
-        }
-    }
-
-    pub fn zip(file_name: &str, metadata: Option<Vec<u8>>) -> Self {
-        Self {
-            id: format!("file/{file_name}"),
-            kind: PackKind::Zip,
-            metadata,
+            metadata: PackMetadata::File(metadata.into()),
         }
     }
 
     pub fn embedded(id: impl Into<String>, metadata: Option<Vec<u8>>) -> Self {
         Self {
             id: id.into(),
-            kind: PackKind::Embedded,
-            metadata,
+            metadata: metadata.map_or(PackMetadata::Absent, PackMetadata::File),
         }
     }
 
@@ -141,9 +119,7 @@ impl PackIndex {
 #[derive(Debug)]
 pub struct StackedPack {
     pub(crate) id: String,
-    pub(crate) kind: PackKind,
     pub(crate) known_pack: Option<KnownPack>,
-    pub(crate) features: Vec<ResourceLocationBuf>,
     pub(crate) overlays: Vec<String>,
     pub(crate) filter: Option<Filter>,
 }
@@ -153,16 +129,8 @@ impl StackedPack {
         &self.id
     }
 
-    pub fn is_zip(&self) -> bool {
-        self.kind == PackKind::Zip
-    }
-
     pub fn known_pack(&self) -> Option<&KnownPack> {
         self.known_pack.as_ref()
-    }
-
-    pub fn features(&self) -> &[ResourceLocationBuf] {
-        &self.features
     }
 }
 

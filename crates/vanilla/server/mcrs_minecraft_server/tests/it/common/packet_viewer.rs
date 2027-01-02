@@ -1,20 +1,20 @@
+use crate::mock_connection::Outgoing;
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bridge::{OutboundQueue, bridge_outbound, dispatch_encode};
 use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::split_frame;
 use mcrs_minecraft_protocol::table::Decoded;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::mock_connection::{build_bridge_world, make_mock_raw_connection, register_session};
 
 pub struct PacketViewer {
     world: World,
-    frames: OutboundReceiver,
+    frames: Outgoing,
 }
 
 impl PacketViewer {
@@ -43,7 +43,7 @@ impl PacketViewer {
         self.world.run_system_cached(bridge_outbound).unwrap();
         self.world.run_system_cached(dispatch_encode).unwrap();
         let mut received = 0;
-        while let Ok(frames) = self.frames.try_recv() {
+        for frames in &mut self.frames {
             received += frames.len();
             let mut rest = bytes::BytesMut::from(&frames[..]);
             while !rest.is_empty() {

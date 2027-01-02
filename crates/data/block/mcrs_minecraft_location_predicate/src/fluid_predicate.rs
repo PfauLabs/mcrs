@@ -11,7 +11,7 @@ use crate::location_view::LocationView;
 
 #[registry_value]
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-pub struct FluidPredicate<M: Refs = Resolved> {
+pub(crate) struct FluidPredicate<M: Refs = Resolved> {
     #[serde(skip_serializing_if = "Option::is_none")]
     fluids: Option<M::Set<Fluid>>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -956,47 +956,40 @@ const KEY_MAPPED_REGISTRIES: [&str; 8] = [
 ];
 
 pub(crate) fn source_only_sounds(schemas: &[Schema]) -> Result<String> {
-    let mut rows = String::new();
-    let mut len = 0usize;
-    for from in 1..schemas.len() {
-        let keys = schemas
-            .get(from)
-            .and_then(|schema| schema.domains.get(SOUND_EVENT));
-        let Some(keys) = keys else {
-            continue;
-        };
-        let Some(table) = chain(schemas, SOUND_EVENT, from, from.saturating_sub(1))? else {
-            continue;
-        };
-        for (id, _) in table.iter().enumerate().filter(|(_, entry)| **entry == 0) {
-            let key = keys
-                .get(id)
-                .ok_or_else(|| invalid(format!("{SOUND_EVENT}: {id} has no key")))?;
-            writeln!(
-                rows,
-                "SourceOnlySound {{ from: {from}, id: {id}, key: {key:?} }},"
-            )
-            .map_err(invalid)?;
-            len = len.saturating_add(1);
-        }
-    }
+    let table = sounds_without_target(
+        schemas,
+        "SOURCE_ONLY_SOUNDS",
+        (1..schemas.len()).map(|from| (from, from.saturating_sub(1))),
+    )?;
     Ok(format!(
         "pub(crate) struct SourceOnlySound {{ pub(crate) from: usize, pub(crate) id: u32, pub(crate) key: &'static str }}\n\
-         pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; {len}] = [\n{rows}];\n"
+         {table}"
     ))
 }
 
 pub(crate) fn older_only_sounds(schemas: &[Schema]) -> Result<String> {
+    sounds_without_target(
+        schemas,
+        "OLDER_ONLY_SOUNDS",
+        (1..schemas.len()).map(|to| (to.saturating_sub(1), to)),
+    )
+}
+
+fn sounds_without_target(
+    schemas: &[Schema],
+    name: &str,
+    hops: impl Iterator<Item = (usize, usize)>,
+) -> Result<String> {
     let mut rows = String::new();
     let mut len = 0usize;
-    for from in 0..schemas.len().saturating_sub(1) {
+    for (from, to) in hops {
         let keys = schemas
             .get(from)
             .and_then(|schema| schema.domains.get(SOUND_EVENT));
         let Some(keys) = keys else {
             continue;
         };
-        let Some(table) = chain(schemas, SOUND_EVENT, from, from.saturating_add(1))? else {
+        let Some(table) = chain(schemas, SOUND_EVENT, from, to)? else {
             continue;
         };
         for (id, _) in table.iter().enumerate().filter(|(_, entry)| **entry == 0) {
@@ -1012,7 +1005,7 @@ pub(crate) fn older_only_sounds(schemas: &[Schema]) -> Result<String> {
         }
     }
     Ok(format!(
-        "pub(crate) static OLDER_ONLY_SOUNDS: [SourceOnlySound; {len}] = [\n{rows}];\n"
+        "pub(crate) static {name}: [SourceOnlySound; {len}] = [\n{rows}];\n"
     ))
 }
 

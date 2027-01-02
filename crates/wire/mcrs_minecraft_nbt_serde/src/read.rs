@@ -32,14 +32,6 @@ pub fn from_file<'de, T: Deserialize<'de>>(
     read(Root::File, &mut input, budget)
 }
 
-pub fn from_file_seed<'de, S: DeserializeSeed<'de>>(
-    seed: S,
-    mut input: &'de [u8],
-    budget: &mut Budget,
-) -> Result<S::Value, Error> {
-    exactly(Root::File, seed, &mut input, budget)
-}
-
 pub fn from_stream<T: DeserializeOwned>(
     mut stream: impl Read,
     limit: usize,

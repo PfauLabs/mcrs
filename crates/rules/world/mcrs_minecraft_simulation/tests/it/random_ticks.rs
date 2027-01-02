@@ -76,7 +76,7 @@ fn run(
     let mut shard = BlockShard::new();
     let mut block_queue = TickQueue::new();
     let mut fluid_queue = TickQueue::new();
-    let mut tiles = TileScratch::new();
+    let mut tiles = TileScratch::default();
     let mut out = StepOutput::default();
     for now in 0..ticks {
         let hits = host.draw_hits(sections, speed, now);
@@ -288,7 +288,7 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
         let mut shard = BlockShard::new();
         let mut block_queue = TickQueue::new();
         let mut fluid_queue = TickQueue::new();
-        let mut tiles = TileScratch::new();
+        let mut tiles = TileScratch::default();
         let mut out = StepOutput::default();
         for now in 0..400 {
             let picks = RandomPicks {

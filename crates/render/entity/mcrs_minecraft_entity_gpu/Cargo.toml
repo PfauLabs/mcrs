@@ -19,16 +19,14 @@ mcrs_minecraft_entity_library.workspace = true
 mcrs_minecraft_entity_model.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
 mcrs_minecraft_render_format.workspace = true
-mcrs_molang_gpu.workspace = true
 wgpu = { version = "30", default-features = false, features = ["wgsl"] }
 
 [dev-dependencies]
+anyhow.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = ["std"] }
 criterion = { workspace = true }
-mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 futures-lite = "2"
 mcrs_minecraft_entity_animation.workspace = true
-mcrs_minecraft_entity_library = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_view.workspace = true
 mcrs_minecraft_entity_visual.workspace = true
@@ -38,6 +36,7 @@ mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_render_controller.workspace = true
+mcrs_minecraft_resource_fixtures.workspace = true
 mcrs_minecraft_resource_pack.workspace = true
 mcrs_molang.workspace = true
 mcrs_molang_vm.workspace = true

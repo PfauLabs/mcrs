@@ -233,7 +233,7 @@ impl FeatureDecoration {
         slots.clear();
         for snapshot in region.snapshots() {
             for section in snapshot.sections.iter().flatten() {
-                section.1.for_each_distinct(|biome| {
+                section.1.for_each_counted(|biome, _| {
                     if let Some(slot) = program.slot_of(biome)
                         && !slots.contains(&slot)
                     {

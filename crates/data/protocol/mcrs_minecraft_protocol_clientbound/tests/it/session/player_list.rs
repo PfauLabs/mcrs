@@ -2,11 +2,11 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
-use mcrs_minecraft_protocol::{Bounded, Decode};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
 use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
 use mcrs_minecraft_protocol_field::player::ChatSession;
 use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::{Bounded, Decode};
 use uuid::Uuid;
 
 use crate::common::encoded;

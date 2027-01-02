@@ -211,9 +211,12 @@ feature to each of them.
 
 | Feature | Crates |
 |---|---|
-| `world-access` | columns, block, host, edge, facade |
+| `world-access` | block, host, facade |
 | `telemetry-tracy` | player, edge |
 | `test-support` | shared, player; the engine crates take it as a dev-dependency feature |
+
+**Superseded**: the feature `world-access` is deleted. The server tests run jobs in a dimension
+through `tools/fixtures/mcrs_minecraft_dimension_job_fixtures`.
 
 ### Shared state of RFD 6
 

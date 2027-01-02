@@ -1,6 +1,6 @@
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::UUID_BYTES;
-use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError, read_length};
+use mcrs_minecraft_wire::Decode;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Profile<'a> {
@@ -41,8 +41,7 @@ pub(crate) fn read_772<'a>(input: &mut &'a [u8]) -> Result<Profile<'a>, Translat
 
 fn properties<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
     let start = *input;
-    let count = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
-    for _ in 0..usize::try_from(count).map_err(|_| MALFORMED)? {
+    for _ in 0..read_length(input)? {
         <&str>::decode(input).map_err(|_| MALFORMED)?;
         <&str>::decode(input).map_err(|_| MALFORMED)?;
         Option::<&str>::decode(input).map_err(|_| MALFORMED)?;

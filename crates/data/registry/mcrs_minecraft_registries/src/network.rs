@@ -1,4 +1,5 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::Registries;
 use crate::diagnostics::{Diagnostic, Diagnostics};
@@ -35,8 +36,7 @@ impl NetworkSnapshot {
             if table.key.namespace() != "minecraft" {
                 continue;
             }
-            let tags =
-                (table.tags.resolved().next().is_some()).then_some((&table.key, &*table.tags));
+            let tags = (table.tags.iter().next().is_some()).then_some((&table.key, &*table.tags));
             match &table.kind {
                 Kind::Fixed => static_tags.extend(tags),
                 Kind::Data(codec) if codec.synced() => {
@@ -92,7 +92,7 @@ fn registry_data(
         });
         return None;
     };
-    let origins = registries.origins(table.stage);
+    let origins = registries.origins();
     let mut entries = Vec::with_capacity(table.names.len());
     for (number, name) in table.names.numbered() {
         let mut data = Vec::new();
@@ -132,8 +132,8 @@ fn update_tags(tagged: &[(&ResourceLocationBuf, &TagTable)]) -> Box<[u8]> {
     var_int(&mut out, tagged.len());
     for (registry, table) in tagged {
         string(&mut out, registry.as_str());
-        var_int(&mut out, table.resolved().count());
-        for (_, name, members) in table.resolved() {
+        var_int(&mut out, table.iter().count());
+        for (_, name, members) in table.iter() {
             string(&mut out, name.as_str());
             var_int(&mut out, members.len());
             for &member in members {
@@ -145,16 +145,7 @@ fn update_tags(tagged: &[(&ResourceLocationBuf, &TagTable)]) -> Box<[u8]> {
 }
 
 fn var_int(out: &mut Vec<u8>, value: usize) {
-    let mut value = value as u32;
-    loop {
-        let byte = (value & 0x7F) as u8;
-        value >>= 7;
-        if value == 0 {
-            out.push(byte);
-            return;
-        }
-        out.push(byte | 0x80);
-    }
+    out.extend_from_slice(VarInt(value as i32).to_bytes().as_slice());
 }
 
 fn string(out: &mut Vec<u8>, value: &str) {

@@ -15,9 +15,9 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_protocol::nbt::Tag;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use serde::de::DeserializeSeed;
 use serde_json::value::RawValue;
 

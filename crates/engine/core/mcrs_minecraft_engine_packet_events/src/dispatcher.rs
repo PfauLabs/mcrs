@@ -1,5 +1,5 @@
 use crate::received::{Trigger, Triggers};
-use crate::table_counts::{Check, Fault, Malformed, TableCounts};
+use crate::table_counts::{Check, Fault, Malformed, RefusedPackets, TableCounts};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -104,14 +104,11 @@ impl PacketDispatcher {
         self.nbt_budget = budget;
     }
 
-    pub fn counts(&self, state: ConnectionState) -> Option<&TableCounts> {
-        if state == ConnectionState::Login {
-            return None;
-        }
-        self.counts_for(EndpointProfile::NATIVE, state)
+    pub fn refused(&self) -> impl Iterator<Item = RefusedPackets> {
+        self.tables.iter().flat_map(TableCounts::refused)
     }
 
-    pub fn counts_for(
+    fn counts_for(
         &self,
         profile: &EndpointProfile,
         state: ConnectionState,
@@ -258,20 +255,24 @@ mod tests {
         assert!(line.starts_with("inbound packet: "), "{line}");
         assert!(line.contains("keep_alive"), "{line}");
         assert_eq!(log(&mut counts, keep_alive, &[1, 2]), None);
-        assert_eq!(
-            counts
-                .counts(ConnectionState::Game)
-                .unwrap()
-                .failures(keep_alive as usize),
-            2
-        );
+        let refused = |packet| RefusedPackets {
+            state: ConnectionState::Game,
+            login_profile: None,
+            packet,
+            count: 2,
+        };
+        assert!(counts.refused().eq([refused("keep_alive")]));
 
         let past = game_serverbound::NAMES.len() as i32;
         let line = log(&mut counts, past, &[]).expect("first unknown id is logged");
         assert!(line.starts_with("inbound packet: "), "{line}");
         assert!(line.contains(&past.to_string()), "{line}");
         assert_eq!(log(&mut counts, -1, &[]), None);
-        assert_eq!(counts.counts(ConnectionState::Game).unwrap().unknown(), 2);
+        assert!(
+            counts
+                .refused()
+                .eq([refused("keep_alive"), refused("unknown")])
+        );
     }
 
     #[test]
@@ -330,10 +331,13 @@ mod tests {
         assert!(line.contains("exceeds its budget"), "{line}");
         let again = send(101).expect_err("the packet is past the byte limit");
         assert_eq!(again.log, None);
-        let failures = counts.counts(ConnectionState::Configuration).unwrap();
-        assert_eq!(
-            failures.failures(usize::try_from(id).unwrap()),
-            2,
+        assert!(
+            counts.refused().eq([RefusedPackets {
+                state: ConnectionState::Configuration,
+                login_profile: None,
+                packet: configuration::ServerboundCustomClickAction::NAME,
+                count: 2,
+            }]),
             "each refusal is counted under its row"
         );
     }

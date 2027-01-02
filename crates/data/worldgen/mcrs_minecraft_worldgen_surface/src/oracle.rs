@@ -86,7 +86,7 @@ impl<'a> MaterialOracle<'a> {
                 visited.insert(("bandlands", true));
                 eval.bandlands()
             }
-            MaterialRule::OreVein { .. } => {
+            MaterialRule::OreVein(_) => {
                 let vein = *veins;
                 *veins += 1;
                 let state = eval.ore_vein(vein);
@@ -104,7 +104,7 @@ impl<'a> MaterialOracle<'a> {
                 }
             }
             MaterialRule::Condition { then_run, .. } => self.count_veins(then_run, veins),
-            MaterialRule::OreVein { .. } => *veins += 1,
+            MaterialRule::OreVein(_) => *veins += 1,
             MaterialRule::Block { .. } | MaterialRule::Bandlands => {}
         }
     }

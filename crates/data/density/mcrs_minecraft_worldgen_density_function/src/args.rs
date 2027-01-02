@@ -34,8 +34,8 @@ impl Validate for GradientArguments {
     }
 }
 
-pub const MIN_SURFACE_LOWER_BOUND: i32 = -4064;
-pub const MAX_SURFACE_LOWER_BOUND: i32 = 4062;
+pub(crate) const MIN_SURFACE_LOWER_BOUND: i32 = -4064;
+pub(crate) const MAX_SURFACE_LOWER_BOUND: i32 = 4062;
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -53,10 +53,10 @@ impl Validate for SurfaceLowerBound {
     }
 }
 
-pub const MIN_BLENDED_NOISE_SCALE: f64 = 0.001;
-pub const MAX_BLENDED_NOISE_SCALE: f64 = 1000.0;
-pub const MIN_SMEAR_SCALE_MULTIPLIER: f64 = 1.0;
-pub const MAX_SMEAR_SCALE_MULTIPLIER: f64 = 8.0;
+const MIN_BLENDED_NOISE_SCALE: f64 = 0.001;
+const MAX_BLENDED_NOISE_SCALE: f64 = 1000.0;
+const MIN_SMEAR_SCALE_MULTIPLIER: f64 = 1.0;
+const MAX_SMEAR_SCALE_MULTIPLIER: f64 = 8.0;
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct BlendedNoiseArguments {
@@ -174,7 +174,7 @@ pub struct UpscaleAxis {
 
 impl UpscaleAxis {
     #[must_use]
-    pub const fn linear(cell_size: NonZeroU32) -> Self {
+    pub(crate) const fn linear(cell_size: NonZeroU32) -> Self {
         Self {
             cell_size,
             mode: UpscaleMode::InterpolateLinear,

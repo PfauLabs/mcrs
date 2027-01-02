@@ -5,17 +5,19 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Commands, Query, Res};
+use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_dimension_job_fixtures::JobAnswer;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimensionExecutor;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension, DimensionLabel};
-use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_health::{Died, RespawnRequest, Revived};
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_section::SectionIndex;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -28,7 +30,6 @@ use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundClientCommand,
@@ -36,14 +37,14 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_replication::wire_id;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
-use crate::host_app::{self, Arrival, PlayServer, label_of, sent_to};
-use crate::mob::mob_replication::mob_entities;
+use crate::host_app::{self, Arrival, PlayServer, label_of, player_of, sent_to};
+use crate::mob::mob_replication::mobs_in;
 use crate::support::{StackValue, dropped, read_stack_value, write_block};
 use crate::world::world_server::{
-    BlockRules, OVERWORLD, WorldServer, block_state, cell_worlds, lockstep_tick,
-    wait_for_generation,
+    BlockRules, OVERWORLD, WorldServer, block_state, wait_for_generation,
 };
 
 const PLATFORM_Y: i32 = 116;
@@ -101,9 +102,7 @@ fn one_of(item: Item) -> ItemStack {
     ItemStack::new(Kind(item.id().number()), Count::ONE)
 }
 
-fn open_chest_with_a_stack_on_the_cursor(server: &mut PlayServer, anchor: Entity) {
-    let player = server.player(anchor);
-    let world = server.world();
+fn open_chest_with_a_stack_on_the_cursor(world: &mut World, player: Entity) {
     let cursor = world
         .get::<PlayerHolders>(player)
         .expect("a player has holders")
@@ -174,22 +173,21 @@ fn command(server: &mut PlayServer, anchor: Entity, line: &str, arrived: Instant
     );
 }
 
-fn block(server: &mut PlayServer, pos: BlockPos) -> Option<BlockStateId> {
-    let world = server.world();
+fn block(world: &mut World, pos: BlockPos) -> Option<BlockStateId> {
     let index = world
         .query_filtered::<&SectionIndex, With<Dimension>>()
         .single(world)
         .expect("the dimension has an index");
     index
         .blocks(SectionPos::from(pos))
-        .map(|blocks| blocks.get(LocalPos::from(pos)))
+        .map(|blocks| blocks.get_local(LocalPos::from(pos)))
 }
 
-fn build_platform(server: &mut PlayServer, stone: BlockStateId) {
+fn build_platform(world: &mut World, stone: BlockStateId) {
     for x in -4..24 {
         for z in -4..24 {
             write_block(
-                server.world(),
+                world,
                 BlockPos::new(x, PLATFORM_Y, z),
                 stone,
                 BlockUpdateFlags::ALL,
@@ -206,7 +204,7 @@ struct Stage {
 }
 
 impl Stage {
-    fn script(&self, server: &mut PlayServer, players: &Players, at: usize) {
+    fn script(&self, server: &mut PlayServer, players: &Players, wolf: Option<VarInt>, at: usize) {
         let [ann, bob, cat] = players.anchors;
         let run = |server: &mut PlayServer, anchor, line: &str| {
             command(server, anchor, line, self.arrived);
@@ -219,8 +217,11 @@ impl Stage {
             }
             35 => run(server, ann, "gamemode survival @a"),
             40 => {
-                build_platform(server, self.stone);
-                write_block(server.world(), TORCH, self.torch, BlockUpdateFlags::ALL);
+                let (stone, torch) = (self.stone, self.torch);
+                drop(server.at_tick_start(move |world| {
+                    build_platform(world, stone);
+                    write_block(world, TORCH, torch, BlockUpdateFlags::ALL);
+                }));
             }
             45 => {
                 run(server, ann, "summon minecraft:wolf 6.5 117 12.5");
@@ -259,20 +260,19 @@ impl Stage {
                 },
                 self.arrived,
             ),
-            75 => write_block(server.world(), SAND_START, self.sand, BlockUpdateFlags::ALL),
-            80 => {
-                let wolf = mob_entities(server)
-                    .into_iter()
-                    .find(|mob| mob.entity_type == EntityType::Wolf)
-                    .expect("the wolf is summoned");
-                server.queue_arrived(
-                    ann,
-                    &ServerboundAttack {
-                        entity_id: VarInt(wire_id(wolf.id).0),
-                    },
-                    self.arrived,
-                );
+            75 => {
+                let sand = self.sand;
+                drop(server.at_tick_start(move |world| {
+                    write_block(world, SAND_START, sand, BlockUpdateFlags::ALL);
+                }));
             }
+            80 => server.queue_arrived(
+                ann,
+                &ServerboundAttack {
+                    entity_id: wolf.expect("the wolf is summoned"),
+                },
+                self.arrived,
+            ),
             90 => run(
                 server,
                 ann,
@@ -290,13 +290,13 @@ impl Stage {
             ),
             180 => run(server, ann, "tp @s 17.5 117 16.5"),
             190 => {
-                let cat = server.player(cat);
-                let world = server.world();
-                world.commands().entity(cat).give(one_of(Item::IronIngot));
-                world.flush();
+                drop(server.on_player(cat, |world, cat| {
+                    world.commands().entity(cat).give(one_of(Item::IronIngot));
+                    world.flush();
+                }));
             }
             KILL_CAT => run(server, cat, "kill @s"),
-            210 => open_chest_with_a_stack_on_the_cursor(server, ann),
+            210 => drop(server.on_player(ann, open_chest_with_a_stack_on_the_cursor)),
             KILL_ANN => run(server, ann, "kill @s"),
             _ => {}
         }
@@ -318,15 +318,37 @@ struct Evidence {
     on_the_ground: Vec<Item>,
 }
 
-fn held(server: &mut PlayServer, anchor: Entity) -> Vec<StackValue> {
-    let player = server.player(anchor);
-    let world = server.world();
+fn held(world: &mut World, player: Entity) -> Vec<StackValue> {
     let slots = world.get::<Slots>(player).expect("a player has slots");
     slots
         .iter()
         .flatten()
         .map(|stack| read_stack_value(world, stack))
         .collect()
+}
+
+struct FinalScene {
+    torch: Option<BlockStateId>,
+    sand_start: Option<BlockStateId>,
+    sand_rest: Option<BlockStateId>,
+    ann_held: Vec<StackValue>,
+    cat_held: Vec<StackValue>,
+    on_the_ground: Vec<Item>,
+}
+
+impl FinalScene {
+    fn of(world: &mut World, sessions: [PlayerSession; 3]) -> Self {
+        let [ann, _, cat] = sessions.map(|session| player_of(world, session));
+        let stacks = dropped(world);
+        Self {
+            torch: block(world, TORCH),
+            sand_start: block(world, SAND_START),
+            sand_rest: block(world, SAND_REST),
+            ann_held: held(world, ann.expect("ann is in the world")),
+            cat_held: held(world, cat.expect("cat is in the world")),
+            on_the_ground: stacks.into_iter().map(|stack| stack.item).collect(),
+        }
+    }
 }
 
 struct Record {
@@ -347,14 +369,13 @@ fn record(executor: DimensionExecutor) -> Record {
     .start();
     let label = label_of(&app, OVERWORLD);
     wait_for_generation(&mut app, label);
-    app.init_resource::<TileDeltaLog>();
     let stage = Stage {
         stone: block_state(&app, "minecraft:stone"),
         torch: block_state(&app, "minecraft:torch"),
         sand: block_state(&app, "minecraft:sand"),
         arrived: Instant::now(),
     };
-    let mut server = PlayServer { app, dim: label };
+    let mut server = PlayServer::over(app, label);
     let players = Players::admit(&mut server);
     let sessions = players
         .anchors
@@ -362,18 +383,31 @@ fn record(executor: DimensionExecutor) -> Record {
     let mut lines: Vec<String> = Vec::new();
     let mut life_packets: [Vec<LifePacket>; 3] = Default::default();
     let mut mob_was_angry = false;
-    let mut held_before_death: [Vec<StackValue>; 3] = Default::default();
+    let mut held_before_death: [Option<JobAnswer<Vec<StackValue>>>; 3] = Default::default();
+    let mut wolf = None;
+    let mut at_the_end = None;
     for at in 0..TICKS {
         for (dies_at, (anchor, before)) in [KILL_ANN, KILL_BOB, KILL_CAT]
             .into_iter()
             .zip(players.anchors.into_iter().zip(&mut held_before_death))
         {
             if at == dies_at {
-                *before = held(&mut server, anchor);
+                *before = Some(server.on_player(anchor, held));
             }
         }
-        stage.script(&mut server, &players, at);
-        let packets = lockstep_tick(&mut server.app, label);
+        stage.script(&mut server, &players, wolf, at);
+        let mobs = server.at_tick_end_in(label, |world| {
+            let wolf = mobs_in(world)
+                .into_iter()
+                .find(|mob| mob.entity_type == EntityType::Wolf)
+                .map(|wolf| VarInt(wire_id(wolf.id).0));
+            (world.query::<&Anger>().iter(world).next().is_some(), wolf)
+        });
+        if at + 1 == TICKS {
+            at_the_end =
+                Some(server.at_tick_end_in(label, move |world| FinalScene::of(world, sessions)));
+        }
+        let packets = host_app::tick(&mut server.app);
         for packet in packets
             .iter()
             .filter(|packet| matches!(packet.target, PacketTarget::AllInDim(_)))
@@ -386,39 +420,33 @@ fn record(executor: DimensionExecutor) -> Record {
                 lines.push(format!("tick {at} {name}: {data:?}"));
             }
         }
-        let logged = std::mem::take(&mut server.app.world_mut().resource_mut::<TileDeltaLog>().0);
-        for entry in logged.iter().filter(|entry| entry.dimension == label) {
-            for delta in &entry.deltas.tiles {
-                for event in &delta.events {
-                    lines.push(format!("tick {at} tile {:?}: {event:?}", delta.tile));
-                }
-            }
-        }
-        for world in cell_worlds(&mut server.app, label) {
-            mob_was_angry |= world.query::<&Anger>().iter(world).next().is_some();
-        }
+        let (angry, summoned) = mobs.take().expect("the dimension ran its tick");
+        mob_was_angry |= angry;
+        wolf = summoned;
     }
-    let on_the_ground = dropped(server.world())
-        .into_iter()
-        .map(|stack| stack.item)
-        .collect();
+    let scene = at_the_end
+        .and_then(JobAnswer::take)
+        .expect("the dimension ran its last tick");
     let [
         ann_held_before_death,
         bob_held_before_death,
         cat_held_before_death,
-    ] = held_before_death;
+    ] = held_before_death.map(|held| {
+        held.and_then(JobAnswer::take)
+            .expect("the player was alive before its death")
+    });
     let evidence = Evidence {
-        torch: block(&mut server, TORCH),
-        sand_start: block(&mut server, SAND_START),
-        sand_rest: block(&mut server, SAND_REST),
+        torch: scene.torch,
+        sand_start: scene.sand_start,
+        sand_rest: scene.sand_rest,
         mob_was_angry,
         life_packets,
         ann_held_before_death,
-        ann_held: held(&mut server, players.anchors[0]),
+        ann_held: scene.ann_held,
         cat_held_before_death,
-        cat_held: held(&mut server, players.anchors[2]),
+        cat_held: scene.cat_held,
         bob_held_before_death,
-        on_the_ground,
+        on_the_ground: scene.on_the_ground,
     };
     Record { lines, evidence }
 }

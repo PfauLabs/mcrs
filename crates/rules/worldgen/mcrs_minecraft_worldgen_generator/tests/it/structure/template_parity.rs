@@ -4,7 +4,7 @@ use crate::fault::{Checked, Fault, OrFault};
 use mcrs_minecraft_worldgen_feature::template::FrozenPalette;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
 use bytes::Buf;
 use glam::IVec3;
@@ -27,12 +27,12 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf, rl};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_volume::{BoxVolume, Volume, VoxelStore};
-use mcrs_minecraft_worldgen_feature::compile::CompiledPlacedFeature;
-use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::proto::{
-    Feature, PlacedFeature, ProcessorRule, StructureProcessor, processor_list,
+    Feature, ProcessorRule, StructureProcessor, processor_list,
 };
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
+use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_template_place::{
     ChainKind, EntitySpawning, Placement, SettingsRandom, compile_chain, place_template,
@@ -47,14 +47,16 @@ use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, FeatureBuffers, Site};
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::structure_place::place_element;
-use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program_with;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::one_step;
+use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::{
+    build_element_program, build_program_with, element_generator,
+};
 use mcrs_minecraft_worldgen_generator_fixtures::structures::freeze;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::resolve;
-use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement};
+use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement, LoadedTemplate};
 
 const MAGIC: &[u8; 8] = b"MCTMPLP2";
 const BIOME: &str = "minecraft:plains";
@@ -499,13 +501,11 @@ fn compare(label: &str, expected: &DumpPlacement, got: &Outcome) -> Vec<String> 
 fn element_key(
     frozen: &mcrs_minecraft_worldgen_structure::frozen::FrozenStructures,
 ) -> Checked<Vec<(CaseKey, ElementId)>> {
-    let template_named: BTreeMap<u32, &ResourceLocationBuf> = frozen
-        .template_ids
-        .iter()
-        .map(|(id, template)| (template.0, id))
+    let template_named: BTreeMap<u32, &ResourceLocationBuf> = (0..)
+        .zip(frozen.templates().iter().map(|loaded| &loaded.name))
         .collect();
     let mut keys = Vec::new();
-    for (index, element) in frozen.elements.iter().enumerate() {
+    for (index, element) in frozen.elements().iter().enumerate() {
         let FrozenElement::Single {
             template,
             legacy,
@@ -614,24 +614,14 @@ fn feature_key(feature: &Feature) -> Option<CaseKey> {
     Some((templates, processors, 0, 0))
 }
 
-pub(crate) fn feature_program(node: &Feature) -> Checked<FeatureProgram> {
-    let tables = one_step(
-        vec![Arc::new(CompiledPlacedFeature {
-            id: None,
-            placed: PlacedFeature {
-                feature: Holder::Inline(Box::new(node.clone())),
-                placement: Vec::new(),
-            },
-        })],
-        BIOME,
-    );
-    Ok(build_program_with(
-        &tables,
-        corpus_features(),
+pub(crate) fn feature_program(node: &Feature) -> Checked<(FeatureProgram, ElementId)> {
+    let (program, elements) = build_element_program(
+        vec![Holder::Inline(Box::new(node.clone()))],
         &biome_registry(&[BIOME])?,
         WORLD_SEED,
-        None,
-    ))
+    );
+    let element = elements.first().or_fault("one feature gives one element")?;
+    Ok((program, *element))
 }
 
 fn portal_processors(key: &str) -> Checked<Vec<StructureProcessor>> {
@@ -781,7 +771,7 @@ mod exhaustive {
 
         let frozen = frozen_shared();
         let mut checked = 0;
-        for template in &frozen.templates {
+        for LoadedTemplate { template, .. } in frozen.templates() {
             for (block, nbt) in template.palettes.iter().flat_map(FrozenPalette::iter) {
                 let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
@@ -963,9 +953,8 @@ mod exhaustive {
         let mut faults = Vec::new();
         let mut placements = 0;
         for case in dump.cases.iter().filter(|case| case.kind == 1) {
-            let program = feature_program(&nodes[&case.key])?;
-            let generator = program
-                .generator_at(0, 0)
+            let (program, element) = feature_program(&nodes[&case.key])?;
+            let generator = element_generator(&program, element)
                 .unwrap_or_else(|| panic!("{:?} compiled to no generator", case.key));
             for placement in &case.placements {
                 placements += 1;

@@ -148,7 +148,7 @@ fn push_added_parts(
     if let AddedParts::TabsAndTags { entry } = added {
         let query = SearchQuery::new(search_text);
         let tags = content.search_tags(entry, &query).map(|tag| {
-            Text::text(format!("#{tag}")).styled(Style::new().color(Color::DARK_PURPLE))
+            Text::plain(format!("#{tag}")).styled(Style::new().color(Color::DARK_PURPLE))
         });
         parts.extend(tags);
     }

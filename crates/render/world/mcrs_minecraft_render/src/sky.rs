@@ -389,7 +389,7 @@ fn prepare_sky_bind_groups(
 }
 
 #[derive(SystemParam)]
-pub struct SkyDraws<'w> {
+pub(crate) struct SkyDraws<'w> {
     sky: Option<Res<'w, Sky>>,
     extracted: Option<Res<'w, ExtractedSky>>,
     binds: Option<Res<'w, SkyBindGroups>>,

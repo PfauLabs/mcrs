@@ -111,7 +111,7 @@ mod exhaustive {
                         .pre_cave
                         .get(world_y as usize)
                         .or_fault(format!("fixture column has no Y {world_y}"))?;
-                    palette.set(
+                    palette.set_local(
                         LocalPos::from(BlockPos::new(local_x, local_y, local_z)),
                         modern_id_for_beta(beta_id)?.number().into(),
                     );
@@ -138,7 +138,7 @@ mod exhaustive {
                 let world_y = base_y + local_y;
                 if world_y < 128 {
                     let state =
-                        palette.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z)));
+                        palette.get_local(LocalPos::from(BlockPos::new(local_x, local_y, local_z)));
                     let got = beta_id_for(
                         mcrs_minecraft_registry_fixtures::corpus_state_of(state)
                             .or_fault("section holds a voxel outside the corpus")?,
@@ -191,9 +191,15 @@ mod exhaustive {
                 write_pre_cave(&mut sections, layout, fix_col, local_x, local_z)?;
             }
 
-            let mut column = ColumnBlocks::from_sections(&sections, layout);
+            let mut column = ColumnBlocks::new(layout);
+            column.unpack(&sections);
             carve(&mut column, *cx, *cz, world_seed, &router.router, &table);
-            column.write_back(&mut sections);
+            let biomes: Vec<BiomePalette> = sections
+                .iter()
+                .flatten()
+                .map(|(_, biomes)| biomes.clone())
+                .collect();
+            let sections = column.into_sections(&biomes);
 
             for fix_col in fixture_cols {
                 total_columns += 1;

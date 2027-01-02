@@ -149,15 +149,23 @@ fn the_window_and_the_entry_corners_follow_the_menu_type() {
             Some(kind) => MenuGeometry::of_layout(&MenuLayout::of(kind).unwrap()).unwrap(),
             None => MenuGeometry::INVENTORY,
         };
-        assert_eq!(
-            (geometry.width(), geometry.height()),
-            (176, case.height),
-            "{name}"
-        );
-        for (index, corner) in case.corners {
-            assert_eq!(geometry.entry(index), Some(corner), "{name}: M[{index}]");
+        assert_eq!(geometry.width(), 176, "{name}");
+        for screen in [1000, 1001] {
+            assert_eq!(
+                geometry.window(screen, screen).y,
+                (screen - case.height) / 2,
+                "{name}"
+            );
         }
-        assert_eq!(geometry.entry(case.entries), None, "{name}");
+        let corner_of = |index| {
+            geometry
+                .entry_area(index)
+                .map(|area| GuiPoint::new(area.x, area.y))
+        };
+        for (index, corner) in case.corners {
+            assert_eq!(corner_of(index), Some(corner), "{name}: M[{index}]");
+        }
+        assert_eq!(corner_of(case.entries), None, "{name}");
         assert_eq!(
             geometry.entries().count(),
             usize::from(case.entries),
@@ -166,7 +174,7 @@ fn the_window_and_the_entry_corners_follow_the_menu_type() {
         assert_eq!(geometry.is_inventory(), name == "inventory", "{name}");
         if let Some(kind) = case.kind {
             assert_eq!(
-                usize::from(MenuLayout::of(kind).unwrap().len()),
+                MenuLayout::of(kind).unwrap().indices().len(),
                 geometry.entries().count(),
                 "{name}"
             );

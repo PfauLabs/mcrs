@@ -1,11 +1,11 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     STAB_777, STAB_778, SWAP_ITEM_WITH_OFFHAND_777, SWAP_ITEM_WITH_OFFHAND_778,
 };
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::Remaps;

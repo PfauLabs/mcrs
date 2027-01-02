@@ -93,7 +93,7 @@ mod exhaustive {
                         .at(index, x, y, z)
                         .or_fault(format!("dump has no block {x},{y},{z} in section {index}"))?;
                     let cell = container
-                        .get_cell(x, y, z)
+                        .get(x, y, z)
                         .or_fault(format!("container has no cell {x},{y},{z}"))?;
                     let got = *names
                         .get(cell as usize)

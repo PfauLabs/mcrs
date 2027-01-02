@@ -184,7 +184,7 @@ mod tests {
     use mcrs_voxel::ColumnPos;
 
     fn aiming_player() -> (App, Entity) {
-        let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
+        let (definitions, _) = build_block_definitions(&[], Vec::new()).unwrap();
         let mut app = App::new();
         app.add_plugins(ClientWorldPlugin)
             .insert_resource(Blocks(Arc::new(definitions)))

@@ -8,7 +8,7 @@ pub(crate) fn unshown_entries<'menu>(
     first: MenuSlots<'menu>,
     open: MenuSlots<'menu>,
 ) -> impl Iterator<Item = u16> + 'menu {
-    (0..first.layout.len()).filter(move |&entry| {
+    first.layout.indices().filter(move |&entry| {
         first.slot(entry).is_some_and(|slot| {
             slot.holder == viewer
                 && (MAIN.contains(&slot.index) || slot.index == OFF_HAND)

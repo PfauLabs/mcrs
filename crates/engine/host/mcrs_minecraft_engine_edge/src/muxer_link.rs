@@ -28,17 +28,6 @@ use mcrs_minecraft_engine_connection::{TickWake, compression_threshold};
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MuxerPlacement(pub Placement);
 
-#[cfg(feature = "world-access")]
-#[derive(Resource, Default, Debug)]
-pub struct TileDeltaLog(pub Vec<LoggedDeltas>);
-
-#[cfg(feature = "world-access")]
-#[derive(Debug)]
-pub struct LoggedDeltas {
-    pub dimension: Entity,
-    pub deltas: TileDeltas<ReplicationData>,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answers {
     Ready,
@@ -70,12 +59,6 @@ impl FromWorld for MuxerLink {
 }
 
 impl MuxerLink {
-    #[cfg(feature = "world-access")]
-    #[must_use]
-    pub fn inline_stage(&self) -> Option<&MuxerStage> {
-        self.link.inline_stage()
-    }
-
     #[must_use]
     pub fn lag_ticks(&self) -> u32 {
         self.lag_ticks
@@ -88,7 +71,7 @@ impl MuxerLink {
         });
     }
 
-    pub fn send_backlog(&mut self, session: PlayerSession, backlog: Backlog) {
+    pub(crate) fn send_backlog(&mut self, session: PlayerSession, backlog: Backlog) {
         self.entities.send_backlog(&mut self.link, session, backlog);
     }
 
@@ -117,7 +100,7 @@ impl MuxerLink {
         self.link.send(MuxerCall::Dim { dim, columns });
     }
 
-    pub fn close_dim(&mut self, dim: Entity) {
+    pub(crate) fn close_dim(&mut self, dim: Entity) {
         self.entities.close(&mut self.link, dim);
         self.view_dims.retain(|_, view_dim| *view_dim != dim);
         self.link.send(MuxerCall::CloseDim { dim });
@@ -263,13 +246,6 @@ pub fn acknowledge_scenery(
 }
 
 pub fn publish(world: &mut World, label: Entity, deltas: TileDeltas<ReplicationData>) {
-    #[cfg(feature = "world-access")]
-    if let Some(mut log) = world.get_resource_mut::<TileDeltaLog>() {
-        log.0.push(LoggedDeltas {
-            dimension: label,
-            deltas: deltas.clone(),
-        });
-    }
     let mut muxer = world.get_resource_or_init::<MuxerLink>();
     let MuxerLink { link, entities, .. } = &mut *muxer;
     entities.publish(link, label, deltas);

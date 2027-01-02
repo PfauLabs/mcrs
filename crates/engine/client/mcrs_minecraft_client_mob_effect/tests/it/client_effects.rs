@@ -6,12 +6,13 @@ use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, receive};
 use mcrs_minecraft_mob_effect::{ActiveEffects, DarknessBlend, EffectDuration};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_numeric::Ticked;
-use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::MobEffectFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRemoveMobEffect, ClientboundUpdateMobEffect,
 };
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 const TOLERANCE: f32 = 1e-4;
 

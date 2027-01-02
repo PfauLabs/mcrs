@@ -57,7 +57,7 @@ fn y_band(low: i32, high: i32) -> u128 {
     }
 }
 
-pub fn water_abort_scan(
+pub(crate) fn water_abort_scan(
     water: &WaterMask,
     x_min: i32,
     x_max: i32,
@@ -93,10 +93,6 @@ mod tests {
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::legacy::LegacyRandom;
 
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "oracle for the bitmask, so it keeps the plain loops"
-    )]
     fn reference_scan(
         is_water: &impl Fn(i32, i32, i32) -> bool,
         x_min: i32,
@@ -106,33 +102,24 @@ mod tests {
         z_min: i32,
         z_max: i32,
     ) -> bool {
-        let mut abort = false;
-        let mut x = x_min;
-        while !abort && x < x_max {
-            let mut z = z_min;
-            while !abort && z < z_max {
+        for x in x_min..x_max {
+            for z in z_min..z_max {
+                let wall = x == x_min || x == x_max - 1 || z == z_min || z == z_max - 1;
                 let mut y = y_max + 1;
-                while !abort && y >= y_min - 1 {
-                    if (0..128).contains(&y) {
-                        if is_water(x, y, z) {
-                            abort = true;
-                        }
-                        if y != y_min - 1
-                            && x != x_min
-                            && x != x_max - 1
-                            && z != z_min
-                            && z != z_max - 1
-                        {
-                            y = y_min;
-                        }
+                while y >= y_min - 1 {
+                    let in_world = (0..128).contains(&y);
+                    if in_world && is_water(x, y, z) {
+                        return true;
                     }
-                    y -= 1;
+                    y = if in_world && !wall && y >= y_min {
+                        y_min - 1
+                    } else {
+                        y - 1
+                    };
                 }
-                z += 1;
             }
-            x += 1;
         }
-        abort
+        false
     }
 
     #[test]

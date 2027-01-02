@@ -1,10 +1,10 @@
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::WireItemCost;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol::Error;
+use mcrs_minecraft_wire::Error;
 
-use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Result};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MerchantOffer {

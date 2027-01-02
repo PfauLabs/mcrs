@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_anvil"
-description = "Anvil chunk records: parse_chunk, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data"
+description = "Anvil chunk records: parse_chunk_in_slot, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data"
 version.workspace = true
 edition.workspace = true
 

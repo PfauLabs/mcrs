@@ -1,8 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "an example has no caller to return an error to"
-)]
+use anyhow::Context;
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -21,7 +17,7 @@ fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<
     for y in 0..16 {
         for z in 0..16 {
             for x in 0..16 {
-                let id = blocks.get(LocalPos::from(BlockPos::new(x, y, z)));
+                let id = blocks.get_local(LocalPos::from(BlockPos::new(x, y, z)));
                 ids.extend_from_slice(&u32::from(id.0).to_le_bytes());
                 legend.entry(u32::from(id.0)).or_insert_with(|| {
                     corpus()
@@ -36,17 +32,20 @@ fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<
     }
 }
 
-fn main() {
-    let prefix = std::env::args().nth(1).expect("output prefix");
-    let layout = ColumnLayout::new(-4, 24).expect("a column extent");
+fn main() -> anyhow::Result<()> {
+    let prefix = std::env::args().nth(1).context("output prefix")?;
+    let layout = ColumnLayout::new(-4, 24).context("a column extent")?;
 
-    let (ox, oz) = std::env::args().nth(2).map_or((0, 0), |s| {
-        let (a, b) = s.split_once(',').expect("cx,cz");
-        (a.parse::<i32>().unwrap(), b.parse::<i32>().unwrap())
-    });
+    let (ox, oz) = match std::env::args().nth(2) {
+        Some(origin) => {
+            let (x, z) = origin.split_once(',').context("cx,cz")?;
+            (x.parse::<i32>()?, z.parse::<i32>()?)
+        }
+        None => (0, 0),
+    };
 
     for label in ["overworld", "beta"] {
-        let terrain = build_settings_router(label, 845).unwrap();
+        let terrain = build_settings_router(label, 845)?;
         let mut ids = Vec::new();
         let mut legend = BTreeMap::new();
         for i in 0..64i32 {
@@ -59,16 +58,17 @@ fn main() {
                 &mut ColumnBlocks::new(layout),
                 &mut FillWorker::default(),
             )
-            .expect("the column samples its biomes");
+            .context("the column samples its biomes")?;
             for (blocks, _) in results.iter().flatten() {
                 dump_section(blocks, &mut ids, &mut legend);
             }
         }
-        std::fs::write(format!("{prefix}.{label}.bin"), &ids).unwrap();
-        let mut f = std::fs::File::create(format!("{prefix}.{label}.legend")).unwrap();
+        std::fs::write(format!("{prefix}.{label}.bin"), &ids)?;
+        let mut f = std::fs::File::create(format!("{prefix}.{label}.legend"))?;
         for (id, name) in legend {
-            writeln!(f, "{id}\t{name}").unwrap();
+            writeln!(f, "{id}\t{name}")?;
         }
         eprintln!("{label}: {} positions", ids.len() / 4);
     }
+    Ok(())
 }

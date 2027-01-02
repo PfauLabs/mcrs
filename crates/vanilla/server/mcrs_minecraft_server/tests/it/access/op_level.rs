@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_host::OpListHostPlugin;
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList, OpListEntry, PlayerOpLevel};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
@@ -16,9 +15,10 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::host_app::{self, PlayServer, sent_to};
-use crate::support::{LevelStep, failed, level_steps, named, op_statuses};
+use crate::support::{LevelStep, failed, game_mode_of, level_steps, named, op_statuses};
 
 const ADMIN: Uuid = Uuid::from_u128(1);
 
@@ -55,7 +55,7 @@ fn an_op_level_comes_from_the_list_or_the_default_and_every_change_reaches_the_c
 }
 
 fn a_listed_op_receives_its_level_after_login_and_may_use_it(server: &mut PlayServer, uuid: Uuid) {
-    let (anchor, packets) = server.join(uuid, "op_level");
+    let (anchor, packets, mode) = server.join_to(uuid, "op_level", game_mode_of);
 
     assert_eq!(op_statuses(&packets), vec![26]);
     let login = packets
@@ -71,10 +71,11 @@ fn a_listed_op_receives_its_level_after_login_and_may_use_it(server: &mut PlaySe
         "the client applies the status to the player the login packet creates"
     );
 
-    let target = other_mode(server.game_mode(anchor));
-    let packets = server.send(anchor, &ServerboundChangeGameMode { mode: target });
+    let target = other_mode(mode);
+    server.queue(anchor, &ServerboundChangeGameMode { mode: target });
+    let (packets, mode) = server.ticks_to_player(anchor, 2, game_mode_of);
     assert_eq!(game_mode_changes(&packets), vec![target]);
-    assert_eq!(server.game_mode(anchor), target);
+    assert_eq!(mode, target);
 }
 
 fn an_unlisted_player_receives_the_default_level_and_every_change_to_it(server: &mut PlayServer) {
@@ -82,8 +83,9 @@ fn an_unlisted_player_receives_the_default_level_and_every_change_to_it(server: 
     assert_eq!(op_statuses(&packets), vec![25]);
     assert!(op_statuses(&server.ticks(anchor, 2)).is_empty());
 
-    let player = server.player(anchor);
-    server.world().get_mut::<PlayerOpLevel>(player).unwrap().0 = 3;
+    server.on_player(anchor, |world, player| {
+        world.get_mut::<PlayerOpLevel>(player).unwrap().0 = 3;
+    });
 
     assert_eq!(op_statuses(&server.ticks(anchor, 2)), vec![27]);
 }

@@ -3,13 +3,13 @@ use bevy::math::DVec3;
 use mcrs_minecraft_damage::{Air, HealthState};
 use mcrs_minecraft_engine_health::{Dying, Health, HurtTimers};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundRespawn, ClientboundSetEntityData, ClientboundSetHealth,
 };
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, HEALTH, PLAYER_ABSORPTION};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::support::{receive, receive_undecodable_login, session};
 use mcrs_minecraft_client_player::FoodLevel;

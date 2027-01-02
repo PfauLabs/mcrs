@@ -18,7 +18,7 @@ const MAX_DEPTH: i32 = 8;
 const REACH: i32 = 80;
 const START_Y: i32 = 50;
 
-pub fn site(
+pub(crate) fn site(
     mineshaft_type: MineshaftType,
     ctx: &mut Context<'_, impl SiteWorld>,
     rng: &mut LegacyRandom,
@@ -52,7 +52,7 @@ pub fn site(
     Some((start + IVec3::new(0, dy, 0), Stub::Mineshaft(pieces)))
 }
 
-pub fn layout(
+pub(crate) fn layout(
     _mineshaft_type: MineshaftType,
     ctx: &mut Context<'_, impl SiteWorld>,
     site: Site,
@@ -308,10 +308,6 @@ impl Layout {
         }
     }
 
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "one dispatch by piece type and direction"
-    )]
     fn add_children(
         &mut self,
         bounds: PieceBox,
@@ -343,40 +339,25 @@ impl Layout {
                 };
                 self.generate_and_add(rng, foot, direction, depth);
                 if depth < MAX_DEPTH {
-                    match facing {
-                        West | East => {
-                            let mut x = min.x + 3;
-                            while x + 3 <= max.x {
-                                match rng.next_i32_bound(5) {
-                                    0 => {
-                                        let foot = IVec3::new(x, min.y, min.z - 1);
-                                        self.generate_and_add(rng, foot, North, depth + 1);
-                                    }
-                                    1 => {
-                                        let foot = IVec3::new(x, min.y, max.z + 1);
-                                        self.generate_and_add(rng, foot, South, depth + 1);
-                                    }
-                                    _ => {}
-                                }
-                                x += 5;
-                            }
-                        }
-                        North | South => {
-                            let mut z = min.z + 3;
-                            while z + 3 <= max.z {
-                                match rng.next_i32_bound(5) {
-                                    0 => {
-                                        let foot = IVec3::new(min.x - 1, min.y, z);
-                                        self.generate_and_add(rng, foot, West, depth + 1);
-                                    }
-                                    1 => {
-                                        let foot = IVec3::new(max.x + 1, min.y, z);
-                                        self.generate_and_add(rng, foot, East, depth + 1);
-                                    }
-                                    _ => {}
-                                }
-                                z += 5;
-                            }
+                    let (axis, length, sides) = match facing {
+                        West | East => (
+                            IVec3::X,
+                            max.x - min.x,
+                            [
+                                (min.with_z(min.z - 1), North),
+                                (min.with_z(max.z + 1), South),
+                            ],
+                        ),
+                        North | South => (
+                            IVec3::Z,
+                            max.z - min.z,
+                            [(min.with_x(min.x - 1), West), (min.with_x(max.x + 1), East)],
+                        ),
+                    };
+                    for along in (3..=length - 3).step_by(5) {
+                        let side = rng.next_i32_bound(5) as usize;
+                        if let Some(&(foot, direction)) = sides.get(side) {
+                            self.generate_and_add(rng, foot + axis * along, direction, depth + 1);
                         }
                     }
                 }

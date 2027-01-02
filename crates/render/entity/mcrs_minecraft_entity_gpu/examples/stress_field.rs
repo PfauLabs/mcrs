@@ -23,23 +23,13 @@
 //! System Trace: `gbuffer entities` and `gbuffer no entities` alternate. With `MCRS_SPLIT_DRAW`
 //! the draw is two passes, `gbuffer full rigs` and `gbuffer impostors`. `MCRS_DRAW_ONLY=full_rigs`
 //! or `impostors` leaves the other draw out of `gbuffer entities`.
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "a developer tool reports a failure by panicking"
-)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "a developer tool takes the heater size from the environment"
-)]
 
-#[path = "../tests/support/mod.rs"]
-#[expect(dead_code, reason = "the example uses a part of the test support")]
-mod support;
+#[path = "../tests/support/gpu.rs"]
+mod gpu;
 
 use std::time::{Duration, Instant};
 
+use anyhow::{Context, ensure};
 use bevy::prelude::{App, Entity, Fixed, MinimalPlugins, Time, World};
 use bevy::time::TimeUpdateStrategy;
 use glam::camera::rh::proj::directx;
@@ -51,7 +41,7 @@ use mcrs_minecraft_entity_gpu::{
     ComputePass, EntityFrameCounts, EntityGpu, FULL_RIG_CAP, FrameUniform, HeightThreshold,
     PassQueries, RigBuffer, fitting_capacities,
 };
-use mcrs_minecraft_entity_library::{EntityLibrary, host_properties};
+use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, host_properties};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{
     EntityAssets, EntityClock, EntityPasses, EntityViewPlugin, SlotArena,
@@ -62,7 +52,7 @@ use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_motion_state::{Age, Rotation, Transform};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_render_format::FrameView;
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use mcrs_minecraft_resource_fixtures::resource_set;
 use wgpu::CommandEncoderDescriptor;
 use wgpu::PipelineCompilationOptions;
 use wgpu::TextureViewDescriptor;
@@ -97,11 +87,11 @@ fn random(state: &mut u64) -> f32 {
 }
 
 /// The app of the main world with the entity assets of the corpus.
-fn view_app(array_layers: u32) -> App {
+fn view_app(array_layers: u32) -> anyhow::Result<App> {
     let assets = EntityAssets::build(
-        ResourceSet::corpus().unwrap(),
+        resource_set(),
         test_registries(),
-        &host_properties().unwrap(),
+        &host_properties()?,
         array_layers,
         1,
     );
@@ -111,7 +101,7 @@ fn view_app(array_layers: u32) -> App {
         .insert_resource(Time::<Fixed>::from_duration(TICK_TIME));
     app.finish();
     app.insert_resource(EntityPasses(true));
-    app
+    Ok(app)
 }
 
 /// The pigs of the field, one on each block.
@@ -157,16 +147,14 @@ fn spawn(world: &mut World, seed: &mut u64) -> Vec<Pig> {
     pigs
 }
 
-/// The gbuffer targets and the depth target of the frame.
-fn gbuffer(device: &wgpu::Device) -> Vec<wgpu::TextureView> {
-    [
-        wgpu::TextureFormat::Rgba8Unorm,
-        wgpu::TextureFormat::Rgba16Float,
-        wgpu::TextureFormat::Rgba16Float,
-        wgpu::TextureFormat::Depth32Float,
-    ]
-    .iter()
-    .map(|format| {
+/// The colour targets and the depth target of the frame.
+struct Gbuffer {
+    colors: [wgpu::TextureView; 3],
+    depth: wgpu::TextureView,
+}
+
+fn gbuffer(device: &wgpu::Device) -> Gbuffer {
+    let target = |format| {
         device
             .create_texture(&wgpu::TextureDescriptor {
                 label: None,
@@ -178,41 +166,47 @@ fn gbuffer(device: &wgpu::Device) -> Vec<wgpu::TextureView> {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: *format,
+                format,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
             })
             .create_view(&TextureViewDescriptor::default())
-    })
-    .collect()
+    };
+    Gbuffer {
+        colors: [
+            target(wgpu::TextureFormat::Rgba8Unorm),
+            target(wgpu::TextureFormat::Rgba16Float),
+            target(wgpu::TextureFormat::Rgba16Float),
+        ],
+        depth: target(wgpu::TextureFormat::Depth32Float),
+    }
 }
 
 /// One tick: each pig gets older, and a walking pig makes a step along a seeded path.
-fn walk(world: &mut World, pigs: &mut [Pig], seed: &mut u64) {
+fn walk(world: &mut World, pigs: &mut [Pig], seed: &mut u64) -> anyhow::Result<()> {
+    let mut moving = world.query::<(&mut Age, &mut Motion, &mut Transform, &mut Living)>();
     for pig in pigs {
-        let mut entity = world.entity_mut(pig.entity);
-        entity.get_mut::<Age>().unwrap().advance();
+        let (mut age, mut motion, mut transform, mut living) = moving.get_mut(world, pig.entity)?;
+        age.advance();
         if !pig.walking {
             continue;
         }
         pig.heading += (random(seed) - 0.5) * 10.0;
         let direction = f64::from(pig.heading.to_radians());
         let step = 0.05 + 0.1 * random(seed);
-        let previous = *entity.get::<Transform>().unwrap();
-        entity.get_mut::<Motion>().unwrap().previous = previous;
-        let mut transform = entity.get_mut::<Transform>().unwrap();
+        motion.previous = *transform;
         let side = f64::from(SIDE);
         let position = &mut transform.translation;
         position.x = (position.x - direction.sin() * f64::from(step)).clamp(0.0, side);
         position.z = (position.z + direction.cos() * f64::from(step)).clamp(0.0, side);
         transform.rotation = Rotation::new(pig.heading, 0.0);
-        let mut living = entity.get_mut::<Living>().unwrap();
         living.previous_body_yaw = living.body_yaw;
         living.previous_head_yaw = living.head_yaw;
         living.body_yaw = pig.heading;
         living.head_yaw = pig.heading + 20.0;
         living.walk.advance(4.0 * step, 1.0);
     }
+    Ok(())
 }
 
 /// The camera at the corner of the field, at the eye height, along the diagonal.
@@ -255,11 +249,12 @@ enum Targets {
 /// A gbuffer render pass on `targets`, cleared or loaded.
 fn gbuffer_pass<'a>(
     encoder: &'a mut wgpu::CommandEncoder,
-    targets: &'a [wgpu::TextureView],
+    targets: &'a Gbuffer,
     label: &str,
     load: Targets,
 ) -> wgpu::RenderPass<'a> {
-    let colors: Vec<Option<wgpu::RenderPassColorAttachment<'_>>> = targets[..3]
+    let colors: Vec<Option<wgpu::RenderPassColorAttachment<'_>>> = targets
+        .colors
         .iter()
         .map(|view| {
             Some(wgpu::RenderPassColorAttachment {
@@ -280,7 +275,7 @@ fn gbuffer_pass<'a>(
         label: Some(label),
         color_attachments: &colors,
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-            view: &targets[3],
+            view: &targets.depth,
             depth_ops: Some(wgpu::Operations {
                 load: match load {
                     Targets::Clear => wgpu::LoadOp::Clear(0.0),
@@ -299,7 +294,7 @@ fn gbuffer_pass<'a>(
 /// The gbuffer passes of a frame.
 fn draw_gbuffer(
     encoder: &mut wgpu::CommandEncoder,
-    targets: &[wgpu::TextureView],
+    targets: &Gbuffer,
     entity_gpu: &EntityGpu,
     draw: EntityDraw,
 ) {
@@ -400,6 +395,7 @@ impl Heater {
 }
 
 /// The samples of the measured frames.
+#[derive(Default)]
 struct Measurements {
     pass_times: [Vec<f64>; 4],
     wall_with: Vec<f64>,
@@ -448,16 +444,20 @@ fn report(measured: &mut Measurements) {
 }
 
 /// How the pig of the corpus divides its animation between the CPU and the GPU.
-fn report_inputs(library: &EntityLibrary) {
+fn report_inputs(library: &EntityLibrary) -> anyhow::Result<()> {
     let Some(tables) = library
         .definitions
         .iter()
         .find(|tables| tables.identifier == "minecraft:pig")
     else {
         println!("the corpus has no pig");
-        return;
+        return Ok(());
     };
-    if tables.program.as_ref().unwrap().inputs.is_used() {
+    let program = tables
+        .program
+        .as_ref()
+        .map_err(|error| anyhow::anyhow!("the pig has no program: {error}"))?;
+    if program.inputs.is_used() {
         println!(
             "the pig needs an input record; a slot holds {} values",
             library.input_values()
@@ -469,6 +469,7 @@ fn report_inputs(library: &EntityLibrary) {
         "the CPU evaluates its animation: {}",
         tables.pace != ScopeRate::Change
     );
+    Ok(())
 }
 
 fn median(values: &mut [f64]) -> f64 {
@@ -476,160 +477,215 @@ fn median(values: &mut [f64]) -> f64 {
     values.get(values.len() / 2).copied().unwrap_or(0.0)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one benchmark run reads top to bottom: set up, warm up, measure, report"
-)]
-fn main() {
-    let gpu = support::Gpu::new().expect("an adapter");
-    println!("adapter: {}", gpu.name);
-    let mut app = view_app(gpu.device.limits().max_texture_array_layers);
-    report_inputs(&app.world().resource::<EntityAssets>().library);
+/// The timestamps of the four compute passes of a frame.
+struct PassClock {
+    queries: wgpu::QuerySet,
+    resolve: wgpu::Buffer,
+    period: f64,
+}
 
-    let mut seed = 0x5eed_u64;
-    let mut pigs = spawn(app.world_mut(), &mut seed);
-    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
-    app.update();
-    let library = &app.world().resource::<EntityAssets>().library;
-    let capacities = fitting_capacities(library, FULL_RIG_CAP, &gpu.device.limits()).unwrap();
-    println!("full rig cap: {}", capacities.full_rigs);
-    let mut entity_gpu = gpu.entity_gpu(
-        library,
-        capacities,
-        app.world().resource::<SlotArena>().capacity(),
-    );
-    let targets = gbuffer(&gpu.device);
-    let frame_view = camera();
-    let heater = Heater::new(&gpu.device);
-    let split = std::env::var_os("MCRS_SPLIT_DRAW").is_some();
-
-    let queries = gpu.device.create_query_set(&wgpu::QuerySetDescriptor {
-        label: None,
-        ty: wgpu::QueryType::Timestamp,
-        count: 8,
-    });
-    let resolve = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: 64,
-        usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
-        mapped_at_creation: false,
-    });
-    let period = f64::from(gpu.queue.get_timestamp_period());
-
-    let mut pass_times: [Vec<f64>; 4] = Default::default();
-    let mut wall_with = Vec::new();
-    let mut wall_without = Vec::new();
-    let mut tick_frames = CpuFrames::default();
-    let mut other_frames = CpuFrames::default();
-    let mut threshold = HeightThreshold::new();
-    for frame_index in 0..WARMUP + 2 * MEASURED {
-        let measuring = frame_index >= WARMUP;
-        let draw = (frame_index - WARMUP.min(frame_index)) % 2 == 0;
-        let ticks = frame_index % FRAMES_PER_TICK == 0;
-        if ticks {
-            walk(app.world_mut(), &mut pigs, &mut seed);
+impl PassClock {
+    fn new(gpu: &gpu::Gpu) -> Self {
+        Self {
+            queries: gpu.device.create_query_set(&wgpu::QuerySetDescriptor {
+                label: None,
+                ty: wgpu::QueryType::Timestamp,
+                count: 8,
+            }),
+            resolve: gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: 64,
+                usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
+                mapped_at_creation: false,
+            }),
+            period: f64::from(gpu.queue.get_timestamp_period()),
         }
-        let step = match frame_index {
-            0 => TICK_TIME,
-            _ => FRAME_TIMES[(frame_index % FRAMES_PER_TICK) as usize],
-        };
-        app.insert_resource(TimeUpdateStrategy::ManualDuration(step));
-        let started = Instant::now();
-        app.update();
-        let update = started.elapsed();
-        let clock = *app.world().resource::<EntityClock>();
-        assert_eq!(clock.tick, frame_index / FRAMES_PER_TICK + 1);
+    }
 
+    fn sample(&self, gpu: &gpu::Gpu, pass_times: &mut [Vec<f64>; 4]) -> anyhow::Result<()> {
+        let bytes = gpu.read(&self.resolve)?;
+        let stamps: &[[u64; 2]] = bytemuck::cast_slice(&bytes);
+        for (&[begin, end], times) in stamps.iter().zip(pass_times) {
+            if end > begin {
+                times.push((end - begin) as f64 * self.period / 1e6);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The field of pigs and all that draws it.
+struct Stress {
+    gpu: gpu::Gpu,
+    app: App,
+    seed: u64,
+    pigs: Vec<Pig>,
+    capacities: Capacities,
+    entity_gpu: EntityGpu,
+    targets: Gbuffer,
+    frame_view: FrameView,
+    heater: Heater,
+    clock: PassClock,
+    split: bool,
+    threshold: HeightThreshold,
+    measured: Measurements,
+}
+
+impl Stress {
+    fn new() -> anyhow::Result<Self> {
+        let gpu = gpu::Gpu::new().context("no adapter")?;
+        println!("adapter: {}", gpu.name);
+        let mut app = view_app(gpu.device.limits().max_texture_array_layers)?;
+        report_inputs(&app.world().resource::<EntityAssets>().library)?;
+
+        let mut seed = 0x5eed_u64;
+        let pigs = spawn(app.world_mut(), &mut seed);
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+        app.update();
+        let library = &app.world().resource::<EntityAssets>().library;
+        let capacities = fitting_capacities(library, FULL_RIG_CAP, &gpu.device.limits())
+            .context("the library does not fit the device limits")?;
+        println!("full rig cap: {}", capacities.full_rigs);
+        let slots = app.world().resource::<SlotArena>().capacity();
+        let entity_gpu = gpu.entity_gpu(library, capacities, slots);
+        Ok(Self {
+            targets: gbuffer(&gpu.device),
+            frame_view: camera(),
+            heater: Heater::new(&gpu.device),
+            clock: PassClock::new(&gpu),
+            split: std::env::var_os("MCRS_SPLIT_DRAW").is_some(),
+            threshold: HeightThreshold::new(),
+            measured: Measurements::default(),
+            gpu,
+            app,
+            seed,
+            pigs,
+            capacities,
+            entity_gpu,
+        })
+    }
+
+    /// Runs one frame with the step `step`. The measurements keep it after the warm up.
+    fn frame(&mut self, frame_index: u32, step: Duration) -> anyhow::Result<()> {
+        let measured = frame_index.checked_sub(WARMUP);
+        let draw = measured.unwrap_or(0).is_multiple_of(2);
+        let ticks = frame_index.is_multiple_of(FRAMES_PER_TICK);
+        if ticks {
+            walk(self.app.world_mut(), &mut self.pigs, &mut self.seed)?;
+        }
+        self.app
+            .insert_resource(TimeUpdateStrategy::ManualDuration(step));
+        let started = Instant::now();
+        self.app.update();
+        let update = started.elapsed();
+        let clock = *self.app.world().resource::<EntityClock>();
+        ensure!(
+            clock.tick == frame_index / FRAMES_PER_TICK + 1,
+            "frame {frame_index} is in tick {}",
+            clock.tick
+        );
+
+        let gpu = &self.gpu;
         let mut encoder = gpu
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());
-        heater.encode(&mut encoder);
+        self.heater.encode(&mut encoder);
         let started = Instant::now();
-        let upload = app.world_mut().resource_mut::<SlotArena>().take_upload();
-        entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
-        if measuring {
+        let upload = self
+            .app
+            .world_mut()
+            .resource_mut::<SlotArena>()
+            .take_upload();
+        self.entity_gpu
+            .upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
+        if measured.is_some() {
             let frames = if ticks {
-                &mut tick_frames
+                &mut self.measured.tick_frames
             } else {
-                &mut other_frames
+                &mut self.measured.other_frames
             };
             frames.update.push(update.as_secs_f64() * 1e3);
             frames.upload.push(started.elapsed().as_secs_f64() * 1e3);
             frames.bytes.push(upload.bytes() as f64);
         }
-        let taken = entity_gpu.take_counts();
+        let taken = self.entity_gpu.take_counts();
         for error in &taken.failures {
             eprintln!("{error}");
         }
         if let Some(counts) = taken.counts {
-            threshold.update(counts.largest_demand(capacities));
+            self.threshold
+                .update(counts.largest_demand(self.capacities));
         }
         let uniform = FrameUniform {
-            height_threshold: threshold.pixels(),
+            height_threshold: self.threshold.pixels(),
             ..FrameUniform::new(
-                &frame_view,
+                &self.frame_view,
                 clock.tick,
                 clock.partial_tick,
                 CardinalLight::Default,
             )
         };
-        entity_gpu.write_frame(&gpu.queue, &uniform, upload.slot_count);
-        entity_gpu.encode_compute(
-            &mut encoder,
+        self.entity_gpu
+            .write_frame(&gpu.queue, &uniform, upload.slot_count);
+        self.encode_passes(&mut encoder, draw);
+        let submitted = Instant::now();
+        self.gpu.queue.submit([encoder.finish()]);
+        self.gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+        let wall = submitted.elapsed().as_secs_f64() * 1e3;
+        if measured.is_none() {
+            return Ok(());
+        }
+        if draw {
+            self.measured.wall_with.push(wall);
+        } else {
+            self.measured.wall_without.push(wall);
+        }
+        self.clock.sample(&self.gpu, &mut self.measured.pass_times)
+    }
+
+    fn encode_passes(&mut self, encoder: &mut wgpu::CommandEncoder, draw: bool) {
+        self.entity_gpu.encode_compute(
+            encoder,
             Some(PassQueries {
-                set: &queries,
+                set: &self.clock.queries,
                 first: 0,
             }),
             None,
         );
-        let entity_draw = match (draw, split) {
+        let entity_draw = match (draw, self.split) {
             (false, _) => EntityDraw::None,
             (true, false) => EntityDraw::All,
             (true, true) => EntityDraw::Split,
         };
-        draw_gbuffer(&mut encoder, &targets, &entity_gpu, entity_draw);
-        encoder.resolve_query_set(&queries, 0..8, &resolve, 0);
-        let submitted = Instant::now();
-        gpu.queue.submit([encoder.finish()]);
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .unwrap();
-        let wall = submitted.elapsed().as_secs_f64() * 1e3;
-        if !measuring {
-            continue;
-        }
-        if draw {
-            wall_with.push(wall);
-        } else {
-            wall_without.push(wall);
-        }
-        let stamps: Vec<u64> = bytemuck::cast_slice(&gpu.read(&resolve)).to_vec();
-        for (pass, times) in ComputePass::ALL.iter().zip(&mut pass_times) {
-            let index = *pass as usize * 2;
-            let (begin, end) = (stamps[index], stamps[index + 1]);
-            if end > begin {
-                times.push((end - begin) as f64 * period / 1e6);
-            }
-        }
+        draw_gbuffer(encoder, &self.targets, &self.entity_gpu, entity_draw);
+        encoder.resolve_query_set(&self.clock.queries, 0..8, &self.clock.resolve, 0);
     }
-    let counts = EntityFrameCounts::of(bytemuck::cast_slice(
-        &gpu.read_rig(&entity_gpu, RigBuffer::Counters),
-    ));
-    println!(
-        "slots {} full rigs {} impostors {} faces {} dropped {}; height threshold {:.1} px; {} impostor image sets",
-        pigs.len(),
-        counts.full_rigs,
-        counts.impostors,
-        counts.faces,
-        counts.dropped,
-        threshold.pixels(),
-        entity_gpu.impostor_sets()
-    );
-    report(&mut Measurements {
-        pass_times,
-        wall_with,
-        wall_without,
-        tick_frames,
-        other_frames,
-    });
+
+    fn report(mut self) -> anyhow::Result<()> {
+        let counters = self.gpu.read_rig(&self.entity_gpu, RigBuffer::Counters)?;
+        let counts = EntityFrameCounts::of(bytemuck::cast_slice(&counters));
+        println!(
+            "slots {} full rigs {} impostors {} faces {} dropped {}; height threshold {:.1} px; {} impostor image sets",
+            self.pigs.len(),
+            counts.full_rigs,
+            counts.impostors,
+            counts.faces,
+            counts.dropped,
+            self.threshold.pixels(),
+            self.entity_gpu.impostor_sets()
+        );
+        report(&mut self.measured);
+        Ok(())
+    }
+}
+
+fn main() -> anyhow::Result<()> {
+    let mut stress = Stress::new()?;
+    let steps = FRAME_TIMES.into_iter().cycle().skip(1);
+    for (frame_index, step) in
+        (0..WARMUP + 2 * MEASURED).zip(std::iter::once(TICK_TIME).chain(steps))
+    {
+        stress.frame(frame_index, step)?;
+    }
+    stress.report()
 }

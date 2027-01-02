@@ -902,12 +902,6 @@ fn report_released(world: &mut World) {
     }
 }
 
-pub fn write_player(world: &mut World, player: Entity, cause: CaptureCause) {
-    let file = player_file(world, player, cause);
-    queue_player_file(world, player, file, None);
-    flush_player_saves(world);
-}
-
 pub fn autosave_players(world: &mut World) {
     let players: Vec<Entity> = world
         .query_filtered::<Entity, With<Player>>()
@@ -955,7 +949,7 @@ pub(crate) fn flush_player_saves(world: &mut World) {
 pub(crate) mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
-    use mcrs_minecraft_core::MainArm;
+    use mcrs_minecraft_core::{MainArm, RelativeFlags};
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_engine_player_state::PlayerFileState;
@@ -998,6 +992,12 @@ pub(crate) mod tests {
         }
     }
 
+    pub(crate) fn write_player(world: &mut World, player: Entity) {
+        let file = player_file(world, player, CaptureCause::Autosave);
+        queue_player_file(world, player, file, None);
+        flush_player_saves(world);
+    }
+
     #[test]
     fn a_plugin_component_survives_a_save_and_a_load() {
         let dir = temp_world_dir().unwrap();
@@ -1013,7 +1013,7 @@ pub(crate) mod tests {
                 PlayerFlying(true),
             ))
             .id();
-        write_player(saving.world_mut(), player, CaptureCause::Autosave);
+        write_player(saving.world_mut(), player);
 
         let mut loading = persistence_test_app(&dir);
         let player = loading.world_mut().spawn(test_profile()).id();
@@ -1047,11 +1047,17 @@ pub(crate) mod tests {
                 TeleportSync::default(),
             ))
             .id();
-        write_player(app.world_mut(), player, CaptureCause::Autosave);
+        write_player(app.world_mut(), player);
 
         let dat = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
-        assert_eq!(dat.pos(), Some([1.0, 2.0, 3.0]));
-        assert_eq!(dat.rotation(), Some([0.0, 0.0]));
+        assert_eq!(
+            dat.get("Pos"),
+            Some(Tag::from([1.0, 2.0, 3.0].map(Tag::Double).to_vec()).view())
+        );
+        assert_eq!(
+            dat.get("Rotation"),
+            Some(Tag::from([0.0, 0.0].map(Tag::Float).to_vec()).view())
+        );
         assert_eq!(dat.get("playerGameType"), Some(TagRef::Int(2)));
         let abilities = dat
             .get("abilities")
@@ -1160,11 +1166,11 @@ pub(crate) mod tests {
             .world_mut()
             .spawn((test_profile(), Transform::default(), client_info(8)))
             .id();
-        write_player(saving.world_mut(), player, CaptureCause::Autosave);
+        write_player(saving.world_mut(), player);
 
         let mut loading = persistence_test_app(&dir);
         let mut live = TeleportSync::default();
-        let login_id = live.sent(Transform::default(), GameTime(5));
+        let login_id = live.sent(Transform::default(), RelativeFlags::empty(), GameTime(5));
         let player = loading
             .world_mut()
             .spawn((test_profile(), client_info(9), live))
@@ -1201,7 +1207,7 @@ pub(crate) mod tests {
             load_player_file(app.world_mut(), player, &dir);
             assert!(app.world().get::<UnreadablePlayerDat>(player).is_some());
 
-            write_player(app.world_mut(), player, CaptureCause::Autosave);
+            write_player(app.world_mut(), player);
             let unchanged = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
             assert_eq!(unchanged.get(key), Some(Tag::from("value").view()));
             let _ = std::fs::remove_dir_all(dir);
@@ -1264,31 +1270,40 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    fn saved(release: Option<u32>, ok: bool) -> SavedPlayer {
-        SavedPlayer {
-            release: release.map(PlayerSession),
-            saved: ok,
+    fn hold_writes() -> std::sync::mpsc::Sender<()> {
+        let (open, gate) = std::sync::mpsc::channel();
+        bevy_tasks::IoTaskPool::get_or_init(|| {
+            bevy_tasks::TaskPoolBuilder::new().num_threads(1).build()
+        })
+        .spawn(async move {
+            let _ = gate.recv();
+        })
+        .detach();
+        open
+    }
+
+    fn file_in(dir: PathBuf) -> PlayerFile {
+        PlayerFile {
+            dir,
+            uuid: test_profile().id,
+            dat: PlayerDat::default(),
         }
     }
 
-    fn app_with_running_writes(gate: std::sync::mpsc::Receiver<()>) -> App {
-        let pool = bevy_tasks::IoTaskPool::get_or_init(bevy_tasks::TaskPool::new);
-        let task = pool.spawn(async move {
-            let _ = gate.recv();
-            vec![saved(Some(7), true), saved(Some(8), false)]
-        });
+    fn file_that_fails(dir: &Path) -> PlayerFile {
+        let occupied = dir.join("occupied");
+        std::fs::write(&occupied, []).unwrap();
+        file_in(occupied)
+    }
+
+    fn app_with_queued_writes(dir: &Path) -> App {
+        let mut queue = PlayerSaveQueue::default();
+        let (good, bad) = (file_in(dir.to_path_buf()), file_that_fails(dir));
+        queue.queue(good.uuid, Some(good), Some(PlayerSession(7)));
+        queue.queue(bad.uuid, Some(bad), Some(PlayerSession(8)));
         let mut app = App::new();
         app.add_message::<OutboundPlayerReleased>();
-        app.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(
-                test_profile().id,
-                PlayerWriter {
-                    writer: BackgroundWriter::running(task),
-                    numbers: VecDeque::from([0, 1]),
-                },
-            )]),
-            ..Default::default()
-        });
+        app.insert_resource(queue);
         app.add_systems(
             bevy_app::Update,
             finish_player_saves.run_if(player_saves_pending),
@@ -1307,8 +1322,9 @@ pub(crate) mod tests {
 
     #[test]
     fn a_departing_player_is_released_when_its_write_finishes_and_a_failure_is_reported() {
-        let (open, gate) = std::sync::mpsc::channel();
-        let mut app = app_with_running_writes(gate);
+        let dir = temp_world_dir().unwrap();
+        let open = hold_writes();
+        let mut app = app_with_queued_writes(&dir);
 
         app.update();
         assert!(
@@ -1334,18 +1350,21 @@ pub(crate) mod tests {
             [7, 8],
             "a failed write still releases the player"
         );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_save_all_waits_for_the_queued_writes() {
-        let (open, gate) = std::sync::mpsc::channel();
-        let mut app = app_with_running_writes(gate);
+        let dir = temp_world_dir().unwrap();
+        let open = hold_writes();
+        let mut app = app_with_queued_writes(&dir);
         app.insert_resource(SaveRequest::All);
         open.send(()).unwrap();
 
         app.update();
         assert!(app.world().resource::<PlayerSaveQueue>().is_idle());
         assert_eq!(released(app.world_mut()), [7, 8]);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn spawn_carriable_player(world: &mut World) -> Entity {
@@ -1364,46 +1383,11 @@ pub(crate) mod tests {
             .id()
     }
 
-    struct RunningWrite {
-        open: std::sync::mpsc::Sender<()>,
-        done: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    }
-
-    impl RunningWrite {
-        fn is_done(&self) -> bool {
-            self.done.load(std::sync::atomic::Ordering::SeqCst)
-        }
-    }
-
-    fn hold_a_running_write(world: &mut World) -> RunningWrite {
-        use std::sync::Arc;
-        use std::sync::atomic::{AtomicBool, Ordering};
-
-        let (open, gate) = std::sync::mpsc::channel::<()>();
-        let done = Arc::new(AtomicBool::new(false));
-        let finished = done.clone();
-        let pool = bevy_tasks::IoTaskPool::get_or_init(bevy_tasks::TaskPool::new);
-        let task = pool.spawn(async move {
-            while let Err(std::sync::mpsc::TryRecvError::Empty) = gate.try_recv() {
-                bevy_tasks::futures_lite::future::yield_now().await;
-            }
-            finished.store(true, Ordering::SeqCst);
-            vec![SavedPlayer {
-                release: None,
-                saved: false,
-            }]
-        });
-        world.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(
-                test_profile().id,
-                PlayerWriter {
-                    writer: BackgroundWriter::running(task),
-                    numbers: VecDeque::from([3]),
-                },
-            )]),
-            ..Default::default()
-        });
-        RunningWrite { open, done }
+    fn queue_a_failing_write(world: &mut World, dir: &Path) {
+        let file = file_that_fails(dir);
+        world
+            .get_resource_or_init::<PlayerSaveQueue>()
+            .queue(file.uuid, Some(file), None);
     }
 
     fn wait_until(mut ready: impl FnMut() -> bool) -> bool {
@@ -1445,13 +1429,13 @@ pub(crate) mod tests {
         }
         .apply(world)
         .unwrap();
-        let write = hold_a_running_write(world);
+        let open = hold_writes();
+        queue_a_failing_write(world, &dir);
 
         let mut departures = Vec::new();
         crate::player_dimension_change::depart_players(world, &mut departures);
 
         assert_eq!(departures.len(), 1);
-        assert!(!write.is_done(), "the departure did not wait for the write");
         assert!(world.resource::<PlayerSaveQueue>().writers.is_empty());
 
         let mut destination = persistence_test_app(&dir);
@@ -1474,24 +1458,17 @@ pub(crate) mod tests {
 
         let file = player_file(world, arrived, CaptureCause::Autosave);
         queue_player_file(world, arrived, file, None);
-        let mut queue = world.resource_mut::<PlayerSaveQueue>();
-        queue.reap();
+        open.send(()).unwrap();
+        bevy_tasks::block_on(bevy_tasks::IoTaskPool::get().spawn(async {}));
         assert!(
-            !write.is_done()
-                && queue
-                    .writers
-                    .get(&test_profile().id)
-                    .is_some_and(|player| player.writer.has_pending()),
-            "the new write waits for the running one"
+            read_player_dat(&dir, test_profile().id).unwrap().is_none(),
+            "the new write waits until the running one is reaped"
         );
-
-        write.open.send(()).unwrap();
         assert!(wait_until(|| {
             let mut queue = world.resource_mut::<PlayerSaveQueue>();
             queue.reap();
             queue.is_idle()
         }));
-        assert!(write.is_done());
         assert_eq!(world.resource_mut::<PlayerSaveQueue>().take_failed(), [5]);
         assert!(read_player_dat(&dir, test_profile().id).unwrap().is_some());
         let _ = std::fs::remove_dir_all(dir);
@@ -1503,7 +1480,9 @@ pub(crate) mod tests {
         world.init_resource::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();
         world.init_resource::<bevy_ecs::message::Messages<OutboundPlayerLeft>>();
         let player = spawn_carriable_player(&mut world);
-        let write = hold_a_running_write(&mut world);
+        let dir = temp_world_dir().unwrap();
+        let open = hold_writes();
+        queue_a_failing_write(&mut world, &dir);
         let leaver = Leaver {
             session: PlayerSession(1),
             player: Some(player),
@@ -1515,9 +1494,10 @@ pub(crate) mod tests {
             "the earlier write still runs"
         );
 
-        write.open.send(()).unwrap();
+        open.send(()).unwrap();
         flush_player_saves(&mut world);
         assert_eq!(released(&mut world), [1]);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

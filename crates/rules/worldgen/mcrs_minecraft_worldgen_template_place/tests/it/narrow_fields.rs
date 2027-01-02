@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk};
+use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk_in_slot};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_nbt::{Compound, Tag};
@@ -8,6 +8,7 @@ use mcrs_minecraft_nbt_serde::{from_compound, from_tag, write_file};
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, GeneratedKind};
+use mcrs_voxel::ColumnPos;
 use serde::Deserialize;
 
 const FIXTURE: &str = include_str!("../../../../../../docs/spec/fixtures/nbt-narrow-fields.json");
@@ -52,7 +53,10 @@ fn column(key: &'static str, entry: Compound) -> Chunk {
     ]);
     let mut bytes = Vec::new();
     write_file(&column, &mut bytes).unwrap();
-    parse_chunk(&bytes, &mut NoBlocks, &mut NoBlocks, |_| true).unwrap()
+    let slot = ColumnPos::new(0, 0);
+    parse_chunk_in_slot(slot, &bytes, &mut NoBlocks, &mut NoBlocks, |_| true)
+        .unwrap()
+        .unwrap()
 }
 
 fn section(tag: Tag) -> Read {
@@ -106,7 +110,10 @@ fn facing(tag: Tag) -> Read {
         ("Item", Tag::Compound(item)),
         ("Facing", tag),
     ]);
-    match GeneratedEntity::from_compound(&frame).unwrap().kind {
+    match mcrs_minecraft_nbt_serde::from_compound::<GeneratedEntity>(&frame)
+        .unwrap()
+        .kind
+    {
         GeneratedKind::ItemFrame { facing, .. } => Read::Number(facing as i64),
         kind => panic!("not an item frame: {kind:?}"),
     }

@@ -18,6 +18,7 @@ use super::structure_sites::build_index;
 use super::structure_sites::dimension;
 use super::template_parity::canonical;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
+use mcrs_minecraft_worldgen_seed_map::StartBuffers;
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 
 const MAGIC: &[u8; 8] = b"MCSTRPC0";
@@ -120,10 +121,13 @@ mod exhaustive {
         let dump = read_dump()?;
         let frozen = frozen_shared();
         let mut indices: HashMap<(i64, String), StructureIndex> = HashMap::new();
+        let mut buffers = StartBuffers::default();
         let mut compared = 0;
         let mut pieces = 0;
         for case in &dump {
-            let id = frozen.structure_ids[&ResourceLocationBuf::read(&case.structure).unwrap()];
+            let id = frozen
+                .structure_id(&ResourceLocationBuf::read(&case.structure).unwrap())
+                .unwrap();
             let label = format!(
                 "seed {} {} {} at {:?}",
                 case.seed, case.dimension, case.structure, case.chunk
@@ -137,7 +141,11 @@ mod exhaustive {
                     )
                     .expect("the structure index")
                 });
-            let ours = index.start_of(case.chunk, id);
+            let mut reader = index.reader(&mut buffers);
+            let ours = reader
+                .site(case.chunk, id)
+                .filter(|site| site.biome_ok)
+                .and_then(|site| reader.start(case.chunk, id, site));
             let Some((bounds, expected)) = &case.start else {
                 assert!(
                     ours.is_none(),
@@ -155,7 +163,7 @@ mod exhaustive {
                 structure: id,
             };
             for (i, (piece, want)) in start.pieces.iter().zip(expected).enumerate() {
-                let got = to_nbt_compound(&context.nbt(piece)).unwrap();
+                let got = to_nbt_compound(&context.saved(piece).unwrap()).unwrap();
                 assert_eq!(
                     comparable(&got),
                     comparable(want),

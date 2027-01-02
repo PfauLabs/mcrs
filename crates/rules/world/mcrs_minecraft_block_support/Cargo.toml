@@ -34,6 +34,5 @@ glam.workspace = true
 mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_simulation.workspace = true
 mcrs_minecraft_simulation_queue.workspace = true
-mcrs_minecraft_volume_paletted.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 serde_json.workspace = true

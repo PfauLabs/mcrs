@@ -313,7 +313,12 @@ impl Supervisor {
             control: launch.control,
         };
         let recorded = self.record(&handle);
-        std::thread::spawn(move || child.wait());
+        let id = handle.id.clone();
+        std::thread::spawn(move || {
+            if let Err(error) = child.wait() {
+                eprintln!("the exit of {id} is unknown: {error}");
+            }
+        });
         match recorded.map_err(|record| (record, handle.stop())) {
             Ok(()) => Ok(handle),
             Err((record, Ok(_))) => Err(record),

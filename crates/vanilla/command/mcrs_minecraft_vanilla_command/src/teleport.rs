@@ -28,7 +28,6 @@ use mcrs_minecraft_motion_state::{Rotation, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::{
     DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
 };
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_text::Text;
@@ -36,6 +35,7 @@ use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
     VanillaNodesExt, select, targets_or_self,
 };
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Teleport {
@@ -214,7 +214,7 @@ fn one<'c>(
 }
 
 fn entity_stays_in_its_dimension() -> CommandFailure {
-    CommandFailure(Text::text(
+    CommandFailure(Text::plain(
         "teleport does not move an entity that is not a player to another dimension yet",
     ))
 }
@@ -306,7 +306,7 @@ fn destination(
 }
 
 fn coordinate(value: f64) -> Text {
-    Text::text(format!("{value:.6}"))
+    Text::plain(format!("{value:.6}"))
 }
 
 fn teleport_victims(
@@ -371,7 +371,7 @@ fn success_message(first: Text, moved: usize, at: DVec3, to_entity: Option<Text>
     let subject = if single {
         first
     } else {
-        Text::text(moved.to_string())
+        Text::plain(moved.to_string())
     };
     match to_entity {
         Some(entity) => Text::translate(

@@ -31,8 +31,9 @@ use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey
 use mcrs_minecraft_protocol::login::{ClientboundApplyOptions, ClientboundKey, OptionFlags};
 use mcrs_minecraft_protocol::login::{ServerboundKey, ServerboundOptionsApplied};
 use mcrs_minecraft_protocol::login_26_3;
-use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket};
+use mcrs_minecraft_protocol::{KeyForm, Packet, SwitchMode, WritePacket};
 use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
+use mcrs_minecraft_wire::Bounded;
 
 use mcrs_minecraft_text::Text;
 
@@ -180,7 +181,7 @@ const KEY_EXCHANGE_FAILED: &str = "key exchange failed";
 pub(crate) fn internal_exception(detail: impl fmt::Display) -> Text {
     Text::translate(
         "disconnect.genericReason",
-        [Text::text(format!("Internal Exception: {detail}"))],
+        [Text::plain(format!("Internal Exception: {detail}"))],
     )
 }
 

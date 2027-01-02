@@ -1,3 +1,4 @@
+use crate::routed_inputs::routed_control;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -6,6 +7,10 @@ use bevy_ecs::change_detection::Tick;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
+use mcrs_minecraft_dimension_key::dimension_keys::{
+    OVERWORLD as OVERWORLD_KEY, THE_NETHER as NETHER_KEY,
+};
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
 use mcrs_minecraft_engine_cells::{DimSubAppHandle, TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
@@ -13,6 +18,7 @@ use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_dimensions::{ListedRecipe, RecipeSource, StartList};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -24,7 +30,8 @@ use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_registries::{Names, Registries};
+use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_minecraft_save::StartDimensions;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
@@ -151,10 +158,17 @@ fn take_control(app: &mut App, label: Entity) -> Vec<InboundPlayerSpawn> {
         .0
         .remove(&label)
         .unwrap_or_default();
-    let mut inputs = app.world_mut().resource_mut::<DimInputs>();
-    control.extend(inputs.control(label).iter().filter_map(cloned_spawn));
-    inputs.remove(label);
-    inputs.insert(label);
+    app.world_mut()
+        .resource_mut::<Messages<RoutedInput>>()
+        .clear();
+    control.extend(
+        routed_control(app.world_mut(), label)
+            .into_iter()
+            .filter_map(cloned_spawn),
+    );
+    app.world_mut()
+        .resource_mut::<Messages<RoutedInput>>()
+        .clear();
     control
 }
 
@@ -472,11 +486,19 @@ fn no_live_dim_no_spawn() {
     );
 }
 
-fn no_duplicate_spawn_on_reread() {
-    use mcrs_minecraft_engine_entity::Player;
+fn update_and_count_players(app: &mut App, dimension: Entity) -> usize {
+    let players = crate::host_app::send_job(app, dimension, JobPoint::TickEnd, |world| {
+        let mut players = world.query_filtered::<(), With<Player>>();
+        players.iter(world).count()
+    });
+    app.update();
+    players.take().expect("the dimension ran its tick")
+}
 
+fn no_duplicate_spawn_on_reread() {
     let mut app = build_host_app();
 
+    DimensionJobs::add_to(&mut app, OVERWORLD_KEY.into());
     crate::host_app::drive_to_playing(&mut app);
     crate::host_app::materialise_sub_apps(
         &mut app,
@@ -508,15 +530,7 @@ fn no_duplicate_spawn_on_reread() {
 
     app.update();
     app.update();
-    app.update();
-
-    let player_count = {
-        let world = crate::host_app::world(&mut app, dim_label);
-        world
-            .query_filtered::<Entity, With<Player>>()
-            .iter(world)
-            .count()
-    };
+    let player_count = update_and_count_players(&mut app, dim_label);
     assert_eq!(
         player_count, 1,
         "cursor semantics: only one Player entity despite multiple pumps after a single spawn"
@@ -584,12 +598,6 @@ fn every_registry_resource_of_the_host_reaches_every_dimension(app: &mut App) {
         type_name::<Items>(),
     ];
 
-    let resource_names = |world: &World| -> Vec<String> {
-        world
-            .iter_resources()
-            .map(|(_, info, _)| info.name().to_string())
-            .collect()
-    };
     let candidates: Vec<String> = resource_names(app.world())
         .into_iter()
         .filter(|name| is_registry_type(name))
@@ -602,10 +610,21 @@ fn every_registry_resource_of_the_host_reaches_every_dimension(app: &mut App) {
     );
 
     let host_registries = Registries::clone(app.world().resource::<CurrentRegistries>());
-    let dimensions = crate::host_app::sub_apps(app);
+    let dimensions: Vec<_> = dimension_labels(app)
+        .into_iter()
+        .map(|label| {
+            let host_registries = host_registries.clone();
+            crate::host_app::send_job(app, label, JobPoint::TickStart, move |world| {
+                let held = world.resource::<CurrentRegistries>();
+                let shared = std::ptr::eq(block_names(&host_registries), block_names(held));
+                (resource_names(world), shared)
+            })
+        })
+        .collect();
     assert_eq!(dimensions.len(), 2);
+    app.update();
     for dimension in dimensions {
-        let held = resource_names(dimension.world());
+        let (held, shares_registries) = dimension.take().expect("the dimension ran its first tick");
         for name in expected {
             assert!(held.iter().any(|held| held == name), "{name}: {held:?}");
         }
@@ -617,12 +636,24 @@ fn every_registry_resource_of_the_host_reaches_every_dimension(app: &mut App) {
             missing.is_empty(),
             "host resources of a registry type that no dimension received: {missing:#?}"
         );
-        let held = dimension.world().resource::<CurrentRegistries>();
         assert!(
-            Registries::ptr_eq(&host_registries, held),
+            shares_registries,
             "a dimension holds its own registries, not the host's"
         );
     }
+}
+
+fn resource_names(world: &World) -> Vec<String> {
+    world
+        .iter_resources()
+        .map(|(_, info, _)| info.name().to_string())
+        .collect()
+}
+
+fn block_names(registries: &Registries) -> &Names {
+    registries
+        .names_of(rl!("minecraft:block"))
+        .expect("the block registry is loaded")
 }
 
 fn is_registry_type(name: &str) -> bool {
@@ -637,6 +668,9 @@ fn is_registry_type(name: &str) -> bool {
 #[test]
 fn host_registry_resources_reach_every_dimension() {
     let mut app = crate::host_app::make_host_app();
+    for key in [OVERWORLD_KEY, NETHER_KEY] {
+        DimensionJobs::add_to(&mut app, key.into());
+    }
     crate::host_app::drive_to_playing(&mut app);
     crate::host_app::materialise_sub_apps(&mut app, &[OVERWORLD, NETHER]);
 
@@ -657,65 +691,61 @@ fn host_registry_resources_reach_every_dimension() {
 const OVERWORLD: (&str, &str) = ("minecraft:overworld", "minecraft:overworld");
 const NETHER: (&str, &str) = ("minecraft:the_nether", "minecraft:the_nether");
 
-fn dimension_labels(app: &mut App) -> Vec<(Entity, ResourceKeyBuf<Dimension>)> {
+fn dimension_labels(app: &mut App) -> Vec<Entity> {
     let mut query = app
         .world_mut()
-        .query_filtered::<(Entity, &ResourceKeyBuf<Dimension>), With<DimSubAppHandle>>();
-    query
-        .iter(app.world())
-        .map(|(label, key)| (label, key.clone()))
-        .collect()
+        .query_filtered::<Entity, With<DimSubAppHandle>>();
+    query.iter(app.world()).collect()
 }
 
 fn a_registry_resource_is_not_changed_on_the_second_tick(app: &mut App) {
     let labels = dimension_labels(app);
     assert_eq!(labels.len(), 2);
-    let overworld = labels
-        .iter()
-        .find(|(_, key)| *key == mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD)
-        .expect("the overworld is live")
-        .0;
-
-    send_spawn(
-        app,
-        overworld,
-        InboundPlayerSpawn {
-            session: PlayerSession(1),
-            profile: test_profile(),
-            snapshot: crate::support::joining_snapshot(
-                DVec3::new(0.0, 64.0, 0.0),
-                Vec2::ZERO,
-                Some(crate::support::client_info_with_view_distance(12)),
-            ),
-            dimensions: Vec::new().into(),
-        },
-    );
-
-    app.update();
-    {
-        use mcrs_minecraft_engine_entity::Player;
-        let world = crate::host_app::world(app, overworld);
-        assert_eq!(
-            world
-                .query_filtered::<Entity, With<Player>>()
-                .iter(world)
-                .count(),
-            1
+    for (&label, session) in labels.iter().zip(1..) {
+        send_spawn(
+            app,
+            label,
+            InboundPlayerSpawn {
+                session: PlayerSession(session),
+                profile: test_profile(),
+                snapshot: crate::support::joining_snapshot(
+                    DVec3::new(0.0, 64.0, 0.0),
+                    Vec2::ZERO,
+                    Some(crate::support::client_info_with_view_distance(12)),
+                ),
+                dimensions: Vec::new().into(),
+            },
         );
     }
-    let since: Vec<_> = labels
+
+    let first: Vec<_> = labels
         .iter()
-        .map(|(label, _)| {
-            let world = crate::host_app::world(app, *label);
-            (*label, world.increment_change_tick())
+        .map(|&label| {
+            crate::host_app::send_job(app, label, JobPoint::TickEnd, |world| {
+                let mut players = world.query_filtered::<(), With<Player>>();
+                let players = players.iter(world).count();
+                (players, world.increment_change_tick())
+            })
+        })
+        .collect();
+    app.update();
+    let second: Vec<_> = labels
+        .iter()
+        .zip(first)
+        .map(|(&label, first)| {
+            let (players, since) = first.take().expect("the dimension ran its tick");
+            assert_eq!(players, 1);
+            crate::host_app::send_job(app, label, JobPoint::TickEnd, move |world| {
+                registry_resources_changed_since(world, since)
+            })
         })
         .collect();
     app.update();
 
-    for (label, since) in since {
-        let world = crate::host_app::world(app, label);
-        assert!(
-            !registry_resources_changed_since(world, since),
+    for changed in second {
+        assert_eq!(
+            changed.take(),
+            Some(false),
             "a registry resource changed on a tick"
         );
     }
@@ -733,9 +763,8 @@ fn registry_resources_changed_since(world: &World, since: Tick) -> bool {
 
 #[test]
 fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
-    use mcrs_minecraft_engine_entity::Player;
-
     let mut app = build_host_app();
+    DimensionJobs::add_to(&mut app, OVERWORLD_KEY.into());
     crate::host_app::drive_to_playing(&mut app);
     crate::host_app::materialise_sub_apps(
         &mut app,
@@ -757,9 +786,10 @@ fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
     for &connection in &connections {
         crate::host_app::acknowledge_configuration(&mut app, connection);
     }
-    for _ in 0..3 {
+    for _ in 0..2 {
         app.update();
     }
+    let spawned = update_and_count_players(&mut app, dim_label);
 
     assert!(
         app.world()
@@ -768,11 +798,6 @@ fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
             .any(|running| running.label == dim_label),
         "a burst of joins is no reason to tear the dimension down"
     );
-    let world = crate::host_app::world(&mut app, dim_label);
-    let spawned = world
-        .query_filtered::<Entity, With<Player>>()
-        .iter(world)
-        .count();
     assert_eq!(
         spawned, players,
         "every player that entered the game must spawn in the dimension"

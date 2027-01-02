@@ -13,7 +13,7 @@ use crate::site::{Context, Site, SiteWorld, Stub};
 
 const BIOME_RANGE_CHECK: i32 = 29;
 
-pub fn site(
+pub(crate) fn site(
     surrounding: &BiomeMask,
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
@@ -28,7 +28,7 @@ pub fn site(
     ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)
 }
 
-pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
+pub(crate) fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     start_piece(&mut site.rng, ctx.chunk)
         .map(Piece::OceanMonument)
         .into_iter()
@@ -138,10 +138,43 @@ fn grid_has_room(x: i32, y: i32, z: i32) -> bool {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "builds the monument's room graph and draws its openings in the reference's order"
-)]
+impl Graph {
+    fn close_openings(&mut self, rng: &mut LegacyRandom) -> Option<()> {
+        shuffle(&mut self.order, rng);
+        let order = std::mem::take(&mut self.order);
+        let mut scan = 1;
+        for &room in &order {
+            let mut closed = 0;
+            let mut attempts = 0;
+            while closed < 2 && attempts < 5 {
+                attempts += 1;
+                let face = from_3d_data(rng.next_i32_bound(6));
+                if !self.opening(room, face) {
+                    continue;
+                }
+                let other = self.past(room, face)?;
+                let back = face.opposite();
+                self.set_opening(room, face, false);
+                self.set_opening(other, back, false);
+                let mut reachable = self.find_source(room, scan);
+                scan += 1;
+                if reachable {
+                    reachable = self.find_source(other, scan);
+                    scan += 1;
+                }
+                if reachable {
+                    closed += 1;
+                } else {
+                    self.set_opening(room, face, true);
+                    self.set_opening(other, back, true);
+                }
+            }
+        }
+        self.order = order;
+        Some(())
+    }
+}
+
 fn room_graph(rng: &mut LegacyRandom) -> Option<Graph> {
     let mut slot = [None; 75];
     let mut rooms = Vec::new();
@@ -233,37 +266,7 @@ fn room_graph(rng: &mut LegacyRandom) -> Option<Graph> {
     for room in graph.rooms.iter_mut().take(roof + 1) {
         room.has_opening = room.connections.map(|next| next.is_some());
     }
-    shuffle(&mut graph.order, rng);
-    let order = std::mem::take(&mut graph.order);
-    let mut scan = 1;
-    for &room in &order {
-        let mut closed = 0;
-        let mut attempts = 0;
-        while closed < 2 && attempts < 5 {
-            attempts += 1;
-            let face = from_3d_data(rng.next_i32_bound(6));
-            if !graph.opening(room, face) {
-                continue;
-            }
-            let other = graph.past(room, face)?;
-            let back = face.opposite();
-            graph.set_opening(room, face, false);
-            graph.set_opening(other, back, false);
-            let mut reachable = graph.find_source(room, scan);
-            scan += 1;
-            if reachable {
-                reachable = graph.find_source(other, scan);
-                scan += 1;
-            }
-            if reachable {
-                closed += 1;
-            } else {
-                graph.set_opening(room, face, true);
-                graph.set_opening(other, back, true);
-            }
-        }
-    }
-    graph.order = order;
+    graph.close_openings(rng)?;
     graph.order.extend([roof, left_wing, right_wing]);
     Some(graph)
 }

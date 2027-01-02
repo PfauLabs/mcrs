@@ -24,8 +24,9 @@ use mcrs_minecraft_engine_player_state::EntityTeleportRequest;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_registries::{CurrentRegistries, Registries, ResolveError, Resolver};
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{ResolveError, Resolver};
 use mcrs_minecraft_save::Autosave;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
@@ -67,7 +68,7 @@ impl Plugin for DimensionsPlugin {
 struct Visitor(PlayerSession);
 
 fn failure(text: &str) -> CommandFailure {
-    CommandFailure(Text::text(text.to_owned()))
+    CommandFailure(Text::plain(text.to_owned()))
 }
 
 fn visit_island(
@@ -282,7 +283,7 @@ fn tell_answer(answer: On<DimensionAnswer>, asked: Query<&AskedBy>, mut reply: C
     };
     match &answer.result {
         Ok(outcome) => {
-            let message = Text::text(format!("{}: {outcome:?}", answer.key));
+            let message = Text::plain(format!("{}: {outcome:?}", answer.key));
             reply.success(invocation, message, Feedback::Source);
         }
         Err(error) => reply.fail(invocation, failure(&format!("{}: {error}", answer.key))),

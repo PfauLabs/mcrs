@@ -13,12 +13,12 @@ use anyhow::Context;
 use anyhow::bail;
 use bytes::Bytes;
 use mcrs_minecraft_protocol::CompressionThreshold;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::MAX_UNCOMPRESSED_PACKET;
 use mcrs_minecraft_protocol::frame::decompress;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::proxy::Inbound;
 use crate::proxy::State;

@@ -17,7 +17,8 @@ use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{BoxVolume, Volume};
-use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, BoxRegion, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, WorldStates};
+use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, StructureKind};
 use mcrs_minecraft_worldgen_structure::orient::world_pos;
@@ -310,9 +311,8 @@ impl SiteWorld for FlatSiteWorld<'_> {
 
 fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Checked<Option<Start>> {
     let (min_y, height, sea_level) = dimension(&case.dimension)?;
-    let id = *frozen
-        .structure_ids
-        .get(&ResourceLocationBuf::read(&case.structure)?)
+    let id = frozen
+        .structure_id(&ResourceLocationBuf::read(&case.structure)?)
         .or_fault(format!("{} is a frozen structure", case.structure))?;
     let biome = u8::try_from(
         mcrs_minecraft_registry_fixtures::biome_id(
@@ -340,7 +340,7 @@ fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Checked<Option<Star
     let mut ctx = Context {
         frozen,
         structure: frozen
-            .structures
+            .structures()
             .get(id.0 as usize)
             .or_fault(format!("{} has a structure", case.structure))?,
         chunk: case.chunk,
@@ -846,7 +846,7 @@ fn compare_start(
 ) -> Checked {
     let id = start.structure;
     let structure = frozen
-        .structures
+        .structures()
         .get(id.0 as usize)
         .or_fault(format!("{label} has a structure"))?;
     assert_eq!(start.bounds, expected.bounds, "{label}: start box");
@@ -867,7 +867,7 @@ fn compare_start(
     let cellar = cellar_positions_the_level_generator_fills(start, expected)?;
     let mut region = region(case, start.bounds)?;
     let setup = MobSetup {
-        tables: &frozen.variants,
+        tables: frozen.variants(),
         ctx: SpawnContext {
             structure: Some(id.0),
             biome: region.biome,

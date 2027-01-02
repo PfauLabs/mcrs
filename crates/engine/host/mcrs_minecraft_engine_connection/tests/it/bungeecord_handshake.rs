@@ -32,29 +32,29 @@ fn fwd_bc_004_each_failed_check_of_a_login_or_a_transfer_gives_its_text() {
         (
             native,
             "mc.example.com".to_owned(),
-            Text::text("This server requires you to connect with BungeeCord."),
+            Text::plain("This server requires you to connect with BungeeCord."),
         ),
         (
             native,
             format!("mc.example.com{CLIENT}\0{right}\0more"),
-            Text::text("Malformed player details"),
+            Text::plain("Malformed player details"),
         ),
         (
             native,
             format!("mc.example.com{CLIENT}\0{wrong}"),
-            Text::text("Unable to verify player details"),
+            Text::plain("Unable to verify player details"),
         ),
         (
             native,
             format!("mc.example.com\0localhost\011111111222243338444555555555555\0{right}"),
-            Text::text("Malformed player details"),
+            Text::plain("Malformed player details"),
         ),
         (
             native + 1,
             "mc.example.com".to_owned(),
             Text::translate(
                 "multiplayer.disconnect.incompatible",
-                vec![Text::text(supported_range(&Selector::default()))],
+                vec![Text::plain(supported_range(&Selector::default()))],
             ),
         ),
     ];

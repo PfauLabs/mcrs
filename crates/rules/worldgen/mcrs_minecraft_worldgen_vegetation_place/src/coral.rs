@@ -110,7 +110,7 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     fn grow(
         shape: impl FnOnce(&mut Site<'_, BoxRegion>) -> bool,

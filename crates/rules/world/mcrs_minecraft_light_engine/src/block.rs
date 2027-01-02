@@ -24,30 +24,6 @@ impl LightProperties {
         occlusion: None,
     };
 
-    pub const fn transparent(dampening: u8) -> Self {
-        Self {
-            dampening,
-            emission: LightLevel::ZERO,
-            occlusion: None,
-        }
-    }
-
-    pub const fn emitter(emission: u8) -> Self {
-        Self {
-            dampening: 0,
-            emission: LightLevel::new(emission),
-            occlusion: None,
-        }
-    }
-
-    pub const fn shaped(dampening: u8, shape: &'static VoxelShape) -> Self {
-        Self {
-            dampening,
-            emission: LightLevel::ZERO,
-            occlusion: Some(shape),
-        }
-    }
-
     fn shape(&self) -> &'static VoxelShape {
         self.occlusion.unwrap_or_else(VoxelShape::empty)
     }
@@ -70,62 +46,27 @@ impl LightProperties {
 pub(crate) const PACKED_SHAPED: u8 = 0x80;
 pub(crate) const PACKED_COST_MASK: u8 = 0x7F;
 
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub struct SpecialBlocks {
-    pub unloaded: VoxelId,
-    pub outside: VoxelId,
-}
-
 #[derive(Clone, Debug)]
 pub struct LightRegistry {
     properties: Vec<LightProperties>,
-    special: SpecialBlocks,
 }
 
 impl LightRegistry {
-    pub fn new(properties: Vec<LightProperties>, special: SpecialBlocks) -> Self {
-        let check = |id: VoxelId, what: &str| {
-            assert!(
-                (id.0 as usize) < properties.len(),
-                "{what} block id is not in the table"
-            );
-        };
-        check(special.unloaded, "unloaded");
-        check(special.outside, "outside");
-        let dampening = |id: VoxelId| properties.get(id.0 as usize).map(|p| p.dampening);
-        assert_eq!(
-            dampening(special.unloaded),
-            Some(15),
-            "the unloaded filler must stop light"
-        );
-        assert_eq!(
-            dampening(special.outside),
-            Some(0),
-            "the outside filler must pass light"
-        );
-        Self {
-            properties,
-            special,
-        }
+    pub const fn new(properties: Vec<LightProperties>) -> Self {
+        Self { properties }
     }
 
     #[inline]
-    pub fn packed(&self, id: VoxelId) -> u8 {
+    pub(crate) fn packed(&self, id: VoxelId) -> u8 {
         self.get(id).packed()
     }
 
-    pub fn get(&self, id: VoxelId) -> &LightProperties {
-        self.properties
-            .get(id.0 as usize)
-            .unwrap_or(&LightProperties::SOLID)
-    }
-
-    pub fn unloaded(&self) -> VoxelId {
-        self.special.unloaded
-    }
-
-    pub fn outside(&self) -> VoxelId {
-        self.special.outside
+    pub(crate) fn get(&self, id: VoxelId) -> &LightProperties {
+        match self.properties.get(id.0 as usize) {
+            Some(properties) => properties,
+            None if id == VoxelId::OUTSIDE => &LightProperties::AIR,
+            None => &LightProperties::SOLID,
+        }
     }
 
     pub fn emission(&self, id: VoxelId) -> LightLevel {

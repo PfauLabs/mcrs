@@ -27,24 +27,6 @@ impl PlayerDat {
         self.root.get(key)
     }
 
-    pub fn pos(&self) -> Option<[f64; 3]> {
-        let list = self.get(POS)?.as_list()?;
-        let double = |index| match list.get(index)? {
-            TagRef::Double(value) => Some(value),
-            _ => None,
-        };
-        (list.len() == 3).then_some([double(0)?, double(1)?, double(2)?])
-    }
-
-    pub fn rotation(&self) -> Option<[f32; 2]> {
-        let list = self.get(ROTATION)?.as_list()?;
-        let float = |index| match list.get(index)? {
-            TagRef::Float(value) => Some(value),
-            _ => None,
-        };
-        (list.len() == 2).then_some([float(0)?, float(1)?])
-    }
-
     pub fn dimension(
         &self,
     ) -> Option<ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>> {

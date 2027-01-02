@@ -338,11 +338,12 @@ mod tests {
 
     use std::sync::Arc;
 
-    use mcrs_minecraft_chunk::{PalettedContainer, VoxelId, VoxelPalette};
-    use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+    use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, VoxelId};
+    use mcrs_minecraft_core::LightLevel;
+    use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry};
     use mcrs_minecraft_light_engine::level::LightBounds;
     use mcrs_minecraft_light_engine::world::Edit;
-    use mcrs_voxel::{BlockStateId, SectionPos};
+    use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
 
     const AIR: VoxelId = VoxelId(0);
     const TORCH: VoxelId = VoxelId(2);
@@ -352,17 +353,14 @@ mod tests {
     }
 
     fn light_stage() -> LightStage {
-        let registry = Arc::new(LightRegistry::new(
-            vec![
-                LightProperties::AIR,
-                LightProperties::SOLID,
-                LightProperties::emitter(14),
-            ],
-            SpecialBlocks {
-                unloaded: VoxelId(1),
-                outside: AIR,
+        let registry = Arc::new(LightRegistry::new(vec![
+            LightProperties::AIR,
+            LightProperties::SOLID,
+            LightProperties {
+                emission: LightLevel::new(14),
+                ..LightProperties::AIR
             },
-        ));
+        ]));
         LightStage::new(LightWorld::new(registry, LightBounds::new(0, 1)))
     }
 
@@ -371,7 +369,7 @@ mod tests {
             .map(|y| Edit::LoadSection {
                 entity: 0,
                 pos: SectionPos::new(column.x, y, column.z),
-                blocks: Arc::new(VoxelPalette(PalettedContainer::Homogeneous(state_of(AIR)))),
+                blocks: ChunkBlocks::new(PalettedContainer::Homogeneous(state_of(AIR))),
             })
             .collect()
     }
@@ -383,8 +381,11 @@ mod tests {
         stage.receive(LightInput::Edits(edits));
     }
 
-    fn loaded(stage: &LightStage) -> usize {
-        stage.world.loaded_sections().count()
+    fn loaded(stage: &LightStage, columns: i32) -> usize {
+        (0..columns)
+            .flat_map(|x| (0..2).map(move |y| SectionPos::new(x, y, 0)))
+            .filter(|&pos| stage.world.section(pos).is_some())
+            .count()
     }
 
     #[test]
@@ -395,7 +396,7 @@ mod tests {
         load_columns(&mut stage, columns);
 
         stage.intake();
-        assert_eq!(loaded(&stage), limit * 2);
+        assert_eq!(loaded(&stage, columns), limit * 2);
         assert!(stage.has_work());
 
         let mut rounds = 1;
@@ -405,7 +406,7 @@ mod tests {
             assert!(rounds < 100, "intake never drained");
         }
         assert_eq!(rounds, (columns as usize).div_ceil(limit));
-        assert_eq!(loaded(&stage), columns as usize * 2);
+        assert_eq!(loaded(&stage, columns), columns as usize * 2);
     }
 
     #[test]
@@ -424,7 +425,14 @@ mod tests {
         stage.intake();
 
         assert!(stage.has_work());
-        assert_eq!(stage.world.block_at(pos), TORCH);
+        let section = stage
+            .world
+            .section(SectionPos::from(pos))
+            .expect("the column is loaded");
+        assert_eq!(
+            section.blocks.get_local(LocalPos::from(pos)),
+            state_of(TORCH)
+        );
     }
 
     #[test]

@@ -13,7 +13,8 @@ use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_light_engine::block_light::BlockLightRegistry;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_registries::{CurrentRegistries, Resolver};
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_world_preset::DimensionRecipe;
@@ -171,16 +172,18 @@ fn the_startup_tables_and_clocks_exist_after_the_first_update(app: &App) {
         .resource::<CurrentRegistries>()
         .registry::<WorldClock>()
         .expect("the world clock registry is loaded");
-    assert!(!registered.is_empty());
+    assert!(!registered.values().is_empty());
     assert_eq!(
         clocks.len(),
-        registered.len(),
+        registered.values().len(),
         "the clocks held after the first update differ from the registry's"
     );
     for (id, _, _) in registered.iter() {
-        let id =
-            mcrs_minecraft_resource_id::Id::<WorldClockKey>::checked(id.number(), registered.len())
-                .unwrap();
+        let id = mcrs_minecraft_resource_id::Id::<WorldClockKey>::checked(
+            id.number(),
+            registered.values().len(),
+        )
+        .unwrap();
         assert!(clocks.get(id).is_some(), "{id:?} is not seeded");
     }
 }

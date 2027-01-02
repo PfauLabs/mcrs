@@ -1,10 +1,11 @@
-use crate::support::test_item_table;
+use crate::support::{Pose, pose, set_game_mode, test_item_table};
 use bevy_app::{App, FixedUpdate, Last};
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_dimension_job_fixtures::TickEndJobs;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
@@ -13,8 +14,9 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_health::HitRecord;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{LastMove, PlayerFood, player_network_id};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_value::PlayerSprinting;
@@ -24,7 +26,6 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::{BodyState, FallDistance, OnGround, Transform};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundSetEntityMotion,
 };
@@ -40,10 +41,11 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, HealthView, PlayServer, decoded, own_decoded, sent_to};
-use crate::mob::mob_replication::mob_entities;
+use crate::mob::mob_replication::mobs_in;
 use crate::mob::pig_watch::{PigWatch, add_pig_watch};
 
 const ALICE: Uuid = Uuid::from_u128(111);
@@ -77,7 +79,52 @@ fn capture(mut packets: MessageReader<OutboundPlayerPacket>, mut captured: ResMu
 
 fn capture_plugin(app: &mut App) {
     app.init_resource::<Captured>();
-    app.add_systems(Last, capture);
+    app.add_systems(Last, capture.before(TickEndJobs));
+}
+
+fn take_disconnected(world: &mut World, session: PlayerSession) -> bool {
+    std::mem::take(&mut world.resource_mut::<Captured>().0)
+        .iter()
+        .any(|packet| {
+            matches!(
+                (&packet.target, &packet.data),
+                (PacketTarget::SinglePlayer(target), PacketPayload::Disconnect { .. })
+                    if *target == session
+            )
+        })
+}
+
+fn health(world: &World, entity: Entity) -> f32 {
+    host_app::health_view(world, entity).unwrap().health.health
+}
+
+fn translation(world: &World, entity: Entity) -> DVec3 {
+    world.get::<Transform>(entity).unwrap().translation
+}
+
+fn place(world: &mut World, entity: Entity, at: DVec3) {
+    world.get_mut::<Transform>(entity).unwrap().translation = at;
+}
+
+fn ground(world: &mut World, entity: Entity, on_ground: bool) {
+    world.get_mut::<OnGround>(entity).unwrap().0 = on_ground;
+}
+
+fn exhaustion(world: &World, entity: Entity) -> f32 {
+    world.get::<PlayerFood>(entity).unwrap().exhaustion
+}
+
+fn last_move_sq(world: &World, entity: Entity) -> f64 {
+    world
+        .get::<LastMove>(entity)
+        .unwrap()
+        .horizontal_distance_sq()
+}
+
+fn last_hit_tick(world: &World, entity: Entity) -> Option<u64> {
+    (world.get::<HitRecord>(entity))
+        .and_then(|record| record.state().last())
+        .map(|hit| hit.tick)
 }
 
 struct Arena {
@@ -86,6 +133,7 @@ struct Arena {
     bob: Entity,
     alice_player: Entity,
     bob_player: Entity,
+    alice_pose: Pose,
 }
 
 impl Arena {
@@ -114,25 +162,25 @@ impl Arena {
         app.add_dimension_plugin(cancel_plugin);
         app.add_dimension_plugin(capture_plugin);
         let mut server = PlayServer::start_in(app, dimensions, &[(ALICE, 2)], 0);
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let (alice, _) = server.join(ALICE, "Alice");
         let (bob, _) = server.join(BOB, "Bob");
         server.queue(alice, &ServerboundPlayerLoaded);
         server.queue(bob, &ServerboundPlayerLoaded);
-        let _ = server.ticks_all(2);
-        let alice_player = server.player(alice);
-        let bob_player = server.player(bob);
-        server
-            .world()
-            .get_mut::<Transform>(bob_player)
-            .unwrap()
-            .translation = DVec3::new(8.5, 64.0, 10.5);
+        let sessions = [alice, bob].map(|anchor| server.session_of(anchor).unwrap());
+        let (_, (alice_player, bob_player, alice_pose)) = server.ticks_all_to(2, move |world| {
+            let [alice_player, bob_player] =
+                sessions.map(|session| host_app::player_of(world, session).unwrap());
+            place(world, bob_player, DVec3::new(8.5, 64.0, 10.5));
+            (alice_player, bob_player, pose(world, alice_player))
+        });
         Self {
             server,
             alice,
             bob,
             alice_player,
             bob_player,
+            alice_pose,
         }
     }
 
@@ -149,20 +197,19 @@ impl Arena {
                 command: Bounded(&command),
             },
         );
-        let _ = self.server.ticks_all(10);
-        let pig = mob_entities(&mut self.server)
-            .pop()
-            .expect("the summon makes a pig");
+        let (_, mut mobs) = self.server.ticks_all_to(10, mobs_in);
+        let pig = mobs.pop().expect("the summon makes a pig");
         (pig.entity, wire_id(pig.id).0)
     }
 
     fn target(&mut self, target: Target, near: DVec3) -> (Entity, i32) {
         match target {
             Target::Bob { pvp, .. } => {
-                self.server
-                    .world()
-                    .resource_mut::<GameRules>()
-                    .set(GameRule::Pvp, i32::from(pvp));
+                self.server.at_tick_start(move |world| {
+                    world
+                        .resource_mut::<GameRules>()
+                        .set(GameRule::Pvp, i32::from(pvp));
+                });
                 let session = self.server.session_of(self.bob).unwrap();
                 (self.bob_player, player_network_id(session))
             }
@@ -173,57 +220,73 @@ impl Arena {
             Target::Pig(summoned) => self.summon_pig(near, summoned),
             Target::DyingPig => {
                 let pig = self.summon_pig(near, Summoned::NoAi);
-                host_app::set_health(self.server.world(), pig.0, 1.0);
+                self.server
+                    .at_tick_start(move |world| host_app::set_health(world, pig.0, 1.0));
                 pig
             }
             Target::FarPig => self.summon_pig(DVec3::new(14.5, 64.0, 15.5), Summoned::NoAi),
             Target::CancelledPig => {
                 let pig = self.summon_pig(near, Summoned::NoAi);
-                self.server.world().entity_mut(pig.0).insert(Cancelled);
+                self.server.at_tick_start(move |world| {
+                    world.entity_mut(pig.0).insert(Cancelled);
+                });
                 pig
             }
             Target::UnknownId => (self.summon_pig(near, Summoned::NoAi).0, i32::MAX),
         }
     }
 
-    fn move_alice(&mut self, from: Entity, to: Entity, key: &str) {
-        let player = self.server.player_in(from, self.alice).unwrap();
-        let world = self.server.world_in(from);
-        let transform = *world.get::<Transform>(player).unwrap();
-        host_app::travel(world, player, key, transform);
-        let _ = self.server.ticks_all(3);
-        self.alice_player = self.server.player_in(to, self.alice).unwrap();
+    fn move_alice(&mut self, from: Entity, to: Entity, key: &'static str) {
+        let session = self.server.session_of(self.alice).unwrap();
+        self.server.at_tick_start_in(from, move |world| {
+            let player = host_app::player_of(world, session).unwrap();
+            let transform = *world.get::<Transform>(player).unwrap();
+            host_app::travel(world, player, key, transform);
+        });
+        let (_, player) = self
+            .server
+            .ticks_all_to_in(to, 3, move |world| host_app::player_of(world, session));
+        self.alice_player = player.unwrap();
     }
 
-    fn health(&mut self, entity: Entity) -> f32 {
-        host_app::health_view(self.server.world(), entity)
-            .unwrap()
-            .health
-            .health
-    }
-
-    fn attack(&mut self, target: Entity, id: i32) -> Attack {
+    fn attack<R: Send + 'static>(
+        &mut self,
+        target: Entity,
+        id: i32,
+        read: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> (Attack, R) {
         self.server.queue(
             self.alice,
             &ServerboundAttack {
                 entity_id: VarInt(id),
             },
         );
+        let alice = self.server.session_of(self.alice).unwrap();
         let session = self.server.session_of(self.bob).unwrap();
-        let before = host_app::health_view(self.server.world(), target).unwrap();
+        let view = move |world: &mut World| host_app::health_view(world, target).unwrap();
+        let before = self.server.at_tick_start(view);
         let mut packets = Vec::new();
-        let mut after_hit = None;
-        for _ in 0..3 {
-            packets.extend(self.server.ticks_all(1));
-            let now = host_app::health_view(self.server.world(), target).unwrap();
-            if after_hit.is_none() && now.health.health != before.health.health {
-                after_hit = Some(now);
-            }
+        let mut views = Vec::new();
+        for _ in 0..2 {
+            let (sent, now) = self.server.ticks_all_to(1, view);
+            packets.extend(sent);
+            views.push(now);
         }
-        Attack {
+        let (sent, (now, disconnected, answer)) = self.server.ticks_all_to(1, move |world| {
+            (view(world), take_disconnected(world, alice), read(world))
+        });
+        packets.extend(sent);
+        views.push(now);
+        let before = before.take().unwrap();
+        let after_hit = views
+            .into_iter()
+            .find(|now| now.health.health != before.health.health);
+        let attack = Attack {
             seen: sent_to(session, packets),
             after_hit,
-        }
+            disconnected,
+        };
+        (attack, answer)
     }
 
     fn start_sprint(&mut self) {
@@ -238,27 +301,21 @@ impl Arena {
         );
     }
 
-    fn alice_disconnected(&mut self) -> bool {
+    fn forget_disconnects(&mut self) {
         let session = self.server.session_of(self.alice).unwrap();
-        std::mem::take(&mut self.server.world().resource_mut::<Captured>().0)
-            .iter()
-            .any(|packet| {
-                matches!(
-                    (&packet.target, &packet.data),
-                    (PacketTarget::SinglePlayer(target), PacketPayload::Disconnect { .. })
-                        if *target == session
-                )
-            })
+        self.server
+            .at_tick_start(move |world| take_disconnected(world, session));
     }
 }
 
 struct Attack {
     seen: Vec<PacketPayload>,
     after_hit: Option<HealthView>,
+    disconnected: bool,
 }
 
 fn assert_pushed_away(
-    arena: &mut Arena,
+    alice: DVec3,
     name: &str,
     id: i32,
     at: DVec3,
@@ -271,12 +328,6 @@ fn assert_pushed_away(
         .expect("the viewer sees the knockback of the pig")
         .velocity
         .0;
-    let alice = arena
-        .server
-        .world()
-        .get::<Transform>(arena.alice_player)
-        .unwrap()
-        .translation;
     let away = (at - alice).with_y(0.0).normalize();
     let (horizontal, lift) = match summoned {
         Summoned::NoAiOnGround => (DEFAULT_KNOCKBACK, 0.4),
@@ -456,21 +507,19 @@ fn atk_str_002_a_new_player_starts_with_an_attack_counter_of_0() {
     app.add_plugins(VanillaPlayerAttackPlugin);
     let mut server = PlayServer::start(app, &[], 0);
     let _ = server.ticks_all(20);
-    let before = birth_tick(&mut server);
-    let (alice, _) = server.join(ALICE, "Alice");
-    let after = birth_tick(&mut server);
-    let player = server.player(alice);
-    let counter = *server.world().get::<AttackCounter>(player).unwrap();
+    let before = server.app.world().resource::<BirthClock>().0;
+    let (_, _, (after, counter)) = server.join_to(ALICE, "Alice", |world, player| {
+        (
+            world.resource::<BirthClock>().0,
+            *world.get::<AttackCounter>(player).unwrap(),
+        )
+    });
     assert!(before > 0, "the clock runs before the join");
     assert!(
         (before..=after).contains(&counter.reset_at),
         "the counter starts at 0 in the tick of the join, not at the start of the clock: {} outside {before}..={after}",
         counter.reset_at
     );
-}
-
-fn birth_tick(server: &mut PlayServer) -> u64 {
-    server.world().resource::<BirthClock>().0
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -496,9 +545,7 @@ fn goal_pnc_001_a_hit_before_the_tick_records_the_game_time_of_the_last_tick() {
         (HitWriter::Attack, true, 5_000_000_000),
     ] {
         let mut arena = Arena::start();
-        arena
-            .server
-            .set_game_mode(arena.alice_player, GameMode::Survival);
+        set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
         let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
         arena.server.app.insert_resource(GameTime(GAME_TIME));
         if frozen {
@@ -519,10 +566,9 @@ fn goal_pnc_001_a_hit_before_the_tick_records_the_game_time_of_the_last_tick() {
                 },
             ),
         }
-        let _ = arena.server.ticks_all(3);
-        let last = (arena.server.world().get::<HitRecord>(pig))
-            .and_then(|record| record.state().last())
-            .map(|hit| hit.tick);
+        let (_, last) = arena
+            .server
+            .ticks_all_to(3, move |world| last_hit_tick(world, pig));
         assert_eq!(
             last,
             Some(recorded),
@@ -540,18 +586,15 @@ fn the_server_decides_which_attack_hits() {
 
 fn the_server_accepts_or_refuses_an_attack() {
     let mut arena = Arena::start();
-    arena
-        .server
-        .set_game_mode(arena.bob_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.bob_player, GameMode::Survival);
     let mut walk_push = None;
     for (index, case) in CASES.iter().enumerate() {
-        arena
-            .server
-            .set_game_mode(arena.alice_player, case.attacker);
+        set_game_mode(&arena.server, arena.alice_player, case.attacker);
         let near = DVec3::new(5.5 + index as f64, 64.0, 10.5);
         let (target, id) = arena.target(case.target, near);
-        let _ = arena.server.ticks_all(10);
-        let before = arena.health(target);
+        let (_, before) = arena
+            .server
+            .ticks_all_to(10, move |world| health(world, target));
 
         if let Target::Bob {
             gait: Gait::Sprint, ..
@@ -559,17 +602,28 @@ fn the_server_accepts_or_refuses_an_attack() {
         {
             arena.start_sprint();
         }
-        let _ = arena.alice_disconnected();
-        let Attack {
-            seen: to_bob,
-            after_hit,
-        } = arena.attack(target, id);
+        arena.forget_disconnects();
+        let alice_player = arena.alice_player;
+        let (
+            Attack {
+                seen: to_bob,
+                after_hit,
+                disconnected,
+            },
+            (after, alice_at, sprinting),
+        ) = arena.attack(target, id, move |world| {
+            (
+                health(world, target),
+                translation(world, alice_player),
+                world.get::<PlayerSprinting>(alice_player).unwrap().0,
+            )
+        });
         let hurt = decoded::<ClientboundDamageEvent>(&to_bob).len();
 
-        assert_eq!(before - arena.health(target), case.lost, "{}", case.name);
+        assert_eq!(before - after, case.lost, "{}", case.name);
         assert_eq!(hurt, usize::from(case.lost > 0.0), "{}", case.name);
         assert_eq!(
-            arena.alice_disconnected(),
+            disconnected,
             matches!(case.target, Target::Herself),
             "{}",
             case.name
@@ -578,7 +632,7 @@ fn the_server_accepts_or_refuses_an_attack() {
         if let Target::Pig(summoned) = case.target
             && case.lost > 0.0
         {
-            assert_pushed_away(&mut arena, case.name, id, near, summoned, &to_bob);
+            assert_pushed_away(alice_at, case.name, id, near, summoned, &to_bob);
         }
         if let Target::Bob { pvp: true, gait } = case.target {
             let pushed = own_decoded::<ClientboundSetEntityMotion>(&to_bob)
@@ -595,12 +649,6 @@ fn the_server_accepts_or_refuses_an_attack() {
                 Gait::Sprint => {
                     let walk = walk_push.expect("the walk row comes first");
                     assert!(pushed > walk, "{}: {pushed} <= {walk}", case.name);
-                    let sprinting = arena
-                        .server
-                        .world()
-                        .get::<PlayerSprinting>(arena.alice_player)
-                        .unwrap()
-                        .0;
                     assert!(!sprinting, "{}: the sprint ends", case.name);
                 }
             }
@@ -622,34 +670,28 @@ fn trk_id_004_an_attack_before_the_accept_of_a_dimension_change_hits_no_mob() {
     let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
     arena.move_alice(overworld, end, "minecraft:the_end");
     arena.move_alice(end, overworld, "minecraft:overworld");
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
     arena.server.load(arena.alice);
-    let _ = arena.server.ticks_all(10);
-    let before = arena.health(pig);
-    let _ = arena.alice_disconnected();
+    let (_, before) = arena
+        .server
+        .ticks_all_to(10, move |world| health(world, pig));
+    arena.forget_disconnects();
 
-    let early = arena.attack(pig, id);
+    let alice = arena.alice_player;
+    let (early, alice_pose) = arena.attack(pig, id, move |world| pose(world, alice));
 
     assert!(early.after_hit.is_none(), "the id is of the old dimension");
-    assert!(!arena.alice_disconnected());
+    assert!(!early.disconnected);
 
-    confirm_teleport_and_move(&mut arena, DVec3::ZERO);
-    let _ = arena.attack(pig, id);
+    confirm_teleport_and_move(&mut arena, alice_pose, DVec3::ZERO, |_| ());
+    let (late, after) = arena.attack(pig, id, move |world| health(world, pig));
 
-    assert_eq!(
-        before - arena.health(pig),
-        1.0,
-        "the id is of this dimension"
-    );
-    assert!(!arena.alice_disconnected());
+    assert_eq!(before - after, 1.0, "the id is of this dimension");
+    assert!(!late.disconnected);
 }
 
 #[test]
 fn trk_id_004_a_hit_on_a_player_before_the_accept_of_a_dimension_change_sweeps_no_mob() {
-    use mcrs_minecraft_motion_state::OnGround;
-
     let mut arena = Arena::start_in(
         &[
             ("minecraft:overworld", "minecraft:overworld"),
@@ -663,60 +705,49 @@ fn trk_id_004_a_hit_on_a_player_before_the_accept_of_a_dimension_change_sweeps_n
     arena.move_alice(overworld, end, "minecraft:the_end");
     arena.move_alice(end, overworld, "minecraft:overworld");
     for player in [arena.alice_player, arena.bob_player] {
-        arena.server.set_game_mode(player, GameMode::Survival);
+        set_game_mode(&arena.server, player, GameMode::Survival);
     }
     arena.server.load(arena.alice);
     equip_iron_sword(&mut arena);
-    let bob = arena.bob_player;
+    let (alice, bob) = (arena.alice_player, arena.bob_player);
     let bob_id = player_network_id(arena.server.session_of(arena.bob).unwrap());
 
+    let mut alice_pose = arena.alice_pose;
     for (accepted, case) in [(false, "before the accept"), (true, "after the accept")] {
         if accepted {
-            confirm_teleport_and_move(&mut arena, DVec3::ZERO);
+            confirm_teleport_and_move(&mut arena, alice_pose, DVec3::ZERO, |_| ());
         }
         let _ = arena.server.ticks_all(30);
-        arena
-            .server
-            .world()
-            .get_mut::<Transform>(bob)
-            .unwrap()
-            .translation = DVec3::new(6.5, 64.0, 10.5);
-        arena
-            .server
-            .world()
-            .get_mut::<OnGround>(arena.alice_player)
-            .unwrap()
-            .0 = true;
-        let before = (arena.health(bob), arena.health(pig));
+        let before = arena.server.at_tick_start(move |world| {
+            place(world, bob, DVec3::new(6.5, 64.0, 10.5));
+            ground(world, alice, true);
+            (health(world, bob), health(world, pig))
+        });
 
-        let _ = arena.attack(bob, bob_id);
+        let (_, (bob_after, pig_after, pose_after)) = arena.attack(bob, bob_id, move |world| {
+            (health(world, bob), health(world, pig), pose(world, alice))
+        });
+        let before = before.take().unwrap();
+        alice_pose = pose_after;
 
-        assert!(
-            arena.health(bob) < before.0,
-            "{case}: the hit on the player"
-        );
-        assert_eq!(arena.health(pig) < before.1, accepted, "{case}: the sweep");
+        assert!(bob_after < before.0, "{case}: the hit on the player");
+        assert_eq!(pig_after < before.1, accepted, "{case}: the sweep");
     }
 }
 
 fn the_attack_packet_that_arrives_first_hits_first() {
     let mut arena = Arena::start();
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.bob_player, GameMode::Survival);
+    let alice = arena.alice_player;
     arena
         .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
-    arena
-        .server
-        .set_game_mode(arena.bob_player, GameMode::Survival);
-    arena
-        .server
-        .world()
-        .get_mut::<Transform>(arena.alice_player)
-        .unwrap()
-        .translation = DVec3::new(5.5, 64.0, 10.5);
+        .at_tick_start(move |world| place(world, alice, DVec3::new(5.5, 64.0, 10.5)));
     for (row, alice_first) in [(0.0, true), (2.0, false)] {
         let (pig, id) = arena.summon_pig(DVec3::new(7.0, 64.0, 10.5 + row), Summoned::NoAi);
-        let _ = arena.server.ticks_all(10);
-        let before = arena.health(pig);
+        let (_, before) = arena
+            .server
+            .ticks_all_to(10, move |world| health(world, pig));
         let early = Instant::now();
         let late = early + std::time::Duration::from_millis(1);
         let (first, second) = if alice_first {
@@ -730,13 +761,12 @@ fn the_attack_packet_that_arrives_first_hits_first() {
         arena.server.queue_arrived(second, &attack, late);
         arena.server.queue_arrived(first, &attack, early);
         let session = arena.server.session_of(arena.bob).unwrap();
-        let seen = sent_to(session, arena.server.ticks_all(3));
+        let (packets, after) = arena
+            .server
+            .ticks_all_to(3, move |world| health(world, pig));
+        let seen = sent_to(session, packets);
 
-        assert_eq!(
-            before - arena.health(pig),
-            1.0,
-            "alice first: {alice_first}"
-        );
+        assert_eq!(before - after, 1.0, "alice first: {alice_first}");
         assert_eq!(
             decoded::<ClientboundDamageEvent>(&seen).len(),
             1,
@@ -765,30 +795,22 @@ enum OtherPig {
 
 fn velocity_after_two_hits(other_pig: OtherPig) -> DVec3 {
     let mut arena = Arena::start();
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
-    arena
-        .server
-        .set_game_mode(arena.bob_player, GameMode::Survival);
-    arena
-        .server
-        .world()
-        .get_mut::<Transform>(arena.alice_player)
-        .unwrap()
-        .translation = DVec3::new(5.5, 64.0, 10.5);
-    let bob = arena.bob_player;
-    let world = arena.server.world();
-    world.trigger(AttributeEdit::instance(
-        bob,
-        Attribute::AttackDamage,
-        InstanceEdit::SetBase(5.0),
-    ));
-    world.trigger(AttributeEdit::instance(
-        bob,
-        Attribute::AttackKnockback,
-        InstanceEdit::SetBase(1.0),
-    ));
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.bob_player, GameMode::Survival);
+    let (alice, bob) = (arena.alice_player, arena.bob_player);
+    arena.server.at_tick_start(move |world| {
+        place(world, alice, DVec3::new(5.5, 64.0, 10.5));
+        world.trigger(AttributeEdit::instance(
+            bob,
+            Attribute::AttackDamage,
+            InstanceEdit::SetBase(5.0),
+        ));
+        world.trigger(AttributeEdit::instance(
+            bob,
+            Attribute::AttackKnockback,
+            InstanceEdit::SetBase(1.0),
+        ));
+    });
     let (pig, pig_id) = arena.summon_pig(DVec3::new(7.0, 64.0, 10.5), Summoned::NoAiOnGround);
     let (_, other_id) = arena.summon_pig(DVec3::new(7.0, 64.0, 12.5), Summoned::NoAiOnGround);
     let _ = arena.server.ticks_all(10);
@@ -814,8 +836,10 @@ fn velocity_after_two_hits(other_pig: OtherPig) -> DVec3 {
             start + std::time::Duration::from_millis(millis),
         );
     }
-    let _ = arena.server.ticks_all(3);
-    body_state(arena.server.world(), pig).velocity
+    let (_, velocity) = arena
+        .server
+        .ticks_all_to(3, move |world| body_state(world, pig).velocity);
+    velocity
 }
 
 fn a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback() {
@@ -830,15 +854,13 @@ fn a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback() {
 
 fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     let mut arena = Arena::start();
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
     let near = DVec3::new(6.5, 64.0, 10.5);
     let (pig, id) = arena.summon_pig(near, Summoned::Ai);
     arena.server.freeze();
-    let _ = arena.server.ticks_all(2);
-    let state = |arena: &mut Arena| body_state(arena.server.world(), pig);
-    let before = state(&mut arena);
+    let (_, before) = arena
+        .server
+        .ticks_all_to(2, move |world| body_state(world, pig));
 
     arena.server.queue(
         arena.alice,
@@ -849,12 +871,23 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     let session = arena.server.session_of(arena.bob).unwrap();
     let mut seen = Vec::new();
     let mut listed = false;
+    let mut after = before;
+    let mut alice = DVec3::ZERO;
+    let alice_player = arena.alice_player;
     for _ in 0..3 {
-        seen.extend(sent_to(session, arena.server.ticks_all(1)));
-        listed |= (arena.server.world().resource::<Movers>().entities()).contains(&pig);
+        let (packets, (mover, state, at)) = arena.server.ticks_all_to(1, move |world| {
+            (
+                world.resource::<Movers>().entities().contains(&pig),
+                body_state(world, pig),
+                translation(world, alice_player),
+            )
+        });
+        seen.extend(sent_to(session, packets));
+        listed |= mover;
+        after = state;
+        alice = at;
     }
 
-    let after = state(&mut arena);
     assert_eq!(
         after.position, before.position,
         "the frozen pig does not step"
@@ -870,12 +903,6 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
         .expect("the viewer sees the knockback of the pig")
         .velocity
         .0;
-    let alice = arena
-        .server
-        .world()
-        .get::<Transform>(arena.alice_player)
-        .unwrap()
-        .translation;
     let away = (near - alice).with_y(0.0).normalize() * DEFAULT_KNOCKBACK;
     assert!(
         pushed.with_y(0.0).abs_diff_eq(away, 1.0E-4),
@@ -885,25 +912,25 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
 
 fn a_pig_with_a_full_knockback_resistance_from_an_edit_keeps_its_velocity() {
     let mut arena = Arena::start();
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
     let near = DVec3::new(6.5, 64.0, 10.5);
     let (pig, id) = arena.summon_pig(near, Summoned::Ai);
-    arena.server.world().trigger(AttributeEdit::instance(
-        pig,
-        Attribute::KnockbackResistance,
-        InstanceEdit::SetBase(1.0),
-    ));
+    arena.server.at_tick_start(move |world| {
+        world.trigger(AttributeEdit::instance(
+            pig,
+            Attribute::KnockbackResistance,
+            InstanceEdit::SetBase(1.0),
+        ));
+    });
     arena.server.freeze();
-    let _ = arena.server.ticks_all(2);
-    let state = |arena: &mut Arena| body_state(arena.server.world(), pig);
-    let before = state(&mut arena);
+    let (_, before) = arena
+        .server
+        .ticks_all_to(2, move |world| body_state(world, pig));
 
-    let attack = arena.attack(pig, id);
+    let (attack, after) = arena.attack(pig, id, move |world| body_state(world, pig));
 
     assert!(attack.after_hit.is_some(), "the attack hits the pig");
-    assert_eq!(state(&mut arena).velocity, before.velocity);
+    assert_eq!(after.velocity, before.velocity);
 }
 
 #[test]
@@ -917,43 +944,22 @@ fn strength_and_sweep_follow_the_state_of_the_attacker() {
 }
 
 fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
-    use mcrs_minecraft_engine_player_state::PlayerFood;
-
     let mut arena = Arena::start();
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
     let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
     let _ = arena.server.ticks_all(6);
-    arena
-        .server
-        .world()
-        .get_mut::<OnGround>(arena.alice_player)
-        .unwrap()
-        .0 = false;
-    arena
-        .server
-        .world()
-        .get_mut::<FallDistance>(arena.alice_player)
-        .unwrap()
-        .0 = 1.5;
-    let before_hp = arena.health(pig);
-    let before_exh = arena
-        .server
-        .world()
-        .get::<PlayerFood>(arena.alice_player)
-        .unwrap()
-        .exhaustion;
+    let alice = arena.alice_player;
+    let before = arena.server.at_tick_start(move |world| {
+        ground(world, alice, false);
+        world.get_mut::<FallDistance>(alice).unwrap().0 = 1.5;
+        (health(world, pig), exhaustion(world, alice))
+    });
 
-    let _ = arena.attack(pig, id);
+    let (_, (after_hp, after_exh)) = arena.attack(pig, id, move |world| {
+        (health(world, pig), exhaustion(world, alice))
+    });
+    let (before_hp, before_exh) = before.take().unwrap();
 
-    let after_hp = arena.health(pig);
-    let after_exh = arena
-        .server
-        .world()
-        .get::<PlayerFood>(arena.alice_player)
-        .unwrap()
-        .exhaustion;
     assert!(
         (before_hp - after_hp - 1.5).abs() < 1.0E-4,
         "critical hit deals 1.5x base damage: {before_hp} -> {after_hp}"
@@ -967,43 +973,22 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
 #[test]
 fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
     use mcrs_minecraft_engine_player_state::CarriedFileState;
-    use mcrs_minecraft_motion_state::OnGround;
 
     let mut arena = Arena::start();
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
-    arena
-        .server
-        .set_game_mode(arena.bob_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.bob_player, GameMode::Survival);
     let _ = arena.server.ticks_all(6);
-    arena
-        .server
-        .world()
-        .get_mut::<Transform>(arena.alice_player)
-        .unwrap()
-        .translation = DVec3::new(8.5, 64.0, 10.5);
-    arena
-        .server
-        .world()
-        .get_mut::<Transform>(arena.bob_player)
-        .unwrap()
-        .translation = DVec3::new(6.5, 64.0, 10.5);
-    arena
-        .server
-        .world()
-        .get_mut::<OnGround>(arena.bob_player)
-        .unwrap()
-        .0 = true;
     let saved_motion = [0.4, 0.2, 0.0];
-    arena
-        .server
-        .world()
-        .entity_mut(arena.bob_player)
-        .insert(CarriedFileState {
+    let (alice, bob) = (arena.alice_player, arena.bob_player);
+    arena.server.at_tick_start(move |world| {
+        place(world, alice, DVec3::new(8.5, 64.0, 10.5));
+        place(world, bob, DVec3::new(6.5, 64.0, 10.5));
+        ground(world, bob, true);
+        world.entity_mut(bob).insert(CarriedFileState {
             motion: saved_motion,
             ..CarriedFileState::default()
         });
+    });
     let bob_id = mcrs_minecraft_engine_player_state::player_network_id(
         arena.server.session_of(arena.bob).unwrap(),
     );
@@ -1013,7 +998,9 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
             entity_id: VarInt(bob_id),
         },
     );
-    let packets = arena.server.ticks_all(2);
+    let (packets, motion) = arena.server.ticks_all_to(2, move |world| {
+        world.get::<CarriedFileState>(bob).unwrap().motion
+    });
     let bob_packets = host_app::sent_to(arena.server.session_of(arena.bob).unwrap(), packets);
     let sent_velocity = own_decoded::<ClientboundSetEntityMotion>(&bob_packets)
         .next()
@@ -1025,13 +1012,7 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
         "the save holds the motion of the last leave, not of now: {sent_velocity} != {expected}"
     );
     assert_eq!(
-        arena
-            .server
-            .world()
-            .get::<CarriedFileState>(arena.bob_player)
-            .unwrap()
-            .motion,
-        saved_motion,
+        motion, saved_motion,
         "the knockback does not write the save"
     );
 }
@@ -1055,9 +1036,7 @@ fn summon_watched_pig(server: &mut PlayServer, alice: Entity, near: DVec3) -> (E
             )),
         },
     );
-    let _ = server.ticks_all(6);
-    let (pig, id, key) = {
-        let world = server.world();
+    let (_, (pig, id, key, next_tick_count)) = server.ticks_all_to(6, |world| {
         let entity = world
             .query_filtered::<Entity, With<MobAiState<PigWatch>>>()
             .single(world)
@@ -1072,16 +1051,12 @@ fn summon_watched_pig(server: &mut PlayServer, alice: Entity, near: DVec3) -> (E
         let key = *world
             .get::<mcrs_minecraft_entity_key::EntityUuid>(entity)
             .unwrap();
-        (entity, net_id, key)
-    };
-    let next_tick_count = {
-        let world = server.world();
         let age = world
-            .get::<mcrs_minecraft_motion_state::Age>(pig)
+            .get::<mcrs_minecraft_motion_state::Age>(entity)
             .unwrap()
             .get();
-        u64::from(age).saturating_add(1)
-    };
+        (entity, net_id, key, u64::from(age).saturating_add(1))
+    });
     if !mcrs_minecraft_mob_ai::is_full_evaluation(next_tick_count, key.phase_offset()) {
         let _ = server.ticks_all(1);
     }
@@ -1100,21 +1075,18 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
         alice_player,
         ..
     } = Arena::start_with(add_watched_ai);
-    server.set_game_mode(alice_player, GameMode::Survival);
-    let world = server.world();
-    world
-        .get_mut::<Transform>(alice_player)
-        .unwrap()
-        .translation = DVec3::new(5.5, 64.0, 10.5);
+    set_game_mode(&server, alice_player, GameMode::Survival);
+    server.at_tick_start(move |world| place(world, alice_player, DVec3::new(5.5, 64.0, 10.5)));
     let (pig, id) = summon_watched_pig(&mut server, alice, DVec3::new(6.5, 64.0, 10.5));
-    let evals_before = server
-        .world()
-        .get::<MobAiState<PigWatch>>(pig)
-        .unwrap()
-        .0
-        .turns
-        .len();
-    let before = body_state(server.world(), pig).position;
+    let earlier = server.at_tick_start(move |world| {
+        let turns = world
+            .get::<MobAiState<PigWatch>>(pig)
+            .unwrap()
+            .0
+            .turns
+            .len();
+        (turns, body_state(world, pig).position)
+    });
 
     server.queue(
         alice,
@@ -1122,21 +1094,22 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
             entity_id: VarInt(id),
         },
     );
-    let _ = server.ticks_all(1);
-    let hit = server
-        .world()
-        .get::<HitRecord>(pig)
-        .unwrap()
-        .state()
-        .last()
-        .expect("AI must see the hit record in the same tick");
-    let after = body_state(server.world(), pig);
-    let (evaluations, last_damage) = {
-        let ai = &server.world().get::<MobAiState<PigWatch>>(pig).unwrap().0;
-        (ai.turns.len(), ai.turns.last().and_then(|turn| turn.damage))
+    let panics = move |world: &mut World| {
+        world
+            .get::<MobGoals>(pig)
+            .is_some_and(|goals| goals.is_running(PANIC))
     };
-    let panics = |goals: &MobGoals| goals.is_running(PANIC);
-    let mut panicked = server.world().get::<MobGoals>(pig).is_some_and(panics);
+    let (_, (hit_tick, after, evaluations, last_damage, mut panicked)) =
+        server.ticks_all_to(1, move |world| {
+            let hit_tick =
+                last_hit_tick(world, pig).expect("AI must see the hit record in the same tick");
+            let after = body_state(world, pig);
+            let ai = &world.get::<MobAiState<PigWatch>>(pig).unwrap().0;
+            let (evaluations, last_damage) =
+                (ai.turns.len(), ai.turns.last().and_then(|turn| turn.damage));
+            (hit_tick, after, evaluations, last_damage, panics(world))
+        });
+    let (evals_before, before) = earlier.take().unwrap();
     assert!(
         evaluations > evals_before,
         "ATK-ORD-005: mob AI must evaluate on the attack tick"
@@ -1144,7 +1117,7 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
     assert_eq!(
         last_damage,
         Some(DamageRecord {
-            tick: hit.tick,
+            tick: hit_tick,
             cause: DamageCause::Panic,
         }),
         "ATK-ORD-005: mob AI must observe the panic-causing player_attack hit in the same tick"
@@ -1157,8 +1130,7 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
         if panicked {
             break;
         }
-        let _ = server.ticks_all(1);
-        panicked = server.world().get::<MobGoals>(pig).is_some_and(panics);
+        panicked = server.ticks_all_to(1, panics).1;
     }
     assert!(
         panicked,
@@ -1173,52 +1145,43 @@ fn equip_iron_sword(arena: &mut Arena) {
     use mcrs_minecraft_registries::CurrentRegistries;
     use mcrs_minecraft_resource::Registered;
 
-    let sword_id = arena
-        .server
-        .world()
-        .resource::<CurrentRegistries>()
-        .id_of(Item::REGISTRY.location(), Item::IronSword.location())
-        .expect("iron sword exists in item registry");
-    arena
-        .server
-        .world()
-        .entity_mut(arena.alice_player)
-        .insert_if_new((Slots::new(9), Selected(0)));
-    arena.server.world().spawn((
-        Kind(sword_id),
-        Count::ONE,
-        Patch::default(),
-        InSlot::new_raw(arena.alice_player, 0),
-    ));
-    arena.server.world().flush();
+    let alice = arena.alice_player;
+    arena.server.at_tick_start(move |world| {
+        let sword_id = world
+            .resource::<CurrentRegistries>()
+            .id_of(Item::REGISTRY.location(), Item::IronSword.location())
+            .expect("iron sword exists in item registry");
+        world
+            .entity_mut(alice)
+            .insert_if_new((Slots::new(9), Selected(0)));
+        world.spawn((
+            Kind(sword_id),
+            Count::ONE,
+            Patch::default(),
+            InSlot::new_raw(alice, 0),
+        ));
+        world.flush();
+    });
 }
 
-fn confirm_teleport_and_move(arena: &mut Arena, delta: DVec3) {
+fn confirm_teleport_and_move<R: Send + 'static>(
+    arena: &mut Arena,
+    pose: Pose,
+    delta: DVec3,
+    read: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> R {
     use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_engine_player_state::TeleportSync;
     use mcrs_minecraft_protocol_serverbound::MoveFlags;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
     };
 
-    let alice_pos = arena
-        .server
-        .world()
-        .get::<Transform>(arena.alice_player)
-        .unwrap()
-        .translation;
-    if let Some(id) = arena
-        .server
-        .world()
-        .get::<TeleportSync>(arena.alice_player)
-        .and_then(|teleport| teleport.pending())
-        .map(|pending| pending.id)
-    {
+    if let Some(id) = pose.pending {
         arena.server.queue(
             arena.alice,
             &ServerboundAcceptTeleportation {
                 teleport_id: VarInt(id),
-                position: alice_pos.into(),
+                position: pose.position.into(),
                 look: Look::default(),
             },
         );
@@ -1227,40 +1190,28 @@ fn confirm_teleport_and_move(arena: &mut Arena, delta: DVec3) {
     arena.server.queue(
         arena.alice,
         &ServerboundMovePlayerPos {
-            position: (alice_pos + delta).into(),
+            position: (pose.position + delta).into(),
             flags: MoveFlags::new().with_on_ground(true),
         },
     );
-    let _ = arena.server.ticks_all(6);
+    arena.server.ticks_all_to(6, read).1
 }
 
 fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
-    use mcrs_minecraft_engine_player_state::{LastMove, PlayerFood};
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientTickEnd;
 
     let mut arena = Arena::start_with(add_items);
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
     equip_iron_sword(&mut arena);
 
     let (primary, primary_id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
     let (nearby, nearby_id) = arena.summon_pig(DVec3::new(7.4, 64.0, 10.5), Summoned::NoAi);
     let _ = arena.server.ticks_all(6);
-    arena
-        .server
-        .world()
-        .get_mut::<OnGround>(arena.alice_player)
-        .unwrap()
-        .0 = true;
-
-    let nearby_before_hp = arena.health(nearby);
-    let before_exh = arena
-        .server
-        .world()
-        .get::<PlayerFood>(arena.alice_player)
-        .unwrap()
-        .exhaustion;
+    let alice = arena.alice_player;
+    let before = arena.server.at_tick_start(move |world| {
+        ground(world, alice, true);
+        (health(world, nearby), exhaustion(world, alice))
+    });
 
     arena.server.queue(
         arena.alice,
@@ -1268,8 +1219,10 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
             entity_id: VarInt(primary_id),
         },
     );
-    let _ = arena.server.ticks_all(1);
-    let sweep_vel = body_state(arena.server.world(), nearby).velocity;
+    let (_, sweep_vel) = arena
+        .server
+        .ticks_all_to(1, move |world| body_state(world, nearby).velocity);
+    let (nearby_before_hp, before_exh) = before.take().unwrap();
     assert!(
         sweep_vel.z > 0.5 && sweep_vel.x < -0.05,
         "ATK-SWP-002: sweep applies default radial push followed by 0.4 push along look yaw=0: {sweep_vel}"
@@ -1280,15 +1233,14 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
             entity_id: VarInt(nearby_id),
         },
     );
-    let _ = arena.server.ticks_all(2);
-
-    let nearby_after_hp = arena.health(nearby);
-    let after_exh = arena
-        .server
-        .world()
-        .get::<PlayerFood>(arena.alice_player)
-        .unwrap()
-        .exhaustion;
+    let (_, (nearby_after_hp, after_exh, alice_pose)) =
+        arena.server.ticks_all_to(2, move |world| {
+            (
+                health(world, nearby),
+                exhaustion(world, alice),
+                pose(world, alice),
+            )
+        });
     assert!(
         (nearby_before_hp - nearby_after_hp - 1.0).abs() < 1.0E-4,
         "sweep hit deals (1 + 0 * A) * 1.0 = 1.0 damage: {nearby_before_hp} -> {nearby_after_hp}"
@@ -1298,72 +1250,51 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
         "sweep hit and rejected next-tick attack must not add extra exhaustion: {before_exh} -> {after_exh}"
     );
 
-    confirm_teleport_and_move(&mut arena, DVec3::new(0.0, 0.0, 0.5));
-    assert!(
-        arena
-            .server
-            .world()
-            .get::<LastMove>(arena.alice_player)
-            .unwrap()
-            .horizontal_distance_sq()
-            > 0.2
+    let (moved_sq, nearby_fast_before) = confirm_teleport_and_move(
+        &mut arena,
+        alice_pose,
+        DVec3::new(0.0, 0.0, 0.5),
+        move |world| (last_move_sq(world, alice), health(world, nearby)),
     );
-    let nearby_fast_before = arena.health(nearby);
-    let _ = arena.attack(primary, primary_id);
+    assert!(moved_sq > 0.2);
+    let (_, nearby_fast_after) =
+        arena.attack(primary, primary_id, move |world| health(world, nearby));
     assert_eq!(
-        arena.health(nearby),
-        nearby_fast_before,
+        nearby_fast_after, nearby_fast_before,
         "fast horizontal move suppresses sweep attack"
     );
 
     arena.server.queue(arena.alice, &ServerboundClientTickEnd);
     let _ = arena.server.ticks_all(1);
     arena.server.queue(arena.alice, &ServerboundClientTickEnd);
-    let _ = arena.server.ticks_all(1);
+    let (_, idle_sq) = arena
+        .server
+        .ticks_all_to(1, move |world| last_move_sq(world, alice));
     assert_eq!(
-        arena
-            .server
-            .world()
-            .get::<LastMove>(arena.alice_player)
-            .unwrap()
-            .horizontal_distance_sq(),
-        0.0,
+        idle_sq, 0.0,
         "client_tick_end without a move packet clears LastMove"
     );
 }
 
 fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
-    use mcrs_minecraft_motion_state::OnGround;
-
     let mut arena = Arena::start_with(add_items);
-    arena
-        .server
-        .set_game_mode(arena.alice_player, GameMode::Survival);
-    arena
-        .server
-        .set_game_mode(arena.bob_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.bob_player, GameMode::Survival);
     equip_iron_sword(&mut arena);
     let (primary, primary_id) =
         arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAiOnGround);
     let (shared, shared_id) = arena.summon_pig(DVec3::new(7.4, 64.0, 10.5), Summoned::NoAiOnGround);
     let _ = arena.server.ticks_all(6);
-    arena
-        .server
-        .world()
-        .get_mut::<OnGround>(arena.alice_player)
-        .unwrap()
-        .0 = true;
-    arena
-        .server
-        .world()
-        .get_mut::<Transform>(arena.bob_player)
-        .unwrap()
-        .translation = DVec3::new(8.4, 64.0, 10.5);
-    arena.server.world().trigger(AttributeEdit::instance(
-        arena.bob_player,
-        Attribute::AttackDamage,
-        InstanceEdit::SetBase(0.5),
-    ));
+    let (alice, bob) = (arena.alice_player, arena.bob_player);
+    arena.server.at_tick_start(move |world| {
+        ground(world, alice, true);
+        place(world, bob, DVec3::new(8.4, 64.0, 10.5));
+        world.trigger(AttributeEdit::instance(
+            bob,
+            Attribute::AttackDamage,
+            InstanceEdit::SetBase(0.5),
+        ));
+    });
     let _ = arena.server.ticks_all(1);
 
     arena.server.queue(
@@ -1378,32 +1309,19 @@ fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
             entity_id: VarInt(primary_id),
         },
     );
-    let _ = arena.server.ticks_all(1);
+    let (_, (primary_tick, shared_tick, vel)) = arena.server.ticks_all_to(1, move |world| {
+        (
+            last_hit_tick(world, primary).expect("primary pig records hit"),
+            last_hit_tick(world, shared).expect("shared pig records sweep hit"),
+            body_state(world, shared).velocity,
+        )
+    });
 
-    let primary_tick = arena
-        .server
-        .world()
-        .get::<HitRecord>(primary)
-        .unwrap()
-        .state()
-        .last()
-        .expect("primary pig records hit")
-        .tick;
-    let shared_tick = arena
-        .server
-        .world()
-        .get::<HitRecord>(shared)
-        .unwrap()
-        .state()
-        .last()
-        .expect("shared pig records sweep hit")
-        .tick;
     assert_eq!(
         shared_tick, primary_tick,
         "sweep follow-up hit stamps the same hit_tick as primary hit"
     );
 
-    let vel = body_state(arena.server.world(), shared).velocity;
     assert!(
         vel.x < -0.1 && vel.x > -0.25 && vel.y > 0.25 && vel.y < 0.45 && vel.z > 0.3,
         "primary + sweep compose from primary-updated velocity instead of stale body velocity: {vel}"
@@ -1411,31 +1329,29 @@ fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
 }
 
 fn a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep() {
-    use mcrs_minecraft_motion_state::OnGround;
-
     for (cancel_primary, cancel_nearby, lost) in
         [(false, false, 1.0), (false, true, 0.0), (true, false, 0.0)]
     {
         let mut arena = Arena::start_with(add_items);
-        arena
-            .server
-            .set_game_mode(arena.alice_player, GameMode::Survival);
+        set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
         equip_iron_sword(&mut arena);
         let (primary, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
         let (nearby, _) = arena.summon_pig(DVec3::new(7.4, 64.0, 10.5), Summoned::NoAi);
-        for (pig, cancel) in [(primary, cancel_primary), (nearby, cancel_nearby)] {
-            if cancel {
-                arena.server.world().entity_mut(pig).insert(Cancelled);
-            }
-        }
         let alice = arena.alice_player;
-        (arena.server.world().get_mut::<OnGround>(alice)).unwrap().0 = true;
-        let before = arena.health(nearby);
+        let before = arena.server.at_tick_start(move |world| {
+            for (pig, cancel) in [(primary, cancel_primary), (nearby, cancel_nearby)] {
+                if cancel {
+                    world.entity_mut(pig).insert(Cancelled);
+                }
+            }
+            ground(world, alice, true);
+            health(world, nearby)
+        });
 
-        let _ = arena.attack(primary, id);
+        let (_, after) = arena.attack(primary, id, move |world| health(world, nearby));
 
         assert_eq!(
-            before - arena.health(nearby),
+            before.take().unwrap() - after,
             lost,
             "ATK-ORD-002, ATK-ORD-003: cancelled primary {cancel_primary}, nearby {cancel_nearby}"
         );
@@ -1452,20 +1368,18 @@ fn atk_str_002_a_change_of_the_held_item_resets_the_attack_counter() {
 
     for (slot, lost) in [(0, 1.0), (1, 0.208)] {
         let mut arena = Arena::start_with(add_items);
-        arena
-            .server
-            .set_game_mode(arena.alice_player, GameMode::Survival);
+        set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
         equip_iron_sword(&mut arena);
         let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
-        let before = arena.health(pig);
+        let before = arena.server.at_tick_start(move |world| health(world, pig));
 
         arena
             .server
             .queue(arena.alice, &ServerboundSetCarriedItem { slot });
         let _ = arena.server.ticks_all(1);
-        let _ = arena.attack(pig, id);
+        let (_, after) = arena.attack(pig, id, move |world| health(world, pig));
 
-        let taken = before - arena.health(pig);
+        let taken = before.take().unwrap() - after;
         assert!(
             (taken - lost).abs() < 1.0E-4,
             "slot {slot}: {taken} != {lost}"
@@ -1481,18 +1395,18 @@ fn atk_ord_001_an_attack_reads_the_move_and_the_slot_of_the_packets_before_it() 
 
     for (slot, swept) in [(0, 1.0), (1, 0.0)] {
         let mut arena = Arena::start_with(add_items);
-        arena
-            .server
-            .set_game_mode(arena.alice_player, GameMode::Survival);
+        set_game_mode(&arena.server, arena.alice_player, GameMode::Survival);
         equip_iron_sword(&mut arena);
-        confirm_teleport_and_move(&mut arena, DVec3::ZERO);
+        let alice_pose = arena.alice_pose;
+        confirm_teleport_and_move(&mut arena, alice_pose, DVec3::ZERO, |_| ());
         let (primary, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
         let (nearby, _) = arena.summon_pig(DVec3::new(7.4, 64.0, 10.5), Summoned::NoAi);
         let alice = arena.alice_player;
-        let world = arena.server.world();
-        world.get_mut::<OnGround>(alice).unwrap().0 = false;
-        world.get_mut::<FallDistance>(alice).unwrap().0 = 1.5;
-        let before = [arena.health(primary), arena.health(nearby)];
+        let before = arena.server.at_tick_start(move |world| {
+            ground(world, alice, false);
+            world.get_mut::<FallDistance>(alice).unwrap().0 = 1.5;
+            [health(world, primary), health(world, nearby)]
+        });
 
         arena
             .server
@@ -1503,13 +1417,13 @@ fn atk_ord_001_an_attack_reads_the_move_and_the_slot_of_the_packets_before_it() 
                 flags: MoveFlags::new().with_on_ground(true),
             },
         );
-        let _ = arena.attack(primary, id);
+        let (_, after) = arena.attack(primary, id, move |world| {
+            [health(world, primary), health(world, nearby)]
+        });
+        let before = before.take().unwrap();
 
         assert_eq!(
-            [
-                before[0] - arena.health(primary),
-                before[1] - arena.health(nearby)
-            ],
+            [before[0] - after[0], before[1] - after[1]],
             [1.0, swept],
             "slot {slot}: the landing stops the critical attack and the slot selects the sweep"
         );

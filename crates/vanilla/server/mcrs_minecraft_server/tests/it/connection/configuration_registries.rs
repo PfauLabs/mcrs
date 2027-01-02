@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, Packet};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet};
 use mcrs_minecraft_registries::{
     ClientPacks, CurrentRegistries, NetworkSnapshot, Origin, Registries,
 };
@@ -24,6 +24,7 @@ use mcrs_minecraft_registry_fixtures::{test_network, test_registries, test_regis
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_wire::{Decode, Encode};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -428,7 +429,9 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
         .raw
         .flush()
         .unwrap();
-    let without_data: usize = crate::mock_connection::received_frames(&mut outgoing)
+    let without_data: usize = outgoing
+        .frames()
+        .unwrap()
         .iter()
         .filter(|frame| frame.id == ClientboundRegistryData::ID)
         .map(|frame| {
@@ -501,7 +504,7 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
             .flush()
             .unwrap();
 
-        let frames = crate::mock_connection::received_frames(&mut outgoing);
+        let frames = outgoing.frames().unwrap();
         let sent: Vec<(i32, &[u8])> = frames
             .iter()
             .map(|frame| (frame.id, &frame.body[..]))

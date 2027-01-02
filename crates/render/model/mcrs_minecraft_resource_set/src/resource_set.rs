@@ -18,15 +18,14 @@ use mcrs_minecraft_resource_pack::{PackContents, PackError, PackFiles, StackedFi
 
 const PACK_METADATA: &str = "pack.mcmeta";
 const OWN_TEXTURES: &str = "mcrs/textures";
-const BLOCK_ENTITY_DIRECTORIES: [&str; 3] = [DATA_DIRECTORY, GEOMETRY_DIRECTORY, CORPUS_DIRECTORY];
+pub const BLOCK_ENTITY_DIRECTORIES: [&str; 3] =
+    [DATA_DIRECTORY, GEOMETRY_DIRECTORY, CORPUS_DIRECTORY];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum PackLoadError {
+pub(crate) enum PackLoadError {
     NoSource { source: String, reason: String },
     Read { path: String, reason: String },
     Pack(PackError),
-    Corpus(Vec<PackError>),
 }
 
 impl fmt::Display for PackLoadError {
@@ -37,10 +36,6 @@ impl fmt::Display for PackLoadError {
             }
             PackLoadError::Read { path, reason } => write!(f, "cannot read {path}: {reason}"),
             PackLoadError::Pack(error) => error.fmt(f),
-            PackLoadError::Corpus(failures) => {
-                write!(f, "{} corpus files do not load:", failures.len())?;
-                failures.iter().try_for_each(|error| write!(f, " {error};"))
-            }
         }
     }
 }
@@ -109,14 +104,19 @@ impl ResourceSet {
         }
         let loaded = BlockEntityModels::from_files(&layer);
         Ok(LoadedResourceSet {
-            set: Self {
-                block_entity_models: loaded.models,
-                ..stacked.files.into()
-            },
+            set: Self::from(stacked.files).with_block_entity_models(loaded.models),
             block_entity_errors: loaded.errors,
             diagnostics: stacked.diagnostics,
             empty_packs,
         })
+    }
+
+    #[must_use]
+    pub fn with_block_entity_models(self, block_entity_models: BlockEntityModels) -> Self {
+        Self {
+            block_entity_models,
+            ..self
+        }
     }
 
     #[must_use]
@@ -151,11 +151,6 @@ impl ResourceSet {
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.files.is_empty()
-    }
-
-    #[must_use]
     pub fn get(&self, path: &str) -> Option<&[u8]> {
         self.files.get(path)
     }
@@ -170,65 +165,6 @@ impl ResourceSet {
         extension: &'a str,
     ) -> impl Iterator<Item = (String, &'a [u8])> + 'a {
         self.files.entries(folder, extension)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn corpus() -> Result<&'static Self, &'static PackLoadError> {
-        static SET: std::sync::LazyLock<Result<ResourceSet, PackLoadError>> =
-            std::sync::LazyLock::new(ResourceSet::read_corpus);
-        SET.as_ref()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    fn read_corpus() -> Result<Self, PackLoadError> {
-        let mut set = Self::default();
-        let mut failures = Vec::new();
-        for (path, bytes) in crate::vanilla_source::resource_files() {
-            if is_resource(path)
-                && let Err(error) = set.add_file(path, bytes.clone())
-            {
-                failures.push(error);
-            }
-        }
-        if !failures.is_empty() {
-            return Err(PackLoadError::Corpus(failures));
-        }
-        let Some(workspace) = mcrs_minecraft_fixtures::workspace_root() else {
-            return Err(PackLoadError::NoSource {
-                source: "workspace".to_owned(),
-                reason: "no ancestor of the working directory holds assets/minecraft/version.json"
-                    .to_owned(),
-            });
-        };
-        let root = workspace.join("assets");
-        let mut layer = HashMap::new();
-        for directory in BLOCK_ENTITY_DIRECTORIES {
-            let mut pending = vec![root.join(directory)];
-            while let Some(at) = pending.pop() {
-                let Ok(entries) = std::fs::read_dir(&at) else {
-                    continue;
-                };
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.is_dir() {
-                        pending.push(path);
-                    } else if let (Ok(key), Ok(bytes)) =
-                        (path.strip_prefix(&root), std::fs::read(&path))
-                    {
-                        layer.insert(key.to_string_lossy().replace('\\', "/"), bytes);
-                    }
-                }
-            }
-        }
-        set.block_entity_models = BlockEntityModels::from_files(&layer).models;
-        Ok(set)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn shared_corpus() -> Result<std::sync::Arc<Self>, PackLoadError> {
-        static SET: std::sync::LazyLock<Result<std::sync::Arc<ResourceSet>, PackLoadError>> =
-            std::sync::LazyLock::new(|| ResourceSet::read_corpus().map(std::sync::Arc::new));
-        SET.clone()
     }
 }
 

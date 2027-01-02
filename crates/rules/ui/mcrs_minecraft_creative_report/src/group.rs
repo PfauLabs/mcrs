@@ -60,7 +60,7 @@ impl Group {
     }
 
     #[must_use]
-    pub fn in_list(self, list: ListKind) -> bool {
+    fn in_list(self, list: ListKind) -> bool {
         match self {
             Self::MaxLevelEnchantedBooks => list == ListKind::TabList,
             Self::EnchantedBooks => list == ListKind::SearchList,

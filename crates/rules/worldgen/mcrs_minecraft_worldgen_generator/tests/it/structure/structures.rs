@@ -53,11 +53,10 @@ fn structure(
     let frozen = frozen();
     let id = ResourceLocationBuf::read(name)?;
     let index = frozen
-        .structure_ids
-        .get(&id)
+        .structure_id(&id)
         .or_fault(format!("no structure {name}"))?;
     frozen
-        .structures
+        .structures()
         .get(usize::from(index.0))
         .or_fault(format!("no frozen structure {name}"))
 }
@@ -75,7 +74,7 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() -> Checke
     use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
 
     let frozen = frozen();
-    let variants = &frozen.variants;
+    let variants = frozen.variants();
     assert_eq!(variants.cats.ids.len(), 11);
     assert_eq!(
         variants.cats.ids.first(),
@@ -91,8 +90,7 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() -> Checke
     let in_hut = SpawnContext {
         structure: Some(
             frozen
-                .structure_ids
-                .get(&rl!("minecraft:swamp_hut").to_buf())
+                .structure_id(&rl!("minecraft:swamp_hut").to_buf())
                 .or_fault("the swamp hut")?
                 .0,
         ),
@@ -109,8 +107,7 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() -> Checke
     let elsewhere = SpawnContext {
         structure: Some(
             frozen
-                .structure_ids
-                .get(&rl!("minecraft:igloo").to_buf())
+                .structure_id(&rl!("minecraft:igloo").to_buf())
                 .or_fault("the igloo")?
                 .0,
         ),
@@ -174,10 +171,7 @@ fn every_hardcoded_type_freezes_its_own_config() -> Checked {
     assert_eq!((portals.len(), giant_portals.len()), (10, 3));
     let mut portal_sizes: Vec<[u16; 3]> = Vec::new();
     for id in portals {
-        let manifest = frozen()
-            .manifests
-            .get(id.0 as usize)
-            .or_fault("a portal manifest")?;
+        let manifest = frozen().manifest(*id).or_fault("a portal manifest")?;
         portal_sizes.push(manifest.size);
     }
     assert!(portal_sizes.iter().all(|size| *size != [0; 3]));
@@ -206,31 +200,27 @@ fn every_template_a_structure_names_is_loaded_and_the_pools_expand() -> Checked 
     let frozen = frozen();
     for structure in corpus_registries().structures.values() {
         for path in structure.templates() {
-            let id = frozen.template_ids.get(path).or_fault(format!("{path}"))?;
-            let template = frozen
-                .templates
-                .get(id.0 as usize)
-                .or_fault(format!("{path}"))?;
-            assert_ne!(template.size, [0; 3], "{path}");
+            let id = frozen.template_id(*path).or_fault(format!("{path}"))?;
+            let template = frozen.template(id).or_fault(format!("{path}"))?;
+            assert_ne!(template.template.size, [0; 3], "{path}");
         }
     }
     let missing =
         ResourceLocationBuf::read("minecraft:ancient_city/walls/intact_horizontal_wall_stairs_5")?;
     let substitute_id = frozen
-        .template_ids
-        .get(&missing)
+        .template_id((&missing).into())
         .or_fault("the substitute template")?;
-    let substitute = frozen
-        .templates
-        .get(substitute_id.0 as usize)
-        .or_fault("the substitute template")?;
+    let substitute = &frozen
+        .template(substitute_id)
+        .or_fault("the substitute template")?
+        .template;
     assert_eq!(substitute.size, [0; 3]);
     assert!(substitute.palettes.is_empty());
     assert_eq!(
         frozen
-            .templates
+            .templates()
             .iter()
-            .filter(|template| template.size == [0; 3])
+            .filter(|loaded| loaded.template.size == [0; 3])
             .count(),
         1
     );
@@ -238,23 +228,21 @@ fn every_template_a_structure_names_is_loaded_and_the_pools_expand() -> Checked 
     assert_eq!(structure("minecraft:village_plains")?.step_index, 40);
     assert_eq!(structure("minecraft:ancient_city")?.step_index, 0);
 
-    let empty = *frozen
-        .pool_ids
-        .get(&rl!("minecraft:empty").to_buf())
+    let empty = frozen
+        .pool_id(&rl!("minecraft:empty").to_buf())
         .or_fault("the empty pool")?;
     let empty_pool = frozen
-        .pools
+        .pools()
         .get(usize::from(empty.0))
         .or_fault("the empty pool")?;
     assert_eq!(empty_pool.fallback, empty);
     assert!(empty_pool.expanded.is_empty());
     assert_eq!(empty_pool.max_size, 0);
     let houses_id = frozen
-        .pool_ids
-        .get(&rl!("minecraft:village/plains/houses").to_buf())
+        .pool_id(&rl!("minecraft:village/plains/houses").to_buf())
         .or_fault("the houses pool")?;
     let houses = frozen
-        .pools
+        .pools()
         .get(usize::from(houses_id.0))
         .or_fault("the houses pool")?;
     assert!(
@@ -276,7 +264,10 @@ fn live_set_names(source: &BiomeSource) -> Checked<Vec<String>> {
     let names: Checked<Vec<String>> = live_sets(frozen, &mask)?
         .into_iter()
         .map(|(set, _)| {
-            let set = frozen.sets.get(usize::from(set.0)).or_fault("a live set")?;
+            let set = frozen
+                .sets()
+                .get(usize::from(set.0))
+                .or_fault("a live set")?;
             Ok(set.id.to_string())
         })
         .collect();
@@ -290,7 +281,11 @@ pub(crate) fn preset(name: &str) -> BiomeSource {
 }
 
 fn each_dimension_source_keeps_the_sets_its_biomes_admit() -> Checked {
-    let every: Vec<String> = frozen().sets.iter().map(|set| set.id.to_string()).collect();
+    let every: Vec<String> = frozen()
+        .sets()
+        .iter()
+        .map(|set| set.id.to_string())
+        .collect();
     let overworld: Vec<String> = every
         .iter()
         .filter(|id| {
@@ -500,9 +495,9 @@ fn a_pool_naming_no_loaded_template_places_an_empty_one() {
     )
     .expect("the pool parses")
     .unwrap();
-    assert_eq!(frozen.templates.len(), 1);
-    assert_eq!(frozen.pools[0].expanded.len(), 2);
-    assert_eq!(frozen.pools[0].max_size, 2);
+    assert_eq!(frozen.templates().len(), 1);
+    assert_eq!(frozen.pools()[0].expanded.len(), 2);
+    assert_eq!(frozen.pools()[0].max_size, 2);
 }
 
 #[test]
@@ -519,12 +514,12 @@ fn a_list_imposes_its_projection_on_every_member() {
     .expect("the pool parses")
     .unwrap();
     let FrozenElement::List { elements, .. } =
-        &frozen.elements[frozen.pools[0].expanded[0].0 as usize]
+        &frozen.elements()[frozen.pools()[0].expanded[0].0 as usize]
     else {
         panic!("the pool holds a list");
     };
     assert!(matches!(
-        frozen.elements[elements[0].0 as usize],
+        frozen.elements()[elements[0].0 as usize],
         FrozenElement::Single {
             projection: Projection::TerrainMatching,
             ..

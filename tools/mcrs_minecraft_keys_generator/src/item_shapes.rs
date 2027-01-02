@@ -667,9 +667,7 @@ pub fn protocol_registries(root: &Path) -> Result<Vec<ProtocolRegistries>, KeysE
     let mut out = Vec::with_capacity(protocols.len());
     for protocol in protocols {
         let relative = registries_path(protocol);
-        let full = root.join(&relative);
-        let text =
-            fs::read_to_string(&full).map_err(|source| KeysError::Io { path: full, source })?;
+        let text = read_text(root, &relative)?;
         let lists = serde_json::from_str(&text).map_err(|source| KeysError::DeltaParse {
             path: relative,
             source,

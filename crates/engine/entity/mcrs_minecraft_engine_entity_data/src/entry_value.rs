@@ -2,10 +2,10 @@ use bevy_ecs::component::{Component, Immutable};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::write_text;
-use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::{Result, VarInt};
 
 pub trait EntryValue: Component<Mutability = Immutable> + Default {
     fn entry(&self) -> EntryData;

@@ -365,7 +365,7 @@ fn dominant_biome(biomes: &[BiomePalette]) -> u8 {
         for y in 0..16 {
             for z in 0..16 {
                 for x in 0..16 {
-                    counts[section.get_cell(x, y, z).unwrap() as usize] += 1;
+                    counts[section.get(x, y, z).unwrap() as usize] += 1;
                 }
             }
         }

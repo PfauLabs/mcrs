@@ -130,8 +130,13 @@ impl Click {
 #[cfg(feature = "wire")]
 impl mcrs_minecraft_wire::Encode for Click {
     fn encode(&self, out: &mut impl mcrs_minecraft_wire::Sink) -> mcrs_minecraft_wire::Result<()> {
-        i16::try_from(self.clicked)
-            .map_err(mcrs_minecraft_wire::Error::from)?
+        self.clicked
+            .index()
+            .ok_or_else(|| {
+                mcrs_minecraft_wire::Error::invalid(
+                    "the clicked entry is past the largest slot index",
+                )
+            })?
             .encode(out)?;
         self.button.encode(out)?;
         self.kind.encode(out)

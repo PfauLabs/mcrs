@@ -115,7 +115,7 @@ pub enum UnbakedItemModel {
 }
 
 impl UnbakedItemModel {
-    pub fn children(&self) -> Vec<&UnbakedItemModel> {
+    pub(crate) fn children(&self) -> Vec<&UnbakedItemModel> {
         match self {
             Self::Empty | Self::BundleSelectedItem | Self::Model { .. } | Self::Special { .. } => {
                 Vec::new()
@@ -141,7 +141,7 @@ impl UnbakedItemModel {
         }
     }
 
-    pub fn walk(&self) -> Vec<&UnbakedItemModel> {
+    fn walk(&self) -> Vec<&UnbakedItemModel> {
         let mut out = vec![self];
         let mut i = 0;
         while let Some(&node) = out.get(i) {
@@ -431,7 +431,7 @@ pub enum SelectSwitch {
 }
 
 impl SelectSwitch {
-    pub fn case_models(&self) -> Vec<&UnbakedItemModel> {
+    pub(crate) fn case_models(&self) -> Vec<&UnbakedItemModel> {
         match self {
             Self::TrimMaterial { cases } => Case::models(cases),
             Self::DisplayContext { cases } => Case::models(cases),
@@ -919,17 +919,44 @@ mod tests {
         mod jar {
             use super::super::*;
 
+            fn tally(names: impl Iterator<Item = String>) -> BTreeMap<String, usize> {
+                let mut counts = BTreeMap::new();
+                for name in names {
+                    *counts.entry(name).or_default() += 1;
+                }
+                counts
+            }
+
+            fn dispatch_name(node: &UnbakedItemModel) -> Option<String> {
+                let (dispatch, property) = match node {
+                    UnbakedItemModel::Condition { property, .. } => {
+                        ("condition", json_str(property, "property"))
+                    }
+                    UnbakedItemModel::Select { switch, .. } => {
+                        ("select", json_str(switch, "property"))
+                    }
+                    UnbakedItemModel::RangeDispatch { property, .. } => {
+                        ("range", json_str(property, "property"))
+                    }
+                    _ => return None,
+                };
+                Some(format!("{dispatch} {property}"))
+            }
+
+            fn tint_types(node: &UnbakedItemModel) -> Vec<String> {
+                match node {
+                    UnbakedItemModel::Model { tints, .. } => {
+                        tints.iter().map(|tint| json_str(tint, "type")).collect()
+                    }
+                    _ => Vec::new(),
+                }
+            }
+
             #[test]
-            #[expect(
-                clippy::excessive_nesting,
-                reason = "a failure names the file and the kind"
-            )]
             fn every_item_model_asset_reads_and_writes_back_structurally_equal() {
                 let mut files = 0;
-                let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
-                let mut properties: BTreeMap<String, usize> = BTreeMap::new();
-                let mut tints: BTreeMap<String, usize> = BTreeMap::new();
                 let mut swap_scales = 0;
+                let mut items = Vec::new();
                 for (id, bytes) in &corpus() {
                     files += 1;
                     let item =
@@ -943,30 +970,12 @@ mod tests {
                     if item.swap_animation_scale != 1.0 {
                         swap_scales += 1;
                     }
-                    for node in item.model.walk() {
-                        *kinds.entry(json_str(node, "type")).or_default() += 1;
-                        match node {
-                            UnbakedItemModel::Condition { property, .. } => {
-                                let name = format!("condition {}", json_str(property, "property"));
-                                *properties.entry(name).or_default() += 1;
-                            }
-                            UnbakedItemModel::Select { switch, .. } => {
-                                let name = format!("select {}", json_str(switch, "property"));
-                                *properties.entry(name).or_default() += 1;
-                            }
-                            UnbakedItemModel::RangeDispatch { property, .. } => {
-                                let name = format!("range {}", json_str(property, "property"));
-                                *properties.entry(name).or_default() += 1;
-                            }
-                            UnbakedItemModel::Model { tints: sources, .. } => {
-                                for tint in sources {
-                                    *tints.entry(json_str(tint, "type")).or_default() += 1;
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
+                    items.push(item);
                 }
+                let nodes = || items.iter().flat_map(|item| item.model.walk());
+                let kinds = tally(nodes().map(|node| json_str(node, "type")));
+                let properties = tally(nodes().filter_map(dispatch_name));
+                let tints = tally(nodes().flat_map(tint_types));
                 assert_eq!(files, 1686);
                 assert_eq!(swap_scales, 7);
                 let expected_kinds: BTreeMap<String, usize> = [

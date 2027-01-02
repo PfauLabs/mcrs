@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, bail};
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_anvil::{Chunk, Heightmaps, PaletteNames, Section, write_chunk};
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_heightmap::build_column_heightmaps;
@@ -121,10 +121,10 @@ fn chunk_of(
             .and_then(Option::as_ref)
             .context("a section of the dimension is not generated")?;
         let mut failure = None;
-        blocks.for_each_distinct(|state| {
+        blocks.for_each_counted(|state, _| {
             failure = failure.take().or_else(|| names.block(data, state).err());
         });
-        biomes.for_each_distinct(|biome| {
+        biomes.for_each_counted(|biome, _| {
             failure = failure.take().or_else(|| names.biome(data, biome).err());
         });
         if let Some(error) = failure {
@@ -134,8 +134,8 @@ fn chunk_of(
         let biome = |value: u8| names.biome_ids.get(&value).copied().unwrap_or_default();
         sections.push(Section {
             y: i8::try_from(y).context("a section lies outside the anvil range")?,
-            block_states: Some(blocks.0.map(block)),
-            biomes: Some(biomes.0.map(biome)),
+            block_states: Some(blocks.map(block)),
+            biomes: Some(biomes.map(biome)),
             noise_biomes: None,
             block_light: None,
             sky_light: None,
@@ -248,11 +248,14 @@ pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow
         bail!("the climate step {} is not positive", grid.step);
     };
     let volume = SampleGrid::new(
-        IVec3::new(grid.nx, 1, grid.nz),
+        UVec3::new(grid.nx as u32, 1, grid.nz as u32),
         IVec3::new(grid.x0, router.sea_level, grid.z0),
         step,
     );
-    let points = volume.len();
+    let points = volume.point_count();
+    if points == 0 {
+        bail!("the climate grid {}x{} has no point", grid.nx, grid.nz);
+    }
     let mut values = vec![0.0f32; indices.len() * points];
     router.fill_roots(&mut Workspace::new(), &volume, &indices, &mut values);
     let mut rows = values.chunks(points).map(|row| {

@@ -11,6 +11,8 @@ doctest = false
 workspace = true
 
 [dependencies]
+tracing.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 mcrs_atomic_file.workspace = true
 mcrs_minecraft_codec.workspace = true

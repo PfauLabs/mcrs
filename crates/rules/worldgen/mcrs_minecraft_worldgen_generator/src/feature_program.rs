@@ -56,7 +56,7 @@ pub enum CompiledElement {
 }
 
 #[derive(Clone)]
-pub enum CompiledStructure {
+pub(crate) enum CompiledStructure {
     DesertPyramid(Box<DesertPyramidBlocks>),
     JungleTemple(Box<JungleTempleBlocks>),
     SwampHut(Box<SwampHutBlocks>),
@@ -74,7 +74,7 @@ pub enum CompiledStructure {
     WoodlandMansion(Box<WoodlandMansionBlocks>),
 }
 
-pub fn biome_climates(
+pub(crate) fn biome_climates(
     climate: &BTreeMap<ResourceLocationBuf, BiomeClimate>,
     registries: &Registries,
 ) -> Result<Arc<[BiomeClimate]>, FeatureCompileError> {
@@ -100,7 +100,7 @@ pub struct FeatureProgram {
     moss_patch: Option<Box<Generator>>,
     elements: Vec<Option<CompiledElement>>,
     structures: Vec<Option<CompiledStructure>>,
-    rungs: Arc<[Range<usize>]>,
+    rungs: Box<[Range<usize>]>,
 }
 
 struct SlotTables {
@@ -112,17 +112,21 @@ const DECORATION_STEPS: usize = DecorationStep::TopLayerModification as usize + 
 
 const RUNG_STARTS: [usize; 3] = [6, 9, 10];
 
-fn rungs_of(steps: &[Vec<StepFeature>], structures: &[FrozenStructure]) -> Arc<[Range<usize>]> {
+fn rungs_of(steps: &[Vec<StepFeature>], structures: &[FrozenStructure]) -> Box<[Range<usize>]> {
     let bounds = std::iter::once(0)
         .chain(RUNG_STARTS)
         .chain(std::iter::once(steps.len()))
         .filter(|bound| *bound <= steps.len());
     let mut cuts: Vec<usize> = bounds.collect();
     cuts.dedup();
-    cuts.windows(2)
-        .map(|pair| pair[0]..pair[1])
+    cuts.iter()
+        .zip(cuts.iter().skip(1))
+        .map(|(from, to)| *from..*to)
         .filter(|rung| {
-            steps[rung.clone()].iter().any(|step| !step.is_empty())
+            steps
+                .iter()
+                .enumerate()
+                .any(|(at, step)| rung.contains(&at) && !step.is_empty())
                 || structures.iter().any(|s| rung.contains(&(s.step as usize)))
         })
         .collect()
@@ -195,8 +199,9 @@ impl FeatureProgram {
         for (id, per_step) in tables.biome_order.iter().zip(&tables.features.per_biome) {
             if let Some(id) = biomes.by_name(id)
                 && let Ok(byte) = id.narrow()
+                && let Some(slot) = biome_slot.get_mut(usize::from(byte))
             {
-                biome_slot[usize::from(byte)] = Some(slots.len() as u16);
+                *slot = Some(slots.len() as u16);
             }
             let mut carried = FixedBitSet::with_capacity(tokens);
             for (row, present) in tables.features.token.iter().zip(per_step) {
@@ -244,7 +249,7 @@ impl FeatureProgram {
         Ok(FeatureProgram {
             rungs: rungs_of(
                 &steps,
-                structures.map_or(&[][..], |(frozen, _)| frozen.structures.as_slice()),
+                structures.map_or(&[][..], |(frozen, _)| frozen.structures()),
             ),
             features: steps,
             token: tables.features.token.clone(),
@@ -260,7 +265,7 @@ impl FeatureProgram {
         self.elements.get(id.0 as usize).and_then(Option::as_ref)
     }
 
-    pub fn structure(&self, id: StructureId) -> Option<&CompiledStructure> {
+    pub(crate) fn structure(&self, id: StructureId) -> Option<&CompiledStructure> {
         self.structures
             .get(usize::from(id.0))
             .and_then(Option::as_ref)
@@ -282,17 +287,18 @@ impl FeatureProgram {
     }
 
     #[must_use]
-    pub fn rung_steps(&self, rung: usize) -> Option<Range<usize>> {
+    pub(crate) fn rung_steps(&self, rung: usize) -> Option<Range<usize>> {
         self.rungs.get(rung).cloned()
     }
 
     #[must_use]
-    pub fn rung_count(&self) -> usize {
+    pub(crate) fn rung_count(&self) -> usize {
         self.rungs.len()
     }
 
     pub fn slot_of(&self, palette_biome: u8) -> Option<usize> {
-        self.biome_slot[usize::from(palette_biome)].map(usize::from)
+        let slot = self.biome_slot.get(usize::from(palette_biome))?;
+        slot.map(usize::from)
     }
 
     pub fn carries(&self, palette_biome: u8, step: usize, index: usize) -> bool {
@@ -338,15 +344,6 @@ impl FeatureProgram {
             tree,
         }
     }
-
-    pub fn generator_at(&self, step: usize, index: usize) -> Option<&Generator> {
-        self.features
-            .get(step)?
-            .get(index)?
-            .nested
-            .generator
-            .as_ref()
-    }
 }
 
 pub(crate) fn placed_of(tables: &DimensionStructureTables) -> Vec<StructureId> {
@@ -365,8 +362,8 @@ pub(crate) fn reachable_elements(frozen: &FrozenStructures, placed: &[StructureI
             push_alias_targets(frozen, &config.pool_aliases, &mut pools);
         }
     }
-    let mut seen = FixedBitSet::with_capacity(frozen.pools.len());
-    let mut reached = FixedBitSet::with_capacity(frozen.elements.len());
+    let mut seen = FixedBitSet::with_capacity(frozen.pools().len());
+    let mut reached = FixedBitSet::with_capacity(frozen.elements().len());
     let mut elements = Vec::new();
     loop {
         while let Some(element) = elements.pop() {
@@ -380,9 +377,7 @@ pub(crate) fn reachable_elements(frozen: &FrozenStructures, placed: &[StructureI
                         .manifest(*template)
                         .into_iter()
                         .flat_map(|manifest| manifest.jigsaws.iter().flatten());
-                    pools.extend(
-                        jigsaws.filter_map(|jigsaw| frozen.pool_ids.get(&jigsaw.pool).copied()),
-                    );
+                    pools.extend(jigsaws.filter_map(|jigsaw| frozen.pool_id(&jigsaw.pool)));
                 }
                 Some(FrozenElement::List { elements: list, .. }) => {
                     elements.extend_from_slice(list);
@@ -406,13 +401,13 @@ fn push_alias_targets(frozen: &FrozenStructures, aliases: &[PoolAlias], pools: &
     for alias in aliases {
         match alias {
             PoolAlias::Direct { target, .. } => {
-                pools.extend(frozen.pool_ids.get(target).copied());
+                pools.extend(frozen.pool_id(target));
             }
             PoolAlias::Random { targets, .. } => pools.extend(
                 targets
                     .0
                     .iter()
-                    .filter_map(|target| frozen.pool_ids.get(&target.data).copied()),
+                    .filter_map(|target| frozen.pool_id(&target.data)),
             ),
             PoolAlias::RandomGroup { groups } => {
                 for group in &groups.0 {
@@ -434,7 +429,7 @@ fn compile_elements(
     type ChainEntry<'a> = ((&'a Holder<ProcessorList>, ChainKind), Arc<CompiledChain>);
     let mut chains: Vec<ChainEntry<'_>> = Vec::new();
     frozen
-        .elements
+        .elements()
         .iter()
         .enumerate()
         .map(|(index, element)| {
@@ -489,9 +484,12 @@ fn compile_elements(
                             Err(error) => return Err(within(error)),
                         }
                     };
+                    let loaded = frozen.template(*template).ok_or_else(|| {
+                        within(FeatureCompileError::UnknownTemplateNumber(template.0))
+                    })?;
                     CompiledElement::Single {
-                        template: Arc::clone(&frozen.templates[template.0 as usize]),
-                        manifest: Arc::clone(&frozen.manifests[template.0 as usize]),
+                        template: Arc::clone(&loaded.template),
+                        manifest: Arc::clone(&loaded.manifest),
                         chain,
                         liquid: *liquid_settings,
                     }
@@ -513,7 +511,7 @@ fn compile_structures(
     world: &WorldStates,
 ) -> Compiled<Vec<Option<CompiledStructure>>> {
     frozen
-        .structures
+        .structures()
         .iter()
         .zip(0..=u16::MAX)
         .map(|(structure, number)| {

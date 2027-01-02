@@ -1,8 +1,8 @@
-use crate::mock_connection::{self, build_bridge_world, received_frames, spawn_mock_connection};
-use mcrs_minecraft_protocol::VarInt;
+use crate::mock_connection::{self, build_bridge_world, spawn_mock_connection};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockEvent, ClientboundBlockUpdate,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::support::{packed, sand_as_tag_and_as_members};
 use crate::support::{test_item_table, test_registries};
@@ -50,8 +50,8 @@ use mcrs_minecraft_protocol::frame::{
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
+use mcrs_minecraft_protocol::write_raw_record;
+use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder};
 use mcrs_minecraft_protocol::{ConnectionState, PackedPacket, Packet, PacketUnpacker};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -71,6 +71,8 @@ use mcrs_minecraft_replication::{
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::{Bounded, Encode};
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
@@ -196,7 +198,8 @@ fn adjacent_broadcasts_are_one_queue_entry_and_keep_their_order() {
     let received: Vec<Vec<i32>> = players
         .iter_mut()
         .map(|(_, _, rx)| {
-            received_frames(rx)
+            rx.frames()
+                .unwrap()
                 .iter()
                 .map(|frame| {
                     let packet = ClientboundBlockEvent::decode(&mut &frame.body[..]).unwrap();
@@ -243,19 +246,16 @@ fn coalesce_single_write_per_tick() {
 
     run_dispatch(&mut world);
 
-    let blob1 = rx.try_recv().expect("one blob should be sent");
+    let blob1 = rx.next().expect("one blob should be sent");
     assert!(!blob1.is_empty(), "blob must not be empty");
-    assert!(
-        rx.try_recv().is_err(),
-        "exactly one blob per tick, not more"
-    );
+    assert!(rx.next().is_none(), "exactly one blob per tick, not more");
 }
 
 #[test]
 fn section_blocks_update_encodes() {
-    use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSectionBlocksUpdate;
+    use mcrs_minecraft_wire::Encode;
     use mcrs_voxel::SectionPos;
 
     let packet = ClientboundSectionBlocksUpdate {
@@ -281,7 +281,7 @@ fn section_blocks_update_encodes() {
     run_dispatch(&mut world);
 
     let mut decoder = PacketDecoder::new();
-    decoder.queue_bytes(BytesMut::from(&rx.try_recv().expect("one blob")[..]));
+    decoder.queue_bytes(BytesMut::from(&rx.next().expect("one blob")[..]));
     let frame = decoder
         .try_next_packet(CompressionThreshold::default())
         .unwrap()
@@ -302,8 +302,9 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     let thresholds = [None, None, Some(256), Some(256)];
     let mut sockets = Vec::new();
     for threshold in thresholds {
-        let (mut raw, rx) = mock_connection::make_mock_raw_connection();
-        raw = raw.with_profile(EndpointProfile::of(PROTOCOL_26_3).unwrap());
+        let (mut raw, rx) = mock_connection::make_mock_raw_connection_of(
+            EndpointProfile::of(PROTOCOL_26_3).unwrap(),
+        );
         if let Some(threshold) = threshold {
             raw.announce_compression(CompressionThreshold(threshold));
         }
@@ -344,7 +345,7 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     assert_eq!(telemetry.framed_appends_total, 4);
     for (_, rx, threshold) in &mut sockets {
         let mut decoder = PacketDecoder::new();
-        decoder.queue_bytes(BytesMut::from(&rx.try_recv().unwrap()[..]));
+        decoder.queue_bytes(BytesMut::from(&rx.next().unwrap()[..]));
         let mut compression = CompressionThreshold::default();
         if let Some(threshold) = threshold {
             let announce = decoder.try_next_packet(compression).unwrap().unwrap();
@@ -468,10 +469,10 @@ fn the_packets_of_a_tick_go_out_in_the_order_written() {
     }
 
     run_dispatch(&mut world);
-    assert_eq!(wire_of(&mock_connection::received_frames(&mut rx)), written);
+    assert_eq!(wire_of(&rx.frames().unwrap()), written);
 
     run_dispatch(&mut world);
-    assert!(rx.try_recv().is_err(), "an empty tick sends nothing");
+    assert!(rx.next().is_none(), "an empty tick sends nothing");
 }
 
 const BLOCK_POTENT_SULFUR: i32 = 1100;
@@ -788,7 +789,7 @@ fn kick() -> OutboundPlayerPacket {
         target: PacketTarget::AllPlayers,
         data: PacketPayload::Disconnect {
             cause: DisconnectCause::Kicked,
-            reason: Text::text("Goodbye."),
+            reason: Text::plain("Goodbye."),
         },
     }
 }
@@ -796,7 +797,7 @@ fn kick() -> OutboundPlayerPacket {
 fn queued_kick() -> QueuedPacket {
     let mut scratch = Vec::new();
     let reason =
-        write_text(&<Text>::text("Goodbye."), &NoNames, &mut scratch).expect("the reason encodes");
+        write_text(&<Text>::plain("Goodbye."), &NoNames, &mut scratch).expect("the reason encodes");
     QueuedPacket::Disconnect {
         cause: DisconnectCause::Kicked,
         reason: Some(Bytes::copy_from_slice(reason.as_bytes())),
@@ -882,7 +883,7 @@ fn a_text_that_does_not_encode_leaves_its_packet_with_an_empty_text() {
         target: PacketTarget::SinglePlayer(session),
         data: PacketPayload::PlayerCombatKill {
             player_id: VarInt(7),
-            message: Text::text("a".repeat(70_000)),
+            message: Text::plain("a".repeat(70_000)),
         },
     });
 
@@ -972,7 +973,7 @@ fn an_idle_connection_is_visited_once_a_second_and_ended_when_its_peer_closes() 
     for seq in 0..TICKS {
         mock_connection::write_packet(&mut world, PacketTarget::SinglePlayer(session), seq as u32);
         tick(&mut world);
-        assert_eq!(received_frames(&mut frames).len(), 1, "{seq}");
+        assert_eq!(frames.frames().unwrap().len(), 1, "{seq}");
         visits.push(visited(&world));
     }
     visits.dedup();
@@ -1029,7 +1030,7 @@ fn a_flush_leaves_no_connection_for_the_next_ticks_to_visit() {
     }
     assert_eq!(visited, [1; CONNECTIONS]);
     for (_, frames) in &mut clients {
-        assert_eq!(received_frames(frames).len(), 1);
+        assert_eq!(frames.frames().unwrap().len(), 1);
     }
 }
 
@@ -1847,16 +1848,13 @@ fn packets_behind_a_waiting_frame_keep_their_order_while_another_connection_goes
         push(&mut world, waiting, event(3 + tick));
         push(&mut world, other, event(tick));
         world.run_system_cached(dispatch_encode).unwrap();
-        assert_eq!(
-            wire_of(&received_frames(&mut other_rx)),
-            [Wire::Event(tick)]
-        );
+        assert_eq!(wire_of(&other_rx.frames().unwrap()), [Wire::Event(tick)]);
     }
-    assert_eq!(wire_of(&received_frames(&mut waiting_rx)), [Wire::Event(1)]);
+    assert_eq!(wire_of(&waiting_rx.frames().unwrap()), [Wire::Event(1)]);
     drop(gate);
     flush_made_frame(&mut world);
 
-    let mut frames = received_frames(&mut waiting_rx);
+    let mut frames = waiting_rx.frames().unwrap();
     assert_eq!(frames.remove(0).id, ClientboundLevelChunkWithLight::ID);
     assert_eq!(
         wire_of(&frames),
@@ -1892,12 +1890,12 @@ fn a_finished_frame_visits_only_the_connection_that_waits_for_it() {
     drop(first_gate);
     flush_made_frame(&mut world);
     assert_eq!(state(&world, first).0, 0);
-    assert_eq!(received_frames(&mut first_frames).len(), 1);
+    assert_eq!(first_frames.frames().unwrap().len(), 1);
     assert_eq!(state(&world, second), before);
 
     drop(gate);
     flush_made_frame(&mut world);
-    assert_eq!(received_frames(&mut second_frames).len(), 1);
+    assert_eq!(second_frames.frames().unwrap().len(), 1);
 }
 
 fn enter_level_of_two_heights(world: &mut World, connection: Entity, heights: [i32; 2]) {
@@ -1920,7 +1918,7 @@ fn enter_level_of_two_heights(world: &mut World, connection: Entity, heights: [i
     let mut loan = TransformLoan::of(0);
     connection.raw.lend_transform(&mut loan);
     let Transform::Translated(_, session, _) = loan.transform() else {
-        unreachable!("an older client has a translated session");
+        panic!("an older client has a translated session");
     };
     session
         .shared

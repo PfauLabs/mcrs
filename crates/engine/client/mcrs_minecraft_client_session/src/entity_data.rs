@@ -14,12 +14,13 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::WireLookup;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 use mcrs_minecraft_registries::{CurrentRegistries, Named};
+use mcrs_minecraft_wire::Decode;
 
 use crate::entity_form_data::{add_entity_form_rows, kinds_that};
 

@@ -120,20 +120,31 @@ fn moss_box<W: WorldGenVolume, R: Random>(
     });
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one run of canvas calls keeps the random draws in sequence"
-)]
 pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     b: &JungleTempleBlocks,
     c: &mut PieceCanvas<'_, W, R>,
 ) {
-    const W: i32 = JungleTemplePiece::WIDTH;
-    const D: i32 = JungleTemplePiece::DEPTH;
-    let air = &b.air;
-    let mossy = &b.mossy_cobblestone;
+    walls(b, c);
+    interior(b, c);
+    battlements(b, c);
+    stairs(b, c);
+    cellar(b, c);
+    corridor_trap(b, c);
+    chest_trap(b, c);
+    puzzle_room(b, c);
+}
 
-    moss_box(b, c, [0, -4, 0], [W - 1, 0, D - 1]);
+fn walls<W: WorldGenVolume, R: Random>(b: &JungleTempleBlocks, c: &mut PieceCanvas<'_, W, R>) {
+    moss_box(
+        b,
+        c,
+        [0, -4, 0],
+        [
+            JungleTemplePiece::WIDTH - 1,
+            0,
+            JungleTemplePiece::DEPTH - 1,
+        ],
+    );
     moss_box(b, c, [2, 1, 2], [9, 2, 2]);
     moss_box(b, c, [2, 1, 12], [9, 2, 12]);
     moss_box(b, c, [2, 1, 3], [2, 2, 11]);
@@ -146,20 +157,29 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     moss_box(b, c, [2, 6, 2], [9, 6, 12]);
     moss_box(b, c, [3, 7, 3], [8, 7, 11]);
     moss_box(b, c, [4, 8, 4], [7, 8, 10]);
-    c.generate_box([3, 1, 3], [8, 2, 11], air, air, AirPolicy::Place);
-    c.generate_box([4, 3, 6], [7, 3, 9], air, air, AirPolicy::Place);
-    c.generate_box([2, 4, 2], [9, 5, 12], air, air, AirPolicy::Place);
-    c.generate_box([4, 6, 5], [7, 6, 9], air, air, AirPolicy::Place);
-    c.generate_box([5, 7, 6], [6, 7, 8], air, air, AirPolicy::Place);
-    c.generate_box([5, 1, 2], [6, 2, 2], air, air, AirPolicy::Place);
-    c.generate_box([5, 2, 12], [6, 2, 12], air, air, AirPolicy::Place);
-    c.generate_box([5, 5, 1], [6, 5, 1], air, air, AirPolicy::Place);
-    c.generate_box([5, 5, 13], [6, 5, 13], air, air, AirPolicy::Place);
+}
+
+fn interior<W: WorldGenVolume, R: Random>(b: &JungleTempleBlocks, c: &mut PieceCanvas<'_, W, R>) {
+    let air = &b.air;
+    c.solid(air, [3, 1, 3], [8, 2, 11]);
+    c.solid(air, [4, 3, 6], [7, 3, 9]);
+    c.solid(air, [2, 4, 2], [9, 5, 12]);
+    c.solid(air, [4, 6, 5], [7, 6, 9]);
+    c.solid(air, [5, 7, 6], [6, 7, 8]);
+    c.solid(air, [5, 1, 2], [6, 2, 2]);
+    c.solid(air, [5, 2, 12], [6, 2, 12]);
+    c.solid(air, [5, 5, 1], [6, 5, 1]);
+    c.solid(air, [5, 5, 13], [6, 5, 13]);
     c.place(air, 1, 5, 5);
     c.place(air, 10, 5, 5);
     c.place(air, 1, 5, 9);
     c.place(air, 10, 5, 9);
+}
 
+fn battlements<W: WorldGenVolume, R: Random>(
+    b: &JungleTempleBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     for z in [0, 14] {
         moss_box(b, c, [2, 4, z], [2, 5, z]);
         moss_box(b, c, [4, 4, z], [4, 5, z]);
@@ -186,6 +206,10 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     moss_box(b, c, [4, 9, 10], [4, 9, 10]);
     moss_box(b, c, [7, 9, 10], [7, 9, 10]);
     moss_box(b, c, [5, 9, 7], [6, 9, 7]);
+}
+
+fn stairs<W: WorldGenVolume, R: Random>(b: &JungleTempleBlocks, c: &mut PieceCanvas<'_, W, R>) {
+    let air = &b.air;
     c.place(&b.stairs_north, 5, 9, 6);
     c.place(&b.stairs_north, 6, 9, 6);
     c.place(&b.stairs_south, 5, 9, 8);
@@ -210,12 +234,15 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     for i in 0..4 {
         c.place(&b.stairs_south, 5, -i, 6 + i);
         c.place(&b.stairs_south, 6, -i, 6 + i);
-        c.generate_box([5, -i, 7 + i], [6, -i, 9 + i], air, air, AirPolicy::Place);
+        c.solid(air, [5, -i, 7 + i], [6, -i, 9 + i]);
     }
+}
 
-    c.generate_box([1, -3, 12], [10, -1, 13], air, air, AirPolicy::Place);
-    c.generate_box([1, -3, 1], [3, -1, 13], air, air, AirPolicy::Place);
-    c.generate_box([1, -3, 1], [9, -1, 5], air, air, AirPolicy::Place);
+fn cellar<W: WorldGenVolume, R: Random>(b: &JungleTempleBlocks, c: &mut PieceCanvas<'_, W, R>) {
+    let air = &b.air;
+    c.solid(air, [1, -3, 12], [10, -1, 13]);
+    c.solid(air, [1, -3, 1], [3, -1, 13]);
+    c.solid(air, [1, -3, 1], [9, -1, 5]);
 
     for z in (1..=13).step_by(2) {
         moss_box(b, c, [1, -3, z], [1, -2, z]);
@@ -229,6 +256,13 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     moss_box(b, c, [7, -2, 1], [9, -2, 1]);
     moss_box(b, c, [6, -3, 1], [6, -3, 1]);
     moss_box(b, c, [6, -1, 1], [6, -1, 1]);
+}
+
+fn corridor_trap<W: WorldGenVolume, R: Random>(
+    b: &JungleTempleBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
+    let mossy = &b.mossy_cobblestone;
     c.place(&b.hook_east, 1, -3, 8);
     c.place(&b.hook_west, 4, -3, 8);
     c.place(&b.tripwire_ew, 2, -3, 8);
@@ -252,6 +286,10 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     );
 
     c.place(&b.vine_south, 3, -2, 2);
+}
+
+fn chest_trap<W: WorldGenVolume, R: Random>(b: &JungleTempleBlocks, c: &mut PieceCanvas<'_, W, R>) {
+    let mossy = &b.mossy_cobblestone;
     c.place(&b.hook_north, 7, -3, 1);
     c.place(&b.hook_south, 7, -3, 5);
     c.place(&b.tripwire_ns, 7, -3, 2);
@@ -291,7 +329,15 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(mossy, 7, -1, 5);
     c.place(mossy, 8, -3, 5);
     moss_box(b, c, [9, -1, 1], [9, -1, 5]);
-    c.generate_box([8, -3, 8], [10, -1, 10], air, air, AirPolicy::Place);
+}
+
+fn puzzle_room<W: WorldGenVolume, R: Random>(
+    b: &JungleTempleBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
+    let air = &b.air;
+    let mossy = &b.mossy_cobblestone;
+    c.solid(air, [8, -3, 8], [10, -1, 10]);
     c.place(&b.chiseled_stone_bricks, 8, -2, 11);
     c.place(&b.chiseled_stone_bricks, 9, -2, 11);
     c.place(&b.chiseled_stone_bricks, 10, -2, 11);

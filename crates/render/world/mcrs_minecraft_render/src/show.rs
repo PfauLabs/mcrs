@@ -11,14 +11,14 @@ use mcrs_minecraft_render_format::WORLD_IMAGE_FORMAT;
 use mcrs_minecraft_render_frame::descriptor;
 
 #[derive(Resource)]
-pub struct DepthDisplay {
+pub(crate) struct DepthDisplay {
     layout: BindGroupLayoutDescriptor,
     nearest: Sampler,
     depth: CachedRenderPipelineId,
     pyramid: CachedRenderPipelineId,
 }
 
-pub enum DepthSource<'a> {
+pub(crate) enum DepthSource<'a> {
     Depth(&'a ViewDepthStencilTexture),
     Pyramid(&'a Hiz),
 }

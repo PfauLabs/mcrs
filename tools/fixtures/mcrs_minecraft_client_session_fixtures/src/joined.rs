@@ -1,12 +1,15 @@
 use anyhow::Context as _;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
+use bevy::ecs::system::Commands;
 use mcrs_minecraft_client_connection::{
-    ClientConnection, ClientNetworkPlugin, JoinRequest, finish_configuration,
+    ClientConnection, ClientNetworkPlugin, JoinRequest, RegistriesReceived, finish_configuration,
 };
 use mcrs_minecraft_client_fixtures::Server;
 use mcrs_minecraft_client_session::{GAME_CLIENTBOUND, JoinedGame};
+use mcrs_minecraft_protocol::ConnectionState;
 use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;
@@ -26,6 +29,9 @@ pub fn joined(mut app: App) -> anyhow::Result<Joined> {
         play: Some(GAME_CLIENTBOUND),
         account: None,
     });
+    app.add_observer(|event: On<RegistriesReceived>, commands: Commands| {
+        finish_configuration(commands, event.entity);
+    });
     app.world_mut().write_message(JoinRequest {
         server: listener.local_addr()?,
         username: "Steve".to_owned(),
@@ -39,14 +45,11 @@ pub fn joined(mut app: App) -> anyhow::Result<Joined> {
             app.update();
             thread::sleep(Duration::from_millis(10));
             app.world_mut()
-                .query_filtered::<Entity, With<ClientConnection>>()
-                .single(app.world())
-                .ok()
+                .query_filtered::<(Entity, &ConnectionState), With<ClientConnection>>()
+                .iter(app.world())
+                .find_map(|(entity, state)| (*state == ConnectionState::Game).then_some(entity))
         })
         .context("the client joins")?;
-    finish_configuration(app.world_mut().commands(), connection);
-    app.world_mut().flush();
-    app.update();
     let _finished = server.next_frame()?;
     app.world_mut().entity_mut(connection).insert(JoinedGame {
         player_id: OWN_PLAYER,

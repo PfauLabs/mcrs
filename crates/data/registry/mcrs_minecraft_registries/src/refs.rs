@@ -55,6 +55,16 @@ pub enum KeySet<R> {
     List(Box<[ResourceKeyBuf<R>]>),
 }
 
+impl<R> KeySet<R> {
+    #[must_use]
+    pub fn listed(&self) -> Option<&[ResourceKeyBuf<R>]> {
+        match self {
+            Self::Tag(_) => None,
+            Self::List(keys) => Some(keys),
+        }
+    }
+}
+
 impl<R> fmt::Debug for KeySet<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -191,38 +201,38 @@ impl<R: Registered, V: Resolve<Named: Clone>> Resolve for Ref<Resolved, R, V> {
 #[macro_export]
 macro_rules! resolve_as_is {
     ($($value:ty),+ $(,)?) => {$(
-        impl $crate::Resolve for $value {
+        impl $crate::__resource_id::Resolve for $value {
             type Named = Self;
 
-            fn resolve<C: $crate::Resolver>(
+            fn resolve<C: $crate::__resource_id::Resolver>(
                 named: Self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(named)
             }
 
-            fn name<C: $crate::Namer + $crate::Resolver>(
+            fn name<C: $crate::__resource_id::Namer + $crate::__resource_id::Resolver>(
                 &self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(::core::clone::Clone::clone(self))
             }
         }
 
-        impl $crate::FromWire for $value {
+        impl $crate::__wire::FromWire for $value {
             type Wire = Self;
 
-            fn from_wire<C: $crate::WireNames>(
+            fn from_wire<C: $crate::__wire::WireNames>(
                 wire: Self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(wire)
             }
 
-            fn to_wire<C: $crate::WireNames>(
+            fn to_wire<C: $crate::__wire::WireNames>(
                 &self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(::core::clone::Clone::clone(self))
             }
         }
@@ -274,6 +284,16 @@ impl Refs for Wire {
 pub enum WireSet<R> {
     Tag(TagKeyBuf<R>),
     List(Box<[WireId<R>]>),
+}
+
+impl<R> WireSet<R> {
+    #[must_use]
+    pub fn listed(&self) -> Option<&[WireId<R>]> {
+        match self {
+            Self::Tag(_) => None,
+            Self::List(ids) => Some(ids),
+        }
+    }
 }
 
 impl<R: Registered> FromWire for IdSet<R> {

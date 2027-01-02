@@ -29,11 +29,11 @@ pub struct SetAttribute {
     pub slots: Box<[SlotGroup]>,
 }
 
-pub(crate) fn set_attributes<E: Copy, W: LootWorld<E>, R: Random>(
+pub(crate) fn set_attributes<W: LootWorld, R: Random>(
     stack: &mut WorkStack,
     elements: &[SetAttribute],
     replace: bool,
-    inputs: LootInputs<'_, '_, E, W>,
+    inputs: LootInputs<'_, '_, W::Entity, W>,
     items: &ItemTable,
     random: &mut R,
     scratch: &mut PredicateScratch,

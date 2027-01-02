@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::kernel::{Runs, at, each_column};
 use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
@@ -12,7 +12,7 @@ use mcrs_minecraft_numeric::Divisor;
 const SHIFT_B_VALUE_FACTOR: f32 = 4.0;
 
 #[derive(Default)]
-pub struct ShiftedBuffers {
+pub(crate) struct ShiftedBuffers {
     coords: [Vec<f64>; 3],
     column: ColumnBuffers,
 }
@@ -63,11 +63,11 @@ impl NoiseFunctionParams {
     }
 
     #[inline]
-    pub fn range(&self) -> Interval {
+    pub(crate) fn range(&self) -> Interval {
         self.range
     }
 
-    pub fn axes(&self) -> Axes {
+    pub(crate) fn axes(&self) -> Axes {
         let mut axes = ALL_AXES;
         if self.y_scale == 0.0 {
             axes &= !AXIS_Y;
@@ -82,7 +82,7 @@ impl NoiseFunctionParams {
         Self::new(sampler, range, 0.25, 0.25)
     }
 
-    pub fn eval_plain(
+    pub(crate) fn eval_plain(
         &self,
         noise: &NoiseStack<Octave>,
         out: &mut [f32],
@@ -105,11 +105,16 @@ impl NoiseFunctionParams {
         noise.add_to_volume(out, ext, self.xz_scale, self.y_scale, 1.0);
     }
 
-    pub fn eval_shift_b(&self, noise: &NoiseStack<Octave>, out: &mut [f32], ext: &SampleGrid) {
+    pub(crate) fn eval_shift_b(
+        &self,
+        noise: &NoiseStack<Octave>,
+        out: &mut [f32],
+        ext: &SampleGrid,
+    ) {
         let (size, min, step) = (ext.size(), ext.min_block(), ext.step());
         debug_assert_eq!(size.y, 1, "shift_b does not vary along Y");
         let transposed = SampleGrid::new(
-            IVec3::new(size.z, size.x, 1),
+            UVec3::new(size.z as u32, size.x as u32, 1),
             IVec3::new(min.z, min.x, 0),
             GridStep {
                 x: step.z,
@@ -127,7 +132,7 @@ impl NoiseFunctionParams {
         );
     }
 
-    pub fn eval_shifted(
+    pub(crate) fn eval_shifted(
         &self,
         noise: &NoiseStack<Octave>,
         out: &mut [f32],
@@ -223,7 +228,7 @@ mod tests {
 
     fn column(bx: i32, bz: i32, min_y: i32, step_y: i32, sy: usize) -> SampleGrid {
         SampleGrid::new(
-            IVec3::new(1, sy as i32, 1),
+            UVec3::new(1, sy as u32, 1),
             IVec3::new(bx, min_y, bz),
             GridStep::of(IVec3::new(1, step_y, 1)).unwrap(),
         )
@@ -238,7 +243,7 @@ mod tests {
         zs: &[f32],
     ) -> Vec<f32> {
         let axes = |run: &[f32]| if run.len() == 1 { NO_AXES } else { AXIS_Y };
-        let mut out = vec![0.0f32; ext.len()];
+        let mut out = vec![0.0f32; ext.point_count()];
         p.eval_shifted(
             n,
             &mut out,
@@ -276,11 +281,11 @@ mod tests {
         let n = noise(23);
         let p = NoiseFunctionParams::new(SamplerId::default(), n.range(), 0.37, 0.11);
         let ext = SampleGrid::new(
-            IVec3::new(3, 5, 2),
+            UVec3::new(3, 5, 2),
             IVec3::new(-9, -8, 13),
             GridStep::of(IVec3::new(2, 4, 3)).unwrap(),
         );
-        let mut box_out = vec![0.0f32; ext.len()];
+        let mut box_out = vec![0.0f32; ext.point_count()];
         p.eval_plain(&n, &mut box_out, &ext, &mut ShiftedBuffers::default());
 
         for iz in 0..2 {
@@ -323,15 +328,15 @@ mod tests {
         let n = noise(19);
         let p = NoiseFunctionParams::new(SamplerId::default(), n.range(), 0.25, 0.0);
         let ext = SampleGrid::new(
-            IVec3::new(4, 1, 3),
+            UVec3::new(4, 1, 3),
             IVec3::new(-36, 64, 120),
             GridStep::of(IVec3::splat(4)).unwrap(),
         );
         let shift = |k: usize| (k as f32 * 0.37).sin() * 3.0;
-        let xs: Vec<f32> = (0..ext.len()).map(shift).collect();
-        let zs: Vec<f32> = (0..ext.len()).map(|k| shift(k + 11)).collect();
+        let xs: Vec<f32> = (0..ext.point_count()).map(shift).collect();
+        let zs: Vec<f32> = (0..ext.point_count()).map(|k| shift(k + 11)).collect();
         let plane = AXIS_X | AXIS_Z;
-        let mut out = vec![0.0f32; ext.len()];
+        let mut out = vec![0.0f32; ext.point_count()];
         p.eval_shifted(
             &n,
             &mut out,
@@ -444,7 +449,7 @@ mod tests {
         let n = noise(3);
         let p = NoiseFunctionParams::shift_b(SamplerId::default(), n.range());
         let ext = SampleGrid::new(
-            IVec3::new(3, 1, 2),
+            UVec3::new(3, 1, 2),
             IVec3::new(11, -64, -4),
             GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
         );

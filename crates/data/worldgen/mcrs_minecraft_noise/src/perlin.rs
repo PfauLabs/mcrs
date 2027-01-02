@@ -18,10 +18,6 @@ pub struct SmearedPerlinNoise {
 }
 
 impl PerlinNoise {
-    pub fn from_random<T: Random>(random: &mut T) -> Self {
-        Self(GradientNoise::from_random(random))
-    }
-
     pub fn from_gradient(base: GradientNoise) -> Self {
         Self(base)
     }
@@ -30,7 +26,7 @@ impl PerlinNoise {
         &self.0
     }
 
-    pub fn legacy_fill(
+    pub(crate) fn legacy_fill(
         &self,
         out: &mut [f32],
         offset: [f64; 3],
@@ -138,16 +134,9 @@ impl Noise for LegacyPerlin2dNoise {
 }
 
 impl SmearedPerlinNoise {
-    pub fn from_random<T: Random>(random: &mut T, fudge_y_scale: f64) -> Self {
+    pub(crate) fn from_random<T: Random>(random: &mut T, fudge_y_scale: f64) -> Self {
         Self {
             base: GradientNoise::from_random(random),
-            fudge_y_scale,
-        }
-    }
-
-    pub fn from_gradient(base: GradientNoise, fudge_y_scale: f64) -> Self {
-        Self {
-            base,
             fudge_y_scale,
         }
     }
@@ -277,7 +266,10 @@ mod modern {
         let lattice = GradientNoise::from_random(&mut LegacyRandom::new(845));
         let plain = PerlinNoise::from_gradient(lattice.clone());
         for (y_step, fudge) in [(0.03_f64, 0.0_f64), (0.03, 0.25), (0.37, 2.0), (1.5, 0.0)] {
-            let smeared = SmearedPerlinNoise::from_gradient(lattice.clone(), fudge);
+            let smeared = SmearedPerlinNoise {
+                base: lattice.clone(),
+                fudge_y_scale: fudge,
+            };
             let ys: Vec<f64> = (0..49).map(|k| -64.0 + f64::from(k) * y_step).collect();
             for xi in 0..7 {
                 for zi in 0..7 {
@@ -296,7 +288,7 @@ mod point_batch {
     use crate::sample_grid::GridStep;
     use crate::sample_grid::SampleGrid;
     use crate::stack::PlaneScale;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_random::{RandomAlgorithm, RandomSource};
 
     #[test]
@@ -343,17 +335,17 @@ mod point_batch {
         );
         let planes = [
             SampleGrid::new(
-                IVec3::new(5, 1, 3),
+                UVec3::new(5, 1, 3),
                 IVec3::new(-37, 9, 1_204),
                 GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
             ),
             SampleGrid::new(
-                IVec3::ONE,
+                UVec3::ONE,
                 IVec3::new(1 << 26, -64, -(1 << 25)),
                 GridStep::ONE,
             ),
             SampleGrid::new(
-                IVec3::new(9, 1, 2),
+                UVec3::new(9, 1, 2),
                 IVec3::new(30_000_000, 0, -7),
                 GridStep::of(IVec3::new(16, 1, 16)).unwrap(),
             ),
@@ -365,9 +357,9 @@ mod point_batch {
         };
         let mut coords = Default::default();
         for plane in &planes {
-            let mut batched = vec![0.25f32; plane.len()];
+            let mut batched = vec![0.25f32; plane.point_count()];
             stack.add_to_plane(&mut batched, plane, scale, &mut coords);
-            let mut volume = vec![0.25f32; plane.len()];
+            let mut volume = vec![0.25f32; plane.point_count()];
             stack.add_to_volume(
                 &mut volume,
                 plane,

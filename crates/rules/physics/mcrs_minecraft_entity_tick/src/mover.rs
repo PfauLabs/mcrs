@@ -60,7 +60,7 @@ impl Mover {
     }
 
     #[must_use]
-    pub fn query_entity(&self, body: &BodyState) -> QueryEntity {
+    pub(crate) fn query_entity(&self, body: &BodyState) -> QueryEntity {
         QueryEntity {
             key: self.key,
             position: body.position,

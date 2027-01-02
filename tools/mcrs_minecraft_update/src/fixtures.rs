@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use mcrs_minecraft_captures::{Entry, Files, MANIFEST, Output};
 use mcrs_minecraft_core::Version;
-use mcrs_minecraft_fixtures::{Entry, Files, MANIFEST, Output};
 
 use crate::error::UpdateError;
 use crate::release;
@@ -86,14 +86,19 @@ fn collect(
 
 pub fn store(root: &Path, fixture: &Entry, out: &Path) -> Result<Vec<PathBuf>, UpdateError> {
     let files = collect(root, fixture, out)?;
-    let staged: Vec<PathBuf> = files
+    let staged = files
         .iter()
         .map(|(to, _)| {
-            let mut name = to.file_name().expect("a destination has a name").to_owned();
+            let mut name = to
+                .file_name()
+                .ok_or_else(|| {
+                    UpdateError::Invalid(format!("{}: a destination has no name", to.display()))
+                })?
+                .to_owned();
             name.push(".recapture");
-            to.with_file_name(name)
+            Ok(to.with_file_name(name))
         })
-        .collect();
+        .collect::<Result<Vec<PathBuf>, UpdateError>>()?;
     for (stage, (_, bytes)) in staged.iter().zip(&files) {
         if let Err(error) = fs::write(stage, bytes) {
             for stage in &staged {

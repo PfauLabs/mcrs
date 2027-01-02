@@ -7,12 +7,13 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::{v769, v773, v777};
 use mcrs_minecraft_protocol_translation::{
     Hop, Selector, Session, TranslationBuffers, down, session_down, up,
 };
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 #[path = "../tests/it/capture_file.rs"]
 mod capture_file;

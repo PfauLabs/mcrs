@@ -338,8 +338,8 @@ pub(crate) fn iron_bars_index(north: bool, south: bool, west: bool, east: bool) 
 mod tests {
     use super::*;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::{BoxRegion, with_site};
 
     const OBSIDIAN: VoxelId = VoxelId(1);
     const BEDROCK: VoxelId = VoxelId(2);

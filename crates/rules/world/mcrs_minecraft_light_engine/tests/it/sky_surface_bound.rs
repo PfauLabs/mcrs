@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use crate::common::{
-    AIR, BOTTOM_SLAB, GLASS, LEAVES, Reference, STONE, TOP_SLAB, filled, registry, state,
+    AIR, BOTTOM_SLAB, GLASS, LEAVES, LightWorldExt, Reference, STONE, TOP_SLAB, filled, registry,
+    state,
 };
-use mcrs_minecraft_chunk::ColumnHeights;
+use mcrs_minecraft_chunk::{ChunkBlocks, ColumnHeights, SectionStates};
 use mcrs_minecraft_light_engine::level::{BlockColumn, LightBounds};
-use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 const SECTIONS_Y: i32 = 5;
@@ -14,35 +15,35 @@ fn world() -> LightWorld {
     LightWorld::new(registry(), LightBounds::new(0, SECTIONS_Y - 1))
 }
 
-fn stack() -> Vec<SectionBlocks> {
-    let mut sections: Vec<SectionBlocks> = (0..SECTIONS_Y)
+fn stack() -> Vec<SectionStates> {
+    let mut sections: Vec<SectionStates> = (0..SECTIONS_Y)
         .map(|y| filled(if y == 0 { STONE } else { AIR }))
         .collect();
 
     let canopy = &mut sections[2];
     for i in 0..8u8 {
-        canopy.set_cell(i as usize, 4, i as usize, state(LEAVES));
-        canopy.set_cell((i) as usize, 5_usize, (i + 1) as usize, state(GLASS));
-        canopy.set_cell((i + 8) as usize, 7_usize, (i) as usize, state(TOP_SLAB));
-        canopy.set_cell((i + 8) as usize, 8_usize, (i) as usize, state(BOTTOM_SLAB));
+        canopy.set(i as usize, 4, i as usize, state(LEAVES));
+        canopy.set((i) as usize, 5_usize, (i + 1) as usize, state(GLASS));
+        canopy.set((i + 8) as usize, 7_usize, (i) as usize, state(TOP_SLAB));
+        canopy.set((i + 8) as usize, 8_usize, (i) as usize, state(BOTTOM_SLAB));
     }
     sections
 }
 
-fn load(world: &mut LightWorld, sections: &[SectionBlocks]) {
+fn load(world: &mut LightWorld, sections: &[SectionStates]) {
     let edits: Vec<Edit> = sections
         .iter()
         .enumerate()
         .map(|(y, blocks)| Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(0, y as i32, 0),
-            blocks: Arc::new(blocks.clone()),
+            blocks: ChunkBlocks::new(blocks.clone()),
         })
         .collect();
     world.update_now(edits);
 }
 
-fn surface_of(sections: &[SectionBlocks]) -> Arc<ColumnHeights> {
+fn surface_of(sections: &[SectionStates]) -> Arc<ColumnHeights> {
     let mut surface = ColumnHeights::new(
         core::num::NonZeroU32::new((SECTIONS_Y * 16) as u32).unwrap(),
         0,
@@ -52,7 +53,7 @@ fn surface_of(sections: &[SectionBlocks]) -> Arc<ColumnHeights> {
             let mut top = 0;
             for y in (0..SECTIONS_Y * 16).rev() {
                 let blocks = &sections[(y / 16) as usize];
-                if blocks.get_cell(x, (y % 16) as usize, z) != Some(state(AIR)) {
+                if blocks.get(x, (y % 16) as usize, z) != Some(state(AIR)) {
                     top = y + 1;
                     break;
                 }
@@ -102,7 +103,7 @@ fn a_surface_bound_never_changes_a_sky_floor() {
     bounded.update_now(vec![Edit::LoadSection {
         entity: 0,
         pos: SectionPos::new(0, 4, 0),
-        blocks: Arc::new(sections[4].clone()),
+        blocks: ChunkBlocks::new(sections[4].clone()),
     }]);
     bounded.update_now(vec![Edit::SetColumnSurface {
         column: ColumnPos::new(0, 0),
@@ -160,12 +161,12 @@ fn a_section_arriving_drops_the_bound() {
 
     let mut ceiling = filled(AIR);
     for i in 0..16u8 {
-        ceiling.set_cell(i as usize, 9_usize, i as usize, state(STONE));
+        ceiling.set(i as usize, 9_usize, i as usize, state(STONE));
     }
     let replacement = Edit::LoadSection {
         entity: 0,
         pos: SectionPos::new(0, 3, 0),
-        blocks: Arc::new(ceiling.clone()),
+        blocks: ChunkBlocks::new(ceiling.clone()),
     };
     bounded.update_now(vec![replacement.clone()]);
 
@@ -179,10 +180,10 @@ fn a_section_arriving_drops_the_bound() {
 
 #[test]
 fn a_bound_on_a_section_boundary_is_exact() {
-    let mut sections: Vec<SectionBlocks> = (0..SECTIONS_Y)
+    let mut sections: Vec<SectionStates> = (0..SECTIONS_Y)
         .map(|y| filled(if y == 0 { STONE } else { AIR }))
         .collect();
-    sections[1].set_cell(0_usize, 15_usize, 0_usize, state(STONE));
+    sections[1].set(0_usize, 15_usize, 0_usize, state(STONE));
 
     let mut bounded = world();
     load(&mut bounded, &sections);

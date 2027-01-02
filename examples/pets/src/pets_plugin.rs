@@ -112,7 +112,7 @@ fn spawn_pigs(mut commands: Commands, origin: Res<Origin>, mut births: EntityBir
                 translation: origin.0 + DVec3::new(x, 0.0, 4.0),
                 ..Transform::IDENTITY
             },
-            CustomName(Some(Text::text(name.to_owned()))),
+            CustomName(Some(Text::plain(name.to_owned()))),
         )
     };
     // The pigs differ only by what follows the spawn.

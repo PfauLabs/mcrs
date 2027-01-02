@@ -39,7 +39,6 @@ mcrs_minecraft_engine_generation.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_keys.workspace = true
-mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_scheduled_tick.workspace = true
@@ -47,7 +46,6 @@ mcrs_minecraft_text.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_world_preset.workspace = true
 mcrs_minecraft_worldgen_aquifer.workspace = true
-mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_key.workspace = true
@@ -65,6 +63,7 @@ mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 mcrs_minecraft_worldgen_corpus_fixtures.workspace = true
 mcrs_minecraft_worldgen_fixtures.workspace = true

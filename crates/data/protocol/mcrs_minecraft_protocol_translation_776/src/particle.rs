@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::HolderIds;

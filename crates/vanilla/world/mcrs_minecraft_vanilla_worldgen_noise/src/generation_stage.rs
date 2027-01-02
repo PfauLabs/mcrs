@@ -956,7 +956,7 @@ fn structures_for(
         let pieces = start
             .pieces
             .iter()
-            .filter_map(|piece| match context.saved::<mcrs_minecraft_nbt::Error>(piece) {
+            .filter_map(|piece| match context.saved(piece) {
                 Ok(saved) => Some(saved),
                 Err(error) => {
                     error!(structure = %id, %error, "a generated piece does not convert to NBT");
@@ -1103,7 +1103,7 @@ impl mcrs_engine_link::Stage for GenerationStage {
             ready: ready.len(),
             plan_jobs: plan_jobs.len(),
             parked: parked.len(),
-            staged: store.len(),
+            staged: store.columns_held(),
             staged_bytes: store.bytes_held(),
         });
     }
@@ -1202,7 +1202,7 @@ impl GenerationStage {
         if self.in_flight.len() > before {
             trace!(
                 in_flight = self.in_flight.len(),
-                staged = self.store.len(),
+                staged = self.store.columns_held(),
                 ready = self.ready.len(),
                 "dispatched column stages"
             );

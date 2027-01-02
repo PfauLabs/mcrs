@@ -66,7 +66,7 @@ impl From<ResourceError> for BlockError {
 }
 
 fn subject_text(input: &str, subject: BlockSubject) -> Text {
-    Text::text(match subject {
+    Text::plain(match subject {
         BlockSubject::Block(span) => identifier_string(input, span),
         BlockSubject::Tag(span) => format!("#{}", identifier_string(input, span)),
     })

@@ -42,7 +42,6 @@ use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFla
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_motion_state::{FallDistance, Transform};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
@@ -57,11 +56,15 @@ use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsP
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
-use crate::command::commands::{load_stone_column, load_stone_column_at};
+use crate::command::commands::{land_stone_column, queue_stone_column};
 use crate::host_app::{self, Arrival, PlayServer, sent_to};
-use crate::support::{LevelStep, changes, level_steps};
+use crate::support::{LevelStep, Pose, changes, level_steps, pose};
+use bevy_ecs::world::World;
+use mcrs_minecraft_dimension_job_fixtures::{JobAnswer, TickEndJobs};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, HotTicket};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 const PLAYER: Uuid = Uuid::from_u128(1);
@@ -119,11 +122,10 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
         },
     ] {
         let mut server = PlayServer::start(respawn_app(), &[(PLAYER, 2)], 0);
-        load_stone_column(&mut server);
-        let (anchor, _) = server.join(PLAYER, "player");
+        queue_stone_column(&server, 0, 0);
+        let (anchor, _, player) = server.join_to(PLAYER, "player", |_, player| player);
         let _ = server.ticks_all(5);
         let session = server.session_of(anchor).unwrap();
-        let player = server.player(anchor);
         if case.killed {
             server.queue(
                 anchor,
@@ -132,12 +134,11 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
                 },
             );
             let _ = server.ticks_all(2);
-            fly_in_creative(server.world(), player);
+            server.at_tick_start(move |world| fly_in_creative(world, player));
             let _ = server.ticks_all(1);
         }
         server.land_stored_columns(SPAWN_COLUMNS);
-        let before = host_app::health_view(server.world(), player).unwrap();
-        let from = server.world().get::<Transform>(player).unwrap().translation;
+        let earlier = server.at_tick_start(move |world| life_of(world, player));
 
         for _ in 0..case.requests {
             server.queue(
@@ -147,13 +148,14 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
                 },
             );
         }
-        let sent = sent_to(session, server.ticks_all(2));
+        let (packets, (health, at, flying)) =
+            server.ticks_all_to(2, move |world| life_of(world, player));
+        let sent = sent_to(session, packets);
+        let (before, from, _) = earlier.take().unwrap();
         let respawns = sent
             .iter()
             .filter(|packet| matches!(packet, PacketPayload::Respawn(_)))
             .count();
-        let health = host_app::health_view(server.world(), player).unwrap();
-        let at = server.world().get::<Transform>(player).unwrap().translation;
 
         if case.killed {
             assert_eq!(
@@ -169,8 +171,8 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
                 case.name
             );
             assert_eq!(
-                server.world().get::<PlayerFlying>(player),
-                Some(&PlayerFlying(false)),
+                flying,
+                Some(PlayerFlying(false)),
                 "{}: PLD-RST-002 takes the flight from the game mode alone",
                 case.name
             );
@@ -197,6 +199,17 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
     }
 }
 
+fn life_of(
+    world: &mut World,
+    player: Entity,
+) -> (host_app::HealthView, DVec3, Option<PlayerFlying>) {
+    (
+        host_app::health_view(world, player).unwrap(),
+        world.get::<Transform>(player).unwrap().translation,
+        world.get::<PlayerFlying>(player).copied(),
+    )
+}
+
 fn respawn_app() -> App {
     respawn_app_on(host_app::make_host_app())
 }
@@ -218,7 +231,7 @@ fn overworld_and_end() -> PlayServer {
 }
 
 fn overworld_and_end_on(app: App) -> PlayServer {
-    let mut server = PlayServer::start_in(
+    let server = PlayServer::start_in(
         app,
         &[
             ("minecraft:overworld", "minecraft:overworld"),
@@ -227,11 +240,11 @@ fn overworld_and_end_on(app: App) -> PlayServer {
         &[(PLAYER, 2)],
         0,
     );
-    let overworld = server.dim;
-    server
-        .world_in(overworld)
-        .resource_mut::<GameRules>()
-        .set(GameRule::RespawnRadius, 0);
+    server.at_tick_start(|world| {
+        world
+            .resource_mut::<GameRules>()
+            .set(GameRule::RespawnRadius, 0);
+    });
     server
 }
 
@@ -243,8 +256,11 @@ fn kill_and_respawn(server: &mut PlayServer, dim: Entity, anchor: Entity) {
         },
     );
     let _ = server.ticks_all(2);
-    let dead = server.player_in(dim, anchor).unwrap();
-    fly_in_creative(server.world_in(dim), dead);
+    let session = server.session_of(anchor).unwrap();
+    server.at_tick_start_in(dim, move |world| {
+        let dead = host_app::player_of(world, session).unwrap();
+        fly_in_creative(world, dead);
+    });
     let _ = server.ticks_all(1);
 
     server.queue(
@@ -255,12 +271,16 @@ fn kill_and_respawn(server: &mut PlayServer, dim: Entity, anchor: Entity) {
     );
 }
 
-fn respawn_from_the_end(server: &mut PlayServer) -> (Entity, Vec<PacketPayload>) {
+fn respawn_from_the_end<R: Send + 'static>(
+    server: &mut PlayServer,
+    read: impl FnOnce(&mut World, PlayerSession) -> R + Send + 'static,
+) -> (Entity, Vec<PacketPayload>, R) {
     let end = host_app::label_of(&server.app, "minecraft:the_end");
     let (anchor, _) = server.join_in(end, PLAYER, "player");
     let session = server.session_of(anchor).unwrap();
     kill_and_respawn(server, end, anchor);
-    (anchor, sent_to(session, server.ticks_all(6)))
+    let (packets, answer) = server.ticks_all_to(6, move |world| read(world, session));
+    (anchor, sent_to(session, packets), answer)
 }
 
 fn told_positions(sent: &[PacketPayload]) -> Vec<(i32, DVec3)> {
@@ -277,23 +297,21 @@ fn told_positions(sent: &[PacketPayload]) -> Vec<(i32, DVec3)> {
 #[test]
 fn perform_respawn_in_another_dimension_places_the_player_on_the_ground_of_the_world_spawn() {
     let mut server = overworld_and_end();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
 
-    let (anchor, sent) = respawn_from_the_end(&mut server);
+    let (_, sent, (at, pending)) = respawn_from_the_end(&mut server, |world, session| {
+        let player = host_app::player_of(world, session)
+            .expect("PLD-RSP-002 moves the player to the dimension of the world spawn");
+        (
+            world.get::<Transform>(player).unwrap().translation,
+            host_app::pending_teleport(world, player),
+        )
+    });
 
-    let overworld = server.dim;
-    let player = server
-        .player_in(overworld, anchor)
-        .expect("PLD-RSP-002 moves the player to the dimension of the world spawn");
-    let at = server.world().get::<Transform>(player).unwrap().translation;
     let told = told_positions(&sent).last().copied();
     let spawn = DVec3::new(0.5, 64.0, 0.5);
     assert_eq!(
-        (
-            at,
-            told.map(|(_, position)| position),
-            host_app::pending_teleport(server.world(), player)
-        ),
+        (at, told.map(|(_, position)| position), pending),
         (spawn, Some(spawn), told.map(|(id, _)| (id, spawn))),
         "PLD-RSP-004 puts the player on the stone of the target dimension, tells the client and waits for its accept"
     );
@@ -310,67 +328,72 @@ fn a_teleport_that_leads_to_the_world_spawn_ends_on_its_ground_and_is_told_once(
     ];
     for (leaves, asks, case) in rows {
         let mut server = overworld_and_end();
-        load_stone_column(&mut server);
-        let world = server.world();
-        world.init_resource::<LeftPlaces>();
-        world.add_observer(
-            |teleported: On<EntityTeleported>, mut left: ResMut<LeftPlaces>| {
-                left.0.push(teleported.from.clone());
-            },
-        );
+        queue_stone_column(&server, 0, 0);
+        server.at_tick_start(|world| {
+            world.init_resource::<LeftPlaces>();
+            world.add_observer(
+                |teleported: On<EntityTeleported>, mut left: ResMut<LeftPlaces>| {
+                    left.0.push(teleported.from.clone());
+                },
+            );
+        });
         let home = host_app::label_of(&server.app, &leaves.to_string());
-        let (anchor, _) = server.join_in(home, PLAYER, "player");
+        let (anchor, _, player) = server.join_in_to(home, PLAYER, "player", |_, player| player);
         if asks == THE_END {
             let asked = host_app::label_of(&server.app, &asks.to_string());
             let host = server.app.world_mut();
             host.entity_mut(asked).insert(ClosedDoor::Evicted);
         }
-        let player = server.player_in(home, anchor).unwrap();
-        let world = server.world_in(home);
-        let from = Place {
-            dimension: leaves.to_buf(),
-            transform: *world.get::<Transform>(player).unwrap(),
-        };
-        let inside_stone = Transform::from_translation(DVec3::new(0.5, 10.0, 0.5));
-        EntityTeleportRequest {
-            dimension: Some(asks.to_buf()),
-            arrival: PlayerArrival::at_world_spawn(inside_stone),
-            ..EntityTeleportRequest::to(player, inside_stone)
-        }
-        .apply(world)
-        .unwrap();
+        let asked = server.at_tick_start_in(home, move |world| {
+            let from = Place {
+                dimension: leaves.to_buf(),
+                transform: *world.get::<Transform>(player).unwrap(),
+            };
+            let inside_stone = Transform::from_translation(DVec3::new(0.5, 10.0, 0.5));
+            EntityTeleportRequest {
+                dimension: Some(asks.to_buf()),
+                arrival: PlayerArrival::at_world_spawn(inside_stone),
+                ..EntityTeleportRequest::to(player, inside_stone)
+            }
+            .apply(world)
+            .unwrap();
+            from
+        });
 
-        server.ticks_all(6);
-
-        let overworld = server.dim;
-        let player = server.player_in(overworld, anchor).expect(case);
-        let world = server.world();
-        let at = world.get::<Transform>(player).unwrap().translation;
+        let session = server.session_of(anchor).unwrap();
+        let (_, (at, left)) = server.ticks_all_to(6, move |world| {
+            let player = host_app::player_of(world, session).expect(case);
+            (
+                world.get::<Transform>(player).unwrap().translation,
+                world.resource::<LeftPlaces>().0.clone(),
+            )
+        });
+        let from = asked.take().unwrap();
         assert_eq!(at, DVec3::new(0.5, 64.0, 0.5), "{case}");
-        assert_eq!(world.resource::<LeftPlaces>().0, [from], "{case}");
+        assert_eq!(left, [from], "{case}");
     }
 }
 
 #[test]
 fn a_spawn_search_that_ends_at_the_arrival_position_starts_a_teleport_and_tells_the_client() {
     let mut server = overworld_and_end();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let end = host_app::label_of(&server.app, "minecraft:the_end");
     for dim in [server.dim, end] {
-        server
-            .world_in(dim)
-            .insert_resource(SavedSpawn(RespawnData {
+        server.at_tick_start_in(dim, |world| {
+            world.insert_resource(SavedSpawn(RespawnData {
                 pos: [0, 64, 0],
                 ..RespawnData::default()
             }));
+        });
     }
 
-    let (anchor, sent) = respawn_from_the_end(&mut server);
+    let (_, sent, pending) = respawn_from_the_end(&mut server, |world, session| {
+        let player = host_app::player_of(world, session)
+            .expect("PLD-RSP-002 moves the player to the dimension of the world spawn");
+        host_app::pending_teleport(world, player)
+    });
 
-    let overworld = server.dim;
-    let player = server
-        .player_in(overworld, anchor)
-        .expect("PLD-RSP-002 moves the player to the dimension of the world spawn");
     let told = told_positions(&sent);
     let spawn = DVec3::new(0.5, 64.0, 0.5);
     assert_eq!(
@@ -378,7 +401,7 @@ fn a_spawn_search_that_ends_at_the_arrival_position_starts_a_teleport_and_tells_
             told.iter()
                 .map(|&(_, position)| position)
                 .collect::<Vec<_>>(),
-            host_app::pending_teleport(server.world(), player),
+            pending,
         ),
         (vec![spawn, spawn], told.last().map(|&(id, _)| (id, spawn))),
         "PLD-RSP-004: the end of the spawn search places the player even at the position of its arrival, so the client gets a second position and the server waits for its accept"
@@ -390,11 +413,11 @@ fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
     let mut server = overworld_and_end();
     let overworld = server.dim;
     server.leave_missing_columns_unanswered(overworld);
-    let (anchor, _) = respawn_from_the_end(&mut server);
+    let (anchor, _, player) = respawn_from_the_end(&mut server, |world, session| {
+        host_app::player_of(world, session)
+            .expect("PLD-RSP-002 moves the player to the dimension of the world spawn")
+    });
     let session = server.session_of(anchor).unwrap();
-    let player = server
-        .player_in(overworld, anchor)
-        .expect("PLD-RSP-002 moves the player to the dimension of the world spawn");
     server.queue(
         anchor,
         &ServerboundChatCommand {
@@ -402,26 +425,27 @@ fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
         },
     );
     let _ = server.ticks_all(2);
-    let waiting = server
-        .world_in(overworld)
-        .get::<Transform>(player)
-        .unwrap()
-        .translation;
-
-    load_stone_column(&mut server);
     let respawned = Transform::default().with_translation(DVec3::new(4.5, 70.0, 4.5));
-    server.world_in(overworld).write_message(RespawnRequest {
-        player,
-        dimension: overworld,
-        transform: respawned,
+    let earlier = server.at_tick_start(move |world| {
+        let waiting = world.get::<Transform>(player).unwrap().translation;
+        land_stone_column(world, 0, 0);
+        world.write_message(RespawnRequest {
+            player,
+            dimension: overworld,
+            transform: respawned,
+        });
+        waiting
     });
-    let sent = sent_to(session, server.ticks_all(4));
+    let (packets, (at, pending, flying)) = server.ticks_all_to(4, move |world| {
+        (
+            world.get::<Transform>(player).unwrap().translation,
+            host_app::pending_teleport(world, player),
+            world.get::<PlayerFlying>(player).copied(),
+        )
+    });
+    let sent = sent_to(session, packets);
+    let waiting = earlier.take().unwrap();
 
-    let at = server
-        .world_in(overworld)
-        .get::<Transform>(player)
-        .unwrap()
-        .translation;
     let told = told_positions(&sent);
     assert_eq!(
         (
@@ -430,7 +454,7 @@ fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
             told.iter()
                 .map(|&(_, position)| position)
                 .collect::<Vec<_>>(),
-            host_app::pending_teleport(server.world(), player),
+            pending,
         ),
         (
             DVec3::new(0.5, 0.0, 0.5),
@@ -458,8 +482,8 @@ fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
         "DIFF-WIRE-002: a respawn into another dimension is followed by the current difficulty"
     );
     assert_eq!(
-        server.world_in(overworld).get::<PlayerFlying>(player),
-        Some(&PlayerFlying(false)),
+        flying,
+        Some(PlayerFlying(false)),
         "PLD-RST-002 takes the flight from the game mode alone"
     );
 }
@@ -494,18 +518,18 @@ fn pld_rst_002_a_respawn_gives_the_start_values_of_a_new_player() {
     };
     for died_in in ["minecraft:overworld", "minecraft:the_end"] {
         let mut server = overworld_and_end();
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let dim = host_app::label_of(&server.app, died_in);
-        let (anchor, _) = server.join_in(dim, PLAYER, "player");
+        let (anchor, _, player) = server.join_in_to(dim, PLAYER, "player", |_, player| player);
         let _ = server.ticks_all(2);
-        let player = server.player_in(dim, anchor).unwrap();
-        server.world_in(dim).entity_mut(player).insert(spent);
+        server.at_tick_start_in(dim, move |world| {
+            world.entity_mut(player).insert(spent);
+        });
         kill_and_respawn(&mut server, dim, anchor);
-        let _ = server.ticks_all(6);
-
-        let player = server.player(anchor);
-        let life = server.world().entity(player);
-        assert_eq!(
+        let session = server.session_of(anchor).unwrap();
+        let (_, life) = server.ticks_all_to(6, move |world| {
+            let player = host_app::player_of(world, session).unwrap();
+            let life = world.entity(player);
             OneLife {
                 file: PlayerFileState {
                     food: *life.get().unwrap(),
@@ -516,10 +540,10 @@ fn pld_rst_002_a_respawn_gives_the_start_values_of_a_new_player() {
                 air: *life.get().unwrap(),
                 fall: *life.get().unwrap(),
                 speeds: *life.get().unwrap(),
-            },
-            OneLife::default(),
-            "{died_in}"
-        );
+            }
+        });
+
+        assert_eq!(life, OneLife::default(), "{died_in}");
     }
 }
 
@@ -646,6 +670,10 @@ struct LifeCase {
     expected: NewLife,
 }
 
+fn reviews_seen(server: &PlayServer, dim: Entity) -> JobAnswer<Vec<MobEffect>> {
+    server.at_tick_end_in(dim, |world| world.resource::<Reviews>().seen.clone())
+}
+
 #[test]
 fn a_write_reaches_only_the_life_that_it_was_made_for() {
     let struck = |effects| NewLife {
@@ -680,64 +708,75 @@ fn a_write_reaches_only_the_life_that_it_was_made_for() {
         app.add_dimension_plugin(MobEffectPlugin);
         app.add_dimension_plugin(EditsOfTwoLivesPlugin);
         let mut server = overworld_and_end_on(app);
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let overworld = server.dim;
         let dim = host_app::label_of(&server.app, case.died_in);
         for world in [
             overworld,
             host_app::label_of(&server.app, "minecraft:the_end"),
         ] {
-            server
-                .world_in(world)
-                .insert_resource(RespawnsIn(overworld));
+            server.at_tick_start_in(world, move |world| {
+                world.insert_resource(RespawnsIn(overworld));
+            });
         }
-        server.world_in(dim).resource_mut::<Reviews>().refused = case.refused;
-        let (anchor, _) = server.join_in(dim, PLAYER, "player");
+        let refused = case.refused;
+        server.at_tick_start_in(dim, move |world| {
+            world.resource_mut::<Reviews>().refused = refused;
+        });
+        let (anchor, _, player) = server.join_in_to(dim, PLAYER, "player", |_, player| player);
         let _ = server.ticks_all(2);
-        let player = server.player_in(dim, anchor).unwrap();
-        server.world_in(dim).entity_mut(player).insert((
-            PlayerGameMode(GameMode::Survival),
-            HurtBy {
-                attacker: EntityUuid(PLAYER),
-                tick: u64::MAX,
-            },
-        ));
+        server.at_tick_start_in(dim, move |world| {
+            world.entity_mut(player).insert((
+                PlayerGameMode(GameMode::Survival),
+                HurtBy {
+                    attacker: EntityUuid(PLAYER),
+                    tick: u64::MAX,
+                },
+            ));
+        });
         server.queue(
             anchor,
             &ServerboundChatCommand {
                 command: Bounded("kill @s"),
             },
         );
-        let _ = server.ticks_all(6);
+        let mut seen = None;
+        for _ in 0..5 {
+            let answer = reviews_seen(&server, dim);
+            let _ = server.ticks_all(1);
+            seen = answer.take().or(seen);
+        }
+        let session = server.session_of(anchor).unwrap();
+        let answer = reviews_seen(&server, dim);
+        let (_, life) = server.ticks_all_to(1, move |world| {
+            let player = host_app::player_of(world, session).unwrap();
+            let state = host_app::health_view(world, player).unwrap().health;
+            NewLife {
+                effects: world
+                    .get::<ActiveEffects>(player)
+                    .into_iter()
+                    .flat_map(ActiveEffects::iter)
+                    .map(|effect| effect.kind)
+                    .collect(),
+                health: state.health,
+                absorption: state.absorption,
+                air: *world.get(player).unwrap(),
+                hurt_by: world.get(player).copied(),
+            }
+        });
 
-        let seen = &server.world_in(dim).resource::<Reviews>().seen;
         assert_eq!(
-            *seen,
+            answer.take().or(seen).expect("the dimension ran a tick"),
             [MobEffect::Haste, MobEffect::NightVision, MobEffect::Speed],
             "{} {:?}: one edit gives one review",
             case.died_in,
             case.refused
         );
-        let player = server.player(anchor);
-        let world = server.world();
-        let state = host_app::health_view(world, player).unwrap().health;
-        let life = NewLife {
-            effects: world
-                .get::<ActiveEffects>(player)
-                .into_iter()
-                .flat_map(ActiveEffects::iter)
-                .map(|effect| effect.kind)
-                .collect(),
-            health: state.health,
-            absorption: state.absorption,
-            air: *world.get(player).unwrap(),
-            hurt_by: world.get(player).copied(),
-        };
         assert_eq!(life, case.expected, "{} {:?}", case.died_in, case.refused);
     }
 }
 
-fn fly_in_creative(world: &mut bevy_ecs::world::World, player: Entity) {
+fn fly_in_creative(world: &mut World, player: Entity) {
     world
         .entity_mut(player)
         .insert((PlayerGameMode(GameMode::Creative), PlayerFlying(true)));
@@ -747,11 +786,11 @@ fn fly_in_creative(world: &mut bevy_ecs::world::World, player: Entity) {
 fn the_login_shows_the_death_screen_unless_immediate_respawn_is_on() {
     for immediate_respawn in [false, true] {
         let mut server = PlayServer::start(host_app::make_host_app(), &[], 0);
-        let dim = server.dim;
-        server
-            .world_in(dim)
-            .resource_mut::<GameRules>()
-            .set(GameRule::ImmediateRespawn, i32::from(immediate_respawn));
+        server.at_tick_start(move |world| {
+            world
+                .resource_mut::<GameRules>()
+                .set(GameRule::ImmediateRespawn, i32::from(immediate_respawn));
+        });
         let (_, packets) = server.join(PLAYER, "player");
         let shown = packets.iter().find_map(|packet| match packet {
             PacketPayload::PlayerLogin(login) => Some(login.show_death_screen),
@@ -834,14 +873,16 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
         ));
         let mut server = PlayServer::start(app, &[], 0);
         let dim = server.dim;
-        server
-            .world()
-            .resource_mut::<GameRules>()
-            .set(GameRule::RespawnRadius, case.radius);
-        server.world().insert_resource(SavedSpawn(RespawnData {
-            pos: [case.spawn_x, 0, 0],
-            ..RespawnData::default()
-        }));
+        let (radius, spawn_x) = (case.radius, case.spawn_x);
+        server.at_tick_start(move |world| {
+            world
+                .resource_mut::<GameRules>()
+                .set(GameRule::RespawnRadius, radius);
+            world.insert_resource(SavedSpawn(RespawnData {
+                pos: [spawn_x, 0, 0],
+                ..RespawnData::default()
+            }));
+        });
         server.leave_missing_columns_unanswered(dim);
         let arrival = Arrival {
             uuid: PLAYER,
@@ -852,12 +893,12 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
         let anchor = host_app::prepare_unplaced(&mut server.app, dim, &arrival);
         let session = server.session_of(anchor).unwrap();
         for [x, z] in case.first {
-            load_stone_column_at(&mut server, *x, *z);
+            queue_stone_column(&server, *x, *z);
         }
         let (mut sent, before_columns) = ticks_with_joins(&mut server, 3);
 
         for [x, z] in case.rest {
-            load_stone_column_at(&mut server, *x, *z);
+            queue_stone_column(&server, *x, *z);
         }
         let (packets, after_columns) = ticks_with_joins(&mut server, 3);
         sent.extend(packets);
@@ -866,10 +907,11 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
             ..arrival
         };
         host_app::enter_prepared(&mut server.app, dim, &entering, anchor);
-        sent.extend(server.ticks_all(3));
-
-        let player = server.player_in(dim, anchor);
-        let at = player.map(|player| server.world().get::<Transform>(player).unwrap().translation);
+        let (packets, at) = server.ticks_all_to(3, move |world| {
+            host_app::player_of(world, session)
+                .map(|player| world.get::<Transform>(player).unwrap().translation)
+        });
+        sent.extend(packets);
         let first_told = sent_to(session, sent)
             .into_iter()
             .find_map(|packet| match packet {
@@ -922,10 +964,12 @@ fn a_player_enters_an_empty_dimension_by_the_blocks_of_its_spawn_columns() {
     ] {
         let mut server = PlayServer::start(respawn_app(), &[], 0);
         let dim = server.dim;
-        server.world().insert_resource(SavedSpawn(RespawnData {
-            pos: [0, 64, 0],
-            ..RespawnData::default()
-        }));
+        server.at_tick_start(|world| {
+            world.insert_resource(SavedSpawn(RespawnData {
+                pos: [0, 64, 0],
+                ..RespawnData::default()
+            }));
+        });
         if failed {
             server.leave_missing_columns_unanswered(dim);
         }
@@ -972,10 +1016,12 @@ fn a_join_and_a_respawn_leave_the_columns_of_a_player_live_only_with_the_live_co
     ] {
         let mut server = PlayServer::start(respawn_app_on(app), &[(PLAYER, 2)], 0);
         let dim = server.dim;
-        server.world().insert_resource(SavedSpawn(RespawnData {
-            pos: [0, 64, 0],
-            ..RespawnData::default()
-        }));
+        server.at_tick_start(|world| {
+            world.insert_resource(SavedSpawn(RespawnData {
+                pos: [0, 64, 0],
+                ..RespawnData::default()
+            }));
+        });
         let arrival = Arrival {
             uuid: PLAYER,
             name: "player",
@@ -984,22 +1030,31 @@ fn a_join_and_a_respawn_leave_the_columns_of_a_player_live_only_with_the_live_co
         };
         let anchor = host_app::prepare_unplaced(&mut server.app, dim, &arrival);
         server.land_stored_columns(SPAWN_COLUMNS);
-        let prepared = holds(&mut server);
+        let prepared = server.at_tick_start(holds);
 
         host_app::enter_prepared(&mut server.app, dim, &arrival, anchor);
-        let entered: Vec<Holds> = (0..6)
+        let session = server.session_of(anchor).unwrap();
+        let entered: Vec<(Holds, bool)> = (0..6)
             .map(|_| {
-                server.ticks_all(1);
-                holds(&mut server)
+                server
+                    .ticks_all_to(1, move |world| {
+                        let present = host_app::player_of(world, session).is_some();
+                        (holds(world), present)
+                    })
+                    .1
             })
             .collect();
+        let prepared = prepared.take().unwrap();
 
-        assert!(server.player_in(dim, anchor).is_some(), "{name}");
+        assert!(
+            entered.last().is_some_and(|&(_, present)| present),
+            "{name}"
+        );
         assert_eq!(
             (
                 prepared,
-                entered.iter().all(|held| held.spawn_loaded),
-                entered.last(),
+                entered.iter().all(|(held, _)| held.spawn_loaded),
+                entered.last().map(|(held, _)| held),
             ),
             (
                 Holds {
@@ -1018,12 +1073,14 @@ fn a_join_and_a_respawn_leave_the_columns_of_a_player_live_only_with_the_live_co
         kill_and_respawn(&mut server, dim, anchor);
         server.ticks_all(1);
         server.land_stored_columns(SPAWN_COLUMNS);
-        server.ticks_all(6);
+        let (_, after) = server.ticks_all_to(6, move |world| {
+            let player = host_app::player_of(world, session).unwrap();
+            let at = world.get::<Transform>(player).unwrap().translation;
+            (at, holds(world))
+        });
 
-        let player = server.player_in(dim, anchor).unwrap();
-        let at = server.world().get::<Transform>(player).unwrap().translation;
         assert_eq!(
-            (at, holds(&mut server)),
+            after,
             (
                 DVec3::new(0.5, -63.0, 0.5),
                 Holds {
@@ -1042,8 +1099,7 @@ struct Holds {
     spawn_loaded: bool,
 }
 
-fn holds(server: &mut PlayServer) -> Holds {
-    let world = server.world();
+fn holds(world: &mut World) -> Holds {
     Holds {
         tickets: world.query::<&HotTicket>().iter(world).count(),
         spawn_loaded: world
@@ -1066,34 +1122,40 @@ fn a_resident_spawn_keeps_the_entry_columns_loaded_with_no_player_and_follows_th
         },
     ));
     let mut server = PlayServer::start(app, &[], 0);
-    server.world().insert_resource(SavedSpawn(RespawnData {
-        pos: [8, 0, 8],
-        ..RespawnData::default()
-    }));
-    server.ticks_all(3);
-    let loaded = |server: &mut PlayServer, column: ColumnPos| {
-        let world = server.world();
-        world
-            .query::<&ColumnLoading>()
-            .single(world)
-            .unwrap()
-            .is_column_loaded(column)
+    server.at_tick_start(|world| {
+        world.insert_resource(SavedSpawn(RespawnData {
+            pos: [8, 0, 8],
+            ..RespawnData::default()
+        }));
+    });
+    let loaded = |columns: [ColumnPos; 3]| {
+        move |world: &mut World| {
+            let loading = world.query::<&ColumnLoading>().single(world).unwrap();
+            columns.map(|column| loading.is_column_loaded(column))
+        }
     };
-    let at_spawn = [
-        loaded(&mut server, ColumnPos::new(0, 0)),
-        loaded(&mut server, ColumnPos::new(1, 1)),
-        loaded(&mut server, ColumnPos::new(10, 10)),
-    ];
-    server.world().insert_resource(SavedSpawn(RespawnData {
-        pos: [168, 0, 168],
-        ..RespawnData::default()
-    }));
-    server.ticks_all(3);
-    let moved = [
-        loaded(&mut server, ColumnPos::new(0, 0)),
-        loaded(&mut server, ColumnPos::new(10, 10)),
-        loaded(&mut server, ColumnPos::new(11, 11)),
-    ];
+    let (_, at_spawn) = server.ticks_all_to(
+        3,
+        loaded([
+            ColumnPos::new(0, 0),
+            ColumnPos::new(1, 1),
+            ColumnPos::new(10, 10),
+        ]),
+    );
+    server.at_tick_start(|world| {
+        world.insert_resource(SavedSpawn(RespawnData {
+            pos: [168, 0, 168],
+            ..RespawnData::default()
+        }));
+    });
+    let (_, moved) = server.ticks_all_to(
+        3,
+        loaded([
+            ColumnPos::new(0, 0),
+            ColumnPos::new(10, 10),
+            ColumnPos::new(11, 11),
+        ]),
+    );
     assert_eq!(
         (at_spawn, moved),
         ([true, true, false], [false, true, true]),
@@ -1131,29 +1193,38 @@ const APPLIED: Acted = Acted {
     used: true,
 };
 
-fn accept_pending(server: &mut PlayServer, anchor: Entity) {
-    let player = server.player(anchor);
-    let world = server.world();
-    let at = world.get::<Transform>(player).unwrap().translation;
-    let Some((id, _)) = host_app::pending_teleport(world, player) else {
-        return;
+fn accept_pending(server: &mut PlayServer, anchor: Entity, now: Pose) -> DVec3 {
+    let Some(id) = now.pending else {
+        return now.position;
     };
     server.queue(
         anchor,
         &ServerboundAcceptTeleportation {
             teleport_id: VarInt(id),
-            position: at.into(),
+            position: now.position.into(),
             look: Look::default(),
         },
     );
-    let _ = server.ticks_all(2);
+    ticks_to_translation(server, anchor, 2)
 }
 
-fn act(server: &mut PlayServer, anchor: Entity) -> Acted {
-    let player = server.player(anchor);
+fn pose_after(server: &mut PlayServer, anchor: Entity, ticks: usize) -> Pose {
     let session = server.session_of(anchor).unwrap();
-    let from = server.world().get::<Transform>(player).unwrap().translation;
-    server.world().resource_mut::<Acks>().0.clear();
+    server
+        .ticks_all_to(ticks, move |world| {
+            let player = host_app::player_of(world, session).unwrap();
+            pose(world, player)
+        })
+        .1
+}
+
+fn ticks_to_translation(server: &mut PlayServer, anchor: Entity, ticks: usize) -> DVec3 {
+    pose_after(server, anchor, ticks).position
+}
+
+fn act(server: &mut PlayServer, anchor: Entity, from: DVec3) -> Acted {
+    let session = server.session_of(anchor).unwrap();
+    server.at_tick_start(|world| world.resource_mut::<Acks>().0.clear());
     server.queue(
         anchor,
         &ServerboundMovePlayerPos {
@@ -1175,16 +1246,19 @@ fn act(server: &mut PlayServer, anchor: Entity) -> Acted {
             sequence: VarInt(1),
         },
     );
-    let _ = server.ticks_all(2);
-    let at = server.world().get::<Transform>(player).unwrap().translation;
-    let acks = &server.world().resource::<Acks>().0;
-    Acted {
-        moved: at != from,
-        used: acks.iter().any(|ack| ack.session == session),
-    }
+    let (_, acted) = server.ticks_all_to(2, move |world| {
+        let player = host_app::player_of(world, session).unwrap();
+        let at = world.get::<Transform>(player).unwrap().translation;
+        let acks = &world.resource::<Acks>().0;
+        Acted {
+            moved: at != from,
+            used: acks.iter().any(|ack| ack.session == session),
+        }
+    });
+    acted
 }
 
-fn join_dying(server: &mut PlayServer, dying: Dying) -> Entity {
+fn join_dying(server: &mut PlayServer, dying: Dying) -> (Entity, DVec3) {
     let anchor = match dying {
         Dying::Killed | Dying::KilledInJoinWindow => server.join(PLAYER, "player").0,
         Dying::JoinsWithNoHealth => {
@@ -1206,8 +1280,8 @@ fn join_dying(server: &mut PlayServer, dying: Dying) -> Entity {
     if dying != Dying::KilledInJoinWindow {
         server.load(anchor);
     }
-    let _ = server.ticks_all(2);
-    accept_pending(server, anchor);
+    let now = pose_after(server, anchor, 2);
+    let mut at = accept_pending(server, anchor, now);
     if let Dying::Killed | Dying::KilledInJoinWindow = dying {
         server.queue(
             anchor,
@@ -1215,9 +1289,9 @@ fn join_dying(server: &mut PlayServer, dying: Dying) -> Entity {
                 command: Bounded("kill @s"),
             },
         );
-        let _ = server.ticks_all(2);
+        at = ticks_to_translation(server, anchor, 2);
     }
-    anchor
+    (anchor, at)
 }
 
 #[test]
@@ -1237,25 +1311,23 @@ fn a_dead_player_cannot_act_until_its_respawn_and_the_load_window_after_it() {
             VanillaEntityAttributesPlugin,
             VanillaRespawnPlugin::default(),
         ));
+        app.add_dimension_plugin(|app: &mut App| {
+            app.init_resource::<Acks>();
+            app.add_systems(Last, capture_acks.before(TickEndJobs));
+        });
         let mut server = PlayServer::start(app, &[(PLAYER, 2)], 0);
-        load_stone_column(&mut server);
-        let sub_app = host_app::sub_app(&mut server.app, server.dim);
-        sub_app.init_resource::<Acks>();
-        sub_app.add_systems(Last, capture_acks);
-        let anchor = join_dying(&mut server, dying);
-        let player = server.player(anchor);
-        assert_eq!(
-            host_app::health_view(server.world(), player)
-                .unwrap()
-                .health
-                .health,
-            0.0,
-            "{dying:?}: the player is dead"
-        );
+        queue_stone_column(&server, 0, 0);
+        let (anchor, _) = join_dying(&mut server, dying);
+        let session = server.session_of(anchor).unwrap();
+        let health = server.at_tick_start(move |world| {
+            let player = host_app::player_of(world, session).unwrap();
+            host_app::health_view(world, player).unwrap().health.health
+        });
 
         server.load(anchor);
-        let _ = server.ticks_all(61);
-        let dead = act(&mut server, anchor);
+        let at = ticks_to_translation(&mut server, anchor, 61);
+        assert_eq!(health.take(), Some(0.0), "{dying:?}: the player is dead");
+        let dead = act(&mut server, anchor, at);
 
         server.queue(
             anchor,
@@ -1263,13 +1335,13 @@ fn a_dead_player_cannot_act_until_its_respawn_and_the_load_window_after_it() {
                 action: ClientCommandAction::PerformRespawn,
             },
         );
-        let _ = server.ticks_all(2);
-        accept_pending(&mut server, anchor);
-        let window = act(&mut server, anchor);
+        let now = pose_after(&mut server, anchor, 2);
+        let at = accept_pending(&mut server, anchor, now);
+        let window = act(&mut server, anchor, at);
 
         server.load(anchor);
-        let _ = server.ticks_all(1);
-        let loaded = act(&mut server, anchor);
+        let at = ticks_to_translation(&mut server, anchor, 1);
+        let loaded = act(&mut server, anchor, at);
 
         seen.push((dying, [dead, window, loaded]));
     }
@@ -1291,7 +1363,7 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
         VanillaRespawnPlugin::default(),
     ));
     let mut server = PlayServer::start(app, &[(PLAYER, 2)], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (anchor, _) = server.join(PLAYER, "player");
     server.load(anchor);
     let _ = server.ticks_all(2);
@@ -1310,12 +1382,15 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
             input: PlayerInputFlags::new().with_shift(true),
         },
     );
-    let _ = server.ticks_all(2);
-    let player = server.player(anchor);
-    let held = (
-        server.world().get::<PlayerSprinting>(player).unwrap().0,
-        *server.world().get::<ShiftKey>(player).unwrap(),
-    );
+    let session = server.session_of(anchor).unwrap();
+    let sprint_and_sneak = move |world: &mut World| {
+        let player = host_app::player_of(world, session).unwrap();
+        (
+            world.get::<PlayerSprinting>(player).unwrap().0,
+            *world.get::<ShiftKey>(player).unwrap(),
+        )
+    };
+    let (_, held) = server.ticks_all_to(2, sprint_and_sneak);
     server.queue(
         anchor,
         &ServerboundChatCommand {
@@ -1343,12 +1418,7 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
             action: ClientCommandAction::PerformRespawn,
         },
     );
-    let _ = server.ticks_all(2);
-    let player = server.player(anchor);
-    let respawned = (
-        server.world().get::<PlayerSprinting>(player).unwrap().0,
-        *server.world().get::<ShiftKey>(player).unwrap(),
-    );
+    let (_, respawned) = server.ticks_all_to(2, sprint_and_sneak);
 
     assert_eq!(
         [held, respawned],
@@ -1357,15 +1427,12 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
     );
 }
 
-fn loaded_alive(server: &mut PlayServer, dims: [Entity; 2], anchor: Entity) -> bool {
-    dims.into_iter().any(|dim| {
-        let Some(player) = server.player_in(dim, anchor) else {
-            return false;
-        };
-        let world = server.world_in(dim);
-        host_app::health_view(world, player).is_some_and(|view| view.death_time.is_none())
-            && world.get::<UnloadedClient>(player).is_none()
-    })
+fn loaded_alive(world: &mut World, session: PlayerSession) -> bool {
+    let Some(player) = host_app::player_of(world, session) else {
+        return false;
+    };
+    host_app::health_view(world, player).is_some_and(|view| view.death_time.is_none())
+        && world.get::<UnloadedClient>(player).is_none()
 }
 
 #[test]
@@ -1394,15 +1461,16 @@ fn the_load_window_after_a_respawn_ends_60_ticks_after_the_accepted_request() {
             &[(PLAYER, 2)],
             0,
         );
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let dims = [
             server.dim,
             host_app::label_of(&server.app, "minecraft:the_end"),
         ];
-        server
-            .world_in(dims[0])
-            .resource_mut::<GameRules>()
-            .set(GameRule::RespawnRadius, 0);
+        server.at_tick_start_in(dims[0], |world| {
+            world
+                .resource_mut::<GameRules>()
+                .set(GameRule::RespawnRadius, 0);
+        });
         let death_dim = host_app::label_of(&server.app, died_in);
         let (anchor, _) = server.join_in(death_dim, PLAYER, "player");
         if dying != Dying::KilledInJoinWindow {
@@ -1411,9 +1479,14 @@ fn the_load_window_after_a_respawn_ends_60_ticks_after_the_accepted_request() {
         let _ = server.ticks_all(10);
         kill_and_respawn(&mut server, death_dim, anchor);
 
+        let session = server.session_of(anchor).unwrap();
         let loaded_at = (0..80).find(|_| {
+            let answers = dims
+                .map(|dim| server.at_tick_end_in(dim, move |world| loaded_alive(world, session)));
             let _ = server.ticks_all(1);
-            loaded_alive(&mut server, dims, anchor)
+            answers
+                .into_iter()
+                .any(|answer| answer.take() == Some(true))
         });
         seen.push((died_in, dying, loaded_at));
     }
@@ -1426,13 +1499,13 @@ fn the_load_window_after_a_respawn_ends_60_ticks_after_the_accepted_request() {
 
 fn first_join() -> Vec<PacketPayload> {
     let mut server = overworld_and_end();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     server.join(PLAYER, "player").1
 }
 
 fn respawn_in_the_same_dimension() -> Vec<PacketPayload> {
     let mut server = overworld_and_end();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (anchor, _) = server.join(PLAYER, "player");
     let session = server.session_of(anchor).unwrap();
     let dim = server.dim;
@@ -1442,18 +1515,19 @@ fn respawn_in_the_same_dimension() -> Vec<PacketPayload> {
 
 fn respawn_in_another_dimension() -> Vec<PacketPayload> {
     let mut server = overworld_and_end();
-    load_stone_column(&mut server);
-    respawn_from_the_end(&mut server).1
+    queue_stone_column(&server, 0, 0);
+    respawn_from_the_end(&mut server, |_, _| ()).1
 }
 
 fn dimension_change() -> Vec<PacketPayload> {
     let mut server = overworld_and_end();
-    load_stone_column(&mut server);
-    let (anchor, _) = server.join(PLAYER, "player");
+    queue_stone_column(&server, 0, 0);
+    let (anchor, _, player) = server.join_to(PLAYER, "player", |_, player| player);
     let session = server.session_of(anchor).unwrap();
-    let player = server.player(anchor);
-    let transform = *server.world().get::<Transform>(player).unwrap();
-    host_app::travel(server.world(), player, "minecraft:the_end", transform);
+    server.at_tick_start(move |world| {
+        let transform = *world.get::<Transform>(player).unwrap();
+        host_app::travel(world, player, "minecraft:the_end", transform);
+    });
     sent_to(session, server.ticks_all(2))
 }
 

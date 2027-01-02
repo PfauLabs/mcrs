@@ -1,6 +1,6 @@
 use mcrs_minecraft_font::{Span, Wrap, row_texts, text_spans, wrap};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_text::{Color, Style};
+use mcrs_minecraft_text::{Color, NamedColor, Style};
 
 use crate::corpus::{corpus_font, corpus_language};
 
@@ -9,8 +9,8 @@ fn a_translation_takes_the_colour_of_its_component_and_its_arguments_keep_theirs
     let text = Text::translate(
         "chat.type.text",
         vec![
-            Text::from("Alex").styled(Style::new().color(Color::GOLD)),
-            Text::text("hi"),
+            Text::from("Alex").styled(Style::new().color(Color::Named(NamedColor::Gold))),
+            Text::plain("hi"),
         ],
     )
     .styled(Style::new().color(Color::GRAY));

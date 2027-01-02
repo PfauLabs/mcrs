@@ -272,7 +272,7 @@ fn build_sky_environment(
         dimension_type,
         is_flat,
     } = &**current;
-    let type_id = Id::checked(dimension_type.number(), dimension_types.len());
+    let type_id = Id::checked(dimension_type.number(), dimension_types.values().len());
     let file = type_id.and_then(|id| dimension_types.get(id));
     let clock = file.and_then(|file| file.default_clock);
     let min_y = file.map_or(f32::MIN, |file| file.min_y as f32);
@@ -295,7 +295,7 @@ fn build_sky_environment(
         effects = ?key.effects,
         draws = key.draws(),
         clock = ?clock
-            .and_then(|clock| Id::checked(clock.number(), world_clocks.len()))
+            .and_then(|clock| Id::checked(clock.number(), world_clocks.values().len()))
             .and_then(|clock| world_clocks.name(clock))
             .map(ToString::to_string),
         "built the sky environment"
@@ -690,6 +690,7 @@ fn log_array(name: &str, image: &Image) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_resource_fixtures::resource_set;
 
     mod jar {
         use super::*;
@@ -697,13 +698,7 @@ mod tests {
         #[test]
         fn every_layer_path_names_a_file_in_the_corpus() {
             for path in celestial_paths().chain([CLOUDS.to_owned()]) {
-                assert!(
-                    mcrs_minecraft_resource_set::resource_set::ResourceSet::corpus()
-                        .unwrap()
-                        .get(&path)
-                        .is_some(),
-                    "{path} is missing"
-                );
+                assert!(resource_set().get(&path).is_some(), "{path} is missing");
             }
         }
     }
@@ -819,18 +814,9 @@ mod sky_regression {
     }
 
     fn ticks_at(attributes: &DimensionAttributes, ticks: i64) -> Vec<i64> {
-        let mut clocks = WorldClocks::default();
-        for clock in attributes.clocks() {
-            clocks.insert(
-                *clock,
-                ClockTime {
-                    total_ticks: ticks,
-                    ..default()
-                },
-            );
-        }
         let mut resolved = Vec::new();
-        attributes.clock_ticks(&clocks, &mut resolved);
+        attributes.clock_ticks(&WorldClocks::default(), &mut resolved);
+        resolved.fill(ticks);
         resolved
     }
 
@@ -938,7 +924,7 @@ mod sky_regression {
 
     #[test]
     fn the_drift_follows_the_default_clock_by_id_and_reads_none_without_one() {
-        let overworld_clock = mcrs_minecraft_registries::Resolver::id(
+        let overworld_clock = mcrs_minecraft_resource_id::Resolver::id(
             mcrs_minecraft_registry_fixtures::test_registries(),
             &ResourceKeyBuf::from_location(
                 mcrs_minecraft_environment_key::world_clock_keys::OVERWORLD

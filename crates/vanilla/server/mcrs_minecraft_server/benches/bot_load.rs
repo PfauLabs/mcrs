@@ -67,7 +67,7 @@ fn bench_profile(c: &mut Criterion, label: &str, dims: usize, bots: usize, layou
             let mut total = Duration::ZERO;
             for _ in 0..iters {
                 let start = Instant::now();
-                let report = run_profile_ticks(label, dims, bots, cross_dim_rate, TICKS, layout);
+                let report = run_profile_ticks(dims, bots, cross_dim_rate, TICKS, layout);
                 total += start.elapsed();
                 check(&report, bots, cross_dim_rate, layout);
             }

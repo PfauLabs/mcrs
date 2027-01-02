@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_stack_fixtures::ItemTemplateExt;
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 

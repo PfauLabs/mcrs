@@ -30,12 +30,6 @@ fn longs<S: Serializer>(value: &Option<Vec<i64>>, serializer: S) -> Result<S::Ok
     }
 }
 
-impl Heightmaps {
-    pub fn is_empty(&self) -> bool {
-        *self == Self::default()
-    }
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpgradeData {

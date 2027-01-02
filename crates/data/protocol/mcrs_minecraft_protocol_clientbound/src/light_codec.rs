@@ -1,7 +1,7 @@
 use crate::chunk::{LightChunk, LightData};
 use mcrs_minecraft_protocol::wire::Site;
-use mcrs_minecraft_protocol::{Error, Result};
-use std::slice;
+use mcrs_minecraft_wire::{Error, Result};
+use std::{iter, slice};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RowLight<'a> {
@@ -92,8 +92,8 @@ fn unpack_layer<'s>(
     }
 
     let mut taken = 0usize;
-    for (bit_idx, state) in layer.enumerate() {
-        *state = match (bit_is_set(mask, bit_idx), bit_is_set(empty_mask, bit_idx)) {
+    for ((state, filled), empty) in layer.zip(mask_rows(mask)).zip(mask_rows(empty_mask)) {
+        *state = match (filled, empty) {
             (true, true) => return Err(Error::invalid("a row is both populated and empty")),
             (true, false) => {
                 if taken >= payloads {
@@ -115,9 +115,10 @@ fn unpack_layer<'s>(
     Ok(())
 }
 
-fn bit_is_set(mask: &[u64], bit_idx: usize) -> bool {
-    mask.get(bit_idx / 64)
-        .is_some_and(|word| word >> (bit_idx % 64) & 1 == 1)
+fn mask_rows(mask: &[u64]) -> impl Iterator<Item = bool> + '_ {
+    mask.iter()
+        .flat_map(|word| (0..u64::BITS).map(move |bit| word >> bit & 1 == 1))
+        .chain(iter::repeat(false))
 }
 
 fn any_bit_from(mask: &[u64], bit_idx: usize) -> bool {

@@ -25,8 +25,8 @@ pub fn nearest_biome(
             break;
         }
         for i in -ring..=ring {
-            let step = if i.abs() == ring { 1 } else { 2 * ring };
-            for j in (-ring..=ring).step_by(step as usize) {
+            let on_side = i.abs() == ring;
+            for j in (-ring..=ring).filter(|j| on_side || j.abs() == ring) {
                 let x = origin.x.saturating_add(STEP * i);
                 let z = origin.z.saturating_add(STEP * j);
                 for y in (first..=high).step_by(Y_STEP as usize) {

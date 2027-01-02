@@ -51,11 +51,6 @@ impl Interpolation {
     }
 
     #[must_use]
-    pub fn has_path(&self) -> bool {
-        !self.segments.is_empty()
-    }
-
-    #[must_use]
     pub fn reference(&self, current: Transform) -> Placement {
         if self.is_active() {
             self.target
@@ -75,7 +70,7 @@ impl Interpolation {
         self.total_weight = 0.0;
     }
 
-    pub fn start(
+    pub(crate) fn start(
         &mut self,
         current: Transform,
         path: Option<PacketPath>,
@@ -185,7 +180,7 @@ impl Interpolation {
         }
     }
 
-    pub fn step(&mut self, current: Transform, tick_speed: f32) -> Transform {
+    pub(crate) fn step(&mut self, current: Transform, tick_speed: f32) -> Transform {
         if !self.is_active() {
             self.segments.clear();
             self.total_weight = 0.0;
@@ -357,7 +352,7 @@ mod tests {
             &[1.0, 2.0, 3.0, 3.0],
         );
         assert!(!interpolation.is_active());
-        assert!(!interpolation.has_path());
+        assert!(interpolation.segments.is_empty());
     }
 
     #[test]
@@ -373,7 +368,7 @@ mod tests {
             &zs(&walk(&mut interpolation, at(0.0), 3)),
             &[2.0, 3.0 + 1.0 / 3.0, 4.0],
         );
-        assert!(!interpolation.has_path());
+        assert!(interpolation.segments.is_empty());
     }
 
     #[test]

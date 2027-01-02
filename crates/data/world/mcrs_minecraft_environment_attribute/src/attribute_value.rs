@@ -17,7 +17,7 @@ use crate::value::{
 };
 use mcrs_minecraft_environment_key::activity_keys::Activity;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_environment_modifier::{Number, argb, pack_argb, rgb};
+use mcrs_minecraft_environment_modifier::{Number, argb, rgb};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlainValue {
@@ -272,11 +272,6 @@ impl AttributeValue {
     }
 
     #[must_use]
-    pub fn packed_argb(&self) -> Option<u32> {
-        self.plain().and_then(PlainValue::packed_argb)
-    }
-
-    #[must_use]
     pub fn sanitized(self, attribute: EnvironmentAttribute) -> AttributeValue {
         match self {
             AttributeValue::Plain(value) => AttributeValue::Plain(value.sanitized(attribute)),
@@ -319,15 +314,6 @@ impl Interpolation {
 }
 
 impl PlainValue {
-    #[must_use]
-    pub(crate) fn packed_argb(self) -> Option<u32> {
-        match self {
-            PlainValue::Rgb([red, green, blue]) => Some(pack_argb([red, green, blue, 1.0])),
-            PlainValue::Argb(channels) => Some(pack_argb(channels)),
-            _ => None,
-        }
-    }
-
     #[must_use]
     pub fn sanitized(self, attribute: EnvironmentAttribute) -> PlainValue {
         match (self, info(attribute).range) {

@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_resource_id::Id;
@@ -17,7 +17,7 @@ pub struct EndBiomes<T = u16> {
 }
 
 impl<T: Copy> EndBiomes<T> {
-    pub fn pick(&self, chunk_x: i32, chunk_z: i32, erosion: impl FnOnce() -> f64) -> T {
+    pub(crate) fn pick(&self, chunk_x: i32, chunk_z: i32, erosion: impl FnOnce() -> f64) -> T {
         if is_central_end_chunk(chunk_x, chunk_z) {
             return self.end;
         }
@@ -39,7 +39,7 @@ impl<T: Copy> EndBiomes<T> {
         let chunk_z = block.z >> 4;
         self.pick(chunk_x, chunk_z, || {
             let volume = SampleGrid::new(
-                IVec3::ONE,
+                UVec3::ONE,
                 IVec3::new((chunk_x * 2 + 1) * 8, block.y, (chunk_z * 2 + 1) * 8),
                 GridStep::ONE,
             );
@@ -80,6 +80,6 @@ impl EndBiomes {
     }
 }
 
-pub fn is_central_end_chunk(chunk_x: i32, chunk_z: i32) -> bool {
+pub(crate) fn is_central_end_chunk(chunk_x: i32, chunk_z: i32) -> bool {
     i64::from(chunk_x).pow(2) + i64::from(chunk_z).pow(2) <= 4096
 }

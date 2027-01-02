@@ -1,3 +1,5 @@
+use mcrs_minecraft_mesh_format::pack::Value;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct UvOrientation(u8);
 
@@ -9,8 +11,6 @@ const TOLERANCE: f32 = 1e-4;
 pub const CORNER_UV: [[f32; 2]; 4] = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
 
 impl UvOrientation {
-    pub const IDENTITY: UvOrientation = UvOrientation(0);
-
     #[must_use]
     pub fn of_corners(uvs: &[[f32; 2]; 4]) -> Option<Self> {
         (0..8).map(UvOrientation).find(|orientation| {
@@ -22,7 +22,7 @@ impl UvOrientation {
     }
 
     #[must_use]
-    pub fn apply(self, [u, v]: [f32; 2]) -> [f32; 2] {
+    fn apply(self, [u, v]: [f32; 2]) -> [f32; 2] {
         let [mut u, mut v] = if self.0 & SWAP != 0 { [v, u] } else { [u, v] };
         if self.0 & FLIP_U != 0 {
             u = 1.0 - u;
@@ -34,8 +34,8 @@ impl UvOrientation {
     }
 
     #[must_use]
-    pub const fn bits(self) -> u8 {
-        self.0
+    pub const fn bits(self) -> Value<3> {
+        Value::saturating(self.0 as u32)
     }
 }
 

@@ -8,8 +8,7 @@ use mcrs_minecraft_protocol::common::{
 };
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{
-    BodyError, Bounded, Encode, EncodedBody, ErrorKind, Packet, PacketError, RawBytes, VarInt,
-    WritePacket, wire::encode_count,
+    BodyError, EncodedBody, Packet, PacketError, RawBytes, WritePacket, wire::encode_count,
 };
 use mcrs_minecraft_protocol_clientbound::chat::FilterMask;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -19,6 +18,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::CommandSuggestion;
 use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_wire::{Bounded, Encode, ErrorKind, VarInt};
 use std::borrow::Cow;
 use thiserror::Error;
 use tracing::warn;
@@ -233,7 +233,7 @@ fn written_or_empty<'s>(
     names: &Option<RegistryNames<'_>>,
     scratch: &'s mut Vec<u8>,
     empty: &'s mut Vec<u8>,
-) -> mcrs_minecraft_protocol::Result<RawText<'s>> {
+) -> mcrs_minecraft_wire::Result<RawText<'s>> {
     write_text(text, names, scratch).or_else(|error| {
         warn!("a text did not encode: {error:#}");
         write_text(&<Text>::default(), names, empty)
@@ -275,7 +275,7 @@ where
         PacketPayload::BlockDestruction(p) => sink.write_packet_fallible(&p),
         PacketPayload::Disconnect { .. } => {
             return Err(BodyError::of::<ClientboundDisconnect>(
-                mcrs_minecraft_protocol::Error::invalid(
+                mcrs_minecraft_wire::Error::invalid(
                     "a disconnect reached the encoder instead of its connection",
                 ),
             )
@@ -322,7 +322,7 @@ where
         PacketPayload::ContainerClose(p) => sink.write_packet_fallible(&p),
         PacketPayload::CustomPayload { channel, data } => {
             if data.len() > MAX_CLIENTBOUND_PAYLOAD {
-                let error = mcrs_minecraft_protocol::Error::from(ErrorKind::TooLong {
+                let error = mcrs_minecraft_wire::Error::from(ErrorKind::TooLong {
                     len: data.len(),
                     max: MAX_CLIENTBOUND_PAYLOAD,
                 });

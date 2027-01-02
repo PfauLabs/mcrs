@@ -25,7 +25,9 @@ pub struct ConditionEvaluation<'e, 'i, 'c, E, W, R> {
     scratch: &'e mut PredicateScratch,
 }
 
-impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> ConditionEvaluation<'e, 'i, 'c, E, W, R> {
+impl<'e, 'i, 'c, E: Copy, W: LootWorld<Entity = E>, R: Random>
+    ConditionEvaluation<'e, 'i, 'c, E, W, R>
+{
     pub fn new(
         inputs: LootInputs<'i, 'c, E, W>,
         random: &'e mut R,

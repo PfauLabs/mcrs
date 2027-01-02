@@ -3,11 +3,11 @@ use crate::branch::{self, Coverage, Fallback, GuardTest, Keep, Scope, Step};
 use crate::density_node::{BinaryOp, Node, NodeId};
 use crate::lattice::Lattice;
 use crate::noise_node::{SamplerId, ShiftedBuffers};
-use crate::program_shape_error::ProgramShapeError;
+use crate::program_error::{ProgramError, ScheduleError};
 use crate::window::{Window, element};
 use core::num::{NonZeroU32, NonZeroUsize};
 use core::ops::Range;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::blended::BlendedBuffers;
 use mcrs_minecraft_noise::interval::Interval;
@@ -90,16 +90,7 @@ pub struct Workspace {
     nested: Option<Box<Workspace>>,
     shifted: ShiftedBuffers,
     blended: BlendedBuffers,
-    #[cfg(any(test, feature = "eval-count"))]
-    count: EvalCount,
     corners: Vec<f32>,
-}
-
-#[cfg(any(test, feature = "eval-count"))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct EvalCount {
-    pub evaluated: u64,
-    pub skipped: u64,
 }
 
 impl Program {
@@ -109,9 +100,9 @@ impl Program {
         ranges: Vec<Interval>,
         roots: Vec<NodeId>,
         samplers: Vec<NoiseStack<Octave>>,
-    ) -> Result<Self, ProgramShapeError> {
+    ) -> Result<Self, ProgramError> {
         if nodes.len() != axes.len() || nodes.len() != ranges.len() {
-            return Err(ProgramShapeError {
+            return Err(ProgramError::Shape {
                 nodes: nodes.len(),
                 axes: axes.len(),
                 ranges: ranges.len(),
@@ -123,7 +114,7 @@ impl Program {
             ranges,
             roots,
             samplers.into_boxed_slice(),
-        ))
+        )?)
     }
 
     fn assemble(
@@ -132,7 +123,7 @@ impl Program {
         ranges: Vec<Interval>,
         roots: Vec<NodeId>,
         samplers: Box<[NoiseStack<Octave>]>,
-    ) -> Self {
+    ) -> Result<Self, ScheduleError> {
         hoist_top_surface_inputs(&mut nodes, &axes);
         let mut entries: Vec<NodeId> = Vec::new();
         let add = |entries: &mut Vec<NodeId>, id: NodeId| {
@@ -174,7 +165,7 @@ impl Program {
             if let Some(plan) = plan_of.get_mut(entry as usize) {
                 *plan = index as u32;
             }
-            plans.push(Plan::new(&nodes, &axes, &ranges, entry, &[], &[]));
+            plans.push(Plan::new(&nodes, &axes, &ranges, entry, &[], &[])?);
         }
         let mut descent_of = vec![u32::MAX; nodes.len()];
         for (node, descent) in nodes.iter().zip(&mut descent_of) {
@@ -184,11 +175,11 @@ impl Program {
                 && !hoisted.is_empty()
             {
                 *descent = plans.len() as u32;
-                plans.push(Plan::new(&nodes, &axes, &ranges, *density, hoisted, &[]));
+                plans.push(Plan::new(&nodes, &axes, &ranges, *density, hoisted, &[])?);
             }
         }
 
-        Self {
+        Ok(Self {
             nodes: nodes.into_boxed_slice(),
             axes: axes.into_boxed_slice(),
             ranges: ranges.into_boxed_slice(),
@@ -198,11 +189,11 @@ impl Program {
             roots: roots.into_boxed_slice(),
             cell_count,
             samplers,
-        }
+        })
     }
 
-    pub fn len(&self) -> usize {
-        self.nodes.len()
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
     }
 
     #[must_use]
@@ -210,11 +201,7 @@ impl Program {
         self.samplers.get(id.index())
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.nodes.is_empty()
-    }
-
-    pub fn with_roots(&self, roots: Vec<NodeId>) -> Program {
+    pub fn with_roots(&self, roots: Vec<NodeId>) -> Result<Program, ScheduleError> {
         Program::assemble(
             self.nodes.to_vec(),
             self.axes.to_vec(),
@@ -262,14 +249,16 @@ impl Program {
         target: NodeId,
         out: &mut [f32],
     ) {
-        debug_assert_eq!(out.len(), volume.len());
+        debug_assert_eq!(out.len(), volume.point_count());
         if self.run_plan(ws, volume, target) {
             self.copy_node(ws, volume, target, out);
         }
     }
 
-    pub fn gather(&mut self, targets: &[NodeId]) -> Option<Gather> {
-        let (&first, rest) = targets.split_first()?;
+    pub fn gather(&mut self, targets: &[NodeId]) -> Result<Option<Gather>, ScheduleError> {
+        let Some((&first, rest)) = targets.split_first() else {
+            return Ok(None);
+        };
         let mut nodes = std::mem::take(&mut self.nodes).into_vec();
         let mut axes = std::mem::take(&mut self.axes).into_vec();
         let mut ranges = std::mem::take(&mut self.ranges).into_vec();
@@ -282,7 +271,7 @@ impl Program {
             };
             let range = |id: NodeId| ranges.get(id as usize).copied().unwrap_or(Interval::NAI);
             let range = node_bounds(&node, Bounds::Declared, range).unwrap_or(Interval::INFINITE);
-            sum = NodeId::try_from(nodes.len()).ok()?;
+            sum = nodes.len() as NodeId;
             nodes.push(node);
             axes.push(ALL_AXES);
             ranges.push(range);
@@ -291,22 +280,27 @@ impl Program {
         self.nodes = nodes.into_boxed_slice();
         self.axes = axes.into_boxed_slice();
         self.ranges = ranges.into_boxed_slice();
+        let plan = plan?;
         let mut plan_of = std::mem::take(&mut self.plan_of).into_vec();
         plan_of.resize(self.nodes.len(), u32::MAX);
         let mut plans = std::mem::take(&mut self.plans).into_vec();
         if let Some(index) = plan_of.get_mut(sum as usize) {
-            *index = u32::try_from(plans.len()).ok()?;
+            *index = plans.len() as u32;
         }
         plans.push(plan);
         self.plan_of = plan_of.into_boxed_slice();
         self.plans = plans.into_boxed_slice();
-        Some(Gather {
+        Ok(Some(Gather {
             root: sum,
             nodes: targets.into(),
-        })
+        }))
     }
 
-    pub fn seeded_plan(&mut self, target: NodeId, given: &Gather) -> Option<SeededPlan> {
+    pub fn seeded_plan(
+        &mut self,
+        target: NodeId,
+        given: &Gather,
+    ) -> Result<SeededPlan, ScheduleError> {
         let plan = Plan::new(
             &self.nodes,
             &self.axes,
@@ -314,15 +308,15 @@ impl Program {
             target,
             &given.nodes,
             &[],
-        );
+        )?;
         let id = SeededPlan {
-            plan: u32::try_from(self.plans.len()).ok()?,
+            plan: self.plans.len() as u32,
             target,
         };
         let mut plans = std::mem::take(&mut self.plans).into_vec();
         plans.push(plan);
         self.plans = plans.into_boxed_slice();
-        Some(id)
+        Ok(id)
     }
 
     pub fn fill_seeded(
@@ -333,7 +327,7 @@ impl Program {
         seed: &Seed<'_>,
         out: &mut [f32],
     ) -> bool {
-        debug_assert_eq!(out.len(), volume.len());
+        debug_assert_eq!(out.len(), volume.point_count());
         let Some(plan) = self.plans.get(seeded.plan as usize) else {
             return false;
         };
@@ -356,7 +350,7 @@ impl Program {
         gather: &Gather,
         out: &mut [f32],
     ) {
-        let Some(n) = NonZeroUsize::new(volume.len()) else {
+        let Some(n) = NonZeroUsize::new(volume.point_count()) else {
             return;
         };
         debug_assert_eq!(
@@ -390,7 +384,7 @@ impl Program {
         let buf = ws.read(self, target, volume);
         if axes == ALL_AXES {
             if let Some(buf) = buf.get(..out.len()) {
-                out.copy_from_slice(buf);
+                copy_values(out, buf);
             }
         } else {
             let size = volume.size();
@@ -404,7 +398,7 @@ impl Program {
                         continue;
                     };
                     if run.len() == sy {
-                        column.copy_from_slice(run);
+                        copy_values(column, run);
                     } else if let Some(&value) = run.first() {
                         column.fill(value);
                     }
@@ -485,7 +479,7 @@ impl Program {
                     windows.push(Window::column(volume, x, z, rows));
                 });
             }
-            if kept_rows == window.grid.len() {
+            if kept_rows == window.grid.point_count() {
                 windows.truncate(first);
                 windows.push(window);
             }
@@ -530,20 +524,22 @@ impl Program {
     ) {
         let inner = slice_volume(volume, self.axes_of(input), axis, coordinate);
         let len = extent(self.axes_of(id), volume);
-        debug_assert_eq!(inner.len(), len, "a slice drops exactly the pinned axis");
+        debug_assert_eq!(
+            inner.point_count(),
+            len,
+            "a slice drops exactly the pinned axis"
+        );
 
         let mut nested = ws.nested.take().unwrap_or_default();
         let mut sliced = std::mem::take(&mut ws.sliced);
         sliced.clear();
         sliced.resize(len, 0.0);
         self.fill_node(&mut nested, &inner, input, &mut sliced);
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
         ws.nested = Some(nested);
 
         let off = ws.offset_of(id);
         if let Some(out) = ws.values.get_mut(off..off + len) {
-            out.copy_from_slice(&sliced);
+            copy_values(out, &sliced);
         }
         ws.sliced = sliced;
     }
@@ -916,7 +912,7 @@ fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i
         Axis::Y => (size.y, min.y) = (1, coordinate),
         Axis::Z => (size.z, min.z) = (1, coordinate),
     }
-    SampleGrid::new(size, min, ext.step())
+    SampleGrid::new(size.as_uvec3(), min, ext.step())
 }
 
 impl Gather {
@@ -944,7 +940,7 @@ impl Plan {
         target: NodeId,
         given: &[NodeId],
         kept: &[NodeId],
-    ) -> Self {
+    ) -> Result<Self, ScheduleError> {
         let mut live = vec![false; nodes.len()];
         if let Some(live) = live.get_mut(target as usize) {
             *live = true;
@@ -968,7 +964,7 @@ impl Plan {
                 lattice.push(i as NodeId);
             }
         }
-        let (order, steps) = branch::build(nodes, ranges, target, &order);
+        let (order, steps) = branch::build(nodes, ranges, target, &order)?;
 
         let mut last_use = vec![usize::MAX; nodes.len()];
         for (p, &id) in order.iter().enumerate() {
@@ -1029,7 +1025,7 @@ impl Plan {
             });
         }
 
-        Self {
+        Ok(Self {
             order: order.into_boxed_slice(),
             steps: steps.into_boxed_slice(),
             lattice: lattice.into_boxed_slice(),
@@ -1037,12 +1033,12 @@ impl Plan {
             given: given.into(),
             given_slot: given_slot.into_boxed_slice(),
             slot_count,
-        }
+        })
     }
 
     fn prepare(&self, program: &Program, ws: &mut Workspace, volume: &SampleGrid) {
-        if ws.offset.len() < program.len() {
-            ws.offset.resize(program.len(), 0);
+        if ws.offset.len() < program.nodes().len() {
+            ws.offset.resize(program.nodes().len(), 0);
         }
 
         let mut base = [0u32; 8];
@@ -1097,8 +1093,6 @@ impl Plan {
                 },
             );
         }
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
         ws.nested = Some(nested);
     }
 
@@ -1110,7 +1104,7 @@ impl Plan {
         seed: &Seed<'_>,
         origin: IVec3,
     ) {
-        let count = seed.plane.len();
+        let count = seed.plane.point_count();
         for (k, &id) in self.given.iter().enumerate() {
             let axes = program.axes_of(id);
             let strip = stratum(axes, volume);
@@ -1160,10 +1154,6 @@ impl Plan {
             match *next {
                 Step::Eval { end } => {
                     let end = end as usize;
-                    #[cfg(any(test, feature = "eval-count"))]
-                    {
-                        ws.count.evaluated += (end - k) as u64;
-                    }
                     for &id in self.order.get(k..end).unwrap_or_default() {
                         program.eval_over(id, ws, volume, active.clone());
                     }
@@ -1184,12 +1174,7 @@ impl Plan {
                     } else {
                         kept..ws.windows.len()
                     };
-                    if coverage == Coverage::Nothing {
-                        #[cfg(any(test, feature = "eval-count"))]
-                        {
-                            ws.count.skipped += (skip_to as usize - k) as u64;
-                        }
-                    } else {
+                    if coverage != Coverage::Nothing {
                         self.run_steps(
                             program,
                             ws,
@@ -1281,8 +1266,6 @@ impl Descent<'_> {
             let mut pinned = [0.0f32];
             let at_zero = SampleGrid::point(IVec3::new(bx, 0, bz));
             program.fill_node(&mut nested, &at_zero, upper_bound, &mut pinned);
-            #[cfg(any(test, feature = "eval-count"))]
-            ws.absorb(&mut nested);
             ws.nested = Some(nested);
             let [upper] = pinned;
             upper
@@ -1322,7 +1305,7 @@ impl Descent<'_> {
             probe.clear();
             probe.resize(count, 0.0);
             let span = SampleGrid::new(
-                IVec3::new(1, count as i32, 1),
+                UVec3::new(1, count as u32, 1),
                 IVec3::new(bx, min_y, bz),
                 step,
             );
@@ -1338,8 +1321,6 @@ impl Descent<'_> {
             }
             probe_y = min_y - cell_height;
         }
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
         ws.nested = Some(nested);
         ws.probe = probe;
         ws.given = given;
@@ -1350,18 +1331,6 @@ impl Descent<'_> {
 impl Workspace {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    #[cfg(any(test, feature = "eval-count"))]
-    pub fn take_count(&mut self) -> EvalCount {
-        std::mem::take(&mut self.count)
-    }
-
-    #[cfg(any(test, feature = "eval-count"))]
-    fn absorb(&mut self, nested: &mut Workspace) {
-        let inner = nested.take_count();
-        self.count.evaluated += inner.evaluated;
-        self.count.skipped += inner.skipped;
     }
 
     pub fn pin_lattice(&mut self, cell: usize, volume: &SampleGrid, values: &[f32]) {
@@ -1435,6 +1404,12 @@ fn xz_frontier(nodes: &[Node], axes: &[Axes], root: NodeId) -> Box<[NodeId]> {
         .collect()
 }
 
+fn copy_values(out: &mut [f32], values: &[f32]) {
+    for (slot, &value) in out.iter_mut().zip(values) {
+        *slot = value;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1459,7 +1434,7 @@ mod tests {
 
     fn run(program: &Program, volume: &SampleGrid, root: usize) -> Vec<f32> {
         let mut ws = Workspace::new();
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut ws, volume, root, &mut out);
         out
     }
@@ -1467,7 +1442,7 @@ mod tests {
     #[test]
     fn a_constant_fills_the_whole_volume() {
         let p = program(vec![Node::Constant(3.5)], vec![NO_AXES], vec![0]);
-        let v = SampleGrid::dense(IVec3::new(2, 3, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 3, 2), IVec3::ZERO);
         assert_eq!(run(&p, &v, 0), vec![3.5; 12]);
     }
 
@@ -1478,7 +1453,7 @@ mod tests {
             vec![AXIS_Y],
             vec![0],
         );
-        let v = SampleGrid::dense(IVec3::new(2, 4, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 4, 2), IVec3::ZERO);
         let out = run(&p, &v, 0);
         for c in 0..4 {
             assert_eq!(&out[c * 4..c * 4 + 4], &[0.0, 1.0, 2.0, 3.0]);
@@ -1502,7 +1477,7 @@ mod tests {
             },
         ];
         let p = program(nodes, vec![AXIS_Y, AXIS_X, AXIS_X | AXIS_Y], vec![2]);
-        let v = SampleGrid::dense(IVec3::new(2, 4, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 4, 1), IVec3::ZERO);
         let out = run(&p, &v, 0);
         assert_eq!(&out[0..4], &[0.0, 1.0, 2.0, 3.0], "x = 0 adds nothing");
         assert_eq!(&out[4..8], &[10.0, 11.0, 12.0, 13.0], "x = 1 adds 10");
@@ -1572,7 +1547,7 @@ mod tests {
             },
         ];
         let p = program(nodes, vec![AXIS_Y, AXIS_Z, AXIS_Y | AXIS_Z], vec![2]);
-        let v = SampleGrid::dense(IVec3::new(1, 2, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(1, 2, 2), IVec3::ZERO);
         let out = run(&p, &v, 0);
         assert_eq!(&out[0..2], &[0.0, 1.0], "z = 0");
         assert_eq!(&out[2..4], &[50.0, 51.0], "z = 1 adds 50");
@@ -1599,7 +1574,7 @@ mod tests {
     fn a_volume_that_is_the_cell_lattice_passes_the_input_through() {
         let p = squared_gradient_interpolated(4);
         let v = SampleGrid::new(
-            IVec3::new(3, 1, 1),
+            UVec3::new(3, 1, 1),
             IVec3::ZERO,
             GridStep::of(IVec3::new(4, 4, 4)).unwrap(),
         );
@@ -1609,7 +1584,7 @@ mod tests {
     #[test]
     fn a_volume_off_the_cell_lattice_interpolates_between_corners() {
         let p = squared_gradient_interpolated(4);
-        let v = SampleGrid::dense(IVec3::new(5, 1, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(5, 1, 1), IVec3::ZERO);
         assert_eq!(
             run(&p, &v, 0),
             vec![0.0, 4.0, 8.0, 12.0, 16.0],
@@ -1639,7 +1614,7 @@ mod tests {
             vec![AXIS_X, AXIS_Z, AXIS_X | AXIS_Z, AXIS_Z],
             vec![3],
         );
-        let v = SampleGrid::dense(IVec3::new(2, 1, 4), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 4), IVec3::ZERO);
         let out = run(&p, &v, 0);
         assert_eq!(out, vec![30.0, 30.0, 31.0, 31.0, 32.0, 32.0, 33.0, 33.0]);
     }
@@ -1655,7 +1630,7 @@ mod tests {
             },
         ];
         let p = program(nodes, vec![AXIS_Z, AXIS_Z], vec![1]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 3), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 3), IVec3::ZERO);
         assert_eq!(run(&p, &v, 0), vec![0.0, 0.0, 1.0, 1.0, 2.0, 2.0]);
     }
 
@@ -1677,7 +1652,7 @@ mod tests {
     #[test]
     fn find_top_surface_descends_to_the_first_positive_density() {
         let p = top_surface(40.0, -64);
-        let v = SampleGrid::dense(IVec3::new(1, 3, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(1, 3, 1), IVec3::ZERO);
         assert_eq!(
             run(&p, &v, 0),
             vec![0.0; 3],
@@ -1706,11 +1681,17 @@ mod tests {
             .expect("one axis set and one range per node")
     }
 
-    fn run_counting(program: &Program, volume: &SampleGrid, root: usize) -> (Vec<f32>, EvalCount) {
+    fn run_tracing(program: &Program, volume: &SampleGrid, root: usize) -> (Vec<f32>, Vec<f32>) {
         let mut ws = Workspace::new();
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut ws, volume, root, &mut out);
-        (out, ws.take_count())
+        (out, ws.values)
+    }
+
+    fn assert_never_computed(values: &[f32], skipped: &[f32]) {
+        for value in skipped {
+            assert!(!values.contains(value), "a skipped node computed {value}");
+        }
     }
 
     #[test]
@@ -1733,18 +1714,14 @@ mod tests {
         ];
         let axes = vec![AXIS_X, AXIS_Z, AXIS_Z, AXIS_Z, AXIS_X | AXIS_Z];
         let p = program(nodes, axes, vec![4]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 2), IVec3::ZERO);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(
             out,
             vec![0.0, 0.0, 2.5, 2.5],
             "every position takes when_out"
         );
-        assert_eq!(
-            (count.evaluated, count.skipped),
-            (3, 2),
-            "the selector, the taken arm and the choice; the other arm's two nodes go"
-        );
+        assert_never_computed(&values, &[50.0, -50.0]);
     }
 
     #[test]
@@ -1765,10 +1742,10 @@ mod tests {
         ];
         let axes = vec![AXIS_X, AXIS_Z, AXIS_Z, AXIS_Z, AXIS_X | AXIS_Z];
         let p = program(nodes, axes, vec![4]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 2), IVec3::ZERO);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(out, vec![-0.0, -0.0, -50.0, -50.0]);
-        assert_eq!((count.evaluated, count.skipped), (4, 1));
+        assert_never_computed(&values, &[2.5]);
     }
 
     #[test]
@@ -1804,14 +1781,10 @@ mod tests {
             AXIS_X | AXIS_Z,
         ];
         let p = program(nodes, axes, vec![6]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 2), IVec3::ZERO);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(out, vec![9.0; 4], "the selector never reaches 100");
-        assert_eq!(
-            (count.evaluated, count.skipped),
-            (3, 4),
-            "only the outer selector, the constant and the choice survive"
-        );
+        assert_never_computed(&values, &[50.0, 1.0, 1.5, 3.0, 3.5]);
     }
 
     fn min_over_a_disjoint_right(right: Interval) -> Program {
@@ -1841,17 +1814,17 @@ mod tests {
 
     #[test]
     fn a_min_whose_left_run_never_reaches_the_right_skips_it() {
-        let v = SampleGrid::dense(IVec3::new(2, 1, 1), IVec3::ZERO);
-        let (proved, count) = run_counting(
+        let v = SampleGrid::dense(UVec3::new(2, 1, 1), IVec3::ZERO);
+        let (proved, values) = run_tracing(
             &min_over_a_disjoint_right(Interval::of(100.0, 200.0)),
             &v,
             0,
         );
-        let (computed, plain) = run_counting(&min_over_a_disjoint_right(Interval::INFINITE), &v, 0);
+        let (computed, plain) = run_tracing(&min_over_a_disjoint_right(Interval::INFINITE), &v, 0);
         assert_eq!(proved, computed, "the skip is value-identical");
         assert_eq!(proved, vec![0.0, 5.0]);
-        assert_eq!((count.evaluated, count.skipped), (1, 3));
-        assert_eq!((plain.evaluated, plain.skipped), (4, 0));
+        assert_never_computed(&values, &[50.0, 100.0]);
+        assert!(plain.contains(&100.0), "the unproved right is computed");
     }
 
     #[test]
@@ -1872,10 +1845,10 @@ mod tests {
             Interval::exact(0.0),
         ];
         let p = program_with_ranges(nodes, axes, ranges, vec![2]);
-        let v = SampleGrid::dense(IVec3::new(1, 1, 1), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let v = SampleGrid::dense(UVec3::new(1, 1, 1), IVec3::ZERO);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert!(out[0] == 0.0 && out[0].is_sign_negative());
-        assert_eq!((count.evaluated, count.skipped), (1, 2));
+        assert_never_computed(&values, &[-5.0]);
     }
 
     #[test]
@@ -1886,7 +1859,7 @@ mod tests {
             gradient(Axis::Y, 0.0, 8.0, 4.0, 4.0),
         ];
         let mut p = program(nodes, vec![ALL_AXES; 3], vec![0]);
-        let gather = p.gather(&[0, 1, 2]).unwrap();
+        let gather = p.gather(&[0, 1, 2]).unwrap().unwrap();
         let v = SampleGrid::point(IVec3::ZERO);
         let mut out = [0.0; 3];
         p.fill_gathered(&mut Workspace::new(), &v, &gather, &mut out);
@@ -1911,7 +1884,7 @@ mod tests {
         ];
         let axes = vec![NO_AXES, AXIS_Y, AXIS_Y, AXIS_Y];
         let p = program(nodes, axes, vec![3]);
-        let v = SampleGrid::dense(IVec3::new(1, 4, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(1, 4, 1), IVec3::ZERO);
         assert_eq!(run(&p, &v, 0), vec![0.0, 1.0, 2.0, 3.0]);
     }
 
@@ -1971,7 +1944,7 @@ mod tests {
 
     #[test]
     fn a_guard_that_holds_on_part_of_a_column_runs_its_subgraph_on_exactly_those_rows() {
-        let v = SampleGrid::dense(IVec3::new(2, 8, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 8, 1), IVec3::ZERO);
         let cases: [(Program, [f32; 16]); 2] = [
             (
                 choice_inside_a_band_of_rows(),

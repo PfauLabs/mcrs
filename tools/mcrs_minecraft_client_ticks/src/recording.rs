@@ -1,9 +1,9 @@
 use std::fmt;
+use std::io;
 use std::str::FromStr;
 
 use crate::Event;
 use crate::FORMAT_LINE;
-use crate::ParseError;
 use crate::fields::Fields;
 use crate::fields::parse_value;
 
@@ -28,14 +28,6 @@ pub struct Fill {
     pub min: [i32; 3],
     pub max: [i32; 3],
     pub state: String,
-}
-
-impl Recording {
-    pub fn ticks(&self) -> impl Iterator<Item = &[Event]> {
-        self.events
-            .split_inclusive(|event| *event == Event::TickEnd)
-            .filter(|tick| tick.last() == Some(&Event::TickEnd))
-    }
 }
 
 impl fmt::Display for Fill {
@@ -66,31 +58,28 @@ impl fmt::Display for Recording {
 }
 
 impl FromStr for Recording {
-    type Err = ParseError;
+    type Err = io::Error;
 
-    fn from_str(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> io::Result<Self> {
         let lines: Vec<&str> = text.lines().collect();
         let field = |index: usize, keyword: &str| {
             lines
                 .get(index)
                 .and_then(|line| line.strip_prefix(keyword)?.strip_prefix(' '))
                 .map(str::to_owned)
-                .ok_or_else(|| ParseError {
-                    line: index + 1,
-                    message: format!("expected `{keyword}`"),
-                })
+                .ok_or_else(|| invalid(index + 1, &format!("expected `{keyword}`")))
         };
         if lines.first() != Some(&FORMAT_LINE) {
-            return Err(ParseError {
-                line: 1,
-                message: format!("the recording does not start with `{FORMAT_LINE}`"),
-            });
+            return Err(invalid(
+                1,
+                &format!("the recording does not start with `{FORMAT_LINE}`"),
+            ));
         }
         let version = field(1, "version")?;
         let experiment = field(2, "experiment")?;
         let step = field(3, "step")?;
         let instruction = field(4, "instruction")?;
-        let error = |line: usize| move |message: String| ParseError { line, message };
+        let error = |line: usize| move |message: String| invalid(line, &message);
         let start = lines
             .iter()
             .position(|line| *line == "events")
@@ -120,6 +109,13 @@ impl FromStr for Recording {
             times,
         })
     }
+}
+
+fn invalid(line: usize, message: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("line {line}: {message}"),
+    )
 }
 
 fn parse_fill(line: &str) -> Result<Fill, String> {

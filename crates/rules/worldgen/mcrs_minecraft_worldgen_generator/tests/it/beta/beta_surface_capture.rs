@@ -1,5 +1,8 @@
+use glam::IVec3;
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::LocalPos;
@@ -191,8 +194,14 @@ fn column_matches(
         }
     }
 
-    let (temp, humidity) =
-        router.sample_beta_climate(&mut Workspace::new(), fixture.wx, fixture.wz);
+    let mut climate = [0.0f32; 2];
+    router.fill_roots(
+        &mut Workspace::new(),
+        &SampleGrid::point(IVec3::new(fixture.wx, 0, fixture.wz)),
+        &[TEMPERATURE, VEGETATION],
+        &mut climate,
+    );
+    let [temp, humidity] = climate;
     let gen_biome = beta_biome_from_climate(table, temp, humidity);
     let gen_back2beta_id = beta_land_biome_to_back2beta_id(gen_biome);
     let biome_mismatch = if gen_back2beta_id != fixture.biome_id {
@@ -235,7 +244,7 @@ mod exhaustive {
                         .get_mut(world_y as usize)
                         .or_fault(format!("generated column has no Y {world_y}"))?;
                     *slot = mcrs_minecraft_registry_fixtures::corpus_state_of(
-                        blocks.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z))),
+                        blocks.get_local(LocalPos::from(BlockPos::new(local_x, local_y, local_z))),
                     )
                     .or_fault("section holds a voxel outside the corpus")?;
                 }
@@ -376,7 +385,7 @@ mod exhaustive {
             let block_x = cx * 16;
             let block_z = cz * 16;
 
-            let mut sections = generate_column(
+            let sections = generate_column(
                 *cx,
                 *cz,
                 layout,
@@ -389,7 +398,8 @@ mod exhaustive {
             )?;
 
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(*cx, *cz);
-            let mut column = ColumnBlocks::from_sections(&sections, layout);
+            let mut column = ColumnBlocks::new(layout);
+            column.unpack(&sections);
             apply_beta_surface(
                 &mut column,
                 ColumnPos::new(*cx, *cz),
@@ -399,7 +409,12 @@ mod exhaustive {
                 &mut rng,
                 &mut Workspace::new(),
             );
-            column.write_back(&mut sections);
+            let biomes: Vec<BiomePalette> = sections
+                .iter()
+                .flatten()
+                .map(|(_, biomes)| biomes.clone())
+                .collect();
+            let sections = column.into_sections(&biomes);
 
             for fix_col in fixture_cols {
                 total_columns += 1;

@@ -15,6 +15,7 @@ use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
+use mcrs_minecraft_item_stack_fixtures::ItemTemplateExt;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

@@ -10,11 +10,11 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform};
 use mcrs_minecraft_player_motion_state::{DimensionChange, Teleport, teleported};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerLookAt, ClientboundPlayerPosition,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
@@ -22,8 +22,8 @@ use crate::saved_transform;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
 
 pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
-pub const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
-pub const MAX_Y: f64 = 20_000_000.0;
+pub(crate) const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
+pub(crate) const MAX_Y: f64 = 20_000_000.0;
 
 #[must_use]
 pub fn within_world_bounds(position: DVec3) -> bool {
@@ -62,7 +62,7 @@ pub(crate) fn place_player(
     if arrival.from.is_some() {
         on_ground.set_if_neq(OnGround(true));
     }
-    let teleport_id = sync.sent(arrival.transform, now);
+    let teleport_id = sync.sent(arrival.transform, arrival.step.relative, now);
     let position = PacketPayload::PlayerPosition(arrival.position_packet(teleport_id));
     let look_at = arrival.look_at.clone().map(PacketPayload::PlayerLookAt);
     core::iter::once(position)
@@ -176,6 +176,11 @@ impl Arrival {
     }
 
     #[must_use]
+    pub const fn relative(&self) -> RelativeFlags {
+        self.step.relative
+    }
+
+    #[must_use]
     pub const fn kept(&self) -> KeptPlayerData {
         self.kept
     }
@@ -282,11 +287,12 @@ pub struct PendingTeleport {
     pub id: i32,
     #[serde(with = "saved_transform")]
     pub destination: Transform,
+    pub relative: RelativeFlags,
     pub sent_at: GameTime,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum AcceptOutcome {
+pub(crate) enum AcceptOutcome {
     Confirmed,
     Ignored,
     Invalid,
@@ -306,7 +312,7 @@ impl TeleportSync {
         self.client_level = ClientLevel::Previous;
     }
 
-    pub fn sent(&mut self, destination: Transform, now: GameTime) -> i32 {
+    pub fn sent(&mut self, destination: Transform, relative: RelativeFlags, now: GameTime) -> i32 {
         let id = self.last_id.map_or(1, |id| {
             id.checked_add(1).filter(|id| *id != i32::MAX).unwrap_or(0)
         });
@@ -314,13 +320,14 @@ impl TeleportSync {
         self.pending = Some(PendingTeleport {
             id,
             destination,
+            relative,
             sent_at: now,
         });
         self.synced_transform = destination;
         id
     }
 
-    pub fn resend_due(&self, now: GameTime) -> Option<Transform> {
+    pub(crate) fn resend_due(&self, now: GameTime) -> Option<Transform> {
         self.pending
             .filter(|pending| now.0.saturating_sub(pending.sent_at.0) > RESEND_INTERVAL)
             .map(|pending| pending.destination)
@@ -349,7 +356,7 @@ impl TeleportSync {
         }
     }
 
-    pub fn diverged_from(&self, transform: Transform) -> Option<Transform> {
+    pub(crate) fn diverged_from(&self, transform: Transform) -> Option<Transform> {
         (self.synced_transform != transform).then_some(self.synced_transform)
     }
 
@@ -359,7 +366,7 @@ impl TeleportSync {
 }
 
 #[must_use]
-pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
+pub(crate) fn teleport_to(known: Transform, destination: Transform) -> Teleport {
     let mut relative = RelativeFlags::VELOCITY;
     let look = if destination.rotation == known.rotation {
         relative |= RelativeFlags::ROTATION;
@@ -441,9 +448,9 @@ mod tests {
     fn the_first_teleport_has_id_1_and_each_later_one_the_next_id() {
         let mut state = TeleportSync::default();
         let ids = [
-            state.sent(at(0.0), GameTime(0)),
-            state.sent(at(1.0), GameTime(0)),
-            state.sent(at(1.0), GameTime(0)),
+            state.sent(at(0.0), RelativeFlags::empty(), GameTime(0)),
+            state.sent(at(1.0), RelativeFlags::empty(), GameTime(0)),
+            state.sent(at(1.0), RelativeFlags::empty(), GameTime(0)),
         ];
         assert_eq!(ids, [1, 2, 3], "TP-CONFIRM-ID-001, TP-CONFIRM-ID-002");
 
@@ -452,8 +459,8 @@ mod tests {
             ..TeleportSync::default()
         };
         let ids = [
-            state.sent(at(0.0), GameTime(0)),
-            state.sent(at(0.0), GameTime(0)),
+            state.sent(at(0.0), RelativeFlags::empty(), GameTime(0)),
+            state.sent(at(0.0), RelativeFlags::empty(), GameTime(0)),
         ];
         assert_eq!(ids, [i32::MAX - 1, 0], "TP-CONFIRM-ID-003");
     }
@@ -461,8 +468,8 @@ mod tests {
     #[test]
     fn only_an_accept_of_the_newest_id_at_the_destination_confirms() {
         let mut state = TeleportSync::default();
-        let older = state.sent(at(0.0), GameTime(0));
-        let newest = state.sent(at(10.0), GameTime(0));
+        let older = state.sent(at(0.0), RelativeFlags::empty(), GameTime(0));
+        let newest = state.sent(at(10.0), RelativeFlags::empty(), GameTime(0));
         let destination = DVec3::new(10.0, 64.0, 0.0);
         let look = Rotation::new(0.0, 0.0);
 
@@ -499,7 +506,7 @@ mod tests {
     #[test]
     fn a_move_resends_the_pending_teleport_once_more_than_20_ticks_passed() {
         let mut state = TeleportSync::default();
-        state.sent(at(3.0), GameTime(100));
+        state.sent(at(3.0), RelativeFlags::empty(), GameTime(100));
         assert_eq!(state.resend_due(GameTime(120)), None, "TP-CONFIRM-RES-006");
         assert_eq!(
             state.resend_due(GameTime(121)),

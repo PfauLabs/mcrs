@@ -71,8 +71,6 @@ macro_rules! column_volume {
             }
         }
 
-        impl ::mcrs_minecraft_volume::SectionVolume for $store {}
-
         impl ::mcrs_minecraft_volume::LightVolume for $store {
             #[inline]
             fn light(

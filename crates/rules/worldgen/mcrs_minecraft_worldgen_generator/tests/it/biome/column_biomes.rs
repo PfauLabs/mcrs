@@ -1,10 +1,10 @@
 use crate::fault::{Checked, Fault, OrFault};
 use glam::IVec3;
 use mcrs_minecraft_biome::parameter_list::Preset;
-use mcrs_minecraft_chunk::VoxelPalette;
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_random::QuartPos;
-use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, quart_cell};
+use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, upscale_at};
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
 use mcrs_minecraft_volume::ColumnLayout;
@@ -12,9 +12,10 @@ use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_sour
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain};
+use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::{BiomeGrid, multi_noise_grid};
 use mcrs_minecraft_worldgen_seed_map::{
-    BiomeBuffers, BiomeGrid, ColumnBiomes, EndBiomes, MultiNoiseBiomeTable, StructureIndex,
-    beta_biome_grid, column_biome_palettes, end_biome_grid, multi_noise_grid, upscale_biomes,
+    BiomeBuffers, ColumnBiomes, EndBiomes, MultiNoiseBiomeTable, StructureIndex, beta_biome_grid,
+    column_biome_palettes, end_biome_grid, upscale_biomes,
 };
 use mcrs_minecraft_worldgen_staging::{stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -22,8 +23,6 @@ use mcrs_minecraft_worldgen_terrain::dimension_layout;
 use mcrs_voxel::{BlockPos, ColumnPos};
 use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock};
-
-type Container = VoxelPalette<u8, 16>;
 
 const IDS: EndBiomes = EndBiomes {
     end: 1,
@@ -132,7 +131,7 @@ fn an_end_column_near_the_origin_stores_the_end_alone() {
     .expect("the column samples its biomes");
     let mut stored = BTreeSet::new();
     for palette in &palettes {
-        palette.for_each_distinct(|biome| {
+        palette.for_each_counted(|biome, _| {
             stored.insert(biome);
         });
     }
@@ -144,7 +143,7 @@ struct RealColumn {
     layout: ColumnLayout,
     zoom_seed: i64,
     grid: BiomeGrid,
-    containers: Vec<Container>,
+    containers: Vec<BiomePalette>,
 }
 
 fn real_column() -> Checked<RealColumn> {
@@ -171,7 +170,7 @@ fn real_column() -> Checked<RealColumn> {
         );
         let mixed = containers.iter().any(|container| {
             let mut distinct = 0;
-            container.for_each_distinct(|_| distinct += 1);
+            container.for_each_counted(|_, _| distinct += 1);
             distinct > 1
         });
         if mixed {
@@ -194,7 +193,7 @@ fn the_stored_read_equals_the_clamped_zoom_at_every_block() {
     let min = column.grid.volume.min_block();
     let rows = column.grid.volume.size().y;
     let expected = |pos: BlockPos| {
-        let quart = quart_cell(column.zoom_seed, pos);
+        let quart = upscale_at(column.zoom_seed, pos, |corner| corner);
         column.grid.get(
             quart.x - (min.x >> 2),
             (quart.y - (min.y >> 2)).clamp(0, rows - 1),
@@ -265,7 +264,7 @@ fn the_biomes_between_two_heights_hold_every_biome_read_between_them() {
         let mut covered = Vec::new();
         for y in lo..=hi {
             let section = ((y - lowest) / 16) as usize;
-            column.containers[section].for_each_distinct(|biome| covered.push(u16::from(biome)));
+            column.containers[section].for_each_counted(|biome, _| covered.push(u16::from(biome)));
         }
         for biome in &out {
             assert!(

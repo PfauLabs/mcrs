@@ -1,0 +1,13 @@
+[package]
+name = "mcrs_minecraft_dev_machine"
+description = "What a test or a tool needs from its machine: the workspace root, a free port and a Java server"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true

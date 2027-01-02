@@ -20,6 +20,7 @@ use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec as shape_codec;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entries {
@@ -38,31 +39,12 @@ pub fn read_wire<L: NameIds + IdNames>(
     read_frame(input, names, Entries::Bare, budget)
 }
 
-pub fn read_wire_not_empty<L: NameIds + IdNames>(
-    input: &mut &[u8],
-    names: &L,
-    budget: &mut Budget,
-) -> Result<ItemTemplate, WireError> {
-    read_wire(input, names, budget)?.ok_or(WireError::EmptyStack)
-}
-
 pub fn write_wire<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
     output: &mut Vec<u8>,
 ) -> Result<(), WireError> {
     write_frame(stack, names, Entries::Bare, output)
-}
-
-pub fn write_wire_not_empty<L: NameIds + IdNames>(
-    stack: &ItemTemplate,
-    names: &L,
-    output: &mut Vec<u8>,
-) -> Result<(), WireError> {
-    if present(Some(stack), names, WireError::UnnamedId(NameTable::Item))?.is_none() {
-        return Err(WireError::EmptyStack);
-    }
-    write_wire(Some(stack), names, output)
 }
 
 pub(crate) fn read_frame<L: NameIds + IdNames>(
@@ -272,12 +254,8 @@ fn write_prefixed_value<L: NameIds + IdNames>(
     let start = output.len();
     write_value(value, names, output)?;
     let length = output.len().saturating_sub(start);
-    let before = output.len();
-    put_length(output, length)?;
-    let size = output.len().saturating_sub(before);
-    if let Some(tail) = output.get_mut(start..) {
-        tail.rotate_right(size);
-    }
+    let length = VarInt(i32::try_from(length).map_err(|_| WireError::TooLong)?).to_bytes();
+    output.splice(start..start, length.as_slice().iter().copied());
     Ok(())
 }
 

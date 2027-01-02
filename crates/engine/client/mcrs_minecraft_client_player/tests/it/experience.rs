@@ -1,11 +1,12 @@
 use bevy::math::DVec3;
 use mcrs_minecraft_experience::Experience;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{ConnectionState, VarInt};
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRespawn, ClientboundSetExperience,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::support::{receive, receive_undecodable_login, session};
 use mcrs_minecraft_client_session_fixtures::{TestSession, login, spawn_info};

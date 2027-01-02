@@ -427,7 +427,10 @@ mod tests {
         let out = &layer.quads();
         let top_left = inventory_window_corner(SIZE);
         let corners: Vec<IVec2> = (9..12)
-            .map(|index| top_left + MenuGeometry::INVENTORY.entry(index).unwrap().ivec2())
+            .map(|index| {
+                let area = MenuGeometry::INVENTORY.entry_area(index).unwrap();
+                top_left + IVec2::new(area.x, area.y)
+            })
             .collect();
         let fills: Vec<IRect> = (out.iter())
             .filter_map(|quad| match quad {
@@ -469,7 +472,7 @@ mod tests {
             &[Place::Container(0), Place::Player(0), Place::Cursor],
         );
         let mut labels = MenuLabelText::default();
-        labels.write(Some(&MenuTitle(Text::text("Chest"))), corpus_language());
+        labels.write(Some(&MenuTitle(Text::plain("Chest"))), corpus_language());
         let geometry =
             MenuGeometry::of_layout(&MenuLayout::of(MenuType::Generic9x3).unwrap()).unwrap();
         let top_left = IVec2::new((427 - 176) / 2, (240 - 168) / 2);

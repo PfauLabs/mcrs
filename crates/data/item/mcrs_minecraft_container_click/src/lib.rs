@@ -16,7 +16,7 @@ pub use button_binding::ButtonBinding;
 pub use click::Click;
 pub use click_input::ClickInput;
 pub use click_kind::ClickKind;
-pub use clicked::{Clicked, EntryOutOfRange};
+pub use clicked::Clicked;
 pub use entry_press::EntryPress;
 pub use gesture::Gesture;
 pub use stack_presence::StackPresence;

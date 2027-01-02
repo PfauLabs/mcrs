@@ -8,6 +8,7 @@ use crate::config;
 use mcrs_minecraft_client_entity_view::{ClientEntityRenderPlugin, NameTagPlugin, SignTextPlugin};
 
 pub struct ClientTerrainPlugin {
+    pub knobs: config::Knobs,
     pub limits: config::TerrainLimits,
     pub cull_keys: CullKeys,
 }
@@ -21,7 +22,7 @@ pub enum CullKeys {
 
 impl Plugin for ClientTerrainPlugin {
     fn build(&self, app: &mut App) {
-        let knobs = config::Knobs::of(app);
+        let knobs = &self.knobs;
         let (budget, uploads, cave) = knobs.terrain(self.limits);
         app.add_plugins(mcrs_minecraft_render::TerrainPlugin {
             budget: budget.clone(),

@@ -31,7 +31,7 @@ impl Default for SimulationDistance {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SimulationArea {
+struct SimulationArea {
     pub center: SectionPos,
     pub horizontal: u8,
     pub vertical: u8,
@@ -224,7 +224,7 @@ fn shift_coverage(
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 #[component(storage = "SparseSet")]
-pub struct SimulationTicket {
+pub(crate) struct SimulationTicket {
     dim: Entity,
     area: SimulationArea,
 }

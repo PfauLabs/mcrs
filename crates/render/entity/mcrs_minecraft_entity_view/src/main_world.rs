@@ -817,6 +817,7 @@ mod tests {
 
     use bevy::time::TimeUpdateStrategy;
     use mcrs_minecraft_entity_animation::{PropertyDeclarations, PropertyKind};
+    use mcrs_minecraft_resource_fixtures::entity_pack;
     use mcrs_molang::Literal;
 
     use super::*;
@@ -835,7 +836,7 @@ mod tests {
 
     #[test]
     fn the_cull_record_holds_the_views_and_a_frame_posed_entity_writes_fresh_ticks() {
-        let mut app = test_app(EntityPack::corpus().unwrap().clone());
+        let mut app = test_app(entity_pack().clone());
         let world = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
         let figure = app
             .world_mut()
@@ -886,7 +887,7 @@ mod tests {
 
     #[test]
     fn the_hurt_start_ends_with_the_hurt_time() {
-        let mut app = test_app(EntityPack::corpus().unwrap().clone());
+        let mut app = test_app(entity_pack().clone());
         let pig = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
         app.world_mut().entity_mut(pig).insert(Age::new(40));
         for (hurt_time, expected) in [(HURT_TICKS, 40.0), (4, 34.0), (0, NEVER_HURT)] {
@@ -983,7 +984,7 @@ mod tests {
 
     #[test]
     fn stopped_frame_animated_entity_evaluates_only_on_change() {
-        let mut app = test_app(EntityPack::corpus().unwrap().clone());
+        let mut app = test_app(entity_pack().clone());
         let entity = app
             .world_mut()
             .spawn((living_entity(EntityType::Frog), TickRun::Stopped))
@@ -1013,7 +1014,7 @@ mod tests {
             (Pose::UsingTongue, &["tongue"]),
             (Pose::LongJumping, &["jump"]),
         ];
-        let mut app = test_app(EntityPack::corpus().unwrap().clone());
+        let mut app = test_app(entity_pack().clone());
         for (pose, clips) in cases {
             let entity = app
                 .world_mut()
@@ -1163,7 +1164,7 @@ mod tests {
     #[test]
     fn ceren_vis_002_the_cull_sphere_holds_the_grown_box_of_the_state() {
         let radius = |kind: EntityType, state: Option<KindData>, scale: f64| {
-            let pack = EntityPack::corpus().unwrap().clone();
+            let pack = entity_pack().clone();
             let mut app = test_app(pack);
             let entity = app
                 .world_mut()
@@ -1213,7 +1214,7 @@ mod tests {
         living.walk.advance(1.0, 1.0);
         let walk = living.walk;
         for run in [TickRun::Ticks, TickRun::Stopped] {
-            let mut app = test_app(EntityPack::corpus().unwrap().clone());
+            let mut app = test_app(entity_pack().clone());
             app.world_mut()
                 .spawn((living_entity(EntityType::Pig), run, FramePosed))
                 .insert(living.clone());
@@ -1271,7 +1272,7 @@ mod tests {
 
     #[test]
     fn a_value_that_changes_alone_leaves_the_records_of_a_full_rewrite() {
-        let upside_down = CustomName(Some(Text::text("Grumm")));
+        let upside_down = CustomName(Some(Text::plain("Grumm")));
         let look_down = PhysicsTransform::default().with_rotation(Rotation::new(0.0, 30.0));
         let mut walking = Living::default();
         walking.walk.speed.current = 0.4;

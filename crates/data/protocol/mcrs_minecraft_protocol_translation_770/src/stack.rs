@@ -8,16 +8,17 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::{NodeId, ShapeError, Token};
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::nbt::{Budget, NetworkTag};
 use mcrs_minecraft_protocol::wire::reserved_vec;
-use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Direction, Editor, Malformed, RepeatedIds, TranslateError, sound_holder,
+    Direction, Editor, Malformed, RepeatedIds, TranslateError, put_value, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, KeySubstitute, MissingComponent, RecipeRules, RemovalCut, StackForm,
     StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude, slot_display,
 };
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::body::NBT_RULES;
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOUND_IDS};
@@ -73,10 +74,6 @@ struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
 }
 
-fn encoded(shape: &mut Vec<u8>, value: &impl Encode) -> Result<(), TranslateError> {
-    value.encode(shape).map_err(|_| TranslateError::Internal)
-}
-
 impl<'a> Splice<'_, '_, 'a, '_> {
     fn special(&self, component: ComponentType) -> Option<Special> {
         match self.core.component_key(component)? {
@@ -100,7 +97,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     }
 
     fn write(&mut self, out: &mut Vec<u8>, value: &impl Encode) -> Result<(), ShapeError> {
-        encoded(out, value).map_err(|error| self.core.fail(error))
+        put_value(out, value).map_err(|error| self.core.fail(error))
     }
 
     fn mapped(&mut self, id: Result<u32, TranslateError>) -> Result<VarInt, ShapeError> {

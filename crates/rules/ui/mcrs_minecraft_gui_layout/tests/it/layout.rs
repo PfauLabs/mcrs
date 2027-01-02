@@ -1,7 +1,6 @@
 use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
-    Child, EqualGaps, Frame, Grid, GridChild, HeaderContentFooter, LayoutCell, Padding, RowFill,
-    Stack,
+    Child, Frame, Grid, GridChild, HeaderContentFooter, LayoutCell, Padding, RowFill, Stack,
 };
 
 fn child(width: i32, height: i32, cell: LayoutCell) -> Child {
@@ -254,52 +253,6 @@ fn a_frame_is_as_large_as_its_minimum_and_its_cells() {
     for (frame, size, rects) in cases {
         assert_eq!(frame.size(), size, "{frame:?}");
         assert_eq!(frame.rects(3, 4).collect::<Vec<_>>(), rects, "{frame:?}");
-    }
-}
-
-#[test]
-fn equal_gaps_split_the_free_length_between_neighbours() {
-    let square = child(10, 10, LayoutCell::default());
-    let four = [square; 4];
-    let two = [square; 2];
-    let shifted = LayoutCell {
-        padding: Padding {
-            left: 2,
-            ..Padding::default()
-        },
-        alignment: Alignment { x: 1.0, y: 0.5 },
-    };
-    let padded = [child(10, 20, shifted); 2];
-    let cases = [
-        (
-            EqualGaps::row(47, 0, &four),
-            GuiExtent::new(47, 10),
-            vec![
-                GuiRect::new(0, 0, 10, 10),
-                GuiRect::new(12, 0, 10, 10),
-                GuiRect::new(24, 0, 10, 10),
-                GuiRect::new(37, 0, 10, 10),
-            ],
-        ),
-        (
-            EqualGaps::row(100, 30, &padded),
-            GuiExtent::new(100, 30),
-            vec![GuiRect::new(2, 5, 10, 20), GuiRect::new(90, 5, 10, 20)],
-        ),
-        (
-            EqualGaps::row(15, 0, &two),
-            GuiExtent::new(15, 10),
-            vec![GuiRect::new(0, 0, 10, 10), GuiRect::new(5, 0, 10, 10)],
-        ),
-        (
-            EqualGaps::column(50, 0, &two),
-            GuiExtent::new(10, 50),
-            vec![GuiRect::new(0, 0, 10, 10), GuiRect::new(0, 40, 10, 10)],
-        ),
-    ];
-    for (layout, size, rects) in cases {
-        assert_eq!(layout.size(), size, "{layout:?}");
-        assert_eq!(layout.rects(0, 0).collect::<Vec<_>>(), rects, "{layout:?}");
     }
 }
 

@@ -16,7 +16,7 @@ struct Record {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Settled {
+pub(crate) struct Settled {
     pub pos: BlockPos,
     pub server_state: BlockStateId,
 }
@@ -37,7 +37,11 @@ impl BlockPredictions {
             });
     }
 
-    pub fn server_update(&mut self, pos: BlockPos, state: BlockStateId) -> Option<BlockStateId> {
+    pub(crate) fn server_update(
+        &mut self,
+        pos: BlockPos,
+        state: BlockStateId,
+    ) -> Option<BlockStateId> {
         match self.records.get_mut(&pos) {
             Some(record) => {
                 record.server_state = state;
@@ -47,7 +51,7 @@ impl BlockPredictions {
         }
     }
 
-    pub fn acknowledge(&mut self, sequence: i32) -> impl Iterator<Item = Settled> + '_ {
+    pub(crate) fn acknowledge(&mut self, sequence: i32) -> impl Iterator<Item = Settled> + '_ {
         self.records
             .extract_if(move |_, record| record.sequence <= sequence)
             .map(|(pos, record)| Settled {
@@ -56,7 +60,7 @@ impl BlockPredictions {
             })
     }
 
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.sequence = 0;
         self.records.clear();
     }

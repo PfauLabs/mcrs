@@ -20,7 +20,7 @@ impl ArmourSlot {
     }
 
     #[must_use]
-    pub const fn from_index(index: u16) -> Option<Self> {
+    pub(crate) const fn from_index(index: u16) -> Option<Self> {
         match index {
             36 => Some(Self::Feet),
             37 => Some(Self::Legs),

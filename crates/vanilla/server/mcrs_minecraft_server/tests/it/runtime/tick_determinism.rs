@@ -1,5 +1,6 @@
 use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::time::{Duration, Instant};
 
 use crate::support::write_block;
 use bevy_app::App;
@@ -8,28 +9,34 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
+use mcrs_minecraft_dimension_job_fixtures::JobPoint;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::DimensionExecutor;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{BlockEntity, ColumnPosComponent, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SurfaceHeightmap};
 use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_vanilla_light::LightLink;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
-use crate::host_app::label_of;
+use crate::host_app::{self, Arrival, admit, label_of, replicated, send_job, sent_to, session_of};
+use crate::world::column_store::{Client, sent_view};
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, cell_worlds, lockstep_tick, spawn_viewer,
-    wait_for_generation,
+    OVERWORLD, WorldServer, block_state, in_dimension, in_dimension_to, wait_for_generation,
 };
 
 const SHORT_TICKS: usize = 46;
+const SCRIPTED_TICKS: [usize; 3] = [30, 34, 45];
+const QUIET_TICKS: usize = 20;
+const PATIENCE: Duration = Duration::from_secs(120);
 
+#[derive(Clone, Copy)]
 struct Scenario {
-    player: Entity,
     glowstone: BlockStateId,
     stone: BlockStateId,
 }
@@ -54,10 +61,10 @@ impl Scenario {
                 );
             }
             34 => {
-                let mut transform = world
-                    .get_mut::<Transform>(self.player)
-                    .expect("the player stands somewhere");
-                transform.translation.x += 48.0;
+                let mut players = world.query_filtered::<&mut Transform, With<Player>>();
+                for mut transform in players.iter_mut(world) {
+                    transform.translation.x += 48.0;
+                }
             }
             45 => {
                 write_block(
@@ -133,7 +140,7 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
         hash_light(&mut hasher, block.map(|light| &light.0));
         hash_light(&mut hasher, sky.map(|light| &light.0));
         if hashed == Hashed::WithBlocks {
-            hash_debug(&mut hasher, &chunk.map(|chunk| &chunk.0));
+            hash_debug(&mut hasher, &chunk);
         }
     }
     let mut columns: Vec<_> = world
@@ -170,70 +177,172 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
     hasher.finish()
 }
 
-fn run(worlds: WorldPlacement, executor: DimensionExecutor, ticks: usize) -> Vec<u64> {
-    let mut app = WorldServer {
-        worlds,
-        executor,
-        ..WorldServer::default()
-    }
-    .start();
-    let label = label_of(&app, OVERWORLD);
-    wait_for_generation(&mut app, label);
-    let glowstone = block_state(&app, "minecraft:glowstone");
-    let stone = block_state(&app, "minecraft:stone");
-    let world = first_cell(&mut app, label);
-    let scenario = Scenario {
-        player: spawn_viewer(world, PlayerSession(1), DVec3::new(8.5, 100.0, 8.5), 2),
-        glowstone,
-        stone,
-    };
-
-    app.init_resource::<TileDeltaLog>();
-    let mut published_tiles = 0;
-    let mut hashes = Vec::with_capacity(ticks + 1);
-    for at in 0..ticks {
-        scenario.script(first_cell(&mut app, label), at);
-        lockstep_tick(&mut app, label);
-        let mut hasher = DefaultHasher::new();
-        for world in cell_worlds(&mut app, label) {
-            world_hash(world, Hashed::WithoutBlocks).hash(&mut hasher);
-        }
-        let logged = std::mem::take(&mut app.world_mut().resource_mut::<TileDeltaLog>().0);
-        for entry in logged.iter().filter(|entry| entry.dimension == label) {
-            hash_debug(&mut hasher, &entry.deltas);
-            published_tiles += entry.deltas.tiles.len();
-        }
-        hashes.push(hasher.finish());
-    }
-    let mut hasher = DefaultHasher::new();
-    let mut loaded = Vec::new();
-    for world in cell_worlds(&mut app, label) {
-        world_hash(world, Hashed::WithBlocks).hash(&mut hasher);
-        loaded.push(
-            world
-                .query::<&SectionStage>()
-                .iter(world)
-                .filter(|stage| **stage == SectionStage::Loaded)
-                .count(),
-        );
-    }
-    hashes.push(hasher.finish());
-    assert!(
-        loaded.iter().all(|&loaded| loaded > 0),
-        "a cell generated nothing, so it compares nothing: {loaded:?}"
-    );
-    assert!(
-        published_tiles > 0,
-        "the player published no tile delta, so the deltas compare nothing"
-    );
-    hashes
+struct Run {
+    app: App,
+    label: Entity,
+    scenario: Scenario,
+    sessions: [PlayerSession; 2],
+    replicated_packets: usize,
 }
 
-fn first_cell(app: &mut App, label: Entity) -> &mut World {
-    cell_worlds(app, label)
-        .into_iter()
-        .next()
-        .expect("the world has a cell")
+impl Run {
+    fn start(worlds: WorldPlacement, executor: DimensionExecutor) -> Self {
+        let mut app = WorldServer {
+            worlds,
+            executor,
+            ..WorldServer::default()
+        }
+        .start();
+        let label = label_of(&app, OVERWORLD);
+        wait_for_generation(&mut app, label);
+        let scenario = Scenario {
+            glowstone: block_state(&app, "minecraft:glowstone"),
+            stone: block_state(&app, "minecraft:stone"),
+        };
+        let sessions = [(1, "first", 8.5), (2, "second", 10.5)].map(|(uuid, name, x)| {
+            let arrival = Arrival {
+                uuid: Uuid::from_u128(uuid),
+                name,
+                position: DVec3::new(x, 100.0, 8.5),
+                view_distance: 2,
+            };
+            let anchor = admit(&mut app, label, &arrival);
+            session_of(&app, anchor).expect("the player has a session")
+        });
+        Self {
+            app,
+            label,
+            scenario,
+            sessions,
+            replicated_packets: 0,
+        }
+    }
+
+    fn script(&self, at: usize) {
+        let scenario = self.scenario;
+        drop(send_job(
+            &self.app,
+            self.label,
+            JobPoint::TickStart,
+            move |world| scenario.script(world, at),
+        ));
+    }
+
+    fn received(&mut self, packets: &[OutboundPlayerPacket]) -> [Vec<(i32, Vec<u8>)>; 2] {
+        self.sessions.map(|session| {
+            let received = replicated(&sent_to(session, packets.to_vec()));
+            self.replicated_packets += received.len();
+            received
+        })
+    }
+
+    fn finish(mut self, mut hashes: Vec<u64>) -> Vec<u64> {
+        let (hash, loaded) = in_dimension(&mut self.app, self.label, JobPoint::TickEnd, |world| {
+            let hash = world_hash(world, Hashed::WithBlocks);
+            let mut stages = world.query::<&SectionStage>();
+            let loaded = stages
+                .iter(world)
+                .filter(|stage| **stage == SectionStage::Loaded)
+                .count();
+            (hash, loaded)
+        });
+        hashes.push(hash);
+        assert!(
+            loaded > 0,
+            "the world generated nothing, so it compares nothing"
+        );
+        assert!(
+            self.replicated_packets > 0,
+            "no client saw the other player, so the packets compare nothing"
+        );
+        hashes
+    }
+}
+
+fn run_each_tick(executor: DimensionExecutor, ticks: usize) -> Vec<u64> {
+    let mut run = Run::start(WorldPlacement::Inline, executor);
+    let mut hashes = Vec::with_capacity(ticks + 1);
+    for at in 0..ticks {
+        run.script(at);
+        let world = send_job(&run.app, run.label, JobPoint::TickEnd, |world| {
+            world_hash(world, Hashed::WithoutBlocks)
+        });
+        let packets = host_app::tick(&mut run.app);
+        let mut hasher = DefaultHasher::new();
+        let world = world.take().expect("an inline dimension ends its tick");
+        world.hash(&mut hasher);
+        run.received(&packets).hash(&mut hasher);
+        hashes.push(hasher.finish());
+    }
+    run.finish(hashes)
+}
+
+fn is_working(world: &mut World) -> bool {
+    let mut stages = world.query::<&SectionStage>();
+    !world.resource::<LightLink>().is_idle()
+        || stages
+            .iter(world)
+            .any(|stage| *stage != SectionStage::Loaded)
+}
+
+fn settle(run: &mut Run, clients: &mut [Client; 2]) -> u64 {
+    let deadline = Instant::now() + PATIENCE;
+    let sessions = run.sessions;
+    let mut received: [Vec<_>; 2] = Default::default();
+    let mut replicated_packets = 0;
+    let mut settled = 0;
+    let mut quiet = 0;
+    while quiet < QUIET_TICKS {
+        assert!(Instant::now() < deadline, "the world never settled");
+        let (working, views, hash) = in_dimension_to(
+            &mut run.app,
+            run.label,
+            JobPoint::TickEnd,
+            move |world| {
+                (
+                    is_working(world),
+                    sessions.map(|session| sent_view(world, session)),
+                    world_hash(world, Hashed::WithoutBlocks),
+                )
+            },
+            |app, packets| {
+                for (client, (session, all)) in clients
+                    .iter_mut()
+                    .zip(sessions.into_iter().zip(&mut received))
+                {
+                    client.receive(app, packets);
+                    let new = replicated(&sent_to(session, packets.to_vec()));
+                    replicated_packets += new.len();
+                    all.extend(new);
+                }
+            },
+        );
+        let views_sent = clients
+            .iter()
+            .zip(views)
+            .all(|(client, view)| client.holds_whole_view(view));
+        if working || !views_sent || hash != settled {
+            quiet = 0;
+        }
+        quiet += 1;
+        settled = hash;
+    }
+    run.replicated_packets += replicated_packets;
+    let mut hasher = DefaultHasher::new();
+    settled.hash(&mut hasher);
+    received.hash(&mut hasher);
+    hasher.finish()
+}
+
+fn run_until_settled(worlds: WorldPlacement, executor: DimensionExecutor) -> Vec<u64> {
+    let mut run = Run::start(worlds, executor);
+    let mut clients = run.sessions.map(Client::new);
+    let mut hashes = vec![settle(&mut run, &mut clients)];
+    for at in SCRIPTED_TICKS {
+        run.script(at);
+        hashes.push(settle(&mut run, &mut clients));
+    }
+    run.finish(hashes)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -248,36 +357,37 @@ fn first_divergence(left: &[u64], right: &[u64]) -> Option<usize> {
         .position(|(left, right)| left != right)
 }
 
-fn assert_runs_match_one_thread(others: &[(WorldPlacement, DimensionExecutor)], ticks: usize) {
-    let reference = run(WorldPlacement::Inline, DimensionExecutor::Single, ticks);
+fn assert_runs_match_one_thread(others: &[(WorldPlacement, DimensionExecutor)]) {
+    let reference = run_until_settled(WorldPlacement::Inline, DimensionExecutor::Single);
     for &(worlds, executor) in others {
         assert_eq!(
-            first_divergence(&reference, &run(worlds, executor, ticks)),
+            first_divergence(&reference, &run_until_settled(worlds, executor)),
             None,
-            "{worlds:?} with {executor:?} diverges from Inline with Single at the tick shown (the last entry holds the blocks)"
+            "{worlds:?} with {executor:?} diverges from Inline with Single after the group of actions shown (the last entry holds the blocks)"
         );
     }
 }
 
 #[test]
 fn the_world_a_tick_produces_does_not_depend_on_the_threads() {
-    assert_runs_match_one_thread(
-        &[
-            (WorldPlacement::Thread, DimensionExecutor::Single),
-            (WorldPlacement::Pool, DimensionExecutor::Single),
-        ],
-        SHORT_TICKS,
-    );
+    assert_runs_match_one_thread(&[
+        (WorldPlacement::Thread, DimensionExecutor::Single),
+        (WorldPlacement::Pool, DimensionExecutor::Single),
+    ]);
 }
 
 #[test]
 fn the_world_a_tick_produces_does_not_depend_on_the_executor() {
-    assert_runs_match_one_thread(
-        &[
-            (WorldPlacement::Inline, DimensionExecutor::Multi),
-            (WorldPlacement::Thread, DimensionExecutor::Multi),
-            (WorldPlacement::Pool, DimensionExecutor::Multi),
-        ],
-        SHORT_TICKS,
+    assert_eq!(
+        first_divergence(
+            &run_each_tick(DimensionExecutor::Single, SHORT_TICKS),
+            &run_each_tick(DimensionExecutor::Multi, SHORT_TICKS),
+        ),
+        None,
+        "Multi diverges from Single at the tick shown (the last entry holds the blocks)"
     );
+    assert_runs_match_one_thread(&[
+        (WorldPlacement::Thread, DimensionExecutor::Multi),
+        (WorldPlacement::Pool, DimensionExecutor::Multi),
+    ]);
 }

@@ -280,9 +280,12 @@ fn apply_dimension_shade(
     let Some(dimension_types) = registries.registry::<DimensionTypeFile>() else {
         return;
     };
-    let table = Id::checked(current.dimension_type.number(), dimension_types.len())
-        .and_then(|id| dimension_types.get(id))
-        .map_or(CardinalLight::Default, |file| file.cardinal_light);
+    let table = Id::checked(
+        current.dimension_type.number(),
+        dimension_types.values().len(),
+    )
+    .and_then(|id| dimension_types.get(id))
+    .map_or(CardinalLight::Default, |file| file.cardinal_light);
     shade.set_if_neq(TerrainShade(table));
 }
 
@@ -380,7 +383,7 @@ mod tests {
     use mcrs_minecraft_registry_receive::Received;
     use mcrs_minecraft_render_sprites::SpriteBudget;
     use mcrs_minecraft_render_terrain::{Placement, Upload};
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+    use mcrs_minecraft_resource_fixtures::shared_resource_set;
     use mcrs_minecraft_volume::ColumnLayout;
 
     fn session(edit: impl FnOnce(&mut Received)) -> CurrentRegistries {
@@ -440,13 +443,13 @@ mod tests {
                 "the colormaps are read from the pack, which is not in yet"
             );
 
-            app.insert_resource(ActiveResourceSet(ResourceSet::shared_corpus().unwrap()));
+            app.insert_resource(ActiveResourceSet(shared_resource_set()));
             app.update();
             let tints = app.world().resource::<BiomeTints>().clone();
             fn biomes(set: &CurrentRegistries) -> &mcrs_minecraft_registries::Registry<BiomeFile> {
                 set.registry::<BiomeFile>().unwrap()
             }
-            assert_eq!(tints.len(), biomes(&first).len());
+            assert_eq!(tints.len(), biomes(&first).values().len());
 
             let second = session(|received| {
                 received
@@ -460,7 +463,7 @@ mod tests {
             app.insert_resource(second.clone());
             app.update();
             let replaced = app.world().resource::<BiomeTints>();
-            assert_eq!(replaced.len(), biomes(&second).len());
+            assert_eq!(replaced.len(), biomes(&second).values().len());
 
             let swamp = |set: &CurrentRegistries| {
                 biomes(set)

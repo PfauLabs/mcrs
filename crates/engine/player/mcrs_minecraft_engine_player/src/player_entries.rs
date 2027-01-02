@@ -8,9 +8,9 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::{EntryChange, EntryKinds, EntryTable, read_entries_of};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_minecraft_replication::{EntryBytes, ReportedEntry};
+use mcrs_minecraft_wire::Encode;
 
 #[derive(SystemParam)]
 #[system_param(builder)]

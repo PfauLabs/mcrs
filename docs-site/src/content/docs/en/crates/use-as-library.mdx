@@ -46,8 +46,6 @@ sources:
   - crates/wire/mcrs_minecraft_text_flatten/src/projection.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/text_host.rs
   - crates/wire/mcrs_minecraft_lang/src/template.rs
-  - crates/data/world/mcrs_minecraft_game_rule/src/preset.rs
-  - crates/data/world/mcrs_minecraft_game_rule/src/mcrs_game_rule.rs
   - crates/rules/mob/mcrs_minecraft_pathfind/src/lib.rs
   - crates/data/protocol/mcrs_minecraft_client_column/src/column.rs
   - crates/data/protocol/mcrs_minecraft_client_column/src/column_decode_error.rs
@@ -112,7 +110,7 @@ For client column ingestion, `Column::decode` in `mcrs_minecraft_client_column` 
 
 For text, `mcrs_minecraft_text_flatten::flatten` takes `Projection::Drawn` or `Projection::Plain` and a `TextHost`; `NoHost` supplies the empty host. `mcrs_minecraft_lang::template_pieces` returns a `Result` for translation templates.
 
-`GameRulePreset` and `McrsGameRule` provide game-rule values and are usable before their engine integration: the server does not yet use them for rule presets. `mcrs_minecraft_pathfind` provides path-type queries and the ground path search over any `CollisionWorld`; the mob navigation of the engine uses it.
+`mcrs_minecraft_pathfind` provides path-type queries and the ground path search over any `CollisionWorld`; the mob navigation of the engine uses it.
 
 ## What does not work yet
 

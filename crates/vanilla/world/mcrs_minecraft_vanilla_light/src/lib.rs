@@ -8,10 +8,8 @@ mod light_stage_io;
 mod lighting_plugin;
 mod pending_edits;
 
-pub use cold_light::ColdLightLink;
-
 pub use light_budget::LightBudget;
 pub use light_link::LightLink;
-pub use light_plugin::{LightPlugin, LightSet, publish_light};
+pub use light_plugin::{LightPlugin, LightSet};
 pub use light_stage::COLUMNS_PER_ROUND;
 pub use lighting_plugin::LightingPlugin;

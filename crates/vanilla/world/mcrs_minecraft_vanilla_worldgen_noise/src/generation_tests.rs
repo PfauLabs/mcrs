@@ -245,7 +245,7 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
         if stage.has_work() {
             continue;
         }
-        let ended = end.wait(&mut stage);
+        let ended = block_on(end.wait(&mut stage));
         assert!(
             ended || !all_requested,
             "{drive:?} stopped with nothing on the pool before it generated the region"
@@ -283,7 +283,7 @@ fn region_of(
                     (0..ColumnBlocks::SECTION_VOLUME)
                         .map(|index| {
                             blocks
-                                .get_cell(index & 15, index >> 8, (index >> 4) & 15)
+                                .get(index & 15, index >> 8, (index >> 4) & 15)
                                 .unwrap()
                                 .into()
                         })
@@ -609,8 +609,8 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
             let local = mcrs_voxel::LocalPos::from_index(cell);
             let (x, ly, z) = (local.x() as usize, local.y() as usize, local.z() as usize);
             assert_eq!(
-                got.get_cell(x, ly, z).map(VoxelId::from),
-                want.0.get_cell(x, ly, z),
+                got.get(x, ly, z).map(VoxelId::from),
+                want.0.get(x, ly, z),
                 "{placement:?}: section {y} diverged at ({x}, {ly}, {z})"
             );
         }
@@ -706,7 +706,7 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
         answered |= end.step(&mut stage).any(|answer| {
             answer.column == col && matches!(answer.outcome, GenerationOutcome::Generated(_))
         });
-        if answered || !end.wait(&mut stage) {
+        if answered || !block_on(end.wait(&mut stage)) {
             break;
         }
     }
@@ -752,7 +752,7 @@ fn a_fill_that_finishes_outside_every_view_stays_staged_only_within_the_bound_of
             coverage,
         });
         while !stage.in_flight.is_empty() {
-            end.wait(&mut stage);
+            block_on(end.wait(&mut stage));
             let _ = end.step(&mut stage).count();
         }
         assert_eq!(stage.store.stage(col), kept, "{case}");
@@ -817,7 +817,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
                     staged.insert(neighbour, now);
                 }
             }
-            end.wait(&mut stage);
+            block_on(end.wait(&mut stage));
         }
         assert!(
             generated,
@@ -881,7 +881,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
                     rungs == 0 || !stage.is_in_flight(col),
                     "a neighbour fails before the column itself fills"
                 );
-                if !end.wait(&mut stage) && !stage.has_work() {
+                if !block_on(end.wait(&mut stage)) && !stage.has_work() {
                     break;
                 }
             }
@@ -946,7 +946,7 @@ fn a_column_that_fails_after_a_neighbour_merged_is_generated_after_its_retry() {
             break;
         }
         assert!(
-            end.wait(&mut stage) || stage.has_work(),
+            block_on(end.wait(&mut stage)) || stage.has_work(),
             "step {step}: the stage went idle with {failed:?} unanswered"
         );
     }
@@ -990,7 +990,7 @@ fn a_stage_that_covers_nothing_is_empty_after_the_answer_of_a_column_whose_view_
         generated |= end.step(&mut stage).any(|answer| {
             answer.column == col && matches!(answer.outcome, GenerationOutcome::Generated(_))
         });
-        let waited = end.wait(&mut stage);
+        let waited = block_on(end.wait(&mut stage));
         if !jumped
             && stage
                 .store
@@ -1028,7 +1028,7 @@ fn generate_one(stage: &mut GenerationStage, end: &mut InlineEnd<GenerationStage
         }) {
             return;
         }
-        end.wait(stage);
+        block_on(end.wait(stage));
     }
     panic!("{col:?} was not generated");
 }
@@ -1068,9 +1068,9 @@ fn a_bound_on_releasable_columns_evicts_the_oldest_first() {
     let older = dim.centre;
     let newer = ColumnPos::new(older.x + 1_000, older.z);
     generate_one(&mut stage, &mut end, older);
-    let staged_older = stage.store.len();
+    let staged_older = stage.store.columns_held();
     generate_one(&mut stage, &mut end, newer);
-    let staged_newer = stage.store.len() - staged_older;
+    let staged_newer = stage.store.columns_held() - staged_older;
     stage.bound_releasable(staged_newer);
     let _ = end.step(&mut stage).count();
     let reach = stage.fill_reach();
@@ -1083,7 +1083,7 @@ fn a_bound_on_releasable_columns_evicts_the_oldest_first() {
         "the older columns outlived the newer: {kept:?}"
     );
     assert_eq!(
-        stage.store.len(),
+        stage.store.columns_held(),
         staged_newer,
         "the newer columns were evicted"
     );
@@ -1105,16 +1105,20 @@ fn the_staged_columns_near_a_view_outlive_the_bound_until_the_view_leaves() {
     stage.receive(see(vec![view]));
     generate_one(&mut stage, &mut end, near);
     settle(&mut stage, &mut end);
-    let staged = stage.store.len();
+    let staged = stage.store.columns_held();
     assert!(staged > 0, "a step of the player reads the staged columns");
 
     stage.want(far, GenerationPin::Ticket);
     settle(&mut stage, &mut end);
-    assert_eq!(stage.store.len(), staged, "only the far columns go");
+    assert_eq!(
+        stage.store.columns_held(),
+        staged,
+        "only the far columns go"
+    );
 
     stage.receive(see(Vec::new()));
     settle(&mut stage, &mut end);
-    assert_eq!(stage.store.len(), 0);
+    assert_eq!(stage.store.columns_held(), 0);
 }
 
 #[test]
@@ -1126,7 +1130,7 @@ fn a_covered_column_that_is_delivered_holds_no_staged_columns_without_a_view() {
     stage.receive(covered(dim.centre));
     generate_one(&mut stage, &mut end, dim.centre);
     settle(&mut stage, &mut end);
-    assert_eq!(stage.store.len(), 0);
+    assert_eq!(stage.store.columns_held(), 0);
 }
 
 #[test]
@@ -1141,7 +1145,7 @@ fn the_staged_columns_go_when_the_last_covered_column_leaves() {
     stage.receive(covered(last));
     generate_one(&mut stage, &mut end, col);
     settle(&mut stage, &mut end);
-    let staged = stage.store.len();
+    let staged = stage.store.columns_held();
     assert!(staged > 0, "the neighbours of a covered column stay staged");
 
     for (left, kept) in [(col, staged), (last, 0)] {
@@ -1150,7 +1154,7 @@ fn the_staged_columns_go_when_the_last_covered_column_leaves() {
             coverage: vec![ColumnCoverage::Left(left)],
         });
         settle(&mut stage, &mut end);
-        assert_eq!(stage.store.len(), kept, "after {left:?} left");
+        assert_eq!(stage.store.columns_held(), kept, "after {left:?} left");
     }
 }
 
@@ -1199,7 +1203,7 @@ fn a_filled_column_lays_its_bedrock_floor() {
         .as_ref()
         .expect("the bottom section carries blocks");
     let mut states = Vec::with_capacity(ColumnBlocks::SECTION_VOLUME);
-    palette.0.for_each(|state| states.push(state));
+    palette.for_each(|state| states.push(state));
     assert!(
         states[..256].iter().all(|state| *state == bedrock),
         "the bottom of the world is open: the material rules never ran over this dispatch"
@@ -1209,7 +1213,8 @@ fn a_filled_column_lays_its_bedrock_floor() {
 #[test]
 fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     use mcrs_minecraft_biome::source::BiomeSource;
-    use mcrs_minecraft_registries::{Named, Resolve, Resolver};
+    use mcrs_minecraft_registries::Named;
+    use mcrs_minecraft_resource_id::{Resolve, Resolver};
 
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_worldgen_terrain::fill_pooled;
@@ -1258,7 +1263,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
         for (x, y, z) in
             (0..16).flat_map(|x| (0..16).flat_map(move |y| (0..16).map(move |z| (x, y, z))))
         {
-            assert_eq!(biomes.get_cell(x, y, z), Some(desert));
+            assert_eq!(biomes.get(x, y, z), Some(desert));
             cells += 1;
         }
     }
@@ -1303,7 +1308,7 @@ fn a_generated_monument_keeps_its_start_and_references_on_disk_and_when_asked_ag
         let mut answered = None;
         for _ in 0..10_000 {
             answered = end.step(&mut stage).find(|answer| answer.column == column);
-            if answered.is_some() || !end.wait(&mut stage) {
+            if answered.is_some() || !block_on(end.wait(&mut stage)) {
                 break;
             }
         }
@@ -1379,11 +1384,17 @@ fn normal_plans(
             builtin: mcrs_minecraft_worldgen_builtin::asset,
         },
     );
-    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
-        .insert_resource(CurrentRegistries::new(registries.clone()))
-        .insert_resource(Blocks(Arc::clone(&blocks().0)))
-        .insert_resource(Baked::new(world_structures))
-        .add_plugins((HeightmapPredicatesPlugin, NoiseWorldgenPlugin::default()));
+    app.add_plugins((
+        TaskPoolPlugin::default(),
+        AssetPlugin {
+            watch_for_changes_override: Some(false),
+            ..AssetPlugin::default()
+        },
+    ))
+    .insert_resource(CurrentRegistries::new(registries.clone()))
+    .insert_resource(Blocks(Arc::clone(&blocks().0)))
+    .insert_resource(Baked::new(world_structures))
+    .add_plugins((HeightmapPredicatesPlugin, NoiseWorldgenPlugin::default()));
     app.finish();
     normal_dimensions()
         .into_iter()
@@ -1628,7 +1639,7 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
                     }
                 }
             }
-            if !end.wait(&mut stage) && !stage.has_work() {
+            if !block_on(end.wait(&mut stage)) && !stage.has_work() {
                 break;
             }
         }
@@ -1709,7 +1720,7 @@ fn a_started_column_is_delivered_before_the_fills_of_the_columns_wanted_after_it
         answers.extend(end.step(&mut stage).map(|answer| answer.column));
         if !stage.has_work() {
             assert!(
-                end.wait(&mut stage),
+                block_on(end.wait(&mut stage)),
                 "the pool ran dry before the fills of the first column started"
             );
         }
@@ -1732,7 +1743,7 @@ fn a_started_column_is_delivered_before_the_fills_of_the_columns_wanted_after_it
         }
         if !stage.has_work() {
             assert!(
-                end.wait(&mut stage),
+                block_on(end.wait(&mut stage)),
                 "the pool ran dry before the first column was delivered"
             );
         }
@@ -1746,7 +1757,7 @@ fn a_started_column_is_delivered_before_the_fills_of_the_columns_wanted_after_it
 fn settle(stage: &mut GenerationStage, end: &mut InlineEnd<GenerationStage>) {
     loop {
         let _ = end.step(stage).count();
-        if !stage.has_work() && !end.wait(stage) {
+        if !stage.has_work() && !block_on(end.wait(stage)) {
             return;
         }
     }
@@ -1905,7 +1916,7 @@ impl<'a> RandomWants<'a> {
 
     fn step(&mut self) {
         if self.stage.workers() == 1 {
-            while self.end.wait(&mut self.stage) {}
+            while block_on(self.end.wait(&mut self.stage)) {}
         }
         let Self {
             seed,
@@ -1948,13 +1959,13 @@ impl<'a> RandomWants<'a> {
             }
             self.step();
             for _ in 0..self.below(12) {
-                self.end.wait(&mut self.stage);
+                block_on(self.end.wait(&mut self.stage));
                 self.step();
             }
         }
         loop {
             self.step();
-            if !self.stage.has_work() && !self.end.wait(&mut self.stage) {
+            if !self.stage.has_work() && !block_on(self.end.wait(&mut self.stage)) {
                 break;
             }
         }

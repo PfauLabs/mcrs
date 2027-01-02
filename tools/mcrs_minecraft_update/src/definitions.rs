@@ -131,7 +131,7 @@ fn walk(file: &str, path: &str, old: Option<&Value>, new: Option<&Value>, rows: 
     }
 }
 
-fn read(dir: &Path, name: &str) -> Result<Vec<u8>, UpdateError> {
+pub(crate) fn read(dir: &Path, name: &str) -> Result<Vec<u8>, UpdateError> {
     let path = dir.join(name);
     fs::read(&path).map_err(|error| UpdateError::io(&path, error))
 }

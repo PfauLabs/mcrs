@@ -18,7 +18,6 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["unbounded_depth"] }
 
 [dev-dependencies]
-mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2"] }
 
 [lints]

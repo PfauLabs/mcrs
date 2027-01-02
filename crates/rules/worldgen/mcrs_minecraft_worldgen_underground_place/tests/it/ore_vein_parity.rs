@@ -5,8 +5,9 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{
-    BoxRegion, DeniedAccesses, OreBuffers, Rule, Site, WorldStates, single_state,
+    DeniedAccesses, OreBuffers, Rule, Site, WorldStates, single_state,
 };
+use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 use mcrs_minecraft_worldgen_underground_place::ore_modern::{
     CompiledOre, OreReplacement, place_modern_ore,

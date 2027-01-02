@@ -5,7 +5,7 @@ use crate::fixture::{
 };
 use crate::write;
 use mcrs_minecraft_anvil::{
-    Chunk, ChunkError, LIGHT_BYTES, PaletteNames, parse_chunk, write_chunk,
+    Chunk, ChunkError, LIGHT_BYTES, PaletteNames, parse_chunk_in_slot, write_chunk,
 };
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::Compound;
@@ -205,7 +205,15 @@ fn chunk_with_every_key() -> Compound {
 fn a_column_record_with_every_key_loads_and_writes_the_same_compound() {
     let root = chunk_with_every_key();
     let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = parse_chunk(&nbt_bytes(&root), &mut blocks, &mut biomes, |_| true).unwrap();
+    let chunk = parse_chunk_in_slot(
+        ColumnPos::new(0, 0),
+        &nbt_bytes(&root),
+        &mut blocks,
+        &mut biomes,
+        |_| true,
+    )
+    .unwrap()
+    .unwrap();
     assert!(chunk.decode_report.is_clean());
     let written = write_chunk(&chunk, -4, &blocks, &biomes).unwrap();
     let written = write::root(&written);
@@ -214,7 +222,8 @@ fn a_column_record_with_every_key_loads_and_writes_the_same_compound() {
 
 fn parse_error(root: &Compound) -> String {
     let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-    parse_chunk(&nbt_bytes(root), &mut blocks, &mut biomes, |_| true)
+    let slot = ColumnPos::new(0, 0);
+    parse_chunk_in_slot(slot, &nbt_bytes(root), &mut blocks, &mut biomes, |_| true)
         .unwrap_err()
         .to_string()
 }
@@ -332,7 +341,9 @@ fn read_ticks(list: &str, ticks: Vec<Tag>) -> Result<Chunk, String> {
     let mut root = chunk_nbt(0, 0, Vec::new());
     root.insert(list, ticks);
     let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-    parse_chunk(&nbt_bytes(&root), &mut blocks, &mut biomes, |_| true)
+    let slot = ColumnPos::new(0, 0);
+    parse_chunk_in_slot(slot, &nbt_bytes(&root), &mut blocks, &mut biomes, |_| true)
+        .map(Option::unwrap)
         .map_err(|error| error.to_string())
 }
 

@@ -5,9 +5,10 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries, Resolver};
+use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries};
 use mcrs_minecraft_resource::{Registered, ResourceKey};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::fluid_status::WAY_BELOW_MIN_Y;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
@@ -31,7 +32,7 @@ impl SurfaceIds {
         Self::from_lookup(|key| require_id(registries, key, diagnostics))
     }
 
-    pub fn from_lookup(
+    pub(crate) fn from_lookup(
         mut biome: impl FnMut(ResourceKey<'static, Biome>) -> Option<Id<Biome>>,
     ) -> Option<Self> {
         let eroded_badlands = biome(mcrs_minecraft_worldgen_key::biome_keys::ERODED_BADLANDS);
@@ -437,9 +438,7 @@ fn write_span(
         let lower = carved.map_or(bottom, |carved| carved + 1);
         if state != stone && lower <= upper {
             column.fill_strip(x, z, lower, upper, state);
-            if let Some(height) = tops.get_mut((z * 16 + x) as usize) {
-                *height = (*height).max(upper);
-            }
+            crate::column_fill::raise_top(tops, x, z, upper);
         }
         let Some(carved) = carved else {
             return;

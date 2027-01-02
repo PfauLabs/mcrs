@@ -85,7 +85,7 @@ fn run(
     };
     output.success(
         call.invocation,
-        Text::translate(success, vec![Text::text(entry.name)]),
+        Text::translate(success, vec![Text::plain(entry.name)]),
         Feedback::SourceAndOperators,
     );
     output.effect(&mut edits, edit);

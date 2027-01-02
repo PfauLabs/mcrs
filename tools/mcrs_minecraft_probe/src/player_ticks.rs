@@ -42,7 +42,7 @@ fn read_duration<H: Host>(
     prefix: &str,
     deadline: time::Instant,
 ) -> anyhow::Result<i64> {
-    let output = console_before(host, query, deadline)?;
+    let output = console_before(host, query, deadline, time::Instant::now)?;
     output
         .iter()
         .find_map(|line| line.strip_prefix(prefix))

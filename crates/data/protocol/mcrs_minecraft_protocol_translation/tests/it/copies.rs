@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol::frame::{
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9,
-    PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
+    EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9, PROTOCOL_1_21_11,
+    PROTOCOL_26_1,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundEntityPositionSync,
@@ -46,6 +46,7 @@ use mcrs_minecraft_team::{
     CollisionRule, NameTagVisibility, TeamAction, TeamOptions, TeamSettings,
 };
 use mcrs_minecraft_text::{HoverEvent, ItemHover, NamedColor, RawText, Text};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt, VarLong};
 
 use crate::capture::{CAPTURE, records_of, split};
 use crate::pipeline::{registry_id, spawn};
@@ -840,11 +841,11 @@ fn encoded(value: &impl Encode) -> Vec<u8> {
 }
 
 fn plain(value: &str) -> RawText<'static> {
-    raw_text(&Text::<ItemHover>::text(value.to_owned()))
+    raw_text(&Text::<ItemHover>::plain(value.to_owned()))
 }
 
 fn hovered(entity: &str) -> RawText<'static> {
-    let mut text = Text::<ItemHover>::text("x");
+    let mut text = Text::<ItemHover>::plain("x");
     text.style.hover_event = Some(HoverEvent::ShowEntity {
         id: entity.parse().unwrap(),
         uuid: Uuid::from_u128(0x00000001_00000002_00000003_00000004),

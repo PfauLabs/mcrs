@@ -9,8 +9,6 @@ pub struct BlockHost<F, E = ()> {
     entity: PhantomData<fn() -> E>,
 }
 
-pub(crate) type NoBlocks = fn(BlockPos) -> Option<BlockStateId>;
-
 impl<F: Fn(BlockPos) -> Option<BlockStateId>, E> BlockHost<F, E> {
     #[must_use]
     pub const fn new(lookup: F) -> Self {
@@ -19,17 +17,6 @@ impl<F: Fn(BlockPos) -> Option<BlockStateId>, E> BlockHost<F, E> {
             entity: PhantomData,
         }
     }
-}
-
-impl BlockHost<NoBlocks> {
-    #[must_use]
-    pub const fn none() -> Self {
-        Self::new(no_block)
-    }
-}
-
-fn no_block(_: BlockPos) -> Option<BlockStateId> {
-    None
 }
 
 impl<F: Fn(BlockPos) -> Option<BlockStateId>, E> LocationView for BlockHost<F, E> {

@@ -143,10 +143,6 @@ pub struct SessionPlacement {
 }
 
 impl SessionPlacement {
-    pub fn new(place: Place) -> Self {
-        Self { place }
-    }
-
     pub fn place(&self) -> Place {
         self.place
     }

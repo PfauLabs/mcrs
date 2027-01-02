@@ -87,6 +87,9 @@ Its files form three sets.
 - `sparse.rs` calls three crate-private functions of the view files: `section_inside`,
   `section_meets` and `walk`.
 
+**Superseded**: `SparseVolume` and `sparse.rs` are deleted, because nothing in production used them.
+The two facts above describe the code before the removal.
+
 ### `environment`
 
 | Set | Files | Edges |
@@ -290,6 +293,10 @@ directory `src/fixtures/vanilla` with four data files.
 
 ## Determination
 
+Superseded (2027-01-02): the repository no longer holds `SparseVolume`. No production code called
+it, and a public item without a production use goes. Git keeps the code for a bot world or a viewer.
+The text below is the earlier decision.
+
 The maintainer decided open question 2: `SparseVolume` stays. It is the one writable store of
 paletted sections with absent sections. `BoxVolume` is dense, and `Snapshot` is read-only. A bot
 world, a viewer and a test host need this store, so it is a library type. It moves to
@@ -365,6 +372,9 @@ method of the type that it tests: `SectionPos::intersects` and `SectionPos::is_i
 `BoundingBox`, and `SectionBox::visit` walks a volume. No function becomes public as a free
 function. `paletted.rs` also needs the two constructors of `Palette`: `Palette::uniform` and
 `Palette::listed` become public.
+
+**Superseded**: `sparse.rs` and `SparseVolume` are deleted, because nothing in production used them.
+The row `sparse` in the table of the sets and the text about `sparse.rs` describe the earlier code.
 
 RFD 14 names the sub-group directory `crates/data/storage` for `chunk`, `volume`, `heightmap`,
 `anvil` and `save`. The first step of the migration makes it, because `crates/data/world` is
@@ -841,7 +851,8 @@ time. No other two steps run together.
 1. `keys`: constant name lists in the catalog (proposed), or `Names::Reported`? Decided: constant
    name lists in the catalog. A proxy reads the names without a data pack, and a load reads no
    report file for them.
-2. `volume`: does `SparseVolume` stay? Decided: it stays (section "Determination").
+2. `volume`: does `SparseVolume` stay? Decided: it stays. Superseded: it is removed (section
+   "Determination").
 3. `nbt`: does the NBT form of a text component leave `text`? Does #707 wait? Decided by the
    author, determination 1 of the second text: it stays, and #707 waits for step 9.
 4. `anvil`: is a store of entity records or of point records planned? Decided by the author,
@@ -865,7 +876,7 @@ Open questions 5 and 8 wait for the maintainer. Question 8 blocks step 11 only.
 
 - A stand-alone tree after a step holds a crate that the pair table says it does not hold.
 - A glob import that the script did not read gives a witness a use of the other part.
-- A new user of `SparseVolume`, of a clock type alone, or of a region file alone.
+- A new user of a clock type alone, or of a region file alone.
 - A finding `shallow-module` on `nbt` after step 9. The estimate of this RFD is not a
   measurement.
 - A crate that takes `region_disk` for a disk item and that `engine_columns`, `engine_block` or

@@ -16,7 +16,7 @@ use crate::trunk::{Axis, TreeContext};
 pub struct Foliage(pub FoliagePlacer);
 
 impl Foliage {
-    pub fn base(&self) -> (&IntProvider, &IntProvider) {
+    pub(crate) fn base(&self) -> (&IntProvider, &IntProvider) {
         use FoliagePlacer::{
             Acacia, Blob, Bush, Cherry, DarkOak, Fancy, MegaJungle, MegaPine, Pine, Poplar,
             RandomSpread, Spruce,
@@ -37,7 +37,7 @@ impl Foliage {
         }
     }
 
-    pub fn foliage_height(&self, rng: &mut WorldgenRandom, tree_height: i32) -> i32 {
+    pub(crate) fn foliage_height(&self, rng: &mut WorldgenRandom, tree_height: i32) -> i32 {
         match &self.0 {
             FoliagePlacer::Blob { height, .. }
             | FoliagePlacer::Bush { height, .. }
@@ -57,7 +57,7 @@ impl Foliage {
         }
     }
 
-    pub fn foliage_radius(&self, rng: &mut WorldgenRandom, trunk_height: i32) -> i32 {
+    pub(crate) fn foliage_radius(&self, rng: &mut WorldgenRandom, trunk_height: i32) -> i32 {
         let (radius, _) = self.base();
         let radius = radius.sample(rng);
         match &self.0 {
@@ -66,7 +66,7 @@ impl Foliage {
         }
     }
 
-    pub fn create_foliage<W: WorldGenVolume>(
+    pub(crate) fn create_foliage<W: WorldGenVolume>(
         &self,
         cx: &mut TreeContext<'_>,
         site: &mut Site<'_, W>,

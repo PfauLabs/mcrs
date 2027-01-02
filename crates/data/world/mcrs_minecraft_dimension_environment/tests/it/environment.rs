@@ -6,13 +6,14 @@ use serde_json::json;
 use mcrs_minecraft_dimension_environment::environment::{
     DimensionAttributes, DimensionEnvironment, EnvironmentContext,
 };
-use mcrs_minecraft_environment::Timeline;
-use mcrs_minecraft_environment_attribute::{AttributeValue, PlainAttribute, PlainValue};
-use mcrs_minecraft_registries::{Named, Resolve, Resolver};
+use mcrs_minecraft_environment::{Timeline, WorldClocks};
+use mcrs_minecraft_environment_attribute::{PlainAttribute, PlainValue};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource::{Registered, ResourceLocation, TagKeyBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_resource_id::TagId;
+use mcrs_minecraft_resource_id::{Resolve, Resolver};
 use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
 
 use mcrs_minecraft_dimension_environment::dimension_type::{
@@ -42,7 +43,7 @@ impl Resolver for ShippedClocks {
     fn id<R: Registered>(
         &self,
         key: &ResourceKeyBuf<R>,
-    ) -> Result<Id<R>, mcrs_minecraft_registries::ResolveError> {
+    ) -> Result<Id<R>, mcrs_minecraft_resource_id::ResolveError> {
         let at = self
             .0
             .iter()
@@ -54,7 +55,7 @@ impl Resolver for ShippedClocks {
     fn tag<R: Registered>(
         &self,
         _: &TagKeyBuf<R>,
-    ) -> Result<TagId<R>, mcrs_minecraft_registries::ResolveError> {
+    ) -> Result<TagId<R>, mcrs_minecraft_resource_id::ResolveError> {
         Ok(TagId::checked(0, 1).unwrap())
     }
 
@@ -144,12 +145,21 @@ fn overworld() -> DimensionAttributes {
 }
 
 fn ticks_at(attributes: &DimensionAttributes, total_ticks: i64) -> Vec<i64> {
-    vec![total_ticks; attributes.clocks().len()]
+    let mut ticks = Vec::new();
+    attributes.clock_ticks(&WorldClocks::default(), &mut ticks);
+    ticks.fill(total_ticks);
+    ticks
+}
+
+fn sampled(attributes: &DimensionAttributes, attribute: A, ticks: &[i64]) -> PlainValue {
+    attributes
+        .plain_stack(PlainAttribute::try_from(attribute).unwrap())
+        .evaluate(&EnvironmentContext { ticks })
 }
 
 fn float(attributes: &DimensionAttributes, attribute: A, ticks: &[i64]) -> f32 {
-    match attributes.value(attribute, &EnvironmentContext { ticks }) {
-        AttributeValue::Plain(PlainValue::Float(value)) => value,
+    match sampled(attributes, attribute, ticks) {
+        PlainValue::Float(value) => value,
         other => panic!("{attribute:?} is not a float: {other:?}"),
     }
 }
@@ -160,11 +170,8 @@ fn an_attribute_no_layer_names_holds_its_default() {
     let ticks = ticks_at(&attributes, NOON);
     let gray = 153.0 / 255.0;
     assert_eq!(
-        attributes.value(
-            A::VisualNightVisionColor,
-            &EnvironmentContext { ticks: &ticks }
-        ),
-        AttributeValue::Plain(PlainValue::Rgb([gray, gray, gray]))
+        sampled(&attributes, A::VisualNightVisionColor, &ticks),
+        PlainValue::Rgb([gray, gray, gray])
     );
 }
 
@@ -174,18 +181,15 @@ fn the_dimension_type_entry_replaces_the_default() {
     let ticks = ticks_at(&attributes, NOON);
     let ten = 10.0 / 255.0;
     assert_eq!(
-        attributes.value(
-            A::VisualAmbientLightColor,
-            &EnvironmentContext { ticks: &ticks }
-        ),
-        AttributeValue::Plain(PlainValue::Rgb([ten, ten, ten]))
+        sampled(&attributes, A::VisualAmbientLightColor, &ticks),
+        PlainValue::Rgb([ten, ten, ten])
     );
 }
 
 #[test]
 fn a_dimension_with_no_timelines_holds_its_values_at_every_tick() {
     let attributes = build("overworld.json", &[]);
-    assert!(attributes.clocks().is_empty());
+    assert_eq!(ticks_at(&attributes, NOON), Vec::<i64>::new());
     assert_eq!(
         float(&attributes, A::GameplaySkyLightLevel, &[]),
         float(&attributes, A::GameplaySkyLightLevel, &[MIDNIGHT])

@@ -1,3 +1,5 @@
+use crate::mock_connection::{Outgoing, placed_at};
+use crate::routed_inputs::routed_control;
 use crate::support::{test_item_table, test_registries};
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
@@ -6,6 +8,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, Query, ResMut, System};
 use bytes::BytesMut;
+use mcrs_minecraft_connection_fixtures::PlayedConnection;
 use mcrs_minecraft_core::{MainArm, VERSION};
 use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
@@ -37,10 +40,10 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::{Compound, TagRef};
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
+use mcrs_minecraft_network::{Inbound, InboundSender};
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardedIdentity, ForwardingSecret};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -61,9 +64,7 @@ use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
@@ -73,6 +74,7 @@ use mcrs_minecraft_vanilla_access::AccessPlugin;
 use mcrs_minecraft_vanilla_chat::{
     JoinAnnouncement, JoinAnnouncerPlugin, LeaveAnnouncement, LeaveAnnouncerPlugin,
 };
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 use smallvec::SmallVec;
 use std::path::Path;
 use std::slice;
@@ -117,7 +119,7 @@ fn server_tick(app: &mut App) {
 
 struct Client {
     connection: Entity,
-    outgoing: OutboundReceiver,
+    outgoing: Outgoing,
     _inbound: InboundSender,
     decoder: PacketDecoder,
     compression: CompressionThreshold,
@@ -134,7 +136,7 @@ impl Client {
         {
             con.raw.flush().unwrap();
         }
-        while let Ok(blob) = self.outgoing.try_recv() {
+        for blob in &mut self.outgoing {
             self.decoder.queue_bytes(BytesMut::from(&blob[..]));
         }
         std::iter::from_fn(|| {
@@ -172,8 +174,11 @@ fn connect_with(app: &mut App, profile: &'static EndpointProfile) -> Client {
 }
 
 fn connect_in(app: &mut App, profile: &'static EndpointProfile, state: ConnectionState) -> Client {
-    let (raw, mut outgoing, inbound) = mock_connection::make_mock_raw_connection_full();
-    let mut raw = raw.with_profile(profile);
+    let PlayedConnection {
+        mut raw,
+        sent: mut outgoing,
+        inbound,
+    } = PlayedConnection::new(Inbound::FromClient, profile).unwrap();
     mock_connection::bring_client_to(state, &mut raw, &mut outgoing);
     let connection = app
         .world_mut()
@@ -243,11 +248,9 @@ fn dimension(app: &mut App) -> Entity {
     dim
 }
 
-fn last_despawn(app: &App, dim: Entity) -> Option<InboundPlayerDespawn> {
-    app.world()
-        .resource::<DimInputs>()
-        .control(dim)
-        .iter()
+fn last_despawn(app: &mut App, dim: Entity) -> Option<InboundPlayerDespawn> {
+    routed_control(app.world_mut(), dim)
+        .into_iter()
         .rev()
         .find_map(|message| match message {
             ToDim::Despawn(despawn) => Some(despawn.clone()),
@@ -331,7 +334,7 @@ fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
         .writer(&mut ConnectionBuffers::default())
         .write_packet(&large);
     con.raw.flush().unwrap();
-    let mut wire = BytesMut::from(&client.outgoing.try_recv().unwrap()[..]);
+    let mut wire = BytesMut::from(&client.outgoing.next().unwrap()[..]);
     let frame = mcrs_minecraft_protocol::frame::split_frame(&mut wire).unwrap();
     let mut uncompressed = Vec::new();
     large.encode_with_id(&mut uncompressed).unwrap();
@@ -460,7 +463,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
     enter_play(&mut app, &mut first);
     app.world_mut()
         .entity_mut(first_anchor)
-        .insert(SessionPlacement::new(Place::InDim(dim)));
+        .insert(placed_at(Place::InDim(dim)));
 
     let mut second = connect(&mut app);
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());
@@ -470,7 +473,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
         duplicate_login()
     );
     assert!(!connected(&app, &first));
-    let Some(despawn) = last_despawn(&app, dim) else {
+    let Some(despawn) = last_despawn(&mut app, dim) else {
         panic!("the first player's dimension is not told to let it go");
     };
     assert_eq!(despawn.session, first_session);
@@ -518,7 +521,7 @@ fn greet_steve_and_hide_guest(mut join: On<JoinAnnouncement>, profiles: Query<&G
         return;
     };
     if profile.id == STEVE {
-        join.message = Some(Text::text("Welcome, Steve"));
+        join.message = Some(Text::plain("Welcome, Steve"));
         join.audience = PacketTarget::PlayerSet(SmallVec::new());
     } else if profile.id == GUEST {
         join.message = None;
@@ -557,7 +560,7 @@ fn an_observer_changes_or_removes_the_join_and_leave_messages() {
             STEVE,
             Some((
                 PacketTarget::PlayerSet(SmallVec::new()),
-                Text::text("Welcome, Steve"),
+                Text::plain("Welcome, Steve"),
             )),
             Some(line("multiplayer.player.left", "Steve", STEVE)),
         ),
@@ -630,12 +633,12 @@ fn a_login_that_times_out_leaves_the_next_one_waiting_for_the_same_save() {
     enter_play(&mut app, &mut first);
     app.world_mut()
         .entity_mut(first_anchor)
-        .insert(SessionPlacement::new(Place::InDim(dim)));
+        .insert(placed_at(Place::InDim(dim)));
 
     let mut second = connect(&mut app);
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());
     run_pending_flush(app.world_mut());
-    assert!(last_despawn(&app, dim).is_some());
+    assert!(last_despawn(&mut app, dim).is_some());
 
     for _ in 0..600 {
         server_tick(&mut app);
@@ -778,11 +781,8 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         duplicate_login()
     );
     app.update();
-    let spawned: Vec<PlayerSession> = app
-        .world()
-        .resource::<DimInputs>()
-        .control(dim)
-        .iter()
+    let spawned: Vec<PlayerSession> = routed_control(app.world_mut(), dim)
+        .into_iter()
         .filter_map(|message| match message {
             ToDim::Spawn(spawn) => Some(spawn.session),
             _ => None,
@@ -805,20 +805,14 @@ fn finish_file_read(app: &mut App) {
     app.update();
 }
 
-fn spawned_health(app: &App, dim: Entity, session: PlayerSession) -> Option<f32> {
-    let snapshot = app
-        .world()
-        .resource::<DimInputs>()
-        .control(dim)
-        .iter()
+fn spawned_health(app: &mut App, dim: Entity, session: PlayerSession) -> Option<f32> {
+    let snapshot = routed_control(app.world_mut(), dim)
+        .into_iter()
         .find_map(|message| match message {
             ToDim::Spawn(spawn) if spawn.session == session => Some(&spawn.snapshot),
             _ => None,
         })?;
-    match snapshot.get("Health")? {
-        TagRef::Float(health) => Some(health),
-        _ => None,
-    }
+    snapshot.get_as::<f32>(&["Health"]).unwrap()
 }
 
 #[test]
@@ -839,7 +833,7 @@ fn login_join_004_a_session_enters_with_the_file_that_a_session_before_it_saved(
 
     send(&mut app, &first, &ServerboundFinishConfiguration);
     app.update();
-    assert_eq!(spawned_health(&app, dim, first_session), Some(5.0));
+    assert_eq!(spawned_health(&mut app, dim, first_session), Some(5.0));
 
     app.world_mut().despawn(first.connection);
     app.update();
@@ -857,7 +851,7 @@ fn login_join_004_a_session_enters_with_the_file_that_a_session_before_it_saved(
     app.update();
     finish_file_read(&mut app);
 
-    let entered = spawned_health(&app, dim, second_session);
+    let entered = spawned_health(&mut app, dim, second_session);
     let _ = std::fs::remove_dir_all(save);
     assert_eq!(entered, Some(9.0));
 }
@@ -988,15 +982,8 @@ fn configuration_frames_sent_with_the_login_acknowledgement_count_no_decode_faul
         .get_mut::<ServerSideConnection>(connection)
         .unwrap();
     assert!(matches!(socket.raw.try_recv(), Ok(None)));
-    let counts = app.world().resource::<PacketDispatcher>();
-    for state in [ConnectionState::Login, ConnectionState::Configuration] {
-        let counts = counts.counts_for(EndpointProfile::NATIVE, state).unwrap();
-        assert_eq!(
-            (counts.failures_total(), counts.unknown()),
-            (0, 0),
-            "{state:?}"
-        );
-    }
+    let packets = app.world().resource::<PacketDispatcher>();
+    assert_eq!(packets.refused().collect::<Vec<_>>(), []);
 }
 
 fn bans(test: &str, file: &str) -> BanList {
@@ -1198,10 +1185,6 @@ fn wl_join_004_an_operator_that_is_not_listed_joins() {
     hello(&mut app, "Steve", Uuid::new_v4());
 }
 
-fn not_whitelisted() -> Text {
-    Text::translate("multiplayer.disconnect.not_whitelisted", Vec::new())
-}
-
 fn in_play(app: &mut App, name: &str) -> Client {
     let mut client = connect(app);
     send_hello(app, &client, name, Uuid::new_v4());
@@ -1305,120 +1288,29 @@ fn ban_exp_001_a_new_ban_does_not_disconnect_a_player_whose_ban_has_expired() {
     assert!(steve.received(&mut app).is_empty());
 }
 
-fn turn_the_check_on(app: &mut App) {
-    app.world_mut().trigger(EditWhitelist::SetEnabled(true));
-    app.update();
-    run_pending_flush(app.world_mut());
-}
-
 #[test]
-fn wl_enf_001_without_enforcement_a_player_that_is_not_listed_stays() {
+fn wl_enf_001_a_change_to_the_whitelist_does_not_disconnect_an_online_player() {
     let mut app = server(None);
-    app.insert_resource(Whitelist::default());
+    app.insert_resource(Whitelist::new([WhitelistEntry {
+        uuid: STEVE,
+        name: "Steve".to_owned(),
+    }]));
     let mut client = in_play(&mut app, "Steve");
 
-    turn_the_check_on(&mut app);
-
-    assert!(connected(&app, &client));
-    assert!(client.received(&mut app).is_empty());
-}
-
-#[test]
-fn wl_enf_002_with_enforcement_only_a_player_that_is_not_listed_is_disconnected() {
-    let mut app = server(None);
-    app.insert_resource(
-        Whitelist::new([WhitelistEntry {
-            uuid: GUEST,
-            name: "Guest".to_owned(),
-        }])
-        .enforced(true),
-    );
-    let mut steve = in_play(&mut app, "Steve");
-    let mut guest = in_play(&mut app, "Guest");
-
-    turn_the_check_on(&mut app);
-
-    assert_eq!(
-        mock_connection::play_disconnect_reason(&steve.received(&mut app)),
-        not_whitelisted()
-    );
-    assert!(!connected(&app, &steve));
-    assert!(connected(&app, &guest));
-    assert!(guest.received(&mut app).is_empty());
-}
-
-#[test]
-fn wl_enf_002_a_remove_disconnects_with_the_check_on_and_not_with_the_check_off() {
-    for (enabled, stays) in [(true, false), (false, true)] {
-        let mut app = server(None);
-        app.insert_resource(
-            Whitelist::new([WhitelistEntry {
-                uuid: STEVE,
-                name: "Steve".to_owned(),
-            }])
-            .enabled(enabled)
-            .enforced(true),
-        );
-        let client = in_play(&mut app, "Steve");
-        app.update();
-
-        app.world_mut().trigger(EditWhitelist::Remove(STEVE));
+    for edit in [
+        EditWhitelist::SetEnabled(true),
+        EditWhitelist::Remove(STEVE),
+        EditWhitelist::Reload,
+    ] {
+        app.world_mut().trigger(edit.clone());
         app.update();
         run_pending_flush(app.world_mut());
 
-        assert_eq!(connected(&app, &client), stays, "{enabled}");
+        assert!(connected(&app, &client), "{edit:?}");
+        assert!(client.received(&mut app).is_empty(), "{edit:?}");
     }
-}
 
-#[test]
-fn wl_enf_002_a_player_after_the_login_finished_gets_the_packet_of_configuration() {
-    let mut app = server(None);
-    app.insert_resource(Whitelist::default().enforced(true));
-    let mut client = connect(&mut app);
-    send_hello(&mut app, &client, "Steve", Uuid::new_v4());
-    client.received(&mut app);
-
-    turn_the_check_on(&mut app);
-
-    assert_eq!(
-        configuration_disconnect_reason(&client.received(&mut app)),
-        not_whitelisted()
-    );
-}
-
-#[test]
-fn wl_enf_003_enforcement_also_disconnects_an_operator_that_is_not_listed() {
-    let mut app = server(None);
-    app.insert_resource(Whitelist::default().enforced(true));
-    app.insert_resource(OpList::new([OpListEntry {
-        uuid: STEVE,
-        name: "Steve".to_owned(),
-        level: 4,
-        bypasses_player_limit: false,
-    }]));
-    let client = in_play(&mut app, "Steve");
-
-    turn_the_check_on(&mut app);
-
-    assert!(!connected(&app, &client));
-}
-
-#[test]
-fn wl_enf_003_an_add_does_not_disconnect_an_operator_that_is_not_listed() {
-    let mut app = server(None);
-    app.insert_resource(Whitelist::default().enabled(true).enforced(true));
-    app.insert_resource(OpList::new([OpListEntry {
-        uuid: STEVE,
-        name: "Steve".to_owned(),
-        level: 4,
-        bypasses_player_limit: false,
-    }]));
-    let client = in_play(&mut app, "Steve");
-
-    app.world_mut()
-        .trigger(EditWhitelist::Add(WhitelistEntry::offline("Guest")));
-    app.update();
-
+    assert_not_whitelisted(&mut app, "Steve");
     assert!(connected(&app, &client));
 }
 
@@ -1567,7 +1459,7 @@ fn fwd_chk_001_a_refused_forwarding_answer_ends_the_login_with_its_reason() {
         (
             None,
             None,
-            serde_json::to_value(Text::<ItemHover>::text(
+            serde_json::to_value(Text::<ItemHover>::plain(
                 "This server requires you to connect with Velocity.",
             ))
             .unwrap(),
@@ -1575,7 +1467,7 @@ fn fwd_chk_001_a_refused_forwarding_answer_ends_the_login_with_its_reason() {
         (
             None,
             Some(&flipped),
-            serde_json::to_value(Text::<ItemHover>::text("Unable to verify player details"))
+            serde_json::to_value(Text::<ItemHover>::plain("Unable to verify player details"))
                 .unwrap(),
         ),
     ];

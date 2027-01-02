@@ -3,12 +3,12 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, PositionPath,
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_registry_fixtures::test_corpus;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::passengers::set_passengers;

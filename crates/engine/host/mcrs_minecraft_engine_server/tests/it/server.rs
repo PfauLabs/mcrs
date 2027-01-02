@@ -9,17 +9,23 @@ use crate::empty_noise::empty_noise;
 use bevy_app::{App, AppExit, Update};
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_server::{
-    BoundAddress, DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin,
-    run_server_loop, spawn_server_thread,
+    DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, run_server_loop,
 };
-use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_network::join::{Join, OnlineLogin, join};
+use mcrs_minecraft_engine_world::spawn_server_thread;
+use mcrs_minecraft_network::join::{
+    Configuration, ConfigurationStep, Cookies, Join, OnlineLogin, VanillaPack, client_information,
+    log_in,
+};
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_protocol::configuration::{
+    ServerboundClientInformation, ServerboundFinishConfiguration,
+};
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use tokio::net::TcpStream;
 
 pub async fn begin_login(
@@ -132,10 +138,31 @@ impl RunningServer {
         }
     }
 
-    pub async fn join(&self) -> RawConnection {
-        let io = PacketIo::connect(self.address).await.unwrap();
-        let joined = join(io, join_request(self.address, "Bot")).await.unwrap();
-        joined.connection
+    pub async fn join(&self) -> PacketIo<TcpStream> {
+        let mut io = PacketIo::connect(self.address).await.unwrap();
+        let request = join_request(self.address, "Bot");
+        log_in(&mut io, &request).await.unwrap();
+        let information = client_information(request.view_distance);
+        io.send_packet(&ServerboundClientInformation(information))
+            .await
+            .unwrap();
+        let mut configuration = Configuration::default();
+        let mut cookies = Cookies::default();
+        loop {
+            let (id, body) = io.recv_frame().await.unwrap();
+            let step = configuration.read(id, &body, VanillaPack::Absent, &mut cookies, &mut io);
+            let step = step.unwrap();
+            io.flush().await.unwrap();
+            match step {
+                ConfigurationStep::Pending => {}
+                ConfigurationStep::Finished(_) => break,
+                ConfigurationStep::Refused(reason) => panic!("{reason:?}"),
+            }
+        }
+        io.send_packet(&ServerboundFinishConfiguration)
+            .await
+            .unwrap();
+        io
     }
 
     pub fn stop(mut self) {

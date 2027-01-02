@@ -1,11 +1,4 @@
 #![cfg_attr(not(test), no_std)]
-#![cfg_attr(
-    test,
-    expect(
-        clippy::disallowed_methods,
-        reason = "a test rewrites the generated shader header when asked through the environment"
-    )
-)]
 
 mod draw_kind;
 pub mod face_shade;

@@ -1,7 +1,8 @@
-use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide, Result, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketSide};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Encode, Result, VarInt};
 
 use crate::entry_bytes::EntryBytes;
 

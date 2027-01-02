@@ -1,9 +1,10 @@
 use bytes::BytesMut;
-use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundMoveEntityPos, ClientboundMoveEntityPosRot, ClientboundMoveEntityRot, VecDelta,
 };
 use mcrs_minecraft_protocol_field::ByteAngle;
+use mcrs_minecraft_wire::VarInt;
 
 pub(crate) const MOVED: f64 = 7.629_394_5e-6_f32 as f64;
 

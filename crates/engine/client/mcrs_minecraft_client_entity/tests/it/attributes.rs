@@ -13,12 +13,13 @@ use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 use crate::{Client, add_entity};
 

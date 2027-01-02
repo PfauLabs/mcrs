@@ -4,7 +4,7 @@ use std::mem;
 
 use mcrs_minecraft_datapack::{
     PackContent, PackDiagnostic, PackFile, PackFiles, PackSource, PackStack, RootPacks,
-    SelectedStack, StackedPack,
+    SelectedStack,
 };
 use mcrs_minecraft_game_registries::registries::{
     DATAPACK_REPORT, REGISTRY_REPORT, Reports, declarations,
@@ -40,7 +40,7 @@ pub fn load_stacked(
     load_packs(source, builder, additions)
 }
 
-pub fn load_packs(
+fn load_packs(
     source: &dyn PackSource,
     builder: RegistriesBuilder,
     additions: RegistryAdditions,
@@ -95,11 +95,7 @@ pub fn load(
         listing.visible,
         &mut diagnostics,
     );
-    let loader = Loader {
-        stack,
-        routed,
-        fresh: builder.previous().is_none(),
-    };
+    let loader = Loader { stack, routed };
     match builder.build(loader) {
         Ok((registries, loaded)) => {
             diagnostics.extend(loaded);
@@ -121,7 +117,6 @@ struct Files<'f> {
 struct Loader<'a, 'f> {
     stack: &'a PackStack,
     routed: HashMap<ResourceLocationBuf, Files<'f>>,
-    fresh: bool,
 }
 
 impl<'f> RegistryInput<'f> for Loader<'_, 'f> {
@@ -150,11 +145,11 @@ impl<'f> RegistryInput<'f> for Loader<'_, 'f> {
             entries,
             files,
             self.stack,
-            self.fresh && declaration.stage() != Stage::Static,
+            declaration.stage() != Stage::Static,
         )
     }
 
-    fn origins(&self, _stage: Stage) -> Vec<Origin> {
+    fn origins(&self) -> Vec<Origin> {
         (self.stack.packs().iter())
             .map(|pack| Origin::new(pack.id(), pack.known_pack().is_some()))
             .collect()
@@ -202,7 +197,6 @@ fn route<'f>(
         let Some(name) = name else {
             diagnostics.extend([Diagnostic::Pack(PackDiagnostic::InvalidFileName {
                 pack: pack_id(stack, file.pack),
-                zip: stack.get(file.pack).is_some_and(StackedPack::is_zip),
                 namespace: file.namespace.to_owned(),
                 path: file.relative.to_owned(),
             })]);

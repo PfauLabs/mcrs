@@ -28,12 +28,12 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundPlayerAbilities,
 };
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_wire::VarInt;
 use tracing::{debug, info};
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -79,7 +79,8 @@ pub(crate) fn consume_inbound_player_spawn(
         let op_level = ops.level_of(&profile.id, *default_op_level);
         let arrival = Arrival::absolute(transform);
         let mut teleport_state = TeleportSync::default();
-        let login_teleport_id = teleport_state.sent(transform, level.game_time());
+        let login_teleport_id =
+            teleport_state.sent(transform, arrival.relative(), level.game_time());
         let new_entity = spawn_player_entity(
             commands.reborrow(),
             spawn,

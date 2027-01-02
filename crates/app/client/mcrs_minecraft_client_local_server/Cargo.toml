@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_client_connection.workspace = true
@@ -78,4 +79,4 @@ test-support = [
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_resource_fixtures.workspace = true

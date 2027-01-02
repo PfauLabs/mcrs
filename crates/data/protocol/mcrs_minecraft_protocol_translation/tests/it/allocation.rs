@@ -1,6 +1,5 @@
 use crate::unknown_names::compound;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::nbt::Tag;
@@ -16,6 +15,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, Selector, up};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
+use mcrs_minecraft_wire::Encode;
 use mcrs_test_alloc::allocations;
 
 use crate::pipeline::{Pipeline, ZOMBIE, packet, registry_id, spawn, var_int};

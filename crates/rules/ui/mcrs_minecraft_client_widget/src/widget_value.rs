@@ -5,5 +5,4 @@ pub enum WidgetValue<'a> {
     Number(f64),
     Int(i32),
     Choice(usize),
-    Bool(bool),
 }

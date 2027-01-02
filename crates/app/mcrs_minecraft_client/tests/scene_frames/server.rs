@@ -5,7 +5,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use mcrs_minecraft_fixtures::free_port;
+use mcrs_minecraft_dev_machine::free_port;
 
 use crate::scene::World;
 

@@ -6,7 +6,7 @@ use glam::DVec3;
 use mcrs_minecraft_boss_bar::BossBarFlags;
 use mcrs_minecraft_protocol::table::Decoded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{ConnectionState, PacketSide, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     BossBarOperation, ClientboundBossEvent, ClientboundMapItemData, ClientboundSetPlayerTeam,
 };
@@ -18,6 +18,7 @@ use mcrs_minecraft_team::{
     CollisionRule, NameTagVisibility, TeamAction, TeamOptions, TeamSettings,
 };
 use mcrs_minecraft_text::{ItemHover, NamedColor, RawText, Text};
+use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 
 use crate::common::{encoded, hex};
@@ -125,7 +126,7 @@ enum Expected {
 }
 
 fn text(value: &str) -> RawText<'static> {
-    raw_text(&Text::<ItemHover>::text(value.to_owned())).expect("the text encodes")
+    raw_text(&Text::<ItemHover>::plain(value.to_owned())).expect("the text encodes")
 }
 
 fn team_update(prefix: &str, color: NamedColor) -> ClientboundGamePacket<'static> {

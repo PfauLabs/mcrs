@@ -52,7 +52,7 @@ impl CellLattice {
         stride: usize,
         rows: usize,
     ) -> Option<()> {
-        let stride_of_volume = self.volume.len();
+        let stride_of_volume = self.volume.point_count();
         let first = self.volume.index_unchecked(x, 0, z);
         for k in 0..self.width {
             let at = k * stride_of_volume + first;
@@ -68,7 +68,7 @@ impl CellLattice {
         let first = self.volume.index_unchecked(x, 0, z);
         out.clear();
         for k in 0..self.width {
-            let at = k * self.volume.len() + first;
+            let at = k * self.volume.point_count() + first;
             out.extend_from_slice(self.values.get(at..at + rows)?);
         }
         Some(rows)
@@ -88,11 +88,15 @@ impl CellLattice {
                     .volume
                     .index_unchecked(origin.x + x, origin.y, origin.z + z);
                 for k in 0..self.width {
-                    let source = block
-                        .values
-                        .get(k * block.volume.len() + from..k * block.volume.len() + from + rows)?;
-                    let at = k * self.volume.len() + to;
-                    self.values.get_mut(at..at + rows)?.copy_from_slice(source);
+                    let source = block.values.get(
+                        k * block.volume.point_count() + from
+                            ..k * block.volume.point_count() + from + rows,
+                    )?;
+                    let at = k * self.volume.point_count() + to;
+                    let target = self.values.get_mut(at..at + rows)?;
+                    for (value, &bound) in target.iter_mut().zip(source) {
+                        *value = bound;
+                    }
                 }
             }
         }
@@ -126,7 +130,7 @@ impl CellLattice {
         self.volume = *volume;
         self.width = width;
         self.values.clear();
-        self.values.resize(width * volume.len(), 0.0);
+        self.values.resize(width * volume.point_count(), 0.0);
     }
 
     #[inline]
@@ -135,7 +139,7 @@ impl CellLattice {
         items: impl ExactSizeIterator<Item = T>,
         mut fill: impl FnMut(T, &SampleGrid, &mut [f32]) -> bool,
     ) -> bool {
-        let Some(count) = NonZeroUsize::new(self.volume.len()) else {
+        let Some(count) = NonZeroUsize::new(self.volume.point_count()) else {
             return false;
         };
         if Some(self.values.len()) != items.len().checked_mul(count.get()) {
@@ -148,7 +152,7 @@ impl CellLattice {
     }
 
     pub(crate) fn pin(&self, ws: &mut Workspace, cells: impl Iterator<Item = Option<usize>>) {
-        let Some(count) = NonZeroUsize::new(self.volume.len()) else {
+        let Some(count) = NonZeroUsize::new(self.volume.point_count()) else {
             return;
         };
         let mut rest = self.values.as_slice();
@@ -177,12 +181,12 @@ impl CellLattice {
     }
 
     fn row(&self, k: usize) -> Option<&[f32]> {
-        let stride = self.volume.len();
+        let stride = self.volume.point_count();
         self.values.get(k * stride..(k + 1) * stride)
     }
 }
 
-pub fn sampled_range(cell: IVec3, corner: impl Fn(i32, i32, i32) -> f32) -> Interval {
+fn sampled_range(cell: IVec3, corner: impl Fn(i32, i32, i32) -> f32) -> Interval {
     let inv_xz = 1.0 / cell.x as f32;
     let inv_y = 1.0 / cell.y as f32;
     let (c000, c001) = (corner(0, 0, 0), corner(0, 0, 1));
@@ -247,6 +251,7 @@ pub(crate) fn interpolation_hull(corners: Interval, cell_y: i32) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::UVec3;
     use mcrs_minecraft_core::Axis;
     use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
     use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, Axes};
@@ -307,15 +312,15 @@ mod tests {
                 for base_y in [-64, -8, 0, 24, 56] {
                     let origin = IVec3::new(base_x, base_y, base_z);
 
-                    let lattice = SampleGrid::new(IVec3::splat(2), origin, STEP);
-                    let mut corners = vec![0.0f32; lattice.len()];
+                    let lattice = SampleGrid::new(UVec3::splat(2), origin, STEP);
+                    let mut corners = vec![0.0f32; lattice.point_count()];
                     program.fill(&mut ws, &lattice, 0, &mut corners);
                     let bound = sampled_range(CELL, |dx, dy, dz| {
                         corners[lattice.index_unchecked(dx, dy, dz)]
                     });
 
-                    let blocks = SampleGrid::dense(CELL, origin);
-                    let mut values = vec![0.0f32; blocks.len()];
+                    let blocks = SampleGrid::dense(CELL.as_uvec3(), origin);
+                    let mut values = vec![0.0f32; blocks.point_count()];
                     program.fill(&mut ws, &blocks, 0, &mut values);
 
                     for (at, &value) in values.iter().enumerate() {
@@ -377,8 +382,8 @@ mod tests {
         .expect("one axis set and one range per node");
         let mut ws = Workspace::new();
 
-        let lattice = SampleGrid::new(IVec3::splat(2), IVec3::ZERO, STEP);
-        let mut corners = vec![0.0f32; lattice.len()];
+        let lattice = SampleGrid::new(UVec3::splat(2), IVec3::ZERO, STEP);
+        let mut corners = vec![0.0f32; lattice.point_count()];
         program.fill(&mut ws, &lattice, 0, &mut corners);
         let mut hull = Vec::new();
         CellLattice {
@@ -388,8 +393,8 @@ mod tests {
         }
         .corner_bounds(IVec3::ZERO, &mut hull);
 
-        let blocks = SampleGrid::dense(CELL, IVec3::ZERO);
-        let mut values = vec![0.0f32; blocks.len()];
+        let blocks = SampleGrid::dense(CELL.as_uvec3(), IVec3::ZERO);
+        let mut values = vec![0.0f32; blocks.point_count()];
         program.fill(&mut ws, &blocks, 0, &mut values);
         for (at, &value) in values.iter().enumerate() {
             assert!(

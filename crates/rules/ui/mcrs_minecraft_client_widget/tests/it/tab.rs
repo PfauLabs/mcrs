@@ -1,3 +1,4 @@
+use crate::modifiers::CONTROL;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{PointerButton, WidgetKind, Widgets};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
@@ -21,7 +22,7 @@ fn tabs(active: &[bool]) -> TabBar {
 }
 
 fn control_shift() -> KeyModifiers {
-    let mut modifiers = KeyModifiers::CONTROL;
+    let mut modifiers = CONTROL;
     modifiers.shift = true;
     modifiers
 }
@@ -146,7 +147,7 @@ const ALL: &[bool] = &[true, true, true];
 const MIDDLE_OFF: &[bool] = &[true, false, true];
 const ONLY_FIRST: &[bool] = &[true, false, false];
 const TAB: (GuiKey, KeyModifiers) = (GuiKey::Tab, KeyModifiers::NONE);
-const CTRL_TAB: (GuiKey, KeyModifiers) = (GuiKey::Tab, KeyModifiers::CONTROL);
+const CTRL_TAB: (GuiKey, KeyModifiers) = (GuiKey::Tab, CONTROL);
 
 fn run(
     active: &[bool],
@@ -167,7 +168,7 @@ fn run(
 
 #[test]
 fn ctrl_keys_change_the_current_tab() {
-    let ctrl = |digit| (GuiKey::Digit(digit), KeyModifiers::CONTROL);
+    let ctrl = |digit| (GuiKey::Digit(digit), CONTROL);
     let cases = [
         ("ctrl 1", ALL, 2, ctrl(1), 0, 1),
         ("ctrl 3", ALL, 0, ctrl(3), 2, 1),

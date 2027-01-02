@@ -96,14 +96,14 @@ impl ColumnStore {
         self.columns.is_empty() && self.dimension.is_none() && self.kept.is_none()
     }
 
-    pub fn set_unlit_light(&mut self, mode: UnlitColumnLight) {
+    pub(crate) fn set_unlit_light(&mut self, mode: UnlitColumnLight) {
         self.unlit_light = mode;
         if mode == UnlitColumnLight::Off {
             self.unlit_arrivals.clear();
         }
     }
 
-    pub fn unlit_light(&self) -> UnlitColumnLight {
+    pub(crate) fn unlit_light(&self) -> UnlitColumnLight {
         self.unlit_light
     }
 
@@ -206,7 +206,7 @@ impl ColumnStore {
         );
     }
 
-    pub fn set_sign(&mut self, at: BlockPos, update: SignUpdate) -> bool {
+    pub(crate) fn set_sign(&mut self, at: BlockPos, update: SignUpdate) -> bool {
         let Some(column) = self.columns.get_mut(&ColumnPos::from(at)) else {
             return false;
         };
@@ -218,7 +218,7 @@ impl ColumnStore {
         true
     }
 
-    pub fn remove_sign(&mut self, at: BlockPos) -> bool {
+    pub(crate) fn remove_sign(&mut self, at: BlockPos) -> bool {
         let Some(column) = self.columns.get_mut(&ColumnPos::from(at)) else {
             return false;
         };
@@ -230,7 +230,7 @@ impl ColumnStore {
         true
     }
 
-    pub fn has_sign(&self, at: BlockPos) -> bool {
+    pub(crate) fn has_sign(&self, at: BlockPos) -> bool {
         self.columns
             .get(&ColumnPos::from(at))
             .is_some_and(|column| column.has_sign(at))
@@ -340,7 +340,6 @@ mod tests {
     use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_chunk::{VoxelId, direct_bits, encode_container};
     use mcrs_minecraft_item::DyeColor;
-    use mcrs_minecraft_protocol::{Decode, VarInt};
     use mcrs_minecraft_protocol_clientbound::chunk::{
         ChunkData, ChunkDataBlockEntity, ChunkSection, ColumnBiomesData, LightData,
     };
@@ -348,6 +347,7 @@ mod tests {
         ClientboundLevelChunkWithLight, ClientboundLightUpdate,
     };
     use mcrs_minecraft_protocol_clientbound::light_codec::unpack_light_data;
+    use mcrs_minecraft_wire::{Decode, VarInt};
 
     use super::*;
     use crate::column_fixtures::{

@@ -152,12 +152,12 @@ mod tests {
     use mcrs_minecraft_entity_library::{SKIN_SIDE, TextureImage};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual_frame::EntityLight;
+    use mcrs_minecraft_resource_fixtures::entity_pack;
 
     use super::*;
     use crate::entity_assets::DEFAULT_SKINS;
     use crate::test_entity::living_entity;
     use crate::{EntityPasses, EntitySlot, EntityViewPlugin, SlotArena};
-    use mcrs_minecraft_entity_library::EntityPack;
 
     #[test]
     fn a_player_draws_its_skin_layer_and_the_default_skin_of_its_model_without_a_skin() {
@@ -168,11 +168,7 @@ mod tests {
             height: SKIN_SIDE,
             rgba: vec![255; (SKIN_SIDE * SKIN_SIDE * 4) as usize],
         });
-        assets.add_pack(
-            EntityPack::corpus().unwrap().clone(),
-            defaults.to_vec(),
-            2048,
-        );
+        assets.add_pack(entity_pack().clone(), defaults.to_vec(), 2048);
         let (definition, player) = assets.pack.entity("minecraft:player").unwrap();
         let tables = &assets.library.definitions[definition];
         assert!(tables.program.is_ok(), "{:?}", tables.program);

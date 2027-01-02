@@ -26,10 +26,6 @@ impl<T> Default for PriorityColumns<T> {
 }
 
 impl<T> PriorityColumns<T> {
-    pub fn len(&self) -> usize {
-        self.columns.len()
-    }
-
     pub fn is_empty(&self) -> bool {
         self.columns.is_empty()
     }
@@ -38,11 +34,11 @@ impl<T> PriorityColumns<T> {
         self.columns.contains_key(&column)
     }
 
-    pub fn priority_of(&self, column: ColumnPos) -> Option<Priority> {
+    pub(crate) fn priority_of(&self, column: ColumnPos) -> Option<Priority> {
         self.columns.get(&column).map(|(priority, _)| *priority)
     }
 
-    pub fn get(&self, column: ColumnPos) -> Option<&T> {
+    pub(crate) fn get(&self, column: ColumnPos) -> Option<&T> {
         self.columns.get(&column).map(|(_, work)| work)
     }
 
@@ -77,17 +73,6 @@ impl<T> PriorityColumns<T> {
         }
     }
 
-    pub fn set_priority(&mut self, column: ColumnPos, priority: Priority) {
-        let Some((waiting, _)) = self.columns.get_mut(&column) else {
-            return;
-        };
-        let previous = std::mem::replace(waiting, priority);
-        if previous != priority {
-            self.order.remove(&(previous, column));
-            self.order.insert((priority, column));
-        }
-    }
-
     pub fn order(&self) -> impl Iterator<Item = (Priority, ColumnPos)> + '_ {
         self.order.iter().copied()
     }
@@ -111,10 +96,6 @@ pub struct LightQueue(PriorityColumns<ColumnWork>);
 const SEEDS_PER_BATCH: usize = 32;
 
 impl LightQueue {
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -140,10 +121,6 @@ impl LightQueue {
         });
         work.bounds = work.bounds.union(bounds);
         work.influences.push(influence);
-    }
-
-    pub fn set_priority(&mut self, column: ColumnPos, priority: Priority) {
-        self.0.set_priority(column, priority);
     }
 
     pub fn reprioritize(&mut self, score: impl FnMut(ColumnPos) -> Priority) {

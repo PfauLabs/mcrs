@@ -67,7 +67,7 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::{BoxRegion, with_site};
 
     const SNOW: VoxelId = VoxelId(2);
     const DIRT: VoxelId = VoxelId(3);

@@ -6,26 +6,26 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
-use bytes::BytesMut;
+use mcrs_minecraft_connection_fixtures::{PlayedConnection, SentBatches};
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, OutboundQueue, QueuedPacket, SessionBundle};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_network::{FrameBuffers, InboundSender, OutboundReceiver};
+use mcrs_minecraft_network::{FrameBuffers, Inbound, InboundSender, RawConnection};
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Packet, PacketDecoder, VarInt,
-};
+use mcrs_minecraft_protocol::{EndpointProfile, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::{Text, TextContent};
+use mcrs_minecraft_wire::{Bounded, Decode, VarInt};
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
+
+pub type Outgoing = SentBatches<Transform>;
 
 pub fn build_bridge_world() -> World {
     let mut world = World::new();
@@ -44,7 +44,7 @@ pub fn spawn_connection(world: &mut World) -> Entity {
         .id()
 }
 
-pub fn spawn_mock_connection(world: &mut World) -> (Entity, OutboundReceiver) {
+pub fn spawn_mock_connection(world: &mut World) -> (Entity, Outgoing) {
     let (raw, rx) = make_mock_raw_connection();
     let entity = world
         .spawn((
@@ -53,19 +53,6 @@ pub fn spawn_mock_connection(world: &mut World) -> (Entity, OutboundReceiver) {
         ))
         .id();
     (entity, rx)
-}
-
-pub fn received_frames(outgoing: &mut OutboundReceiver) -> Vec<PacketFrame> {
-    let mut decoder = PacketDecoder::new();
-    while let Ok(blob) = outgoing.try_recv() {
-        decoder.queue_bytes(BytesMut::from(&blob[..]));
-    }
-    std::iter::from_fn(|| {
-        decoder
-            .try_next_packet(CompressionThreshold::default())
-            .unwrap()
-    })
-    .collect()
 }
 
 pub fn play_disconnect_reason(frames: &[PacketFrame]) -> Text {
@@ -94,7 +81,7 @@ pub fn register_player_at(
     }
     let session = world.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = world
-        .spawn(SessionBundle::placed(session, SessionPlacement::new(place)))
+        .spawn(SessionBundle::placed(session, placed_at(place)))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
     (anchor, session)
@@ -110,10 +97,7 @@ pub fn write_packet(world: &mut World, target: PacketTarget, seq: u32) {
 pub fn register_session(world: &mut World, session: PlayerSession, socket: Entity) {
     let dim = Entity::from_raw_u32(9998).expect("nonzero");
     let anchor = world
-        .spawn(SessionBundle::placed(
-            session,
-            SessionPlacement::new(Place::InDim(dim)),
-        ))
+        .spawn(SessionBundle::placed(session, placed_at(Place::InDim(dim))))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
 }
@@ -159,19 +143,29 @@ static TEST_RT: LazyLock<Runtime> = LazyLock::new(|| {
         .expect("test tokio runtime")
 });
 
-pub fn make_mock_raw_connection() -> (RawConnection<Transform>, OutboundReceiver) {
-    let (raw, outgoing_rx, inbound_tx) = make_mock_raw_connection_full();
+pub fn make_mock_raw_connection() -> (RawConnection<Transform>, Outgoing) {
+    make_mock_raw_connection_of(EndpointProfile::NATIVE)
+}
+
+pub fn make_mock_raw_connection_of(
+    profile: &'static EndpointProfile,
+) -> (RawConnection<Transform>, Outgoing) {
+    let PlayedConnection {
+        raw,
+        sent,
+        inbound: inbound_tx,
+    } = PlayedConnection::new(Inbound::FromClient, profile).unwrap();
     TEST_RT.spawn(async move {
         let _keep = inbound_tx;
         std::future::pending::<()>().await;
     });
-    (raw, outgoing_rx)
+    (raw, sent)
 }
 
 pub fn bring_client_to(
     state: ConnectionState,
     raw: &mut RawConnection<Transform>,
-    outgoing: &mut OutboundReceiver,
+    outgoing: &mut Outgoing,
 ) {
     if matches!(
         state,
@@ -193,16 +187,18 @@ pub fn bring_client_to(
         .unwrap();
     }
     raw.flush().unwrap();
-    while outgoing.try_recv().is_ok() {}
+    outgoing.for_each(drop);
 }
 
-pub fn make_mock_raw_connection_full() -> (RawConnection<Transform>, OutboundReceiver, InboundSender)
-{
-    TEST_RT.block_on(async { RawConnection::new_for_test_full(16) })
+pub fn make_mock_raw_connection_full() -> (RawConnection<Transform>, Outgoing, InboundSender) {
+    let played = PlayedConnection::new(Inbound::FromClient, EndpointProfile::NATIVE).unwrap();
+    (played.raw, played.sent, played.inbound)
 }
 
-pub fn disconnect_key(outgoing: &mut OutboundReceiver) -> Option<String> {
-    received_frames(outgoing)
+pub fn disconnect_key(outgoing: &mut Outgoing) -> Option<String> {
+    outgoing
+        .frames()
+        .unwrap()
         .iter()
         .filter(|frame| frame.id == ClientboundDisconnect::ID)
         .map(|frame| {
@@ -217,4 +213,10 @@ pub fn disconnect_key(outgoing: &mut OutboundReceiver) -> Option<String> {
             }
         })
         .last()
+}
+
+pub fn placed_at(place: Place) -> SessionPlacement {
+    let mut placement = SessionPlacement::default();
+    placement.set(place);
+    placement
 }

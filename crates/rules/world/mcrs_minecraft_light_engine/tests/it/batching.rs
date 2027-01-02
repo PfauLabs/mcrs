@@ -1,6 +1,5 @@
-use std::sync::Arc;
-
 use crate::common::*;
+use mcrs_minecraft_chunk::ChunkBlocks;
 
 fn drain_one(queue: &mut LightQueue, budget_cells: u64, avoid: &[FieldArea]) -> Vec<Influence> {
     queue
@@ -22,8 +21,12 @@ fn column(x: i32, z: i32) -> ColumnPos {
     ColumnPos { x, z }
 }
 
+fn block_influence(pos: BlockPos) -> Influence {
+    Influence::new(BoundingBox::from_corners(pos, pos))
+}
+
 fn influence_at(x: i32, y: i32, z: i32) -> Influence {
-    Influence::around(BlockPos::new(x, y, z))
+    block_influence(BlockPos::new(x, y, z))
 }
 
 #[test]
@@ -33,7 +36,6 @@ fn the_most_urgent_column_is_handed_out_first() {
     queue.push_with_priority(column(1, 1), influence_at(16, 8, 16), 10);
     queue.push_with_priority(column(3, 3), influence_at(48, 8, 48), 20);
 
-    assert_eq!(queue.len(), 3);
     let first = drain_one(&mut queue, 1, &[]);
     assert_eq!(first.len(), 1);
     assert_eq!(
@@ -62,20 +64,6 @@ fn a_column_keeps_the_most_urgent_priority_it_was_given() {
         drain_one(&mut queue, u64::MAX, &[]).len(),
         2,
         "both pieces of work are still there"
-    );
-}
-
-#[test]
-fn a_column_can_be_pulled_forward_after_it_was_queued() {
-    let mut queue = LightQueue::default();
-    queue.push_with_priority(column(9, 9), influence_at(144, 8, 144), 100);
-    queue.push_with_priority(column(1, 1), influence_at(16, 8, 16), 10);
-
-    queue.set_priority(column(9, 9), 1);
-    assert_eq!(
-        drain_one(&mut queue, 1, &[])[0].core.min,
-        BlockPos::new(144, 8, 144),
-        "the re-prioritised column now goes first"
     );
 }
 
@@ -145,7 +133,11 @@ fn a_column_that_would_blow_up_the_field_waits_for_the_next_batch() {
 
     let batch = drain_one(&mut queue, 6 * 3 * 3 * 4096, &[]);
     assert_eq!(batch.len(), 2, "the two neighbours went together");
-    assert_eq!(queue.len(), 1, "the far column waits");
+    assert_eq!(
+        queue.priority_of(column(60, 0)),
+        Some(2),
+        "the far column waits"
+    );
     assert_eq!(
         drain_one(&mut queue, 1, &[])[0].core.min,
         BlockPos::new(968, 8, 8)
@@ -158,11 +150,8 @@ fn a_column_under_work_in_flight_is_left_for_the_next_tick() {
     queue.push_with_priority(column(0, 0), influence_at(8, 8, 8), 0);
     queue.push_with_priority(column(60, 0), influence_at(968, 8, 8), 1);
 
-    let in_flight = FieldArea::covering(
-        Influence::around(BlockPos::new(8, 8, 8))
-            .bounds()
-            .inflated(1),
-    );
+    let in_flight =
+        FieldArea::covering(block_influence(BlockPos::new(8, 8, 8)).bounds().inflated(1));
     let batch = drain_one(&mut queue, u64::MAX, &[in_flight]);
     assert_eq!(batch.len(), 1);
     assert_eq!(
@@ -170,7 +159,7 @@ fn a_column_under_work_in_flight_is_left_for_the_next_tick() {
         BlockPos::new(968, 8, 8),
         "only the column clear of the job in flight was taken"
     );
-    assert_eq!(queue.len(), 1);
+    assert_eq!(queue.priority_of(column(0, 0)), Some(0));
 }
 
 #[test]
@@ -342,7 +331,7 @@ fn loading_a_stack_of_sections_produces_work_for_each() {
         .map(|y| Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(0, y, 0),
-            blocks: Arc::new(filled(AIR)),
+            blocks: ChunkBlocks::new(filled(AIR)),
         })
         .collect();
 
@@ -371,7 +360,7 @@ fn loading_and_editing_a_column_in_one_batch_stays_inside_the_world() {
         Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(0, 0, 0),
-            blocks: Arc::new(filled(AIR)),
+            blocks: ChunkBlocks::new(filled(AIR)),
         },
         Edit::SetBlock {
             pos,
@@ -396,7 +385,11 @@ fn batches_filled_in_one_pass_do_not_overlap() {
 
     let batches = queue.drain_batches(1, &[], 3);
     assert_eq!(batches.len(), 3, "one column each, budget of one cell");
-    assert_eq!(queue.len(), 1, "the fourth column waits");
+    assert_eq!(
+        queue.priority_of(column(2888 / 16, 0)),
+        Some(3),
+        "the fourth column waits"
+    );
 
     let fields: Vec<_> = batches
         .iter()

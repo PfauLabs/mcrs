@@ -10,7 +10,7 @@ Behaviour comes from `docs/spec/arm-swing.md` (SWG), `docs/spec/block-placing.md
 |-------|------|-------|
 | `SwingTracker` on a player | authoritative truth (`started_at`, `scaled_duration`) | `start_swing` in `mcrs_minecraft_engine`; preserved across dimension changes |
 | `UnloadedClient(u8)` on a player | authoritative truth (transient `SparseSet` component removed once loaded) | `on_player_loaded` and `tick_loaded_clients` in `mcrs_minecraft_engine`; reset on dimension change |
-| `SwingPlayer` event | temporal fact (request to start a player swing, with its cause `SwingSource`; the cause gives the recipients and the eligibility) | emitted by gameplay plugins (`vanilla_swing`, `vanilla_block_place`, `vanilla_inventory`), `player_order::swing`, or user plugins; handled at once by the observer `start_swing`, and by the observer `reset_on_swing` of `vanilla_player_attack` for the causes `Interaction` and `Drop` (`ATK-STR-002`) |
+| `SwingPlayer` event | temporal fact (request to start a player swing, with its cause `SwingSource`; the cause gives the recipients and the eligibility) | emitted by gameplay plugins (`vanilla_swing`, `vanilla_block_place`, `vanilla_inventory`), or user plugins; handled at once by the observer `start_swing`, and by the observer `reset_on_swing` of `vanilla_player_attack` for the causes `Interaction` and `Drop` (`ATK-STR-002`) |
 | `PendingPlayerSwings` | per-tick replication outbox | drained into `TileEvents` once per tick (`publish_player_swings`); `EntityCodec` encodes one `ClientboundSwingAnimation` `Bytes` buffer and share it across recipients |
 
 ## 2. Crate map
@@ -20,7 +20,7 @@ Behaviour comes from `docs/spec/arm-swing.md` (SWG), `docs/spec/block-placing.md
 | `mcrs_minecraft_swing` (`no_std`) | 3, rules | `SwingModifiers`, `SwingTracker`, `SwingKind`, `SwingAnimation` |
 | `mcrs_minecraft_protocol_game` | 3, data | `ClientboundSwingAnimation`, `ClientboundAnimate` |
 | `mcrs_minecraft_replication` | 3, data | `Recipients`, `PlayerData::Swing`, and `MobSignal::Swing` encoded once and delivered without backlog replay |
-| `mcrs_minecraft_engine` | 4 | `LoadedClientPlugin`, `UnloadedClient`, `PlayerSwingPlugin`, `PlayerSwingBroadcastPlugin`, `SwingPlayer`, `SwingSource`, `PlayerOrder::Swing`, `MuxerStage` ordering (`views_out` -> `Entities` -> `changes_out`) |
+| `mcrs_minecraft_engine` | 4 | `LoadedClientPlugin`, `UnloadedClient`, `PlayerSwingPlugin`, `PlayerSwingBroadcastPlugin`, `SwingPlayer`, `SwingSource`, `MuxerStage` ordering (`views_out` -> `Entities` -> `changes_out`) |
 | `mcrs_minecraft_vanilla_swing`, `mcrs_minecraft_vanilla_block_place`, `mcrs_minecraft_vanilla_inventory`; planned `mcrs_minecraft_command_argument` & `mcrs_minecraft_vanilla_command` swing additions | 6 | `SwingPlugin` (`punch` and `stab`), the views `AttackAnimation`, `InteractAnimation` and `PiercingWeapon` over the stack, placement swing (`PLC-PLA-007`), hand-drop swing; planned `/swing` command (`SwingEntity`, with `SwingAnimationArgument` in layer 4 `mcrs_minecraft_command_argument`) |
 | `mcrs_minecraft_server` | 7 | `VanillaSwingPlugin` and `PlayerSwingBroadcastPlugin` in `MinecraftServerPlugins` |
 

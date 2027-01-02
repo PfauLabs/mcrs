@@ -30,7 +30,7 @@ impl<T> WeightedDistribution<T> {
         std::iter::once(&*self.first).chain(&self.rest)
     }
 
-    pub fn pick<R: Random>(&self, rng: &mut R) -> &T {
+    pub(crate) fn pick<R: Random>(&self, rng: &mut R) -> &T {
         &pick_weighted_by(self.entries(), |entry| entry.weight.0, rng)
             .unwrap_or(&self.first)
             .data

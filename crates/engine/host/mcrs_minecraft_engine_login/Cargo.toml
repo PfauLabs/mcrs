@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_minecraft_assets.workspace = true
@@ -57,5 +58,6 @@ mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_connection_fixtures.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_rule_key.workspace = true

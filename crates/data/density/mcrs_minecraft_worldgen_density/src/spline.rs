@@ -24,7 +24,12 @@ pub struct CompiledSpline {
 }
 
 impl CompiledSpline {
-    pub fn eval<'a>(&self, out: &mut [f32], coords: &impl Fn(usize) -> Runs<'a>, ext: &SampleGrid) {
+    pub(crate) fn eval<'a>(
+        &self,
+        out: &mut [f32],
+        coords: &impl Fn(usize) -> Runs<'a>,
+        ext: &SampleGrid,
+    ) {
         each_column(out, ext, |run, ix, iz| {
             let read = |k: usize| coords(k).col(ix, iz);
             for (i, slot) in run.iter_mut().enumerate() {
@@ -34,7 +39,7 @@ impl CompiledSpline {
     }
 
     #[inline]
-    pub fn range(&self, coord_ranges: &[Interval]) -> Interval {
+    pub(crate) fn range(&self, coord_ranges: &[Interval]) -> Interval {
         value_range(&self.root, coord_ranges)
     }
 }
@@ -191,7 +196,7 @@ pub(crate) fn multipoint_range(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::strata::{AXIS_Y, NO_AXES};
     use std::cell::RefCell;
@@ -216,7 +221,7 @@ mod tests {
 
     fn eval(root: SplineValue, coords: &[&[f32]], len: usize) -> Vec<f32> {
         let spline = CompiledSpline { root };
-        let ext = SampleGrid::new(IVec3::new(1, len as i32, 1), IVec3::ZERO, GridStep::ONE);
+        let ext = SampleGrid::new(UVec3::new(1, len as u32, 1), IVec3::ZERO, GridStep::ONE);
         let mut out = vec![0.0; len];
         spline.eval(
             &mut out,
@@ -348,7 +353,7 @@ mod tests {
         let spline = CompiledSpline {
             root: SplineValue::Constant(2.5),
         };
-        let ext = SampleGrid::new(IVec3::new(1, 3, 1), IVec3::ZERO, GridStep::ONE);
+        let ext = SampleGrid::new(UVec3::new(1, 3, 1), IVec3::ZERO, GridStep::ONE);
         let mut out = [0.0; 3];
         spline.eval(
             &mut out,

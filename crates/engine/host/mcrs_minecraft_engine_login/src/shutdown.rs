@@ -274,7 +274,10 @@ mod tests {
         update_until_exit(&mut app);
         assert_eq!(app.should_exit(), Some(AppExit::Success));
         let read = mcrs_minecraft_save::read_game_rules(&dir).unwrap();
-        assert_eq!(read.get(GameRule::RandomTickSpeed), Some(7));
+        assert!(
+            read.iter()
+                .any(|saved| saved == (GameRule::RandomTickSpeed, 7))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

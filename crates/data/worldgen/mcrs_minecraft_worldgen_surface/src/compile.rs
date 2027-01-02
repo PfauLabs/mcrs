@@ -23,7 +23,6 @@ use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_density_router::CellBounds;
 use mcrs_minecraft_worldgen_density_router::CompileError;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, RouterBlocks};
 use std::collections::{BTreeMap, HashMap};
@@ -32,7 +31,7 @@ use std::num::NonZeroU32;
 pub const CLAY_BAND_COUNT: usize = 192;
 const CLAY_BANDS: Divisor<NonZeroU32> = Divisor::positive(CLAY_BAND_COUNT as i32).unwrap();
 
-pub const SURFACE_NOISE_NAMES: [ResourceKey<'static, registry_keys::NoiseParam>; 9] = [
+const SURFACE_NOISE_NAMES: [ResourceKey<'static, registry_keys::NoiseParam>; 9] = [
     mcrs_minecraft_noise::noise_keys::SURFACE,
     mcrs_minecraft_noise::noise_keys::SURFACE_SECONDARY,
     mcrs_minecraft_noise::noise_keys::CLAY_BANDS_OFFSET,
@@ -57,14 +56,14 @@ pub struct OreVein {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tri {
+pub(crate) enum Tri {
     Never,
     Maybe,
     Always,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct BiomeMask(Box<[u64]>);
+pub(crate) struct BiomeMask(Box<[u64]>);
 
 impl BiomeMask {
     fn new(ids: &[u16]) -> Self {
@@ -129,7 +128,7 @@ pub struct MaterialProgram {
 
 impl MaterialProgram {
     #[inline]
-    pub fn op(&self, pc: usize) -> Option<Op> {
+    pub(crate) fn op(&self, pc: usize) -> Option<Op> {
         self.tape.get(pc).copied()
     }
 
@@ -139,16 +138,16 @@ impl MaterialProgram {
     }
 
     #[inline]
-    pub fn condition(&self, condition: CondId) -> Option<&CompiledCondition> {
+    pub(crate) fn condition(&self, condition: CondId) -> Option<&CompiledCondition> {
         self.conditions.get(condition as usize)
     }
 
-    pub fn condition_count(&self) -> usize {
+    pub(crate) fn condition_count(&self) -> usize {
         self.conditions.len()
     }
 
     #[inline]
-    pub fn biome_set(&self, set: BiomeMaskId) -> Option<&BiomeMask> {
+    pub(crate) fn biome_set(&self, set: BiomeMaskId) -> Option<&BiomeMask> {
         self.biome_sets.get(set as usize)
     }
 
@@ -220,7 +219,7 @@ impl MaterialProgram {
         self.vein_column
     }
 
-    pub fn noise<'p>(
+    pub(crate) fn noise<'p>(
         &self,
         router: &'p NoiseRouter,
         noise: NoiseId,
@@ -228,7 +227,7 @@ impl MaterialProgram {
         router.sampler(*self.noises.get(noise as usize)?)
     }
 
-    pub fn noise_count(&self) -> usize {
+    pub(crate) fn noise_count(&self) -> usize {
         self.noises.len()
     }
 
@@ -242,7 +241,7 @@ impl MaterialProgram {
         self.random_ids.get(name).copied()
     }
 
-    pub fn surface_noise(&self, noise: SurfaceNoise) -> NoiseId {
+    pub(crate) fn surface_noise(&self, noise: SurfaceNoise) -> NoiseId {
         self.surface(noise).noise
     }
 
@@ -279,10 +278,6 @@ impl MaterialProgram {
         }
     }
 
-    pub fn clay_bands(&self) -> &[VoxelId; CLAY_BAND_COUNT] {
-        &self.clay_bands
-    }
-
     #[inline]
     pub fn clay_band(&self, height: i32) -> Option<VoxelId> {
         self.clay_bands
@@ -290,7 +285,7 @@ impl MaterialProgram {
             .copied()
     }
 
-    pub fn random_at(&self, random: RandomId, pos: IVec3) -> Option<RandomSource> {
+    pub(crate) fn random_at(&self, random: RandomId, pos: IVec3) -> Option<RandomSource> {
         self.randoms
             .get(random as usize)
             .map(|random| random.at(pos))
@@ -337,7 +332,6 @@ pub fn build_router_and_material<BlockFn, BiomeFn>(
     registry: &BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
     noises: &BTreeMap<ResourceLocationBuf, NoiseParam>,
     seed: u64,
-    build: RouterBuild,
     blocks: RouterBlocks,
     inputs: &MaterialInputs<'_, BlockFn, BiomeFn>,
 ) -> Result<(NoiseTerrain, MaterialProgram), CompileError>
@@ -346,7 +340,7 @@ where
     BiomeFn:
         ?Sized + Fn(&KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>) -> Option<Vec<u16>>,
 {
-    let router = RouterBuilder::new(settings, registry, noises, seed, build)?;
+    let router = RouterBuilder::new(settings, registry, noises, seed)?;
     let mut builder = Builder {
         router,
         inputs,
@@ -449,23 +443,15 @@ where
                 }
             }
             MaterialRule::Bandlands => self.tape.push(Op::Bandlands),
-            MaterialRule::OreVein {
-                ore_block,
-                raw_ore_block,
-                filler_block,
-                raw_ore_chance,
-                density,
-                richness,
-                filler_gap,
-            } => {
+            MaterialRule::OreVein(rule) => {
                 let vein = OreVein {
-                    ore: self.block(ore_block)?,
-                    raw_ore: self.block(raw_ore_block)?,
-                    filler: self.block(filler_block)?,
-                    raw_ore_chance: raw_ore_chance.0 as f32,
-                    density: self.router.add_root(density)?,
-                    richness: self.router.add_root(richness)?,
-                    filler_gap: self.router.add_root(filler_gap)?,
+                    ore: self.block(&rule.ore_block)?,
+                    raw_ore: self.block(&rule.raw_ore_block)?,
+                    filler: self.block(&rule.filler_block)?,
+                    raw_ore_chance: rule.raw_ore_chance.0 as f32,
+                    density: self.router.add_root(&rule.density)?,
+                    richness: self.router.add_root(&rule.richness)?,
+                    filler_gap: self.router.add_root(&rule.filler_gap)?,
                     random: self.random(&rl!("minecraft:ore").to_buf()),
                 };
                 let id = self.veins.len() as VeinId;
@@ -922,7 +908,6 @@ pub(crate) mod tests {
             &registry("density_function"),
             &registry("noise"),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )
@@ -1160,7 +1145,6 @@ pub(crate) mod tests {
             &registry("density_function"),
             &registry("noise"),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )
@@ -1235,7 +1219,6 @@ pub(crate) mod tests {
             &registry("density_function"),
             &BTreeMap::new(),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )

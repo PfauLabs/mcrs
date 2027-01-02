@@ -1,4 +1,5 @@
 use crate::mock_connection;
+use crate::routed_inputs::routed_serverbound;
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
@@ -17,25 +18,24 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
-use mcrs_minecraft_engine_packet_events::PacketDispatcher;
-use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received, RefusedPackets};
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_network::{InboundSender, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound, row_of};
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundEditBook, ServerboundMovePlayerPos, ServerboundSetCreativeModeSlot,
 };
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 
@@ -185,11 +185,9 @@ fn a_rate_above_the_limit_ends_the_connection() {
     );
 }
 
-fn delivered_payloads(world: &World, dim: Entity) -> Vec<bytes::Bytes> {
-    world
-        .resource::<DimInputs>()
-        .serverbound(dim)
-        .iter()
+fn delivered_payloads(world: &mut World, dim: Entity) -> Vec<bytes::Bytes> {
+    routed_serverbound(world, dim)
+        .into_iter()
         .map(|packet| packet.data.clone())
         .collect()
 }
@@ -221,14 +219,14 @@ fn packets_wait_until_in_the_dimension(before_entry: fn(Entity) -> Place) {
         tx.try_send(make_received_packet(0)).is_err(),
         "the full queue of the socket holds the peer back"
     );
-    assert!(delivered_payloads(&world, dim).is_empty());
+    assert!(delivered_payloads(&mut world, dim).is_empty());
 
     world
         .get_mut::<SessionPlacement>(player)
         .unwrap()
         .set(Place::InDim(dim));
     run_inbound(&mut world);
-    assert_eq!(delivered_payloads(&world, dim), payloads);
+    assert_eq!(delivered_payloads(&mut world, dim), payloads);
     assert!(world.get_entity(socket).is_ok());
 }
 
@@ -276,11 +274,8 @@ fn row_without_structure() -> i32 {
         .expect("a serverbound game row without a structure") as i32
 }
 
-fn game_counts(world: &World) -> &mcrs_minecraft_engine_packet_events::TableCounts {
-    world
-        .resource::<PacketDispatcher>()
-        .counts(ConnectionState::Game)
-        .unwrap()
+fn refused(world: &World) -> Vec<RefusedPackets> {
+    world.resource::<PacketDispatcher>().refused().collect()
 }
 
 #[derive(Resource, Default)]
@@ -302,10 +297,13 @@ fn a_failed_decode_is_counted_under_its_packet() {
 
     run_inbound(&mut world);
 
-    let counts = game_counts(&world);
-    assert_eq!(counts.failures(keep_alive_row() as usize), 2);
-    assert_eq!(counts.failures_total(), 2);
-    assert_eq!(counts.unknown(), 0);
+    let keep_alive = RefusedPackets {
+        state: ConnectionState::Game,
+        login_profile: None,
+        packet: game::ServerboundKeepAlive::NAME,
+        count: 2,
+    };
+    assert_eq!(refused(&world), [keep_alive]);
 }
 
 #[test]
@@ -319,8 +317,7 @@ fn a_row_without_a_structure_counts_nothing() {
 
     run_inbound(&mut world);
 
-    assert_eq!(game_counts(&world).failures_total(), 0);
-    assert_eq!(game_counts(&world).unknown(), 0);
+    assert_eq!(refused(&world), []);
     assert!(world.entity(socket).contains::<ServerSideConnection>());
 }
 
@@ -338,25 +335,21 @@ fn each_loop_counts_only_its_own_connections() {
     login_tx.try_send(frame(unknown_everywhere, &[])).unwrap();
 
     run_inbound(&mut world);
-    assert_eq!(game_counts(&world).unknown(), 1);
-    let login = |world: &World| {
-        world
-            .resource::<PacketDispatcher>()
-            .counts_for(EndpointProfile::NATIVE, ConnectionState::Login)
-            .unwrap()
-            .unknown()
+    let unknown_in_game = RefusedPackets {
+        state: ConnectionState::Game,
+        login_profile: None,
+        packet: "unknown",
+        count: 1,
     };
-    assert_eq!(login(&world), 0);
+    assert_eq!(refused(&world), [unknown_in_game]);
 
     mock_connection::run_system(&mut world, run_event_loop);
-    assert_eq!(login(&world), 1);
-    assert_eq!(game_counts(&world).unknown(), 1);
-    let configuration = world
-        .resource::<PacketDispatcher>()
-        .counts(ConnectionState::Configuration)
-        .unwrap()
-        .unknown();
-    assert_eq!(configuration, 0);
+    let unknown_in_login = RefusedPackets {
+        state: ConnectionState::Login,
+        login_profile: Some(EndpointProfile::NATIVE),
+        ..unknown_in_game
+    };
+    assert_eq!(refused(&world), [unknown_in_game, unknown_in_login]);
 }
 
 fn disconnect_reason(state: ConnectionState, body: &[u8]) -> serde_json::Value {
@@ -382,7 +375,7 @@ fn disconnect_reason(state: ConnectionState, body: &[u8]) -> serde_json::Value {
                 .unwrap(),
         )
         .unwrap(),
-        ConnectionState::Handshaking | ConnectionState::Status => unreachable!(),
+        ConnectionState::Handshaking | ConnectionState::Status => panic!(),
     }
 }
 
@@ -452,7 +445,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
             world.get_entity(socket).is_err(),
             "{state:?} is still connected"
         );
-        let received = crate::mock_connection::received_frames(&mut outgoing);
+        let received = outgoing.frames().unwrap();
         let [received] = received.as_slice() else {
             panic!("{state:?}: {received:?}");
         };
@@ -496,7 +489,7 @@ fn frames_after_configuration_ack_use_the_configuration_table() {
 
     assert!(world.entity(socket).contains::<ServerSideConnection>());
     assert_eq!(world.resource::<DeliveredIds>().0, [7]);
-    assert_eq!(game_counts(&world).failures_total(), 0);
+    assert_eq!(refused(&world), []);
 }
 
 fn var_int(value: usize) -> Vec<u8> {
@@ -605,7 +598,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
             "{name} {budget}"
         );
         assert!(!connected, "{name} {budget} is still connected");
-        let received = crate::mock_connection::received_frames(&mut outgoing);
+        let received = outgoing.frames().unwrap();
         let [received] = received.as_slice() else {
             panic!("{name} {budget}: {received:?}");
         };
@@ -771,11 +764,9 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
     let ends = world.resource::<BridgeTelemetry>().disconnects.iter();
     InboundPass {
         ends: ends.filter(|&(_, count)| count > 0).collect(),
-        malformed: game_counts(&world).failures_total(),
-        routed: world
-            .resource::<DimInputs>()
-            .serverbound(dim)
-            .iter()
+        malformed: refused(&world).iter().map(|refused| refused.count).sum(),
+        routed: routed_serverbound(&mut world, dim)
+            .into_iter()
             .map(|packet| format!("{packet:?}"))
             .collect(),
         unread: sockets
@@ -785,7 +776,7 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
         written: wires
             .iter_mut()
             .map(|wire| {
-                let frames = mock_connection::received_frames(wire).into_iter();
+                let frames = wire.frames().unwrap().into_iter();
                 frames.map(|frame| frame.body).collect()
             })
             .collect(),

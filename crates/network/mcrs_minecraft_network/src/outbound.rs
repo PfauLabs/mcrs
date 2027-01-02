@@ -9,10 +9,11 @@ use mcrs_minecraft_protocol::frame::{
     PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
-    PacketError, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3,
-    record_packets, translate_records, write_headed_record, write_raw_record, write_record,
+    CompressionThreshold, ConnectionState, EndpointProfile, Packet, PacketEncoder, PacketError,
+    RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
+    translate_records, write_headed_record, write_raw_record, write_record,
 };
+use mcrs_minecraft_wire::Encode;
 use tokio::io::AsyncWrite;
 use tokio::sync::oneshot;
 use tracing::warn;
@@ -23,8 +24,6 @@ use crate::session_end::{DisconnectBodies, EndReason};
 use crate::shared_frames::{
     FoundFrame, FoundRecords, NoFrame, Packets, SharedBlocks, SharedRecords, SharedShape, common_id,
 };
-#[cfg(not(target_family = "wasm"))]
-use crate::traffic::EndReport;
 use crate::traffic::PoolTime;
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -441,17 +440,6 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn take_inbound_fact(&mut self) -> Option<T::InboundFact> {
         self.transform.take_inbound_fact()
-    }
-
-    pub(crate) fn append_records(
-        &mut self,
-        records: Bytes,
-        buffers: &mut FrameBuffers<T>,
-    ) -> Result<usize, TransformFault> {
-        let records = buffers.translate_records(&mut self.transform, records, Subjects::Any)?;
-        let count = record_packets(&records).count();
-        self.append_translated_records(records);
-        Ok(count)
     }
 
     pub(crate) fn append_prepared(
@@ -878,16 +866,8 @@ impl<T: FrameTransform> FrameWriter<T> {
         self.closer.as_ref().map(|closer| closer.phase)
     }
 
-    pub(crate) fn chunks(&self) -> impl Iterator<Item = &[u8]> {
-        self.chunks.iter()
-    }
-
     pub(crate) fn take_frames(&mut self) -> u64 {
         mem::take(&mut self.frames)
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.chunks.clear();
     }
 
     pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
@@ -1270,44 +1250,12 @@ fn append_packet(
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
-pub struct OutboundReceiver {
-    batches: flume::Receiver<Handed>,
-    frames: FrameWriter,
-    _end: EndReport,
-}
-
-#[cfg(not(target_family = "wasm"))]
-impl OutboundReceiver {
-    pub(crate) fn new(batches: flume::Receiver<Handed>, end: EndReport) -> Self {
-        Self {
-            batches,
-            frames: FrameWriter::new(
-                PacketEncoder::new(),
-                CompressionThreshold::default(),
-                Identity,
-            ),
-            _end: end,
-        }
-    }
-
-    pub fn try_recv(&mut self) -> Result<Bytes, flume::TryRecvError> {
-        loop {
-            let Handed::Batch(batch) = self.batches.try_recv()? else {
-                return Err(flume::TryRecvError::Disconnected);
-            };
-            self.frames.frame(batch);
-            let wire: Vec<u8> = self.frames.chunks().flatten().copied().collect();
-            self.frames.clear();
-            if !wire.is_empty() {
-                return Ok(wire.into());
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
     use mcrs_minecraft_cipher::StreamDecryptor;
     use mcrs_minecraft_protocol::common::KeepAlive;
     use mcrs_minecraft_protocol::game::ClientboundKeepAlive;
@@ -1377,6 +1325,14 @@ mod tests {
         }
     }
 
+    fn written<T: FrameTransform>(writer: &mut FrameWriter<T>) -> Vec<u8> {
+        let mut wire = Vec::new();
+        let done =
+            pin!(writer.write_to(&mut wire, |_| {})).poll(&mut Context::from_waker(Waker::noop()));
+        assert!(matches!(done, Poll::Ready(Ok(()))));
+        wire
+    }
+
     fn keep_alive(payload: i64) -> ClientboundKeepAlive {
         ClientboundKeepAlive(KeepAlive { payload })
     }
@@ -1408,7 +1364,7 @@ mod tests {
 
     fn configuration_close()
     -> mcrs_minecraft_protocol::configuration::ClientboundDisconnect<'static> {
-        use mcrs_minecraft_protocol::Decode;
+        use mcrs_minecraft_wire::Decode;
         let mut nbt = Vec::new();
         mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::from("closed")
             .encode(&mut nbt)
@@ -1436,7 +1392,7 @@ mod tests {
         while let Some(batch) = queue.pop() {
             writer.frame(batch);
         }
-        writer.chunks().flatten().copied().collect()
+        written(&mut writer)
     }
 
     fn login_finished() -> Vec<u8> {
@@ -1487,7 +1443,7 @@ mod tests {
         while let Some(batch) = queue.pop() {
             stop = stop.or(writer.frame(batch));
         }
-        let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
+        let wire = written(&mut writer);
         let mut close = PacketEncoder::new();
         close
             .append_packet(&configuration_close(), CompressionThreshold(i32::MAX))
@@ -1525,7 +1481,7 @@ mod tests {
         while let Some(batch) = queue.pop() {
             writer.frame(batch);
         }
-        let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
+        let wire = written(&mut writer);
 
         let mut plain = PacketEncoder::new();
         plain
@@ -1620,12 +1576,6 @@ mod tests {
         );
         assert_eq!(
             queue
-                .append_records(entity_records(2, 2), &mut FrameBuffers::default())
-                .unwrap(),
-            4
-        );
-        assert_eq!(
-            queue
                 .append_deferred(
                     entity_records(4, 1),
                     &mut SharedBlocks::default(),
@@ -1646,10 +1596,10 @@ mod tests {
         while let Some(batch) = queue.pop() {
             assert_eq!(writer.frame(batch), None);
         }
-        let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
+        let wire = written(&mut writer);
 
         let mut expected = PacketEncoder::new();
-        for payload in [1, 2, 3, 5, 4] {
+        for payload in [1, 5, 4] {
             for _ in 0..4 {
                 expected
                     .append_packet(&keep_alive(payload), CompressionThreshold(-1))
@@ -1675,7 +1625,7 @@ mod tests {
             assert_eq!(writer.append(packet), None);
         }
         writer.chunks.end_batch();
-        writer.clear();
+        written(&mut writer);
         let mut buffers = FrameBuffers::default();
 
         let before = allocations();
@@ -1703,7 +1653,7 @@ mod tests {
         queue.close();
         let mut writer = FrameWriter::new(PacketEncoder::new(), compression, transform);
         assert_eq!(writer.frame(queue.pop().unwrap()), None);
-        writer.clear();
+        written(&mut writer);
         assert!(writer.buffers.is_some(), "{name}");
         writer.release_idle_buffers();
         assert!(writer.chunks.encoder.is_none(), "{name}");

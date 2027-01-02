@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{Weather, WorldHost};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -22,9 +21,10 @@ use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsP
 use mcrs_minecraft_text::{Color, Style};
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRequestsPlugin};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::command::commands::{
-    GUEST, OPERATOR, THIRD as VIEWER, command, command_host, load_stone_column, red,
+    GUEST, OPERATOR, THIRD as VIEWER, command, command_host, queue_stone_column, red,
 };
 use crate::host_app::{self, PlayServer, sent_to};
 use crate::support::{changes, chats};
@@ -225,7 +225,7 @@ fn a_console_run_reaches_each_operator_with_the_server_name(
         [Text::translate(
             "chat.type.admin",
             vec![
-                Text::text("Server"),
+                Text::plain("Server"),
                 difficulty_text("commands.difficulty.success", Difficulty::Hard),
             ],
         )
@@ -252,13 +252,14 @@ fn a_respawn_beside_a_change_in_another_dimension_ends_with_the_new_difficulty()
         &[(OPERATOR, 2), (GUEST, 2)],
         0,
     );
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let overworld = server.dim;
     let end = host_app::label_of(&server.app, "minecraft:the_end");
-    server
-        .world_in(overworld)
-        .resource_mut::<GameRules>()
-        .set(GameRule::RespawnRadius, 0);
+    server.at_tick_start_in(overworld, |world| {
+        world
+            .resource_mut::<GameRules>()
+            .set(GameRule::RespawnRadius, 0);
+    });
     let (dying, _) = server.join_in(overworld, GUEST, "dying");
     let (changer, _) = server.join_in(end, OPERATOR, "changer");
     let dying_session = server.session_of(dying).unwrap();

@@ -8,7 +8,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use crate::{FrequencyReduction, SpreadType, Spreading, StructurePlacement};
 use mcrs_minecraft_numeric::Divisor;
 
-pub const BIOME_SEARCH_QUARTS: i32 = 112 >> 2;
+const BIOME_SEARCH_QUARTS: i32 = 112 >> 2;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpreadPlacement {
@@ -73,7 +73,7 @@ impl FrozenPlacement {
         })
     }
 
-    pub fn locate_offset(&self) -> [i32; 3] {
+    pub(crate) fn locate_offset(&self) -> [i32; 3] {
         match self {
             Self::RandomSpread { locate_offset, .. }
             | Self::ConcentricRings { locate_offset, .. } => *locate_offset,
@@ -83,19 +83,6 @@ impl FrozenPlacement {
 }
 
 impl SpreadPlacement {
-    pub fn of(placement: &StructurePlacement) -> Result<Option<Self>, NonPositiveSpacing> {
-        let StructurePlacement::RandomSpread {
-            spreading,
-            spacing,
-            separation,
-            spread_type,
-        } = placement
-        else {
-            return Ok(None);
-        };
-        Self::new(spreading, spacing.0, separation.0, *spread_type).map(Some)
-    }
-
     fn new(
         spreading: &Spreading,
         spacing: i32,
@@ -359,10 +346,10 @@ mod tests {
             r#"{"type":"minecraft:random_spread","salt":1,"spacing":0,"separation":0}"#,
         )
         .unwrap();
-        assert_eq!(SpreadPlacement::of(&spread), Err(NonPositiveSpacing(0)));
+        assert_eq!(FrozenPlacement::new(&spread), Err(NonPositiveSpacing(0)));
         assert_eq!(
-            SpreadPlacement::of(&StructurePlacement::DimensionOrigin {}),
-            Ok(None)
+            FrozenPlacement::new(&StructurePlacement::DimensionOrigin {}),
+            Ok(FrozenPlacement::DimensionOrigin)
         );
     }
 

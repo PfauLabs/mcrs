@@ -16,11 +16,13 @@ use bevy_ecs::world::World;
 use bevy_state::prelude::State;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobAnswer, JobPoint};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKind;
-use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle, start_dimensions_ended};
+use mcrs_minecraft_engine_cells::{DimSubAppHandle, start_dimensions_ended};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTicket, LOADING_RINGS};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStage};
 use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_engine_world::WorldPlacement;
@@ -107,6 +109,10 @@ fn start(seed: u64) -> App {
     plugins.worlds.seed = seed;
     let mut app = App::new();
     app.add_plugins(plugins.build());
+    DimensionJobs::add_to(&mut app, overworld());
+    app.add_dimension_plugin_to(overworld(), |app: &mut App| {
+        app.world_mut().spawn(Player);
+    });
     app.finish();
     app.cleanup();
     let deadline = Instant::now() + PATIENCE;
@@ -177,13 +183,19 @@ fn label_of(app: &App) -> Entity {
         .map_or_else(|| panic!("{OVERWORLD} was spawned"), |(entity, _)| entity)
 }
 
-fn cell(app: &mut App, label: Entity) -> &mut World {
-    app.world_mut()
-        .resource_mut::<DimCells>()
-        .into_inner()
-        .cell_sub_apps_mut(label)
-        .expect("the dimension is running")
-        .world_mut()
+fn send<R: Send + 'static>(
+    app: &App,
+    point: JobPoint,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> JobAnswer<R> {
+    app.world()
+        .resource::<DimensionJobs>()
+        .send(&overworld(), point, job)
+        .expect("the dimension runs the jobs of the bench")
+}
+
+fn overworld() -> ResourceKeyBuf<DimensionKind> {
+    OVERWORLD.parse().expect("a valid dimension id")
 }
 
 fn dimension_of(world: &mut World) -> Entity {
@@ -193,13 +205,13 @@ fn dimension_of(world: &mut World) -> Entity {
         .expect("the dimension entity")
 }
 
-fn pop_loaded(world: &mut World, pending: &mut Vec<ColumnPos>) {
+fn pop_loaded(world: &mut World, mut pending: Vec<ColumnPos>) -> Vec<ColumnPos> {
     let dim = dimension_of(world);
     let Some(index) = world.get::<SectionIndex>(dim) else {
-        return;
+        return pending;
     };
     let Some(rows) = world.get::<DimensionTypeConfig>(dim) else {
-        return;
+        return pending;
     };
     let first = rows.min_y >> SectionPos::BITS;
     let rows = first..first + rows.section_count as i32;
@@ -215,6 +227,7 @@ fn pop_loaded(world: &mut World, pending: &mut Vec<ColumnPos>) {
         }
         pending.pop();
     }
+    pending
 }
 
 fn pace(app: &mut App, tick_started: Instant, period: Option<Duration>) {
@@ -238,15 +251,20 @@ fn main() {
 
     let tickets = square(args.offset, args.side);
     let columns = square(args.offset - LOADING_RINGS, args.side + 2 * LOADING_RINGS);
-    let world = cell(&mut app, label);
     let cpu_started = process_cpu();
     let started = Instant::now();
-    world.write_message_batch(tickets.iter().copied().map(ColumnTicket::Raise));
+    let raised = tickets.clone();
+    drop(send(&app, JobPoint::TickStart, move |world| {
+        world.write_message_batch(raised.into_iter().map(ColumnTicket::Raise));
+    }));
 
     let mut pending = columns.clone();
     let mut ticks = 0u64;
     loop {
         let tick_started = Instant::now();
+        let waiting = send(&app, JobPoint::TickEnd, move |world| {
+            pop_loaded(world, pending)
+        });
         tick(&mut app);
         ticks += 1;
         assert!(
@@ -254,7 +272,7 @@ fn main() {
             "the app exited while loading columns: {:?}",
             app.should_exit()
         );
-        pop_loaded(cell(&mut app, label), &mut pending);
+        pending = waiting.take().expect("the dimension ran its tick");
         if pending.is_empty() {
             break;
         }
@@ -270,11 +288,14 @@ fn main() {
     let mut settled = 0;
     while settled < SETTLED_TICKS {
         let tick_started = Instant::now();
+        let idle = send(&app, JobPoint::TickEnd, |world| {
+            world
+                .get_resource::<LightLink>()
+                .is_none_or(LightLink::is_idle)
+        });
         tick(&mut app);
         ticks += 1;
-        let idle = cell(&mut app, label)
-            .get_resource::<LightLink>()
-            .is_none_or(LightLink::is_idle);
+        let idle = idle.take().expect("the dimension ran its tick");
         settled = if idle { settled + 1 } else { 0 };
         assert!(started.elapsed() < PATIENCE, "the light never settled");
         pace(&mut app, tick_started, args.period);

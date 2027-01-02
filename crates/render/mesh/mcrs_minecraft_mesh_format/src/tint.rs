@@ -26,7 +26,7 @@ const DYE_COLORS: [u32; 16] = [
     0x169c9c, 0x8932b8, 0x3c44aa, 0x835432, 0x5e7c16, 0xb02e26, 0x1d1d21,
 ];
 
-pub const FIXED_TINTS: usize = DYE as usize + DYE_COLORS.len();
+const FIXED_TINTS: usize = DYE as usize + DYE_COLORS.len();
 
 const BLOCK_TINTS: usize = 2;
 

@@ -1,10 +1,10 @@
 use mcrs_minecraft_item_stack_fixtures::raw_text;
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDisguisedChat, ClientboundPlayerChat, PlayerChatBody,
 };
 use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 use mcrs_test_alloc::{CountingAllocator, allocations};
 use uuid::Uuid;
 

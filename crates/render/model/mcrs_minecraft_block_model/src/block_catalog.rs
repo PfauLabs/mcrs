@@ -86,26 +86,17 @@ pub fn extend(
 }
 
 #[cfg(test)]
-pub fn corpus() -> &'static BlockDefinitions {
-    &corpus_blocks().0
-}
-
-#[cfg(test)]
-pub fn corpus_blocks() -> &'static mcrs_minecraft_block::definition::Blocks {
-    &mcrs_minecraft_registry_fixtures::test_corpus().0
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Direction;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_minecraft_resource_pack::{PackError, RgbaImage};
     use mcrs_minecraft_resource_set::sprite_atlas::MISSING_SPRITE;
     use mcrs_minecraft_resource_set::sprite_atlas::SpriteLimits;
     use mcrs_minecraft_resource_set::sprite_error::SpriteError;
 
     fn a_global_state_id_names_the_block_and_every_property_it_stands_for() {
-        let corpus = corpus();
+        let corpus = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
         assert_eq!(
             state_key(corpus, corpus.default_state("minecraft:stone").unwrap())
                 .unwrap()
@@ -138,7 +129,7 @@ mod tests {
 
     fn a_texture_that_cannot_be_read_draws_the_missing_sprite_on_its_faces_only() {
         const STONE: &str = "minecraft/textures/block/stone.png";
-        let corpus = corpus();
+        let corpus = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
         let log = corpus
             .block("minecraft:oak_log")
             .expect("the corpus has oak logs");
@@ -179,7 +170,7 @@ mod tests {
                 }),
             ),
         ];
-        let stone = ResourceSet::corpus().unwrap().get(STONE).unwrap().to_vec();
+        let stone = resource_set().get(STONE).unwrap().to_vec();
         for (texture, error) in cases {
             let pack = ResourceSet::from_files(
                 [
@@ -239,7 +230,10 @@ mod tests {
 
         #[test]
         fn every_item_bakes_after_every_block_state() {
-            let (pack, definitions) = (ResourceSet::corpus().unwrap(), corpus());
+            let (pack, definitions) = (
+                resource_set(),
+                &mcrs_minecraft_registry_fixtures::test_corpus().0.0,
+            );
             let mut catalog = empty();
             let states: Vec<u16> = (0..definitions.state_count() as u16).collect();
             catalog.sprites.load_atlases(pack, SpriteLimits::default());

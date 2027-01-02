@@ -44,7 +44,7 @@ impl Side {
     }
 }
 
-pub fn extrude(
+pub(crate) fn extrude(
     sprite: u16,
     atlas: SpriteAtlas,
     side: u32,

@@ -1,5 +1,5 @@
 use crate::height_probe::HeightProbe;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_heightmap::HeightmapKinds;
@@ -23,7 +23,7 @@ pub fn volume_barrier<'a>(
             return 0.0;
         };
         if barrier.is_empty() {
-            barrier.resize(volume.len(), 0.0);
+            barrier.resize(volume.point_count(), 0.0);
             terrain.router.fill_roots(ws, volume, &[root], barrier);
         }
         volume
@@ -84,12 +84,12 @@ pub fn base_height(
         .map_or(min_y, |index| min_y + index as i32 + 1)
 }
 
-pub struct ColumnStates {
+pub(crate) struct ColumnStates {
     pub min_y: i32,
     pub states: Vec<VoxelId>,
 }
 
-pub fn base_column(
+pub(crate) fn base_column(
     terrain: &NoiseTerrain,
     probe: &mut HeightProbe,
     x: i32,
@@ -117,9 +117,9 @@ pub fn base_column(
             states: Vec::new(),
         };
     }
-    let volume = SampleGrid::dense(IVec3::new(1, height, 1), IVec3::new(x, min_y, z));
+    let volume = SampleGrid::dense(UVec3::new(1, height as u32, 1), IVec3::new(x, min_y, z));
     density.clear();
-    density.resize(volume.len(), 0.0);
+    density.resize(volume.point_count(), 0.0);
     lattice.pin(router, ws, x, z);
     router.fill_roots(ws, &volume, &[FINAL_DENSITY], density);
     let (min, max) = (

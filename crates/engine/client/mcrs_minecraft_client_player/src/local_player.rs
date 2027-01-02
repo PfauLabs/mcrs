@@ -2,10 +2,14 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_entity_visual::Living;
 use mcrs_minecraft_motion_state::Rotation;
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
 
 use crate::movement_input::MovementInput;
 
 pub const TICKS_PER_SECOND: f64 = 20.0;
+
+const SILENT_DISTANCE: f64 = 2.0e-4;
+const TICKS_BETWEEN_POSITIONS: u8 = 20;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LocalPlayerAvatar;
@@ -25,10 +29,16 @@ pub enum MovePacket {
     PosRot,
     Pos,
     Rot,
+    StatusOnly,
 }
 
 #[derive(Component, Debug, Clone, Copy, Default)]
-pub struct LastSentMovement(Option<SentMovement>);
+pub struct LastSentMovement {
+    position: DVec3,
+    rotation: Rotation,
+    flags: MoveFlags,
+    ticks_since_position: u8,
+}
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LastSentInput(Option<MovementInput>);
@@ -40,27 +50,29 @@ impl LastSentInput {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct SentMovement {
-    position: DVec3,
-    rotation: Rotation,
-}
-
 impl LastSentMovement {
-    pub fn place(&mut self, position: DVec3, rotation: Rotation) {
-        self.0 = Some(SentMovement { position, rotation });
-    }
-
-    pub fn tick(&mut self, position: DVec3, rotation: Rotation) -> Option<MovePacket> {
-        let last = self.0.as_mut()?;
-        let moved = position != last.position;
-        let turned = rotation != last.rotation;
-        *last = SentMovement { position, rotation };
+    pub fn tick(
+        &mut self,
+        position: DVec3,
+        rotation: Rotation,
+        flags: MoveFlags,
+    ) -> Option<MovePacket> {
+        self.ticks_since_position = self.ticks_since_position.saturating_add(1);
+        let moved = position.distance_squared(self.position) > SILENT_DISTANCE * SILENT_DISTANCE
+            || self.ticks_since_position >= TICKS_BETWEEN_POSITIONS;
+        let turned = rotation != self.rotation;
+        let changed_flags = flags != self.flags;
+        if moved {
+            self.position = position;
+            self.ticks_since_position = 0;
+        }
+        self.rotation = rotation;
+        self.flags = flags;
         match (moved, turned) {
             (true, true) => Some(MovePacket::PosRot),
             (true, false) => Some(MovePacket::Pos),
             (false, true) => Some(MovePacket::Rot),
-            (false, false) => None,
+            (false, false) => changed_flags.then_some(MovePacket::StatusOnly),
         }
     }
 }

@@ -1,7 +1,7 @@
 use crate::block_commands_ext::BlockCommandsExt;
 use crate::block_turn::{BlockBreak, BlockTurn};
-use crate::break_session::{ActiveDig, BreakSession, Crack, DelayedBreak};
-use crate::dig_rate::dig_rate;
+use crate::break_session::{ActiveDig, BreakSession, DigStep};
+use crate::dig_rate::Stance;
 use crate::diggers::Diggers;
 use crate::use_item_on_request::UseItemOnRequest;
 use bevy_ecs::entity::Entity;
@@ -12,8 +12,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks};
-use mcrs_minecraft_block_break::{Dig, Finish};
+use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bus::{
@@ -32,7 +31,6 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{OnGround, Transform};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockDestruction, ClientboundBlockUpdate, ClientboundLevelEvent,
 };
@@ -42,6 +40,7 @@ use mcrs_minecraft_simulation::{Broken, BrokenPart};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_minecraft_wire::BlockStateNumber;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 use rustc_hash::FxHashMap;
 
@@ -212,10 +211,6 @@ pub(crate) fn send_break_events(
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the checks of one request run in the order that the specification states"
-)]
 pub(crate) fn break_requested_block(
     requested: On<BlockActionRequest>,
     mut players: Query<(
@@ -245,9 +240,13 @@ pub(crate) fn break_requested_block(
     };
     let pos = request.block_pos;
     let dimensions = shape.dimensions();
-    let eye = dimensions.eye(transform.translation);
+    let stance = Stance {
+        eye: dimensions.eye(transform.translation),
+        width: dimensions.width,
+        on_ground,
+    };
     let limit = reach(shape.attributes.map(Attributes::instances));
-    if !limit.is_some_and(|limit| in_reach(eye, pos, limit)) {
+    if !limit.is_some_and(|limit| in_reach(stance.eye, pos, limit)) {
         let aborts = request.action == PlayerAction::AbortDestroyBlock;
         if mode.0 == GameMode::Survival && aborts && digging.dig.is_some() {
             remove_cracks(&mut changes, session, digging.dig.take(), pos);
@@ -293,60 +292,30 @@ pub(crate) fn break_requested_block(
             return;
         }
         GameMode::Survival => {
-            let air = definitions
-                .state(old_state)
-                .flags
-                .contains(BlockStateFlags::IS_AIR);
-            let rate = dig_rate(
-                &definitions,
-                &view,
-                old_state,
-                eye,
-                dimensions.width,
-                on_ground,
-            );
-            if request.action == PlayerAction::StartDestroyBlock {
-                if air || rate < 1.0 {
-                    if let Some(replaced) = digging.dig
-                        && let Ok(state) = view.block(replaced.crack.pos)
+            let target = stance.target(&definitions, &view, pos, old_state);
+            let step = if request.action == PlayerAction::StartDestroyBlock {
+                digging.start(target, request.face)
+            } else {
+                digging.stop(target)
+            };
+            match step {
+                DigStep::Instant => {}
+                DigStep::Finished => {
+                    changes.write(destruction(session, pos, DESTRUCTION_NONE));
+                }
+                DigStep::Started { stage, replaced } => {
+                    if let Some(replaced) = replaced
+                        && let Ok(state) = view.block(replaced)
                     {
-                        packets.write(to(session, block_state(replaced.crack.pos, state)));
+                        packets.write(to(session, block_state(replaced, state)));
                     }
-                    let dig = Dig::start(rate);
-                    let sent_stage = dig.stage();
-                    digging.dig = Some(ActiveDig {
-                        crack: Crack {
-                            pos,
-                            dig,
-                            sent_stage,
-                        },
-                        face: request.face,
-                    });
-                    changes.write(destruction(session, pos, sent_stage.cast_signed()));
+                    changes.write(destruction(session, pos, stage.cast_signed()));
                     if !diggers.0.contains(&request.entity) {
                         diggers.0.push(request.entity);
                     }
                     return;
                 }
-            } else {
-                let Some(dig) = digging.dig.filter(|dig| dig.crack.pos == pos && !air) else {
-                    return;
-                };
-                match dig.crack.dig.finish(rate) {
-                    Finish::Break => {
-                        digging.dig = None;
-                        changes.write(destruction(session, pos, DESTRUCTION_NONE));
-                    }
-                    Finish::DelayedBreak if digging.delayed.is_none() => {
-                        digging.dig = None;
-                        digging.delayed = Some(DelayedBreak {
-                            crack: dig.crack,
-                            state: old_state,
-                        });
-                        return;
-                    }
-                    Finish::DelayedBreak | Finish::Stay => return,
-                }
+                DigStep::Waits => return,
             }
         }
     }

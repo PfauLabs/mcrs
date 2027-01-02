@@ -3,9 +3,9 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric::Ticked;
 use mcrs_minecraft_pose::Pose;
 
-pub const WALK_SMOOTHING: f32 = 0.4;
-pub const HURT_WALK_SPEED: f32 = 1.5;
-pub const BABY_WALK_SCALE: f32 = 3.0;
+const WALK_SMOOTHING: f32 = 0.4;
+const HURT_WALK_SPEED: f32 = 1.5;
+pub(crate) const BABY_WALK_SCALE: f32 = 3.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Walk {
@@ -39,7 +39,7 @@ impl Walk {
         self.scale = scale;
     }
 
-    pub fn stop(&mut self) {
+    pub(crate) fn stop(&mut self) {
         self.speed = Ticked::default();
         self.position = 0.0;
     }

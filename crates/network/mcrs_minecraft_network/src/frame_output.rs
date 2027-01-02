@@ -5,7 +5,8 @@ use std::ops::Range;
 use bytes::{Buf, Bytes};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::frame::{DeflatedBody, FrameError, MAX_FRAME_BODY, PacketHead};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
+use mcrs_minecraft_wire::{Decode, VarInt};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 pub(crate) const POOLED_BATCH_BYTES: usize = 16 * 1024;
@@ -343,16 +344,6 @@ impl FrameChunks {
         encoder.map_or(&[], PacketEncoder::framed)
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = &[u8]> {
-        let framed = Self::framed(self.encoder.as_deref());
-        self.chunks.iter().map(move |chunk| chunk.bytes(framed))
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.chunks.clear();
-        self.clear_framed();
-    }
-
     pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
         &mut self,
         writer: &mut W,
@@ -461,8 +452,12 @@ impl FrameChunks {
 
 #[cfg(test)]
 mod tests {
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
     use mcrs_minecraft_cipher::StreamDecryptor;
-    use mcrs_minecraft_protocol::Encode;
+    use mcrs_minecraft_wire::Encode;
 
     use super::*;
 
@@ -558,7 +553,10 @@ mod tests {
                 )
                 .unwrap();
             chunks.end_batch();
-            let mut wire = chunks.iter().collect::<Vec<_>>().concat();
+            let mut wire = Vec::new();
+            let done = pin!(chunks.write_to(&mut wire, |_| {}))
+                .poll(&mut Context::from_waker(Waker::noop()));
+            assert!(matches!(done, Poll::Ready(Ok(()))));
             if encrypted {
                 StreamDecryptor::new(&key).decrypt(&mut wire);
             }
@@ -574,7 +572,9 @@ mod tests {
         Hooked::new(id_first)
             .append_shared(&mut chunks, shared.clone(), FrameIds::Same(1), COMPRESSION)
             .unwrap();
-        assert!(chunks.iter().any(|chunk| std::ptr::eq(chunk, stream)));
+        assert!(chunks.chunks.iter().any(
+            |chunk| matches!(chunk, WireChunk::Shared(frame) if std::ptr::eq(&frame[..], stream))
+        ));
     }
 
     #[test]
@@ -606,7 +606,7 @@ mod tests {
                 Err(error)
             );
             chunks.end_batch();
-            assert_eq!(chunks.iter().count(), 0);
+            assert_eq!(chunks.chunks.len(), 0);
         }
     }
 

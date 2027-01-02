@@ -5,11 +5,11 @@ use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_mob_effect::{ActiveEffects, EffectChange, EffectSnapshot};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::MobEffectFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRemoveMobEffect, ClientboundUpdateMobEffect,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::effect_changed::EffectChanged;
 

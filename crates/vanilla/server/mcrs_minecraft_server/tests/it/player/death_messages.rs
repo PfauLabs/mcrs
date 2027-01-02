@@ -2,7 +2,6 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{
@@ -11,8 +10,9 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_text::{Text, TextContent};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer};
 
 const DYING: Uuid = Uuid::from_u128(1);
@@ -46,7 +46,7 @@ fn death_packets(packets: &[PacketPayload]) -> Vec<Sent> {
 
 #[test]
 fn a_killed_player_gets_the_kill_packet_then_the_death_message_when_the_rule_is_on() {
-    let message = Text::translate("death.attack.genericKill", vec![Text::text("dying")]);
+    let message = Text::translate("death.attack.genericKill", vec![Text::plain("dying")]);
     for show in [true, false] {
         let mut app = host_app::make_host_app();
         app.add_plugins((
@@ -62,11 +62,12 @@ fn a_killed_player_gets_the_kill_packet_then_the_death_message_when_the_rule_is_
             &[],
             2,
         );
-        load_stone_column(&mut server);
-        server
-            .world()
-            .resource_mut::<GameRules>()
-            .set(GameRule::ShowDeathMessages, i32::from(show));
+        queue_stone_column(&server, 0, 0);
+        server.at_tick_start(move |world| {
+            world
+                .resource_mut::<GameRules>()
+                .set(GameRule::ShowDeathMessages, i32::from(show));
+        });
         let (dying, _) = server.join(DYING, "dying");
         let (watching, _) = server.join(WATCHING, "watching");
 

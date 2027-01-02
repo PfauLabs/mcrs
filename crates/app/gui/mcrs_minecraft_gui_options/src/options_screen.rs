@@ -137,13 +137,12 @@ impl OptionScreen for OptionsScreen {
         }
     }
 
-    fn open(widget: WidgetId, mut commands: Commands) -> bool {
+    fn open(widget: WidgetId, mut commands: Commands) {
         match widget {
             VIDEO => commands.spawn(VideoSettingsScreen),
             ACCESSIBILITY => commands.spawn(AccessibilitySettingsScreen),
             CONTROLS => commands.spawn(ControlsScreen),
-            _ => return false,
+            _ => return,
         };
-        true
     }
 }

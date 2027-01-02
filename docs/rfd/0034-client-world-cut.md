@@ -620,6 +620,9 @@ test. The fixture of `client_world` builds each value through the public API of 
 section of air the biome 0, although the server sends the biomes of each section. `Column` now
 holds each section with its biomes. Only the blocks of a section can be absent.
 
+2027-01-02: `VoxelPalette` and `SharedVoxelPalette` no longer exist. The blocks of a section are
+`SectionStates`, an alias of `PalettedContainer`, and `ChunkBlocks` is the one shared form of them.
+
 2026-12-10: open question 2 is answered by RFD 49, `docs/rfd/0049-client-entity-cut.md`. The
 author of RFD 49 measured the candidate of section "`client_entity`: no cut". The half that moves
 the model of the motion down lowers no count. The half that moves the drawing inputs has a

@@ -2,7 +2,7 @@ const WEAK_SHARE: f32 = 0.2;
 const STRENGTH_SHARE: f32 = 0.8;
 
 #[must_use]
-pub fn attack_amount(attack_damage: f64, strength: f32) -> Option<f32> {
+pub(crate) fn attack_amount(attack_damage: f64, strength: f32) -> Option<f32> {
     let amount = attack_damage as f32 * (WEAK_SHARE + strength * strength * STRENGTH_SHARE);
     (amount > 0.0).then_some(amount)
 }

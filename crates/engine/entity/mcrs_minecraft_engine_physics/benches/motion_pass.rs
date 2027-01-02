@@ -1,6 +1,5 @@
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_motion_state::{Age, BodyState, OnGround, Transform, Velocity};
-use std::ops::ControlFlow;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -21,7 +20,7 @@ use criterion::criterion_group;
 use criterion::criterion_main;
 use criterion::measurement::WallTime;
 use glam::DVec3;
-use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
@@ -30,7 +29,7 @@ use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::spawn_server_entity;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
+use mcrs_minecraft_engine_section::{SectionIndex, Ticking};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
@@ -38,15 +37,8 @@ use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
-use mcrs_minecraft_volume::BlockVolumeMut;
-use mcrs_minecraft_volume::Missing;
 use mcrs_minecraft_volume::SectionBlocksMut;
-use mcrs_minecraft_volume::SectionBox;
-use mcrs_minecraft_volume::SectionVolume;
-use mcrs_minecraft_volume::VisitOptions;
-use mcrs_minecraft_volume::VisitOrder;
-use mcrs_minecraft_volume_paletted::PalettedSection;
-use mcrs_minecraft_volume_paletted::SparseVolume;
+use mcrs_minecraft_volume_paletted::PalettedSectionMut;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -113,7 +105,7 @@ fn spawn_items(world: &mut World, items: &[Item]) {
 }
 
 struct BenchScene {
-    blocks: SparseVolume,
+    blocks: Vec<(SectionPos, SectionStates)>,
     tables: Tables,
     items: Vec<Item>,
 }
@@ -122,19 +114,20 @@ impl BenchScene {
     fn new(half: i32, items: u32) -> Self {
         let test_blocks = TestBlocks::new();
         let edge = half * 32;
-        let mut blocks = SparseVolume::unbounded();
+        let mut floor = SectionStates::Homogeneous(BlockStateId::AIR);
+        let top = u8::try_from(FLOOR - 1).unwrap_or_default();
+        PalettedSectionMut(&mut floor).fill_box(
+            LocalPos::new(0, 0, 0),
+            LocalPos::new(15, top, 15),
+            test_blocks.stone,
+        );
+        let stone = SectionStates::Homogeneous(test_blocks.stone);
+        let air = SectionStates::Homogeneous(BlockStateId::AIR);
+        let mut blocks = Vec::new();
         for z in (-edge / 16)..(edge / 16) {
             for x in (-edge / 16)..(edge / 16) {
-                blocks.insert(SectionPos::new(x, -1, z), test_blocks.stone);
-                blocks.insert(SectionPos::new(x, 0, z), BlockStateId::AIR);
-                blocks.insert(SectionPos::new(x, 1, z), BlockStateId::AIR);
-                if let Ok(mut section) = blocks.section_mut(SectionPos::new(x, 0, z)) {
-                    let top = u8::try_from(FLOOR - 1).unwrap_or_default();
-                    section.fill_box(
-                        LocalPos::new(0, 0, 0),
-                        LocalPos::new(15, top, 15),
-                        test_blocks.stone,
-                    );
+                for (y, states) in [(-1, &stone), (0, &floor), (1, &air)] {
+                    blocks.push((SectionPos::new(x, y, z), states.clone()));
                 }
             }
         }
@@ -191,25 +184,11 @@ impl ComponentsSide {
         .add_plugins(EntityMotionPlugin);
         let world = app.world_mut();
         let mut index = SectionIndex::new();
-        let edge = half.saturating_mul(2);
-        let area = SectionBox {
-            min: SectionPos::new(-edge, -4, -edge),
-            max: SectionPos::new(edge, 3, edge),
-        };
-        let options = VisitOptions {
-            order: VisitOrder::SectionMajor,
-            missing: Missing::Skip,
-        };
-        let _: ControlFlow<()> = scene.blocks.visit_sections(area, options, |at, section| {
-            if let Ok(PalettedSection(container)) = section {
-                let mut states = SectionStates::homogeneous(BlockStateId::AIR);
-                states.0 = container.clone();
-                let entity = world.spawn_empty().id();
-                index.insert(at, entity);
-                index.land(at, entity, ChunkBlocks::new(states), None, Ticking::Static);
-            }
-            ControlFlow::Continue(())
-        });
+        for (at, states) in scene.blocks {
+            let entity = world.spawn_empty().id();
+            index.insert(at, entity);
+            index.land(at, entity, ChunkBlocks::new(states), None, Ticking::Static);
+        }
         world.spawn((Dimension, DimensionTypeConfig::new(-64, 384), index));
         spawn_items(world, &scene.items);
         Self { app, starts }

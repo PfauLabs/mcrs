@@ -296,16 +296,12 @@ impl EntityLibrary {
         let first_cuboid = (self.cuboids.len() / 32) as u32;
         let record = ModelRecord::new(geometry, &records.cuboids, first_bone, first_cuboid)?;
         for transform in geometry.model_transforms() {
-            let linear = transform.matrix3;
-            let translation = transform.translation;
-            self.rest_bones.push([0, 1, 2].map(|row| {
-                [
-                    linear.x_axis[row],
-                    linear.y_axis[row],
-                    linear.z_axis[row],
-                    translation[row],
-                ]
-            }));
+            let rows = transform.matrix3.transpose();
+            let [x, y, z] = transform.translation.to_array();
+            self.rest_bones.push(
+                [(rows.x_axis, x), (rows.y_axis, y), (rows.z_axis, z)]
+                    .map(|(row, translation)| row.extend(translation).to_array()),
+            );
         }
         for bone in &geometry.bones {
             let entry = palette
@@ -515,10 +511,12 @@ fn alphas(image: &TextureImage, uvs: [glam::Vec2; 4]) -> impl Iterator<Item = u8
 mod tests {
     use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, PropertyDeclarations};
     use mcrs_minecraft_render_controller::RenderQuery;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_molang::Value;
     use mcrs_molang_vm::ScalarVm;
 
     use super::*;
+    use crate::climate::host_properties;
     use crate::entity_pack::EntityPack;
 
     const ENTITY: &str = r#"{"minecraft:client_entity": {"description": {"identifier": "test:mob",
@@ -569,7 +567,7 @@ mod tests {
 
     #[test]
     fn the_shipped_pig_animates_on_the_gpu_alone() {
-        let pack = EntityPack::corpus().unwrap();
+        let pack = EntityPack::read(resource_set().files(), &host_properties().unwrap());
         let library = EntityLibrary::build(&pack.sources(), &[], 1);
         let (definition, _) = pack.entity("minecraft:pig").unwrap();
         assert_eq!(library.definitions[definition].pace, ScopeRate::Change);

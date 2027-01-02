@@ -10,8 +10,7 @@ mod ticks;
 mod write;
 
 pub use chunk::{
-    Chunk, ChunkDecodeReport, LIGHT_BYTES, Section, parse as parse_chunk,
-    parse_in_slot as parse_chunk_in_slot,
+    Chunk, ChunkDecodeReport, LIGHT_BYTES, Section, parse_in_slot as parse_chunk_in_slot,
 };
 pub use chunk_error::ChunkError;
 pub use column_ticks::{ColumnTicks, StoredTick};
@@ -21,4 +20,4 @@ pub use retrogen::RetroGen;
 pub use stored_column::{StoredColumn, StoredSection, section_row, stored_column};
 pub use structures::{ChunkStructures, DroppedStructure, StructureStart};
 pub use ticks::{SavedBlockTick, SavedFluidTick, SavedTick};
-pub use write::{PaletteId, PaletteNames, write_chunk};
+pub use write::{PaletteNames, write_chunk};

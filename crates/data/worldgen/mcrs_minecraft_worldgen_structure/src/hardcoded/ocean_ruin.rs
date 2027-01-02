@@ -27,7 +27,7 @@ const BIG_MOSSY: &[ResourceLocation<'static>] = &OCEAN_RUIN_BIG_MOSSY;
 const BIG_CRACKED: &[ResourceLocation<'static>] = &OCEAN_RUIN_BIG_CRACKED;
 const BIG_WARM: &[ResourceLocation<'static>] = &OCEAN_RUIN_BIG_WARM;
 
-pub fn site(
+pub(crate) fn site(
     _config: &OceanRuinConfig,
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
@@ -35,7 +35,7 @@ pub fn site(
     ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)
 }
 
-pub fn layout(
+pub(crate) fn layout(
     config: &OceanRuinConfig,
     ctx: &mut Context<'_, impl SiteWorld>,
     mut site: Site,

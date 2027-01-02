@@ -145,7 +145,7 @@ fn log_answers(
             PacketPayload::PlayerChat(chat) => (
                 match &chat.unsigned_content {
                     Some(content) => content.clone(),
-                    None => Text::text(chat.content.clone()),
+                    None => Text::plain(chat.content.clone()),
                 },
                 Some((chat.chat_type.0, &chat.sender_name, &chat.target_name)),
             ),
@@ -181,7 +181,7 @@ fn chat_line(
 ) -> Text {
     let decorated = decorate(registries, chat_type, sender, target, content);
     match mark {
-        Some(mark) => Text::text(mark) + decorated,
+        Some(mark) => Text::plain(mark) + decorated,
         None => decorated,
     }
 }

@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_dimension_job_fixtures"
+description = "A plugin that runs the jobs of a test inside a dimension world, at the start or at the end of a tick, and returns their results"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+flume.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_resource.workspace = true

@@ -8,12 +8,13 @@
 use mcrs_minecraft_random::zoom::FiddleCache;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::{BiomeGrid, multi_noise_grid};
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use mcrs_minecraft_worldgen_seed_map::ClimateBox;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{ColumnPos, SectionPos};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -24,9 +25,8 @@ use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_seed_map::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
-use mcrs_minecraft_worldgen_seed_map::{multi_noise_grid, multi_noise_palettes};
+use mcrs_minecraft_worldgen_seed_map::multi_noise_palettes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
@@ -78,12 +78,12 @@ fn biome_hash(sections: &[Option<(BlockPalette, BiomePalette)>]) -> u64 {
             mix(u64::MAX);
             continue;
         };
-        biomes.for_each_distinct(|biome| mix(u64::from(biome)));
+        biomes.for_each_counted(|biome, _| mix(u64::from(biome)));
         mix(u64::MAX - 1);
-        for y in 0..BiomePalette::SIZE {
-            for z in 0..BiomePalette::SIZE {
-                for x in 0..BiomePalette::SIZE {
-                    mix(biomes.get_cell(x, y, z).map_or(u64::MAX, u64::from));
+        for y in 0..SectionPos::SIZE {
+            for z in 0..SectionPos::SIZE {
+                for x in 0..SectionPos::SIZE {
+                    mix(biomes.get(x, y, z).map_or(u64::MAX, u64::from));
                 }
             }
         }

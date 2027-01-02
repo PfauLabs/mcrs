@@ -34,7 +34,12 @@ pub(crate) fn remove_spent_entities(
         .extent()
         .map(|extent| f64::from(extent.min_section_y()) * SectionPos::SIZE as f64 - BELOW_WORLD);
     let below_world = |outcome: &StepOutcome| lowest.is_some_and(|lowest| outcome.start.y < lowest);
-    let states = tables.tables().collision.len();
+    let is_air = |data: AddEntityData| {
+        u16::try_from(data.0)
+            .ok()
+            .and_then(|number| tables.tables().collision.state_id(number))
+            .is_none_or(|state| state == BlockStateId::AIR)
+    };
 
     let spent_items = items
         .iter()
@@ -45,7 +50,7 @@ pub(crate) fn remove_spent_entities(
     let spent_blocks = falling_blocks
         .iter()
         .filter_map(|(entity, client, age, data)| {
-            (ticked(&age) && is_air(*data, states)).then_some((entity, client))
+            (ticked(&age) && is_air(*data)).then_some((entity, client))
         });
     let burnt = primed.iter().filter_map(|(entity, client, age, fuse)| {
         (ticked(&age) && fuse.0 <= 0).then_some((entity, client))
@@ -67,11 +72,4 @@ pub(crate) fn remove_spent_entities(
 
 fn holds_nothing(stack: &ItemEntityStack) -> bool {
     (stack.0.kind()).is_none_or(|kind| kind.0 == Item::Air.id().number())
-}
-
-fn is_air(data: AddEntityData, states: usize) -> bool {
-    u16::try_from(data.0)
-        .ok()
-        .and_then(|number| BlockStateId::checked(number, states))
-        .is_none_or(|state| state == BlockStateId::AIR)
 }

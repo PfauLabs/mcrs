@@ -1,7 +1,7 @@
-pub const LIFETIME: i16 = 6000;
+const LIFETIME: i16 = 6000;
 pub const NEVER_PICKED_UP: i16 = 32767;
 pub const NEVER_AGES: i16 = -32768;
-pub const DEFAULT_HEALTH: i16 = 5;
+const DEFAULT_HEALTH: i16 = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
@@ -47,15 +47,6 @@ impl ItemEntity {
             self.age = self.age.saturating_add(1);
         }
         if self.age >= LIFETIME {
-            Lifetime::Ends
-        } else {
-            Lifetime::Lives
-        }
-    }
-
-    pub fn damage(&mut self, amount: f32) -> Lifetime {
-        self.health = (f32::from(self.health) - amount) as i16;
-        if self.health <= 0 {
             Lifetime::Ends
         } else {
             Lifetime::Lives

@@ -1,9 +1,8 @@
 use crate::support::test_item_table;
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_slots::{Selected, Slots};
-use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPickItemFromBlock;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -11,7 +10,9 @@ use mcrs_voxel::BlockPos;
 
 use super::block_place::{Placer, on_the_ground, placer_in};
 use crate::host_app::PlayServer;
-use crate::support::{Out, placing_app_with, rows_hold, run_case, ticks, write_block};
+use crate::support::{
+    Out, placing_app_with, rows_hold, run_case, standalone_corpus, ticks, write_block,
+};
 
 const STONE: u16 = 1;
 
@@ -20,16 +21,18 @@ fn picker() -> (PlayServer, Placer, BlockPos) {
 }
 
 fn hotbar(server: &mut PlayServer, player: Entity) -> (u8, Vec<Option<u16>>) {
-    let world = server.world();
-    let selected = world.get::<Selected>(player).unwrap().0;
-    let slots = world.get::<Slots>(player).unwrap();
-    let kinds = (0..9)
-        .map(|slot| slots.get(slot))
-        .collect::<Vec<_>>()
-        .into_iter()
-        .map(|stack| stack.map(|stack| world.get::<Kind>(stack).unwrap().0))
-        .collect();
-    (selected, kinds)
+    let (_, hotbar) = server.ticks_all_to(1, move |world| {
+        let selected = world.get::<Selected>(player).unwrap().0;
+        let slots = world.get::<Slots>(player).unwrap();
+        let kinds = (0..9)
+            .map(|slot| slots.get(slot))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|stack| stack.map(|stack| world.get::<Kind>(stack).unwrap().0))
+            .collect();
+        (selected, kinds)
+    });
+    hotbar
 }
 
 fn pick(server: &mut PlayServer, placer: &Placer, pos: BlockPos) -> Vec<i32> {
@@ -57,12 +60,13 @@ fn pick(server: &mut PlayServer, placer: &Placer, pos: BlockPos) -> Vec<i32> {
 }
 
 fn replace_ground(server: &mut PlayServer, pos: BlockPos, block: &str) {
-    let world = server.world();
-    let new_state = world
-        .resource::<Blocks>()
+    let new_state = standalone_corpus()
+        .0
         .default_state(&format!("minecraft:{block}"))
         .unwrap();
-    write_block(server.world(), pos, new_state, BlockUpdateFlags::all());
+    server.at_tick_start(move |world| {
+        write_block(world, pos, new_state, BlockUpdateFlags::all());
+    });
     ticks(server, 2);
 }
 
@@ -109,7 +113,10 @@ fn pck_blk_001_a_block_out_of_range_gets_no_result() {
 fn pck_chk_001_a_spectator_gets_no_result() {
     let (mut server, placer, ground) = picker();
     replace_ground(&mut server, ground, "dirt");
-    server.set_game_mode(placer.player, GameMode::Spectator);
+    let player = placer.player;
+    server.at_tick_start(move |world| {
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Spectator;
+    });
 
     assert!(pick(&mut server, &placer, ground).is_empty());
     let (selected, kinds) = hotbar(&mut server, placer.player);

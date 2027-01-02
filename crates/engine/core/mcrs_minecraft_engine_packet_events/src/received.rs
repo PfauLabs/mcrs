@@ -4,8 +4,9 @@ use bevy_ecs::prelude::Commands;
 use bevy_ecs::world::World;
 use bytes::Bytes;
 use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::table::{Row, Visit};
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_wire::Decode;
 use std::marker::PhantomData;
 use tracing::error;
 
@@ -103,7 +104,7 @@ pub struct Triggers {
 }
 
 impl Visit for Triggers {
-    type Output = mcrs_minecraft_protocol::Result<Trigger>;
+    type Output = mcrs_minecraft_wire::Result<Trigger>;
 
     fn row<R: Row>(&mut self, packet: &R::Packet<'_>) -> Self::Output {
         packet.charge_nbt(&mut self.nbt_budget)?;

@@ -1,7 +1,7 @@
 use alloc::collections::BTreeMap;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as target_ids;
 use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, Handled, Stacks, Walks, entity_ref, filter_entity_data,
     insert_packet, map_added_entity, map_entity_value, map_particle,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
 use crate::stack::RULES;

@@ -16,7 +16,6 @@ use mcrs_minecraft_protocol::configuration::Entry;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,
 };
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries, Registries};
 use mcrs_minecraft_registry_fixtures::{sent_by, test_packs, test_registries};
@@ -25,6 +24,7 @@ use mcrs_minecraft_resource::{
     EnabledFeatures, RegistryValue, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, rl,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{Encode, VarInt};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -268,10 +268,10 @@ fn a_client_ends_configuration_with_the_registries_the_server_holds() {
     let types = registries
         .registry::<DimensionTypeFile>()
         .expect("the dimension type registry is received");
-    assert!(!types.is_empty());
+    assert!(!types.values().is_empty());
     for (id, name, _) in types.iter() {
         let dimension = ResourceKeyBuf::<Dimension>::from_location(name.clone());
-        let id = Id::checked(id.number(), types.len()).unwrap();
+        let id = Id::checked(id.number(), types.values().len()).unwrap();
         assert!(
             DimensionAttributes::of_dimension(registries, &dimension, id).is_ok(),
             "every dimension type has the environment its sky is built from: {name}"

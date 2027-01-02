@@ -1,4 +1,4 @@
-use crate::configuration::{HoldsVanillaPack, RegistriesReceived};
+use crate::configuration::HoldsVanillaPack;
 use crate::connection::{ClientConnection, ClientPlayTable, DeferredRows, client_dispatcher};
 use crate::connection_end::{ConnectionEnd, close_connection_later, configuration_end};
 use bevy_ecs::component::Component;
@@ -9,7 +9,9 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::JoinError;
-use mcrs_minecraft_network::join::{AccessToken, Configuration, Join, Joined, OnlineLogin};
+use mcrs_minecraft_network::join::{
+    AccessToken, Configuration, Cookies, Join, LoginFinished, OnlineLogin,
+};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -58,7 +60,7 @@ pub struct CancelJoin;
 #[derive(Component, Debug)]
 pub struct ClientSession;
 
-type JoinOutcome = Result<Joined, ConnectionEnd>;
+type JoinOutcome = Result<LoginFinished, ConnectionEnd>;
 
 #[derive(Component)]
 pub(crate) struct PendingJoin {
@@ -72,9 +74,14 @@ pub(crate) fn leave_sessions(sessions: Query<Entity, With<ClientSession>>, mut c
     }
 }
 
-pub(crate) fn cancel_joins(pending: Query<Entity, With<PendingJoin>>, mut commands: Commands) {
-    for join in &pending {
-        commands.entity(join).despawn();
+type SessionStates<'w, 's> =
+    Query<'w, 's, (Entity, Option<&'static ConnectionState>), With<ClientSession>>;
+
+pub(crate) fn cancel_joins(sessions: SessionStates, mut commands: Commands) {
+    for (session, state) in &sessions {
+        if state != Some(&ConnectionState::Game) {
+            commands.entity(session).despawn();
+        }
     }
 }
 
@@ -83,21 +90,17 @@ pub(crate) fn start_joins(
     holds_vanilla: Option<Res<HoldsVanillaPack>>,
     account: Option<Res<ClientAccount>>,
     #[cfg(not(target_family = "wasm"))] runtime: Res<ClientRuntime>,
-    pending: Query<Entity, With<PendingJoin>>,
+    sessions: SessionStates,
     mut commands: Commands,
 ) {
-    if let Some(request) = requests.read().last() {
-        for earlier in &pending {
-            commands.entity(earlier).despawn();
-        }
-        #[cfg_attr(
-            not(target_family = "wasm"),
-            expect(
-                clippy::clone_on_copy,
-                reason = "ServerAddress is Copy only on native; the browser's WebTransportTarget is not"
-            )
-        )]
-        let server = request.server.clone();
+    if let Some(request) = requests.read().last().cloned() {
+        cancel_joins(sessions, commands.reborrow());
+        let JoinRequest {
+            server,
+            username,
+            profile_id,
+            view_distance,
+        } = request;
         #[cfg(not(target_family = "wasm"))]
         let (server_address, server_port, remote_addr) =
             (server.ip().to_string(), server.port(), server);
@@ -108,13 +111,12 @@ pub(crate) fn start_joins(
             server_address,
             server_port,
             remote_addr,
-            username: request.username.clone(),
-            profile_id: request
-                .profile_id
+            profile_id: profile_id
                 .or_else(|| account.as_ref().map(|account| account.profile_id))
-                .unwrap_or_else(|| offline_player_uuid(&request.username)),
+                .unwrap_or_else(|| offline_player_uuid(&username)),
+            username,
             protocol_version: VERSION.protocol_version,
-            view_distance: request.view_distance,
+            view_distance,
             holds_vanilla_pack: holds_vanilla.is_some(),
             online: OnlineLogin {
                 access_token: account.map(|account| account.access_token.clone()),
@@ -144,7 +146,7 @@ pub(crate) fn start_joins(
             ClientSession,
             PendingJoin {
                 joined,
-                view_distance: request.view_distance,
+                view_distance,
             },
         ));
     }
@@ -161,13 +163,12 @@ pub(crate) fn collect_joins(
             Ok(outcome) => outcome,
             Err(oneshot::error::TryRecvError::Empty) => continue,
             Err(oneshot::error::TryRecvError::Closed) => Err(ConnectionEnd::JoinFailed(
-                Text::text("the join stopped without an outcome"),
+                Text::plain("the join stopped without an outcome"),
             )),
         };
-        let Joined {
+        let LoginFinished {
             connection,
             profile,
-            configuration,
         } = match outcome {
             Ok(joined) => joined,
             Err(end) => {
@@ -178,34 +179,29 @@ pub(crate) fn collect_joins(
         commands.entity(session).remove::<PendingJoin>().insert((
             ClientConnection::new(
                 connection,
-                Some(ConnectionState::Configuration),
                 client_dispatcher(play.as_deref(), deferred.as_deref()),
             ),
             ConnectionState::Configuration,
             profile,
             Configuration::default(),
+            Cookies::default(),
             SentViewDistance(join.view_distance),
         ));
-        commands.trigger(RegistriesReceived {
-            entity: session,
-            configuration,
-        });
     }
 }
 
 fn join_end(error: JoinError) -> ConnectionEnd {
     match error {
         JoinError::Refused(reason) => ConnectionEnd::JoinFailed(reason),
-        JoinError::Kicked(reason) => ConnectionEnd::Kicked(reason),
         JoinError::Configuration(error) => configuration_end(error),
-        error => ConnectionEnd::JoinFailed(Text::text(error.to_string())),
+        error => ConnectionEnd::JoinFailed(Text::plain(error.to_string())),
     }
 }
 
-async fn connect_and_join(server: ServerAddress, join: Join) -> Result<Joined, JoinError> {
+async fn connect_and_join(server: ServerAddress, join: Join) -> Result<LoginFinished, JoinError> {
     #[cfg(not(target_family = "wasm"))]
     let io = PacketIo::connect(server).await?;
     #[cfg(target_family = "wasm")]
     let io = PacketIo::new(mcrs_minecraft_network::browser::connect(&server).await?);
-    mcrs_minecraft_network::join::configure(io, join).await
+    mcrs_minecraft_network::join::start_configuration(io, join).await
 }

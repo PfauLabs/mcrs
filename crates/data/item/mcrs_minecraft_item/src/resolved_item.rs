@@ -5,14 +5,15 @@ use mcrs_minecraft_item_stack_saved::{read_saved_patch, write_saved};
 use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::{Compound, TagRef};
-use mcrs_minecraft_registries::{Namer, Resolve, ResolveError, Resolver, WireNames};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::FromWire;
+use mcrs_minecraft_wire::WireNames;
 
 use crate::saved_item::SavedItem;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ResolvedItem(pub ItemTemplate);
+pub(crate) struct ResolvedItem(pub(crate) ItemTemplate);
 
 impl Resolve for ResolvedItem {
     type Named = SavedItem;
@@ -40,7 +41,6 @@ impl Resolve for ResolvedItem {
             _ => Compound::new(),
         };
         SavedItem::new(id, self.0.count, components)
-            .map_err(|error| ResolveError::new(error.to_string()))
     }
 }
 

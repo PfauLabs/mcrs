@@ -49,7 +49,7 @@ impl Lattice {
         self.direct = direct;
         self.pinned = false;
         self.values.clear();
-        self.values.resize(lattice.len(), 0.0);
+        self.values.resize(lattice.point_count(), 0.0);
         fill(&lattice, &mut self.values);
     }
 
@@ -82,7 +82,11 @@ impl Lattice {
                     .index_of_block(bx, ext.min_block().y, bz)
                     .and_then(|base| values.get(base..base + run.len()));
                 match source {
-                    Some(source) => run.copy_from_slice(source),
+                    Some(source) => {
+                        for (value, &corner) in run.iter_mut().zip(source) {
+                            *value = corner;
+                        }
+                    }
                     None => run.fill(0.0),
                 }
             });
@@ -164,7 +168,7 @@ fn lattice_volume(
         cell_xz.floor_div(min.z + (size.z - 1) * step.z),
     );
     SampleGrid::new(
-        last - first + IVec3::splat(2),
+        (last - first + IVec3::splat(2)).as_uvec3(),
         first * cell.to_ivec3(),
         cell,
     )

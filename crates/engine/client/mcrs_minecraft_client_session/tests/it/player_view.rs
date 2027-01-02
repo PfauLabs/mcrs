@@ -1,10 +1,10 @@
 use bevy::app::App;
 use bevy::ecs::message::Messages;
-use bevy::ecs::prelude::{DetectChangesMut, Entity, With};
+use bevy::ecs::prelude::{Commands, DetectChangesMut, Entity, On, Resource};
 use bevy::time::{Real, Time};
 use mcrs_minecraft_client_connection::{
-    ClientConnection, ClientNetworkPlugin, ClientSession, ConnectionEnd, ConnectionEnded,
-    JoinRequest, LeaveRequest, finish_configuration,
+    ClientNetworkPlugin, ClientSession, ConnectionEnd, ConnectionEnded, JoinRequest, LeaveRequest,
+    RegistriesReceived, finish_configuration,
 };
 use mcrs_minecraft_client_fixtures::Server;
 use mcrs_minecraft_client_session::{
@@ -14,19 +14,23 @@ use mcrs_minecraft_client_session_fixtures::{login, receive};
 use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRespawn, ClientboundSetChunkCacheCenter,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;
+
+#[derive(Resource)]
+struct Configured(Entity);
 
 fn client(listener: &TcpListener, view_distance: u8) -> App {
     let mut app = App::new();
@@ -39,7 +43,10 @@ fn client(listener: &TcpListener, view_distance: u8) -> App {
         PlayerViewPlugin,
     ))
     .insert_resource(RequestedViewDistance(view_distance))
-    .init_resource::<Time<Real>>();
+    .init_resource::<Time<Real>>()
+    .add_observer(|event: On<RegistriesReceived>, mut commands: Commands| {
+        commands.insert_resource(Configured(event.entity));
+    });
     join(&mut app, listener, view_distance);
     app
 }
@@ -54,13 +61,10 @@ fn join(app: &mut App, listener: &TcpListener, view_distance: u8) {
     app.update();
 }
 
-fn spawned_connection(app: &mut App) -> Entity {
+fn configured_connection(app: &mut App) -> Entity {
     for _ in 0..1000 {
         app.update();
-        let mut connections = app
-            .world_mut()
-            .query_filtered::<Entity, With<ClientConnection>>();
-        if let Ok(connection) = connections.single(app.world()) {
+        if let Some(Configured(connection)) = app.world_mut().remove_resource() {
             return connection;
         }
         thread::sleep(Duration::from_millis(10));
@@ -84,7 +88,7 @@ fn a_larger_view_distance_goes_at_once_and_a_smaller_one_after_600_ms() {
     let mut app = client(&listener, 8);
     let (mut server, configuration) = Server::join(&listener).unwrap();
     let configured = ClientInformation::decode(&mut &configuration.body[..]).unwrap();
-    let connection = spawned_connection(&mut app);
+    let connection = configured_connection(&mut app);
 
     frame(&mut app, 0, 12);
     let world = app.world_mut();
@@ -133,7 +137,7 @@ fn a_leave_ends_the_session_and_a_second_join_connects_again() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let mut app = client(&listener, 8);
     let _first = Server::join(&listener).unwrap();
-    spawned_connection(&mut app);
+    configured_connection(&mut app);
 
     app.world_mut().write_message(LeaveRequest);
     app.update();
@@ -149,7 +153,7 @@ fn a_leave_ends_the_session_and_a_second_join_connects_again() {
 
     join(&mut app, &listener, 8);
     let _second = Server::join(&listener).unwrap();
-    spawned_connection(&mut app);
+    configured_connection(&mut app);
 }
 
 #[test]

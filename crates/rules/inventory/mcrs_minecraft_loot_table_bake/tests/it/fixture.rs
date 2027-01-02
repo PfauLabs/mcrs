@@ -139,7 +139,7 @@ pub fn names(stacks: impl IntoIterator<Item = Option<ItemStack>>) -> Vec<(String
             let Some(stack) = stack else {
                 return (String::new(), 0);
             };
-            let id = Id::<Item>::checked(stack.kind().0, items.len()).expect("an item id");
+            let id = Id::<Item>::checked(stack.kind().0, items.names().len()).expect("an item id");
             let name = items.name(id).expect("a named item");
             (name.as_str().to_owned(), stack.count().get())
         })
@@ -210,7 +210,7 @@ impl ClockView for Around<'_> {
     }
 }
 
-pub fn roll<W: LootWorld<()>>(
+pub fn roll<W: LootWorld<Entity = ()>>(
     loot: &BakedLoot,
     table: Id<LootTable>,
     context: &LootContext<'_, ()>,

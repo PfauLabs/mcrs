@@ -8,12 +8,11 @@ use mcrs_minecraft_codec::{
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_registries::{
-    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
-    registry_value,
-};
+use mcrs_minecraft_registries::{Refs, Resolved, Wire, registry_value};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Sink, VarInt};
+use mcrs_minecraft_wire::{FromWire, WireNames};
 use mcrs_voxel::BlockPos;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -288,10 +287,10 @@ pub struct PowerParticle {
 pub struct ParticleScale(pub f32);
 
 impl ParticleScale {
-    pub const MIN: f32 = 0.01;
-    pub const MAX: f32 = 4.0;
+    const MIN: f32 = 0.01;
+    const MAX: f32 = 4.0;
 
-    pub fn clamped(scale: f32) -> Self {
+    fn clamped(scale: f32) -> Self {
         ParticleScale(scale.clamp(Self::MIN, Self::MAX))
     }
 }

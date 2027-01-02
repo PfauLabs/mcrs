@@ -1,11 +1,12 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Encode, VarInt, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Session, down, session_down};
 use mcrs_minecraft_protocol_translation_core::put_raw;
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 use crate::capture::{records_of, split};
 

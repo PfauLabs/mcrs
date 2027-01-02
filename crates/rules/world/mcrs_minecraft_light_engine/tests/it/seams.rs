@@ -1,6 +1,7 @@
-use std::sync::Arc;
-
-use crate::common::{AIR, Reference, STONE, TORCH, TestWorld, WATER, filled, light_at, registry};
+use crate::common::{
+    AIR, LightWorldExt, Reference, STONE, TORCH, TestWorld, WATER, filled, light_at, registry,
+};
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::LightLayer;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_light_engine::level::LightBounds;
@@ -18,7 +19,7 @@ fn load_column(world: &mut LightWorld, x: i32, z: i32, floor_y: i32, floor: Voxe
         .map(|y| Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(x, y, z),
-            blocks: Arc::new(filled(if y == floor_y { floor } else { AIR })),
+            blocks: ChunkBlocks::new(filled(if y == floor_y { floor } else { AIR })),
         })
         .collect();
     world.update_now(loads);
@@ -64,7 +65,7 @@ fn a_column_arriving_in_pieces_bottom_up_matches_one_pass() {
                 .map(|y| Edit::LoadSection {
                     entity: 0,
                     pos: SectionPos::new(0, y, 0),
-                    blocks: Arc::new(filled(AIR)),
+                    blocks: ChunkBlocks::new(filled(AIR)),
                 })
                 .collect();
             world.update_now(loads);
@@ -78,7 +79,7 @@ fn load_ocean_column(world: &mut LightWorld, x: i32, z: i32, water_sections: i32
         .map(|y| Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(x, y, z),
-            blocks: Arc::new(filled(if y < water_sections { WATER } else { AIR })),
+            blocks: ChunkBlocks::new(filled(if y < water_sections { WATER } else { AIR })),
         })
         .collect();
     world.update_now(loads);
@@ -133,7 +134,7 @@ fn a_section_replaced_by_solid_stone_takes_its_emitters_light_from_its_neighbour
     world.world.update_now([Edit::LoadSection {
         entity: 0,
         pos: SectionPos::new(1, SECTIONS_Y - 1, 0),
-        blocks: Arc::new(filled(STONE)),
+        blocks: ChunkBlocks::new(filled(STONE)),
     }]);
     world.set(BlockPos::new(17, 24, 8), TORCH);
     assert!(world.block_light(BlockPos::new(14, 24, 8)) > 0);
@@ -141,7 +142,7 @@ fn a_section_replaced_by_solid_stone_takes_its_emitters_light_from_its_neighbour
     world.world.update_now([Edit::LoadSection {
         entity: 0,
         pos: SectionPos::new(1, 1, 0),
-        blocks: Arc::new(filled(STONE)),
+        blocks: ChunkBlocks::new(filled(STONE)),
     }]);
 
     assert_eq!(world.block_light(BlockPos::new(14, 24, 8)), 0);

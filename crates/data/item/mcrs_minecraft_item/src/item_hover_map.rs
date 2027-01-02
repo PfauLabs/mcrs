@@ -1,13 +1,15 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
-use mcrs_minecraft_registries::{Named, ResolveError};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::ResolveError;
 use mcrs_minecraft_text::{ItemHover, RawText, TextMap};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::dialog::DialogRef;
-use crate::{ItemValue, SavedItem, SavedItemError, Text};
+use crate::saved_item::{SavedItem, count_out_of_range};
+use crate::{ItemValue, Text};
 use mcrs_minecraft_item_stack::Count;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -28,11 +30,8 @@ impl TextMap<ItemHover, ItemValue<Named>> for ItemHoverMap {
         let count = u8::try_from(item.count)
             .ok()
             .and_then(Count::new)
-            .ok_or(SavedItemError::CountOutOfRange);
-        count
-            .and_then(|count| SavedItem::new(item.id.clone(), count, item.components.clone()))
-            .map(ItemValue)
-            .map_err(|error| ResolveError::new(error.to_string()))
+            .ok_or_else(count_out_of_range)?;
+        SavedItem::new(item.id.clone(), count, item.components.clone()).map(ItemValue)
     }
 
     fn entity(

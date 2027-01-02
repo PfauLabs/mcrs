@@ -70,8 +70,9 @@ impl<T: FrameTransform + Send> Readers<T> {
             Ok(stream) => {
                 let (socket, writer) = mcrs_socket_recv::split(stream)?;
                 let (_, io) = io.replace_stream(writer);
-                let (connection, reading) =
-                    io.start_writer(peer, profile, inbound, transform, own, framing);
+                let (connection, reading) = io
+                    .into_parts(peer, profile, inbound, transform, own, framing)
+                    .start_writer();
                 admissions.admit(socket, reading);
                 Ok(connection)
             }

@@ -98,7 +98,7 @@ const OCEAN_RUIN_ROWS: &[[ResourceLocation<'static>; 8]] = &[
     halves(OCEAN_RUIN_BIG_CRACKED, OCEAN_RUIN_BIG_WARM),
 ];
 
-pub const OCEAN_RUIN: &[ResourceLocation<'static>] = OCEAN_RUIN_ROWS.as_flattened();
+pub(crate) const OCEAN_RUIN: &[ResourceLocation<'static>] = OCEAN_RUIN_ROWS.as_flattened();
 
 const fn halves(
     first: [ResourceLocation<'static>; 4],
@@ -134,7 +134,7 @@ pub const PORTALS: &[ResourceLocation<'static>] = &PORTAL;
 
 pub const GIANT_PORTALS: &[ResourceLocation<'static>] = &GIANT_PORTAL;
 
-pub const RUINED_PORTAL: &[ResourceLocation<'static>] = &all_portals(PORTAL, GIANT_PORTAL);
+pub(crate) const RUINED_PORTAL: &[ResourceLocation<'static>] = &all_portals(PORTAL, GIANT_PORTAL);
 
 const fn all_portals(
     portals: [ResourceLocation<'static>; 10],
@@ -145,7 +145,7 @@ const fn all_portals(
     [p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, g1, g2, g3]
 }
 
-pub const WOODLAND_MANSION: &[ResourceLocation<'static>] = &[
+pub(crate) const WOODLAND_MANSION: &[ResourceLocation<'static>] = &[
     rl!("minecraft:woodland_mansion/1x1_a1"),
     rl!("minecraft:woodland_mansion/1x1_a2"),
     rl!("minecraft:woodland_mansion/1x1_a3"),

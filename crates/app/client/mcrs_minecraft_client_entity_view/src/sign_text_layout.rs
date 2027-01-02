@@ -177,21 +177,14 @@ pub fn packed_light(block: u8, sky: u8) -> u32 {
     u32::from(block) * 16 + u32::from(sky) * 1_048_576
 }
 
-pub fn selected(side: &SignText, filtering: bool) -> &[StoredText; 4] {
-    match (&side.filtered_messages, filtering) {
-        (Some(filtered), true) => filtered,
-        _ => &side.messages,
-    }
-}
-
 fn component(stored: &StoredText) -> Text<Named> {
     match stored {
-        StoredText::Plain(text) => Text::text(text.clone()),
+        StoredText::Plain(text) => Text::plain(text.clone()),
         StoredText::Rich(tag) => match mcrs_minecraft_nbt_serde::from_tag(tag) {
             Ok(text) => text,
             Err(error) => {
                 warn!("a sign line is not a text component: {error}");
-                Text::text("")
+                Text::plain("")
             }
         },
     }
@@ -205,14 +198,13 @@ pub struct Line {
 
 pub fn lines(
     side: &SignText,
-    filtering: bool,
     family: SignFamily,
     color: u32,
     font: &Font,
     language: &ClientLanguage,
 ) -> Vec<Line> {
     let height = line_height(family);
-    selected(side, filtering)
+    side.messages
         .iter()
         .enumerate()
         .map(|(index, message)| {
@@ -561,44 +553,6 @@ mod tests {
     }
 
     #[test]
-    fn sign_test_001_filtering_selects_one_of_two_lists() {
-        let mut rows = 0;
-        for case in cases() {
-            let Case::Filtering {
-                filtering_enabled,
-                lines,
-            } = case
-            else {
-                continue;
-            };
-            let side = SignText {
-                messages: ["raw1", "raw2", "raw3", "raw4"].map(plain).into(),
-                filtered_messages: Some(["cln1", "cln2", "cln3", "cln4"].map(plain).into()),
-                ..SignText::default()
-            };
-            let shown: Vec<_> = selected(&side, filtering_enabled)
-                .iter()
-                .map(|text| match text {
-                    StoredText::Plain(text) => text.clone(),
-                    StoredText::Rich(_) => panic!(),
-                })
-                .collect();
-            assert_eq!(shown, lines);
-            rows += 1;
-        }
-        assert_eq!(rows, 2);
-    }
-
-    #[test]
-    fn a_side_with_no_filtered_messages_shows_its_messages_either_way() {
-        let side = SignText {
-            messages: ["a", "b", "c", "d"].map(plain).into(),
-            ..SignText::default()
-        };
-        assert_eq!(selected(&side, true), selected(&side, false));
-    }
-
-    #[test]
     fn the_outline_range_is_sixteen_blocks_or_a_spyglass() {
         let block = BlockPos::new(0, 0, 0);
         let at = |x: f64| Some(DVec3::new(x, 0.5, 0.5));
@@ -620,12 +574,44 @@ mod tests {
         }
 
         #[test]
+        fn a_side_shows_its_messages_and_not_the_filtered_ones() {
+            let side = SignText {
+                filtered_messages: Some(["cln1", "cln2", "cln3", "cln4"].map(plain).into()),
+                ..side(["raw1", "raw2", "raw3", "raw4"])
+            };
+            let mut rows = 0;
+            for case in cases() {
+                let Case::Filtering {
+                    filtering_enabled: false,
+                    lines: expected,
+                } = case
+                else {
+                    continue;
+                };
+                let got = lines(
+                    &side,
+                    SignFamily::Standing,
+                    0xFF00_0000,
+                    corpus_font(),
+                    corpus_language(),
+                );
+                let spans: Vec<_> = got.into_iter().map(|line| line.spans).collect();
+                let expected: Vec<_> = expected
+                    .iter()
+                    .map(|text| vec![Span::new(text.as_str(), 0xFF00_0000)])
+                    .collect();
+                assert_eq!(spans, expected);
+                rows += 1;
+            }
+            assert_eq!(rows, 1);
+        }
+
+        #[test]
         fn a_message_shows_only_the_first_row_of_its_wrap() {
             let font = corpus_font();
             let wide = "wide wide wide wide wide wide wide wide";
             let got = lines(
                 &side(["Hello", wide, "", "x"]),
-                false,
                 SignFamily::Standing,
                 0xFF00_0000,
                 font,
@@ -639,7 +625,6 @@ mod tests {
             assert_eq!(got[2].origin, IVec2::new(0, 0));
             let hanging = lines(
                 &side(["", wide, "", ""]),
-                false,
                 SignFamily::Hanging,
                 0xFF00_0000,
                 font,
@@ -661,7 +646,6 @@ mod tests {
             side.messages[1] = StoredText::Rich(mcrs_minecraft_nbt::Tag::Compound(translated));
             let lines = lines(
                 &side,
-                false,
                 SignFamily::Standing,
                 0xFF11_1111,
                 font,
@@ -691,7 +675,6 @@ mod tests {
             side.messages[1] = StoredText::Rich(mcrs_minecraft_nbt::Tag::Compound(fallback));
             let got = lines(
                 &side,
-                false,
                 SignFamily::Standing,
                 0xFF11_1111,
                 font,

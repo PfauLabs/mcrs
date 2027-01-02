@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_wire::{Decode, VarInt};
 use uuid::Uuid;
 
 use crate::translate_error::{MALFORMED, TranslateError};

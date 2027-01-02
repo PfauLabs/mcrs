@@ -289,8 +289,7 @@ impl Clients {
             Action::Console { lines } => self.console(lines, host).await,
             Action::Wait { ms } => {
                 time::sleep(Duration::from_millis(*ms)).await;
-                let events = self.settle(self.sink.quiet).await?;
-                collect_sent(&[], &events, Vec::new())
+                self.finish_checkpoint().await
             }
             Action::AwaitPacket { client, packet } => {
                 self.await_packet(client, packet).await?;
@@ -1069,7 +1068,7 @@ mod tests {
             ),
             Event::now(
                 "Dan".to_owned(),
-                Signal::Disconnected(Text::text("server disconnect")),
+                Signal::Disconnected(Text::plain("server disconnect")),
             ),
             Event::now(
                 "Charlie".to_owned(),
@@ -1101,7 +1100,7 @@ mod tests {
             Observed::Sent {
                 disconnects: vec![Disconnect {
                     client: "Dan".to_owned(),
-                    reason: Text::text("server disconnect")
+                    reason: Text::plain("server disconnect")
                 }],
                 console_output: Vec::new(),
             }
@@ -1372,7 +1371,7 @@ mod tests {
                 Duration::from_millis(500),
                 Event {
                     client: "Alice".to_owned(),
-                    signal: Signal::Chat(mcrs_minecraft_text::Text::text("ok")),
+                    signal: Signal::Chat(mcrs_minecraft_text::Text::plain("ok")),
                     at: base + Duration::from_millis(500),
                 },
             )]),

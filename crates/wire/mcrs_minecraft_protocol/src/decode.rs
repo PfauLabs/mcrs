@@ -2,9 +2,9 @@ use bytes::BytesMut;
 use flate2::Decompress;
 
 use crate::CompressionThreshold;
-use crate::Decode;
-use crate::VarInt;
 use crate::frame::{FrameError, PacketFrame, decompress, inflate, read_data_length, split_frame};
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Default)]
 pub struct PacketDecoder {

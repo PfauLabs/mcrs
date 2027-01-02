@@ -1,11 +1,13 @@
 use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
-use mcrs_minecraft_chunk::{VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, VoxelId};
 use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_light_color::colors::{LightColors, LightType};
-use mcrs_minecraft_light_color::region::{EdgeCosts, Region, Seed, section_bricks, section_output};
-use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+use mcrs_minecraft_light_color::region::{
+    EdgeCosts, REACH, Region, Seed, section_bricks, section_output,
+};
+use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry};
 use mcrs_minecraft_light_engine::field::{BlockSnapshot, FieldLayout, LightField, SectionSource};
 use mcrs_minecraft_light_engine::field_area::FieldArea;
 use mcrs_minecraft_light_engine::level::LightBounds;
@@ -30,8 +32,6 @@ pub const SOUL: VoxelId = VoxelId(10);
 pub const REDSTONE: VoxelId = VoxelId(11);
 pub const LAVA: VoxelId = VoxelId(12);
 pub const PALETTE_COUNT: u16 = 40;
-pub const UNLOADED: VoxelId = VoxelId(13 + PALETTE_COUNT);
-pub const OUTSIDE: VoxelId = VoxelId(14 + PALETTE_COUNT);
 
 pub const TORCH_TYPE: LightType = LightType(1);
 pub const SOUL_TYPE: LightType = LightType(2);
@@ -72,6 +72,27 @@ fn shapes() -> &'static [&'static VoxelShape; 3] {
     })
 }
 
+fn emitter(emission: u8) -> LightProperties {
+    LightProperties {
+        emission: LightLevel::new(emission),
+        ..LightProperties::AIR
+    }
+}
+
+fn transparent(dampening: u8) -> LightProperties {
+    LightProperties {
+        dampening,
+        ..LightProperties::AIR
+    }
+}
+
+fn shaped(shape: &'static VoxelShape) -> LightProperties {
+    LightProperties {
+        occlusion: Some(shape),
+        ..LightProperties::AIR
+    }
+}
+
 pub fn registry() -> Arc<LightRegistry> {
     static REGISTRY: OnceLock<Arc<LightRegistry>> = OnceLock::new();
     REGISTRY
@@ -80,33 +101,24 @@ pub fn registry() -> Arc<LightRegistry> {
             let mut properties = vec![
                 LightProperties::AIR,
                 LightProperties::SOLID,
-                LightProperties::transparent(0),
-                LightProperties::transparent(1),
-                LightProperties::transparent(1),
-                LightProperties::shaped(0, bottom),
-                LightProperties::shaped(0, top),
-                LightProperties::shaped(0, stairs),
+                LightProperties::AIR,
+                transparent(1),
+                transparent(1),
+                shaped(bottom),
+                shaped(top),
+                shaped(stairs),
                 LightProperties {
                     dampening: 15,
                     emission: LightLevel::new(15),
                     occlusion: None,
                 },
-                LightProperties::emitter(14),
-                LightProperties::emitter(10),
-                LightProperties::emitter(7),
-                LightProperties::emitter(15),
+                emitter(14),
+                emitter(10),
+                emitter(7),
+                emitter(15),
             ];
-            properties
-                .extend((0..PALETTE_COUNT).map(|i| LightProperties::emitter(1 + (i % 15) as u8)));
-            properties.push(LightProperties::SOLID);
-            properties.push(LightProperties::AIR);
-            Arc::new(LightRegistry::new(
-                properties,
-                SpecialBlocks {
-                    unloaded: UNLOADED,
-                    outside: OUTSIDE,
-                },
-            ))
+            properties.extend((0..PALETTE_COUNT).map(|i| emitter(1 + (i % 15) as u8)));
+            Arc::new(LightRegistry::new(properties))
         })
         .clone()
 }
@@ -118,7 +130,7 @@ pub fn colour(t: LightType) -> [u8; 3] {
 
 pub fn colours() -> LightColors {
     let table: Vec<[u8; 3]> = (1..=COLOUR_COUNT).map(|t| colour(LightType(t))).collect();
-    let mut types = vec![LightType::DEFAULT; OUTSIDE.0 as usize + 1];
+    let mut types = vec![LightType::DEFAULT; 13 + PALETTE_COUNT as usize];
     types[TORCH.0 as usize] = TORCH_TYPE;
     types[SOUL.0 as usize] = SOUL_TYPE;
     types[REDSTONE.0 as usize] = REDSTONE_TYPE;
@@ -126,7 +138,7 @@ pub fn colours() -> LightColors {
     for i in 0..PALETTE_COUNT {
         types[palette_block(i).0 as usize] = LightType(5 + i as u8);
     }
-    LightColors::new(table, types)
+    LightColors::new(table, types).expect("every type is in the table")
 }
 
 pub struct Neighbourhood {
@@ -233,6 +245,20 @@ pub fn output_positions(centre: SectionPos) -> impl Iterator<Item = BlockPos> {
     })
 }
 
+pub fn reached_region(
+    output_min: BlockPos,
+    output_size: i32,
+    bounds: LightBounds,
+    blocks: &Neighbourhood,
+) -> Region {
+    let min = BlockPos::new(
+        output_min.x - REACH,
+        output_min.y - REACH,
+        output_min.z - REACH,
+    );
+    Region::covering(min, output_size + 2 * REACH, bounds, blocks)
+}
+
 pub fn brick_mismatch(
     centre: SectionPos,
     bounds: LightBounds,
@@ -241,7 +267,7 @@ pub fn brick_mismatch(
     blocks: &Neighbourhood,
 ) -> Option<String> {
     let (min, size) = section_output(centre);
-    let region = Region::new(min, size, bounds, registry, blocks);
+    let region = reached_region(min, size, bounds, blocks);
     let costs = EdgeCosts::new(&region, registry);
     let width = SectionPos::SIZE as i32;
     neighbours(centre).find_map(|section| {
@@ -338,7 +364,7 @@ pub fn glowstone_among_torches(centre: SectionPos) -> (Neighbourhood, BlockPos) 
 
 pub fn unknown_blocks_by_a_torch(centre: SectionPos) -> (Neighbourhood, BlockPos) {
     let mut world = torch_on_a_floor(centre);
-    let unknown = VoxelId(u16::MAX - 1);
+    let unknown = VoxelId(u16::MAX - 2);
     let torch = BlockPos::new(5, centre.y * 16 + 3, 5);
     let beside = BlockPos::new(4, torch.y, 5);
     world.set(beside, unknown);
@@ -415,19 +441,21 @@ pub fn oracle(neighbourhood: &Neighbourhood, t: LightType) -> Vec<u8> {
                     .iter()
                     .filter_map(|&id| BlockStateId::checked(id, 1 << 16))
                     .collect();
-                SectionSource::Loaded(Arc::new(VoxelPalette::from_cells(&ids).unwrap()))
+                SectionSource::Loaded(ChunkBlocks::new(
+                    PalettedContainer::from_cells(&ids).unwrap(),
+                ))
             }
             None if neighbourhood
                 .bounds
                 .is_outside(pos.y * SectionPos::SIZE as i32) =>
             {
-                SectionSource::Open(registry.outside())
+                SectionSource::Open(VoxelId::OUTSIDE)
             }
-            None => SectionSource::Absent(registry.unloaded()),
+            None => SectionSource::Absent(VoxelId::UNLOADED),
         })
         .collect();
     let blocks = BlockSnapshot::new(&layout, sources);
-    let mut field = LightField::new(layout.clone());
+    let mut field = LightField::new(&layout);
 
     let mut seeds = Vec::new();
     for (section, _) in layout.sections() {

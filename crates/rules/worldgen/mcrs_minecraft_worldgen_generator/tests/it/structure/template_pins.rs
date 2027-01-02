@@ -6,7 +6,9 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, FeatureBuffers, Site};
-use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
+use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::{
+    corpus_features, element_generator,
+};
 use mcrs_voxel::BlockPos;
 
 mod exhaustive {
@@ -15,8 +17,8 @@ mod exhaustive {
     #[test]
     fn a_fossil_with_too_many_empty_corners_places_nothing() -> Checked {
         let node = &corpus_features().features[&rl!("minecraft:fossil_coal").to_buf()];
-        let program = feature_program(node)?;
-        let generator = program.generator_at(0, 0).expect("a fossil compiles");
+        let (program, element) = feature_program(node)?;
+        let generator = element_generator(&program, element).expect("a fossil compiles");
         let mut region = region(BlockPos::new(-16, 60, -16), BlockPos::new(31, 99, 31), 0)?;
         let world = region.world.clone();
         let mut buffers = FeatureBuffers::default();

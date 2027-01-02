@@ -173,7 +173,7 @@ impl Words {
         }
     }
 
-    pub fn write(&self, offset: u64, data: &[u8], queue: &RenderQueue) {
+    pub(crate) fn write(&self, offset: u64, data: &[u8], queue: &RenderQueue) {
         match &self.array {
             Array::Buffer(buffer) => queue.write_buffer(buffer, offset, data),
             Array::Texture(words) => words.write(offset, data, queue),

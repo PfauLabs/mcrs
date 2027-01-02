@@ -181,7 +181,7 @@ impl<'g, 'a> CellLowering<'g, 'a> {
         let rows = usize::try_from(geometry.rows).ok()?;
         let padded_rows = rows.checked_next_multiple_of(LANES)?;
         let program = graph.program();
-        let mut bounds = vec![Interval::INFINITE; program.len()];
+        let mut bounds = vec![Interval::INFINITE; program.nodes().len()];
         for id in graph.nodes() {
             let range = node_bounds(graph.node(id), Bounds::Declared, |input| {
                 bounds

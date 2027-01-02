@@ -183,7 +183,7 @@ impl<'a> ColumnRegion<'a> {
             p.y,
         );
         let (_, biomes) = snapshot.sections.get(section)?.as_ref()?;
-        biomes.0.get((p.x & 15) as usize, y, (p.z & 15) as usize)
+        biomes.get((p.x & 15) as usize, y, (p.z & 15) as usize)
     }
 
     pub fn finish(self) -> Vec<(ColumnPos, ColumnDelta)> {
@@ -293,7 +293,7 @@ fn filled_voxel(snapshot: &FilledSnapshot, section: usize, local: LocalPos) -> V
         .sections
         .get(section)
         .and_then(Option::as_ref)
-        .map_or(VoxelId::default(), |(blocks, _)| blocks.0.get_local(local))
+        .map_or(VoxelId::default(), |(blocks, _)| blocks.get_local(local))
 }
 
 impl ColumnRegion<'_> {

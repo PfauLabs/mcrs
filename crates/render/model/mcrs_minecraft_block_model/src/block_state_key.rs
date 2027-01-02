@@ -2,7 +2,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_voxel::BlockStateId;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct BlockStateKey {
+pub(crate) struct BlockStateKey {
     pub name: String,
     pub props: Vec<(String, String)>,
 }
@@ -28,7 +28,10 @@ impl BlockStateKey {
     }
 }
 
-pub fn state_key(definitions: &BlockDefinitions, state: BlockStateId) -> Option<BlockStateKey> {
+pub(crate) fn state_key(
+    definitions: &BlockDefinitions,
+    state: BlockStateId,
+) -> Option<BlockStateKey> {
     let block = definitions.owner(state)?;
     let props = block
         .properties

@@ -49,14 +49,6 @@ impl HeightmapPredicates {
             .copied()
             .unwrap_or(HeightmapKinds::empty())
     }
-
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
 }
 
 pub fn heightmap_predicates(blocks: &Blocks, tags: &Tags<Block>) -> HeightmapPredicates {
@@ -196,7 +188,7 @@ pub fn build_column_heightmaps(
         HeightmapKinds::all(),
         |index| {
             let (blocks, _) = sections.get(index)?.as_ref()?;
-            Some(SectionCells::Palette(&blocks.0))
+            Some(SectionCells::Palette(blocks))
         },
         predicates,
     )
@@ -345,7 +337,7 @@ pub fn rebuild_column_heightmaps(
         layout,
         |index| {
             let (blocks, _) = sections.get(index)?.as_ref()?;
-            Some(SectionCells::Palette(&blocks.0))
+            Some(SectionCells::Palette(blocks))
         },
         predicates,
     );

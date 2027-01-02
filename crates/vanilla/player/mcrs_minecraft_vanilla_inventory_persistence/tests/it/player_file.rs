@@ -171,7 +171,7 @@ fn inv_slt_002_a_player_without_a_file_gets_four_empty_holders() {
     ]
     .map(|holder| {
         let slots = world.get::<Slots>(holder);
-        slots.map(|slots| (slots.len(), slots.occupied().count()))
+        slots.map(|slots| (slots.iter().count(), slots.occupied().count()))
     });
     assert_eq!(
         sizes,

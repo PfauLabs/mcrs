@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 thiserror.workspace = true
 base64.workspace = true
 bevy_ecs = { workspace = true, optional = true }

@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::HashMap;
 
 use bevy::math::{DVec3, Mat3, Mat4, Vec3};
@@ -105,13 +105,6 @@ impl ItemModels {
 
     pub fn models(&self) -> impl Iterator<Item = (ModelId, &BakedItemModel)> {
         (0..).map(ModelId).zip(&self.models)
-    }
-
-    pub fn get(&self, id: &str) -> &BakedNode {
-        ResourceLocation::read(id)
-            .ok()
-            .and_then(|id| self.by_id.get(&id))
-            .unwrap_or(&self.missing)
     }
 }
 
@@ -546,6 +539,8 @@ fn missing_model(sprites: &SpriteRegistry) -> Result<BakedItemModel, ModelBakeEr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
     use mcrs_minecraft_resource_set::sprite_atlas::SpriteLimits;
 
@@ -613,7 +608,7 @@ mod tests {
 
         #[test]
         fn every_item_of_the_corpus_bakes() {
-            let pack = ResourceSet::corpus().unwrap();
+            let pack = resource_set();
             let mut sprites = SpriteRegistry::default();
             sprites.load_atlases(pack, SpriteLimits::default());
             let BakedItems {
@@ -628,10 +623,7 @@ mod tests {
             assert_eq!(content_errors, []);
             assert_eq!(
                 models.by_id.len(),
-                ResourceSet::corpus()
-                    .unwrap()
-                    .entries("items", "json")
-                    .count()
+                resource_set().entries("items", "json").count()
             );
             a_generated_item_is_extruded_and_front_lit(&models);
             an_unknown_id_is_the_missing_cube_without_display_transforms(&models);
@@ -642,7 +634,7 @@ mod tests {
 
         #[test]
         fn a_model_with_one_transform_is_baked_once_and_identity_reuses_the_plain_model() {
-            let pack = ResourceSet::corpus().unwrap();
+            let pack = resource_set();
             let mut sprites = SpriteRegistry::default();
             sprites.load_atlases(pack, SpriteLimits::default());
             let mut baker = Baker {
@@ -673,8 +665,13 @@ mod tests {
         }
     }
 
+    fn node<'a>(models: &'a ItemModels, id: &str) -> &'a BakedNode {
+        let id = ResourceLocation::read(id).unwrap();
+        models.by_id.get(&id).unwrap_or(&models.missing)
+    }
+
     fn a_generated_item_is_extruded_and_front_lit(models: &ItemModels) {
-        let BakedNode::Model { model, .. } = models.get("minecraft:stick") else {
+        let BakedNode::Model { model, .. } = node(models, "minecraft:stick") else {
             panic!("stick is a plain model");
         };
         let model = models.model(*model).unwrap();
@@ -685,7 +682,7 @@ mod tests {
     }
 
     fn an_unknown_id_is_the_missing_cube_without_display_transforms(models: &ItemModels) {
-        let BakedNode::Model { model, .. } = models.get("minecraft:no_such_item") else {
+        let BakedNode::Model { model, .. } = node(models, "minecraft:no_such_item") else {
             panic!("missing is a plain model");
         };
         let model = models.model(*model).unwrap();
@@ -695,7 +692,7 @@ mod tests {
     }
 
     fn range_entries_are_sorted_and_looked_up_by_last_threshold_at_or_below(models: &ItemModels) {
-        let BakedNode::Condition { on_true, .. } = models.get("minecraft:bow") else {
+        let BakedNode::Condition { on_true, .. } = node(models, "minecraft:bow") else {
             panic!("bow switches on using_item");
         };
         let BakedNode::RangeDispatch {
@@ -715,7 +712,7 @@ mod tests {
     }
 
     fn a_bed_foot_layer_carries_its_offset_in_the_vertices(models: &ItemModels) {
-        let BakedNode::Composite(layers) = models.get("minecraft:red_bed") else {
+        let BakedNode::Composite(layers) = node(models, "minecraft:red_bed") else {
             panic!("a bed is two layers");
         };
         let bounds: Vec<(Vec3, Vec3)> = layers
@@ -744,10 +741,10 @@ mod tests {
 
     fn a_composite_of_one_collapses_and_a_special_keeps_only_its_display(models: &ItemModels) {
         assert!(matches!(
-            models.get("minecraft:shield"),
+            node(models, "minecraft:shield"),
             BakedNode::Condition { .. }
         ));
-        let BakedNode::Special { properties, .. } = models.get("minecraft:conduit") else {
+        let BakedNode::Special { properties, .. } = node(models, "minecraft:conduit") else {
             panic!("conduit is special");
         };
         assert!(models.model(*properties).unwrap().quads.is_empty());

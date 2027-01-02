@@ -93,6 +93,10 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_connection_fixtures.workspace = true
+mcrs_minecraft_client_ticks.workspace = true
+mcrs_minecraft_vanilla_move_check.workspace = true
+mcrs_test_alloc.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_engine_generation.workspace = true
@@ -116,6 +120,7 @@ mcrs_metrics.workspace = true
 serde.workspace = true
 mcrs_minecraft_profile_key = { workspace = true, features = ["bevy"] }
 mcrs_schedule_fixtures.workspace = true
+mcrs_minecraft_dev_machine.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect_key.workspace = true
@@ -131,6 +136,7 @@ mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_player_file_fixtures.workspace = true
+mcrs_minecraft_dimension_job_fixtures.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
@@ -163,15 +169,13 @@ mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_region_disk.workspace = true
+mcrs_minecraft_volume_paletted.workspace = true
 mcrs_engine_store.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
-mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_bridge.workspace = true
-mcrs_minecraft_engine_edge = { workspace = true, features = ["world-access"] }
-mcrs_minecraft_engine_cells = { workspace = true, features = ["world-access"] }
+mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
-mcrs_minecraft_engine_block = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel = { workspace = true, features = ["std"] }

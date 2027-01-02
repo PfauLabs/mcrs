@@ -1,8 +1,8 @@
 use bitfield_struct::bitfield;
 use derive_more::Deref;
 use glam::DVec3;
-use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Result};
 use mcrs_voxel::ColumnPos;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, Deref)]
@@ -42,6 +42,7 @@ impl Decode<'_> for Position {
 }
 
 #[bitfield(u8)]
+#[derive(PartialEq, Eq)]
 pub struct MoveFlags {
     pub on_ground: bool,
     pub horizontal_collision: bool,

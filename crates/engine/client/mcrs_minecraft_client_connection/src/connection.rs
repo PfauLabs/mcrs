@@ -16,7 +16,8 @@ use mcrs_minecraft_protocol::game::{
     ClientboundBundleDelimiter, ClientboundKeepAlive as GameKeepAlive,
 };
 use mcrs_minecraft_protocol::table::Row;
-use mcrs_minecraft_protocol::{Encode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Packet, WritePacket};
+use mcrs_minecraft_wire::Encode;
 use tracing::warn;
 
 #[derive(Component)]
@@ -28,16 +29,12 @@ pub struct ClientConnection {
 }
 
 impl ClientConnection {
-    pub(crate) fn new(
-        raw: RawConnection,
-        ended: Option<ConnectionState>,
-        dispatcher: PacketDispatcher,
-    ) -> Self {
+    pub(crate) fn new(raw: RawConnection, dispatcher: PacketDispatcher) -> Self {
         Self {
             raw: Box::new(raw),
             dispatcher,
             bundle: None,
-            ended,
+            ended: None,
         }
     }
 }

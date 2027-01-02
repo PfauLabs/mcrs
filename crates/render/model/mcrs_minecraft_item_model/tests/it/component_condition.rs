@@ -1,3 +1,4 @@
+use crate::pack_models::node;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -15,8 +16,8 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registry_fixtures::{RegistryLookup, item_table, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_fixtures::resource_files;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
-use mcrs_minecraft_resource_set::vanilla_source::resource_files;
 use serde::Deserialize;
 
 use crate::pack_models::pack_models;
@@ -245,7 +246,7 @@ fn a_component_condition_follows_the_experiment_imd_cond_001_to_004_imd_test_001
         .collect();
     for condition in loaded {
         let BakedNode::Condition { property, .. } =
-            models.get(&format!("minecraft:condition_{}", condition.name))
+            node(&models, &format!("minecraft:condition_{}", condition.name))
         else {
             panic!("{} is not a condition", condition.name);
         };

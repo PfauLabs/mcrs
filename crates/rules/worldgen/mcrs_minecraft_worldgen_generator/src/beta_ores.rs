@@ -155,7 +155,8 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_registry_fixtures::corpus;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses};
+    use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     fn clay_vein(
         origin: BlockPos,
@@ -195,13 +196,12 @@ mod tests {
         shore.seed(origin, VoxelId(water.number()));
         clay_vein(origin, &ids, &mut shore, &mut LegacyRandom::new(7));
         assert!(
-            shore.blocks.iter().any(|(_, state)| state == clay),
+            shore.cells().any(|(_, state)| state == clay),
             "no clay placed"
         );
         assert!(
             shore
-                .blocks
-                .iter()
+                .cells()
                 .all(|(_, state)| state == sand || state == clay || state == water),
             "the vein wrote something other than clay"
         );
@@ -210,7 +210,7 @@ mod tests {
         rock.seed(origin, VoxelId(water.number()));
         clay_vein(origin, &ids, &mut rock, &mut LegacyRandom::new(7));
         assert!(
-            rock.blocks.iter().all(|(_, state)| state != clay),
+            rock.cells().all(|(_, state)| state != clay),
             "clay replaced stone"
         );
 
@@ -219,7 +219,7 @@ mod tests {
         let mut rng = untouched.clone();
         clay_vein(origin, &ids, &mut dry, &mut rng);
         assert!(
-            dry.blocks.iter().all(|(_, state)| state == sand),
+            dry.cells().all(|(_, state)| state == sand),
             "clay started out of water"
         );
         assert_eq!(rng, untouched, "a vein that does not start draws nothing");

@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::definitions;
 use crate::error::UpdateError;
 use crate::generator::ServerJar;
 use crate::names;
@@ -227,8 +228,7 @@ fn invalid(release: &str, what: impl Into<String>) -> UpdateError {
 }
 
 fn read<T: DeserializeOwned>(reports: &Path, name: &str) -> Result<T, UpdateError> {
-    let path = reports.join(name);
-    let bytes = fs::read(&path).map_err(|error| UpdateError::io(&path, error))?;
+    let bytes = definitions::read(reports, name)?;
     serde_json::from_slice(&bytes).map_err(|error| UpdateError::json(name, error))
 }
 

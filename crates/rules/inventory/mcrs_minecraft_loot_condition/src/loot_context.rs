@@ -70,7 +70,7 @@ impl<'a, E> LootContext<'a, E> {
     }
 
     #[must_use]
-    pub const fn entity(&self, param: ContextParam) -> Option<&E> {
+    pub(crate) const fn entity(&self, param: ContextParam) -> Option<&E> {
         match param {
             ContextParam::ThisEntity => self.this_entity.as_ref(),
             ContextParam::AttackingEntity => self.attacking_entity.as_ref(),

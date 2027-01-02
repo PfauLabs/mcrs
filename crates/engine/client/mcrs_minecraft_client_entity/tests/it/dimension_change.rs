@@ -14,7 +14,6 @@ use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol_clientbound::chunk::{CellKind, SectionDirectBits, encode_section};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -26,6 +25,7 @@ use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{registry_id, test_corpus, test_registries};
 use mcrs_minecraft_resource::ResourceKey;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::add_entity;

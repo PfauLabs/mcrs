@@ -17,7 +17,7 @@ impl PermissionLevel {
     const FIRST_EVENT: i8 = 24;
     const OWNERS: u8 = 4;
 
-    pub fn from_entity_event(status: i8) -> Option<Self> {
+    fn from_entity_event(status: i8) -> Option<Self> {
         let level = u8::try_from(status.checked_sub(Self::FIRST_EVENT)?).ok()?;
         (level <= Self::OWNERS).then_some(Self(level))
     }

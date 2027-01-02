@@ -675,7 +675,7 @@ mod tests {
                 sky_light: false,
             });
         let mut held = unlit_column(None);
-        held.relight(&layer_light(LightChunk::new([0xff; 2048]), false));
+        held.relight(&layer_light(LightChunk([0xff; 2048]), false));
         app.world_mut()
             .resource_mut::<ColumnStore>()
             .insert(ColumnPos::new(1, 0), held);
@@ -725,7 +725,7 @@ mod tests {
         let above = BlockPos::new(5, 25, 5);
         let mut app = unlit_app(UnlitColumnLight::Block);
         let mut column = unlit_column(Some(LAMP));
-        column.relight(&layer_light(LightChunk::new([0xff; 2048]), false));
+        column.relight(&layer_light(LightChunk([0xff; 2048]), false));
         app.world_mut()
             .resource_mut::<ColumnStore>()
             .insert(ColumnPos::new(0, 0), column);

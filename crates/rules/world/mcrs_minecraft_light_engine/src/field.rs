@@ -1,13 +1,10 @@
-use std::sync::Arc;
-
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, VoxelId};
 use mcrs_minecraft_core::Direction;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 use crate::block::LightRegistry;
 use crate::field_area::FieldArea;
 use crate::level::SECTION_WIDTH;
-use crate::world::SectionBlocks;
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_volume::{SectionBox, Unavailable};
@@ -16,7 +13,7 @@ use mcrs_voxel::LocalPos;
 
 pub type CellIndex = u32;
 
-pub fn block_in(section: SectionPos, local: LocalPos) -> BlockPos {
+pub(crate) fn block_in(section: SectionPos, local: LocalPos) -> BlockPos {
     BlockPos::new(
         section.x * SECTION_WIDTH + i32::from(local.x()),
         section.y * SECTION_WIDTH + i32::from(local.y()),
@@ -53,19 +50,19 @@ impl FieldLayout {
         self.area.max.z - self.area.min.z + 1
     }
 
-    pub fn section_count(&self) -> usize {
+    pub(crate) fn section_count(&self) -> usize {
         (self.dim_x() * self.dim_y() * self.dim_z()) as usize
     }
 
-    pub fn column_count(&self) -> usize {
+    pub(crate) fn column_count(&self) -> usize {
         (self.dim_x() * self.dim_z()) as usize
     }
 
-    pub fn column_index(&self, section_index: usize) -> usize {
+    pub(crate) fn column_index(&self, section_index: usize) -> usize {
         section_index % self.column_count()
     }
 
-    pub fn column_step(&self, column_index: usize, dx: i32, dz: i32) -> Option<usize> {
+    pub(crate) fn column_step(&self, column_index: usize, dx: i32, dz: i32) -> Option<usize> {
         let x = (column_index as i32 % self.dim_x()) + dx;
         let z = (column_index as i32 / self.dim_x()) + dz;
         (x >= 0 && x < self.dim_x() && z >= 0 && z < self.dim_z())
@@ -98,7 +95,7 @@ impl FieldLayout {
         (0..self.section_count()).map(move |i| (i, self.section_pos(i)))
     }
 
-    pub fn section_pos(&self, section_index: usize) -> SectionPos {
+    pub(crate) fn section_pos(&self, section_index: usize) -> SectionPos {
         let i = section_index as i32;
         let sx = i % self.dim_x();
         let sz = (i / self.dim_x()) % self.dim_z();
@@ -110,7 +107,7 @@ impl FieldLayout {
         )
     }
 
-    pub fn section_box(&self) -> SectionBox {
+    pub(crate) fn section_box(&self) -> SectionBox {
         SectionBox {
             min: self.area.min,
             max: self.area.max,
@@ -128,24 +125,24 @@ pub struct BlockSnapshot {
 }
 
 pub enum SectionSource {
-    Loaded(Arc<SectionBlocks>),
+    Loaded(ChunkBlocks),
     Open(VoxelId),
     Absent(VoxelId),
 }
 
 impl SectionSource {
     #[inline]
-    pub fn block_at(&self, local: LocalPos) -> VoxelId {
+    pub(crate) fn block_at(&self, local: LocalPos) -> VoxelId {
         match self {
-            SectionSource::Loaded(blocks) => blocks.get(local).into(),
+            SectionSource::Loaded(blocks) => blocks.get_local(local).into(),
             SectionSource::Open(block) | SectionSource::Absent(block) => *block,
         }
     }
 
-    pub fn emits_light(&self, registry: &LightRegistry) -> bool {
+    pub(crate) fn emits_light(&self, registry: &LightRegistry) -> bool {
         let emits = |block: VoxelId| !registry.emission(block).is_zero();
         match self {
-            SectionSource::Loaded(blocks) => match &blocks.0 {
+            SectionSource::Loaded(blocks) => match &**blocks {
                 PalettedContainer::Homogeneous(block) => emits((*block).into()),
                 PalettedContainer::Heterogeneous(data) => {
                     data.entries().iter().any(|entry| emits(entry.value.into()))
@@ -155,9 +152,9 @@ impl SectionSource {
         }
     }
 
-    pub fn uniform_block(&self) -> Option<VoxelId> {
+    pub(crate) fn uniform_block(&self) -> Option<VoxelId> {
         match self {
-            SectionSource::Loaded(blocks) => match &blocks.0 {
+            SectionSource::Loaded(blocks) => match &**blocks {
                 PalettedContainer::Homogeneous(block) => Some((*block).into()),
                 PalettedContainer::Heterogeneous(_) => None,
             },
@@ -172,19 +169,19 @@ impl BlockSnapshot {
         Self { sections }
     }
 
-    pub fn of(layout: &FieldLayout, blocks: &Snapshot, registry: &LightRegistry) -> Self {
+    pub(crate) fn of(layout: &FieldLayout, blocks: &Snapshot) -> Self {
         let sections = layout
             .sections()
             .map(|(_, at)| match blocks.shared(at) {
-                Ok(section) => SectionSource::Loaded(Arc::clone(section)),
-                Err(Unavailable::Outside) => SectionSource::Open(registry.outside()),
-                Err(_) => SectionSource::Absent(registry.unloaded()),
+                Ok(section) => SectionSource::Loaded(section.clone()),
+                Err(Unavailable::Outside) => SectionSource::Open(VoxelId::OUTSIDE),
+                Err(_) => SectionSource::Absent(VoxelId::UNLOADED),
             })
             .collect();
         Self::new(layout, sections)
     }
 
-    pub fn section(&self, section_index: usize) -> Option<&SectionSource> {
+    pub(crate) fn section(&self, section_index: usize) -> Option<&SectionSource> {
         self.sections.get(section_index)
     }
 
@@ -195,14 +192,14 @@ impl BlockSnapshot {
             .map(|section| section.block_at(LocalPos::from_index((index & LOCAL_MASK) as usize)))
     }
 
-    pub fn section_loaded(&self, section_index: usize) -> bool {
+    pub(crate) fn section_loaded(&self, section_index: usize) -> bool {
         matches!(
             self.sections.get(section_index),
             Some(SectionSource::Loaded(_))
         )
     }
 
-    pub fn section_holds_light(&self, section_index: usize) -> bool {
+    pub(crate) fn section_holds_light(&self, section_index: usize) -> bool {
         matches!(
             self.sections.get(section_index),
             Some(SectionSource::Loaded(_) | SectionSource::Open(_))
@@ -247,20 +244,15 @@ impl SectionLevels {
 }
 
 pub struct LightField {
-    layout: FieldLayout,
     sections: Vec<SectionLevels>,
 }
 
 impl LightField {
-    pub fn new(layout: FieldLayout) -> Self {
+    pub fn new(layout: &FieldLayout) -> Self {
         let sections = (0..layout.section_count())
             .map(|_| SectionLevels::Kept(LightStorage::Empty))
             .collect();
-        Self { layout, sections }
-    }
-
-    pub fn layout(&self) -> &FieldLayout {
-        &self.layout
+        Self { sections }
     }
 
     #[inline]
@@ -280,12 +272,12 @@ impl LightField {
         }
     }
 
-    pub fn set_section(&mut self, section_index: usize, level: LightLevel) {
+    pub(crate) fn set_section(&mut self, section_index: usize, level: LightLevel) {
         self.fill_section(section_index, &LightStorage::uniform(level.get()));
     }
 
     #[inline]
-    pub fn raise(&mut self, index: CellIndex, level: LightLevel) -> bool {
+    pub(crate) fn raise(&mut self, index: CellIndex, level: LightLevel) -> bool {
         let local_index = (index & LOCAL_MASK) as usize;
         let Some(section) = self.sections.get_mut((index >> LOCAL_BITS) as usize) else {
             return false;
@@ -297,13 +289,13 @@ impl LightField {
         true
     }
 
-    pub fn fill_section(&mut self, section_index: usize, light: &LightStorage) {
+    pub(crate) fn fill_section(&mut self, section_index: usize, light: &LightStorage) {
         if let Some(section) = self.sections.get_mut(section_index) {
             *section = SectionLevels::Kept(light.clone());
         }
     }
 
-    pub fn section_light_if_changed(
+    pub(crate) fn section_light_if_changed(
         &self,
         section_index: usize,
         published: Option<&LightStorage>,

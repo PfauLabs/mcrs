@@ -19,7 +19,4 @@ pub use inventory::{LAST_HOTBAR_SLOT, slots};
 pub use item_hover_map::{ItemHoverMap, server_text};
 pub use item_value::{ItemValue, Text};
 pub use painting_variant_value::PaintingVariantValue;
-pub use resolved_item::ResolvedItem;
-pub use saved_item::{
-    SavedItem, SavedItemError, canonical_component, reads_component, saved_count,
-};
+pub use saved_item::{canonical_component, reads_component, saved_count};

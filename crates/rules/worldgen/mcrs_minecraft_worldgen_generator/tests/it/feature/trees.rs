@@ -163,7 +163,7 @@ fn the_pale_garden_grows_pale_oaks_and_their_moss() {
             for index in 0..4096 {
                 let cell = section
                     .0
-                    .get_cell(index & 15, index >> 8, (index >> 4) & 15)
+                    .get(index & 15, index >> 8, (index >> 4) & 15)
                     .unwrap();
                 for (slot, (_, states)) in wanted.iter().enumerate() {
                     counts[slot] += usize::from(states.contains(&cell.0));
@@ -248,7 +248,8 @@ fn ground_below(feature: Holder<Feature>, floor: &str) -> Checked<Ground> {
             Some(FLOOR_Y + 1),
         )
     });
-    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, layout);
+    let mut column = ColumnBlocks::new(layout);
+    column.unpack(&snapshots[4].sections);
     let mut writes = RegionWrites::default();
     let mut biome = BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();

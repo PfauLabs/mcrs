@@ -4,13 +4,22 @@ use mcrs_minecraft_protocol::table::{Decoded, Table, Visit};
 use mcrs_minecraft_protocol::{BodyError, ConnectionState, EndpointProfile, Packet, PacketSide};
 use mcrs_minecraft_text::Text;
 use std::fmt::Display;
+use std::iter;
 use tracing::trace;
 
 pub(crate) type Check =
     fn(i32, &mut &[u8], &mut Triggers) -> Result<Decoded<<Triggers as Visit>::Output>, BodyError>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RefusedPackets {
+    pub state: ConnectionState,
+    pub login_profile: Option<&'static EndpointProfile>,
+    pub packet: &'static str,
+    pub count: u64,
+}
+
 #[derive(Debug)]
-pub struct TableCounts {
+pub(crate) struct TableCounts {
     table: &'static Table,
     check: Check,
     login_profile: Option<&'static EndpointProfile>,
@@ -44,16 +53,19 @@ impl TableCounts {
         self.table.state == state && self.login_profile.is_none_or(|own| own == profile)
     }
 
-    pub fn failures(&self, row: usize) -> u64 {
-        self.failures.get(row).copied().unwrap_or(0)
-    }
-
-    pub fn failures_total(&self) -> u64 {
-        self.failures.iter().sum()
-    }
-
-    pub fn unknown(&self) -> u64 {
-        self.unknown
+    pub(crate) fn refused(&self) -> impl Iterator<Item = RefusedPackets> {
+        iter::zip(
+            self.table.names.iter().copied(),
+            self.failures.iter().copied(),
+        )
+        .chain([("unknown", self.unknown)])
+        .filter(|&(_, count)| count > 0)
+        .map(|(packet, count)| RefusedPackets {
+            state: self.table.state,
+            login_profile: self.login_profile,
+            packet,
+            count,
+        })
     }
 
     pub(crate) fn check(
@@ -195,7 +207,7 @@ impl Malformed {
     pub fn reason(&self) -> Text {
         Text::translate(
             "disconnect.genericReason",
-            [Text::text(format!("Internal Exception: {}", self.cause))],
+            [Text::plain(format!("Internal Exception: {}", self.cause))],
         )
     }
 }

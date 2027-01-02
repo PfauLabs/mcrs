@@ -28,11 +28,11 @@ fn server_full_reason() -> Text {
 }
 
 fn too_many_connections_reason() -> Text {
-    Text::text("Too many connections from your address")
+    Text::plain("Too many connections from your address")
 }
 
 fn too_many_logins_reason() -> Text {
-    Text::text("Too many logins from your address. Wait a few seconds and try again.")
+    Text::plain("Too many logins from your address. Wait a few seconds and try again.")
 }
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]

@@ -1,10 +1,10 @@
+use crate::BuiltinError;
 use crate::terrain::{self, Amplification, Coordinates};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_worldgen_density_function::DistanceMetric;
 use mcrs_minecraft_worldgen_density_function::MAX_REASONABLE_NOISE_VALUE;
 use mcrs_minecraft_worldgen_density_function::NoiseSettings;
-use mcrs_minecraft_worldgen_density_function::SplineError;
-use mcrs_minecraft_worldgen_density_function::{Df, Functions};
+use mcrs_minecraft_worldgen_density_function::{DefinedTwice, Df, Functions};
 use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
 
@@ -83,59 +83,59 @@ pub(crate) const HEIGHT_256: NonZeroU32 = NonZeroU32::new(256).unwrap();
 const COPPER_VEIN: RangeInclusive<i32> = 0..=50;
 const IRON_VEIN: RangeInclusive<i32> = -60..=-8;
 
-pub fn define(f: &mut Functions) -> Result<(), SplineError> {
-    f.define(rl!("minecraft:zero"), Df::ZERO);
-    f.define(Y, Df::y());
-    ore_veins(f);
+pub fn define(f: &mut Functions) -> Result<(), BuiltinError> {
+    f.define(rl!("minecraft:zero"), Df::ZERO)?;
+    f.define(Y, Df::y())?;
+    ore_veins(f)?;
     let shift_x = f.define(
         rl!("minecraft:shift_x"),
         Df::shift_a(rl!("minecraft:offset")).cache(),
-    );
+    )?;
     let shift_z = f.define(
         rl!("minecraft:shift_z"),
         Df::shift_b(rl!("minecraft:offset")).cache(),
-    );
+    )?;
     f.define(
         BASE_3D_NOISE_OVERWORLD,
         Df::old_blended_noise(0.25, 0.125, 80.0, 160.0, 8.0),
-    );
+    )?;
     f.define(
         BASE_3D_NOISE_NETHER,
         Df::old_blended_noise(0.25, 0.375, 80.0, 60.0, 8.0),
-    );
+    )?;
     f.define(
         BASE_3D_NOISE_END,
         Df::old_blended_noise(0.25, 0.25, 80.0, 160.0, 4.0),
-    );
+    )?;
 
     let climate =
         |noise: ResourceLocation<'static>| Df::shifted_noise_2d(&shift_x, &shift_z, 0.25, noise);
     f.define(
         rl!("minecraft:overworld/temperature"),
         climate(rl!("minecraft:temperature")),
-    );
+    )?;
     f.define(
         rl!("minecraft:overworld_large_biomes/temperature"),
         climate(rl!("minecraft:temperature_large")),
-    );
+    )?;
     f.define(
         rl!("minecraft:overworld/vegetation"),
         climate(rl!("minecraft:vegetation")),
-    );
+    )?;
     f.define(
         rl!("minecraft:overworld_large_biomes/vegetation"),
         climate(rl!("minecraft:vegetation_large")),
-    );
+    )?;
     let continents = f.define(
         rl!("minecraft:overworld/continents"),
         climate(rl!("minecraft:continentalness")).cache(),
-    );
+    )?;
     let erosion = f.define(
         rl!("minecraft:overworld/erosion"),
         climate(rl!("minecraft:erosion")).cache(),
-    );
-    let ridge = f.define(RIDGES, climate(rl!("minecraft:ridge")).cache());
-    f.define(RIDGES_FOLDED, peaks_and_valleys(&ridge));
+    )?;
+    let ridge = f.define(RIDGES, climate(rl!("minecraft:ridge")).cache())?;
+    f.define(RIDGES_FOLDED, peaks_and_valleys(&ridge))?;
     let jagged = Df::noise(rl!("minecraft:jagged"), 1500.0, 0.0);
     terrain_noises(
         f,
@@ -148,11 +148,11 @@ pub fn define(f: &mut Functions) -> Result<(), SplineError> {
     let continents_large = f.define(
         rl!("minecraft:overworld_large_biomes/continents"),
         climate(rl!("minecraft:continentalness_large")).cache(),
-    );
+    )?;
     let erosion_large = f.define(
         rl!("minecraft:overworld_large_biomes/erosion"),
         climate(rl!("minecraft:erosion_large")).cache(),
-    );
+    )?;
     terrain_noises(
         f,
         &jagged,
@@ -170,17 +170,17 @@ pub fn define(f: &mut Functions) -> Result<(), SplineError> {
         Amplification::Amplified,
     )?;
 
-    end_and_cave_functions(f);
+    end_and_cave_functions(f)?;
     Ok(())
 }
 
-fn end_and_cave_functions(f: &mut Functions) {
-    let end_islands = f.define(END_ISLANDS, end_islands());
+fn end_and_cave_functions(f: &mut Functions) -> Result<(), DefinedTwice> {
+    let end_islands = f.define(END_ISLANDS, end_islands())?;
     f.define(
         SLOPED_CHEESE_END,
         end_islands + Df::reference(BASE_3D_NOISE_END),
-    );
-    f.define(SPAGHETTI_ROUGHNESS_FUNCTION, spaghetti_roughness());
+    )?;
+    f.define(SPAGHETTI_ROUGHNESS_FUNCTION, spaghetti_roughness())?;
     f.define(
         SPAGHETTI_2D_THICKNESS_MODULATOR,
         Df::mapped_noise(
@@ -191,11 +191,12 @@ fn end_and_cave_functions(f: &mut Functions) {
             -1.3,
         )
         .cache(),
-    );
-    f.define(SPAGHETTI_2D, spaghetti_2d());
-    f.define(ENTRANCES, entrances());
-    f.define(NOODLE, noodle());
-    f.define(PILLARS, pillars());
+    )?;
+    f.define(SPAGHETTI_2D, spaghetti_2d())?;
+    f.define(ENTRANCES, entrances())?;
+    f.define(NOODLE, noodle())?;
+    f.define(PILLARS, pillars())?;
+    Ok(())
 }
 
 fn end_islands() -> Df {
@@ -211,7 +212,7 @@ fn terrain_noises(
     erosion: Df,
     names: &Terrain,
     amplification: Amplification,
-) -> Result<(), SplineError> {
+) -> Result<(), BuiltinError> {
     let coordinates = Coordinates {
         continents,
         erosion,
@@ -222,30 +223,30 @@ fn terrain_noises(
         names.offset,
         (-0.50375 + Df::from(terrain::offset(&coordinates, amplification)?))
             .blended(Df::blend_offset()),
-    );
+    )?;
     let factor = f.define(
         names.factor,
         Df::from(terrain::factor(&coordinates, amplification)?).blended(10.0),
-    );
-    let depth = f.define(names.depth, offset_to_depth(&offset));
+    )?;
+    let depth = f.define(names.depth, offset_to_depth(&offset))?;
     let unscaled_jaggedness = f.define(
         names.jaggedness,
         Df::from(terrain::jaggedness(&coordinates, amplification)?).blended(0.0),
-    );
+    )?;
     let jaggedness = (unscaled_jaggedness * jagged.clone().half_negative()).cache();
     let initial_density = noise_gradient_density(&factor, depth + jaggedness);
     let sloped_cheese = f.define(
         names.sloped_cheese,
         (initial_density + Df::reference(BASE_3D_NOISE_OVERWORLD)).cache(),
-    );
+    )?;
     let surface_level = f.define(
         names.preliminary_surface_level,
         preliminary_surface_level(&offset, &factor, amplification),
-    );
+    )?;
     f.define(
         names.chunk_surface_level,
         surface_level.interpolated(CELL_16, CELL_1),
-    );
+    )?;
     let surface_with_entrances = sloped_cheese.clone().min(Df::reference(ENTRANCES) * 5.0);
     let caves = Df::range_choice(
         &sloped_cheese,
@@ -258,7 +259,7 @@ fn terrain_noises(
         post_process(slide_overworld(amplification, caves), CELL_4, CELL_8)
             .min(Df::reference(NOODLE))
             + Df::beardifier(),
-    );
+    )?;
     Ok(())
 }
 
@@ -384,7 +385,7 @@ pub fn full_noise(slide: Df, cell_size_xz: NonZeroU32, cell_size_y: NonZeroU32) 
     post_process(slide, cell_size_xz, cell_size_y) + Df::beardifier()
 }
 
-fn ore_veins(f: &mut Functions) {
+fn ore_veins(f: &mut Functions) -> Result<(), DefinedTwice> {
     let y = Df::reference(Y);
     let lowest = *COPPER_VEIN.start().min(IRON_VEIN.start());
     let highest = *COPPER_VEIN.end().max(IRON_VEIN.end());
@@ -397,11 +398,11 @@ fn ore_veins(f: &mut Functions) {
     let toggle = f.define(
         rl!("minecraft:overworld/ore_vein/toggle"),
         limited(Df::noise(rl!("minecraft:ore_veininess"), 1.5, 1.5), 0.0).cache(),
-    );
+    )?;
     f.define(
         rl!("minecraft:overworld/ore_vein/richness"),
         toggle.clone().abs().clamped_map(0.4, 0.6, 0.1, 0.3),
-    );
+    )?;
     let vein = |noise: ResourceLocation<'static>| limited(Df::noise(noise, 4.0, 4.0), 1.0).abs();
     let no_vein_near_toggle_zero = Df::range_choice(
         &toggle,
@@ -412,19 +413,20 @@ fn ore_veins(f: &mut Functions) {
     let mask = f.define(
         rl!("minecraft:overworld/ore_vein/mask"),
         no_vein_near_toggle_zero.cache(),
-    );
+    )?;
     f.define(
         rl!("minecraft:overworld/ore_vein/copper_density"),
         ore_vein_density(COPPER_VEIN, &y, toggle.clone(), &mask),
-    );
+    )?;
     f.define(
         rl!("minecraft:overworld/ore_vein/iron_density"),
         ore_vein_density(IRON_VEIN, &y, toggle.negate(), &mask),
-    );
+    )?;
     f.define(
         rl!("minecraft:overworld/ore_vein/gap"),
         -0.3 - Df::noise(rl!("minecraft:ore_gap"), 1.0, 1.0),
-    );
+    )?;
+    Ok(())
 }
 
 fn ore_vein_density(vein: RangeInclusive<i32>, y: &Df, veininess: Df, mask: &Df) -> Df {

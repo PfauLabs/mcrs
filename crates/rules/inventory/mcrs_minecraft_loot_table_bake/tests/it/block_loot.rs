@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot_condition_bake::ConditionProblem;
 use mcrs_minecraft_loot_table_bake::LootProblem;
+use mcrs_minecraft_registry_fixtures::empty_block_host;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::fixture::{
@@ -253,7 +253,7 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
     for (block, kind, terms, passes) in cases {
         let state = state(&format!("minecraft:{block}"), &[]);
         let table = block_table(&loot.tables, state);
-        let (out, _) = roll(&loot, table, &context(state, None), &BlockHost::none(), 0);
+        let (out, _) = roll(&loot, table, &context(state, None), &empty_block_host(), 0);
         assert_eq!(!out.is_empty(), passes, "{kind} {terms}");
     }
 }

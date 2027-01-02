@@ -104,15 +104,7 @@ impl Default for SpriteRegistry {
 }
 
 impl SpriteRegistry {
-    #[expect(
-        clippy::len_without_is_empty,
-        reason = "the registry is addressed by sprite index and nothing asks whether it is empty"
-    )]
-    pub fn len(&self) -> usize {
-        self.table.len()
-    }
-
-    pub fn sprite(&self, id: u16) -> Option<Sprite> {
+    pub(crate) fn sprite(&self, id: u16) -> Option<Sprite> {
         self.table.get(usize::from(id)).copied()
     }
 
@@ -647,10 +639,19 @@ impl From<Opacity> for Pass {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
+
+    use mcrs_minecraft_resource_fixtures::resource_files;
     use mcrs_minecraft_resource_pack::missing_pixels;
 
     use super::*;
     use crate::atlas_sources::permutation_count;
+
+    fn pack() -> &'static ResourceSet {
+        static PACK: LazyLock<ResourceSet> =
+            LazyLock::new(|| ResourceSet::from_files(resource_files().iter().cloned()).unwrap());
+        &PACK
+    }
 
     fn one_sprite(size: usize, opacity: Opacity, pixels: Vec<u8>) -> SpriteArray {
         SpriteArray {
@@ -745,7 +746,7 @@ mod tests {
             "minecraft:block/dirt",
             "minecraft:block/oak_leaves",
         ] {
-            registry.intern(ResourceSet::corpus().unwrap(), id).unwrap();
+            registry.intern(pack(), id).unwrap();
         }
         let array = &registry.arrays[0];
         let whole = array.mips(0);
@@ -760,15 +761,11 @@ mod tests {
 
     fn sprites_of_different_sizes_land_in_different_arrays() {
         let mut registry = SpriteRegistry::default();
-        let small = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
-            .unwrap();
+        let small = registry.intern(pack(), "minecraft:block/stone").unwrap();
         let large = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/water_flow")
+            .intern(pack(), "minecraft:block/water_flow")
             .unwrap();
-        let also_small = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/dirt")
-            .unwrap();
+        let also_small = registry.intern(pack(), "minecraft:block/dirt").unwrap();
         assert_eq!(
             (small, large, also_small),
             (1, 2, 3),
@@ -814,7 +811,7 @@ mod tests {
     fn a_sequence_that_revisits_a_frame_lays_it_down_twice() {
         let mut registry = SpriteRegistry::default();
         registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/lava_still")
+            .intern(pack(), "minecraft:block/lava_still")
             .unwrap();
         let array = &registry.arrays[0];
         assert_eq!(array.layers(), 39);
@@ -824,14 +821,11 @@ mod tests {
 
     fn a_sequence_starting_part_way_through_the_image_starts_there() {
         let mut registry = SpriteRegistry::default();
-        registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/fire_0")
-            .unwrap();
+        registry.intern(pack(), "minecraft:block/fire_0").unwrap();
         let array = &registry.arrays[0];
         assert_eq!(array.layers(), 33);
         let stride = (array.size * array.size * 4) as usize;
-        let image = ResourceSet::corpus()
-            .unwrap()
+        let image = pack()
             .read(&pack_path(
                 ResourceLocation::read("minecraft:block/fire_0").unwrap(),
                 "textures",
@@ -844,8 +838,7 @@ mod tests {
     }
 
     fn source_frames(id: &str) -> Vec<Vec<u8>> {
-        let bytes = ResourceSet::corpus()
-            .unwrap()
+        let bytes = pack()
             .read(&pack_path(
                 ResourceLocation::read(id).unwrap(),
                 "textures",
@@ -864,18 +857,10 @@ mod tests {
 
     fn an_animation_names_its_own_layers_whatever_order_the_interning_took() {
         let mut registry = SpriteRegistry::default();
-        let stone = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
-            .unwrap();
-        let kelp = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/kelp")
-            .unwrap();
-        let dirt = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/dirt")
-            .unwrap();
-        let seagrass = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/seagrass")
-            .unwrap();
+        let stone = registry.intern(pack(), "minecraft:block/stone").unwrap();
+        let kelp = registry.intern(pack(), "minecraft:block/kelp").unwrap();
+        let dirt = registry.intern(pack(), "minecraft:block/dirt").unwrap();
+        let seagrass = registry.intern(pack(), "minecraft:block/seagrass").unwrap();
 
         let array = &registry.arrays[0];
         let layer = |index: usize| array.layer(index).unwrap();
@@ -922,14 +907,10 @@ mod tests {
 
     fn a_sprite_is_interned_once() {
         let mut registry = SpriteRegistry::default();
-        let first = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
-            .unwrap();
-        let again = registry
-            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
-            .unwrap();
+        let first = registry.intern(pack(), "minecraft:block/stone").unwrap();
+        let again = registry.intern(pack(), "minecraft:block/stone").unwrap();
         assert_eq!(first, again);
-        assert_eq!(registry.len(), 2);
+        assert_eq!(registry.table.len(), 2);
     }
 
     #[test]
@@ -941,7 +922,7 @@ mod tests {
     }
 
     fn every_atlas_parses_and_the_item_trims_permute_into_sprites() {
-        let pack = ResourceSet::corpus().unwrap();
+        let pack = pack();
         assert_eq!(permutation_count(pack), 64);
         let mut registry = SpriteRegistry::default();
         registry.load_atlases(pack, SpriteLimits::default());
@@ -1173,9 +1154,7 @@ mod tests {
 
     fn the_missing_sprite_is_a_generated_checker() {
         let mut registry = SpriteRegistry::default();
-        let sprite = registry
-            .intern(ResourceSet::corpus().unwrap(), MISSING_SPRITE)
-            .unwrap();
+        let sprite = registry.intern(pack(), MISSING_SPRITE).unwrap();
         let pixels = registry.frames(sprite)[0];
         assert_eq!(pixels.len(), 16 * 16 * 4);
         assert_eq!(&pixels[..4], &[0, 0, 0, 0xFF]);

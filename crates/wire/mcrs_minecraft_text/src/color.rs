@@ -145,7 +145,6 @@ impl Color {
     pub const DARK_GRAY: Self = Self::Named(NamedColor::DarkGray);
     pub const DARK_GREEN: Self = Self::Named(NamedColor::DarkGreen);
     pub const DARK_PURPLE: Self = Self::Named(NamedColor::DarkPurple);
-    pub const GOLD: Self = Self::Named(NamedColor::Gold);
     pub const GRAY: Self = Self::Named(NamedColor::Gray);
     pub const GREEN: Self = Self::Named(NamedColor::Green);
     pub const LIGHT_PURPLE: Self = Self::Named(NamedColor::LightPurple);

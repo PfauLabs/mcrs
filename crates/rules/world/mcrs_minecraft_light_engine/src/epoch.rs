@@ -1,16 +1,15 @@
 use std::sync::Arc;
 
-use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
-use rustc_hash::FxHashSet;
+use mcrs_voxel::{BoundingBox, LocalPos, SectionPos};
 
 use crate::block::LightRegistry;
 use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LightField, SectionSource, block_in};
 use crate::field_area::FieldArea;
 use crate::level::BlockColumn;
-use crate::region::{ErasePlan, Influence, Insertion, Regions, SectionErase};
+use crate::region::{ErasePlan, Insertion, SectionErase};
 use crate::relax::relax;
+use crate::sky_floor::SkyFloor;
 use crate::spread_table::SpreadTable;
-use crate::world::{Edit, LightWorld, Section, SkyFloor, holds_emitter};
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::LightLevel;
@@ -115,13 +114,13 @@ impl SkyFrontier {
 }
 
 pub struct LightJob {
-    registry: Arc<LightRegistry>,
-    layout: FieldLayout,
-    blocks: BlockSnapshot,
-    published: Vec<Option<(LightStorage, LightStorage)>>,
-    erase_plan: ErasePlan,
-    dark: bool,
-    sky_floors: Vec<Option<Arc<SkyFloor>>>,
+    pub(crate) registry: Arc<LightRegistry>,
+    pub(crate) layout: FieldLayout,
+    pub(crate) blocks: BlockSnapshot,
+    pub(crate) published: Vec<Option<(LightStorage, LightStorage)>>,
+    pub(crate) erase_plan: ErasePlan,
+    pub(crate) dark: bool,
+    pub(crate) sky_floors: Vec<Option<Arc<SkyFloor>>>,
 }
 
 impl LightJob {
@@ -181,8 +180,8 @@ fn fill_fields(
     layout: &FieldLayout,
     published: &[Option<(LightStorage, LightStorage)>],
 ) -> (LightField, LightField) {
-    let mut block_field = LightField::new(layout.clone());
-    let mut sky_field = LightField::new(layout.clone());
+    let mut block_field = LightField::new(layout);
+    let mut sky_field = LightField::new(layout);
     for (section_index, light) in published.iter().enumerate() {
         let Some((block_light, sky_light)) = light else {
             continue;
@@ -694,188 +693,5 @@ impl<'a> SectionSeeder<'a> {
                 self.seed_kept(index, || frontier.is_none_or(|f| f.holds(local, pos.y)));
             }
         }
-    }
-}
-
-impl LightWorld {
-    pub fn apply_edits(
-        &mut self,
-        edits: impl IntoIterator<Item = Edit>,
-    ) -> Vec<(ColumnPos, Influence)> {
-        let mut work = Vec::new();
-        let mut columns_to_rescan: FxHashSet<ColumnPos> = FxHashSet::default();
-
-        for edit in edits {
-            let column = edit.column();
-            let influence = match edit {
-                Edit::SetBlock { pos, block } => self.edit_block(pos, block),
-                Edit::LoadSection {
-                    pos,
-                    entity,
-                    blocks,
-                } => {
-                    let section = Section::new(self.registry(), entity, blocks);
-                    let replaced = self.insert_section(pos, section);
-                    columns_to_rescan.insert(column);
-                    Some(if replaced {
-                        Influence::new(pos.blocks())
-                    } else {
-                        Influence::loaded(pos)
-                    })
-                }
-                Edit::ReplaceSection {
-                    pos,
-                    entity,
-                    blocks,
-                } => {
-                    let section = Section::new(self.registry(), entity, blocks);
-                    self.insert_section(pos, section);
-                    columns_to_rescan.insert(column);
-                    Some(Influence::new(pos.blocks()))
-                }
-                Edit::UnloadSection { pos } => self.remove_section(pos).map(|_| {
-                    columns_to_rescan.insert(column);
-                    Influence::new(pos.blocks())
-                }),
-                Edit::SetColumnSurface { column, surface } => {
-                    self.set_column_surface(column, surface);
-                    None
-                }
-            };
-            if let Some(influence) = influence {
-                work.push((column, influence));
-            }
-        }
-
-        for column in columns_to_rescan {
-            if let Some(influence) = self.rescan_column(column) {
-                work.push((column, influence));
-            }
-        }
-
-        work
-    }
-
-    pub fn prepare_batch(
-        &mut self,
-        influences: impl IntoIterator<Item = Influence>,
-    ) -> Option<LightJob> {
-        let mut regions = Regions::default();
-        for influence in influences {
-            regions.push(influence);
-        }
-
-        let influenced = regions.bounds()?;
-        let layout =
-            FieldLayout::new(FieldArea::covering(influenced.inflated(1)).within(self.bounds()));
-
-        let blocks = BlockSnapshot::of(
-            &layout,
-            &self.snapshot(layout.section_box()),
-            self.registry(),
-        );
-        let mut published: Vec<Option<(LightStorage, LightStorage)>> =
-            Vec::with_capacity(layout.section_count());
-        let mut dark = self
-            .registry()
-            .emission(self.registry().outside())
-            .is_zero();
-
-        for (_, section_pos) in layout.sections() {
-            match self.section(section_pos) {
-                Some(section) => {
-                    dark &= !section.emits && section.block_light == LightStorage::Empty;
-                    published.push(
-                        section
-                            .lit
-                            .then(|| (section.block_light.clone(), section.sky_light.clone())),
-                    );
-                }
-                None => published.push(None),
-            }
-        }
-
-        let sky_floors = (0..layout.column_count())
-            .map(|index| {
-                let pos = layout.section_pos(index);
-                self.sky_floors_of(ColumnPos::new(pos.x, pos.z))
-            })
-            .collect();
-        let erase_plan = regions.erase_plan(layout.cell_count() as u64, influenced);
-        Some(LightJob {
-            registry: Arc::clone(self.registry()),
-            blocks,
-            layout,
-            published,
-            erase_plan,
-            sky_floors,
-            dark,
-        })
-    }
-
-    pub fn apply(&mut self, update: LightUpdate) -> Vec<PublishedLight> {
-        let mut published = Vec::with_capacity(update.sections.len());
-        for section_light in update.sections {
-            let Some(section) = self.section_mut(section_light.pos) else {
-                continue;
-            };
-            if let Some(light) = &section_light.block_light {
-                section.block_light = light.clone();
-            }
-            if let Some(light) = &section_light.sky_light {
-                section.sky_light = light.clone();
-            }
-            section.lit = true;
-            published.push(PublishedLight {
-                entity: section.entity,
-                block_light: section_light.block_light,
-                sky_light: section_light.sky_light,
-            });
-        }
-        published
-    }
-
-    pub fn update_now(&mut self, edits: impl IntoIterator<Item = Edit>) -> EpochStats {
-        let work = self.apply_edits(edits);
-        let Some(job) = self.prepare_batch(work.into_iter().map(|(_, influence)| influence)) else {
-            return EpochStats::default();
-        };
-        let update = job.run();
-        let stats = update.stats;
-        self.apply(update);
-        stats
-    }
-
-    fn edit_block(&mut self, pos: BlockPos, block: BlockStateId) -> Option<Influence> {
-        let registry = Arc::clone(self.registry());
-        let section = self.section_mut(SectionPos::from(pos))?;
-        let old = section.blocks.get(LocalPos::from(pos));
-        if !registry.light_properties_differ(old.into(), block.into()) {
-            return None;
-        }
-        Arc::make_mut(&mut section.blocks).set(LocalPos::from(pos), block);
-        if !registry.emission(block.into()).is_zero() {
-            section.emits = true;
-        } else if !registry.emission(old.into()).is_zero() {
-            section.emits = holds_emitter(&registry, &section.blocks);
-        }
-        self.forget_column_surface(ColumnPos::from(pos));
-
-        let column = BlockColumn { x: pos.x, z: pos.z };
-        let (old_floor, new_floor) = self.rescan_sky_floor(column);
-
-        let mut low = pos.y;
-        let mut high = pos.y;
-        if let Some((segment_low, segment_high)) = self.bounds().sky_flip_span(old_floor, new_floor)
-        {
-            low = low.min(segment_low);
-            high = high.max(segment_high);
-        }
-
-        let core = BoundingBox {
-            min: BlockPos::new(pos.x, low, pos.z),
-            max: BlockPos::new(pos.x, high, pos.z),
-        };
-        Some(Influence::new(core))
     }
 }

@@ -1,18 +1,20 @@
 use std::net::{Ipv4Addr, SocketAddr};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use mcrs_minecraft_engine_login::login::{JoinLimits, JoinRate};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_network::join::{Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::Upstream;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
+use mcrs_minecraft_wire::Decode;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 
 use crate::server::{RunningServer, join_request};
 
+const PLAY_TIMEOUT: Duration = Duration::from_secs(60);
 const SEVEN: &str = "203.0.113.7";
 const EIGHT: &str = "203.0.113.8";
 
@@ -35,7 +37,8 @@ async fn join_from(
 }
 
 pub(crate) async fn in_play(joined: &mut Joined) -> ClientboundLogin {
-    loop {
+    let deadline = Instant::now() + PLAY_TIMEOUT;
+    while Instant::now() < deadline {
         if let Some(packet) = joined.connection.try_recv().unwrap()
             && packet.id == ClientboundLogin::ID
         {
@@ -43,6 +46,7 @@ pub(crate) async fn in_play(joined: &mut Joined) -> ClientboundLogin {
         }
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
+    panic!("no login packet within {PLAY_TIMEOUT:?}");
 }
 
 pub(crate) fn limits(limits: JoinLimits) -> ServerNetworkPlugin {

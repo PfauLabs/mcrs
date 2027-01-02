@@ -1,7 +1,7 @@
 use bevy::math::{Mat4, Vec3};
 use bevy::shader::ShaderDefVal;
 use bevy::tasks::block_on;
-use mcrs_minecraft_mesh_format::pack;
+use mcrs_minecraft_mesh_format::pack::{self, Value};
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_layout::{CameraUniform, Params, SectionDesc, SpriteEntry};
 use mcrs_minecraft_render_terrain::Terrain;
@@ -26,19 +26,19 @@ fn buffer(device: &Device, data: &[u32], usage: BufferUsages) -> Buffer {
 }
 
 fn model_vertices() -> Vec<u32> {
-    let positions = [[1, 2], [1, 1], [2, 1], [2, 2]];
+    let positions = [[1, 2], [1, 1], [2, 1], [2, 2u32]];
     let uvs = [[0, 0], [0, 1023], [307, 614], [1023, 0]];
     let mut vertices = Vec::new();
     for (position, uv) in positions.into_iter().zip(uvs) {
         let mut words = [0; 3];
-        pack::MODEL_X.set(&mut words, (position[0] * 32 + 64) as u64);
-        pack::MODEL_Y.set(&mut words, (position[1] * 32 + 64) as u64);
-        pack::MODEL_Z.set(&mut words, 64);
-        pack::MODEL_U.set(&mut words, uv[0]);
-        pack::MODEL_V.set(&mut words, uv[1]);
-        pack::MODEL_SHADE.set(&mut words, 255);
-        pack::MODEL_TINT.set(&mut words, pack::MODEL_TINT.max());
-        pack::MODEL_TINT_HIGH.set(&mut words, pack::MODEL_TINT_HIGH.max());
+        pack::MODEL_X.set(&mut words, Value::saturating(position[0] * 32 + 64));
+        pack::MODEL_Y.set(&mut words, Value::saturating(position[1] * 32 + 64));
+        pack::MODEL_Z.set(&mut words, Value::saturating(64));
+        pack::MODEL_U.set(&mut words, Value::saturating(uv[0]));
+        pack::MODEL_V.set(&mut words, Value::saturating(uv[1]));
+        pack::MODEL_SHADE.set(&mut words, Value::saturating(255));
+        pack::MODEL_TINT.set(&mut words, Value::saturating(u32::MAX));
+        pack::MODEL_TINT_HIGH.set(&mut words, Value::saturating(u32::MAX));
         vertices.extend(words);
     }
     vertices
@@ -220,9 +220,9 @@ fn single_sprite(device: &Device) -> Buffer {
 
 fn quad_words() -> [u32; 2] {
     let mut quad = [0; 2];
-    pack::QUAD_X.set(&mut quad, 1);
-    pack::QUAD_Y.set(&mut quad, 2);
-    pack::QUAD_FACE.set(&mut quad, 3);
+    pack::QUAD_X.set(&mut quad, Value::saturating(1));
+    pack::QUAD_Y.set(&mut quad, Value::saturating(2));
+    pack::QUAD_FACE.set(&mut quad, Value::saturating(3));
     quad
 }
 

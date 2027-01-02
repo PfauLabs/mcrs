@@ -85,6 +85,7 @@ example and the tests read them. An operator could not see a problem before a pl
 | A client sends many small packets | `mcrs_received_frames_total` against `mcrs_received_bytes_total` |
 | The operator does not know which versions the players use | `mcrs_join_seconds_count` by `version` |
 | Players cannot enter | `mcrs_accepted_connections_total`, `mcrs_disconnects_total` by `cause` |
+| A client sends packets that the server cannot read | `mcrs_refused_packets_total` by `state` and `packet` |
 | Players lose the connection | `mcrs_disconnects_total` by `cause`, `mcrs_latency_seconds` |
 
 ## Options that we did not take

@@ -1,7 +1,9 @@
 use glam::IVec3;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
+use std::array::IntoIter;
 use std::fmt::Debug;
+use std::iter::Flatten;
 use std::ops::BitAndAssign;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -179,11 +181,6 @@ impl DirectionSet {
     }
 
     #[inline]
-    pub fn extend(&mut self, other: DirectionSet) {
-        self.0 |= other.0;
-    }
-
-    #[inline]
     pub fn remove(&mut self, direction: Direction) {
         self.0 &= !(1 << direction as u8);
     }
@@ -192,35 +189,17 @@ impl DirectionSet {
     pub fn contains(&self, direction: Direction) -> bool {
         self.0 & (1 << direction as u8) != 0
     }
-
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.0 == 0
-    }
 }
 
 impl IntoIterator for DirectionSet {
     type Item = Direction;
-    type IntoIter = DirectionSetIter;
+    type IntoIter = Flatten<IntoIter<Option<Direction>, 6>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        DirectionSetIter(self, 0)
-    }
-}
-
-pub struct DirectionSetIter(DirectionSet, usize);
-
-impl Iterator for DirectionSetIter {
-    type Item = Direction;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        while let Some(&direction) = Direction::ALL.get(self.1) {
-            self.1 += 1;
-            if self.0.contains(direction) {
-                return Some(direction);
-            }
-        }
-        None
+        Direction::ALL
+            .map(|direction| self.contains(direction).then_some(direction))
+            .into_iter()
+            .flatten()
     }
 }
 

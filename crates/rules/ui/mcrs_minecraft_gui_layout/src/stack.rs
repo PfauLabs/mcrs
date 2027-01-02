@@ -1,5 +1,4 @@
 use crate::child::Child;
-use crate::equal_gaps::{self, EqualGaps};
 use mcrs_minecraft_gui_geometry::Axis;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_geometry::GuiRect;
@@ -32,21 +31,38 @@ impl<'a> Stack<'a> {
 
     #[must_use]
     pub fn size(self) -> GuiExtent {
-        self.spread().size()
+        let gaps = i32::try_from(self.children.len().saturating_sub(1)).unwrap_or(i32::MAX);
+        let length = self
+            .children
+            .iter()
+            .map(|child| child.cell_size().along(self.axis))
+            .fold(self.gap.saturating_mul(gaps), i32::saturating_add);
+        let cross = self.cross();
+        match self.axis {
+            Axis::Horizontal => GuiExtent::new(length, cross),
+            Axis::Vertical => GuiExtent::new(cross, length),
+        }
     }
 
     pub fn rects(self, x: i32, y: i32) -> impl Iterator<Item = GuiRect> + 'a {
-        self.spread().rects(x, y)
+        let Self { axis, gap, .. } = self;
+        let cross = self.cross();
+        let mut start: i32 = 0;
+        self.children.iter().map(move |child| {
+            let length = child.cell_size().along(axis);
+            let area = match axis {
+                Axis::Horizontal => GuiRect::new(x.saturating_add(start), y, length, cross),
+                Axis::Vertical => GuiRect::new(x, y.saturating_add(start), cross, length),
+            };
+            start = start.saturating_add(length).saturating_add(gap);
+            child.cell.place(child.size, area)
+        })
     }
 
-    fn spread(self) -> EqualGaps<'a> {
-        let gaps = EqualGaps::gap_count(self.children);
-        EqualGaps {
-            axis: self.axis,
-            length: equal_gaps::cell_lengths(self.children, self.axis)
-                .saturating_add(self.gap.saturating_mul(gaps)),
-            min_cross: 0,
-            children: self.children,
-        }
+    fn cross(self) -> i32 {
+        self.children
+            .iter()
+            .map(|child| child.cell_size().along(self.axis.cross()))
+            .fold(0, i32::max)
     }
 }

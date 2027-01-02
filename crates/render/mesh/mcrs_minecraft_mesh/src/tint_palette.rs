@@ -1,4 +1,4 @@
-use mcrs_minecraft_mesh_format::pack::{FACE_WORDS, SECTION_VOLUME};
+use mcrs_minecraft_mesh_format::pack::{FACE_WORDS, SECTION_VOLUME, Value};
 use mcrs_minecraft_mesh_format::tint::{BIOME_TINTS, Tint, WHITE};
 
 pub(crate) struct TintPalette {
@@ -25,7 +25,17 @@ impl TintPalette {
         *self.cells = [[0; SECTION_VOLUME]; BIOME_TINTS.len()];
     }
 
-    pub(crate) fn index(&mut self, tint: Tint, cell: usize, color: impl FnOnce() -> u32) -> u16 {
+    pub(crate) fn index(
+        &mut self,
+        tint: Tint,
+        cell: usize,
+        color: impl FnOnce() -> u32,
+    ) -> Value<14> {
+        let index = self.place(tint, cell, color);
+        Value::new(u32::from(index)).unwrap_or(Value::ZERO)
+    }
+
+    fn place(&mut self, tint: Tint, cell: usize, color: impl FnOnce() -> u32) -> u16 {
         if tint == Tint::None {
             return 0;
         }

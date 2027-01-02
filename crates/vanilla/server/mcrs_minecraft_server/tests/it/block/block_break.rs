@@ -1,21 +1,23 @@
 use crate::support::test_item_table;
 use crate::support::write_block;
-use bevy_app::{App, Last};
+use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, ResMut};
+use bevy_ecs::world::World;
 use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
+use mcrs_minecraft_block::definition::BlockStateData;
 use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_dimension_job_fixtures::JobAnswer;
 use mcrs_minecraft_engine_block::{BlockBreak, BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
@@ -23,12 +25,11 @@ use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{BlockEntity, BlockEntityInSection, SectionIndex};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
-use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
 use mcrs_minecraft_motion_state::{OnGround, Transform};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
@@ -38,11 +39,13 @@ use mcrs_minecraft_server::{
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
 use mcrs_minecraft_vanilla_item_entity::BlockDestroyDrops;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{
-    Captured, Out, WATCHER, add_section, capture, hears, rows_hold, run_case, ticks,
+    CapturePlugin, Out, WATCHER, add_section, hears, rows_hold, run_case, standalone_corpus,
+    take_captured, ticks,
 };
 
 const BREAKER: Uuid = Uuid::from_u128(1);
@@ -58,17 +61,15 @@ enum Client {
 
 pub(super) struct Breaker {
     anchor: Entity,
+    player: Entity,
+    config: DimensionTypeConfig,
     session: PlayerSession,
     pub(super) dimension: Entity,
 }
 
-fn start(app: App) -> PlayServer {
-    let mut server = PlayServer::start(app, &[], 0);
-    let dim = server.dim;
-    let sub_app = host_app::sub_app(&mut server.app, dim);
-    sub_app.init_resource::<Captured>();
-    sub_app.add_systems(Last, capture);
-    server
+fn start(mut app: App) -> PlayServer {
+    app.add_dimension_plugin(CapturePlugin);
+    PlayServer::start(app, &[], 0)
 }
 
 pub(super) fn server() -> PlayServer {
@@ -88,20 +89,12 @@ fn action(action: PlayerAction, pos: BlockPos, sequence: i32) -> ServerboundPlay
     }
 }
 
-pub(super) fn default_state(server: &mut PlayServer, block: &str) -> BlockStateId {
-    server
-        .world()
-        .resource::<Blocks>()
-        .default_state(block)
-        .unwrap()
+pub(super) fn default_state(block: &str) -> BlockStateId {
+    standalone_corpus().0.default_state(block).unwrap()
 }
 
-fn state_of(
-    server: &mut PlayServer,
-    block: &str,
-    wanted: impl Fn(&BlockStateData) -> bool,
-) -> BlockStateId {
-    let blocks = server.world().resource::<Blocks>();
+fn state_of(block: &str, wanted: impl Fn(&BlockStateData) -> bool) -> BlockStateId {
+    let blocks = &standalone_corpus().0;
     blocks
         .states()
         .find(|state| {
@@ -110,12 +103,8 @@ fn state_of(
         .unwrap()
 }
 
-pub(super) fn part_state(
-    server: &mut PlayServer,
-    block: &str,
-    values: &[(&str, &str)],
-) -> BlockStateId {
-    let blocks = server.world().resource::<Blocks>();
+pub(super) fn part_state(block: &str, values: &[(&str, &str)]) -> BlockStateId {
+    let blocks = &standalone_corpus().0;
     let entry = blocks.block(block).unwrap();
     values.iter().fold(
         blocks.default_state(block).unwrap(),
@@ -128,18 +117,27 @@ fn holds_water(data: &BlockStateData) -> bool {
 }
 
 fn join(server: &mut PlayServer, mode: GameMode) -> Breaker {
-    let (anchor, _) = server.join(BREAKER, "Breaker");
-    server.load(anchor);
+    let anchor = server.admit(server.dim, BREAKER, "Breaker");
     let session = server.session_of(anchor).unwrap();
-    let player = server.player(anchor);
-    server.set_game_mode(player, mode);
-    let world = server.world();
-    let dimension = world.get::<InDimension>(player).unwrap().0;
+    let (_, (player, dimension, config)) = server.ticks_to(anchor, 3, move |world| {
+        let player = host_app::player_of(world, session).unwrap();
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = mode;
+        let dimension = world.get::<InDimension>(player).unwrap().0;
+        let config = *world.get::<DimensionTypeConfig>(dimension).unwrap();
+        (player, dimension, config)
+    });
+    server.load(anchor);
     Breaker {
         anchor,
+        player,
+        config,
         session,
         dimension,
     }
+}
+
+fn set_block(server: &PlayServer, pos: BlockPos, state: BlockStateId) {
+    server.at_tick_start(move |world| write_block(world, pos, state, BlockUpdateFlags::all()));
 }
 
 fn place(
@@ -148,8 +146,9 @@ fn place(
     pos: BlockPos,
     state: BlockStateId,
 ) -> Vec<Out> {
-    add_section(server, breaker.dimension, pos);
-    write_block(server.world(), pos, state, BlockUpdateFlags::all());
+    let dimension = breaker.dimension;
+    server.at_tick_start(move |world| add_section(world, dimension, pos));
+    set_block(server, pos, state);
     ticks(server, 2)
 }
 
@@ -160,11 +159,12 @@ pub(super) fn breaker_at(
     pos: BlockPos,
 ) -> Breaker {
     let breaker = join(server, mode);
-    add_section(server, breaker.dimension, pos);
-    server
-        .world()
-        .entity_mut(breaker.dimension)
-        .insert(ColumnStreams::subscribed_to([ColumnPos::from(pos)]));
+    let dimension = breaker.dimension;
+    server.at_tick_start(move |world| {
+        add_section(world, dimension, pos);
+        host_app::want_column(world, ColumnPos::from(pos));
+    });
+    ticks(server, 1);
     if state != BlockStateId::AIR {
         place(server, &breaker, pos, state);
     }
@@ -255,7 +255,7 @@ fn break_at(server: &mut PlayServer, mode: GameMode, state: BlockStateId, pos: B
 fn brk_ref_001_adventure_and_spectator_modes_get_the_current_state_and_then_the_ack() {
     for mode in [GameMode::Adventure, GameMode::Spectator] {
         let mut server = server();
-        let stone = default_state(&mut server, STONE);
+        let stone = default_state(STONE);
 
         let answer = break_at(&mut server, mode, stone, NEAR);
 
@@ -274,7 +274,7 @@ fn brk_ref_001_adventure_and_spectator_modes_get_the_current_state_and_then_the_
 fn brk_ord_001_reach_comes_before_the_game_mode() {
     for mode in [GameMode::Creative, GameMode::Adventure, GameMode::Spectator] {
         let mut server = server();
-        let stone = default_state(&mut server, STONE);
+        let stone = default_state(STONE);
 
         let answer = break_at(&mut server, mode, stone, FAR);
 
@@ -285,7 +285,7 @@ fn brk_ord_001_reach_comes_before_the_game_mode() {
 
 fn brk_ord_001_an_abort_out_of_reach_gets_only_the_ack() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = breaker_at(&mut server, GameMode::Creative, stone, FAR);
 
     let out = send(
@@ -303,27 +303,29 @@ fn brk_srv_012_range_modifier_allows_break_beyond_base_reach() {
     let mut app = host_app::make_host_app();
     app.add_plugins(VanillaEntityAttributesPlugin);
     let mut server = start(app);
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = breaker_at(&mut server, GameMode::Creative, stone, NEAR);
-    let player = server.player(breaker.anchor);
+    let player = breaker.player;
     let eye_level = f64::from(NEAR.y) + 0.5 - 1.62;
-    server
-        .world()
-        .get_mut::<Transform>(player)
-        .unwrap()
-        .translation = DVec3::new(f64::from(NEAR.x) - 6.5, eye_level, f64::from(NEAR.z) + 0.5);
+    move_to(
+        &server,
+        &breaker,
+        DVec3::new(f64::from(NEAR.x) - 6.5, eye_level, f64::from(NEAR.z) + 0.5),
+    );
 
     let refused = send(&mut server, &breaker, &start_action(NEAR, 5));
-    server.world().trigger(AttributeEdit::instance(
-        player,
-        Attribute::BlockInteractionRange,
-        InstanceEdit::Put(InstanceModifier::new(
-            "test:reach".parse().unwrap(),
-            2.0,
-            ModifierOperation::AddValue,
-            ModifierKind::Transient,
-        )),
-    ));
+    server.at_tick_start(move |world| {
+        world.trigger(AttributeEdit::instance(
+            player,
+            Attribute::BlockInteractionRange,
+            InstanceEdit::Put(InstanceModifier::new(
+                "test:reach".parse().unwrap(),
+                2.0,
+                ModifierOperation::AddValue,
+                ModifierKind::Transient,
+            )),
+        ));
+    });
     ticks(&mut server, 1);
     let broken = send(&mut server, &breaker, &start_action(NEAR, 6));
 
@@ -349,7 +351,7 @@ fn brk_brk_001_003_009_srv_002_a_block_that_breaks_at_once_gives_its_event_and_t
         (GameMode::Survival, "minecraft:short_grass"),
     ] {
         let mut server = server();
-        let old = default_state(&mut server, block);
+        let old = default_state(block);
 
         let answer = break_at(&mut server, mode, old, NEAR);
 
@@ -395,10 +397,9 @@ fn assert_fluid_stays(server: &mut PlayServer, fluid: BlockStateId) {
 fn brk_ack_004_a_fluid_at_a_level_up_to_8_stays() {
     let flowing = |data: &BlockStateData| data.fluid.is_some_and(|fluid| !fluid.source);
     for block in ["minecraft:water", "minecraft:lava"] {
-        let mut server = server();
-        let source = state_of(&mut server, block, holds_water);
-        let level_8 = part_state(&mut server, block, &[("level", "8")]);
-        let flowing = state_of(&mut server, block, flowing);
+        let source = state_of(block, holds_water);
+        let level_8 = part_state(block, &[("level", "8")]);
+        let flowing = state_of(block, flowing);
         for fluid in [source, flowing, level_8] {
             assert_fluid_stays(&mut self::server(), fluid);
         }
@@ -409,8 +410,8 @@ fn brk_ack_005_a_fluid_above_level_8_changes_to_level_8() {
     for block in ["minecraft:water", "minecraft:lava"] {
         for level in ["9", "15"] {
             let mut server = server();
-            let old = part_state(&mut server, block, &[("level", level)]);
-            let new = part_state(&mut server, block, &[("level", "8")]);
+            let old = part_state(block, &[("level", level)]);
+            let new = part_state(block, &[("level", "8")]);
 
             assert_break_leaves(&mut server, old, new, &format!("{block} {level}"));
         }
@@ -430,15 +431,15 @@ fn brk_ack_003_a_block_that_holds_water_changes_to_a_water_source() {
         "minecraft:bubble_column",
     ] {
         let mut server = server();
-        let old = state_of(&mut server, block, holds_water);
-        let water = default_state(&mut server, "minecraft:water");
+        let old = state_of(block, holds_water);
+        let water = default_state("minecraft:water");
 
         assert_break_leaves(&mut server, old, water, block);
     }
 }
 
 fn answer_to(server: &mut PlayServer, kind: PlayerAction) -> (Breaker, Answer) {
-    let stone = default_state(server, STONE);
+    let stone = default_state(STONE);
     let breaker = breaker_at(server, GameMode::Creative, stone, NEAR);
     let out = send(server, &breaker, &action(kind, NEAR, 5));
     let answer = answers(&out, &breaker, NEAR);
@@ -470,17 +471,26 @@ fn brk_req_002_an_abort_gets_the_ack_and_an_observer_gets_a_destruction_of_255()
     );
 }
 
+fn change_mode(server: &PlayServer, breaker: &Breaker, mode: GameMode) {
+    let player = breaker.player;
+    server.at_tick_start(move |world| world.get_mut::<PlayerGameMode>(player).unwrap().0 = mode);
+}
+
+fn move_to(server: &PlayServer, breaker: &Breaker, translation: DVec3) {
+    let player = breaker.player;
+    server.at_tick_start(move |world| {
+        world.get_mut::<Transform>(player).unwrap().translation = translation;
+    });
+}
+
 fn breaker_beside(
     server: &mut PlayServer,
     mode: GameMode,
     y: impl Fn(&DimensionTypeConfig) -> i32,
 ) -> (Breaker, BlockPos) {
     let breaker = join(server, mode);
-    let player = server.player(breaker.anchor);
-    let world = server.world();
-    let pos = BlockPos::new(10, y(world.get(breaker.dimension).unwrap()), 8);
-    world.get_mut::<Transform>(player).unwrap().translation =
-        pos.as_dvec3() + DVec3::new(0.5, 2.0, 0.5);
+    let pos = BlockPos::new(10, y(&breaker.config), 8);
+    move_to(server, &breaker, pos.as_dvec3() + DVec3::new(0.5, 2.0, 0.5));
     (breaker, pos)
 }
 
@@ -500,7 +510,7 @@ fn brk_ref_001_each_action_above_the_height_limit_gets_void_air_and_then_the_ack
         PlayerAction::StopDestroyBlock,
     ] {
         let mut server = server();
-        let void_air = default_state(&mut server, "minecraft:void_air");
+        let void_air = default_state("minecraft:void_air");
         let (breaker, pos) = breaker_beside(&mut server, GameMode::Creative, above_the_world);
 
         let answer = answers(
@@ -523,7 +533,7 @@ fn brk_ref_001_each_action_above_the_height_limit_gets_void_air_and_then_the_ack
 
 fn brk_ord_002_below_the_height_limit_an_observer_gets_a_level_event_of_void_air() {
     let mut server = server();
-    let void_air = default_state(&mut server, "minecraft:void_air");
+    let void_air = default_state("minecraft:void_air");
     let (breaker, pos) = breaker_beside(&mut server, GameMode::Creative, below_the_world);
 
     let out = send(&mut server, &breaker, &start_action(pos, 5));
@@ -543,7 +553,7 @@ fn brk_ord_002_below_the_height_limit_an_observer_gets_a_level_event_of_void_air
 
 fn brk_ord_001_below_the_height_limit_adventure_mode_gets_void_air() {
     let mut server = server();
-    let void_air = default_state(&mut server, "minecraft:void_air");
+    let void_air = default_state("minecraft:void_air");
     let (breaker, pos) = breaker_beside(&mut server, GameMode::Adventure, below_the_world);
 
     let answer = answers(
@@ -564,7 +574,7 @@ fn brk_ord_001_below_the_height_limit_adventure_mode_gets_void_air() {
 
 fn brk_seq_005_a_negative_sequence_breaks_the_block_and_closes_the_connection() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = breaker_at(&mut server, GameMode::Creative, stone, NEAR);
     let (connection, mut sent) = server.connect(breaker.anchor);
 
@@ -584,7 +594,7 @@ fn brk_seq_005_a_negative_sequence_breaks_the_block_and_closes_the_connection() 
     );
     let world = server.app.world();
     assert!(world.get::<ServerSideConnection>(connection).is_none());
-    let blob = sent.try_recv().expect("the disconnect packet");
+    let blob = sent.next().expect("the disconnect packet");
     let key = b"disconnect.packetError";
     assert!(
         blob.windows(key.len()).any(|window| window == key),
@@ -594,7 +604,7 @@ fn brk_seq_005_a_negative_sequence_breaks_the_block_and_closes_the_connection() 
 
 fn a_stop_in_adventure_mode_does_not_send_the_block() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = breaker_at(&mut server, GameMode::Adventure, stone, NEAR);
 
     let out = send(
@@ -608,7 +618,7 @@ fn a_stop_in_adventure_mode_does_not_send_the_block() {
 
 fn brk_seq_003_a_start_a_stop_and_an_abort_in_one_tick_break_with_one_ack() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = breaker_at(&mut server, GameMode::Creative, stone, NEAR);
 
     server.queue(
@@ -632,7 +642,7 @@ fn brk_seq_003_a_start_a_stop_and_an_abort_in_one_tick_break_with_one_ack() {
 
 fn brk_seq_003_the_same_start_three_times_in_one_tick_breaks_the_block_once() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = breaker_at(&mut server, GameMode::Creative, stone, NEAR);
 
     for sequence in [3, 4, 5] {
@@ -736,15 +746,15 @@ fn assert_pair_breaks(
     );
 }
 
-fn upper_and_lower(server: &mut PlayServer, block: &str) -> (Part, Part) {
+fn upper_and_lower(block: &str) -> (Part, Part) {
     (
         Part {
             pos: NEAR + IVec3::Y,
-            state: part_state(server, block, &[("half", "upper")]),
+            state: part_state(block, &[("half", "upper")]),
         },
         Part {
             pos: NEAR,
-            state: part_state(server, block, &[("half", "lower")]),
+            state: part_state(block, &[("half", "lower")]),
         },
     )
 }
@@ -759,7 +769,7 @@ fn brk_prt_001_breaking_either_half_of_a_tall_block_removes_both() {
         "minecraft:small_dripleaf",
     ] {
         for hit_main in [true, false] {
-            let (main, other) = upper_and_lower(&mut server, block);
+            let (main, other) = upper_and_lower(block);
             assert_pair_breaks(
                 &mut server,
                 &breaker,
@@ -782,16 +792,8 @@ fn brk_prt_001_breaking_either_part_of_a_bed_removes_both() {
         ("west", IVec3::NEG_X),
     ] {
         for hit_main in [true, false] {
-            let foot = part_state(
-                &mut server,
-                "minecraft:red_bed",
-                &[("part", "foot"), ("facing", facing)],
-            );
-            let head = part_state(
-                &mut server,
-                "minecraft:red_bed",
-                &[("part", "head"), ("facing", facing)],
-            );
+            let foot = part_state("minecraft:red_bed", &[("part", "foot"), ("facing", facing)]);
+            let head = part_state("minecraft:red_bed", &[("part", "head"), ("facing", facing)]);
             assert_pair_breaks(
                 &mut server,
                 &breaker,
@@ -820,8 +822,8 @@ fn brk_prt_001_a_half_breaks_without_a_block_that_is_not_its_pair() {
         ),
     ] {
         let mut server = looting_server();
-        let below = part_state(&mut server, block, values);
-        let upper = part_state(&mut server, "minecraft:tall_grass", &[("half", "upper")]);
+        let below = part_state(block, values);
+        let upper = part_state("minecraft:tall_grass", &[("half", "upper")]);
         let above = NEAR + IVec3::Y;
         let breaker = breaker_at(&mut server, GameMode::Creative, below, NEAR);
         place(&mut server, &breaker, above, upper);
@@ -841,8 +843,8 @@ fn a_pair_across_two_sections_gets_one_block_update_for_each() {
     let upper_pos = BlockPos::new(10, 64, 8);
     let lower_pos = BlockPos::new(10, 63, 8);
     let mut server = looting_server();
-    let upper = part_state(&mut server, "minecraft:oak_door", &[("half", "upper")]);
-    let lower = part_state(&mut server, "minecraft:oak_door", &[("half", "lower")]);
+    let upper = part_state("minecraft:oak_door", &[("half", "upper")]);
+    let lower = part_state("minecraft:oak_door", &[("half", "lower")]);
     let breaker = breaker_at(&mut server, GameMode::Creative, upper, upper_pos);
     place(&mut server, &breaker, lower_pos, lower);
 
@@ -864,12 +866,12 @@ fn a_pair_across_two_sections_gets_one_block_update_for_each() {
 
 fn blocks_of_one_section_that_change_to_different_states_carry_each_state() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
-    let dirt = default_state(&mut server, "minecraft:dirt");
+    let stone = default_state(STONE);
+    let dirt = default_state("minecraft:dirt");
     let breaker = breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, NEAR);
     let other = NEAR + IVec3::X;
     for (pos, state) in [(NEAR, stone), (other, dirt)] {
-        write_block(server.world(), pos, state, BlockUpdateFlags::all());
+        set_block(&server, pos, state);
     }
 
     let out = ticks(&mut server, 2);
@@ -884,77 +886,86 @@ fn blocks_of_one_section_that_change_to_different_states_carry_each_state() {
     );
 }
 
-fn block_entity_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) -> Entity {
-    let world = server.world();
-    let section = world
-        .get::<SectionIndex>(breaker.dimension)
-        .unwrap()
-        .get(SectionPos::from(pos))
-        .unwrap();
-    world
-        .spawn((
-            BlockEntity(
-                SavedBlockEntity::from_typed(TypedBlockEntity::chest(pos, "loot".to_owned(), 0))
+fn block_entity_at(server: &PlayServer, breaker: &Breaker, pos: BlockPos) -> JobAnswer<Entity> {
+    let dimension = breaker.dimension;
+    server.at_tick_start(move |world| {
+        let section = world
+            .get::<SectionIndex>(dimension)
+            .unwrap()
+            .get(SectionPos::from(pos))
+            .unwrap();
+        world
+            .spawn((
+                BlockEntity(
+                    SavedBlockEntity::from_typed(TypedBlockEntity::chest(
+                        pos,
+                        "loot".to_owned(),
+                        0,
+                    ))
                     .unwrap(),
-            ),
-            BlockEntityInSection(section),
-        ))
-        .id()
+                ),
+                BlockEntityInSection(section),
+            ))
+            .id()
+    })
 }
 
-fn exists(server: &mut PlayServer, entity: Entity) -> bool {
-    server.world().get_entity(entity).is_ok()
+fn exist_after<const N: usize>(
+    server: &mut PlayServer,
+    spawned: [JobAnswer<Entity>; N],
+) -> [bool; N] {
+    server
+        .ticks_all_to(2, move |world| {
+            spawned.map(|entity| world.get_entity(entity.take().unwrap()).is_ok())
+        })
+        .1
 }
 
 fn a_broken_block_takes_only_its_own_block_entity() {
     let mut server = server();
-    let chest = default_state(&mut server, "minecraft:chest");
+    let chest = default_state("minecraft:chest");
     let breaker = breaker_at(&mut server, GameMode::Creative, chest, NEAR);
     let other = NEAR + IVec3::X;
     place(&mut server, &breaker, other, chest);
-    let broken = block_entity_at(&mut server, &breaker, NEAR);
-    let kept = block_entity_at(&mut server, &breaker, other);
+    let broken = block_entity_at(&server, &breaker, NEAR);
+    let kept = block_entity_at(&server, &breaker, other);
 
-    send(&mut server, &breaker, &start_action(NEAR, 5));
+    server.queue(breaker.anchor, &start_action(NEAR, 5));
 
-    assert!(!exists(&mut server, broken));
-    assert!(exists(&mut server, kept));
+    assert_eq!(exist_after(&mut server, [broken, kept]), [false, true]);
 }
 
 fn a_broken_bed_takes_the_block_entity_of_both_parts() {
     let mut server = looting_server();
     let foot = part_state(
-        &mut server,
         "minecraft:red_bed",
         &[("part", "foot"), ("facing", "south")],
     );
     let head = part_state(
-        &mut server,
         "minecraft:red_bed",
         &[("part", "head"), ("facing", "south")],
     );
     let breaker = breaker_at(&mut server, GameMode::Creative, foot, NEAR);
     let head_pos = NEAR + IVec3::Z;
     place(&mut server, &breaker, head_pos, head);
-    let of_foot = block_entity_at(&mut server, &breaker, NEAR);
-    let of_head = block_entity_at(&mut server, &breaker, head_pos);
+    let of_foot = block_entity_at(&server, &breaker, NEAR);
+    let of_head = block_entity_at(&server, &breaker, head_pos);
 
-    send(&mut server, &breaker, &start_action(NEAR, 5));
+    server.queue(breaker.anchor, &start_action(NEAR, 5));
 
-    assert!(!exists(&mut server, of_foot));
-    assert!(!exists(&mut server, of_head));
+    assert_eq!(exist_after(&mut server, [of_foot, of_head]), [false, false]);
 }
 
 fn a_new_state_of_the_same_block_keeps_the_block_entity() {
     let mut server = server();
-    let north = part_state(&mut server, "minecraft:chest", &[("facing", "north")]);
-    let east = part_state(&mut server, "minecraft:chest", &[("facing", "east")]);
+    let north = part_state("minecraft:chest", &[("facing", "north")]);
+    let east = part_state("minecraft:chest", &[("facing", "east")]);
     let breaker = breaker_at(&mut server, GameMode::Creative, north, NEAR);
-    let block_entity = block_entity_at(&mut server, &breaker, NEAR);
+    let block_entity = block_entity_at(&server, &breaker, NEAR);
 
-    place(&mut server, &breaker, NEAR, east);
+    set_block(&server, NEAR, east);
 
-    assert!(exists(&mut server, block_entity));
+    assert_eq!(exist_after(&mut server, [block_entity]), [true]);
 }
 
 const DIRT: &str = "minecraft:dirt";
@@ -962,8 +973,8 @@ const BESIDE: BlockPos = BlockPos::new(10, 64, 9);
 
 fn digger_at(server: &mut PlayServer, state: BlockStateId, pos: BlockPos) -> Breaker {
     let breaker = breaker_at(server, GameMode::Survival, state, pos);
-    let player = server.player(breaker.anchor);
-    server.world().get_mut::<OnGround>(player).unwrap().0 = true;
+    let player = breaker.player;
+    server.at_tick_start(move |world| world.get_mut::<OnGround>(player).unwrap().0 = true);
     breaker
 }
 
@@ -982,10 +993,11 @@ fn finish_action(pos: BlockPos) -> ServerboundPlayerAction {
     action(PlayerAction::StopDestroyBlock, pos, 11)
 }
 
-fn move_out_of_reach(server: &mut PlayServer, breaker: &Breaker) {
-    let player = server.player(breaker.anchor);
-    let mut transform = server.world().get_mut::<Transform>(player).unwrap();
-    transform.translation.y += 10.0;
+fn move_out_of_reach(server: &PlayServer, breaker: &Breaker) {
+    let player = breaker.player;
+    server.at_tick_start(move |world| {
+        world.get_mut::<Transform>(player).unwrap().translation.y += 10.0;
+    });
 }
 
 fn crack(breaker: &Breaker, stage: i8) -> String {
@@ -1009,7 +1021,7 @@ fn cracks(out: &[Out]) -> Vec<(BlockPos, i8)> {
 
 fn brk_srv_001_a_start_begins_a_dig_with_the_face_of_the_request() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     let start = ServerboundPlayerAction {
         direction: Direction::North,
@@ -1027,7 +1039,7 @@ fn brk_srv_001_a_start_begins_a_dig_with_the_face_of_the_request() {
 
 fn brk_srv_003_a_start_at_a_new_position_replaces_the_dig() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     place(&mut server, &breaker, BESIDE, stone);
     dig_to(&mut server, &breaker, NEAR, 2);
@@ -1055,7 +1067,7 @@ fn brk_srv_003_a_start_at_a_new_position_replaces_the_dig() {
 
 fn brk_srv_004_each_tick_sends_a_hit_event_and_each_new_stage() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     let mut stages = Vec::new();
 
@@ -1081,7 +1093,7 @@ fn brk_srv_004_each_tick_sends_a_hit_event_and_each_new_stage() {
 
 fn brk_srv_005_the_stages_pass_9_and_the_hit_events_stop_above_a_progress_of_1() {
     let mut server = server();
-    let dirt = default_state(&mut server, DIRT);
+    let dirt = default_state(DIRT);
     let breaker = digger_at(&mut server, dirt, NEAR);
     let mut stages = Vec::new();
 
@@ -1108,7 +1120,7 @@ fn aborted(server: &mut PlayServer, breaker: &Breaker, at: BlockPos) -> Vec<(Blo
 
 fn brk_srv_006_an_abort_ends_the_dig_and_removes_the_cracks() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
 
     dig_to(&mut server, &breaker, NEAR, 2);
@@ -1127,7 +1139,7 @@ fn brk_srv_006_an_abort_ends_the_dig_and_removes_the_cracks() {
 
 fn brk_srv_007_a_face_change_sets_the_face_of_the_dig_from_any_position() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     let change = ServerboundPlayerAction {
         direction: Direction::South,
@@ -1149,7 +1161,7 @@ fn brk_srv_007_a_face_change_sets_the_face_of_the_dig_from_any_position() {
 
 fn brk_srv_008_a_finish_at_a_progress_of_0_7_breaks_the_block() {
     let mut server = server();
-    let dirt = default_state(&mut server, DIRT);
+    let dirt = default_state(DIRT);
     let breaker = digger_at(&mut server, dirt, NEAR);
     dig_to(&mut server, &breaker, NEAR, 10);
 
@@ -1169,7 +1181,7 @@ fn brk_srv_008_a_finish_at_a_progress_of_0_7_breaks_the_block() {
 
 fn brk_srv_009_an_early_finish_breaks_the_block_when_the_progress_reaches_1() {
     let mut server = server();
-    let dirt = default_state(&mut server, DIRT);
+    let dirt = default_state(DIRT);
     let breaker = digger_at(&mut server, dirt, NEAR);
     dig_to(&mut server, &breaker, NEAR, 9);
 
@@ -1193,7 +1205,7 @@ fn brk_srv_009_an_early_finish_breaks_the_block_when_the_progress_reaches_1() {
 
 fn brk_srv_009_a_new_dig_and_the_delayed_break_both_do_their_steps() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     place(&mut server, &breaker, BESIDE, stone);
     dig_to(&mut server, &breaker, NEAR, 5);
@@ -1213,8 +1225,8 @@ fn brk_srv_009_a_new_dig_and_the_delayed_break_both_do_their_steps() {
 
 fn brk_srv_009_a_delayed_break_ends_when_its_block_changes() {
     let mut server = server();
-    let dirt = default_state(&mut server, DIRT);
-    let glass = default_state(&mut server, "minecraft:glass");
+    let dirt = default_state(DIRT);
+    let glass = default_state("minecraft:glass");
     let breaker = digger_at(&mut server, dirt, NEAR);
     dig_to(&mut server, &breaker, NEAR, 9);
     step(&mut server, &breaker, &finish_action(NEAR));
@@ -1229,12 +1241,11 @@ fn brk_srv_009_a_delayed_break_ends_when_its_block_changes() {
 
 fn brk_srv_017_a_delayed_break_in_creative_mode_drops_nothing() {
     let mut server = looting_server();
-    let dirt = default_state(&mut server, DIRT);
+    let dirt = default_state(DIRT);
     let breaker = digger_at(&mut server, dirt, NEAR);
     dig_to(&mut server, &breaker, NEAR, 9);
     step(&mut server, &breaker, &finish_action(NEAR));
-    let player = server.player(breaker.anchor);
-    server.set_game_mode(player, GameMode::Creative);
+    change_mode(&server, &breaker, GameMode::Creative);
 
     let out = ticks(&mut server, 7);
 
@@ -1260,7 +1271,7 @@ fn brk_srv_010_a_refused_finish_gets_only_the_ack_and_the_dig_continues() {
         RefusedFinish::OutOfReach,
     ] {
         let mut server = server();
-        let dirt = default_state(&mut server, DIRT);
+        let dirt = default_state(DIRT);
         let breaker = digger_at(&mut server, dirt, NEAR);
         place(&mut server, &breaker, BESIDE, dirt);
         let mut stage = Vec::new();
@@ -1271,7 +1282,7 @@ fn brk_srv_010_a_refused_finish_gets_only_the_ack_and_the_dig_continues() {
             hit.push("level_event 2019 1".to_owned());
         }
         if case == RefusedFinish::OutOfReach {
-            move_out_of_reach(&mut server, &breaker);
+            move_out_of_reach(&server, &breaker);
         }
         let finish_at = if case == RefusedFinish::AnotherPosition {
             BESIDE
@@ -1298,9 +1309,8 @@ fn brk_srv_010_a_refused_finish_gets_only_the_ack_and_the_dig_continues() {
 
 fn brk_srv_012_the_reach_is_5_5_blocks_in_survival_mode() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
-    let player = server.player(breaker.anchor);
     let dig = [crack(&breaker, 0), "level_event 2019 1".to_owned()];
 
     for (distance, watcher) in [
@@ -1311,11 +1321,7 @@ fn brk_srv_012_the_reach_is_5_5_blocks_in_survival_mode() {
         (5.49, &dig),
     ] {
         let eye = NEAR.as_dvec3() + DVec3::new(-distance, 0.5, 0.5);
-        server
-            .world()
-            .get_mut::<Transform>(player)
-            .unwrap()
-            .translation = eye - DVec3::new(0.0, 1.62, 0.0);
+        move_to(&server, &breaker, eye - DVec3::new(0.0, 1.62, 0.0));
 
         let out = step(&mut server, &breaker, &start_action(NEAR, 10));
 
@@ -1329,21 +1335,16 @@ fn atr_src_003_creative_mode_reaches_a_block_that_survival_mode_does_not() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
     let mut server = start(app);
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
-    let player = server.player(breaker.anchor);
     let eye = NEAR.as_dvec3() + DVec3::new(-5.75, 0.5, 0.5);
-    server
-        .world()
-        .get_mut::<Transform>(player)
-        .unwrap()
-        .translation = eye - DVec3::new(0.0, 1.62, 0.0);
+    move_to(&server, &breaker, eye - DVec3::new(0.0, 1.62, 0.0));
 
-    server.set_game_mode(player, GameMode::Creative);
+    change_mode(&server, &breaker, GameMode::Creative);
     ticks(&mut server, 1);
     let creative = send(&mut server, &breaker, &start_action(NEAR, 5));
     place(&mut server, &breaker, NEAR, stone);
-    server.set_game_mode(player, GameMode::Survival);
+    change_mode(&server, &breaker, GameMode::Survival);
     ticks(&mut server, 1);
     let survival = step(&mut server, &breaker, &start_action(NEAR, 10));
 
@@ -1358,7 +1359,7 @@ fn atr_src_003_creative_mode_reaches_a_block_that_survival_mode_does_not() {
 
 fn brk_srv_013_a_dig_ends_when_its_block_becomes_air() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     dig_to(&mut server, &breaker, NEAR, 6);
 
@@ -1374,8 +1375,8 @@ fn brk_srv_013_a_dig_ends_when_its_block_becomes_air() {
 
 fn brk_srv_013_a_dig_continues_at_the_rate_of_a_new_block() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
-    let dirt = default_state(&mut server, DIRT);
+    let stone = default_state(STONE);
+    let dirt = default_state(DIRT);
     let breaker = digger_at(&mut server, stone, NEAR);
     dig_to(&mut server, &breaker, NEAR, 5);
 
@@ -1409,7 +1410,7 @@ fn brk_srv_014_a_start_on_air_sends_the_stage_10_and_the_dig_ends() {
 
 fn brk_srv_015_a_start_at_the_position_of_the_dig_restarts_it() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     dig_to(&mut server, &breaker, NEAR, 2);
 
@@ -1433,8 +1434,8 @@ fn brk_srv_015_a_start_at_the_position_of_the_dig_restarts_it() {
 
 fn brk_srv_015_a_start_that_breaks_at_once_keeps_the_dig_at_another_position() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
-    let grass = default_state(&mut server, "minecraft:short_grass");
+    let stone = default_state(STONE);
+    let grass = default_state("minecraft:short_grass");
     let breaker = digger_at(&mut server, stone, NEAR);
     place(&mut server, &breaker, BESIDE, grass);
     dig_to(&mut server, &breaker, NEAR, 2);
@@ -1456,10 +1457,10 @@ fn brk_srv_015_a_start_that_breaks_at_once_keeps_the_dig_at_another_position() {
 
 fn brk_srv_016_an_abort_out_of_reach_ends_the_dig() {
     let mut server = server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     dig_to(&mut server, &breaker, NEAR, 2);
-    move_out_of_reach(&mut server, &breaker);
+    move_out_of_reach(&server, &breaker);
 
     assert_eq!(aborted(&mut server, &breaker, NEAR), [(NEAR, -1)]);
     assert_eq!(aborted(&mut server, &breaker, NEAR), [], "with no dig");
@@ -1476,14 +1477,17 @@ fn looting_server() -> PlayServer {
     start(app)
 }
 
-fn item_entities(server: &mut PlayServer) -> Vec<(Kind, u8)> {
-    ticks(server, 1);
-    let world = server.world();
+fn dropped_items(world: &mut World) -> Vec<(Kind, u8)> {
+    take_captured(world);
     let mut items = world.query_filtered::<(&Kind, &Count), With<Dropped>>();
     items
         .iter(world)
         .map(|(&kind, count)| (kind, count.get()))
         .collect()
+}
+
+fn item_entities(server: &mut PlayServer) -> Vec<(Kind, u8)> {
+    server.ticks_all_to(1, dropped_items).1
 }
 
 fn one(item: Item) -> [(Kind, u8); 1] {
@@ -1492,7 +1496,7 @@ fn one(item: Item) -> [(Kind, u8); 1] {
 
 fn brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities() {
     let mut server = looting_server();
-    let dandelion = default_state(&mut server, "minecraft:dandelion");
+    let dandelion = default_state("minecraft:dandelion");
 
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
@@ -1502,8 +1506,8 @@ fn brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities() {
 fn loot_src_006_a_peony_broken_at_either_part_drops_one_peony() {
     for broken in [NEAR + IVec3::Y, NEAR] {
         let mut server = looting_server();
-        let lower = part_state(&mut server, "minecraft:peony", &[("half", "lower")]);
-        let upper = part_state(&mut server, "minecraft:peony", &[("half", "upper")]);
+        let lower = part_state("minecraft:peony", &[("half", "lower")]);
+        let upper = part_state("minecraft:peony", &[("half", "upper")]);
         let breaker = breaker_at(&mut server, GameMode::Survival, lower, NEAR);
         place(&mut server, &breaker, NEAR + IVec3::Y, upper);
 
@@ -1534,11 +1538,9 @@ fn loot_src_006_breaking_either_part_of_a_door_or_bed_drops_one_item() {
     ] {
         for hit in [NEAR, NEAR + offset] {
             let mut server = looting_server();
-            let part = |server: &mut PlayServer, value| {
-                part_state(server, name, &[(property, value), ("facing", "south")])
-            };
-            let main = part(&mut server, first);
-            let other = part(&mut server, second);
+            let part = |value| part_state(name, &[(property, value), ("facing", "south")]);
+            let main = part(first);
+            let other = part(second);
             let breaker = digger_at(&mut server, main, NEAR);
             place(&mut server, &breaker, NEAR + offset, other);
             dig_to(&mut server, &breaker, hit, 90);
@@ -1550,8 +1552,8 @@ fn loot_src_006_breaking_either_part_of_a_door_or_bed_drops_one_item() {
 
 fn brk_prt_003_a_creative_break_of_the_upper_part_of_a_peony_drops_nothing() {
     let mut server = looting_server();
-    let lower = part_state(&mut server, "minecraft:peony", &[("half", "lower")]);
-    let upper = part_state(&mut server, "minecraft:peony", &[("half", "upper")]);
+    let lower = part_state("minecraft:peony", &[("half", "lower")]);
+    let upper = part_state("minecraft:peony", &[("half", "upper")]);
     let above = NEAR + IVec3::Y;
     let breaker = breaker_at(&mut server, GameMode::Creative, lower, NEAR);
     place(&mut server, &breaker, above, upper);
@@ -1563,7 +1565,7 @@ fn brk_prt_003_a_creative_break_of_the_upper_part_of_a_peony_drops_nothing() {
 
 fn brk_drp_001_a_creative_break_drops_nothing() {
     let mut server = looting_server();
-    let dandelion = default_state(&mut server, "minecraft:dandelion");
+    let dandelion = default_state("minecraft:dandelion");
 
     break_at(&mut server, GameMode::Creative, dandelion, NEAR);
 
@@ -1572,11 +1574,12 @@ fn brk_drp_001_a_creative_break_drops_nothing() {
 
 fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
     let mut server = looting_server();
-    server
-        .world()
-        .resource_mut::<GameRules>()
-        .set(GameRule::BlockDrops, 0);
-    let dandelion = default_state(&mut server, "minecraft:dandelion");
+    server.at_tick_start(|world| {
+        world
+            .resource_mut::<GameRules>()
+            .set(GameRule::BlockDrops, 0);
+    });
+    let dandelion = default_state("minecraft:dandelion");
 
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
@@ -1608,7 +1611,7 @@ fn double_the_count(drops: On<BlockDestroyDrops>, mut commands: Commands) {
 }
 
 fn an_observer_edits_the_stacks_of_a_broken_block() {
-    type Watch = fn(&mut bevy_ecs::world::World);
+    type Watch = fn(&mut World);
     let dandelion_and = |count| (Kind(Item::Dandelion.id().number()), count);
     let feather = (Kind(Item::Feather.id().number()), 1);
     let cases: [(&str, &str, Watch, Vec<(Kind, u8)>); 5] = [
@@ -1655,75 +1658,68 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
     ];
     for (name, block, watch, mut expected) in cases {
         let mut server = looting_server();
-        watch(server.world());
-        let block = default_state(&mut server, block);
+        server.at_tick_start(watch);
+        let block = default_state(block);
 
         breaker_at(&mut server, GameMode::Survival, block, NEAR);
-        server
-            .world()
-            .commands()
-            .apply_blocks(BlockTurn::Break(BlockBreak {
-                pos: NEAR,
-                breaker: None,
-                drops: true,
-                expected: None,
-            }));
-        server.world().flush();
+        server.at_tick_start(break_near);
         ticks(&mut server, 1);
 
-        let mut items = item_entities(&mut server);
+        let (_, (mut items, stacks)) = server.ticks_all_to(1, |world| {
+            let items = dropped_items(world);
+            (items, world.query::<&Kind>().iter(world).count())
+        });
         items.sort_by_key(|(kind, _)| kind.0);
         expected.sort_by_key(|(kind, _)| kind.0);
         assert_eq!(items, expected, "{name}");
-        let world = server.world();
-        let stacks = world.query::<&Kind>().iter(world).count();
         assert_eq!(stacks, expected.len(), "{name}");
     }
 }
 
+fn break_near(world: &mut World) {
+    world.commands().apply_blocks(BlockTurn::Break(BlockBreak {
+        pos: NEAR,
+        breaker: None,
+        drops: true,
+        expected: None,
+    }));
+    world.flush();
+}
+
 fn a_block_destroyed_by_a_neighbour_update_sends_the_drops_event() {
     let mut server = looting_server();
-    let dirt = default_state(&mut server, "minecraft:dirt");
-    let dandelion = default_state(&mut server, "minecraft:dandelion");
+    let dirt = default_state("minecraft:dirt");
+    let dandelion = default_state("minecraft:dandelion");
     let below = NEAR - IVec3::Y;
     let breaker = breaker_at(&mut server, GameMode::Survival, dirt, below);
     place(&mut server, &breaker, NEAR, dandelion);
-    server.world().init_resource::<Destroyed>();
-    server.world().add_observer(
-        |drops: On<BlockDestroyDrops>, mut destroyed: ResMut<Destroyed>| {
-            destroyed.0.push((drops.at, drops.state, drops.breaker));
-        },
-    );
+    server.at_tick_start(move |world| {
+        world.init_resource::<Destroyed>();
+        world.add_observer(
+            |drops: On<BlockDestroyDrops>, mut destroyed: ResMut<Destroyed>| {
+                destroyed.0.push((drops.at, drops.state, drops.breaker));
+            },
+        );
+        world
+            .commands()
+            .apply_blocks(BlockTurn::set(below, BlockStateId::AIR));
+        world.flush();
+    });
+    let (_, destroyed) = server.ticks_all_to(1, |world| {
+        take_captured(world);
+        std::mem::take(&mut world.resource_mut::<Destroyed>().0)
+    });
 
-    server
-        .world()
-        .commands()
-        .apply_blocks(BlockTurn::set(below, BlockStateId::AIR));
-    server.world().flush();
-    ticks(&mut server, 1);
-
-    assert_eq!(
-        server.world().resource::<Destroyed>().0,
-        [(NEAR, dandelion, None)]
-    );
+    assert_eq!(destroyed, [(NEAR, dandelion, None)]);
     assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 
 fn a_break_with_no_breaker_drops_its_loot_and_each_near_player_gets_the_effect() {
     let mut server = looting_server();
-    let stone = default_state(&mut server, STONE);
+    let stone = default_state(STONE);
     let near = breaker_at(&mut server, GameMode::Survival, stone, NEAR);
 
-    server
-        .world()
-        .commands()
-        .apply_blocks(BlockTurn::Break(BlockBreak {
-            pos: NEAR,
-            breaker: None,
-            drops: true,
-            expected: None,
-        }));
-    server.world().flush();
+    server.at_tick_start(break_near);
 
     let answer = answers(&ticks(&mut server, 2), &near, NEAR);
     let effect = format!("level_event 2001 {}", stone.number());

@@ -1,4 +1,4 @@
-use crate::section::{SectionOrder, bytes, section_at, section_order, table_bytes};
+use crate::section::{SectionOrder, section_at, section_order};
 use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::{TickKind, TickUrgency};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
@@ -26,12 +26,6 @@ pub struct Collected<T> {
 pub enum Queued {
     Accepted,
     Duplicate,
-}
-
-#[derive(Debug, thiserror::Error)]
-#[error("section {} already has a queue here", .ticks.section)]
-pub struct SectionOccupied<T: TickKind> {
-    pub ticks: SectionTicks<T>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,15 +143,6 @@ impl<T: TickKind> SectionQueue<T> {
         self.heap.peek().map(|Reverse(tick)| tick)
     }
 
-    fn heap_bytes(&self) -> usize {
-        bytes::<QueuedTick<T>>(self.heap.capacity()).saturating_add(table_bytes::<(
-            (LocalPos, T),
-            u32,
-        )>(
-            self.pending.capacity()
-        ))
-    }
-
     fn release(&mut self, local: LocalPos, kind: T) {
         if let Entry::Occupied(mut count) = self.pending.entry((local, kind)) {
             if *count.get() > 1 {
@@ -194,10 +179,6 @@ impl<T> SectionTicks<T> {
 }
 
 impl<'a, T: TickKind> SectionTicksRef<'a, T> {
-    pub fn section(&self) -> SectionPos {
-        self.section
-    }
-
     pub fn active(&self) -> impl Iterator<Item = PositionedTick<T>> + 'a {
         let section = self.section;
         let mut ticks: Vec<QueuedTick<T>> =
@@ -209,14 +190,6 @@ impl<'a, T: TickKind> SectionTicksRef<'a, T> {
     pub fn held(&self) -> impl Iterator<Item = SavedTick<T>> + 'a {
         let section = self.section;
         self.held.iter().map(move |held| held.saved(section))
-    }
-
-    pub fn len(&self) -> usize {
-        self.queue.heap.len().saturating_add(self.held.len())
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.queue.heap.is_empty() && self.held.is_empty()
     }
 }
 
@@ -251,7 +224,6 @@ pub struct TickQueue<T> {
     sections: FxHashMap<SectionPos, SectionQueue<T>>,
     held: FxHashMap<SectionPos, Vec<HeldTick<T>>>,
     index: DueIndex,
-    len: usize,
 }
 
 impl<T: TickKind> Default for TickQueue<T> {
@@ -260,7 +232,6 @@ impl<T: TickKind> Default for TickQueue<T> {
             sections: FxHashMap::default(),
             held: FxHashMap::default(),
             index: DueIndex::default(),
-            len: 0,
         }
     }
 }
@@ -293,7 +264,6 @@ impl<T: TickKind> TickQueue<T> {
             kind: tick.kind,
         }));
         self.index.reindex(section, entry);
-        self.len = self.len.saturating_add(1);
         self.tidy_index();
         Queued::Accepted
     }
@@ -304,49 +274,12 @@ impl<T: TickKind> TickQueue<T> {
             .is_some_and(|entry| entry.pending.contains_key(&(LocalPos::from(pos), kind)))
     }
 
-    pub fn next_due(&self) -> Option<GameTick> {
-        self.index.heap.peek().map(|Reverse((due, _))| *due)
-    }
-
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
-    pub fn holds(&self, section: SectionPos) -> bool {
-        self.held.contains_key(&section)
-            || self
-                .sections
-                .get(&section)
-                .is_some_and(|entry| !entry.heap.is_empty())
-    }
-
-    pub fn sections(&self) -> impl Iterator<Item = SectionPos> + '_ {
-        self.sections.keys().copied()
-    }
-
-    pub fn heap_bytes(&self) -> usize {
-        self.sections
-            .values()
-            .map(SectionQueue::heap_bytes)
-            .chain(
-                self.held
-                    .values()
-                    .map(|held| bytes::<HeldTick<T>>(held.capacity())),
-            )
-            .chain([
-                table_bytes::<(SectionPos, SectionQueue<T>)>(self.sections.capacity()),
-                table_bytes::<(SectionPos, Vec<HeldTick<T>>)>(self.held.capacity()),
-                bytes::<(GameTick, SectionOrder)>(self.index.heap.capacity()),
-            ])
-            .fold(0, usize::saturating_add)
-    }
-
-    pub fn due_sections<E>(&mut self, now: GameTick, mut eligible: E, out: &mut Vec<SectionPos>)
-    where
+    pub(crate) fn due_sections<E>(
+        &mut self,
+        now: GameTick,
+        mut eligible: E,
+        out: &mut Vec<SectionPos>,
+    ) where
         E: FnMut(SectionPos) -> bool,
     {
         out.clear();
@@ -374,7 +307,7 @@ impl<T: TickKind> TickQueue<T> {
         self.tidy_index();
     }
 
-    pub fn head(&self, section: SectionPos) -> Option<TickKey> {
+    pub(crate) fn head(&self, section: SectionPos) -> Option<TickKey> {
         self.sections
             .get(&section)
             .and_then(SectionQueue::head)
@@ -390,7 +323,6 @@ impl<T: TickKind> TickQueue<T> {
             entry.pending.shrink_to(KEPT_CAPACITY);
         }
         self.index.reindex(section, entry);
-        self.len = self.len.saturating_sub(1);
         self.tidy_index();
         Some(Collected {
             pos: section.block_at(tick.local),
@@ -411,37 +343,12 @@ impl<T: TickKind> TickQueue<T> {
         let mut queue = self.sections.remove(&section)?;
         let held = self.held.remove(&section).unwrap_or_default();
         self.index.forget(&mut queue);
-        let ticks = SectionTicks {
+        self.tidy_index();
+        Some(SectionTicks {
             section,
             queue,
             held,
-        };
-        self.len = self.len.saturating_sub(ticks.as_ref().len());
-        self.tidy_index();
-        Some(ticks)
-    }
-
-    pub fn put_section(&mut self, ticks: SectionTicks<T>) -> Result<(), SectionOccupied<T>> {
-        if self.sections.contains_key(&ticks.section) {
-            return Err(SectionOccupied { ticks });
-        }
-        self.len = self.len.saturating_add(ticks.as_ref().len());
-        let SectionTicks {
-            section,
-            mut queue,
-            held,
-        } = ticks;
-        self.index.reindex(section, &mut queue);
-        self.sections.insert(section, queue);
-        if !held.is_empty() {
-            self.held.insert(section, held);
-        }
-        self.tidy_index();
-        Ok(())
-    }
-
-    pub fn release_empty(&mut self, section: SectionPos) -> bool {
-        !self.holds(section) && self.sections.remove(&section).is_some()
+        })
     }
 
     pub fn hold_saved(&mut self, tick: SavedTick<T>) {
@@ -458,7 +365,6 @@ impl<T: TickKind> TickQueue<T> {
             .entry(section)
             .or_default()
             .push(HeldTick::new(tick));
-        self.len = self.len.saturating_add(1);
     }
 
     pub fn activate(&mut self, section: SectionPos, now: GameTick) {

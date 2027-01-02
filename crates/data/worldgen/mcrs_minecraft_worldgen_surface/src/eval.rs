@@ -5,7 +5,7 @@ use crate::op::{Op, VeinId};
 use crate::residual::{Fill, GradientFill, Residual, Segment};
 use crate::settled_state::SettledState;
 use crate::vein_grid::VeinGrid;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -21,7 +21,6 @@ pub const NO_WATER: i32 = i32::MIN;
 
 #[derive(Default)]
 pub struct MaterialBuffers {
-    bypass_shortcuts: bool,
     workspace: Workspace,
     conditions: Vec<(u32, bool)>,
     folded: Vec<Option<bool>>,
@@ -185,12 +184,6 @@ struct OpenRows {
     last: i32,
 }
 
-impl MaterialBuffers {
-    pub fn bypass_shortcuts(&mut self, bypass: bool) {
-        self.bypass_shortcuts = bypass;
-    }
-}
-
 pub struct MaterialEval<'a, B, R> {
     router: &'a NoiseRouter,
     pub(crate) program: &'a MaterialProgram,
@@ -201,7 +194,6 @@ pub struct MaterialEval<'a, B, R> {
     reachable_hi: i32,
     reachable_stamp: u32,
     reachable_ok: bool,
-    memoise: bool,
     preliminary: SampleGrid,
     veins: SampleGrid,
     vein_row: usize,
@@ -250,7 +242,6 @@ where
         biomes: &[u16],
     ) -> Self {
         let min_y = router.noise.min_y;
-        let memoise = !scratch.bypass_shortcuts;
 
         scratch.conditions.clear();
         scratch
@@ -267,9 +258,9 @@ where
         program.fold_biomes(biomes, &mut scratch.folded);
         program.plan_folded_jumps(&scratch.folded, &mut scratch.folded_jumps);
 
-        let preliminary = SampleGrid::dense(IVec3::new(16, 1, 16), IVec3::new(block_x, 0, block_z));
+        let preliminary = SampleGrid::dense(UVec3::new(16, 1, 16), IVec3::new(block_x, 0, block_z));
         scratch.preliminary.clear();
-        scratch.preliminary.resize(preliminary.len(), 0.0);
+        scratch.preliminary.resize(preliminary.point_count(), 0.0);
         router.fill_roots(
             &mut scratch.workspace,
             &preliminary,
@@ -278,7 +269,7 @@ where
         );
 
         let veins = SampleGrid::dense(
-            IVec3::new(16, (top - min_y + 1).max(1), 16),
+            UVec3::new(16, (top - min_y + 1).max(1) as u32, 16),
             IVec3::new(block_x, min_y, block_z),
         );
         plan_veins(router, program, scratch, &veins);
@@ -294,7 +285,6 @@ where
             reachable_hi: 0,
             reachable_stamp: 0,
             reachable_ok: false,
-            memoise,
             preliminary,
             veins,
             vein_row: 0,
@@ -325,9 +315,7 @@ where
             settling_band: false,
             chunkwide: false,
         };
-        if memoise {
-            eval.settle_residual();
-        }
+        eval.settle_residual();
         eval
     }
 
@@ -394,12 +382,10 @@ where
         out.clear();
         self.scratch.gradients.clear();
         self.close_window();
-        if !self.scratch.bypass_shortcuts {
-            if top - bottom >= SHORT_RUN {
-                self.settle_run(top, bottom, ceiling, depth_above, water_level, &mut out);
-            }
-            self.open_window(top, bottom, &out);
+        if top - bottom >= SHORT_RUN {
+            self.settle_run(top, bottom, ceiling, depth_above, water_level, &mut out);
         }
+        self.open_window(top, bottom, &out);
         self.scratch.settled = out;
     }
 
@@ -485,16 +471,14 @@ where
                 }
             }
         }
-        let preliminary_floor = if self.memoise
-            && self.scratch.vein_layout.len() <= 64
-            && self.scratch.residual.covers(bottom, top)
-        {
-            let floor = self.min_surface_level();
-            breaks.push(floor);
-            floor
-        } else {
-            i32::MIN
-        };
+        let preliminary_floor =
+            if self.scratch.vein_layout.len() <= 64 && self.scratch.residual.covers(bottom, top) {
+                let floor = self.min_surface_level();
+                breaks.push(floor);
+                floor
+            } else {
+                i32::MIN
+            };
         breaks.retain(|&y| y > bottom && y <= top);
         breaks.sort_unstable_by(|a, b| b.cmp(a));
         breaks.dedup();
@@ -741,8 +725,7 @@ where
             ..
         }) = self.program.condition(condition)
         else {
-            if self.memoise
-                && !self.chunkwide
+            if !self.chunkwide
                 && let Some(band) = self.program.noise_band(guard)
                 && band.dims == NoiseDims::Volumetric
                 && self.settle_band(band, piece, out)
@@ -953,10 +936,7 @@ where
     }
 
     fn reachable_over(&mut self, lo: i32, hi: i32) -> bool {
-        if self.memoise
-            && self.reachable_stamp == self.gen_xz
-            && self.reachable_lo == lo
-            && self.reachable_hi == hi
+        if self.reachable_stamp == self.gen_xz && self.reachable_lo == lo && self.reachable_hi == hi
         {
             return self.reachable_ok;
         }
@@ -1091,17 +1071,13 @@ where
         let mut pc = start;
         let program = self.program;
         loop {
-            if self.memoise {
-                pc = self.past_folded(pc);
-            }
+            pc = self.past_folded(pc);
             let Some(op) = program.op(pc) else {
                 break;
             };
             match op {
                 Op::Guard { condition, skip_to } => {
-                    if self.memoise
-                        && let Some(band) = program.noise_band(pc)
-                    {
+                    if let Some(band) = program.noise_band(pc) {
                         let value = self.noise(band.noise, band.dims);
                         pc = band.thresholds.select(value);
                     } else if self.test(condition) {
@@ -1131,7 +1107,7 @@ where
     }
 
     pub fn min_surface_level(&mut self) -> i32 {
-        if self.memoise && self.min_surface_level_stamp == self.gen_xz {
+        if self.min_surface_level_stamp == self.gen_xz {
             return self.min_surface_level;
         }
         self.min_surface_level_stamp = self.gen_xz;
@@ -1162,7 +1138,7 @@ where
     }
 
     pub(crate) fn surface_secondary(&mut self) -> f64 {
-        if self.memoise && self.surface_secondary_stamp == self.gen_xz {
+        if self.surface_secondary_stamp == self.gen_xz {
             return self.surface_secondary;
         }
         self.surface_secondary_stamp = self.gen_xz;
@@ -1174,7 +1150,7 @@ where
     }
 
     pub(crate) fn biome(&mut self) -> u16 {
-        if self.memoise && self.biome_stamp == self.gen_y {
+        if self.biome_stamp == self.gen_y {
             return self.biome;
         }
         self.biome_stamp = self.gen_y;
@@ -1187,8 +1163,7 @@ where
             NoiseDims::Volumetric => self.gen_y,
             NoiseDims::Planar => self.gen_xz,
         };
-        if self.memoise
-            && let Some(&(held, value)) = self.scratch.noises.get(noise as usize)
+        if let Some(&(held, value)) = self.scratch.noises.get(noise as usize)
             && held == stamp
         {
             return value;
@@ -1211,10 +1186,7 @@ where
     }
 
     fn windowed_noise(&mut self, noise: NoiseId, dims: NoiseDims) -> Option<f64> {
-        if dims == NoiseDims::Planar
-            || !self.memoise
-            || !(self.window_lo..=self.window_hi).contains(&self.block_y)
-        {
+        if dims == NoiseDims::Planar || !(self.window_lo..=self.window_hi).contains(&self.block_y) {
             return None;
         }
         let stride = self.veins.size().y as usize;
@@ -1265,7 +1237,7 @@ where
             && let Some(&value) = self
                 .scratch
                 .vein_values
-                .get(vein * self.veins.len() + self.vein_row + dy as usize)
+                .get(vein * self.veins.point_count() + self.vein_row + dy as usize)
         {
             return value;
         }
@@ -1314,7 +1286,11 @@ where
         let cell_min = min + IVec3::new(cx, cy, cz) * layout.grid.cell();
         let cell_max = cell_min + layout.grid.cell() - 1;
 
-        let lattice = SampleGrid::new(layout.grid.size() + IVec3::ONE, min, layout.grid.step());
+        let lattice = SampleGrid::new(
+            (layout.grid.size() + IVec3::ONE).as_uvec3(),
+            min,
+            layout.grid.step(),
+        );
         self.pin_vein_lattice(vein, bounds, lattice);
         if self.vein_row_closed(layout, bounds, &lattice, cy) {
             if let Some(cell) = self.scratch.vein_cells.get_mut(slot) {
@@ -1440,11 +1416,15 @@ where
         cz: i32,
     ) {
         let dense = SampleGrid::dense(
-            IVec3::new(layout.grid.cell().x, rows, layout.grid.cell().z),
+            UVec3::new(
+                layout.grid.cell().x as u32,
+                rows as u32,
+                layout.grid.cell().z as u32,
+            ),
             cell_min,
         );
         self.scratch.cell_density.clear();
-        self.scratch.cell_density.resize(dense.len(), 0.0);
+        self.scratch.cell_density.resize(dense.point_count(), 0.0);
         self.router.fill_roots(
             &mut self.scratch.workspace,
             &dense,
@@ -1452,7 +1432,7 @@ where
             &mut self.scratch.cell_density,
         );
 
-        let points = self.veins.len();
+        let points = self.veins.point_count();
         let min_y = self.veins.min_block().y;
         let row_base = vein * points;
         for dz in 0..layout.grid.cell().z {
@@ -1569,9 +1549,6 @@ where
     R: FnMut(i32, i32, i32, i32, &mut Vec<u16>) -> bool,
 {
     pub(crate) fn test(&mut self, condition: CondId) -> bool {
-        if !self.memoise {
-            return self.compute(condition);
-        }
         if let Some(&Some(value)) = self.scratch.folded.get(condition as usize) {
             return value;
         }
@@ -1654,7 +1631,7 @@ fn plan_veins(
     scratch: &mut MaterialBuffers,
     veins: &SampleGrid,
 ) {
-    let points = veins.len();
+    let points = veins.point_count();
     scratch.vein_values.clear();
     scratch
         .vein_values
@@ -1751,7 +1728,6 @@ mod tests {
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_value_provider::VerticalAnchor;
-    use mcrs_minecraft_worldgen_density_router::RouterBuild;
     use mcrs_minecraft_worldgen_fixtures::registry;
 
     fn block(name: &str) -> MaterialRuleHolder {
@@ -1796,7 +1772,6 @@ mod tests {
             &registry("density_function"),
             &registry("noise"),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )
@@ -1870,12 +1845,12 @@ mod tests {
             let veins = (0..).map_while(|index| material.vein(index)).zip(&layouts);
             for ((vein, layout), seen) in veins.zip(&mut positive) {
                 let grid = SampleGrid::new(
-                    IVec3::new(8, height, 8),
+                    UVec3::new(8, height as u32, 8),
                     IVec3::new(block_x, min_y, block_z),
                     GridStep::of(IVec3::new(2, 1, 2)).unwrap(),
                 );
                 density.clear();
-                density.resize(grid.len(), 0.0);
+                density.resize(grid.point_count(), 0.0);
                 router.fill_roots(&mut workspace, &grid, &[vein.density], &mut density);
                 for point in 0..64 * height {
                     let (column, dy) = (point / height, point % height);

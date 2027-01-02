@@ -1,6 +1,4 @@
-use mcrs_minecraft_environment_modifier::{
-    argb, byte, hex_argb, hex_rgb, pack_argb, pack_rgb, rgb,
-};
+use mcrs_minecraft_environment_modifier::{argb, byte, hex_argb, hex_rgb, pack_rgb, rgb};
 
 #[test]
 fn enva_type_002_hex_forms_have_an_exact_count_of_digits() {
@@ -22,7 +20,7 @@ fn enva_type_002_hex_forms_have_an_exact_count_of_digits() {
 #[test]
 fn enva_type_002_and_003_channels_read_and_write() {
     assert_eq!(rgb(0x78_a7ff), [120.0 / 255.0, 167.0 / 255.0, 1.0]);
-    assert_eq!(pack_argb(argb(2_130_706_432)), 0x7f00_0000);
+    assert_eq!(argb(2_130_706_432), [0.0, 0.0, 0.0, 127.0 / 255.0]);
     let rows: [(f32, u8); 6] = [
         (0.5, 127),
         (0.25, 63),

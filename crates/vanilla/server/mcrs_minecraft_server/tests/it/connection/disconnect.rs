@@ -1,3 +1,4 @@
+use crate::routed_inputs::routed_control;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -52,11 +53,9 @@ fn connect(app: &mut App, place: Place) -> Entity {
     connection
 }
 
-fn despawn_count(app: &App, dim: Entity) -> usize {
-    app.world()
-        .resource::<DimInputs>()
-        .control(dim)
-        .iter()
+fn despawn_count(app: &mut App, dim: Entity) -> usize {
+    routed_control(app.world_mut(), dim)
+        .into_iter()
         .filter(|message| matches!(message, ToDim::Despawn(..)))
         .count()
 }
@@ -96,7 +95,7 @@ fn every_disconnect_of_a_mass_disconnect_is_cleaned_up_at_once() {
         app.world_mut().despawn(connection);
     }
 
-    assert_eq!(despawn_count(&app, dim), 100);
+    assert_eq!(despawn_count(&mut app, dim), 100);
     assert_eq!(session_count(&mut app), 0, "every session is despawned");
 }
 
@@ -108,7 +107,7 @@ fn disconnect_while_joining_despawns_in_dimension_and_loses_session() {
 
     app.world_mut().despawn(connection);
 
-    assert_eq!(despawn_count(&app, dim), 1);
+    assert_eq!(despawn_count(&mut app, dim), 1);
     assert_eq!(session_count(&mut app), 0, "the session is despawned");
 }
 
@@ -140,13 +139,11 @@ fn a_closed_dimension_disconnects_its_players_and_announces_each_leave_once_the_
 
         assert!(world.get_entity(connection).is_err(), "{place:?}");
         assert_eq!(
-            mock_connection::play_disconnect_reason(&mock_connection::received_frames(
-                &mut outgoing
-            )),
-            Text::text("The dimension closed."),
+            mock_connection::play_disconnect_reason(&outgoing.frames().unwrap()),
+            Text::plain("The dimension closed."),
             "{place:?}"
         );
-        assert_eq!(despawn_count(&app, dim), 1, "{place:?}");
+        assert_eq!(despawn_count(&mut app, dim), 1, "{place:?}");
         assert_eq!(app.world().resource::<Leaves>(), &Leaves::default());
         let sessions = departing_sessions(&mut app);
         deliver(

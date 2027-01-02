@@ -6,7 +6,7 @@ use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::{Direction, VERSION};
 use mcrs_minecraft_network::PacketIoError;
-use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, VanillaPack};
+use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, Cookies, VanillaPack};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_probe_trace::{
     AnimateObserved, CapturedSwing, Click, CommandTree, ConnectionState, EntityEvent, EntityNames,
@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol::login::{
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::Sink;
-use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Encode, Packet, VarInt, WritePacket};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, WritePacket};
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockChangedAck, ClientboundBlockUpdate,
@@ -51,6 +51,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundUseItemOn,
 };
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Bounded, Encode, VarInt};
 use mcrs_voxel::BlockPos;
 use std::collections::VecDeque;
 use std::io;
@@ -192,6 +193,7 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
 
     let mut state = ConnectionState::Login;
     let mut configuration = Configuration::default();
+    let mut cookies = Cookies::default();
     loop {
         let (id, body) = match io.recv_frame().await {
             Ok(frame) => frame,
@@ -221,7 +223,8 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
             }
             ConnectionState::Login => anyhow::bail!("unexpected login packet {id:#04x}"),
             ConnectionState::Configuration => {
-                let step = configuration.read(id, &body, VanillaPack::Held, &mut io)?;
+                let step =
+                    configuration.read(id, &body, VanillaPack::Held, &mut cookies, &mut io)?;
                 let reason = match step {
                     ConfigurationStep::Pending => None,
                     ConfigurationStep::Finished(_) => {
@@ -501,7 +504,7 @@ impl Packet for PunchWithExtraByte {
 }
 
 impl Encode for PunchWithExtraByte {
-    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         out.put(&[0x01]);
         Ok(())
     }
@@ -646,7 +649,7 @@ async fn send_click(
         .context("the state id offset overflows")?;
     let clicked = Clicked::from(click.slot);
     anyhow::ensure!(
-        i16::try_from(clicked).ok() == Some(click.slot),
+        clicked.index() == Some(click.slot),
         "the slot {} has no click on the wire",
         click.slot
     );

@@ -5,9 +5,9 @@ use bytes::Bytes;
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_debug_value::{DebugChange, DebugType, DebugUpdate, DebugValue, PathCountdown};
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDebugEntityValue;
 use mcrs_minecraft_replication::{DebugReceiver, record, wire_id};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::delivery::Delivery;
 use crate::hold_set::HoldSet;
@@ -248,13 +248,14 @@ mod tests {
     };
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_protocol::{Packet, VarInt, record_packets};
+    use mcrs_minecraft_protocol::{Packet, record_packets};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDebugEntityValue;
     use mcrs_minecraft_replication::{
         DebugReceiver, EntryBytes, MobReport, MobState, OperatorStatus, PlayerData, PlayerSpawn,
         Pose, ReplicationData, wire_id,
     };
     use mcrs_minecraft_wire::Decode;
+    use mcrs_minecraft_wire::VarInt;
     use mcrs_voxel::BlockPos;
     use uuid::Uuid;
 

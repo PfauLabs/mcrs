@@ -95,18 +95,6 @@ impl PersistedSnapshot {
         self.fields.remove(key)
     }
 
-    pub fn get(&self, key: &str) -> Option<TagRef<'_>> {
-        self.fields.get(key).map(Tag::view)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.fields.is_empty()
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (&'static str, TagRef<'_>)> {
-        self.fields.iter().map(|(key, tag)| (*key, tag.view()))
-    }
-
     pub fn get_as<T: DeserializeOwned>(
         &self,
         keys: &[&'static str],
@@ -570,8 +558,9 @@ mod tests {
         let snapshot = registry
             .capture(&world, entity, CaptureCause::Autosave)
             .unwrap();
-        assert_eq!(snapshot.get("X"), Some(TagRef::Int(1)));
-        assert_eq!(snapshot.get("Y"), Some(TagRef::Int(2)));
+        let root = snapshot.clone().into_compound();
+        assert_eq!(root.get("X"), Some(TagRef::Int(1)));
+        assert_eq!(root.get("Y"), Some(TagRef::Int(2)));
 
         let other = world.spawn_empty().id();
         registry.apply(&mut world, other, &snapshot).unwrap();
@@ -590,17 +579,17 @@ mod tests {
             ))
             .unwrap();
 
-        assert!(
+        assert_eq!(
             registry
                 .capture_file(&world, entity, CaptureCause::Autosave)
-                .unwrap()
-                .is_empty()
+                .unwrap(),
+            PersistedSnapshot::default()
         );
-        assert!(
-            !registry
+        assert_ne!(
+            registry
                 .capture(&world, entity, CaptureCause::DimensionChange)
-                .unwrap()
-                .is_empty()
+                .unwrap(),
+            PersistedSnapshot::default()
         );
         assert_eq!(registry.file_key("test:counter"), None);
     }

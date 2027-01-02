@@ -28,7 +28,7 @@ impl Menu for ClickMenu<'_> {
     type Slot = SlotRef;
 
     fn entry_count(&self) -> u16 {
-        self.layout.len()
+        self.layout.indices().end
     }
 
     fn slot(&self, index: u16) -> Option<SlotRef> {

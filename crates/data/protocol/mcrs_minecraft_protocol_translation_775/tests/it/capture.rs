@@ -5,12 +5,13 @@ use crate::driver::down;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::Tag;
-use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 const LOGIN: u8 = 2;
 const PLAY: u8 = 4;

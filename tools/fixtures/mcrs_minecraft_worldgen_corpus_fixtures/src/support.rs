@@ -4,7 +4,8 @@ use anyhow::Context as _;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
 
-use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Resolve};
+use mcrs_minecraft_registries::{IdSet, KeySet, Registries};
+use mcrs_minecraft_resource_id::Resolve;
 
 use mcrs_minecraft_registry_fixtures::{biome_id, corpus, corpus_biomes, test_registries};
 
@@ -17,8 +18,6 @@ use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 
 use mcrs_minecraft_worldgen_density_router::RouterBlocks;
-
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 
 use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 
@@ -44,7 +43,6 @@ pub fn build_settings_router(settings_name: &str, seed: u64) -> anyhow::Result<N
         &registry("density_function"),
         &registry("noise"),
         seed,
-        RouterBuild::default(),
     )
     .and_then(|builder| builder.build(blocks))
     .map_err(|e| anyhow::anyhow!("{settings_name}: {e}"))
@@ -91,7 +89,6 @@ pub fn material_router(
         &registry("density_function"),
         &registry("noise"),
         seed,
-        RouterBuild::default(),
         blocks,
         &inputs,
     )

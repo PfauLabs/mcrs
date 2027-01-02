@@ -1,3 +1,5 @@
+use core::ops::RangeInclusive;
+
 use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -17,19 +19,37 @@ pub enum GameRuleValueType {
     Int { default: i32, min: i32, max: i32 },
 }
 
-impl GameRuleValueType {
-    #[must_use]
-    pub const fn accepts(self, value: i32) -> bool {
-        match self {
-            Self::Bool { .. } => value == 0 || value == 1,
-            Self::Int { min, max, .. } => min <= value && value <= max,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameRuleDefinition {
     pub category: GameRuleCategory,
     pub value: GameRuleValueType,
     pub required_features: &'static [ResourceLocation<'static>],
+}
+
+impl GameRuleDefinition {
+    #[must_use]
+    pub(crate) const fn bool(category: GameRuleCategory, default: bool) -> Self {
+        Self {
+            category,
+            value: GameRuleValueType::Bool { default },
+            required_features: &[],
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn int(
+        category: GameRuleCategory,
+        default: i32,
+        range: RangeInclusive<i32>,
+    ) -> Self {
+        Self {
+            category,
+            value: GameRuleValueType::Int {
+                default,
+                min: *range.start(),
+                max: *range.end(),
+            },
+            required_features: &[],
+        }
+    }
 }

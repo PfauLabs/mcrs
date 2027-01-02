@@ -386,7 +386,7 @@ const ROUTE: &[HopRules] = &[
 
 impl Hop {
     #[must_use]
-    pub fn of(profile: &EndpointProfile) -> Option<Hop> {
+    pub(crate) fn of(profile: &EndpointProfile) -> Option<Hop> {
         COMPILED.iter().copied().find(|hop| {
             hop.profile()
                 .is_some_and(|own| own.protocol() == profile.protocol())
@@ -398,7 +398,7 @@ impl Hop {
     }
 
     #[must_use]
-    pub fn oldest() -> Option<Hop> {
+    pub(crate) fn oldest() -> Option<Hop> {
         COMPILED
             .iter()
             .rev()

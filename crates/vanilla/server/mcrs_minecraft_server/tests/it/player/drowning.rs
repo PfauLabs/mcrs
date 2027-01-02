@@ -13,15 +13,14 @@ use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules, InDimensio
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
-use mcrs_minecraft_engine_player_state::{FallDistancePlugin, TeleportSync, player_network_id};
+use mcrs_minecraft_engine_player_state::{FallDistancePlugin, player_network_id};
 use mcrs_minecraft_engine_section::WorldViewMut;
 use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
-use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_motion_state::{FallDistance, Transform};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
@@ -40,10 +39,12 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 use mcrs_minecraft_volume::BlockVolumeMut;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, own_decoded};
+use crate::support::{give_effect, set_game_mode};
 
 const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
 
@@ -72,17 +73,14 @@ impl Arena {
         app.add_dimension_plugin(fall_distance_plugin);
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut server = PlayServer::start(app, &[], 2);
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let (conn, _) = server.join(Uuid::new_v4(), "diver");
         server.load(conn);
-        let _ = server.ticks_all(2);
-        let player = server.player(conn);
-        server
-            .world()
-            .get_mut::<Transform>(player)
-            .unwrap()
-            .translation = FEET;
-        server.set_game_mode(player, GameMode::Survival);
+        let (_, player) = server.ticks_to_player(conn, 2, |world, player| {
+            world.get_mut::<Transform>(player).unwrap().translation = FEET;
+            world.get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Survival;
+            player
+        });
         Self {
             server,
             conn,
@@ -91,43 +89,15 @@ impl Arena {
     }
 
     fn set_block(&mut self, pos: BlockPos, block: Block) {
-        let state = self
-            .server
-            .world()
-            .resource::<Blocks>()
-            .default_state_of(block.id());
-        let dimension = self
-            .server
-            .world()
-            .get::<InDimension>(self.player)
-            .unwrap()
-            .0;
-        let mut system_state =
-            bevy_ecs::system::SystemState::<WorldViewMut>::new(self.server.world());
-        let mut world_view = system_state.get_mut(self.server.world()).unwrap();
-        let mut view = world_view.get_mut(dimension).unwrap();
-        view.set_block(pos, state).unwrap();
-    }
-
-    fn confirm_teleport(&mut self) {
-        let Some(id) = self
-            .server
-            .world()
-            .get::<TeleportSync>(self.player)
-            .and_then(TeleportSync::pending)
-            .map(|pending| pending.id)
-        else {
-            return;
-        };
-        self.server.queue(
-            self.conn,
-            &ServerboundAcceptTeleportation {
-                teleport_id: VarInt(id),
-                position: FEET.into(),
-                look: Look::default(),
-            },
-        );
-        let _ = self.tick_packets(2);
+        let player = self.player;
+        self.server.at_tick_start(move |world| {
+            let state = world.resource::<Blocks>().default_state_of(block.id());
+            let dimension = world.get::<InDimension>(player).unwrap().0;
+            let mut system_state = bevy_ecs::system::SystemState::<WorldViewMut>::new(world);
+            let mut world_view = system_state.get_mut(world).unwrap();
+            let mut view = world_view.get_mut(dimension).unwrap();
+            view.set_block(pos, state).unwrap();
+        });
     }
 
     fn submerge_eyes(&mut self, block: Block) {
@@ -135,12 +105,15 @@ impl Arena {
         self.set_block(BlockPos::new(4, 66, 4), block);
     }
 
-    fn air(&mut self) -> i16 {
-        self.server.world().get::<Air>(self.player).unwrap().ticks()
-    }
-
     fn tick_packets(&mut self, ticks: usize) -> Vec<PacketPayload> {
         self.server.ticks(self.conn, ticks)
+    }
+
+    fn tick_air(&mut self, ticks: usize) -> (Vec<PacketPayload>, i16) {
+        let player = self.player;
+        self.server.ticks_to(self.conn, ticks, move |world| {
+            world.get::<Air>(player).unwrap().ticks()
+        })
     }
 
     fn entity_id(&self) -> i32 {
@@ -149,10 +122,9 @@ impl Arena {
 
     fn set_air(&mut self, ticks: i16) {
         let player = self.player;
-        self.server
-            .world()
-            .entity_mut(player)
-            .insert(Air::new(ticks));
+        self.server.at_tick_start(move |world| {
+            world.entity_mut(player).insert(Air::new(ticks));
+        });
     }
 }
 
@@ -162,7 +134,7 @@ fn air_updates(packets: &[PacketPayload]) -> Vec<i32> {
             data.metadata.0.iter().find_map(|entry| {
                 (entry.index == AIR_SUPPLY).then_some(match entry.value {
                     MetaDataValue::VarInt(value) => value.0,
-                    _ => unreachable!("air supply metadata must be VarInt"),
+                    _ => panic!("air supply metadata must be VarInt"),
                 })
             })
         })
@@ -196,12 +168,25 @@ fn the_fall_distance_of_a_player_follows_the_fluid_around_it() {
     for (block, y, flying, expected) in cases {
         let mut arena = Arena::start();
         arena.set_block(BlockPos::new(4, y, 4), block);
-        let _ = arena.tick_packets(2);
-        arena.confirm_teleport();
         let player = arena.player;
-        let world = arena.server.world();
-        world.entity_mut(player).insert(PlayerFlying(flying));
-        world.get_mut::<FallDistance>(player).unwrap().0 = 4.0;
+        let (_, pending) = arena.server.ticks_to(arena.conn, 2, move |world| {
+            host_app::pending_teleport(world, player).map(|(id, _)| id)
+        });
+        if let Some(id) = pending {
+            arena.server.queue(
+                arena.conn,
+                &ServerboundAcceptTeleportation {
+                    teleport_id: VarInt(id),
+                    position: FEET.into(),
+                    look: Look::default(),
+                },
+            );
+            let _ = arena.tick_packets(2);
+        }
+        arena.server.at_tick_start(move |world| {
+            world.entity_mut(player).insert(PlayerFlying(flying));
+            world.get_mut::<FallDistance>(player).unwrap().0 = 4.0;
+        });
         arena.server.queue(
             arena.conn,
             &ServerboundMovePlayerPos {
@@ -209,12 +194,10 @@ fn the_fall_distance_of_a_player_follows_the_fluid_around_it() {
                 flags: MoveFlags::new(),
             },
         );
-        let _ = arena.tick_packets(3);
-        assert_eq!(
-            arena.server.world().get::<FallDistance>(player).unwrap().0,
-            expected,
-            "{block:?} at y {y}, flying: {flying}"
-        );
+        let (_, fallen) = arena.server.ticks_to(arena.conn, 3, move |world| {
+            world.get::<FallDistance>(player).unwrap().0
+        });
+        assert_eq!(fallen, expected, "{block:?} at y {y}, flying: {flying}");
     }
 }
 
@@ -233,14 +216,14 @@ fn survival_player_drowns_after_320_ticks_and_refills_out_of_water() {
     let entity_id = arena.entity_id();
     arena.submerge_eyes(Block::Water);
 
-    let first_319 = arena.tick_packets(319);
-    assert_eq!(arena.air(), -19);
+    let (first_319, air) = arena.tick_air(319);
+    assert_eq!(air, -19);
     assert_eq!(air_updates(&first_319).last().copied(), Some(-19));
     assert!(!has_drown_event(&first_319, entity_id));
     assert!(health_updates(&first_319).is_empty());
 
-    let tick_320 = arena.tick_packets(1);
-    assert_eq!(arena.air(), 0);
+    let (tick_320, air) = arena.tick_air(1);
+    assert_eq!(air, 0);
     assert_eq!(air_updates(&tick_320), vec![0]);
     assert!(has_drown_event(&tick_320, entity_id));
     assert!(has_damage_event(&tick_320, entity_id));
@@ -253,17 +236,17 @@ fn survival_player_drowns_after_320_ticks_and_refills_out_of_water() {
         "drowning carries no_knockback so HurtAnimation must not be sent"
     );
 
-    let next_hit = arena.tick_packets(20);
-    assert_eq!(arena.air(), 0);
+    let (next_hit, air) = arena.tick_air(20);
+    assert_eq!(air, 0);
     assert!(has_drown_event(&next_hit, entity_id));
     assert_eq!(health_updates(&next_hit), vec![16.0]);
 
     arena.submerge_eyes(Block::Air);
-    let refill_one = arena.tick_packets(1);
-    assert_eq!(arena.air(), 4);
+    let (refill_one, air) = arena.tick_air(1);
+    assert_eq!(air, 4);
     assert_eq!(air_updates(&refill_one), vec![4]);
-    let _ = arena.tick_packets(74);
-    assert_eq!(arena.air(), 300);
+    let (_, air) = arena.tick_air(74);
+    assert_eq!(air, 300);
 
     arena.submerge_eyes(Block::Water);
     arena.set_air(-19);
@@ -272,7 +255,7 @@ fn survival_player_drowns_after_320_ticks_and_refills_out_of_water() {
         kills(&death_packets),
         vec![Kill {
             id: entity_id,
-            message: Text::translate("death.attack.drown", vec![Text::text("diver")]),
+            message: Text::translate("death.attack.drown", vec![Text::plain("diver")]),
         }]
     );
     arena.server.queue(
@@ -282,38 +265,38 @@ fn survival_player_drowns_after_320_ticks_and_refills_out_of_water() {
         },
     );
     arena.submerge_eyes(Block::Air);
-    let _ = arena.tick_packets(2);
-    assert_eq!(arena.air(), 300, "respawn resets air supply to 300");
+    let (_, air) = arena.tick_air(2);
+    assert_eq!(air, 300, "respawn resets air supply to 300");
 }
 
 fn bubble_column_immunity_and_gamerule_control_drowning() {
     let mut arena = Arena::start();
     arena.submerge_eyes(Block::Water);
-    let _ = arena.tick_packets(40);
-    assert_eq!(arena.air(), 260);
+    let (_, air) = arena.tick_air(40);
+    assert_eq!(air, 260);
 
     arena.set_block(BlockPos::new(4, 65, 4), Block::BubbleColumn);
-    let _ = arena.tick_packets(10);
-    assert_eq!(arena.air(), 300);
+    let (_, air) = arena.tick_air(10);
+    assert_eq!(air, 300);
 
     arena.submerge_eyes(Block::Water);
     for mode in [GameMode::Creative, GameMode::Spectator] {
-        arena.server.set_game_mode(arena.player, mode);
+        set_game_mode(&arena.server, arena.player, mode);
         arena.set_air(200);
-        let _ = arena.tick_packets(5);
-        assert_eq!(arena.air(), 220, "{mode:?} must refill air underwater");
+        let (_, air) = arena.tick_air(5);
+        assert_eq!(air, 220, "{mode:?} must refill air underwater");
     }
 
-    arena.server.set_game_mode(arena.player, GameMode::Survival);
+    set_game_mode(&arena.server, arena.player, GameMode::Survival);
     arena.set_air(0);
-    arena
-        .server
-        .world()
-        .resource_mut::<GameRules>()
-        .set(GameRule::DrowningDamage, 0);
+    arena.server.at_tick_start(|world| {
+        world
+            .resource_mut::<GameRules>()
+            .set(GameRule::DrowningDamage, 0);
+    });
     let entity_id = arena.entity_id();
-    let packets = arena.tick_packets(20);
-    assert_eq!(arena.air(), 0);
+    let (packets, air) = arena.tick_air(20);
+    assert_eq!(air, 0);
     assert!(health_updates(&packets).is_empty());
     assert!(has_drown_event(&packets, entity_id));
     assert!(air_updates(&packets).contains(&-19));
@@ -323,67 +306,67 @@ fn water_breathing_protects_for_each_tick_of_its_duration() {
     const DURATION: u32 = 5;
     let mut arena = Arena::start();
     arena.submerge_eyes(Block::Water);
-    arena
-        .server
-        .push_effect(arena.player, MobEffect::WaterBreathing, 0, DURATION);
+    give_effect(
+        &arena.server,
+        arena.player,
+        MobEffect::WaterBreathing,
+        0,
+        DURATION,
+    );
 
-    let _ = arena.tick_packets(DURATION as usize);
-    assert_eq!(arena.air(), 300);
-    let _ = arena.tick_packets(1);
-    assert_eq!(arena.air(), 299);
+    let (_, air) = arena.tick_air(DURATION as usize);
+    assert_eq!(air, 300);
+    let (_, air) = arena.tick_air(1);
+    assert_eq!(air, 299);
 }
 
 fn air_refills_in_a_column_that_is_not_loaded() {
     let mut arena = Arena::start();
     let player = arena.player;
     arena.set_air(100);
-    arena
-        .server
-        .world()
-        .get_mut::<Transform>(player)
-        .unwrap()
-        .translation = FEET + DVec3::X * 4096.0;
-    let _ = arena.tick_packets(1);
-    assert_eq!(arena.air(), 104);
+    arena.server.at_tick_start(move |world| {
+        world.get_mut::<Transform>(player).unwrap().translation = FEET + DVec3::X * 4096.0;
+    });
+    let (_, air) = arena.tick_air(1);
+    assert_eq!(air, 104);
 }
 
 fn a_frozen_game_still_drains_player_air() {
     let mut arena = Arena::start();
     arena.submerge_eyes(Block::Water);
-    let _ = arena.tick_packets(5);
-    assert_eq!(arena.air(), 295);
+    let (_, air) = arena.tick_air(5);
+    assert_eq!(air, 295);
 
     arena.server.freeze();
-    let _ = arena.tick_packets(10);
-    assert_eq!(arena.air(), 285);
+    let (_, air) = arena.tick_air(10);
+    assert_eq!(air, 285);
 }
 
 fn oxygen_bonus_reduces_air_drain_probability_and_keeps_refill() {
     let mut arena = Arena::start();
     let entity_id = arena.entity_id();
-    arena.server.world().trigger(AttributeEdit::instance(
-        arena.player,
-        Attribute::OxygenBonus,
-        InstanceEdit::Put(InstanceModifier::new(
-            "test:respiration".parse().unwrap(),
-            3.0,
-            ModifierOperation::AddValue,
-            ModifierKind::Transient,
-        )),
-    ));
-    let _ = arena.tick_packets(1);
-    assert_eq!(
-        arena
-            .server
-            .world()
-            .get::<Attributes>(arena.player)
-            .and_then(|attributes| attributes.instances().value(Attribute::OxygenBonus)),
-        Some(3.0)
-    );
+    let player = arena.player;
+    arena.server.at_tick_start(move |world| {
+        world.trigger(AttributeEdit::instance(
+            player,
+            Attribute::OxygenBonus,
+            InstanceEdit::Put(InstanceModifier::new(
+                "test:respiration".parse().unwrap(),
+                3.0,
+                ModifierOperation::AddValue,
+                ModifierKind::Transient,
+            )),
+        ));
+    });
+    let (_, bonus) = arena.server.ticks_to(arena.conn, 1, move |world| {
+        world
+            .get::<Attributes>(player)
+            .and_then(|attributes| attributes.instances().value(Attribute::OxygenBonus))
+    });
+    assert_eq!(bonus, Some(3.0));
 
     arena.submerge_eyes(Block::Water);
-    let packets = arena.tick_packets(320);
-    let remaining = arena.air();
+    let (packets, remaining) = arena.tick_air(320);
     assert!(
         remaining > 150 && remaining < 300,
         "oxygen_bonus=3.0 should slow drain, remaining={remaining}"
@@ -392,6 +375,6 @@ fn oxygen_bonus_reduces_air_drain_probability_and_keeps_refill() {
     assert!(!has_drown_event(&packets, entity_id));
 
     arena.submerge_eyes(Block::Air);
-    let _ = arena.tick_packets(1);
-    assert_eq!(arena.air(), (remaining + 4).min(300));
+    let (_, air) = arena.tick_air(1);
+    assert_eq!(air, (remaining + 4).min(300));
 }

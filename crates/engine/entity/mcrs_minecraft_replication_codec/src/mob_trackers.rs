@@ -5,7 +5,8 @@ use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_kind::TrackingRange;
-use mcrs_minecraft_protocol::{PacketError, VarInt};
+use mcrs_minecraft_protocol::PacketError;
+use mcrs_minecraft_wire::VarInt;
 use rustc_hash::FxHashMap;
 use uuid::Uuid;
 
@@ -154,13 +155,11 @@ impl MobTrackers {
         let extras = mob.tracker.spawn_extras(id, &mob.attributes)?;
         chunks.extend([delimiter.clone(), add, extras, delimiter.clone()]);
         holds.insert(viewer, subject);
-        if let Some(missed) = self.missed.get_mut(&viewer) {
-            missed.remove(&subject);
-        }
+        self.clear_missed(viewer, subject);
         Ok(())
     }
 
-    pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) {
+    pub(crate) fn clear_missed(&mut self, viewer: ViewerId, subject: EntityId) {
         if let Some(missed) = self.missed.get_mut(&viewer) {
             missed.remove(&subject);
         }
@@ -600,7 +599,7 @@ mod tests {
         world.gain(KEEPS_UP, 0);
         world.tick(0);
         world.holds.remove(KEEPS_UP, MOB);
-        world.mobs.lose(KEEPS_UP, MOB);
+        world.mobs.clear_missed(KEEPS_UP, MOB);
         for now in 1..10_u32 {
             world
                 .mobs

@@ -15,8 +15,8 @@ use mcrs_minecraft_entity_library::{
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_minecraft_render_format::FrameView;
+use mcrs_minecraft_resource_fixtures::{entity_pack, resource_set};
 use mcrs_minecraft_resource_pack::RgbaImage;
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
 
@@ -155,7 +155,7 @@ const CASES: [Case; 10] = [
 ];
 
 fn bedrock_textures() -> Vec<TextureImage> {
-    let files = ResourceSet::corpus().unwrap().files();
+    let files = resource_set().files();
     files
         .entries("textures", "png")
         .filter(|(identifier, _)| identifier.starts_with("bedrock:"))
@@ -421,9 +421,9 @@ fn render(
     }
     gpu.queue.submit([encoder.finish()]);
     Rendered {
-        albedo: gpu.read(&frame.readback),
-        light: bytemuck::cast_slice(&gpu.read(&frame.light_readback)).to_vec(),
-        depth: bytemuck::cast_slice(&gpu.read(&frame.depth_readback)).to_vec(),
+        albedo: gpu.read(&frame.readback).unwrap(),
+        light: bytemuck::cast_slice(&gpu.read(&frame.light_readback).unwrap()).to_vec(),
+        depth: bytemuck::cast_slice(&gpu.read(&frame.depth_readback).unwrap()).to_vec(),
     }
 }
 
@@ -500,7 +500,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
         panic!("no adapter");
     };
     let textures = bedrock_textures();
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
     let mut entity_gpu =
         gpu.entity_gpu(&library, Capacities::for_cap(library.largest_rig(), 64), 64);
@@ -544,7 +544,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
                     let rig = draw(0.0);
                     let impostor = draw(f32::MAX);
                     let counts = EntityFrameCounts::of(bytemuck::cast_slice(
-                        &gpu.read_rig(&entity_gpu, RigBuffer::Counters),
+                        &gpu.read_rig(&entity_gpu, RigBuffer::Counters).unwrap(),
                     ));
                     assert_eq!(
                         counts.impostors, 1,
@@ -588,7 +588,7 @@ fn the_two_layers_of_a_saddled_pig_draw_in_place_and_the_saddle_wins() {
         panic!("no adapter");
     };
     let textures = bedrock_textures();
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
     let mut entity_gpu =
         gpu.entity_gpu(&library, Capacities::for_cap(library.largest_rig(), 64), 64);

@@ -5,7 +5,7 @@ use rustc_hash::FxHashMap as HashMap;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::trunk::all_shuffled;
@@ -21,11 +21,11 @@ pub struct MultifaceStates {
 }
 
 impl MultifaceStates {
-    pub fn faces_of(&self, state: VoxelId) -> Option<(u8, bool)> {
+    pub(crate) fn faces_of(&self, state: VoxelId) -> Option<(u8, bool)> {
         self.of_state.get(&state.0).copied()
     }
 
-    pub fn state_with(&self, faces: u8, waterlogged: bool) -> Option<VoxelId> {
+    pub(crate) fn state_with(&self, faces: u8, waterlogged: bool) -> Option<VoxelId> {
         let [dry, wet] = &self.by_faces;
         let table = if waterlogged { wet } else { dry };
         table.get(usize::from(faces)).copied()
@@ -40,7 +40,7 @@ impl MultifaceStates {
             .is_some_and(|(faces, _)| faces & face_bit(direction) != 0)
     }
 
-    pub fn state_for_placement<W: WorldGenVolume>(
+    pub(crate) fn state_for_placement<W: WorldGenVolume>(
         &self,
         site: &mut Site<'_, W>,
         old_state: VoxelId,
@@ -88,7 +88,7 @@ pub fn place_multiface_growth<W: WorldGenVolume>(
     at: BlockPos,
 ) -> bool {
     let origin_state = site.get(at);
-    if !is_air_or_water(site.states, origin_state) {
+    if !site.states.is_empty_or_water(origin_state) {
         return false;
     }
 
@@ -108,7 +108,7 @@ pub fn place_multiface_growth<W: WorldGenVolume>(
 
         let pos = at + search.normal();
         let state = site.get(pos);
-        if !is_air_or_water(site.states, state) && cfg.states.faces_of(state).is_none() {
+        if !site.states.is_empty_or_water(state) && cfg.states.faces_of(state).is_none() {
             continue;
         }
         if place_growth_if_possible(cfg, site, pos, state, &placement) {
@@ -116,10 +116,6 @@ pub fn place_multiface_growth<W: WorldGenVolume>(
         }
     }
     false
-}
-
-fn is_air_or_water(world: &WorldStates, state: VoxelId) -> bool {
-    world.air_states.contains(state.0 as usize) || world.water_states.contains(state.0 as usize)
 }
 
 fn place_growth_if_possible<W: WorldGenVolume>(
@@ -215,7 +211,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const WATER: VoxelId = VoxelId(2);

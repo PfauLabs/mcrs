@@ -16,7 +16,7 @@ pub enum WorldPass {
 }
 
 impl WorldPass {
-    pub fn order() -> ScheduleConfigs<InternedSystemSet> {
+    pub(crate) fn order() -> ScheduleConfigs<InternedSystemSet> {
         (
             Self::Upload,
             Self::Cull,

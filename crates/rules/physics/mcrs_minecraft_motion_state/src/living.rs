@@ -1,3 +1,5 @@
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+
 use crate::OrientationState;
 
 const INPUT_DECAY: f32 = 0.98;
@@ -97,4 +99,22 @@ pub struct MotionEffects {
     pub jump_boost: Option<u8>,
     pub weaving: bool,
     pub blindness: bool,
+}
+
+impl MotionEffects {
+    #[must_use]
+    pub fn of(amplifiers: impl IntoIterator<Item = (MobEffect, u8)>) -> Self {
+        let mut effects = Self::default();
+        for (effect, amplifier) in amplifiers {
+            match effect {
+                MobEffect::SlowFalling => effects.slow_falling = true,
+                MobEffect::Levitation => effects.levitation = Some(amplifier),
+                MobEffect::JumpBoost => effects.jump_boost = Some(amplifier),
+                MobEffect::Weaving => effects.weaving = true,
+                MobEffect::Blindness => effects.blindness = true,
+                _ => {}
+            }
+        }
+        effects
+    }
 }

@@ -1,6 +1,6 @@
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
-pub const INFLUENCE_RADIUS: i32 = 15;
+const INFLUENCE_RADIUS: i32 = 15;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) enum Change {
@@ -10,7 +10,7 @@ pub(crate) enum Change {
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum SectionErase {
+pub(crate) enum SectionErase {
     None,
     All,
     Partial,
@@ -44,11 +44,7 @@ impl Influence {
         }
     }
 
-    pub fn around(pos: BlockPos) -> Self {
-        Self::new(BoundingBox::from_corners(pos, pos))
-    }
-
-    pub fn contains(&self, pos: BlockPos) -> bool {
+    pub(crate) fn contains(&self, pos: BlockPos) -> bool {
         distance(self.core, pos) <= INFLUENCE_RADIUS
     }
 
@@ -93,7 +89,7 @@ fn distance(core: BoundingBox, pos: BlockPos) -> i32 {
 }
 
 #[derive(Clone, Debug)]
-pub enum ErasePlan {
+pub(crate) enum ErasePlan {
     Everything(BoundingBox),
     Selective(Regions),
     Inserted(Insertion),
@@ -126,7 +122,7 @@ impl ErasePlan {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Insertion {
+pub(crate) struct Insertion {
     loaded: Vec<BoundingBox>,
     raised: Vec<BoundingBox>,
 }
@@ -146,7 +142,7 @@ impl Insertion {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Regions {
+pub(crate) struct Regions {
     influences: Vec<Influence>,
 }
 
@@ -231,7 +227,7 @@ mod tests {
     #[test]
     fn one_block_costs_the_cells_of_its_reach() {
         assert_eq!(
-            Influence::around(BlockPos::new(-3, 64, 7)).marking_cost(),
+            Influence::new(cube([-3, 64, 7], [-3, 64, 7])).marking_cost(),
             31 * 31 * 31
         );
     }

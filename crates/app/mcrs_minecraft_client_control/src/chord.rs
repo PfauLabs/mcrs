@@ -38,7 +38,7 @@ impl Chord {
     }
 
     #[must_use]
-    pub fn keys(&self) -> &[KeyCode] {
+    pub(crate) fn keys(&self) -> &[KeyCode] {
         self.keys.get(..self.len).unwrap_or_default()
     }
 }

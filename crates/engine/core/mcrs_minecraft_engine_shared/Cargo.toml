@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
@@ -47,6 +48,3 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_session.workspace = true
 mcrs_atomic_file.workspace = true
-
-[features]
-test-support = []

@@ -2,14 +2,14 @@ use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, check_dialog};
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::{from_compound, to_nbt_compound};
-use mcrs_minecraft_registries::{
-    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames,
-};
+use mcrs_minecraft_registries::{Refs, Resolved};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_text::{ItemHover, TextMap};
+use mcrs_minecraft_wire::{FromWire, WireNames};
 
+use crate::canonical_component;
 use crate::resolved_item::ResolverNames;
-use crate::{ItemValue, canonical_component};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedDialog(pub Compound);
@@ -20,11 +20,6 @@ impl RegistryValue for ResolvedDialog {
 
 pub type DialogRef<M = Resolved> =
     mcrs_minecraft_registries::Ref<M, registry_keys::Dialog, <M as Refs>::Value<ResolvedDialog>>;
-
-impl<M: Refs> mcrs_minecraft_text::TextTypes for ItemValue<M> {
-    type EntityKey = M::Id<mcrs_minecraft_entity_type_key::entity_type_keys::EntityType>;
-    type Dialog = DialogRef<M>;
-}
 
 fn not_a_dialog(error: impl ToString) -> ResolveError {
     ResolveError::new(error.to_string())

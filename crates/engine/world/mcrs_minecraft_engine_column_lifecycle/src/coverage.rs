@@ -3,7 +3,7 @@ use std::hash::Hash;
 use rustc_hash::FxHashMap;
 
 #[derive(Debug)]
-pub struct Coverage<P> {
+pub(crate) struct Coverage<P> {
     counts: FxHashMap<P, u32>,
 }
 

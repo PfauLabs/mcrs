@@ -4,7 +4,7 @@ use mcrs_minecraft_item_model::case_links::CaseLinks;
 use mcrs_minecraft_item_model::item_model_asset::TintSource;
 use mcrs_minecraft_item_model::item_model_bake::{BakedNode, ItemModels};
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
-use mcrs_minecraft_item_model::item_model_eval::{self, Evaluator};
+use mcrs_minecraft_item_model::item_model_eval::Evaluator;
 use mcrs_minecraft_item_model::model_id::ModelId;
 use mcrs_minecraft_item_model::model_stack_ext::ModelStackExt;
 use mcrs_minecraft_item_shape::Leaf;
@@ -12,7 +12,6 @@ use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_model_file::model_file::GuiLight;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -58,8 +57,6 @@ pub fn resolve(
         icon: ItemIcon {
             layers: [None; ItemIcon::MAX_LAYERS],
             foil: view.has_foil(),
-            gui_light: GuiLight::Front,
-            dynamic: false,
         },
     };
     walk.visit(root);
@@ -75,8 +72,7 @@ struct Walk<'a> {
 impl Walk<'_> {
     fn visit(&mut self, node: &BakedNode) {
         match node {
-            BakedNode::Empty => {}
-            BakedNode::BundleSelectedItem => self.icon.dynamic = true,
+            BakedNode::Empty | BakedNode::BundleSelectedItem => {}
             BakedNode::Model { model, tints } => self.push(*model, tints),
             BakedNode::Special { properties, .. } => self.push(*properties, &[]),
             BakedNode::Composite(children) => {
@@ -89,7 +85,6 @@ impl Walk<'_> {
                 on_true,
                 on_false,
             } => {
-                self.icon.dynamic |= item_model_eval::condition_reads_context(property);
                 if self.evaluator.condition(property) {
                     self.visit(on_true);
                 } else {
@@ -101,7 +96,6 @@ impl Walk<'_> {
                 cases,
                 fallback,
             } => {
-                self.icon.dynamic |= item_model_eval::select_reads_context(switch);
                 let chosen = self
                     .evaluator
                     .select(switch)
@@ -116,7 +110,6 @@ impl Walk<'_> {
                 models,
                 fallback,
             } => {
-                self.icon.dynamic |= item_model_eval::range_reads_context(property);
                 let value = self.evaluator.range(property) * scale;
                 let chosen = BakedNode::range_index(thresholds, value)
                     .and_then(|index| models.get(index))
@@ -127,19 +120,15 @@ impl Walk<'_> {
     }
 
     fn push(&mut self, model: ModelId, sources: &[TintSource]) {
-        let Some(baked) = self.models.model(model) else {
+        if self.models.model(model).is_none() {
             return;
-        };
+        }
         let Some(free) = self.icon.layers.iter().position(Option::is_none) else {
             return;
         };
         let mut tints = [IconLayer::UNTINTED; IconLayer::MAX_TINTS];
         for (tint, source) in tints.iter_mut().zip(sources) {
-            self.icon.dynamic |= item_model_eval::tint_reads_context(source);
             *tint = self.evaluator.tint(source);
-        }
-        if free == 0 {
-            self.icon.gui_light = baked.gui_light;
         }
         if let Some(slot) = self.icon.layers.get_mut(free) {
             *slot = Some(IconLayer { model, tints });

@@ -2,13 +2,13 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::{Rotation, Velocity};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
     ClientboundMoveEntityRot, ClientboundSetEntityMotion, ClientboundTeleportEntity, PositionPath,
     VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::{Client, add_entity};
 

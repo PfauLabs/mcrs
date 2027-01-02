@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_volume::BoxVolume;
-use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, FeatureBuffers, Site};
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, FeatureBuffers, Site};
+use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 use mcrs_voxel::BlockPos;
 
 use super::counting_rng::CountingRng;
@@ -20,9 +20,9 @@ fn stone_volume(stone: VoxelId) -> BoxRegion {
     )
 }
 
-fn placed(volume: &BoxVolume, stone: VoxelId) -> Vec<((i32, i32), VoxelId)> {
-    volume
-        .iter()
+fn placed(region: &BoxRegion, stone: VoxelId) -> Vec<((i32, i32), VoxelId)> {
+    region
+        .cells()
         .map(|(at, state)| (at, VoxelId(state.number())))
         .filter(|(_, state)| *state != stone)
         .map(|(at, state)| ((at.x.div_euclid(16), at.z.div_euclid(16)), state))
@@ -68,7 +68,7 @@ fn veins_cross_the_column_border_on_the_pinned_draw_count() -> Checked {
     let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
     let (volume, draws) = drive(populate_seed(0, 0, 12345), &ids)?;
     assert_eq!(draws, ORE_DRAW_COUNT_CHUNK_0_0_SEED_12345);
-    let placed = placed(&volume.blocks, ids.stone.number().into());
+    let placed = placed(&volume, ids.stone.number().into());
 
     let own = placed.iter().filter(|(col, _)| *col == (0, 0)).count();
     let crossed = placed.len() - own;

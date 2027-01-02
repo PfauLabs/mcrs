@@ -1,12 +1,12 @@
 use mcrs_minecraft_item_shape::Fate;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_rules::ComponentAt;
 use mcrs_minecraft_protocol_translation_rules::ComponentRule;
 use mcrs_minecraft_protocol_translation_rules::HopSink;
 use mcrs_minecraft_protocol_translation_rules::hop_patch;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;

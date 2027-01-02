@@ -12,7 +12,7 @@ pub enum GamePause {
 
 impl GamePause {
     #[must_use]
-    pub fn runs_game_tick(self) -> bool {
+    fn runs_game_tick(self) -> bool {
         matches!(self, Self::Running | Self::Ending)
     }
 

@@ -123,7 +123,7 @@ impl PendingHits {
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    fn is_empty(&self) -> bool {
         self.requests.is_empty()
     }
 

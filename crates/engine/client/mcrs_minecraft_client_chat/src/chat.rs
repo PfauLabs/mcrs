@@ -13,19 +13,20 @@ use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_text::{Color, Style};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_world::GuiTick;
 
 #[derive(Message, Clone, Debug)]
-pub struct ChatMessage {
+pub(crate) struct ChatMessage {
     pub text: Text<Named>,
     pub tag: Option<Tag>,
     pub origin: MessageOrigin,
@@ -42,19 +43,19 @@ pub struct ChatLogSystems;
 
 impl DebugFeedback {
     #[must_use]
-    pub fn text(self) -> Text<Named> {
-        Text::text("")
+    pub(crate) fn text(self) -> Text<Named> {
+        Text::plain("")
             .child(
                 Text::translate("debug.prefix", vec![])
                     .styled(Style::new().color(Color::YELLOW).bold()),
             )
-            .child(Text::text(" "))
+            .child(Text::plain(" "))
             .child(Text::translate(self.0, vec![]))
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MessageOrigin {
+pub(crate) enum MessageOrigin {
     System,
     Player,
 }

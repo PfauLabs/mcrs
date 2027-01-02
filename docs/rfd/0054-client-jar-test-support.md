@@ -8,7 +8,7 @@ This RFD moves the test support of `mcrs_minecraft_client_jar` out of `src/`. It
 
 The maintainer has made no determination on this RFD. The text marks each choice "Proposed". The author proposes each choice from the facts in section "What is known". Names of crates that exist today drop the prefix `mcrs_minecraft_`. The new crates have their full names.
 
-Superseded in part: the data pack is no longer extracted. `client_jar::vanilla_dir` and `worldgen_fixtures::vanilla_dir` are deleted. The test support of `client_jar` is `installed_vanilla`, `vanilla_file` and `vanilla_files`, which read the jar in place. Where this RFD names `vanilla_dir`, read these three functions.
+Superseded in part: the data pack is no longer extracted. `client_jar::vanilla_dir` and `worldgen_fixtures::vanilla_dir` are deleted. The test support of `client_jar` is `installed_vanilla`, `vanilla_file` and `vanilla_files`, which read the jar in place. Where this RFD names `vanilla_dir`, read these three functions. `assert_vanilla_round_trip` is deleted too. One test of `registry_fixtures` compares the instrument and the trim files with their written form.
 
 ## Terms
 
@@ -201,6 +201,7 @@ RFD 43 keeps `worldgen_fixtures` in `crates/` because "each is a normal dependen
 ## Out of scope
 
 - Test support in five other crates, each behind a feature `test-support` or `any(test, feature = "test-support")`: the inherent functions `corpus` and `shared_corpus` of `resource_set`, which step 4 still needs; `running` of the background writer of `engine_shared`; `BoxRegion` of `worldgen_feature`; `NoMoss` of `worldgen_tree_place`; and the feature of `client`, which step 5 removes. An inherent function of a type cannot move to another crate without a trait. Each needs its own issue.
+  Superseded for `resource_set`: the set and the entity pack of the tests are free functions of `mcrs_minecraft_resource_fixtures`, so `resource_set` and `entity_library` have no feature `test-support`. A free function needs no trait, and a production crate does not read its own test data.
 - The modules `*_test_app` in `src/` of `gui_container`, `gui_in_world`, `gui_session` and `gui_worlds`. They are behind `#[cfg(test)]` and serve the unit tests of their own crate.
 - The move of `registry_fixtures`, `worldgen_fixtures` and `fixtures` to `tools/fixtures/`. After step 4, only fixture crates take the first two as a normal dependency.
 - `reencode` and `same_json` of `worldgen_fixtures`. They compare JSON values in memory and do not read a registry of the data pack. The author did not find a duplicate with `assert_vanilla_round_trip`.

@@ -1,7 +1,8 @@
 use crate::support;
 use mcrs_minecraft_entity_gpu::{EntityFrameCounts, RigBuffer};
-use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, EntityPack, StateRecord};
+use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, StateRecord};
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
+use mcrs_minecraft_resource_fixtures::entity_pack;
 use wgpu::CommandEncoderDescriptor;
 
 #[test]
@@ -10,7 +11,7 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
         eprintln!("skipped: no adapter, the view mask test needs a GPU");
         return;
     };
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let library = EntityLibrary::build(&pack.sources(), &[support::white_texture()], 2048);
     let (definition, _) = pack.entity("minecraft:pig").unwrap();
     let model = library
@@ -54,14 +55,14 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
         gpu.queue.submit([encoder.finish()]);
 
         let counts = EntityFrameCounts::of(bytemuck::cast_slice(
-            &gpu.read_rig(&entity_gpu, RigBuffer::Counters),
+            &gpu.read_rig(&entity_gpu, RigBuffer::Counters).unwrap(),
         ));
         assert_eq!(
             counts.full_rigs, 1,
             "{view:?}: one of the two slots is visible"
         );
         let visible: Vec<[u32; 2]> =
-            bytemuck::cast_slice(&gpu.read_rig(&entity_gpu, RigBuffer::Visible)).to_vec();
+            bytemuck::cast_slice(&gpu.read_rig(&entity_gpu, RigBuffer::Visible).unwrap()).to_vec();
         assert_eq!(
             visible.first().map(|entry| entry.first()),
             Some(Some(&drawn)),

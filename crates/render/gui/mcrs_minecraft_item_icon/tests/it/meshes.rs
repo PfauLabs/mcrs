@@ -2,6 +2,7 @@ use std::num::NonZeroU8;
 
 use glam::Vec3;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_gui_fixtures::gui_test_assets::MODELS;
 use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, ItemIcon};
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack_fixtures::enchanted;
@@ -23,6 +24,13 @@ fn only_layer(icon: &ItemIcon) -> IconLayer {
     let layers: Vec<IconLayer> = icon.layers().copied().collect();
     let [layer]: [IconLayer; 1] = layers.try_into().expect("the icon has one layer");
     layer
+}
+
+fn gui_light(layer: IconLayer) -> GuiLight {
+    MODELS
+        .model(layer.model)
+        .expect("every model of an icon is baked")
+        .gui_light
 }
 
 fn vertices(layer: IconLayer) -> Vec<[GuiVertex; 4]> {
@@ -50,7 +58,7 @@ fn item_icons_resolve_draw_and_stay_within_the_caps_on_the_corpus() {
 
 fn a_block_item_shows_its_top_north_and_east_faces_lit_from_the_side() {
     let stone = icon(&stack("stone", 1));
-    assert_eq!(stone.gui_light(), GuiLight::Side);
+    assert_eq!(gui_light(only_layer(&stone)), GuiLight::Side);
     assert!(!stone.foil());
     let quads = vertices(only_layer(&stone));
     assert_eq!(quads.len(), 6);
@@ -87,7 +95,7 @@ fn a_block_item_shows_its_top_north_and_east_faces_lit_from_the_side() {
 
 fn a_flat_item_is_drawn_at_sprite_colour_and_glints_when_enchanted() {
     let stick = icon(&stack("stick", 1));
-    assert_eq!(stick.gui_light(), GuiLight::Front);
+    assert_eq!(gui_light(only_layer(&stick)), GuiLight::Front);
     let quads = vertices(only_layer(&stick));
     let front = quads
         .iter()

@@ -118,7 +118,10 @@ pub fn assert_session_registries(client: &App, connection: Entity) {
     let biomes = registries
         .registry::<BiomeFile>()
         .expect("the session holds the biome registry");
-    assert!(!biomes.is_empty(), "the biome registry arrived empty");
+    assert!(
+        !biomes.values().is_empty(),
+        "the biome registry arrived empty"
+    );
     assert!(
         biomes
             .values()

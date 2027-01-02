@@ -67,7 +67,7 @@ impl<'de> Deserialize<'de> for ParameterRange {
     }
 }
 
-pub fn quantize_coord(coord: f32) -> i64 {
+pub(crate) fn quantize_coord(coord: f32) -> i64 {
     (coord * 10000.0) as i64
 }
 
@@ -82,27 +82,30 @@ impl Parameter {
         Self::span(value, value)
     }
 
-    pub fn span(min: f32, max: f32) -> Self {
-        assert!(min <= max, "climate span min > max: {min} > {max}");
+    pub fn span(from: f32, to: f32) -> Self {
+        debug_assert!(
+            from <= to,
+            "the bounds are ordered, since the presets state constants and the codec refuses reversed data"
+        );
         Parameter {
-            min: quantize_coord(min),
-            max: quantize_coord(max),
+            min: quantize_coord(from),
+            max: quantize_coord(to),
         }
     }
 
-    pub fn union(self, other: Parameter) -> Self {
+    pub(crate) fn union(self, other: Parameter) -> Self {
         Parameter {
             min: self.min.min(other.min),
             max: self.max.max(other.max),
         }
     }
 
-    pub fn overlaps(self, other: Parameter) -> bool {
+    fn overlaps(self, other: Parameter) -> bool {
         self == other || self.min.max(other.min) < self.max.min(other.max)
     }
 
     #[inline]
-    pub fn distance(self, target: i64) -> i64 {
+    fn distance(self, target: i64) -> i64 {
         target
             .saturating_sub(self.max)
             .saturating_add(1)
@@ -135,8 +138,9 @@ pub struct ParameterPoint {
     pub offset: i64,
 }
 
+#[cfg(test)]
 impl ParameterPoint {
-    pub fn fitness(&self, target: TargetPoint) -> i64 {
+    pub(crate) fn fitness(&self, target: TargetPoint) -> i64 {
         let terms = [
             self.temperature.distance(target.temperature),
             self.humidity.distance(target.humidity),
@@ -151,7 +155,7 @@ impl ParameterPoint {
 }
 
 impl ParameterPoint {
-    pub fn indistinguishable_from(&self, other: &ParameterPoint) -> bool {
+    pub(crate) fn indistinguishable_from(&self, other: &ParameterPoint) -> bool {
         self.offset == other.offset
             && self.temperature.overlaps(other.temperature)
             && self.humidity.overlaps(other.humidity)
@@ -493,9 +497,10 @@ fn children<'t, V>(
     let start = *tree.children_start.get(at)? as usize;
     let range = start..start + *tree.children_count.get(at)? as usize;
     let mut distances = [0i64; CHILDREN_PER_NODE];
-    distances
-        .get_mut(..range.len())?
-        .copy_from_slice(tree.offset.get(range.clone())?);
+    let offsets = tree.offset.get(range.clone())?;
+    for (distance, &offset) in distances.get_mut(..range.len())?.iter_mut().zip(offsets) {
+        *distance = offset;
+    }
     for ((min, max), &target) in tree.min.iter().zip(&tree.max).zip(target) {
         let (min, max) = (min.get(range.clone())?, max.get(range.clone())?);
         for ((total, &min), &max) in distances.iter_mut().zip(min).zip(max) {
@@ -1074,7 +1079,7 @@ pub struct ParameterList<T> {
 }
 
 impl<T: Clone> ParameterList<T> {
-    pub fn new(first: (ParameterPoint, T), rest: Vec<(ParameterPoint, T)>) -> Self {
+    pub(crate) fn new(first: (ParameterPoint, T), rest: Vec<(ParameterPoint, T)>) -> Self {
         Self::build(Run {
             head: first,
             tail: rest,
@@ -1146,14 +1151,6 @@ impl<T> ParameterList<T> {
         self.values.get(slot).map(|(_, value)| value)
     }
 
-    pub fn len(&self) -> usize {
-        self.values.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        false
-    }
-
     pub fn cursor(&self) -> ClimateCursor<'_, T> {
         ClimateCursor {
             list: self,
@@ -1189,19 +1186,6 @@ impl<T> ParameterList<T> {
         let hit = search(&self.tree, 0, &coords, seed, arithmetic).hit;
         *last = Some(hit.slot);
         hit
-    }
-
-    pub fn find_value_brute_force(&self, target: TargetPoint) -> &T {
-        let mut best = &self.values.head;
-        let mut best_fitness = best.0.fitness(target);
-        for candidate in &self.values.tail {
-            let fitness = candidate.0.fitness(target);
-            if fitness < best_fitness {
-                best_fitness = fitness;
-                best = candidate;
-            }
-        }
-        &best.1
     }
 }
 
@@ -1321,6 +1305,19 @@ mod tests {
         assert_eq!(only_depth.fitness(target), 10000 * 10000 + 5);
     }
 
+    fn scan<T>(table: &ParameterList<T>, target: TargetPoint) -> &T {
+        let mut best = &table.values.head;
+        let mut best_fitness = best.0.fitness(target);
+        for candidate in &table.values.tail {
+            let fitness = candidate.0.fitness(target);
+            if fitness < best_fitness {
+                best_fitness = fitness;
+                best = candidate;
+            }
+        }
+        &best.1
+    }
+
     #[test]
     fn the_index_agrees_with_a_full_scan() {
         let mut rng = 0x2545F4914F6CDD1Du64;
@@ -1359,7 +1356,7 @@ mod tests {
             } else {
                 *cursor.find_value(target)
             };
-            let scanned = *table.find_value_brute_force(target);
+            let scanned = *scan(&table, target);
             if indexed != scanned {
                 assert_eq!(
                     table.values.get(indexed).unwrap().0.fitness(target),

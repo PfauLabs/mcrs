@@ -187,7 +187,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_minecraft_worldgen_tree_place::tables::MushroomFaces;
 
     const DIRT: VoxelId = VoxelId(1);

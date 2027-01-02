@@ -1,40 +1,39 @@
 use crate::vanilla_parity::dimension_router;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::CLIMATE_ROOTS;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 
 #[test]
 fn one_shared_climate_plan_fills_each_root_as_its_own_plan_does() {
     let shapes = [
         SampleGrid::new(
-            IVec3::new(57, 1, 57),
+            UVec3::new(57, 1, 57),
             IVec3::new(-1_812, 0, 3_100),
             GridStep::of(IVec3::splat(4)).unwrap(),
         ),
         SampleGrid::new(
-            IVec3::new(1, 30, 1),
+            UVec3::new(1, 30, 1),
             IVec3::new(400, -64, -9_000),
             GridStep::of(IVec3::splat(4)).unwrap(),
         ),
-        SampleGrid::new(IVec3::ONE, IVec3::new(-33, 72, 51), GridStep::ONE),
+        SampleGrid::new(UVec3::ONE, IVec3::new(-33, 72, 51), GridStep::ONE),
         SampleGrid::new(
-            IVec3::new(18, 96, 10),
+            UVec3::new(18, 96, 10),
             IVec3::new(-36, -64, 124),
             GridStep::of(IVec3::splat(4)).unwrap(),
         ),
     ];
     let mut ws = Workspace::new();
     let routers = [rl!("minecraft:overworld"), rl!("minecraft:nether")]
-        .map(|settings| dimension_router(&settings.to_buf(), 845, RouterBuild::default()));
+        .map(|settings| dimension_router(&settings.to_buf(), 845));
     for (router, volume) in routers
         .iter()
         .flat_map(|router| shapes.iter().map(move |volume| (router, volume)))
     {
-        let mut alone = vec![0.0f32; CLIMATE_ROOTS.len() * volume.len()];
+        let mut alone = vec![0.0f32; CLIMATE_ROOTS.len() * volume.point_count()];
         router.fill_roots(&mut ws, volume, &CLIMATE_ROOTS, &mut alone);
         let mut shared = vec![0.0f32; alone.len()];
         router.fill_climate(&mut ws, volume, &mut shared);

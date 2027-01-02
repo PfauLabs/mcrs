@@ -42,7 +42,7 @@ pub struct WorldHeight {
 
 impl WorldHeight {
     #[must_use]
-    pub fn is_outside(self, y: i32) -> bool {
+    pub(crate) fn is_outside(self, y: i32) -> bool {
         let top = i64::from(self.min_y) + i64::from(self.height) - 1;
         y <= self.min_y || i64::from(y) > top
     }

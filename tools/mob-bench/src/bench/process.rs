@@ -109,7 +109,7 @@ impl ServerProcess {
                 continue;
             }
             if let Some(raw) = &mut self.raw {
-                let _ = writeln!(raw, "{}", line.text);
+                log_failure("raw server log", writeln!(raw, "{}", line.text));
             }
             self.log.push(line);
         }

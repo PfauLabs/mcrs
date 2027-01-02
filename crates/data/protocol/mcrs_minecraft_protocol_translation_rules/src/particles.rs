@@ -2,7 +2,6 @@ use crate::stack::{StackWalk, Stacks};
 use crate::text::KeySubstitute;
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::{
     EXPLOSION_CENTER_BYTES, EXPLOSION_HEAD_BYTES, KNOCKBACK_BYTES,
@@ -10,6 +9,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_core::{
     Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
+use mcrs_minecraft_wire::VarInt;
 
 fn key_of(layouts: &Layouts, id: u32) -> Option<ParticleType> {
     match layouts.particle_types {

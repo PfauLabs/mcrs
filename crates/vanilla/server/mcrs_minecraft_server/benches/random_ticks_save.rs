@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use bevy_ecs::prelude::{Entity, Query, World};
+use bevy_ecs::prelude::{Entity, World};
 use bevy_ecs::system::SystemState;
 use bevy_tasks::{TaskPool, TaskPoolBuilder};
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -20,30 +20,36 @@ use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, FactFlags, StateFacts, StepBlocks, StepSchedule, StepUpdates,
     StepWrites,
 };
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::section_states;
-use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::{
-    RandomListing, RandomTickIndex, SectionBundle, SectionIndex, Ticking, WorldViewMut,
+    DimensionViewMut, RandomListing, RandomTickIndex, SectionBundle, SectionIndex, Ticking,
+    WorldViewMut,
 };
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, ShardId, Spread, StreamSeed,
+    TickingSectionMut,
 };
 use mcrs_minecraft_region_disk::CorpusBlockStates;
 use mcrs_minecraft_region_file::{RegionError, RegionFile};
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch,
+    BlockShard, Env, KernelConfig, SectionProperties, SimulatedSections, StepOutput, StepState,
+    TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_minecraft_volume::{
+    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, Unavailable, Volume,
+};
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, SectionPos};
 
 const SPEED: u32 = 3;
 
@@ -248,10 +254,6 @@ struct Area {
 
 impl Area {
     fn from_env() -> Self {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a bench takes the area of its input from the environment"
-        )]
         let Ok(text) = std::env::var("MCRS_BENCH_AREA") else {
             return Self {
                 dimension: "overworld".to_owned(),
@@ -359,7 +361,7 @@ fn load(
                         let Some(blocks) = section.block_states else {
                             continue;
                         };
-                        let states = section_states(&VoxelPalette(blocks), state_count);
+                        let states = section_states(&blocks, state_count);
                         let at = SectionPos::new(pos.x, i32::from(section.y), pos.z);
                         let blocks = ChunkBlocks::new(states);
                         let entity = ecs
@@ -400,6 +402,53 @@ fn load(
     Loaded {
         world: ecs,
         dimension,
+    }
+}
+
+struct SavedVolume<'a>(DimensionViewMut<'a>);
+
+impl Volume for SavedVolume<'_> {
+    fn bounds(&self) -> BoundingBox {
+        self.0.bounds()
+    }
+
+    fn access(&self, section: SectionPos) -> Access {
+        self.0.access(section)
+    }
+
+    fn column_layout(&self) -> Option<ColumnLayout> {
+        self.0.column_layout()
+    }
+}
+
+impl SimulatedSections for SavedVolume<'_> {
+    fn properties(&self, section: SectionPos) -> SectionProperties {
+        match self.access(section) {
+            Access::Write => SectionProperties::all(),
+            _ => SectionProperties::empty(),
+        }
+    }
+}
+
+impl BlockVolume for SavedVolume<'_> {
+    type Section<'b>
+        = PalettedSection<'b>
+    where
+        Self: 'b;
+
+    fn section(&self, at: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
+        self.0.section(at)
+    }
+}
+
+impl BlockVolumeMut for SavedVolume<'_> {
+    type SectionMut<'b>
+        = TickingSectionMut<'b, PalettedSectionMut<'b>>
+    where
+        Self: 'b;
+
+    fn section_mut(&mut self, at: SectionPos) -> Result<Self::SectionMut<'_>, Denied> {
+        self.0.section_mut(at)
     }
 }
 
@@ -529,17 +578,8 @@ fn picks<'a>(
     }
 }
 
-fn bench_world() -> Option<std::ffi::OsString> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a bench takes the path of its input from the environment"
-    )]
-    let world = std::env::var_os("MCRS_BENCH_WORLD");
-    world
-}
-
 fn random_ticks_on_a_save(c: &mut Criterion) {
-    let Some(world) = bench_world() else {
+    let Some(world) = std::env::var_os("MCRS_BENCH_WORLD") else {
         println!(
             "skipped: MCRS_BENCH_WORLD names no world directory (a save upgraded to the current save format)"
         );
@@ -559,13 +599,9 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
         world: mut ecs,
         dimension,
     } = load(Path::new(&world), &area, definitions, &table);
-    let mut state: SystemState<(WorldViewMut, Query<&SectionSimulation>)> =
-        SystemState::new(&mut ecs);
-    let (mut blocks, simulations) = state.get_mut(&mut ecs).expect("valid params");
-    let mut volume = CellVolume {
-        view: blocks.get_mut(dimension).expect("a dimension"),
-        simulation: simulations.get(dimension).ok(),
-    };
+    let mut state: SystemState<WorldViewMut> = SystemState::new(&mut ecs);
+    let mut blocks = state.get_mut(&mut ecs).expect("valid params");
+    let mut volume = SavedVolume(blocks.get_mut(dimension).expect("a dimension"));
     let config = KernelConfig::default();
     let facts = facts(states()).expect("the states fit the table");
     let seed = StreamSeed::new(4, &format!("minecraft:{}", area.dimension));
@@ -574,7 +610,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
     let mut shard = BlockShard::new();
     let mut block_ticks = TickQueue::new();
     let mut fluid_ticks = TickQueue::new();
-    let mut scratch = TileScratch::new();
+    let mut scratch = TileScratch::default();
     let mut out = StepOutput::default();
     let mut now = 0;
     for handler in [Handler::OneRead, Handler::FullBox] {
@@ -595,7 +631,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
             now += 1;
             out.clear();
             volume
-                .view
+                .0
                 .random_ticks_mut()
                 .expect("the world holds a random tick index")
                 .draw(

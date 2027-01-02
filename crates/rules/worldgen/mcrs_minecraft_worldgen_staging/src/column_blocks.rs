@@ -26,20 +26,11 @@ impl ColumnBlocks {
         self.cells.fill(VoxelId::default());
     }
 
-    pub fn from_sections(
-        sections: &[Option<(BlockPalette, BiomePalette)>],
-        layout: ColumnLayout,
-    ) -> Self {
-        let mut column = Self::new(layout);
-        column.unpack(sections);
-        column
-    }
-
     pub fn unpack(&mut self, sections: &[Option<(BlockPalette, BiomePalette)>]) {
         let (slices, _) = self.cells.as_chunks_mut::<{ Self::SECTION_VOLUME }>();
         for (section, cells) in sections.iter().zip(slices) {
             let Some((blocks, _)) = section else { continue };
-            match &blocks.0 {
+            match &blocks {
                 PalettedContainer::Homogeneous(value) => cells.fill(*value),
                 PalettedContainer::Heterogeneous(data) => {
                     if let Ok(cube) = <&[VoxelId; Self::SECTION_VOLUME]>::try_from(
@@ -255,7 +246,7 @@ impl ColumnBlocks {
             .map(|cells| {
                 let first = cells.first().copied().unwrap_or_default();
                 if cells.iter().all(|&cell| cell == first) {
-                    return BlockPalette::homogeneous(first);
+                    return BlockPalette::Homogeneous(first);
                 }
                 let mut cube = Box::new(
                     [[[VoxelId::default(); SectionPos::SIZE]; SectionPos::SIZE]; SectionPos::SIZE],
@@ -268,7 +259,7 @@ impl ColumnBlocks {
                 {
                     *slot = cell;
                 }
-                BlockPalette::from_cube(cube)
+                BlockPalette::from_cube(&cube)
             })
             .collect()
     }
@@ -282,14 +273,6 @@ impl ColumnBlocks {
             .zip(biomes)
             .map(|(blocks, biomes)| Some((blocks, biomes.clone())))
             .collect()
-    }
-
-    pub fn write_back(&self, sections: &mut [Option<(BlockPalette, BiomePalette)>]) {
-        for (section, palette) in sections.iter_mut().zip(self.block_palettes()) {
-            if let Some((blocks, _)) = section {
-                *blocks = palette;
-            }
-        }
     }
 }
 

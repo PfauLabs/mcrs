@@ -1,4 +1,3 @@
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     CUBE_REMOVED_776, CUBE_SIZE_775, CUBE_SIZE_776,
@@ -8,6 +7,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEntry, DataPacket, Handled, Walks, entity_ref, entity_type, map_entity_data,
     map_entity_value,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::particle::particle;
 use crate::stack;

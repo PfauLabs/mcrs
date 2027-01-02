@@ -19,12 +19,13 @@ use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_motion_state::{Transform as PhysicsTransform, Velocity};
-use mcrs_minecraft_protocol::{VarInt, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAttack, ServerboundPlayerAction, ServerboundPunch, ServerboundSpectatorAction,
 };
 use mcrs_minecraft_volume::BlockVolume;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::attack_counter_plugin::{self, AttackCounterPlugin};
@@ -66,7 +67,7 @@ impl Plugin for BlockBreakingPlugin {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outgoing {
+enum Outgoing {
     Start {
         pos: BlockPos,
         face: Direction,
@@ -78,7 +79,7 @@ pub enum Outgoing {
     Stab,
 }
 
-pub trait BreakWorld {
+trait BreakWorld {
     fn is_air(&self, pos: BlockPos) -> bool;
 
     fn predict_break(&mut self, pos: BlockPos) -> i32;
@@ -95,7 +96,7 @@ pub trait BreakWorld {
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Attack {
+struct Attack {
     break_delay: u8,
     miss_cooldown: u32,
 }
@@ -292,7 +293,10 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                     None => 0,
                     Some(entity) => match self.targets.get(entity) {
                         Ok((_, target, ..)) => target.network_id.saturating_add(1),
-                        Err(_) => return,
+                        Err(error) => {
+                            debug!(%error, "the entity to spectate left before the click");
+                            return;
+                        }
                     },
                 };
                 self.connection.write_packet(&ServerboundSpectatorAction {

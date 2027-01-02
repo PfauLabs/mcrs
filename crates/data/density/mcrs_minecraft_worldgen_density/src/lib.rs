@@ -8,7 +8,7 @@ pub mod gradient;
 mod lattice;
 pub mod noise_node;
 pub mod program;
-pub mod program_shape_error;
+pub mod program_error;
 pub mod spline;
 mod window;
 

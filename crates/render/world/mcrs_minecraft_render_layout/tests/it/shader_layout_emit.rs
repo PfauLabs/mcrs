@@ -36,7 +36,11 @@ fn generate_draw_arg_row(out: &mut String) {
         let _ = writeln!(out, "    {variant} = {index},");
     }
     out.push_str("}\n\nimpl DrawArgRow {\n");
-    let _ = writeln!(out, "    pub const COUNT: usize = {};", DRAW_ARG_ROWS.len());
+    let _ = writeln!(
+        out,
+        "    pub(crate) const COUNT: usize = {};",
+        DRAW_ARG_ROWS.len()
+    );
     out.push_str("    pub const TOTAL_SLOTS: usize = Self::COUNT * DrawKind::COUNT;\n");
     out.push_str("    pub(crate) const DRAW_ARGS_BYTES: u64 = size_of::<DrawArgs>() as u64;\n\n");
     out.push_str("    #[must_use]\n    pub const fn index(self) -> usize {\n        self as usize\n    }\n\n");
@@ -614,6 +618,7 @@ fn emit_world_text_bindings(out: &mut String) {
         WORLD_TEXT_TEXTURES_BINDINGS,
         None,
     );
+    *out = out.replace("    pub fn ", "    pub(crate) fn ");
 }
 
 fn emit_block_outline_bindings(out: &mut String) {
@@ -819,10 +824,6 @@ fn generate_wesl_files() -> Vec<(&'static str, String)> {
     ]
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "MCRS_BLESS rewrites generated layout files only when requested by the developer"
-)]
 fn bless_or_check(path: &Path, generated: &str) {
     if std::env::var("MCRS_BLESS").is_ok_and(|value| value == "1") {
         std::fs::write(path, generated).expect("cannot rewrite generated layout file");

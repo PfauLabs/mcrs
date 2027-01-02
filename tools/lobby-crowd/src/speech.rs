@@ -2,14 +2,14 @@ use bytes::{BufMut, BytesMut};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_protocol::table::{PacketNames, row_of};
 use mcrs_minecraft_protocol::{
-    ConnectionState, Decode, Encode, PROTOCOL_1_21_4, PROTOCOL_1_21_11, PROTOCOL_26_1,
-    PROTOCOL_26_2, Packet, VarInt,
+    ConnectionState, PROTOCOL_1_21_4, PROTOCOL_1_21_11, PROTOCOL_26_1, PROTOCOL_26_2, Packet,
 };
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundPunch,
 };
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 pub(crate) const UNKNOWN_PACKET: i32 = i32::MAX;
 

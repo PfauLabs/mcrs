@@ -16,6 +16,11 @@ the prefix `mcrs_minecraft_`.
 **Superseded in part**: the crate `mcrs_minecraft_body_grid`, `BodyGrid` and `TileBodies` no longer
 exist. The push, `PushRow` (earlier `GridRow`) and `PushFlags` (earlier `GridFlags`) are in
 `mcrs_minecraft_collision_query`. See [RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+The server part of a player (`server_part`, `server_jump`, `ServerCopy`) and the limit of a piston
+move (`limit_piston`, `PistonSums`) no longer exist, because no production code called them. The
+query `query_colliders` and its types `SourcedCollider`, `ColliderSource`, `EntityCollider` and
+`QueryVariant` are also deleted.
+Determination 1 and the section "Three items have no production caller" are superseded.
 
 ## Problem
 
@@ -75,6 +80,9 @@ the witnesses.
 `MIN_PUSH_DISTANCE`.
 
 ### Three items have no production caller
+
+**Superseded**: the repository keeps no code without a production caller. The three items are
+deleted. The specification keeps their rules.
 
 `server_part` with `server_jump`, `ColliderEnds`, and `limit_piston` with `PistonSums` have
 callers only in `tests/it`. `docs/physics-architecture.md` plans a caller for each of them:
@@ -177,7 +185,7 @@ the new directory, and a check of `motion_state` as a vocabulary. The author app
 and proposes the results of points 1, 3 and 5. The author finds no point that needs a further
 ruling. The points settle the four open questions of the first text.
 
-1. **`server_part.rs` goes to `move_predict`.** The file is the server part of the copy of a
+1. (Superseded: the file is deleted.) **`server_part.rs` goes to `move_predict`.** The file is the server part of the copy of a
    player. The movement checks with a world (L2) read that copy, and `move_predict` holds L2.
    `move_predict` already depends on the player tick and on the push, and no crate depends on
    `move_predict`. Thus each pair keeps its witness. `move_predict` goes from 11 to 12 entries.

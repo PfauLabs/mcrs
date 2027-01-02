@@ -21,9 +21,7 @@ use mcrs_minecraft_worldgen::beard::BeardifierPlacement;
 use mcrs_minecraft_worldgen::router::{build_dimension_router, dimension_beardifier_placement};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
-use mcrs_minecraft_worldgen_density_router::{
-    CompileError, NoiseRouter, NoiseTerrain, RouterBuild,
-};
+use mcrs_minecraft_worldgen_density_router::{CompileError, NoiseRouter, NoiseTerrain};
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeTableError, ColumnBiomes, StructureIndex, extent, origin_needs_spawn,
 };
@@ -37,7 +35,6 @@ pub struct TerrainInputs<'a> {
     pub registries: &'a Registries,
     pub blocks: &'a Blocks,
     pub seed: u64,
-    pub build: RouterBuild,
 }
 
 pub struct NoiseCarvers<'a> {
@@ -50,7 +47,7 @@ pub struct TerrainPlan {
     terrain: Arc<NoiseTerrain>,
     material: Arc<MaterialProgram>,
     blocks: Arc<BlockDefinitions>,
-    biome_source: Arc<BiomeSource>,
+    biome_source: BiomeSource,
     biomes: ColumnBiomes,
     predicates: HeightmapPredicates,
     carvers: Option<Arc<CarverBiomeTable>>,
@@ -134,14 +131,9 @@ impl TerrainPlan {
             settings,
             structures,
         )?;
-        let (terrain, material) = build_router(
-            inputs.registries,
-            settings,
-            inputs.seed,
-            inputs.build,
-            &inputs.blocks.0,
-        )
-        .map_err(TerrainPlanError::RouterCompile)?;
+        let (terrain, material) =
+            build_router(inputs.registries, settings, inputs.seed, &inputs.blocks.0)
+                .map_err(TerrainPlanError::RouterCompile)?;
         origin_needs_spawn(structures, &terrain.router).map_err(|error| {
             TerrainPlanError::OriginNeedsSpawn {
                 dimension: dimension.clone(),
@@ -162,7 +154,7 @@ impl TerrainPlan {
             terrain: Arc::new(terrain),
             material: Arc::new(material),
             blocks: Arc::clone(&inputs.blocks.0),
-            biome_source: Arc::new(generator.biome_source.clone()),
+            biome_source: generator.biome_source.clone(),
             biomes,
             predicates: tables.predicates.clone(),
             carvers: table.map(Arc::new),
@@ -185,7 +177,7 @@ impl TerrainPlan {
         let blocks = &self.blocks;
         let biome = &self.biome_source;
         let fill_ids = &self.fill_ids;
-        let generator = match biome.as_ref() {
+        let generator = match biome {
             BiomeSource::Beta { lookup, .. } => ColumnGenerator::Beta {
                 ids: BetaCaveBlockIds::resolve(blocks),
                 lookup: Arc::clone(lookup),
@@ -229,7 +221,7 @@ impl TerrainContext {
         }
     }
 
-    pub fn height_context(&self) -> HeightContext {
+    fn height_context(&self) -> HeightContext {
         extent(&self.terrain.router)
     }
 
@@ -347,18 +339,17 @@ fn carver_table(
     }
 }
 
-pub fn build_router(
+fn build_router(
     registries: &Registries,
     settings: &NoiseGeneratorSettings,
     seed: u64,
-    build: RouterBuild,
     blocks: &BlockDefinitions,
 ) -> Result<(NoiseTerrain, MaterialProgram), CompileError> {
     let block = |state: &_| try_resolve_state(blocks, state).map(|state| state.number().into());
-    build_dimension_router(registries, settings, seed, build, &block)
+    build_dimension_router(registries, settings, seed, &block)
 }
 
-pub fn refuse_misplaced_beardifier(
+fn refuse_misplaced_beardifier(
     registries: &Registries,
     dimension: &ResourceLocationBuf,
     settings_name: &ResourceLocationBuf,

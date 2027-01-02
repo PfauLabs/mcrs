@@ -1,12 +1,12 @@
-use crate::EntityCollider;
 use crate::PushRow;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::Collider;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scratch {
     pub(crate) colliders: Vec<Collider>,
     pub(crate) step_colliders: Vec<Collider>,
-    pub entities: Vec<EntityCollider>,
+    pub entities: Vec<Aabb>,
     pub(crate) lines: Vec<f64>,
     pub(crate) candidates: Vec<f32>,
     pub neighbours: Vec<PushRow>,

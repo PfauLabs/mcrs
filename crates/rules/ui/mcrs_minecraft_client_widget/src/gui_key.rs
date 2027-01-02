@@ -29,7 +29,7 @@ impl GuiKey {
     }
 
     #[must_use]
-    pub const fn edit(self, modifiers: KeyModifiers) -> Option<Edit> {
+    pub(crate) const fn edit(self, modifiers: KeyModifiers) -> Option<Edit> {
         let step = modifiers.step();
         let anchor = modifiers.anchor();
         match self {

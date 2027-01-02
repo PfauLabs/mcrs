@@ -54,7 +54,10 @@ pub(crate) fn font_textures(definitions: &Files) -> BTreeSet<String> {
     textures
 }
 
-pub fn font_files(directory: &Directory, chunks: &[(u64, &[u8])]) -> Result<Files, JarError> {
+pub(crate) fn font_files(
+    directory: &Directory,
+    chunks: &[(u64, &[u8])],
+) -> Result<Files, JarError> {
     let mut files = directory.unpack(chunks, is_font_definition)?;
     let textures = font_textures(&files);
     files.extend(directory.unpack(chunks, |name| textures.contains(name))?);

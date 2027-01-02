@@ -4,7 +4,7 @@ use crate::mask::CarvingMask;
 use crate::water::{WaterMask, water_abort_scan};
 
 #[derive(Clone, Copy)]
-pub enum CarveShape<'a> {
+pub(crate) enum CarveShape<'a> {
     Cave {
         floor_level: f64,
     },
@@ -14,7 +14,7 @@ pub enum CarveShape<'a> {
     },
 }
 
-pub fn carve_ellipsoid(
+pub(crate) fn carve_ellipsoid(
     chunk_x: i32,
     chunk_z: i32,
     x: f64,
@@ -94,7 +94,7 @@ pub fn carve_ellipsoid(
 
 pub const SOURCE_RADIUS: i32 = 8;
 
-pub fn can_reach(
+fn can_reach(
     chunk_x: i32,
     chunk_z: i32,
     x: f64,
@@ -110,7 +110,7 @@ pub fn can_reach(
     dx * dx + dz * dz - remaining * remaining <= reach * reach
 }
 
-pub trait CarveTarget {
+pub(crate) trait CarveTarget {
     type Live: Copy;
 
     fn live(&self, source_x: i32, source_z: i32) -> Self::Live;
@@ -215,7 +215,7 @@ impl CarveTarget for SingleColumn<'_> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Columns(u64);
+pub(crate) struct Columns(u64);
 
 impl Columns {
     #[inline]
@@ -233,7 +233,7 @@ pub struct Region<'a> {
 }
 
 impl<'a> Region<'a> {
-    pub const MAX_WIDTH: i32 = 8;
+    const MAX_WIDTH: i32 = 8;
 
     pub fn new(
         origin_x: i32,
@@ -367,8 +367,8 @@ mod tests {
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_trig::Sine;
-
     use mcrs_minecraft_value_provider::HeightContext;
+
     use mcrs_minecraft_worldgen_fixtures::read;
 
     fn overworld() -> HeightContext {
@@ -677,25 +677,16 @@ mod tests {
         use super::*;
 
         #[test]
-        #[expect(
-            clippy::excessive_nesting,
-            reason = "checks the region slot against the column mask at every width and origin"
-        )]
         fn a_region_slot_equals_its_columns_mask_at_every_width_and_origin() {
+            let regions = [1, 2, 3, 4, 8].map(|width| [-width, -1, 0].map(|at| (width, at)));
             let mut carved = [0usize; 3];
             for (index, name) in CARVERS.iter().enumerate() {
                 let config = shipped(name);
                 for seed in [12345, 845, 7] {
-                    for width in [1, 2, 3, 4, 8] {
-                        for origin in [-width, -1, 0] {
-                            carved[index] += compare_region_with_columns(
-                                &config,
-                                index,
-                                seed,
-                                width,
-                                (origin, 3 - origin),
-                            );
-                        }
+                    for &(width, origin) in regions.as_flattened() {
+                        let origin = (origin, 3 - origin);
+                        carved[index] +=
+                            compare_region_with_columns(&config, index, seed, width, origin);
                     }
                 }
             }

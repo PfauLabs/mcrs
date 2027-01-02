@@ -36,7 +36,6 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
-mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
@@ -66,6 +65,3 @@ mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_world.workspace = true
-
-[features]
-world-access = []

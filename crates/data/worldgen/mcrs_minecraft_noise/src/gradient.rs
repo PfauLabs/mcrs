@@ -2,7 +2,7 @@ use crate::jmath::{lerp, mul_add, mul_add64};
 use crate::sample_grid::SampleGrid;
 use mcrs_minecraft_random::Random;
 
-pub trait NoiseFloat:
+pub(crate) trait NoiseFloat:
     Copy + std::ops::Add<Output = Self> + std::ops::Sub<Output = Self> + std::ops::Mul<Output = Self>
 {
     const GRAD_FLAT: [Self; 64];
@@ -10,14 +10,6 @@ pub trait NoiseFloat:
     fn from_f64(value: f64) -> Self;
 
     fn grad_dot_at(index: usize, x: Self, y: Self, z: Self) -> Self;
-
-    fn grad_dot_xz_at(index: usize, x: Self, z: Self) -> Self;
-
-    #[inline(always)]
-    fn grad_y_at(index: usize) -> Self {
-        let [_, y, _] = Self::gradient_at(index);
-        y
-    }
 
     #[inline(always)]
     fn gradient_at(index: usize) -> [Self; 3] {
@@ -60,12 +52,6 @@ impl NoiseFloat for f64 {
         let [gx, gy, gz] = Self::gradient_at(index);
         mul_add64(gz, z, mul_add64(gy, y, gx * x))
     }
-
-    #[inline(always)]
-    fn grad_dot_xz_at(index: usize, x: f64, z: f64) -> f64 {
-        let [gx, _, gz] = Self::gradient_at(index);
-        mul_add64(gz, z, gx * x)
-    }
 }
 
 impl NoiseFloat for f32 {
@@ -80,12 +66,6 @@ impl NoiseFloat for f32 {
     fn grad_dot_at(index: usize, x: f32, y: f32, z: f32) -> f32 {
         let [gx, gy, gz] = Self::gradient_at(index);
         gz.mul_add(z, gy.mul_add(y, gx * x))
-    }
-
-    #[inline(always)]
-    fn grad_dot_xz_at(index: usize, x: f32, z: f32) -> f32 {
-        let [gx, _, gz] = Self::gradient_at(index);
-        gz.mul_add(z, gx * x)
     }
 }
 
@@ -102,18 +82,22 @@ impl GradientNoise {
         &self.perms
     }
 
-    pub fn from_random<T: Random>(random: &mut T) -> Self {
+    pub(crate) fn from_random<T: Random>(random: &mut T) -> Self {
         Self::from_random_scaled(random, 256.0)
     }
 
-    pub fn from_random_scaled<T: Random>(random: &mut T, offset_scale: f64) -> Self {
+    pub(crate) fn from_random_scaled<T: Random>(random: &mut T, offset_scale: f64) -> Self {
         let offset_x = random.next_f64() * offset_scale;
         let offset_y = random.next_f64() * offset_scale;
         let offset_z = random.next_f64() * offset_scale;
         let mut perms: [u8; 256] = std::array::from_fn(|i| i as u8);
-        for i in 0..256 {
-            let j = random.next_u32_bound(256 - i);
-            perms.swap(i as usize, (i + j) as usize);
+        let mut rest = perms.as_mut_slice();
+        while let Some((slot, tail)) = rest.split_first_mut() {
+            let ahead = random.next_u32_bound(tail.len() as u32 + 1) as usize;
+            if let Some(other) = ahead.checked_sub(1).and_then(|at| tail.get_mut(at)) {
+                std::mem::swap(slot, other);
+            }
+            rest = tail;
         }
         Self {
             perms,
@@ -123,7 +107,11 @@ impl GradientNoise {
         }
     }
 
-    pub fn octaves<T>(random: &mut T, first_octave: i32, amplitudes: &[f64]) -> Vec<Option<Self>>
+    pub(crate) fn octaves<T>(
+        random: &mut T,
+        first_octave: i32,
+        amplitudes: &[f64],
+    ) -> Vec<Option<Self>>
     where
         T: Random + Clone,
     {
@@ -230,7 +218,7 @@ impl GradientNoise {
 }
 
 #[inline(always)]
-pub fn wrap(value: f64) -> f64 {
+pub(crate) fn wrap(value: f64) -> f64 {
     const FACTOR: f64 = 3.3554432E7;
     const HALF: f64 = 1.6777216E7;
     if (-HALF..HALF).contains(&value) {
@@ -430,7 +418,7 @@ impl GradientNoise {
 }
 
 impl GradientNoise {
-    pub fn legacy_fill(
+    pub(crate) fn legacy_fill(
         &self,
         out: &mut [f32],
         offset: [f64; 3],
@@ -574,19 +562,20 @@ pub(crate) struct Plane {
 #[cfg(any(test, feature = "fast"))]
 impl Plane {
     #[inline(always)]
+    fn corner(index: usize, x: f32, z: f32) -> (f32, f32) {
+        let [gx, gy, gz] = f32::gradient_at(index);
+        (gz.mul_add(z, gx * x), gy)
+    }
+
+    #[inline(always)]
     fn new(grads: [usize; 4], local_x: f32, local_z: f32, fade_x: f32, fade_z: f32) -> Self {
         let [g00, g10, g01, g11] = grads;
         let x1 = local_x - 1.0;
         let z1 = local_z - 1.0;
-        let c00 = f32::grad_dot_xz_at(g00, local_x, local_z);
-        let c10 = f32::grad_dot_xz_at(g10, x1, local_z);
-        let c01 = f32::grad_dot_xz_at(g01, local_x, z1);
-        let c11 = f32::grad_dot_xz_at(g11, x1, z1);
-
-        let y00 = f32::grad_y_at(g00);
-        let y10 = f32::grad_y_at(g10);
-        let y01 = f32::grad_y_at(g01);
-        let y11 = f32::grad_y_at(g11);
+        let (c00, y00) = Self::corner(g00, local_x, local_z);
+        let (c10, y10) = Self::corner(g10, x1, local_z);
+        let (c01, y01) = Self::corner(g01, local_x, z1);
+        let (c11, y11) = Self::corner(g11, x1, z1);
 
         Self {
             at_0: lerp(fade_z, lerp(fade_x, c00, c10), lerp(fade_x, c01, c11)),

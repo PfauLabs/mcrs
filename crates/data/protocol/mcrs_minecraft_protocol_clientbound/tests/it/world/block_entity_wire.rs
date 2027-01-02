@@ -1,8 +1,8 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::Compound;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkDataBlockEntity;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEntityData;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::BlockPos;
 use std::borrow::Cow;
 

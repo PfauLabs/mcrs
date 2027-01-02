@@ -1,24 +1,26 @@
 use std::collections::hash_map::Entry;
 use std::sync::Arc;
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
-use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, ColumnHeights, PalettedContainer, SectionStates, VoxelId};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 
 use crate::block::LightRegistry;
+use crate::epoch::{LightJob, LightUpdate, PublishedLight};
+use crate::field::{BlockSnapshot, FieldLayout};
+use crate::field_area::FieldArea;
 use crate::level::{BlockColumn, LightBounds, SECTION_WIDTH};
-use crate::region::Influence;
+use crate::region::{Influence, Regions};
+use crate::sky_floor::SkyFloor;
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_volume::{Access, BlockVolume, ColumnLayout, SectionBox, Unavailable, Volume};
 use mcrs_minecraft_volume_paletted::{PalettedSection, Snapshot};
 
-pub type SectionBlocks = VoxelPalette<BlockStateId, { SectionPos::SIZE }>;
-
 #[derive(Clone, Debug)]
 pub struct Section {
     pub entity: u64,
-    pub blocks: Arc<SectionBlocks>,
+    pub blocks: ChunkBlocks,
     pub block_light: LightStorage,
     pub sky_light: LightStorage,
     pub lit: bool,
@@ -26,7 +28,7 @@ pub struct Section {
 }
 
 impl Section {
-    pub fn new(registry: &LightRegistry, entity: u64, blocks: Arc<SectionBlocks>) -> Self {
+    pub(crate) fn new(registry: &LightRegistry, entity: u64, blocks: ChunkBlocks) -> Self {
         let emits = holds_emitter(registry, &blocks);
         Self {
             entity,
@@ -39,50 +41,13 @@ impl Section {
     }
 }
 
-pub(crate) fn holds_emitter(registry: &LightRegistry, blocks: &SectionBlocks) -> bool {
-    match &blocks.0 {
+pub(crate) fn holds_emitter(registry: &LightRegistry, blocks: &SectionStates) -> bool {
+    match blocks {
         PalettedContainer::Homogeneous(block) => !registry.emission((*block).into()).is_zero(),
         PalettedContainer::Heterogeneous(data) => data
             .entries()
             .iter()
             .any(|entry| !registry.emission(entry.value.into()).is_zero()),
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct SkyFloor {
-    lowest_source_y: Box<[i32; SectionPos::AREA]>,
-}
-
-impl SkyFloor {
-    pub const NO_SOURCES: i32 = i32::MAX;
-
-    pub(crate) fn new(default_y: i32) -> Self {
-        Self {
-            lowest_source_y: Box::new([default_y; SectionPos::AREA]),
-        }
-    }
-
-    fn index(column: BlockColumn) -> usize {
-        ((column.x as usize) & SectionPos::MASK)
-            | (((column.z as usize) & SectionPos::MASK) << SectionPos::BITS)
-    }
-
-    pub fn get(&self, column: BlockColumn) -> i32 {
-        self.lowest_source_y
-            .get(Self::index(column))
-            .copied()
-            .unwrap_or(Self::NO_SOURCES)
-    }
-
-    pub fn is_source(&self, x: i32, y: i32, z: i32) -> bool {
-        y >= self.get(BlockColumn { x, z })
-    }
-
-    fn set(&mut self, column: BlockColumn, y: i32) {
-        if let Some(floor) = self.lowest_source_y.get_mut(Self::index(column)) {
-            *floor = y;
-        }
     }
 }
 
@@ -95,12 +60,12 @@ pub enum Edit {
     LoadSection {
         pos: SectionPos,
         entity: u64,
-        blocks: Arc<SectionBlocks>,
+        blocks: ChunkBlocks,
     },
     ReplaceSection {
         pos: SectionPos,
         entity: u64,
-        blocks: Arc<SectionBlocks>,
+        blocks: ChunkBlocks,
     },
     UnloadSection {
         pos: SectionPos,
@@ -126,7 +91,7 @@ impl Edit {
 #[derive(Clone, Copy)]
 enum SkyColumnSection<'a> {
     Uniform(VoxelId),
-    Blocks(&'a SectionBlocks),
+    Blocks(&'a SectionStates),
 }
 
 #[derive(Default)]
@@ -176,10 +141,6 @@ impl LightWorld {
         self.sections.get_mut(&pos)
     }
 
-    pub fn loaded_sections(&self) -> impl Iterator<Item = (&SectionPos, &Section)> {
-        self.sections.iter()
-    }
-
     pub(crate) fn insert_section(&mut self, pos: SectionPos, section: Section) -> bool {
         let replaced = self.sections.insert(pos, section).is_some();
         let column = self.columns.entry(ColumnPos::from(pos)).or_default();
@@ -217,16 +178,6 @@ impl LightWorld {
         self.columns.get(&column)?.surface.as_deref()
     }
 
-    pub fn block_at(&self, pos: BlockPos) -> VoxelId {
-        if self.bounds.is_outside(pos.y) {
-            return self.registry.outside();
-        }
-        match self.sections.get(&SectionPos::from(pos)) {
-            Some(section) => section.blocks.get(LocalPos::from(pos)).into(),
-            None => self.registry.unloaded(),
-        }
-    }
-
     pub(crate) fn is_outside_world(&self, pos: SectionPos) -> bool {
         self.bounds.is_outside(pos.y * SECTION_WIDTH)
     }
@@ -249,7 +200,7 @@ impl LightWorld {
         let previous = self.sky_floor(column);
         let section_column = column.section_column();
         let floor = self.scan_sky_floor(
-            self.registry.outside(),
+            VoxelId::OUTSIDE,
             self.sky_column_top_down(section_column),
             local_x_of(column),
             local_z_of(column),
@@ -322,7 +273,7 @@ impl LightWorld {
         self.bounds.light_sections().rev().map(move |section_y| {
             let pos = SectionPos::new(section_column.x, section_y, section_column.z);
             let section = match self.sections.get(&pos) {
-                Some(section) => match &section.blocks.0 {
+                Some(section) => match &*section.blocks {
                     PalettedContainer::Homogeneous(block) => {
                         SkyColumnSection::Uniform((*block).into())
                     }
@@ -330,10 +281,8 @@ impl LightWorld {
                         SkyColumnSection::Blocks(&section.blocks)
                     }
                 },
-                None if self.is_outside_world(pos) => {
-                    SkyColumnSection::Uniform(self.registry.outside())
-                }
-                None => SkyColumnSection::Uniform(self.registry.unloaded()),
+                None if self.is_outside_world(pos) => SkyColumnSection::Uniform(VoxelId::OUTSIDE),
+                None => SkyColumnSection::Uniform(VoxelId::UNLOADED),
             };
             (section_y, section)
         })
@@ -368,7 +317,7 @@ impl LightWorld {
                 },
                 SkyColumnSection::Blocks(blocks) if section_y * SECTION_WIDTH >= surface => {
                     let air = blocks
-                        .get(LocalPos::new(local_x, SectionPos::MASK as u8, local_z))
+                        .get_local(LocalPos::new(local_x, SectionPos::MASK as u8, local_z))
                         .into();
                     match top(air) {
                         Ok(block) => above = block,
@@ -377,7 +326,9 @@ impl LightWorld {
                 }
                 SkyColumnSection::Blocks(blocks) => {
                     for local_y in (0..SectionPos::SIZE as u8).rev() {
-                        let below = blocks.get(LocalPos::new(local_x, local_y, local_z)).into();
+                        let below = blocks
+                            .get_local(LocalPos::new(local_x, local_y, local_z))
+                            .into();
                         if self.registry.breaks_sky_column(above, below) {
                             return section_y * SECTION_WIDTH + i32::from(local_y) + 1;
                         }
@@ -393,7 +344,7 @@ impl LightWorld {
         &self,
         mut stack: &'s [(i32, SkyColumnSection<'a>)],
     ) -> (&'s [(i32, SkyColumnSection<'a>)], VoxelId) {
-        let mut above = self.registry.outside();
+        let mut above = VoxelId::OUTSIDE;
         while let Some(((_, SkyColumnSection::Uniform(block)), below)) = stack.split_first() {
             if self.registry.breaks_sky_column(above, *block)
                 || self.registry.breaks_sky_column(*block, *block)
@@ -415,6 +366,172 @@ impl LightWorld {
                 z: base_z + dz,
             })
         })
+    }
+
+    pub fn apply_edits(
+        &mut self,
+        edits: impl IntoIterator<Item = Edit>,
+    ) -> Vec<(ColumnPos, Influence)> {
+        let mut work = Vec::new();
+        let mut columns_to_rescan: FxHashSet<ColumnPos> = FxHashSet::default();
+
+        for edit in edits {
+            let column = edit.column();
+            let influence = match edit {
+                Edit::SetBlock { pos, block } => self.edit_block(pos, block),
+                Edit::LoadSection {
+                    pos,
+                    entity,
+                    blocks,
+                } => {
+                    let section = Section::new(self.registry(), entity, blocks);
+                    let replaced = self.insert_section(pos, section);
+                    columns_to_rescan.insert(column);
+                    Some(if replaced {
+                        Influence::new(pos.blocks())
+                    } else {
+                        Influence::loaded(pos)
+                    })
+                }
+                Edit::ReplaceSection {
+                    pos,
+                    entity,
+                    blocks,
+                } => {
+                    let section = Section::new(self.registry(), entity, blocks);
+                    self.insert_section(pos, section);
+                    columns_to_rescan.insert(column);
+                    Some(Influence::new(pos.blocks()))
+                }
+                Edit::UnloadSection { pos } => self.remove_section(pos).map(|_| {
+                    columns_to_rescan.insert(column);
+                    Influence::new(pos.blocks())
+                }),
+                Edit::SetColumnSurface { column, surface } => {
+                    self.set_column_surface(column, surface);
+                    None
+                }
+            };
+            if let Some(influence) = influence {
+                work.push((column, influence));
+            }
+        }
+
+        for column in columns_to_rescan {
+            if let Some(influence) = self.rescan_column(column) {
+                work.push((column, influence));
+            }
+        }
+
+        work
+    }
+
+    pub fn prepare_batch(
+        &mut self,
+        influences: impl IntoIterator<Item = Influence>,
+    ) -> Option<LightJob> {
+        let mut regions = Regions::default();
+        for influence in influences {
+            regions.push(influence);
+        }
+
+        let influenced = regions.bounds()?;
+        let layout =
+            FieldLayout::new(FieldArea::covering(influenced.inflated(1)).within(self.bounds()));
+
+        let blocks = BlockSnapshot::of(&layout, &self.snapshot(layout.section_box()));
+        let mut published: Vec<Option<(LightStorage, LightStorage)>> =
+            Vec::with_capacity(layout.section_count());
+        let mut dark = self.registry().emission(VoxelId::OUTSIDE).is_zero();
+
+        for (_, section_pos) in layout.sections() {
+            match self.section(section_pos) {
+                Some(section) => {
+                    dark &= !section.emits && section.block_light == LightStorage::Empty;
+                    published.push(
+                        section
+                            .lit
+                            .then(|| (section.block_light.clone(), section.sky_light.clone())),
+                    );
+                }
+                None => published.push(None),
+            }
+        }
+
+        let sky_floors = (0..layout.column_count())
+            .map(|index| {
+                let pos = layout.section_pos(index);
+                self.sky_floors_of(ColumnPos::new(pos.x, pos.z))
+            })
+            .collect();
+        let erase_plan = regions.erase_plan(layout.cell_count() as u64, influenced);
+        Some(LightJob {
+            registry: Arc::clone(self.registry()),
+            blocks,
+            layout,
+            published,
+            erase_plan,
+            sky_floors,
+            dark,
+        })
+    }
+
+    pub fn apply(&mut self, update: LightUpdate) -> Vec<PublishedLight> {
+        let mut published = Vec::with_capacity(update.sections.len());
+        for section_light in update.sections {
+            let Some(section) = self.section_mut(section_light.pos) else {
+                continue;
+            };
+            if let Some(light) = &section_light.block_light {
+                section.block_light = light.clone();
+            }
+            if let Some(light) = &section_light.sky_light {
+                section.sky_light = light.clone();
+            }
+            section.lit = true;
+            published.push(PublishedLight {
+                entity: section.entity,
+                block_light: section_light.block_light,
+                sky_light: section_light.sky_light,
+            });
+        }
+        published
+    }
+
+    fn edit_block(&mut self, pos: BlockPos, block: BlockStateId) -> Option<Influence> {
+        let registry = Arc::clone(self.registry());
+        let section = self.section_mut(SectionPos::from(pos))?;
+        let old = section.blocks.get_local(LocalPos::from(pos));
+        if !registry.light_properties_differ(old.into(), block.into()) {
+            return None;
+        }
+        section
+            .blocks
+            .make_mut()
+            .set_local(LocalPos::from(pos), block);
+        if !registry.emission(block.into()).is_zero() {
+            section.emits = true;
+        } else if !registry.emission(old.into()).is_zero() {
+            section.emits = holds_emitter(&registry, &section.blocks);
+        }
+        self.forget_column_surface(ColumnPos::from(pos));
+
+        let column = BlockColumn { x: pos.x, z: pos.z };
+        let (old_floor, new_floor) = self.rescan_sky_floor(column);
+
+        let mut low = pos.y;
+        let mut high = pos.y;
+        if let Some((segment_low, segment_high)) = self.bounds().sky_flip_span(old_floor, new_floor)
+        {
+            low = low.min(segment_low);
+            high = high.max(segment_high);
+        }
+
+        let core = BoundingBox {
+            min: BlockPos::new(pos.x, low, pos.z),
+            max: BlockPos::new(pos.x, high, pos.z),
+        };
+        Some(Influence::new(core))
     }
 }
 
@@ -448,7 +565,7 @@ impl Volume for LightWorld {
 }
 
 impl LightWorld {
-    fn shared(&self, at: SectionPos) -> Result<&Arc<SectionBlocks>, Unavailable> {
+    fn shared(&self, at: SectionPos) -> Result<&ChunkBlocks, Unavailable> {
         match self.sections.get(&at) {
             Some(section) => Ok(&section.blocks),
             None if self.is_outside_world(at) => Err(Unavailable::Outside),
@@ -461,12 +578,12 @@ impl BlockVolume for LightWorld {
     type Section<'a> = PalettedSection<'a>;
 
     fn section(&self, at: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
-        self.shared(at).map(|blocks| PalettedSection(&blocks.0))
+        self.shared(at).map(|blocks| PalettedSection(blocks))
     }
 }
 
 impl LightWorld {
-    pub fn snapshot(&self, area: SectionBox) -> Snapshot {
+    pub(crate) fn snapshot(&self, area: SectionBox) -> Snapshot {
         Snapshot::take(area, self.column_layout(), |at| self.shared(at).cloned())
     }
 }

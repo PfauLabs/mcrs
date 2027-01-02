@@ -2,11 +2,7 @@ mod homes_plugin;
 
 use std::path::PathBuf;
 
-use bevy_app::{App, AppExit};
-use bevy_log::LogPlugin;
-use mcrs_minecraft_engine_connection::LoginMode;
-use mcrs_minecraft_engine_server::run_server_loop;
-use mcrs_minecraft_server::MinecraftServerPlugins;
+use bevy_app::AppExit;
 
 use crate::homes_plugin::{HomesPlugin, parse_places};
 
@@ -15,10 +11,7 @@ const WARPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/warps.txt");
 const HOMES: &str = "target/homes";
 
 fn main() -> AppExit {
-    let Ok(port) = std::env::args()
-        .nth(1)
-        .map_or(Ok(25565), |port| port.parse::<u16>())
-    else {
+    let Some(port) = mcrs_minecraft_demo_server::port(std::env::args_os().nth(1)) else {
         eprintln!("usage: mcrs_minecraft_homes [port]");
         return AppExit::error();
     };
@@ -32,30 +25,15 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(error) => {
-            eprintln!("the async runtime does not start: {error}");
-            return AppExit::error();
-        }
-    };
-    let _entered = runtime.enter();
-
-    let mut server = MinecraftServerPlugins::default();
-    server.network.bind_address.set_port(port);
-    server.network.login_mode = LoginMode::Offline;
-    "flat".clone_into(&mut server.worlds.preset);
-    // A local demo: the reader of the README runs `/arena create`.
-    server.worlds.default_op_level = 4;
-
-    let mut app = App::new();
-    app.add_plugins((
-        LogPlugin::default(),
-        server,
+    mcrs_minecraft_demo_server::run(
+        port,
+        |server| {
+            // A local demo: the reader of the README runs `/arena create`.
+            server.worlds.default_op_level = 4;
+        },
         HomesPlugin {
             homes: PathBuf::from(HOMES),
             warps,
         },
-    ));
-    run_server_loop(app)
+    )
 }

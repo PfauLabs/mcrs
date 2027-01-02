@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
@@ -8,20 +9,20 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_wire::Decode;
 
-use crate::command::commands::load_stone_column_at;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::PlayServer;
 use crate::mob::mob_ai::start_with;
-use crate::mob::mob_replication::mob_entities;
+use crate::mob::mob_replication::mobs_in;
 use crate::packet_viewer::PacketViewer;
 use crate::support::{chats, failed};
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_wire::Bounded;
 
 const HEALTH: u8 = 9;
 const FLOOR: f64 = 64.0;
@@ -107,7 +108,7 @@ fn health_entry(health: f32) -> MetadataEntry<'static> {
 #[test]
 fn trk_type_006_each_land_mob_is_shown_falls_and_is_hurt() {
     let (mut server, operator) = start_with(|_| {});
-    load_stone_column_at(&mut server, 0, 1);
+    queue_stone_column(&server, 0, 1);
     let mut viewer = PacketViewer::new();
     show(&mut viewer, server.ticks(operator, 2));
 
@@ -132,8 +133,8 @@ fn trk_type_006_each_land_mob_is_shown_falls_and_is_hurt() {
         );
     }
 
-    show(&mut viewer, server.ticks(operator, 100));
-    let fallen = positions(&mut server);
+    let (packets, fallen) = server.ticks_to(operator, 100, positions);
+    show(&mut viewer, packets);
     assert_eq!(fallen.len(), LAND_MOBS.len());
     for (&kind, _) in rows {
         assert_eq!(fallen[&kind].y, FLOOR, "{kind:?} lands on the stone");
@@ -167,7 +168,7 @@ fn trk_sum_002_summon_without_a_compound_makes_the_cat_the_wolf_and_the_frog() {
     let (mut server, operator) = start_with(|app| {
         app.insert_resource(WorldDifficulty::new(Difficulty::Peaceful));
     });
-    load_stone_column_at(&mut server, 0, 0);
+    queue_stone_column(&server, 0, 0);
     let kinds = [EntityType::Cat, EntityType::Frog, EntityType::Wolf];
     for (kind, x) in kinds.into_iter().zip([2, 6, 10]) {
         let line = format!("summon {} {x} 64 4", kind.as_static_str());
@@ -187,66 +188,61 @@ fn trk_sum_002_summon_without_a_compound_makes_the_cat_the_wolf_and_the_frog() {
         [failed("commands.summon.failed.peaceful")],
         "a peaceful world makes no monster"
     );
-    server.ticks(operator, 1);
-    assert!(positions(&mut server).into_keys().eq(kinds));
+    let (_, found) = server.ticks_to(operator, 1, positions);
+    assert!(found.into_keys().eq(kinds));
 }
 
 #[test]
 fn trk_life_006_a_world_that_turns_peaceful_removes_a_named_persistent_zombie_but_not_a_pig() {
     let (mut server, operator) = start_with(|_| {});
-    load_stone_column_at(&mut server, 0, 0);
+    queue_stone_column(&server, 0, 0);
     say(
         &mut server,
         operator,
         r#"summon minecraft:zombie 2 64 4 {PersistenceRequired:1b,CustomName:"Bob"}"#,
     );
     say(&mut server, operator, "summon minecraft:pig 6 64 4");
-    server.ticks(operator, 2);
-    assert!(
-        positions(&mut server)
-            .into_keys()
-            .eq([EntityType::Pig, EntityType::Zombie])
-    );
+    let (_, found) = server.ticks_to(operator, 2, positions);
+    assert!(found.into_keys().eq([EntityType::Pig, EntityType::Zombie]));
 
     server
         .app
         .insert_resource(WorldDifficulty::new(Difficulty::Peaceful));
-    server.ticks(operator, 2);
+    let (_, found) = server.ticks_to(operator, 2, positions);
 
-    assert!(positions(&mut server).into_keys().eq([EntityType::Pig]));
+    assert!(found.into_keys().eq([EntityType::Pig]));
 }
 
 #[test]
 fn trk_sum_008_summon_without_nbt_gives_the_follow_range_bonus_to_a_zombie_but_not_a_cave_spider() {
     let (mut server, operator) = start_with(|_| {});
-    load_stone_column_at(&mut server, 0, 0);
+    queue_stone_column(&server, 0, 0);
     let kinds = [EntityType::CaveSpider, EntityType::Zombie];
     for (kind, x) in kinds.into_iter().zip([2, 6]) {
         let line = format!("summon {} {x} 64 4", kind.as_static_str());
         say(&mut server, operator, &line);
     }
-    server.ticks(operator, 1);
-    let mobs = mob_entities(&mut server);
-    let bonus: BTreeMap<EntityType, bool> = mobs
-        .iter()
-        .map(|mob| {
-            let attributes = server
-                .world()
-                .get::<Attributes>(mob.entity)
-                .expect("a mob has attributes");
-            let instance = attributes
-                .instances()
-                .set()
-                .instance(Attribute::FollowRange);
-            let has_bonus = instance.is_some_and(|instance| {
-                instance
-                    .modifiers()
-                    .iter()
-                    .any(|modifier| modifier.id() == rl!("minecraft:random_spawn_bonus"))
-            });
-            (mob.entity_type, has_bonus)
-        })
-        .collect();
+    let (_, bonus) = server.ticks_to(operator, 1, |world| {
+        mobs_in(world)
+            .iter()
+            .map(|mob| {
+                let attributes = world
+                    .get::<Attributes>(mob.entity)
+                    .expect("a mob has attributes");
+                let instance = attributes
+                    .instances()
+                    .set()
+                    .instance(Attribute::FollowRange);
+                let has_bonus = instance.is_some_and(|instance| {
+                    instance
+                        .modifiers()
+                        .iter()
+                        .any(|modifier| modifier.id() == rl!("minecraft:random_spawn_bonus"))
+                });
+                (mob.entity_type, has_bonus)
+            })
+            .collect::<BTreeMap<EntityType, bool>>()
+    });
     assert_eq!(
         bonus,
         BTreeMap::from([(EntityType::CaveSpider, false), (EntityType::Zombie, true)])
@@ -262,8 +258,8 @@ fn say(server: &mut PlayServer, operator: Entity, line: &str) -> Vec<PacketPaylo
     )
 }
 
-fn positions(server: &mut PlayServer) -> BTreeMap<EntityType, DVec3> {
-    mob_entities(server)
+fn positions(world: &mut World) -> BTreeMap<EntityType, DVec3> {
+    mobs_in(world)
         .iter()
         .map(|mob| (mob.entity_type, mob.state.position))
         .collect()

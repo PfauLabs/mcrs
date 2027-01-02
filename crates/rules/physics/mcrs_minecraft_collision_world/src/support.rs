@@ -14,8 +14,6 @@ use mcrs_minecraft_collision_shape::Collider;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::SUPPORT_DEPTH;
 
-pub const SUPPORT_OFFSET: f32 = 1.0e-5;
-
 pub const EFFECT_OFFSET: f32 = 0.2;
 
 pub const MOVEMENT_OFFSET: f32 = 0.500_001;
@@ -86,7 +84,7 @@ fn nearest_block<W: CollisionWorld>(
     position: DVec3,
 ) -> Option<BlockPos> {
     let mut best: Option<(f64, BlockPos)> = None;
-    let _ = block_scan::scan(world, table, context, area, |collider, _| {
+    let _ = block_scan::scan(world, table, context, area, |collider| {
         if let Collider::Block { at, .. } = collider {
             let centre = at.as_dvec3() + DVec3::splat(0.5);
             let distance = centre.distance_squared(position);

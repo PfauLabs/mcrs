@@ -1,6 +1,5 @@
 use mcrs_minecraft_client_widget::{IconForm, Overflow, WidgetKind};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
-use mcrs_minecraft_widget_kernel::{checkbox_height, checkbox_label_origin, checkbox_width};
 
 use crate::screen::widget;
 
@@ -82,21 +81,6 @@ fn an_icon_draws_centred_at_the_right_or_after_a_caption_that_leaves_room() {
 }
 
 #[test]
-fn a_checkbox_is_its_label_plus_twenty_one_and_holds_at_most_two_label_lines() {
-    assert_eq!(checkbox_width(40, None), 61);
-    assert_eq!(checkbox_width(40, Some(50)), 50);
-    let cases = [(1, 17, 4), (2, 18, -1), (3, 18, -1)];
-    for (lines, height, label_y) in cases {
-        assert_eq!(checkbox_height(lines), height, "{lines} lines");
-        assert_eq!(
-            checkbox_label_origin(GuiRect::new(10, 0, 61, 17), lines),
-            GuiPoint::new(31, label_y),
-            "{lines} lines"
-        );
-    }
-}
-
-#[test]
 fn a_one_line_text_starts_at_its_left_edge_and_scrolls_only_past_its_limit() {
     let rect = GuiRect::new(10, 20, 50, 20);
     let text = |overflow| WidgetKind::Text {
@@ -144,7 +128,7 @@ fn only_an_inactive_button_greys_its_caption() {
     let cases = [
         (WidgetKind::Button, true, 0xFFFF_FFFF),
         (WidgetKind::Button, false, 0xFFA0_A0A0),
-        (WidgetKind::Checkbox { selected: false }, false, 0xFFFF_FFFF),
+        (WidgetKind::LABEL, false, 0xFFFF_FFFF),
     ];
     for (kind, active, color) in cases {
         let mut button = widget(1, BUTTON, kind.clone());

@@ -2,9 +2,10 @@ use bevy_ecs::component::Component;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_profile::ProfileProperties;
-use mcrs_minecraft_protocol::{Bounded, uuid};
+use mcrs_minecraft_protocol::uuid;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style, Text};
+use mcrs_minecraft_wire::Bounded;
 use std::borrow::Cow;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +31,7 @@ impl<'a> From<&'a GameProfile> for mcrs_minecraft_protocol::login::GameProfile<'
 
 #[must_use]
 pub fn player_display_name(name: &str, uuid: uuid::Uuid) -> Text {
-    Text::text(name.to_owned()).styled(
+    Text::plain(name.to_owned()).styled(
         Style::new()
             .click(ClickEvent::SuggestCommand {
                 command: format!("/tell {name} ").into(),
@@ -39,7 +40,7 @@ pub fn player_display_name(name: &str, uuid: uuid::Uuid) -> Text {
             .hover(HoverEvent::ShowEntity {
                 id: ResourceLocationBuf::from(EntityType::Player.location()),
                 uuid,
-                name: Some(Text::text(name.to_owned())),
+                name: Some(Text::plain(name.to_owned())),
             }),
     )
 }

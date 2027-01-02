@@ -1,6 +1,5 @@
-use crate::CarveShape;
 use crate::mask::CarvingMask;
-use crate::target::{SOURCE_RADIUS, SingleColumn};
+use crate::target::{CarveShape, SOURCE_RADIUS, SingleColumn};
 use crate::tunnel::{SplitSeeding, TunnelKind, TunnelShape, walk_tunnel_into};
 use crate::water::WaterMask;
 use mcrs_minecraft_random::Random;
@@ -110,7 +109,7 @@ fn beta_shape(thickness: f32, y_scale: f64) -> TunnelShape {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::carve_ellipsoid;
+    use crate::target::carve_ellipsoid;
 
     #[test]
     fn the_ellipsoid_marks_only_its_own_interior() {

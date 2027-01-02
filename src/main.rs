@@ -46,6 +46,7 @@ use mcrs_minecraft_server_settings::{
 };
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_vanilla_move_check::MoveCheckPlugin;
 use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
@@ -157,7 +158,7 @@ fn serve() -> AppExit {
     app.add_plugins((
         server,
         AccessPlugin {
-            whitelist: Whitelist::read(Path::new(WHITELIST_FILE)),
+            whitelist: Whitelist::read(Path::new(WHITELIST_FILE)).enabled(settings.white_list),
             banlist: BanList::read(Path::new(BANLIST_FILE)),
         },
         AccessCommandsPlugin,
@@ -168,6 +169,9 @@ fn serve() -> AppExit {
     ));
     if settings.debug_views {
         app.add_plugins(MobDebugPlugin);
+    }
+    if settings.move_check {
+        app.add_plugins(MoveCheckPlugin);
     }
     export_metrics(&mut app, settings.metrics_address);
     forward_shutdown_signal(&mut app);

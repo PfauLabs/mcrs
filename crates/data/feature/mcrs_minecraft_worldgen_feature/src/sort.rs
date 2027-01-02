@@ -3,7 +3,7 @@ use std::hash::Hash;
 
 type Vertex<T> = (usize, usize, T);
 
-pub fn build_features_per_step<T: Clone + Eq + Hash + Ord>(
+pub(crate) fn build_features_per_step<T: Clone + Eq + Hash + Ord>(
     biomes: &[Vec<Vec<T>>],
 ) -> Result<Vec<Vec<T>>, T> {
     let mut vertex_of: HashMap<T, usize> = HashMap::new();

@@ -3,12 +3,12 @@ use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{DirectWidth, WireContainer};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::Compound;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::capture::{Record, capture, packets, records};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_target;

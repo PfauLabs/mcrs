@@ -1,3 +1,4 @@
+use crate::modifiers::SHIFT;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{
     AreaSlot, PointerButton, PointerPress, Widget, WidgetKind, Widgets,
@@ -11,7 +12,7 @@ use crate::screen::{button, key, mono, press, screen_of, widget};
 const AREA: GuiRect = GuiRect::new(0, 33, 427, 168);
 const LIST: WidgetId = WidgetId(2);
 const TAB: (GuiKey, KeyModifiers) = (GuiKey::Tab, KeyModifiers::NONE);
-const BACK: (GuiKey, KeyModifiers) = (GuiKey::Tab, KeyModifiers::SHIFT);
+const BACK: (GuiKey, KeyModifiers) = (GuiKey::Tab, SHIFT);
 const UP: (GuiKey, KeyModifiers) = (GuiKey::Up, KeyModifiers::NONE);
 const DOWN: (GuiKey, KeyModifiers) = (GuiKey::Down, KeyModifiers::NONE);
 const LEFT: (GuiKey, KeyModifiers) = (GuiKey::Left, KeyModifiers::NONE);
@@ -199,36 +200,14 @@ fn double_click_and_enter_activate_the_row() {
     }
 }
 
-enum RowChange {
-    Insert(usize),
-    Remove(usize),
-    Replace(usize),
-}
-
 #[test]
-fn row_changes_move_the_selection_and_keep_the_bottom_distance() {
-    let cases = [
-        ("insert above", RowChange::Insert(0), Some(4), 126.0),
-        ("remove the first", RowChange::Remove(0), Some(2), 54.0),
-        ("remove the selected", RowChange::Remove(3), None, 90.0),
-        ("insert below", RowChange::Insert(5), Some(3), 90.0),
-        ("replace", RowChange::Replace(2), None, 0.0),
-    ];
-    for (name, change, row, expected_offset) in cases {
-        let mut screen = selection_screen();
-        screen.mouse_wheel(200.0, 100.0, -5.0, &mut Vec::new());
-        press(&mut screen, 200.0, 60.0, PointerButton::Left);
-        match change {
-            RowChange::Insert(index) => screen.insert_row(LIST, index),
-            RowChange::Remove(index) => screen.remove_row(LIST, index),
-            RowChange::Replace(rows) => screen.set_rows(LIST, rows),
-        }
-        assert_eq!(
-            (selected(&screen), offset(&screen)),
-            (row, Some(expected_offset)),
-            "{name}"
-        );
-    }
+fn a_replace_of_the_rows_drops_the_selection_and_fits_the_offset() {
+    let mut screen = selection_screen();
+    screen.mouse_wheel(200.0, 100.0, -5.0, &mut Vec::new());
+    press(&mut screen, 200.0, 60.0, PointerButton::Left);
+    assert_eq!((selected(&screen), offset(&screen)), (Some(3), Some(90.0)));
+    screen.set_rows(LIST, 2);
+    assert_eq!((selected(&screen), offset(&screen)), (None, Some(0.0)));
 }
 
 #[test]

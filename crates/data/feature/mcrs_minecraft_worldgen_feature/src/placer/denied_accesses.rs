@@ -6,7 +6,7 @@ pub struct DeniedAccesses {
 }
 
 impl DeniedAccesses {
-    pub fn record(&mut self, at: BlockPos) {
+    pub(crate) fn record(&mut self, at: BlockPos) {
         self.first.get_or_insert(at);
     }
 

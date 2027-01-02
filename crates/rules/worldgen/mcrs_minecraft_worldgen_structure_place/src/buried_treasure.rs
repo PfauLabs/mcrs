@@ -90,7 +90,8 @@ pub fn paint_buried_treasure<W: WorldGenVolume, R: Random>(
 mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, Site, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, mask_of};
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_minecraft_worldgen_structure::PieceBox;
     use mcrs_voxel::BoundingBox;
 

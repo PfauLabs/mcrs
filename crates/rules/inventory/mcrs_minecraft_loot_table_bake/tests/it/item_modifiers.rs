@@ -14,7 +14,6 @@ use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
@@ -26,6 +25,7 @@ use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_fixtures::empty_block_host;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -87,7 +87,7 @@ pub fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
     for (name, expected) in cases {
         let table = added_table(name);
         let context = context(state("minecraft:stone", &[]), None);
-        let (stacks, random) = roll(&ADDED.1, table, &context, &BlockHost::none(), 0);
+        let (stacks, random) = roll(&ADDED.1, table, &context, &empty_block_host(), 0);
         assert_eq!(random, stream(&ADDED.1.tables, table, 0), "{name}");
         assert_eq!(stacks, expected, "{name}");
     }
@@ -401,7 +401,7 @@ fn named(name: &str) -> Id<LootTable> {
         .expect("an added table")
 }
 
-fn roll_named<W: LootWorld<()>>(
+fn roll_named<W: LootWorld<Entity = ()>>(
     name: &str,
     context: &LootContext<'_, ()>,
     world: &W,
@@ -469,7 +469,7 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
         ("n:fit", 5),
         ("n:over", 1),
     ] {
-        let (stacks, random) = roll_named(table, &context, &BlockHost::none());
+        let (stacks, random) = roll_named(table, &context, &empty_block_host());
         assert_eq!(random, stream(&NAMED.1.tables, named(table), 0), "{table}");
         assert_eq!(stacks, [Some(stack("minecraft:stick", count))], "{table}");
     }
@@ -491,7 +491,7 @@ fn loot_mod_052_filtered_applies_the_branch_of_the_test() {
     let (stacks, random) = roll_named(
         "n:filtered",
         &context(state("minecraft:stone", &[]), None),
-        &BlockHost::none(),
+        &empty_block_host(),
     );
     assert_eq!(random, expected);
     assert_eq!(
@@ -609,7 +609,7 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     let (stacks, random) = roll_named(
         "n:attributes",
         &context(state("minecraft:stone", &[]), None),
-        &BlockHost::none(),
+        &empty_block_host(),
     );
     assert_eq!(random, expected);
     assert_eq!(stacks, [Some(expected_sword)], "{stacks:?}");

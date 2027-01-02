@@ -48,7 +48,7 @@ pub(crate) fn source(
             (None, ChatSender { uuid: None, name }, None)
         }
         (None, None) => {
-            let name = Text::text(SERVER_NAME);
+            let name = Text::plain(SERVER_NAME);
             (
                 None,
                 ChatSender { uuid: None, name },

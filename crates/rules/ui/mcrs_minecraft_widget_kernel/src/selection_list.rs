@@ -38,11 +38,6 @@ impl SelectionList {
     }
 
     #[must_use]
-    pub const fn row_height(&self) -> i32 {
-        self.row_height
-    }
-
-    #[must_use]
     pub const fn selected(&self) -> Option<usize> {
         self.selected
     }
@@ -84,45 +79,6 @@ impl SelectionList {
         let top = f64::from(list_frame::rows_top(area)) - f64::from(self.scroll_area(area).shift());
         let row = libm::floor((y - top) / f64::from(self.row_height));
         (row >= 0.0 && row < self.rows as f64).then_some(row as usize)
-    }
-
-    pub fn insert_row(&mut self, area: GuiRect, index: usize) {
-        if index > self.rows {
-            return;
-        }
-        let before = self.scroll_area(area);
-        self.rows = self.rows.saturating_add(1);
-        self.selected = self.selected.map(|row| {
-            if row >= index {
-                row.saturating_add(1)
-            } else {
-                row
-            }
-        });
-        if index == 0 {
-            self.keep_bottom_distance(area, before);
-        }
-    }
-
-    pub fn remove_row(&mut self, area: GuiRect, index: usize) {
-        if index >= self.rows {
-            return;
-        }
-        let before = self.scroll_area(area);
-        self.rows = self.rows.saturating_sub(1);
-        self.selected = match self.selected {
-            Some(row) if row == index => None,
-            Some(row) if row > index => Some(row.saturating_sub(1)),
-            selected => selected,
-        };
-        if index == 0 {
-            self.keep_bottom_distance(area, before);
-        }
-    }
-
-    fn keep_bottom_distance(&mut self, area: GuiRect, before: ScrollArea) {
-        let after = self.scroll_area(area);
-        self.offset = after.clamp(after.max_offset() - (before.max_offset() - before.offset()));
     }
 
     pub fn set_rows(&mut self, area: GuiRect, rows: usize) {

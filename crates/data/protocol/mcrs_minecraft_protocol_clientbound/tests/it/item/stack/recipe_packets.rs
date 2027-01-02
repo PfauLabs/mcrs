@@ -7,7 +7,6 @@ use mcrs_minecraft_item::{ItemValue, Text};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
-use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRecipeBookAdd, ClientboundRecipeBookRemove, ClientboundRecipeBookSettings,
     ClientboundUpdateRecipes,
@@ -25,10 +24,11 @@ use mcrs_minecraft_recipe::Ingredient;
 use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
-use mcrs_minecraft_registries::{FromWire, IdSet, Ref, Resolved, Wire};
+use mcrs_minecraft_registries::{IdSet, KeySet, Named, Ref, Resolved, Wire};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_trim::{TrimPattern, TrimPatternRef};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, FromWire, VarInt};
 
 use crate::item::harness::{
     WireCodec, entry, hex, list_set, lookup, one_set, read_json, tag_set, wire_form,
@@ -109,7 +109,7 @@ fn crafting_shapeless_entry() -> RecipeBookEntry {
         group: Some(5),
         category: RecipeBookCategory::CraftingMisc,
         crafting_requirements: Some(vec![Ingredient(one("stone")), Ingredient(planks())]),
-        flags: RecipeBookEntry::FLAG_NOTIFICATION | RecipeBookEntry::FLAG_HIGHLIGHT,
+        flags: 3,
     }
 }
 
@@ -154,7 +154,7 @@ fn furnace_entry() -> RecipeBookEntry {
         group: Some(0),
         category: RecipeBookCategory::FurnaceFood,
         crafting_requirements: Some(vec![]),
-        flags: RecipeBookEntry::FLAG_NOTIFICATION,
+        flags: 1,
     }
 }
 
@@ -176,7 +176,7 @@ fn stonecutter_entry() -> RecipeBookEntry {
         group: None,
         category: RecipeBookCategory::Stonecutter,
         crafting_requirements: None,
-        flags: RecipeBookEntry::FLAG_HIGHLIGHT,
+        flags: 2,
     }
 }
 
@@ -192,7 +192,7 @@ fn smithing_entry() -> RecipeBookEntry {
                 material: Box::new(item("netherite_ingot")),
                 pattern: Ref::Inline(Arc::new(TrimPattern {
                     asset_id: rl!("mcrs:wave").to_buf(),
-                    description: Text::text("Wave"),
+                    description: Text::plain("Wave"),
                     decal: true,
                 })),
             },
@@ -366,7 +366,7 @@ fn ingredient_rejects_what_vanilla_refuses_to_construct() {
         error.kind,
         ErrorKind::Invalid("Ingredient can't contain air")
     );
-    let error = Ingredient::<Resolved>(IdSet::List(Box::new([])))
+    let error = Ingredient::<Named>(KeySet::List(Box::new([])))
         .validate()
         .unwrap_err();
     assert_eq!(error, "Ingredients can't be empty");

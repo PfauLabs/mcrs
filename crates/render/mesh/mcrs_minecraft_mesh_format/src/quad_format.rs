@@ -12,7 +12,7 @@ impl QuadFormat {
     pub const ALL: [Self; Self::COUNT] = [Self::Greedy, Self::Model];
 
     #[must_use]
-    pub const fn from_index(index: usize) -> Option<Self> {
+    pub(crate) const fn from_index(index: usize) -> Option<Self> {
         match index {
             0 => Some(Self::Greedy),
             1 => Some(Self::Model),

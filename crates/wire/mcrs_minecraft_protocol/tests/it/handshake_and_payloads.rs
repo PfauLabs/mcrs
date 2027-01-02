@@ -2,14 +2,15 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::common::{
     Brand, ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
     MAX_SERVERBOUND_PAYLOAD, ModList, PropertyMap, ServerboundPayload, ServerboundRawPayload,
 };
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 
 use crate::encoded;
 
@@ -51,7 +52,7 @@ fn handshake_frame(host: &str) -> Vec<u8> {
     frame
 }
 
-fn decode_handshake(frame: &[u8]) -> mcrs_minecraft_protocol::Result<ServerboundHandshake<'_>> {
+fn decode_handshake(frame: &[u8]) -> mcrs_minecraft_wire::Result<ServerboundHandshake<'_>> {
     let mut r = frame;
     ServerboundHandshake::decode(&mut r)
 }

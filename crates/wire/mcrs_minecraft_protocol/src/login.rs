@@ -1,9 +1,10 @@
-use crate::common::CookieResponse;
-use crate::{Bounded, RawBytes, VarInt};
+use crate::RawBytes;
+use crate::common::{CookieRequest, CookieResponse};
 use bitfield_struct::bitfield;
 use derive_more::Into;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use mcrs_minecraft_wire::{Decode, Encode};
 
 use std::borrow::Cow;
@@ -62,6 +63,9 @@ pub struct CustomQuery<'a> {
     pub data: Bounded<RawBytes<'a>, 1048576>,
 }
 
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundCookieRequest<'a>(pub CookieRequest<'a>);
+
 #[derive(Copy, Clone, Debug, Encode, Decode)]
 pub struct ServerboundHello<'a> {
     pub username: Bounded<&'a str, 16>,
@@ -87,4 +91,4 @@ pub struct ServerboundLoginAcknowledged;
 pub struct ServerboundOptionsApplied;
 
 #[derive(Clone, Debug, Encode, Decode)]
-pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);
+pub struct ServerboundCookieResponse<'a>(pub CookieResponse<'a>);

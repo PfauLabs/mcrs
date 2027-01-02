@@ -3,14 +3,14 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Resolve};
+use mcrs_minecraft_registries::{IdSet, KeySet, Registries};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_density_router::CompileError;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_density_router::RouterBlocks;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
 use mcrs_minecraft_worldgen_surface::{
@@ -39,7 +39,6 @@ pub fn build_dimension_router(
     registries: &Registries,
     settings: &NoiseGeneratorSettings,
     seed: u64,
-    build: RouterBuild,
     block: &impl Fn(&BlockState) -> Option<VoxelId>,
 ) -> Result<(NoiseTerrain, MaterialProgram), CompileError> {
     let resolve = |state: &BlockState| {
@@ -75,7 +74,6 @@ pub fn build_dimension_router(
         &density_functions(registries),
         &named::<NoiseParam>(registries),
         seed,
-        build,
         blocks,
         &material,
     )

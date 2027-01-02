@@ -59,7 +59,7 @@ impl EquipmentSlot {
         }
     }
 
-    pub const fn from_equippable_id(id: i32) -> Option<Self> {
+    pub(crate) const fn from_equippable_id(id: i32) -> Option<Self> {
         match id {
             0 => Some(Self::MainHand),
             1 => Some(Self::Feet),

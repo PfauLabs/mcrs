@@ -99,10 +99,6 @@ impl<I: TextSerde> Serialize for Text<I> {
     }
 }
 
-#[expect(
-    clippy::self_named_constructors,
-    reason = "Text::text is the plain-text constructor; callers write it by that name"
-)]
 impl<I: TextTypes> Text<I> {
     pub fn try_for_each_style<E>(
         &self,
@@ -159,8 +155,8 @@ impl<I: TextTypes> Text<I> {
         }))
     }
 
-    pub fn text(plain: impl Into<Cow<'static, str>>) -> Self {
-        Self::with_content(TextContent::Text { text: plain.into() })
+    pub fn plain(text: impl Into<Cow<'static, str>>) -> Self {
+        Self::with_content(TextContent::Text { text: text.into() })
     }
 
     pub fn translate(key: impl Into<Cow<'static, str>>, with: impl Into<Vec<Text<I>>>) -> Self {
@@ -176,34 +172,6 @@ impl<I: TextTypes> Text<I> {
             translate: key.into(),
             fallback: None,
             with: with.into(),
-        })
-    }
-
-    pub fn selector(selector: impl Into<Cow<'static, str>>, separator: Option<Text<I>>) -> Self {
-        Self::with_content(TextContent::EntityNames {
-            selector: selector.into(),
-            separator,
-        })
-    }
-
-    pub fn keybind(keybind: impl Into<Cow<'static, str>>) -> Self {
-        Self::with_content(TextContent::Keybind {
-            keybind: keybind.into(),
-        })
-    }
-
-    pub fn nbt(
-        source: DataSource,
-        nbt: impl Into<Cow<'static, str>>,
-        interpret: bool,
-        separator: Option<Text<I>>,
-    ) -> Self {
-        Self::with_content(TextContent::Nbt {
-            nbt: nbt.into(),
-            interpret,
-            plain: false,
-            separator,
-            source,
         })
     }
 
@@ -308,7 +276,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for Text<I> {
 impl<I: TextSerde> Text<I> {
     fn from_held<E: de::Error>(value: DataValueRef<'_>) -> Result<Self, E> {
         if let Some(text) = value.as_str() {
-            return Ok(Text::text(text.into_owned()));
+            return Ok(Text::plain(text.into_owned()));
         }
         if let Some(mut items) = value.items() {
             let first = items
@@ -356,19 +324,19 @@ fn unexpected(value: DataValueRef<'_>) -> Unexpected<'_> {
 
 impl<I: TextTypes> From<String> for Text<I> {
     fn from(value: String) -> Self {
-        Text::text(value)
+        Text::plain(value)
     }
 }
 
 impl<I: TextTypes> From<Cow<'static, str>> for Text<I> {
     fn from(value: Cow<'static, str>) -> Self {
-        Text::text(value)
+        Text::plain(value)
     }
 }
 
 impl<I: TextTypes> From<&'static str> for Text<I> {
     fn from(value: &'static str) -> Self {
-        Text::text(value)
+        Text::plain(value)
     }
 }
 
@@ -408,7 +376,7 @@ impl<I: TextSerde> Decode<'_> for Text<I> {
             && let Ok(text) = text.to_str()
         {
             *r = rest;
-            return Ok(Self::text(text.into_owned()));
+            return Ok(Self::plain(text.into_owned()));
         }
         let value = DataValue::from(Tag::decode(r)?);
         Self::from_held::<mcrs_minecraft_nbt::Error>(value.as_ref()).map_err(Error::from)
@@ -544,7 +512,7 @@ impl<I: TextTypes> Style<I> {
         self
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         *self == Style::default()
     }
 

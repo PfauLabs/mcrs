@@ -109,16 +109,15 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
     target: &mut PieceTarget<'_, W>,
 ) {
     let position = piece.position.with_y(piece.floor_y);
-    let (Some(template), Some(manifest), Some(chain)) = (
-        frozen.templates.get(piece.template.0 as usize),
-        frozen.manifest(piece.template),
+    let (Some(loaded), Some(chain)) = (
+        frozen.template(piece.template),
         blocks.chain(piece.integrity),
     ) else {
         return;
     };
     let posed = PosedTemplate {
-        template,
-        jigsaws: &manifest.jigsaws,
+        template: &loaded.template,
+        jigsaws: &loaded.manifest.jigsaws,
         position,
         rotation: piece.rotation,
         mirror: Mirror::None,
@@ -136,7 +135,11 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
     let PieceTarget {
         site, spawns, clip, ..
     } = target;
-    let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
+    let markers = loaded
+        .manifest
+        .markers
+        .get(palette)
+        .map_or(&[][..], Vec::as_slice);
     for (pos, marker) in posed.markers(markers, Some(*clip)) {
         let pos = BlockPos::from(pos);
         match marker {
@@ -168,7 +171,7 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
                 };
                 let frequent = config.frequent_drowned.contains(usize::from(biome));
                 let mut own = WorldgenRandom::over(own_random(site.rng, "drowned", *pos));
-                spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, &mut own));
+                spawns.push(drowned(pos, &ctx, frozen.variants(), frequent, &mut own));
                 let world = site.states;
                 let fill = if pos.y > site.volume.extent().sea_level {
                     world.air

@@ -1,8 +1,13 @@
 use super::*;
 use crate::section::Blocks;
+use crate::wire_container::PaletteForm;
 
 fn bits_of(bits: u32) -> Bits {
     Bits::new(bits).unwrap()
+}
+
+fn pack(bits: Bits, cells: &[u16]) -> Box<[i64]> {
+    PackedArray::pack_words(bits, cells, |&c| u32::from(c)).collect()
 }
 
 struct Section16;
@@ -19,7 +24,7 @@ fn packing_and_unpacking_are_inverses() {
         let cells: Vec<u16> = (0..Section16::ENTRY_COUNT)
             .map(|i| (i as u16).wrapping_mul(2654) & ((1u32 << bits) - 1) as u16)
             .collect();
-        let packed = PackedArray::pack_from(bits_of(bits), &cells, |&c| u32::from(c));
+        let packed = pack(bits_of(bits), &cells);
         assert_eq!(
             packed.len(),
             PackedArray::packed_len(bits_of(bits), cells.len())
@@ -53,7 +58,7 @@ fn a_data_array_of_the_wrong_length_is_an_error() {
 #[test]
 fn remapping_translates_every_cell_through_the_table() {
     let cells: Vec<u16> = (0..64u16).map(|i| i % 4).collect();
-    let packed = PackedArray::pack_from(bits_of(2), &cells, |&c| u32::from(c));
+    let packed = pack(bits_of(2), &cells);
     let table = [70u16, 71, 72, 73];
     let mut out = [0u16; 64];
     PackedArray::new(bits_of(2), &packed, 64)
@@ -82,7 +87,7 @@ fn the_word_wise_bound_test_matches_a_cell_by_cell_scan() {
             let cells: Vec<u16> = (0..entry_count)
                 .map(|_| (next() % u64::from(width)) as u16)
                 .collect();
-            let packed = PackedArray::pack_from(bits_of(bits), &cells, |&c| u32::from(c));
+            let packed = pack(bits_of(bits), &cells);
             for limit in [1usize, 2, 3, (width / 2) as usize, width as usize] {
                 let naive = cells.iter().any(|&c| c as usize >= limit);
                 let array = PackedArray::new(bits_of(bits), &packed, entry_count).unwrap();
@@ -104,8 +109,7 @@ fn the_word_wise_bound_test_matches_a_cell_by_cell_scan() {
 #[test]
 fn padding_past_the_last_cell_is_not_an_entry() {
     let entry_count = 10;
-    let mut packed =
-        PackedArray::pack_from(bits_of(3), &vec![1u16; entry_count], |&c| u32::from(c));
+    let mut packed = pack(bits_of(3), &vec![1u16; entry_count]);
     let last = packed.len() - 1;
     packed[last] |= 0b111 << (3 * (entry_count % bits_of(3).entries_per_long()));
     let array = PackedArray::new(bits_of(3), &packed, entry_count).unwrap();
@@ -118,7 +122,7 @@ fn first_entry_past_finds_the_earliest_offender() {
     let mut cells = vec![0u16; 64];
     cells[9] = 5;
     cells[40] = 6;
-    let packed = PackedArray::pack_from(bits_of(4), &cells, |&c| u32::from(c));
+    let packed = pack(bits_of(4), &cells);
     let array = PackedArray::new(bits_of(4), &packed, 64).unwrap();
     assert_eq!(array.first_entry_past(2), Some(5));
     assert_eq!(array.first_entry_past(7), None);
@@ -133,7 +137,7 @@ fn a_single_out_of_range_entry_is_found_wherever_it_sits() {
         for position in 0..entry_count {
             let mut cells = vec![0u16; entry_count];
             cells[position] = limit as u16;
-            let packed = PackedArray::pack_from(bits_of(bits), &cells, |&c| u32::from(c));
+            let packed = pack(bits_of(bits), &cells);
             let array = PackedArray::new(bits_of(bits), &packed, entry_count).unwrap();
             assert!(array.any_entry_past(limit), "{bits} bits, cell {position}");
             assert_eq!(
@@ -365,7 +369,7 @@ fn a_direct_container_repacks_at_the_target_width() {
     let cells: Vec<u16> = (0..Blocks::ENTRY_COUNT)
         .map(|i| (i as u16).wrapping_mul(2654) & 0x1FFF)
         .collect();
-    let packed = PackedArray::pack_from(bits_of(15), &cells, |&c| u32::from(c));
+    let packed = pack(bits_of(15), &cells);
     let mut wire = vec![15u8];
     wire.extend(packed.iter().flat_map(|word| word.to_be_bytes()));
     let mut input = wire.as_slice();

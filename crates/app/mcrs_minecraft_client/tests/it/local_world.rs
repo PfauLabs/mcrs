@@ -18,10 +18,11 @@ use mcrs_minecraft_gui_container::menu_screen_kind::ContainerScreen;
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_protocol::{Bounded, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::WorldSettings;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::boot::boot;
 use crate::stacks::{self, Entry, Stack};

@@ -7,7 +7,7 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::replies;
 
@@ -38,7 +38,7 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, boo
 #[test]
 fn hostile_lines_get_an_answer_and_selectors_order_mobs_by_tile() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     server.ticks(operator, 2);
     a_selector_lists_the_mobs_by_tile(&mut server, operator);

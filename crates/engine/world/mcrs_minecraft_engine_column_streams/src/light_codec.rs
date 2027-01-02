@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn a_delta_carries_only_the_changed_rows() {
         let mut nibbles = LightNibbles::zeros();
-        nibbles.set(1, 2, 3, 0xB);
+        nibbles.0[280] = 0xB0;
         let dense = LightStorage::Dense(Arc::new(nibbles.clone()));
         let nibble_chunk = LightChunk(*nibbles.0);
         let full_chunk = LightChunk([0xFF; 2048]);

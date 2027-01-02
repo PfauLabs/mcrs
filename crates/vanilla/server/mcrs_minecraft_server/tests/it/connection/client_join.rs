@@ -2,16 +2,18 @@ use crate::connection::configuration_registries::assets;
 use bevy_app::{App, AppExit, PluginGroup, Update};
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
+use mcrs_minecraft_engine_connection::BoundAddress;
+use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_wire::Decode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -40,7 +42,7 @@ fn a_client_without_an_app_joins_the_embedded_server_offline() {
     });
     let address = app.world().resource::<BoundAddress>().0;
     let (finished_send, finished_recv) = std::sync::mpsc::channel();
-    let server = mcrs_minecraft_engine_server::spawn_server_thread(app, move |app| {
+    let server = mcrs_minecraft_engine_world::spawn_server_thread(app, move |app| {
         run_server_loop(app);
         finished_send.send(()).ok();
     })

@@ -1137,7 +1137,9 @@ groups give the 5 shared layouts.
   the descriptor through `terrain_view::layout()` and `terrain_draw::layout(path)`. `Bindings`
   builds the two descriptors once through these two builders and stores them. The
   pipelines of `render` borrow them through `Terrain::view_bind_group_layout()` and
-  `Terrain::draw_bind_group_layout()`.
+  `Terrain::draw_bind_group_layout()`. Superseded on 2027-01-02: the pipelines of `render` call
+  `Terrain::view_layout()` and `Terrain::draw_layout(path)`. Each layout depends only on the render
+  path, thus `Bindings` stores the path and not a copy of the two descriptors.
 - The test reads the draw group of the full path in the order of its entries. A change of that
   order breaks the test.
 - `cull_frame` and `build_occlusion` are in `terrain.rs`, beside the other systems of the store.

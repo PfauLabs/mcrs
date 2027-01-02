@@ -37,11 +37,11 @@ struct RootRay {
 }
 
 impl MangroveRoots {
-    pub fn trunk_origin(&self, rng: &mut WorldgenRandom, origin: BlockPos) -> BlockPos {
+    pub(crate) fn trunk_origin(&self, rng: &mut WorldgenRandom, origin: BlockPos) -> BlockPos {
         origin + IVec3::Y * self.trunk_offset_y.sample(rng)
     }
 
-    pub fn place_roots<W: WorldGenVolume>(
+    pub(crate) fn place_roots<W: WorldGenVolume>(
         &self,
         cx: &mut TreeContext<'_>,
         site: &mut Site<'_, W>,
@@ -184,9 +184,9 @@ mod tests {
     use super::*;
     use crate::trunk::TreeStates;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, TreeBuffers, WorldStates};
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const MUD: VoxelId = VoxelId(1);
     const STONE: VoxelId = VoxelId(2);

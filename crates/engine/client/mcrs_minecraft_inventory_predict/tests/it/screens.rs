@@ -46,7 +46,7 @@ const DIRTS: (Kind, u8) = (DIRT, 3);
 fn open_screen(world: &mut World, container_id: i32) {
     let mut scratch = Vec::new();
     let title = write_text(
-        &mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text("Chest"),
+        &mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::plain("Chest"),
         &NoNames,
         &mut scratch,
     )

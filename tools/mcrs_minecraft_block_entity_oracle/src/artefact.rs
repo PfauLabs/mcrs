@@ -79,19 +79,18 @@ pub struct Artefacts {
 }
 
 impl Artefacts {
-    pub fn parse(models: &str, poses: &str) -> Self {
-        Self {
-            models: serde_json::from_str(&models.replace("NaN", "null")).unwrap(),
-            poses: serde_json::from_str(poses).unwrap(),
-        }
+    pub fn parse(models: &str, poses: &str) -> serde_json::Result<Self> {
+        Ok(Self {
+            models: serde_json::from_str(&models.replace("NaN", "null"))?,
+            poses: serde_json::from_str(poses)?,
+        })
     }
 
-    pub fn layer_entry(&self, model: &str, layer: &str) -> &LayerRecord {
+    pub fn layer_entry(&self, model: &str, layer: &str) -> Option<&LayerRecord> {
         self.models
             .layers
             .iter()
             .find(|entry| entry.model == model && entry.layer == layer)
-            .unwrap_or_else(|| panic!("the model artefact has no {model} / {layer}"))
     }
 
     pub fn pose(
@@ -99,36 +98,15 @@ impl Artefacts {
         case_name: &str,
         model: &str,
         layer: &str,
-    ) -> &BTreeMap<String, PartTransform> {
-        self.poses
-            .cases
-            .iter()
-            .find_map(|case| match case {
-                PoseCase::Pose {
-                    case,
-                    model: of,
-                    layer: on,
-                    parts,
-                } if case == case_name && of == model && on == layer => Some(parts),
-                _ => None,
-            })
-            .unwrap_or_else(|| panic!("the pose artefact has no {case_name} for {model} / {layer}"))
-    }
-
-    pub fn placement(&self, shape_name: &str, state_name: &str) -> [[f64; 4]; 4] {
-        self.poses
-            .cases
-            .iter()
-            .find_map(|case| match case {
-                PoseCase::Placement {
-                    shape,
-                    state,
-                    matrix,
-                } if shape == shape_name && state == state_name => Some(*matrix),
-                _ => None,
-            })
-            .unwrap_or_else(|| {
-                panic!("the pose artefact has no placement {shape_name} {state_name}")
-            })
+    ) -> Option<&BTreeMap<String, PartTransform>> {
+        self.poses.cases.iter().find_map(|case| match case {
+            PoseCase::Pose {
+                case,
+                model: of,
+                layer: on,
+                parts,
+            } if case == case_name && of == model && on == layer => Some(parts),
+            _ => None,
+        })
     }
 }

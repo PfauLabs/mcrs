@@ -1063,6 +1063,8 @@ dialog crate needs ready, so that crate adds only its own kind, layout and actio
   outline only when it has the focus. A press and an activation key give an event with the point
   in the text that DLG-CLK-007 states. The widget crate gives the default pointer shape for it.
 - `WidgetKind::ItemBox` takes the focus, has a set size and has no caption.
+- Superseded: `ScrollPanel` does not exist, because no screen used it. This step adds it with its
+  first reader, the dialog screen.
 - `ScrollPanel` accepts a scroll container in its area. The wheel goes to the innermost widget
   under the pointer that can scroll in that direction, then to the panel (DLG-DEV-003).
 

@@ -1,13 +1,14 @@
 use crate::support::test_item_table;
-use bevy_app::{App, Last};
+use bevy_app::App;
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
 use bevy_math::{DVec3, IVec3, Vec3};
-use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::SupportAndConnections;
 use mcrs_minecraft_core::{Baked, Direction, Look};
 use mcrs_minecraft_engine_block::BlockRules;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_column_streams::ColumnStreams;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
@@ -18,12 +19,11 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::BlocksPlacement;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_motion_state::{OnGround, Transform};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -34,12 +34,13 @@ use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
 use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{
-    Captured, Out, WATCHER, add_placing_plugins, add_section, capture, chats, hears,
-    placing_app_with, rows_hold, run_case, stone_items, ticks, write_block,
+    CapturePlugin, Out, WATCHER, add_placing_plugins, add_section, chats, hears, placing_app_with,
+    rows_hold, run_case, standalone_corpus, stone_items, take_captured, ticks, write_block,
 };
 
 const PLACER: Uuid = Uuid::from_u128(1);
@@ -49,12 +50,12 @@ pub(super) struct Placer {
     pub(super) anchor: Entity,
     pub(super) player: Entity,
     pub(super) session: PlayerSession,
+    pub(super) dimension: Entity,
 }
 
-pub(super) fn stone(server: &mut PlayServer) -> BlockStateId {
-    server
-        .world()
-        .resource::<Blocks>()
+pub(super) fn stone() -> BlockStateId {
+    standalone_corpus()
+        .0
         .default_state("minecraft:stone")
         .unwrap()
 }
@@ -73,39 +74,42 @@ pub(super) fn placer_beside(
 }
 
 pub(super) fn placer_in(
-    app: App,
+    mut app: App,
     ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
 ) -> (PlayServer, Placer, BlockPos) {
+    app.add_dimension_plugin(CapturePlugin);
     let mut server = PlayServer::start(app, &[], 0);
     server.leave_missing_columns_unanswered(server.dim);
-    let sub_app = host_app::sub_app(&mut server.app, server.dim);
-    sub_app.init_resource::<Captured>();
-    sub_app.add_systems(Last, capture);
-    let (anchor, _) = server.join(PLACER, "Placer");
-    server.load(anchor);
+    let anchor = server.admit(server.dim, PLACER, "Placer");
     let session = server.session_of(anchor).unwrap();
-    let player = server.player(anchor);
-    server.set_game_mode(player, GameMode::Creative);
-    let world = server.world();
-    let dimension = world.get::<InDimension>(player).unwrap().0;
-    let ground = ground(world.get(dimension).unwrap());
-    world
-        .entity_mut(dimension)
-        .insert(ColumnStreams::subscribed_to([ColumnPos::from(ground)]));
-    add_section(&mut server, dimension, ground);
-    let state = stone(&mut server);
-    write_block(server.world(), ground, state, BlockUpdateFlags::all());
+    let (_, (player, dimension, config)) = server.ticks_to(anchor, 3, move |world| {
+        let player = host_app::player_of(world, session).unwrap();
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Creative;
+        let dimension = world.get::<InDimension>(player).unwrap().0;
+        let config = *world.get::<DimensionTypeConfig>(dimension).unwrap();
+        (player, dimension, config)
+    });
+    server.load(anchor);
+    let ground = ground(&config);
+    server.at_tick_start(move |world| host_app::want_column(world, ColumnPos::from(ground)));
+    ticks(&mut server, 1);
+    server.at_tick_start(move |world| {
+        add_section(world, dimension, ground);
+        write_block(world, ground, stone(), BlockUpdateFlags::all());
+    });
     ticks(&mut server, 2);
-    let world = server.world();
-    world
-        .commands()
-        .entity(player)
-        .give(ItemStack::new(STONE, Count::new(64).unwrap()));
-    world.flush();
+    server.at_tick_start(move |world| {
+        world
+            .commands()
+            .entity(player)
+            .give(ItemStack::new(STONE, Count::new(64).unwrap()));
+        world.flush();
+    });
     let placer = Placer {
         anchor,
         player,
         session,
+        dimension,
     };
     move_to(
         &mut server,
@@ -115,19 +119,24 @@ pub(super) fn placer_in(
     (server, placer, ground)
 }
 
+fn place_player(server: &PlayServer, placer: &Placer, to: DVec3) {
+    let player = placer.player;
+    server.at_tick_start(move |world| {
+        world.get_mut::<Transform>(player).unwrap().translation = to;
+    });
+}
+
 fn move_to(server: &mut PlayServer, placer: &Placer, to: DVec3) {
-    server
-        .world()
-        .get_mut::<Transform>(placer.player)
-        .unwrap()
-        .translation = to;
-    ticks(server, 2);
-    let id = server
-        .world()
-        .get::<TeleportSync>(placer.player)
-        .and_then(|teleport| teleport.pending())
-        .map(|pending| pending.id)
-        .unwrap();
+    place_player(server, placer, to);
+    let player = placer.player;
+    let (_, id) = server.ticks_all_to(2, move |world| {
+        take_captured(world);
+        world
+            .get::<TeleportSync>(player)
+            .and_then(|teleport| teleport.pending())
+            .map(|pending| pending.id)
+            .unwrap()
+    });
     server.queue(
         placer.anchor,
         &ServerboundAcceptTeleportation {
@@ -137,6 +146,26 @@ fn move_to(server: &mut PlayServer, placer: &Placer, to: DVec3) {
         },
     );
     ticks(server, 2);
+}
+
+fn held_stack(world: &mut World, player: Entity) -> Option<Entity> {
+    world.get::<Slots>(player).unwrap().get(0)
+}
+
+pub(super) fn set_held(server: &PlayServer, placer: &Placer, held: impl Bundle) {
+    let player = placer.player;
+    server.at_tick_start(move |world| {
+        let stack = held_stack(world, player).unwrap();
+        world.entity_mut(stack).insert(held);
+    });
+}
+
+fn survive_with(server: &PlayServer, placer: &Placer, held: impl Bundle) {
+    let player = placer.player;
+    server.at_tick_start(move |world| {
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Survival;
+    });
+    set_held(server, placer, held);
 }
 
 pub(super) fn use_on(pos: BlockPos, face: Direction, sequence: i32) -> ServerboundUseItemOn {
@@ -215,40 +244,35 @@ fn plc_prt_001_a_door_across_sections_uses_one_item_only_when_both_parts_fit() {
         });
         let lower = ground + IVec3::Y;
         let upper = lower + IVec3::Y;
-        let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
-        add_section(&mut server, dimension, upper);
-        let stone = stone(&mut server);
+        let dimension = placer.dimension;
+        server.at_tick_start(move |world| add_section(world, dimension, upper));
+        let stone = stone();
         if blocked {
-            write_block(server.world(), upper, stone, BlockUpdateFlags::ALL);
+            server.at_tick_start(move |world| {
+                write_block(world, upper, stone, BlockUpdateFlags::ALL);
+            });
             ticks(&mut server, 2);
         }
-        server.set_game_mode(placer.player, GameMode::Survival);
-        let world = server.world();
-        let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
-        world
-            .entity_mut(stack)
-            .insert((Kind(Item::OakDoor.id().number()), Count::new(2).unwrap()));
+        survive_with(
+            &server,
+            &placer,
+            (Kind(Item::OakDoor.id().number()), Count::new(2).unwrap()),
+        );
+        let player = placer.player;
+        let (_, stack) = server.ticks_all_to(1, move |world| held_stack(world, player).unwrap());
         send(&mut server, &placer, &use_on(ground, Direction::Up, 1));
-        let door = |server: &mut PlayServer, half| {
-            part_state(
-                server,
-                "minecraft:oak_door",
-                &[("half", half), ("facing", "south")],
-            )
-        };
+        let door = |half| part_state("minecraft:oak_door", &[("half", half), ("facing", "south")]);
         let expected = if blocked {
             [BlockStateId::AIR, stone]
         } else {
-            [door(&mut server, "lower"), door(&mut server, "upper")]
+            [door("lower"), door("upper")]
         };
         assert_eq!(
             [lower, upper].map(|pos| block_at(&mut server, dimension, pos)),
             expected
         );
-        assert_eq!(
-            server.world().get::<Count>(stack).copied(),
-            Count::new(if blocked { 2 } else { 1 })
-        );
+        let (_, count) = server.ticks_all_to(1, move |world| world.get::<Count>(stack).copied());
+        assert_eq!(count, Count::new(if blocked { 2 } else { 1 }));
     }
 }
 
@@ -260,7 +284,9 @@ fn a_write_reaches_the_holders_only_when_its_flags_name_the_clients() {
     ];
     for (flags, audience) in cases {
         let (mut server, _, ground) = placer_beside(|_| BlockPos::new(8, 64, 8));
-        write_block(server.world(), ground, BlockStateId::AIR, flags);
+        server.at_tick_start(move |world| {
+            write_block(world, ground, BlockStateId::AIR, flags);
+        });
         let heard: Vec<ColumnAudience> = ticks(&mut server, 2)
             .iter()
             .filter_map(|out| match out {
@@ -276,7 +302,7 @@ fn a_write_reaches_the_holders_only_when_its_flags_name_the_clients() {
 
 fn plc_pla_001_a_creative_placer_gets_the_refresh_the_new_state_and_then_the_ack() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
-    let stone = stone(&mut server).number();
+    let stone = stone().number();
 
     let answer = send(&mut server, &placer, &use_on(ground, Direction::Up, 7));
 
@@ -307,10 +333,9 @@ fn plc_hgt_001_a_click_above_the_height_limit_gets_the_message_and_then_the_ack(
 
 fn plc_hgt_002_stone_at_the_top_refreshes_with_void_air_above_it() {
     let (mut server, placer, ground) = placer_beside(at_the_top);
-    let stone = stone(&mut server).number();
-    let void_air = server
-        .world()
-        .resource::<Blocks>()
+    let stone = stone().number();
+    let void_air = standalone_corpus()
+        .0
         .default_state("minecraft:void_air")
         .unwrap()
         .number();
@@ -343,7 +368,7 @@ fn assert_refused_with_a_refresh(answer: &Answer, stone: u16, sequence: i32) {
 
 fn plc_ent_002_the_placer_blocks_a_block_in_its_own_box() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
-    let stone = stone(&mut server).number();
+    let stone = stone().number();
     move_to(
         &mut server,
         &placer,
@@ -357,41 +382,46 @@ fn plc_ent_002_the_placer_blocks_a_block_in_its_own_box() {
 
 fn plc_ent_001_a_mob_blocks_a_block_only_while_it_has_the_marker() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
-    let stone = stone(&mut server).number();
-    let world = server.world();
-    let pig = world
-        .commands()
-        .spawn((
-            Mob,
-            EntityType::Pig,
-            EntityUuid::from_u128(2),
-            Transform {
-                translation: (ground + IVec3::Y).as_dvec3() + DVec3::new(0.5, 0.0, 0.5),
-                ..Transform::IDENTITY
-            },
-            NoAi(true),
-            OnGround(true),
-        ))
-        .id();
-    world.flush();
+    let stone = stone().number();
+    let pig = server.at_tick_start(move |world| {
+        let pig = world
+            .commands()
+            .spawn((
+                Mob,
+                EntityType::Pig,
+                EntityUuid::from_u128(2),
+                Transform {
+                    translation: (ground + IVec3::Y).as_dvec3() + DVec3::new(0.5, 0.0, 0.5),
+                    ..Transform::IDENTITY
+                },
+                NoAi(true),
+                OnGround(true),
+            ))
+            .id();
+        world.flush();
+        pig
+    });
     ticks(&mut server, 2);
 
     let refused = send(&mut server, &placer, &use_on(ground, Direction::Up, 13));
     assert_refused_with_a_refresh(&refused, stone, 13);
 
-    server.world().entity_mut(pig).remove::<BlocksPlacement>();
+    let pig = pig.take().unwrap();
+    server.at_tick_start(move |world| {
+        world.entity_mut(pig).remove::<BlocksPlacement>();
+    });
     let placed = send(&mut server, &placer, &use_on(ground, Direction::Up, 14));
     assert_eq!(placed.watcher, [format!("block_update 65 {stone}")]);
 }
 
 fn plc_tel_001_an_open_teleport_refuses_with_a_refresh() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
-    let stone = stone(&mut server).number();
-    server
-        .world()
-        .get_mut::<Transform>(placer.player)
-        .unwrap()
-        .translation = ground.as_dvec3() + DVec3::new(0.5, 0.0, -2.5);
+    let stone = stone().number();
+    place_player(
+        &server,
+        &placer,
+        ground.as_dvec3() + DVec3::new(0.5, 0.0, -2.5),
+    );
     ticks(&mut server, 2);
 
     let answer = send(&mut server, &placer, &use_on(ground, Direction::Up, 11));
@@ -401,10 +431,10 @@ fn plc_tel_001_an_open_teleport_refuses_with_a_refresh() {
 
 fn plc_tck_005_a_place_that_no_block_rules_write_is_answered_as_refused() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
-    let stone = stone(&mut server).number();
-    host_app::sub_app(&mut server.app, server.dim)
-        .world_mut()
-        .remove_resource::<Baked<BlockRules<SupportAndConnections>>>();
+    let stone = stone().number();
+    server.at_tick_start(|world| {
+        world.remove_resource::<Baked<BlockRules<SupportAndConnections>>>();
+    });
 
     let answer = send(&mut server, &placer, &use_on(ground, Direction::Up, 5));
 
@@ -413,11 +443,8 @@ fn plc_tck_005_a_place_that_no_block_rules_write_is_answered_as_refused() {
 
 fn plc_inv_006_a_survival_placer_spends_its_last_block_once() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
-    let stone = stone(&mut server).number();
-    server.set_game_mode(placer.player, GameMode::Survival);
-    let world = server.world();
-    let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
-    world.entity_mut(stack).insert(Count::new(1).unwrap());
+    let stone = stone().number();
+    survive_with(&server, &placer, Count::new(1).unwrap());
     let above = ground + IVec3::Y;
     server.queue(placer.anchor, &use_on(ground, Direction::Up, 1));
 
@@ -428,18 +455,14 @@ fn plc_inv_006_a_survival_placer_spends_its_last_block_once() {
         [format!("block_update 65 {stone}")],
         "only the first request places"
     );
-    assert_eq!(
-        server.world().get::<Slots>(placer.player).unwrap().get(0),
-        None
-    );
+    let player = placer.player;
+    let (_, held) = server.ticks_all_to(1, move |world| held_stack(world, player));
+    assert_eq!(held, None);
 }
 
 fn plc_tck_007_two_placements_refused_at_their_turn_return_both_items_to_the_hand_slot() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
-    server.set_game_mode(placer.player, GameMode::Survival);
-    let world = server.world();
-    let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
-    world.entity_mut(stack).insert(Count::new(2).unwrap());
+    survive_with(&server, &placer, Count::new(2).unwrap());
     move_to(
         &mut server,
         &placer,
@@ -449,32 +472,29 @@ fn plc_tck_007_two_placements_refused_at_their_turn_return_both_items_to_the_han
 
     send(&mut server, &placer, &use_on(ground, Direction::Up, 2));
 
-    let world = server.world();
-    let held = world
-        .get::<Slots>(placer.player)
-        .unwrap()
-        .get(0)
-        .expect("the hand slot holds the returned items");
-    assert_eq!(world.get::<Count>(held).copied(), Count::new(2));
+    let player = placer.player;
+    let (_, count) = server.ticks_all_to(1, move |world| {
+        let held = held_stack(world, player).expect("the hand slot holds the returned items");
+        world.get::<Count>(held).copied()
+    });
+    assert_eq!(count, Count::new(2));
 }
 
 fn plc_sup_001_a_poppy_is_placed_only_where_it_can_stay() {
     let (mut server, placer, ground) =
         placer_in(placing_app_with(test_item_table()), on_the_ground);
-    let stone = stone(&mut server).number();
-    let blocks = server.world().resource::<Blocks>();
+    let stone = stone().number();
+    let blocks = &standalone_corpus().0;
     let dirt = blocks.default_state("minecraft:dirt").unwrap();
     let poppy = blocks.default_state("minecraft:poppy").unwrap().number();
-    let world = server.world();
-    let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
-    world
-        .entity_mut(stack)
-        .insert(Kind(Item::Poppy.id().number()));
+    set_held(&server, &placer, Kind(Item::Poppy.id().number()));
 
     let refused = send(&mut server, &placer, &use_on(ground, Direction::Up, 3));
     assert_refused_with_a_refresh(&refused, stone, 3);
 
-    write_block(server.world(), ground, dirt, BlockUpdateFlags::all());
+    server.at_tick_start(move |world| {
+        write_block(world, ground, dirt, BlockUpdateFlags::all());
+    });
     ticks(&mut server, 2);
     let placed = send(&mut server, &placer, &use_on(ground, Direction::Up, 4));
     assert_eq!(placed.watcher, [format!("block_update 65 {poppy}")]);
@@ -489,7 +509,7 @@ fn plc_rep_001_a_server_without_the_placement_plugin_places_nothing() {
         VanillaItemEntityPlugin,
     ));
     let (mut server, placer, ground) = placer_in(app, on_the_ground);
-    let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
+    let dimension = placer.dimension;
     let above = ground.offset(0, 1, 0);
 
     let answer = send(&mut server, &placer, &use_on(ground, Direction::Up, 1));

@@ -8,7 +8,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 const ISLAND_THRESHOLD: f32 = -0.9;
 
 #[inline]
-pub fn range() -> mcrs_minecraft_noise::interval::Interval {
+pub(crate) fn range() -> mcrs_minecraft_noise::interval::Interval {
     mcrs_minecraft_noise::interval::Interval::of(-0.84375, 0.5625)
 }
 
@@ -28,7 +28,7 @@ impl EndIslandParams {
         }
     }
 
-    pub fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
+    pub(crate) fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
         mcrs_minecraft_noise::kernel::each_column(out, ext, |run, ix, iz| {
             let bx = ext.block_x(ix as i32);
             let bz = ext.block_z(iz as i32);
@@ -69,7 +69,7 @@ impl EndIslandParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::GridStep;
 
     fn value_at(params: &EndIslandParams, bx: i32, bz: i32) -> f32 {
@@ -123,7 +123,7 @@ mod tests {
     fn the_extent_holds_one_value_per_column_in_layout_order() {
         let params = EndIslandParams::new(42);
         let ext = SampleGrid::new(
-            IVec3::new(2, 1, 2),
+            UVec3::new(2, 1, 2),
             IVec3::new(-4000, 0, -13),
             GridStep::of(IVec3::new(64, 1, 64)).unwrap(),
         );

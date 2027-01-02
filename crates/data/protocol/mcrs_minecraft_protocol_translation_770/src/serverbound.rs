@@ -1,6 +1,6 @@
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::state::State;
 

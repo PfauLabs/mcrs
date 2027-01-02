@@ -15,7 +15,7 @@ pub struct WorldTextViewEntries<'a> {
 impl<'a> WorldTextViewEntries<'a> {
     pub const FRAME: u32 = 0;
 
-    pub fn layout() -> BindGroupLayoutDescriptor {
+    pub(crate) fn layout() -> BindGroupLayoutDescriptor {
         BindGroupLayoutDescriptor::new(
             "world text view",
             &[
@@ -25,7 +25,7 @@ impl<'a> WorldTextViewEntries<'a> {
         )
     }
 
-    pub fn entries(self) -> [BindGroupEntry<'a>; 1] {
+    pub(crate) fn entries(self) -> [BindGroupEntry<'a>; 1] {
         [BindGroupEntry {
             binding: Self::FRAME,
             resource: self.frame.as_entire_binding(),
@@ -46,7 +46,7 @@ impl<'a> WorldTextTexturesEntries<'a> {
     pub const LIGHTMAP_LEVELS: u32 = 2;
     pub const LIGHTMAP_SAMPLER: u32 = 3;
 
-    pub fn layout() -> BindGroupLayoutDescriptor {
+    pub(crate) fn layout() -> BindGroupLayoutDescriptor {
         BindGroupLayoutDescriptor::new(
             "world text texture",
             &[
@@ -62,7 +62,7 @@ impl<'a> WorldTextTexturesEntries<'a> {
         )
     }
 
-    pub fn entries(self) -> [BindGroupEntry<'a>; 4] {
+    pub(crate) fn entries(self) -> [BindGroupEntry<'a>; 4] {
         [
             BindGroupEntry {
                 binding: Self::FONT_PAGE,

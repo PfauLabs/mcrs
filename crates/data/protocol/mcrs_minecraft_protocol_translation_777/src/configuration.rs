@@ -3,7 +3,6 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::record_packets;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_core::decode_registry_data;
@@ -15,6 +14,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::body::{EMPTY_SOUND, NBT_RULES};
 use crate::state::State;

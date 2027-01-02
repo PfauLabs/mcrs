@@ -4,8 +4,8 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_item::ItemValue;
-use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Result};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -17,18 +17,18 @@ pub enum AdvancementType {
 }
 
 impl AdvancementType {
-    pub const ALL: &'static [Self] = &[Self::Task, Self::Challenge, Self::Goal];
+    const ALL: &'static [Self] = &[Self::Task, Self::Challenge, Self::Goal];
 }
 
 impl Encode for AdvancementType {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        mcrs_minecraft_protocol::VarInt(*self as i32).encode(out)
+        mcrs_minecraft_wire::VarInt(*self as i32).encode(out)
     }
 }
 
 impl Decode<'_> for AdvancementType {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        let id = mcrs_minecraft_protocol::VarInt::decode(r)?.0;
+        let id = mcrs_minecraft_wire::VarInt::decode(r)?.0;
         Ok(usize::try_from(id)
             .ok()
             .and_then(|id| Self::ALL.get(id))

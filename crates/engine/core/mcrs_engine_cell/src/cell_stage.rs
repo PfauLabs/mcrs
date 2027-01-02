@@ -7,14 +7,11 @@ use crate::cell_world::CellWorld;
 
 pub(crate) enum Command<W: CellWorld> {
     Tick(W::Input),
-    Lend,
-    Return(W),
     Stop,
 }
 
 pub(crate) enum Reply<W: CellWorld> {
     Ticked(W::Output),
-    Lent(W),
     Stopped(W),
 }
 
@@ -51,12 +48,6 @@ impl<W: CellWorld> Stage for CellStage<W> {
                         step.emit(Reply::Ticked(world.tick(input)));
                     }
                 }
-                Command::Lend => {
-                    if let Some(world) = self.world.take() {
-                        step.emit(Reply::Lent(world));
-                    }
-                }
-                Command::Return(world) => self.world = Some(world),
                 Command::Stop => {
                     if let Some(world) = self.world.take() {
                         step.emit(Reply::Stopped(world));

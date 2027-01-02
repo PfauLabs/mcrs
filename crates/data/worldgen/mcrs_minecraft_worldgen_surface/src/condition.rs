@@ -1,18 +1,18 @@
 use mcrs_minecraft_noise::proto::HashableF64;
 
-pub type CondId = u32;
-pub type NoiseId = u32;
-pub type BiomeMaskId = u32;
+pub(crate) type CondId = u32;
+pub(crate) type NoiseId = u32;
+pub(crate) type BiomeMaskId = u32;
 pub type RandomId = u32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Scope {
+pub(crate) enum Scope {
     Xz,
     Y,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NoiseDims {
+pub(crate) enum NoiseDims {
     Planar,
     Volumetric,
 }
@@ -28,7 +28,7 @@ impl NoiseDims {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Condition {
+pub(crate) enum Condition {
     StoneDepth {
         offset: i32,
         add_surface_depth: bool,
@@ -66,7 +66,7 @@ pub enum Condition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompiledCondition {
+pub(crate) struct CompiledCondition {
     pub kind: Condition,
     pub scope: Scope,
 }

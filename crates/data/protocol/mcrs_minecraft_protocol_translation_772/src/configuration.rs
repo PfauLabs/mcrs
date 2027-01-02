@@ -1,6 +1,7 @@
 use alloc::string::{String, ToString};
 use mcrs_minecraft_protocol_translation_core::Direction;
 
+use mcrs_minecraft_protocol::configuration::{ClientboundCodeOfConduct, ClientboundShowDialog};
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as target;
@@ -49,10 +50,13 @@ fn code_of_conduct(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let dialog = rules_dialog(decode_whole(body)?);
+    let conduct: ClientboundCodeOfConduct = decode_whole(body)?;
+    let packet = ClientboundShowDialog {
+        dialog: rules_dialog(conduct.text.to_string()),
+    };
     out.edit(target::SHOW_DIALOG, &[], |e| {
         let here = e.here();
-        e.insert(&here, &dialog)
+        e.insert(&here, &packet)
     })?;
     session.count_emulation();
     Ok(())

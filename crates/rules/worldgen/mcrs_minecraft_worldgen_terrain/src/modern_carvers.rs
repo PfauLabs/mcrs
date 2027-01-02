@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::climate::{
     EmptyParameterList, ParameterList, ParameterPoint, TargetPoint,
 };
@@ -15,7 +15,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer::{FluidField, point_barrier};
 use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
-use mcrs_minecraft_worldgen_carver::modern::carve_source_into;
+use mcrs_minecraft_worldgen_carver::modern::{carve_column_source, carve_region_source};
 use mcrs_minecraft_worldgen_carver::target::{Region, SOURCE_RADIUS, SingleColumn};
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -32,7 +32,6 @@ use std::sync::Arc;
 
 pub struct CarverBiomeTable {
     biomes: SourceBiomes,
-    width: Divisor<NonZeroU32>,
 }
 
 enum SourceBiomes {
@@ -88,7 +87,7 @@ impl SourceTileKey {
         }
     }
 
-    pub fn covering(span: ColumnSpan) -> impl Iterator<Item = SourceTileKey> {
+    pub(crate) fn covering(span: ColumnSpan) -> impl Iterator<Item = SourceTileKey> {
         let low = Self::containing(span.min_x, span.min_z);
         let high = Self::containing(span.max_x, span.max_z);
         (low.x..=high.x).flat_map(move |x| (low.z..=high.z).map(move |z| SourceTileKey { x, z }))
@@ -115,7 +114,7 @@ impl ColumnSpan {
     }
 
     #[must_use]
-    pub fn widened(self, reach: i32) -> Self {
+    fn widened(self, reach: i32) -> Self {
         ColumnSpan {
             min_x: self.min_x.saturating_sub(reach),
             min_z: self.min_z.saturating_sub(reach),
@@ -125,13 +124,13 @@ impl ColumnSpan {
     }
 
     #[must_use]
-    pub fn sources(self) -> Self {
+    pub(crate) fn sources(self) -> Self {
         self.widened(SOURCE_RADIUS)
     }
 }
 
 #[derive(Clone)]
-pub struct SourceTile([u16; TILE_SLOTS]);
+pub(crate) struct SourceTile([u16; TILE_SLOTS]);
 
 impl SourceTile {
     pub(crate) fn empty() -> Self {
@@ -145,7 +144,7 @@ pub struct SourceWindow {
 }
 
 impl SourceWindow {
-    pub fn push(&mut self, key: SourceTileKey, tile: SourceTile) {
+    pub(crate) fn push(&mut self, key: SourceTileKey, tile: SourceTile) {
         self.tiles.push((key, tile));
     }
 
@@ -163,21 +162,48 @@ pub struct CarverRegionPos {
     pub z: i32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RegionSlot {
-    pub region: CarverRegionPos,
-    pub slot: usize,
+pub(crate) struct RegionSlot {
+    pub(crate) region: CarverRegionPos,
+    pub(crate) slot: usize,
 }
 
-pub const REGION_WIDTH: i32 = 2;
+const REGION_WIDTH: i32 = 2;
 const REGION_CELLS: Divisor<NonZeroU32> = Divisor::positive(REGION_WIDTH).unwrap();
+const REGION_SIDE: NonZeroUsize = NonZeroUsize::new(REGION_WIDTH as usize).unwrap();
+const REGION_SLOTS: usize = REGION_SIDE.get() * REGION_SIDE.get();
+
+impl CarverRegionPos {
+    pub(crate) fn holding(column: ColumnPos) -> RegionSlot {
+        let cells = REGION_CELLS;
+        RegionSlot {
+            region: CarverRegionPos {
+                x: cells.floor_div(column.x),
+                z: cells.floor_div(column.z),
+            },
+            slot: usize::try_from(
+                cells.floor_mod(column.x) * REGION_WIDTH + cells.floor_mod(column.z),
+            )
+            .unwrap_or_default(),
+        }
+    }
+
+    pub(crate) fn columns(self) -> ColumnSpan {
+        let (min_x, min_z) = (self.x * REGION_WIDTH, self.z * REGION_WIDTH);
+        ColumnSpan {
+            min_x,
+            min_z,
+            max_x: min_x + REGION_WIDTH - 1,
+            max_z: min_z + REGION_WIDTH - 1,
+        }
+    }
+}
 
 impl CarverBiomeTable {
-    pub fn entry_count(&self) -> usize {
+    pub(crate) fn entry_count(&self) -> usize {
         self.biomes.lists().count()
     }
 
-    pub fn runs(&self, kind: impl Fn(&CarverConfig) -> bool) -> bool {
+    pub(crate) fn runs(&self, kind: impl Fn(&CarverConfig) -> bool) -> bool {
         self.biomes.lists().any(|carvers| carvers.iter().any(&kind))
     }
 }
@@ -196,7 +222,6 @@ impl CarverBiomeTable {
         });
         CarverBiomeTable {
             biomes: SourceBiomes::Climate(Box::new(values)),
-            width: REGION_CELLS,
         }
     }
 
@@ -217,7 +242,6 @@ impl CarverBiomeTable {
             .collect();
         Ok(CarverBiomeTable {
             biomes: SourceBiomes::Climate(Box::new(ParameterList::try_new(values)?)),
-            width: REGION_CELLS,
         })
     }
 
@@ -227,47 +251,6 @@ impl CarverBiomeTable {
                 biomes: biomes.clone(),
                 land: biomes.land().into_iter().map(lookup).collect(),
             },
-            width: Divisor::ONE,
-        }
-    }
-
-    #[must_use]
-    pub fn with_region(mut self, width: i32) -> Option<Self> {
-        let climate = matches!(self.biomes, SourceBiomes::Climate(_));
-        if !climate || !(1..=Region::MAX_WIDTH).contains(&width) {
-            return None;
-        }
-        self.width = Divisor::positive(width)?;
-        Some(self)
-    }
-
-    #[must_use]
-    pub fn width(&self) -> i32 {
-        self.width.get()
-    }
-
-    #[must_use]
-    pub fn region_of(&self, column: ColumnPos) -> RegionSlot {
-        let cells = self.width;
-        let width = cells.get();
-        RegionSlot {
-            region: CarverRegionPos {
-                x: cells.floor_div(column.x),
-                z: cells.floor_div(column.z),
-            },
-            slot: usize::try_from(cells.floor_mod(column.x) * width + cells.floor_mod(column.z))
-                .unwrap_or_default(),
-        }
-    }
-
-    #[must_use]
-    pub fn region_columns(&self, region: CarverRegionPos) -> ColumnSpan {
-        let width = self.width.get();
-        ColumnSpan {
-            min_x: region.x * width,
-            min_z: region.z * width,
-            max_x: region.x * width + width - 1,
-            max_z: region.z * width + width - 1,
         }
     }
 
@@ -282,18 +265,18 @@ impl CarverBiomeTable {
             .map_or(&[], |slot| self.biomes.carvers(slot))
     }
 
-    pub fn source_tile(
+    pub(crate) fn source_tile(
         &self,
         router: &NoiseRouter,
         ws: &mut Workspace,
         key: SourceTileKey,
     ) -> SourceTile {
         let volume = SampleGrid::new(
-            IVec3::new(TILE, 1, TILE),
+            UVec3::new(TILE as u32, 1, TILE as u32),
             IVec3::new(key.x * TILE * 16, 0, key.z * TILE * 16),
             SOURCE_TILE_STEP,
         );
-        let points = volume.len();
+        let points = volume.point_count();
         let mut slots = [0u16; TILE_SLOTS];
         match &self.biomes {
             SourceBiomes::Climate(table) => {
@@ -428,12 +411,12 @@ pub fn carve_sources(
                         &mut LegacyRandom::new(seed as u64),
                     );
                 } else {
-                    carve_source_into(
+                    carve_column_source(
+                        &mut SingleColumn::new(chunk_x, chunk_z, &no_water, &mut mask),
                         config,
                         index,
                         world_seed,
                         height,
-                        &mut SingleColumn::new(chunk_x, chunk_z, &no_water, &mut mask),
                         source_x,
                         source_z,
                     );
@@ -451,13 +434,9 @@ pub(crate) fn carve_region(
     window: &SourceWindow,
     height: HeightContext,
 ) -> Box<[CarvingMask]> {
-    let width = biomes.width();
-    let columns = biomes.region_columns(region);
-    let mut masks: Box<[CarvingMask]> = (0..width * width).map(|_| carving_mask(height)).collect();
-    let Some(mut target) = usize::try_from(width)
-        .ok()
-        .and_then(NonZeroUsize::new)
-        .and_then(|side| Region::new(columns.min_x, columns.min_z, side, &mut masks))
+    let columns = region.columns();
+    let mut masks: Box<[CarvingMask]> = (0..REGION_SLOTS).map(|_| carving_mask(height)).collect();
+    let Some(mut target) = Region::new(columns.min_x, columns.min_z, REGION_SIDE, &mut masks)
     else {
         return masks;
     };
@@ -466,12 +445,12 @@ pub(crate) fn carve_region(
         for source_z in sources.min_z..=sources.max_z {
             let carvers = biomes.carvers_of_source(window, source_x, source_z);
             for (index, config) in carvers.iter().enumerate() {
-                carve_source_into(
+                carve_region_source(
+                    &mut target,
                     config,
                     index,
                     world_seed,
                     height,
-                    &mut target,
                     source_x,
                     source_z,
                 );
@@ -513,17 +492,23 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
     }
 
     #[inline]
-    pub fn is_carved(&self, x: i32, y: i32, z: i32) -> bool {
+    pub(crate) fn is_carved(&self, x: i32, y: i32, z: i32) -> bool {
         self.mask.contains(x, y, z)
     }
 
     #[inline]
     #[must_use]
-    pub fn highest_carved(&self, x: i32, z: i32, bottom: i32, top: i32) -> Option<i32> {
+    pub(crate) fn highest_carved(&self, x: i32, z: i32, bottom: i32, top: i32) -> Option<i32> {
         self.mask.highest_carved(x, z, bottom, top)
     }
 
-    pub fn substance(&mut self, x: i32, y: i32, z: i32, block: Option<VoxelId>) -> Option<VoxelId> {
+    pub(crate) fn substance(
+        &mut self,
+        x: i32,
+        y: i32,
+        z: i32,
+        block: Option<VoxelId>,
+    ) -> Option<VoxelId> {
         if !self.is_carved(x, y, z) || block.is_some_and(|block| self.ids.is_uncarvable(block)) {
             return None;
         }
@@ -574,7 +559,7 @@ pub fn apply_modern_carvers(
     );
 }
 
-pub fn carve_unsurfaced(column: &mut ColumnBlocks, carving: &mut TerrainCarving<'_, '_>) {
+pub(crate) fn carve_unsurfaced(column: &mut ColumnBlocks, carving: &mut TerrainCarving<'_, '_>) {
     let router = &carving.terrain.router;
     let open = [
         VoxelId::default(),
@@ -803,7 +788,7 @@ mod tests {
         let biomes = mcrs_minecraft_registry_fixtures::corpus_biomes().unwrap();
         (
             biomes,
-            (0..biomes.len())
+            (0..biomes.values().len())
                 .map(|biome| {
                     mcrs_minecraft_worldgen_corpus_fixtures::support::carver_list(biome).unwrap()
                 })
@@ -891,8 +876,8 @@ mod tests {
 
     #[test]
     fn a_beta_source_runs_the_carvers_of_its_palette_biome() {
-        use glam::IVec3;
-        use mcrs_minecraft_biome::source::BiomeSource;
+        use glam::{IVec3, UVec3};
+        use mcrs_minecraft_biome::source::{BiomeSource, beta_biome_from_climate};
         use mcrs_minecraft_noise::sample_grid::SampleGrid;
         use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
 
@@ -929,17 +914,15 @@ mod tests {
         for source_x in (-64..64).step_by(7) {
             for source_z in (-64..64).step_by(5) {
                 let volume = SampleGrid::new(
-                    IVec3::ONE,
+                    UVec3::ONE,
                     IVec3::new(source_x * 16, 0, source_z * 16),
                     GridStep::ONE,
                 );
                 let mut climate = [0.0f32; 2];
                 router.fill_roots(&mut ws, &volume, &[TEMPERATURE, VEGETATION], &mut climate);
-                let biome = source.beta_biome(climate[0], climate[1]);
-                let index = land_biomes
-                    .iter()
-                    .position(|id| Some(*id) == biome)
-                    .unwrap();
+                let biome =
+                    land_biomes[beta_biome_from_climate(lookup, climate[0], climate[1]) as usize];
+                let index = land_biomes.iter().position(|id| *id == biome).unwrap();
                 let carvers =
                     table.carvers_of_source_for_test(&router, &mut ws, source_x, source_z);
                 assert_eq!(

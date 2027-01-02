@@ -27,9 +27,9 @@ impl ColumnSeeds {
     ) {
         self.owner = Some(key);
         self.columns.clear();
-        self.columns.resize(plane.len(), Interval::NAI);
+        self.columns.resize(plane.point_count(), Interval::NAI);
         if let Some(gather) = gather {
-            gather.reset_rows(plane.len(), &mut self.values);
+            gather.reset_rows(plane.point_count(), &mut self.values);
             program.fill_gathered(ws, &plane, gather, &mut self.values);
             self.plane = Some(plane);
         } else {
@@ -101,7 +101,7 @@ impl ColumnSeeds {
             return None;
         }
         let plane = self.plane.as_ref()?;
-        let count = plane.len();
+        let count = plane.point_count();
         let start = k.checked_mul(count)?;
         let values = self.values.get(start..start.checked_add(count)?)?;
         let size = volume.size();

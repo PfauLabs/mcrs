@@ -51,7 +51,7 @@ impl CreativeSearchIndex {
         let item_tags = registries.tags::<Item>();
         let item_count = registries
             .entries::<Item>()
-            .map_or(0, |entries| entries.len());
+            .map_or(0, |entries| entries.names().len());
         let mut tag_ids = Vec::new();
         for (tag, name) in item_tags.iter().flat_map(Tags::iter) {
             tag_ids.push(tag);

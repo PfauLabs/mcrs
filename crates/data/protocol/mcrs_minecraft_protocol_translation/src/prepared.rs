@@ -7,13 +7,14 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::frame::{FaultKind, FrameError, PreparedPart, TransformFault};
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, Encode, Packet, PacketEncoder, PacketError, RECORD_LENGTH_BYTES,
-    record_packets, translate_records, write_record,
+    CompressionThreshold, Packet, PacketEncoder, PacketError, RECORD_LENGTH_BYTES, record_packets,
+    translate_records, write_record,
 };
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, Phase, RegistryFacts, Schema, TranslateError, decode_registry_data, put_raw,
     split_id,
 };
+use mcrs_minecraft_wire::Encode;
 
 use crate::hop::Hop;
 use crate::known_packs::{PacketIds, put_packet};

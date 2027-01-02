@@ -11,4 +11,4 @@ pub use argument::{
     LongArgument, NumberArgument, StringArgument,
 };
 pub use number::Number;
-pub use reader::{Reader, StringValue, is_whitespace};
+pub use reader::{Reader, StringValue};

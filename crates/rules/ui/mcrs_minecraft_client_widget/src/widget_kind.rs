@@ -1,7 +1,7 @@
 use mcrs_minecraft_edit_box::EditBox;
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
 use mcrs_minecraft_widget_kernel::{
-    CycleButton, ScrollArea, ScrollMotion, ScrollPanel, SelectionList, Slider, TabBar, WidgetList,
+    CycleButton, ScrollArea, ScrollMotion, SelectionList, Slider, TabBar, WidgetList,
 };
 
 #[non_exhaustive]
@@ -11,10 +11,6 @@ pub enum WidgetKind {
     IconButton {
         icon: GuiExtent,
         form: IconForm,
-    },
-    ImageButton,
-    Checkbox {
-        selected: bool,
     },
     CycleButton(CycleButton),
     Slider(Slider),
@@ -28,7 +24,6 @@ pub enum WidgetKind {
     },
     SelectionList(SelectionList),
     WidgetList(WidgetList),
-    ScrollPanel(ScrollPanel),
     SectionLabel,
     TabBar(TabBar),
     EditBox(EditBox),
@@ -46,17 +41,13 @@ impl WidgetKind {
 
     #[must_use]
     pub const fn is_scroll_container(&self) -> bool {
-        matches!(
-            self,
-            Self::SelectionList(_) | Self::WidgetList(_) | Self::ScrollPanel(_)
-        )
+        matches!(self, Self::SelectionList(_) | Self::WidgetList(_))
     }
 
     pub(crate) fn scroll_area(&self, rect: GuiRect) -> Option<ScrollArea> {
         match self {
             Self::SelectionList(list) => Some(list.scroll_area(rect)),
             Self::WidgetList(list) => Some(list.scroll_area(rect)),
-            Self::ScrollPanel(panel) => Some(panel.scroll_area(rect)),
             _ => None,
         }
     }
@@ -65,7 +56,6 @@ impl WidgetKind {
         match self {
             Self::SelectionList(list) => list.scroll(rect, motion),
             Self::WidgetList(list) => list.scroll(rect, motion),
-            Self::ScrollPanel(panel) => panel.scroll(rect, motion),
             _ => {}
         }
     }

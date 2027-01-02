@@ -11,10 +11,11 @@ use bevy_app::{App, Plugin, PluginGroup};
 use mcrs_metrics::Label;
 use mcrs_minecraft_engine_cells::DimensionStats;
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
+use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_connection::PacketKind;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::login::JoinLimits;
-use mcrs_minecraft_engine_server::{BoundAddress, ServerNetworkPlugin, WorldFolder, runner};
+use mcrs_minecraft_engine_server::{ServerNetworkPlugin, WorldFolder, runner};
 use mcrs_minecraft_engine_tick::LoopStats;
 use mcrs_minecraft_engine_world::run_server_loop;
 use mcrs_minecraft_network_server::Upstream;
@@ -56,7 +57,7 @@ pub fn serve(args: &ServerArgs) -> anyhow::Result<()> {
     let latest = Latest::default();
     let shared = Arc::clone(&latest);
     let (orders, taken) = mpsc::channel();
-    let loop_thread = mcrs_minecraft_engine_server::spawn_server_thread(app, move |mut app| {
+    let loop_thread = mcrs_minecraft_engine_world::spawn_server_thread(app, move |mut app| {
         let recorder = Recorder::new(app.world_mut(), clock, shared, taken);
         run(app, recorder);
     })?;
@@ -89,7 +90,7 @@ pub fn serve(args: &ServerArgs) -> anyhow::Result<()> {
 fn build(args: &ServerArgs) -> App {
     let setup = &args.setup;
     let mut plugins = MinecraftServerPlugins::default();
-    plugins.core.asset_path = mcrs_minecraft_fixtures::workspace_root()
+    plugins.core.asset_path = mcrs_minecraft_dev_machine::workspace_root()
         .map(|root| root.join("assets").display().to_string());
     plugins.core.compute_threads = setup.compute_threads.and_then(NonZeroUsize::new);
     plugins.worlds.world = setup.world.clone().map(WorldFolder::Save);

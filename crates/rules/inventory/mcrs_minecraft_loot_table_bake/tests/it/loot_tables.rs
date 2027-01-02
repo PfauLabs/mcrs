@@ -1,7 +1,6 @@
 use std::sync::LazyLock;
 
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_loot_condition::{
@@ -17,6 +16,7 @@ use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_fixtures::empty_block_host;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
@@ -505,7 +505,7 @@ pub fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
             LootInputs {
                 named: &LOOT.0.named,
                 context: &context,
-                world: &BlockHost::none(),
+                world: &empty_block_host(),
             },
             &mut stream(&LOOT.0.tables, block_table(&LOOT.0.tables, stone), 0),
             &mut LootScratch::new(),
@@ -524,7 +524,13 @@ fn roll_added(name: &str) -> Vec<(String, u8)> {
 
 pub fn roll_with_stream(name: &str) -> (Vec<(String, u8)>, XoroshiroRandom) {
     let context = context(state("minecraft:stone", &[]), None);
-    let (stacks, random) = roll(&ADDED.1, added_table(name), &context, &BlockHost::none(), 0);
+    let (stacks, random) = roll(
+        &ADDED.1,
+        added_table(name),
+        &context,
+        &empty_block_host(),
+        0,
+    );
     (names(stacks), random)
 }
 
@@ -623,7 +629,7 @@ fn a_roll_of_a_block_table_allocates_nothing_after_warm_up() {
                 LootInputs {
                     named: &loot.named,
                     context: &context,
-                    world: &BlockHost::none(),
+                    world: &empty_block_host(),
                 },
                 &mut random,
                 scratch,
@@ -785,7 +791,7 @@ fn a_named_and_a_baked_predicate_are_tested_alike() {
     let (registries, loot, _) = &*ADDED;
     let stone = state("minecraft:stone", &[]);
     let context = context(stone, None);
-    let world = BlockHost::<_, ()>::new(|_| None);
+    let world = empty_block_host();
     let mut random = stream(&loot.tables, block_table(&loot.tables, stone), 0);
     let mut scratch = PredicateScratch::default();
     let file: ConditionFile =

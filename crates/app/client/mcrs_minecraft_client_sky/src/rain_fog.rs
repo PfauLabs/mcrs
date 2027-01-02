@@ -59,7 +59,7 @@ impl CameraCell<'_> {
             .and_then(|store| store.biome_at(cell).ok())
             .and_then(|id| {
                 let registry = self.registries.as_deref()?.registry::<BiomeFile>()?;
-                registry.get(Id::checked(id, registry.len())?)
+                registry.get(Id::checked(id, registry.values().len())?)
             })
             .is_none_or(|biome| biome.has_precipitation);
         if falls {

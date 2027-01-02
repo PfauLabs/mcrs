@@ -16,12 +16,12 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{GameProfile, HiddenEntity, Unlisted, player_display_name};
 use mcrs_minecraft_engine_tab_list::{TabFooter, TabHeader, TabName, TabOrder, TabPing, TabPrefix};
-use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_network::join::client_information;
 use mcrs_minecraft_protocol::client_information::{ClientInformation, DisplayedSkinParts};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Packet};
+use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundRemoveEntities,
@@ -30,6 +30,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformati
 use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_text::{Color, Style, Text};
 use mcrs_minecraft_vanilla_chat::{ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin};
+use mcrs_minecraft_wire::Decode;
 
 use crate::command::chat::line;
 use crate::host_app::{self, PlayServer, sent_to};
@@ -105,7 +106,9 @@ fn received(session: PlayerSession, packets: Vec<OutboundPlayerPacket>) -> Vec<S
     }
     mock_connection::run_system(&mut bridge, bridge_outbound);
     mock_connection::run_system(&mut bridge, dispatch_encode);
-    mock_connection::received_frames(&mut outgoing)
+    outgoing
+        .frames()
+        .unwrap()
         .iter()
         .filter_map(|frame| match frame.id {
             ClientboundPlayerInfoRemove::ID => Some(list_packet(frame.id, &frame.body)),
@@ -225,12 +228,13 @@ impl Lobby {
     }
 
     fn mark(&mut self, anchor: Entity, listing: Listing) {
-        let player = self.server.player(anchor);
-        let mut player = self.server.world().entity_mut(player);
-        match listing {
-            Listing::Listed => player.remove::<Unlisted<Crowd>>(),
-            Listing::Unlisted => player.insert(Unlisted(Crowd)),
-        };
+        self.server.on_player(anchor, move |world, player| {
+            let mut player = world.entity_mut(player);
+            match listing {
+                Listing::Listed => player.remove::<Unlisted<Crowd>>(),
+                Listing::Unlisted => player.insert(Unlisted(Crowd)),
+            };
+        });
     }
 
     fn move_to_the_end(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
@@ -239,10 +243,10 @@ impl Lobby {
     }
 
     pub(super) fn request_the_end(&mut self, anchor: Entity) {
-        let player = self.server.player(anchor);
-        let world = self.server.world();
-        let transform = *world.get::<Transform>(player).unwrap();
-        host_app::travel(world, player, "minecraft:the_end", transform);
+        self.server.on_player(anchor, |world, player| {
+            let transform = *world.get::<Transform>(player).unwrap();
+            host_app::travel(world, player, "minecraft:the_end", transform);
+        });
     }
 
     pub(super) fn disconnect(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
@@ -304,13 +308,14 @@ fn a_departure_reaches_every_dimension_and_removes_the_entity_and_the_entry_once
     let (joiner, _) = lobby.join();
     let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
     let end = host_app::label_of(&lobby.server.app, "minecraft:the_end");
-    let last_line = Text::text("The last line of the player");
+    let last_line = Text::plain("The last line of the player");
     for receiver in [far, near] {
-        lobby
-            .server
-            .world_in(end)
-            .resource_mut::<Messages<OutboundPlayerPacket>>()
-            .write(system_message(receiver, &last_line));
+        let line = system_message(receiver, &last_line);
+        lobby.server.at_tick_start_in(end, move |world| {
+            world
+                .resource_mut::<Messages<OutboundPlayerPacket>>()
+                .write(line);
+        });
     }
     let packets = lobby.disconnect(joiner);
     let line = || Seen::Message(last_line.clone());
@@ -396,7 +401,9 @@ fn unlist_strangers(added: On<Add<Player>>, profiles: Query<&GameProfile>, mut c
 #[test]
 fn a_player_that_is_unlisted_from_its_first_tick_gives_the_others_no_entry() {
     let mut lobby = Lobby::start();
-    lobby.server.world().add_observer(unlist_strangers);
+    lobby.server.at_tick_start(|world| {
+        world.add_observer(unlist_strangers);
+    });
     let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
     let (anchor, packets) = lobby.join();
     let joiner = lobby.session(anchor);
@@ -449,24 +456,23 @@ fn a_change_of_the_reasons_reaches_the_others_and_not_its_own_client() {
 #[test]
 fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
     let mut lobby = Lobby::start();
-    lobby.server.world().add_observer(unlist_strangers);
+    lobby.server.at_tick_start(|world| {
+        world.add_observer(unlist_strangers);
+    });
     let near = lobby.session(lobby.near);
     let (anchor, _) = lobby.join();
-    let player = lobby.server.player(anchor);
 
-    lobby
-        .server
-        .world()
-        .entity_mut(player)
-        .insert(HiddenEntity(Crowd));
+    lobby.server.on_player(anchor, |world, player| {
+        world.entity_mut(player).insert(HiddenEntity(Crowd));
+    });
     let hidden = lobby.server.ticks_all(3);
     assert_eq!(received(near, hidden), [Seen::EntitiesRemoved]);
 
-    lobby
-        .server
-        .world()
-        .entity_mut(player)
-        .remove::<(HiddenEntity<Crowd>, Unlisted<Crowd>)>();
+    lobby.server.on_player(anchor, |world, player| {
+        world
+            .entity_mut(player)
+            .remove::<(HiddenEntity<Crowd>, Unlisted<Crowd>)>();
+    });
     lobby.server.queue(anchor, &line("hello"));
     let packets = lobby.server.ticks_all(3);
     let received = received(near, packets);
@@ -479,12 +485,9 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
 #[test]
 fn a_hidden_listed_player_stays_in_the_list() {
     let mut lobby = Lobby::start();
-    let near = lobby.server.player(lobby.near);
-    lobby
-        .server
-        .world()
-        .entity_mut(near)
-        .insert(HiddenEntity(Crowd));
+    lobby.server.on_player(lobby.near, |world, near| {
+        world.entity_mut(near).insert(HiddenEntity(Crowd));
+    });
     let far = lobby.session(lobby.far);
     let packets = lobby.server.ticks_all(3);
     assert_eq!(received(far, packets), []);
@@ -501,8 +504,9 @@ fn an_update_of_an_unlisted_player_goes_to_its_own_client_and_its_removal_to_all
     lobby.mark(lobby.near, Listing::Unlisted);
     lobby.server.ticks_all(1);
 
-    let player = lobby.server.player(lobby.near);
-    lobby.server.set_game_mode(player, GameMode::Spectator);
+    lobby.server.on_player(lobby.near, |world, player| {
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Spectator;
+    });
     let hat = ServerboundClientInformation(ClientInformation {
         displayed_skin_parts: DisplayedSkinParts::new().with_hat(true),
         ..client_information(2)
@@ -567,7 +571,9 @@ fn a_joiner_gets_the_listed_players_of_a_crowd_and_itself() {
             commands.entity(added.entity).insert(Unlisted(Crowd));
         }
     }
-    server.world().add_observer(unlist_after_twenty);
+    server.at_tick_start(move |world| {
+        world.add_observer(unlist_after_twenty);
+    });
     let dim = server.dim;
     for number in 1..=200 {
         server.admit(dim, Uuid::from_u128(number), &format!("Player{number}"));
@@ -600,7 +606,10 @@ fn chat_to_all_after_login(mut packets: ResMut<Messages<OutboundPlayerPacket>>) 
         .iter_current_update_messages()
         .any(|packet| matches!(packet.data, PacketPayload::PlayerLogin(_)));
     if logged_in {
-        packets.write(announce_to(PacketTarget::AllPlayers, &Text::text("to all")));
+        packets.write(announce_to(
+            PacketTarget::AllPlayers,
+            &Text::plain("to all"),
+        ));
     }
 }
 
@@ -621,7 +630,7 @@ fn a_chat_to_all_after_a_login_reaches_the_joiner_after_its_list() {
         seen(packets),
         [
             entries(&[FAR, NEAR, JOINER]),
-            Seen::Message(Text::text("to all")),
+            Seen::Message(Text::plain("to all")),
             Seen::Added(NEAR),
         ],
         "PLIST-JOIN-002"
@@ -635,7 +644,9 @@ fn a_uuid_that_leaves_and_joins_again_as_unlisted_is_seen_as_unlisted() {
     let (anchor, first) = lobby.join();
     let mut wire = first;
     wire.extend(lobby.disconnect(anchor));
-    lobby.server.world().add_observer(unlist_strangers);
+    lobby.server.at_tick_start(|world| {
+        world.add_observer(unlist_strangers);
+    });
     let (_, second) = lobby.join();
     wire.extend(second);
 
@@ -723,14 +734,16 @@ fn vanilla_row(uuid: Uuid) -> Row {
 fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() {
     let mut lobby = Lobby::start();
     let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
-    let player = lobby.server.player(lobby.near);
-    let red = Text::text("[A] ").styled(Style::new().color(Color::RED));
-    lobby.server.world().entity_mut(player).insert((
+    let red = Text::plain("[A] ").styled(Style::new().color(Color::RED));
+    let look = (
         TabPrefix(red.clone()),
-        TabName(Text::text("Neo")),
+        TabName(Text::plain("Neo")),
         TabOrder(5),
-        TabHeader(Text::text("top")),
-    ));
+        TabHeader(Text::plain("top")),
+    );
+    lobby.server.on_player(lobby.near, move |world, player| {
+        world.entity_mut(player).insert(look);
+    });
     let packets = lobby.server.ticks_all(3);
     let far_rows = rows(far, &packets);
     let [(fields, changed)] = &far_rows[..] else {
@@ -742,7 +755,7 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
     assert_eq!(
         *changed,
         [Row {
-            name: Some(Text::text("").child(red).child(Text::text("Neo"))),
+            name: Some(Text::plain("").child(red).child(Text::plain("Neo"))),
             order: shown.order,
             ..vanilla_row(NEAR)
         }]
@@ -750,7 +763,7 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
     assert_eq!(rows(near, &packets), far_rows);
     assert_eq!(
         headers(near, &packets),
-        [(Text::text("top"), Text::text(""))]
+        [(Text::plain("top"), Text::plain(""))]
     );
     assert_eq!(headers(far, &packets), []);
 
@@ -770,18 +783,20 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
     );
 
     let end = host_app::label_of(&lobby.server.app, "minecraft:the_end");
-    let player = lobby.server.player_in(end, lobby.near).unwrap();
-    lobby
-        .server
-        .world_in(end)
-        .entity_mut(player)
-        .remove::<(TabPrefix, TabName, TabOrder, TabHeader)>();
+    lobby.server.on_player_in(end, lobby.near, |world, player| {
+        world
+            .entity_mut(player)
+            .remove::<(TabPrefix, TabName, TabOrder, TabHeader)>();
+    });
     let packets = lobby.server.ticks_all(3);
     assert_eq!(
         rows(far, &packets),
         [(NAME | ORDER, vec![vanilla_row(NEAR)])]
     );
-    assert_eq!(headers(near, &packets), [(Text::text(""), Text::text(""))]);
+    assert_eq!(
+        headers(near, &packets),
+        [(Text::plain(""), Text::plain(""))]
+    );
 }
 
 #[test]
@@ -791,13 +806,15 @@ fn a_look_of_an_unlisted_player_reaches_the_others_only_with_its_new_entry() {
     lobby.mark(lobby.near, Listing::Unlisted);
     lobby.server.ticks_all(1);
 
-    let player = lobby.server.player(lobby.near);
-    let name = Text::text("Neo");
-    lobby.server.world().entity_mut(player).insert((
+    let name = Text::plain("Neo");
+    let look = (
         TabName(name.clone()),
         TabPing(77),
-        TabFooter(Text::text("bottom")),
-    ));
+        TabFooter(Text::plain("bottom")),
+    );
+    lobby.server.on_player(lobby.near, move |world, player| {
+        world.entity_mut(player).insert(look);
+    });
     let packets = lobby.server.ticks_all(3);
     let shown = Row {
         name: Some(name),

@@ -499,16 +499,33 @@ fn land_column(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use mcrs_minecraft_chunk::VoxelPalette;
+    use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_engine_dimension::InDimension;
 
     use mcrs_minecraft_resource::ResourceLocationBuf;
 
     use crate::column_generation::{ColumnWant, GenerationPin, WantKind};
+    use bevy_app::{App, FixedUpdate};
     use bevy_ecs::message::{MessageRegistry, Messages};
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
     use mcrs_engine_store::{StoreInput, StoreOutput};
+    use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, ColumnTicket, TicketPlugin};
+
+    pub(crate) fn loading_around(column: ColumnPos) -> ColumnLoading {
+        let mut app = App::new();
+        app.add_plugins(TicketPlugin);
+        let dim = app
+            .world_mut()
+            .spawn((ColumnLoading::bounded(0..=0), SectionIndex::new()))
+            .id();
+        app.world_mut().write_message(ColumnTicket::Raise(column));
+        app.world_mut().run_schedule(FixedUpdate);
+        app.world_mut()
+            .entity_mut(dim)
+            .take()
+            .expect("the dimension keeps its column loading")
+    }
 
     pub(crate) fn empty_chunk() -> VersionedChunk<StoredColumn> {
         VersionedChunk {
@@ -1036,11 +1053,11 @@ pub(crate) mod tests {
             .map(|_| {
                 StoredSection::new(
                     mcrs_minecraft_chunk::ChunkBlocks::new(
-                        mcrs_minecraft_engine_section::SectionStates::homogeneous(
+                        mcrs_minecraft_chunk::SectionStates::Homogeneous(
                             mcrs_voxel::BlockStateId::AIR,
                         ),
                     ),
-                    VoxelPalette::default(),
+                    PalettedContainer::default(),
                     None,
                     None,
                 )
@@ -1143,7 +1160,7 @@ pub(crate) mod tests {
         store.take_sent(&mut Vec::new());
         store.take_generation_asks(&mut Vec::new());
 
-        let loading = loading.with_tickets([column]);
+        let loading = loading_around(column);
         let mut world = landing_world();
         let (_, sections) = fetching_sections(&mut world, [SectionPos::new(column.x, 0, column.z)]);
         let section = sections[0];

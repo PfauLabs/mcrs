@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::json::{self, members};
@@ -123,9 +124,19 @@ fn walk_pack(root: &Path, pack: &Path, side: Side, out: &mut Extraction) -> anyh
             }
         };
         if kind == "manifest" {
+            let min_engine_version = match min_engine_version(&value) {
+                Ok(version) => version,
+                Err(error) => {
+                    out.broken.push(BrokenFile {
+                        file,
+                        error: error.to_string(),
+                    });
+                    continue;
+                }
+            };
             out.manifests.push(Manifest {
                 file,
-                min_engine_version: min_engine_version(&value),
+                min_engine_version,
             });
             continue;
         }
@@ -139,12 +150,17 @@ fn walk_pack(root: &Path, pack: &Path, side: Side, out: &mut Extraction) -> anyh
         });
         let mut extractor = Extractor {
             kind,
-            file,
+            file: file.clone(),
             format_version,
             visited: BTreeSet::new(),
             out: &mut out.occurrences,
         };
-        extractor.file(&value);
+        if let Err(error) = extractor.file(&value) {
+            out.broken.push(BrokenFile {
+                file,
+                error: error.to_string(),
+            });
+        }
     }
     Ok(())
 }
@@ -185,15 +201,66 @@ fn file_kind(side: Side, top: &str) -> Option<&'static str> {
     })
 }
 
-fn min_engine_version(manifest: &Value) -> String {
-    match manifest
-        .get("header")
-        .and_then(|header| header.get("min_engine_version"))
-    {
+#[derive(Deserialize)]
+struct ManifestFile {
+    header: Option<ManifestHeader>,
+}
+
+#[derive(Deserialize)]
+struct ManifestHeader {
+    min_engine_version: Option<Value>,
+}
+
+#[derive(Deserialize)]
+struct Entity {
+    description: Option<EntityDescription>,
+}
+
+#[derive(Deserialize)]
+struct EntityDescription {
+    scripts: Option<Value>,
+    item: Option<Value>,
+    render_controllers: Option<Value>,
+}
+
+#[derive(Deserialize)]
+struct ParticleFile {
+    particle_effect: Option<ParticleEffect>,
+}
+
+#[derive(Deserialize)]
+struct ParticleEffect {
+    components: Option<Value>,
+    curves: Option<Value>,
+    events: Option<Value>,
+}
+
+#[derive(Deserialize)]
+struct BlockFile {
+    #[serde(rename = "minecraft:block")]
+    block: Option<Block>,
+}
+
+#[derive(Deserialize)]
+struct Block {
+    #[serde(default)]
+    permutations: Vec<Permutation>,
+}
+
+#[derive(Deserialize)]
+struct Permutation {
+    condition: Option<Value>,
+}
+
+fn min_engine_version(manifest: &Value) -> serde_json::Result<String> {
+    let version = ManifestFile::deserialize(manifest)?
+        .header
+        .and_then(|header| header.min_engine_version);
+    Ok(match version {
         Some(Value::Array(parts)) => parts.iter().map(scalar_text).collect::<Vec<_>>().join("."),
-        Some(other) => scalar_text(other),
+        Some(other) => scalar_text(&other),
         None => String::new(),
-    }
+    })
 }
 
 fn scalar_text(value: &Value) -> String {
@@ -223,19 +290,20 @@ struct Extractor<'out> {
 }
 
 impl Extractor<'_> {
-    fn file(&mut self, root: &Value) {
+    fn file(&mut self, root: &Value) -> serde_json::Result<()> {
         match self.kind {
-            "client_entity" => self.entity(root, "minecraft:client_entity"),
-            "attachable" => self.entity(root, "minecraft:attachable"),
-            "bp_entity" => self.entity(root, "minecraft:entity"),
+            "client_entity" => self.entity(root, "minecraft:client_entity")?,
+            "attachable" => self.entity(root, "minecraft:attachable")?,
+            "bp_entity" => self.entity(root, "minecraft:entity")?,
             "animation" | "bp_animation" => self.animations(root),
             "animation_controller" | "bp_animation_controller" => self.controllers(root),
             "render_controller" => self.render_controllers(root),
-            "particle" => self.particle(root),
-            "bp_block" => self.block(root),
+            "particle" => self.particle(root)?,
+            "bp_block" => self.block(root)?,
             _ => {}
         }
         self.sweep(root, "", &[]);
+        Ok(())
     }
 
     fn push(&mut self, text: String, form: ValueForm, field: &str, pointer: &str) {
@@ -317,12 +385,13 @@ impl Extractor<'_> {
         }
     }
 
-    fn entity(&mut self, root: &Value, key: &str) {
-        let Some(description) = root.get(key).and_then(|entity| entity.get("description")) else {
-            return;
+    fn entity(&mut self, root: &Value, key: &str) -> serde_json::Result<()> {
+        let entity = root.get(key).map(Entity::deserialize).transpose()?;
+        let Some(description) = entity.and_then(|entity| entity.description) else {
+            return Ok(());
         };
         let pointer = child(&child("", key), "description");
-        if let Some(scripts) = description.get("scripts") {
+        if let Some(scripts) = &description.scripts {
             let scripts_pointer = child(&pointer, "scripts");
             for member in members(scripts) {
                 let member_pointer = child(&scripts_pointer, member.key);
@@ -337,7 +406,7 @@ impl Extractor<'_> {
                 }
             }
         }
-        if let Some(items) = description.get("item") {
+        if let Some(items) = &description.item {
             let items_pointer = child(&pointer, "item");
             for item in members(items) {
                 self.emit(
@@ -347,10 +416,11 @@ impl Extractor<'_> {
                 );
             }
         }
-        if let Some(controllers) = description.get("render_controllers") {
+        if let Some(controllers) = &description.render_controllers {
             let field = "render_controllers.condition";
             self.emit_conditions(controllers, field, &child(&pointer, "render_controllers"));
         }
+        Ok(())
     }
 
     fn animations(&mut self, root: &Value) {
@@ -519,12 +589,12 @@ impl Extractor<'_> {
         }
     }
 
-    fn particle(&mut self, root: &Value) {
-        let Some(effect) = root.get("particle_effect") else {
-            return;
+    fn particle(&mut self, root: &Value) -> serde_json::Result<()> {
+        let Some(effect) = ParticleFile::deserialize(root)?.particle_effect else {
+            return Ok(());
         };
         let pointer = child("", "particle_effect");
-        if let Some(components) = effect.get("components") {
+        if let Some(components) = &effect.components {
             let components_pointer = child(&pointer, "components");
             for component in members(components) {
                 let component_pointer = child(&components_pointer, component.key);
@@ -532,7 +602,7 @@ impl Extractor<'_> {
                 self.particle_value(component.value, &field, &component_pointer);
             }
         }
-        if let Some(curves) = effect.get("curves") {
+        if let Some(curves) = &effect.curves {
             let curves_pointer = child(&pointer, "curves");
             for curve in members(curves) {
                 let curve_pointer = child(&curves_pointer, curve.key);
@@ -543,9 +613,10 @@ impl Extractor<'_> {
                 }
             }
         }
-        if let Some(events) = effect.get("events") {
+        if let Some(events) = &effect.events {
             self.particle_events(events, &child(&pointer, "events"));
         }
+        Ok(())
     }
 
     fn particle_events(&mut self, value: &Value, pointer: &str) {
@@ -619,21 +690,18 @@ impl Extractor<'_> {
         }
     }
 
-    fn block(&mut self, root: &Value) {
-        let Some(block) = root.get("minecraft:block") else {
-            return;
+    fn block(&mut self, root: &Value) -> serde_json::Result<()> {
+        let Some(block) = BlockFile::deserialize(root)?.block else {
+            return Ok(());
         };
-        let pointer = child("", "minecraft:block");
-        if let Some(Value::Array(permutations)) = block.get("permutations") {
-            let permutations_pointer = child(&pointer, "permutations");
-            for (position, permutation) in permutations.iter().enumerate() {
-                if let Some(condition) = permutation.get("condition") {
-                    let condition_pointer =
-                        child(&index(&permutations_pointer, position), "condition");
-                    self.emit(condition, "permutations.condition", &condition_pointer);
-                }
+        let permutations_pointer = child(&child("", "minecraft:block"), "permutations");
+        for (position, permutation) in block.permutations.iter().enumerate() {
+            if let Some(condition) = &permutation.condition {
+                let pointer = child(&index(&permutations_pointer, position), "condition");
+                self.emit(condition, "permutations.condition", &pointer);
             }
         }
+        Ok(())
     }
 
     fn sweep(&mut self, value: &Value, pointer: &str, keys: &[&str]) {

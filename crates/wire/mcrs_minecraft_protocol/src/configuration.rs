@@ -1,13 +1,15 @@
 use crate::client_information::ClientInformation;
 use crate::common::{
-    ClientboundPayload, CookieResponse, CustomClickAction, KeepAlive, Pong, ResourcePack,
-    ServerboundPayload,
+    ClientboundPayload, CookieRequest, CookieResponse, CustomClickAction, KeepAlive,
+    MAX_COOKIE_PAYLOAD, Ping, Pong, ResourcePack, ServerboundPayload,
 };
 use derive_more::From;
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode};
 use std::borrow::Cow;
+use uuid::Uuid;
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct Entry<'a> {
@@ -33,12 +35,20 @@ impl<'a> KnownPack<'a> {
     }
 }
 
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundCodeOfConduct<'a> {
+    pub text: &'a str,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundCookieRequest<'a>(pub CookieRequest<'a>);
+
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ClientboundCustomPayload<'a>(pub ClientboundPayload<'a>);
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundDisconnect<'a> {
-    pub reason: mcrs_minecraft_text::RawText<'a>,
+    pub reason: RawText<'a>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -48,9 +58,21 @@ pub struct ClientboundFinishConfiguration;
 pub struct ClientboundKeepAlive(pub KeepAlive);
 
 #[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundPing(pub Ping);
+
+#[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundRegistryData<'a> {
     pub registry: ResourceLocation<'a>,
     pub entries: Vec<Entry<'a>>,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundResourcePackPush<'a> {
+    pub id: Uuid,
+    pub url: &'a str,
+    pub hash: Bounded<&'a str, 40>,
+    pub required: bool,
+    pub prompt: Option<RawText<'a>>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -64,6 +86,12 @@ pub struct ClientboundShowDialog {
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundStoreCookie<'a> {
+    pub key: ResourceLocation<'a>,
+    pub payload: Bounded<&'a [u8], MAX_COOKIE_PAYLOAD>,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundUpdateEnabledFeatures<'a> {
     pub features: Vec<ResourceLocation<'a>>,
 }
@@ -71,7 +99,7 @@ pub struct ClientboundUpdateEnabledFeatures<'a> {
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct TagGroup<'a> {
     pub name: ResourceLocation<'a>,
-    pub entries: Vec<crate::VarInt>,
+    pub entries: Vec<mcrs_minecraft_wire::VarInt>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -89,7 +117,7 @@ pub struct ClientboundUpdateTags<'a> {
 pub struct ServerboundClientInformation<'a>(pub ClientInformation<'a>);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
-pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);
+pub struct ServerboundCookieResponse<'a>(pub CookieResponse<'a>);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundCustomPayload<'a>(ServerboundPayload<'a>);
@@ -101,10 +129,10 @@ pub struct ServerboundFinishConfiguration;
 pub struct ServerboundKeepAlive(pub KeepAlive);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
-pub struct ServerboundPong(Pong);
+pub struct ServerboundPong(pub Pong);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
-pub struct ServerboundResourcePack(ResourcePack);
+pub struct ServerboundResourcePack(pub ResourcePack);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundSelectKnownPacks<'a> {
@@ -115,7 +143,10 @@ pub struct ServerboundSelectKnownPacks<'a> {
 pub struct ServerboundCustomClickAction<'a>(pub CustomClickAction<'a>);
 
 impl ServerboundCustomClickAction<'_> {
-    pub(crate) fn charge_held_nbt(&self, budget: &mut crate::nbt::Budget) -> crate::Result<()> {
+    pub(crate) fn charge_held_nbt(
+        &self,
+        budget: &mut crate::nbt::Budget,
+    ) -> mcrs_minecraft_wire::Result<()> {
         if let Some(payload) = self.0.payload {
             payload.tag().charge(budget)?;
         }

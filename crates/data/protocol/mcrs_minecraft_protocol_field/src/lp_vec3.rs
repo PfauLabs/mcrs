@@ -1,8 +1,8 @@
 use derive_more::{From, Into};
 use glam::DVec3;
 
-use mcrs_minecraft_protocol::{Decode, Encode, Result, VarInt};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 
 #[derive(Copy, Clone, PartialEq, Default, Debug, From, Into)]
 pub struct LpVec3(pub DVec3);
@@ -23,6 +23,18 @@ impl LpVec3 {
 impl LpVec3 {
     pub const ABS_MAX_VALUE: f64 = 1.7179869183E10;
     pub const ABS_MIN_VALUE: f64 = 3.051944088384301E-5;
+
+    #[must_use]
+    pub fn rounded(self) -> Self {
+        let values = self.0.to_array().map(sanitize);
+        let Some(scale) = scale_of(values) else {
+            return Self(DVec3::ZERO);
+        };
+        let scale = scale as f64;
+        Self(DVec3::from_array(
+            values.map(|value| unpack(pack(value / scale)) * scale),
+        ))
+    }
 }
 
 const MAX_QUANTIZED_VALUE: f64 = 32766.0;
@@ -40,6 +52,11 @@ fn sanitize(value: f64) -> f64 {
     }
 }
 
+fn scale_of([x, y, z]: [f64; 3]) -> Option<u64> {
+    let longest = x.abs().max(y.abs()).max(z.abs());
+    (longest >= LpVec3::ABS_MIN_VALUE).then(|| longest.ceil() as u64)
+}
+
 fn pack(value: f64) -> u64 {
     ((value * 0.5 + 0.5) * MAX_QUANTIZED_VALUE).round() as u64
 }
@@ -50,13 +67,10 @@ fn unpack(value: u64) -> f64 {
 
 impl Encode for LpVec3 {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        let [x, y, z] = [self.0.x, self.0.y, self.0.z].map(sanitize);
-        let chessboard_length = x.abs().max(y.abs()).max(z.abs());
-        if chessboard_length < Self::ABS_MIN_VALUE {
+        let [x, y, z] = self.0.to_array().map(sanitize);
+        let Some(scale) = scale_of([x, y, z]) else {
             return 0u8.encode(out);
-        }
-
-        let scale = chessboard_length.ceil() as u64;
+        };
         let is_partial = scale & 3 != scale;
         let markers = if is_partial {
             scale & 3 | CONTINUATION_FLAG

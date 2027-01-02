@@ -1,8 +1,8 @@
 use anyhow::Context;
 use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
+use mcrs_minecraft_wire::Decode;
 use serde::{Deserialize, Serialize};
 
 const DEPTH_LIMIT: usize = 64;

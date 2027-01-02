@@ -14,7 +14,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::TickRun;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundSetEntityData, ClientboundTickingState,
     ClientboundTickingStep, PositionPath,
@@ -24,6 +23,7 @@ use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEnt
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries};
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_wire::{Decode, VarInt};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::{Client, add_entity};
@@ -261,7 +261,10 @@ fn the_client_removes_a_spent_entity_in_the_tick_that_its_type_ends_it() {
             entity.is_some_and(|entity| client.app.world().get_entity(entity).is_err()),
             "{name}: removed"
         );
-        assert!(client.app.world().resource::<NetworkEntities>().is_empty());
+        assert_eq!(
+            *client.app.world().resource::<NetworkEntities>(),
+            NetworkEntities::default()
+        );
     }
 }
 

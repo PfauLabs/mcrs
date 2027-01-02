@@ -2,10 +2,10 @@ use glam::DVec3;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot_condition::{ConditionEvaluation, Tool};
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+use mcrs_minecraft_registry_fixtures::empty_block_host;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_test_alloc::allocations;
 
@@ -44,7 +44,7 @@ fn loot_cnd_a_test_without_saved_data_allocates_nothing_after_warm_up() {
     });
     let mut random = XoroshiroRandom::new(42);
     let mut scratch = PredicateScratch::default();
-    let world = BlockHost::none();
+    let world = empty_block_host();
     let inputs = inputs(&VANILLA, &context, &world);
     assert!(ConditionEvaluation::new(inputs, &mut random, &mut scratch).test(&tree));
     let before = allocations();

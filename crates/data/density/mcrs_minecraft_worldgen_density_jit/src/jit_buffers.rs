@@ -1,7 +1,7 @@
 use crate::cell_kernel::CellKernel;
 use core::num::NonZeroUsize;
 use core::ops::Range;
-use glam::IVec3;
+use glam::UVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
@@ -21,7 +21,7 @@ impl JitBuffers {
         let size = volume.size();
         let min = volume.min_block();
         self.plane = Some(SampleGrid::new(
-            IVec3::new(size.x, 1, size.z),
+            UVec3::new(size.x as u32, 1, size.z as u32),
             min,
             volume.step(),
         ));
@@ -44,7 +44,7 @@ impl JitBuffers {
         seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
     ) -> Option<()> {
         let plane = self.plane?;
-        let columns = NonZeroUsize::new(plane.len())?;
+        let columns = NonZeroUsize::new(plane.point_count())?;
         gather.reset_rows(columns.get(), &mut self.xz);
         let mut rest = self.xz.as_mut_slice();
         let rows = core::iter::from_fn(|| rest.split_off_mut(..columns.get()));

@@ -14,7 +14,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_environment::{ClockTime, ClockTimeMarkers, WorldClock, WorldClocks};
+use mcrs_minecraft_environment::{ClockTime, Timeline, WorldClock, WorldClocks};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_registries::jukebox_song::JukeboxSong;
 use mcrs_minecraft_item::Items;
@@ -24,7 +24,6 @@ use mcrs_minecraft_item_shape::{EntryRef, ValueView, Values};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -37,6 +36,7 @@ use mcrs_minecraft_registry_receive::Received;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::boot::{boot, receive_registries, received_id};
 
@@ -96,17 +96,15 @@ fn sky_key(app: &App) -> Option<String> {
 }
 
 fn markers_by_clock(app: &App) -> BTreeMap<String, usize> {
-    let clocks = app
-        .world()
-        .resource::<CurrentRegistries>()
-        .registry::<WorldClock>()
-        .unwrap();
-    let markers = app.world().resource::<ClockTimeMarkers>();
+    let registries = app.world().resource::<CurrentRegistries>();
+    let clocks = registries.registry::<WorldClock>().unwrap();
+    let timelines = registries.registry::<Timeline>().unwrap();
     clocks
         .iter()
         .map(|(clock, name, _)| {
-            let clock = Id::checked(clock.number(), clocks.len()).unwrap();
-            (name.to_string(), markers.of_clock(clock).count())
+            let of_clock = timelines.values().iter().filter(|line| line.clock == clock);
+            let markers = of_clock.map(|line| line.time_markers.len()).sum();
+            (name.to_string(), markers)
         })
         .collect()
 }
@@ -192,7 +190,7 @@ fn entering_configuration_clears_the_play_world() {
         connection,
     } = in_play();
     let before = (
-        app.world().resource::<Items>().len(),
+        app.world().resource::<Items>().iter().count(),
         disc_song(app.world().resource::<ItemTable>()),
         markers_by_clock(&app),
         app.world().resource::<WorldClocks>().len(),
@@ -216,7 +214,6 @@ fn entering_configuration_clears_the_play_world() {
     assert!(store.extent().is_none(), "and the dimension they sat in");
     assert!(world.get_resource::<SkyEnvironment>().is_none());
     assert!(world.get_resource::<Items>().is_none());
-    assert!(world.get_resource::<ClockTimeMarkers>().is_none());
     assert!(world.resource::<WorldClocks>().is_empty());
     assert!(world.get::<CurrentDimension>(connection).is_none());
     assert!(world.get::<JoinedGame>(connection).is_none());
@@ -236,13 +233,12 @@ fn entering_configuration_clears_the_play_world() {
         app.world().get_resource::<Items>().is_none(),
         "the previous set is still there, but nothing is built from it again"
     );
-    assert!(app.world().get_resource::<ClockTimeMarkers>().is_none());
     assert!(app.world().resource::<WorldClocks>().is_empty());
 
     set_connection_state(&mut app, connection, ConnectionState::Game);
     join(&mut app, connection);
     let after = (
-        app.world().resource::<Items>().len(),
+        app.world().resource::<Items>().iter().count(),
         disc_song(app.world().resource::<ItemTable>()),
         markers_by_clock(&app),
         app.world().resource::<WorldClocks>().len(),
@@ -401,6 +397,7 @@ fn a_dimension_type_outside_the_session_registries_drops_the_connection() {
             .resource::<CurrentRegistries>()
             .registry::<DimensionTypeFile>()
             .unwrap()
+            .values()
             .len();
         PlayerSpawnInfo::new(
             Id::checked(u16::try_from(count).unwrap(), count + 1).unwrap(),
@@ -458,11 +455,10 @@ fn the_session_registries_rebuild_the_item_table() {
 }
 
 #[test]
-fn the_clock_markers_follow_the_session_set() {
+fn the_world_clocks_follow_the_session_set() {
     let mut app = boot(|_| {});
     let connection = app.world_mut().spawn(ConnectionState::Configuration).id();
     app.update();
-    assert!(app.world().get_resource::<ClockTimeMarkers>().is_none());
     assert!(app.world().resource::<WorldClocks>().is_empty());
 
     let clock_id = |app: &App| received_id::<WorldClock>(app, "minecraft:overworld");
@@ -471,6 +467,7 @@ fn the_clock_markers_follow_the_session_set() {
             .resource::<CurrentRegistries>()
             .registry::<WorldClock>()
             .unwrap()
+            .values()
             .len()
     };
     receive_registries(&mut app, connection, |_| {});
@@ -496,7 +493,7 @@ fn the_clock_markers_follow_the_session_set() {
     assert_eq!(
         markers_by_clock(&app),
         markers,
-        "each clock keeps its markers under its new number"
+        "each timeline names its clock by the new number"
     );
     assert_eq!(
         app.world().resource::<WorldClocks>().len(),

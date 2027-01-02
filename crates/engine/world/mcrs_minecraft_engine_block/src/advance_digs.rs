@@ -1,12 +1,12 @@
 use crate::block_break::{DESTRUCTION_NONE, destruction, level_event, observed};
 use crate::block_commands_ext::BlockCommandsExt;
 use crate::block_turn::{BlockBreak, BlockTurn};
-use crate::break_session::{BreakSession, Crack};
-use crate::dig_rate::dig_rate;
+use crate::break_session::{BreakSession, Crack, DigTarget};
+use crate::dig_rate::Stance;
 use crate::diggers::Diggers;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::{Commands, Query, Res, ResMut};
-use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_player_state::PlayerShape;
@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable};
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::BlockPos;
 
 const HIT_EVENT: i32 = 2019;
 const FOURTH_HIT_EVENT: i32 = 2020;
@@ -68,8 +68,12 @@ pub(crate) fn advance_digs(
             .get(dimension.0)
             .filter(|_| survival || mode.0 == GameMode::Creative);
         let dimensions = shape.dimensions();
-        let eye = dimensions.eye(transform.translation);
-        let diggable = |pos: BlockPos| -> Result<Option<(BlockStateId, f32)>, Unavailable> {
+        let stance = Stance {
+            eye: dimensions.eye(transform.translation),
+            width: dimensions.width,
+            on_ground,
+        };
+        let diggable = |pos: BlockPos| -> Result<Option<DigTarget>, Unavailable> {
             let Some(view) = view.as_ref() else {
                 return Ok(None);
             };
@@ -78,21 +82,13 @@ pub(crate) fn advance_digs(
                 Err(Unavailable::Outside) => return Ok(None),
                 Err(unreadable) => return Err(unreadable),
             };
-            let air = definitions
-                .state(state)
-                .flags
-                .contains(BlockStateFlags::IS_AIR);
-            Ok((!air).then(|| {
-                (
-                    state,
-                    dig_rate(&definitions, view, state, eye, dimensions.width, on_ground),
-                )
-            }))
+            let target = stance.target(&definitions, view, pos, state);
+            Ok((!target.air).then_some(target))
         };
         if let Some(mut dig) = digging.dig.take() {
             let pos = dig.crack.pos;
             match if survival { diggable(pos) } else { Ok(None) } {
-                Ok(Some((_, rate))) => {
+                Ok(Some(DigTarget { rate, .. })) => {
                     advance(&mut dig.crack, rate, session, &mut changes);
                     if dig.crack.dig.progress() <= 1.0 {
                         let effect = if dig.crack.dig.ticks().is_multiple_of(4) {
@@ -117,10 +113,10 @@ pub(crate) fn advance_digs(
             let same_block = found
                 .ok()
                 .flatten()
-                .filter(|(state, _)| *state == delayed.state);
+                .filter(|target| target.state == delayed.state);
             if found.is_err() {
                 digging.delayed = Some(delayed);
-            } else if let Some((_, rate)) = same_block {
+            } else if let Some(DigTarget { rate, .. }) = same_block {
                 advance(&mut delayed.crack, rate, session, &mut changes);
                 if delayed.crack.dig.progress() < 1.0 {
                     digging.delayed = Some(delayed);

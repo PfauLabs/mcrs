@@ -5,21 +5,19 @@
 //!
 //! `cargo run --release -p mcrs_minecraft_render_probe --example entity_budget`
 #![expect(
-    clippy::expect_used,
     clippy::indexing_slicing,
-    clippy::unwrap_used,
-    clippy::too_many_lines,
-    reason = "a measurement example has no caller to return an error to, and each section reads top to bottom"
+    reason = "the example times the stores into the slot mirror, and a checked lookup changes the code that it times"
 )]
 
 use std::time::Instant;
 
+use anyhow::Context;
 use bevy::tasks::block_on;
 use wgpu::*;
 
 const RUNS: usize = 9;
 
-fn main() {
+fn main() -> anyhow::Result<()> {
     let instance = Instance::new(InstanceDescriptor {
         backends: Backends::PRIMARY,
         ..InstanceDescriptor::new_without_display_handle()
@@ -28,7 +26,7 @@ fn main() {
         power_preference: PowerPreference::HighPerformance,
         ..Default::default()
     }))
-    .expect("no adapter");
+    .context("no adapter")?;
     report_adapter(&adapter);
 
     let features = adapter.features() & Features::TIMESTAMP_QUERY;
@@ -39,14 +37,15 @@ fn main() {
         required_limits: limits.clone(),
         ..Default::default()
     }))
-    .expect("no device");
-    let gpu = Gpu::new(device, queue);
+    .context("no device")?;
+    let gpu = Gpu::new(device, queue)?;
     println!("\n# timing: {}", gpu.timing());
 
-    bandwidth(&gpu);
-    arithmetic(&gpu);
-    gpu.upload();
+    bandwidth(&gpu)?;
+    arithmetic(&gpu)?;
+    gpu.upload()?;
     cpu_records();
+    Ok(())
 }
 
 fn report_adapter(adapter: &Adapter) {
@@ -117,7 +116,7 @@ struct Gpu {
 }
 
 impl Gpu {
-    fn new(device: Device, queue: Queue) -> Self {
+    fn new(device: Device, queue: Queue) -> anyhow::Result<Self> {
         let timer = device
             .features()
             .contains(Features::TIMESTAMP_QUERY)
@@ -176,9 +175,9 @@ impl Gpu {
         let start = Instant::now();
         while start.elapsed().as_secs_f64() < 2.0 {
             gpu.heat();
-            gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+            gpu.device.poll(PollType::wait_indefinitely())?;
         }
-        gpu
+        Ok(gpu)
     }
 
     /// The governor picks the lowest clock that meets the load it sees, so a timed pass with idle
@@ -261,9 +260,12 @@ impl Gpu {
     /// Median and minimum time of one repetition over `RUNS` submissions, in milliseconds. A
     /// calibration run picks the repetition count that makes one submission about 25 ms long, so
     /// the GPU stays busy, its clock stays up, and the submit overhead disappears in the mean.
-    fn time(&self, record: impl Fn(&mut CommandEncoder, Option<&QuerySet>, u32)) -> (f64, f64) {
-        let (med, min, _) = self.time_both(record);
-        (med, min)
+    fn time(
+        &self,
+        record: impl Fn(&mut CommandEncoder, Option<&QuerySet>, u32),
+    ) -> anyhow::Result<(f64, f64)> {
+        let (med, min, _) = self.time_both(record)?;
+        Ok((med, min))
     }
 
     /// Also returns the median wall time of one repetition. The timestamps at the bounds of a
@@ -272,23 +274,25 @@ impl Gpu {
     fn time_both(
         &self,
         record: impl Fn(&mut CommandEncoder, Option<&QuerySet>, u32),
-    ) -> (f64, f64, f64) {
-        let once = self.run(&record, 1).wall;
+    ) -> anyhow::Result<(f64, f64, f64)> {
+        let once = self.run(&record, 1)?.wall;
         let reps = ((25.0 / once.max(1e-3)).ceil() as u32).clamp(1, 4000);
-        self.run(&record, reps);
-        let runs: Vec<Elapsed> = (0..RUNS).map(|_| self.run(&record, reps)).collect();
+        self.run(&record, reps)?;
+        let runs: Vec<Elapsed> = (0..RUNS)
+            .map(|_| self.run(&record, reps))
+            .collect::<anyhow::Result<_>>()?;
         let mut gpu: Vec<f64> = runs.iter().map(|r| r.gpu / f64::from(reps)).collect();
         let mut wall: Vec<f64> = runs.iter().map(|r| r.wall / f64::from(reps)).collect();
         gpu.sort_by(f64::total_cmp);
         wall.sort_by(f64::total_cmp);
-        (gpu[gpu.len() / 2], gpu[0], wall[wall.len() / 2])
+        Ok((gpu[gpu.len() / 2], gpu[0], wall[wall.len() / 2]))
     }
 
     fn run(
         &self,
         record: &impl Fn(&mut CommandEncoder, Option<&QuerySet>, u32),
         reps: u32,
-    ) -> Elapsed {
+    ) -> anyhow::Result<Elapsed> {
         let mut encoder = self
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());
@@ -299,26 +303,28 @@ impl Gpu {
         }
         let start = Instant::now();
         self.queue.submit([encoder.finish()]);
-        self.device.poll(PollType::wait_indefinitely()).unwrap();
+        self.device.poll(PollType::wait_indefinitely())?;
         let wall = start.elapsed().as_secs_f64() * 1e3;
         let Some(t) = &self.timer else {
-            return Elapsed { gpu: wall, wall };
+            return Ok(Elapsed { gpu: wall, wall });
         };
-        t.read.slice(..).map_async(MapMode::Read, |_| {});
-        self.device.poll(PollType::wait_indefinitely()).unwrap();
-        let ticks: [u64; 2] = bytemuck::cast_slice(&t.read.slice(..).get_mapped_range().unwrap())
-            [..2]
-            .try_into()
-            .unwrap();
+        let (sender, mapped) = std::sync::mpsc::channel();
+        t.read.slice(..).map_async(MapMode::Read, move |result| {
+            drop(sender.send(result));
+        });
+        self.device.poll(PollType::wait_indefinitely())?;
+        mapped.recv()??;
+        let [begin, end]: [u64; 2] =
+            bytemuck::pod_read_unaligned(&t.read.slice(..).get_mapped_range()?);
         t.read.unmap();
-        if ticks[1] > ticks[0] {
+        Ok(if end > begin {
             Elapsed {
-                gpu: (ticks[1] - ticks[0]) as f64 * f64::from(t.period) * 1e-6,
+                gpu: (end - begin) as f64 * f64::from(t.period) * 1e-6,
                 wall,
             }
         } else {
             Elapsed { gpu: wall, wall }
-        }
+        })
     }
 
     fn time_dispatch(
@@ -326,7 +332,7 @@ impl Gpu {
         pipeline: &ComputePipeline,
         groups: &[BindGroup],
         workgroups: u32,
-    ) -> (f64, f64) {
+    ) -> anyhow::Result<(f64, f64)> {
         self.time(|encoder, set, reps| {
             let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
                 label: None,
@@ -354,7 +360,7 @@ impl Gpu {
         }
     }
 
-    fn upload(&self) {
+    fn upload(&self) -> anyhow::Result<()> {
         println!("\n# CPU upload: queue.write_buffer + submit + wait, wall clock");
         for mb in [1u64, 6, 13, 26] {
             let bytes = mb << 20;
@@ -367,7 +373,7 @@ impl Gpu {
                 self.queue.write_buffer(&dst, 0, &data);
                 let written = start.elapsed().as_secs_f64() * 1e3;
                 self.queue.submit([]);
-                self.device.poll(PollType::wait_indefinitely()).unwrap();
+                self.device.poll(PollType::wait_indefinitely())?;
                 cpu.push(written);
                 total.push(start.elapsed().as_secs_f64() * 1e3);
             }
@@ -380,6 +386,7 @@ impl Gpu {
                 bytes as f64 / total[RUNS / 2] * 1e-6
             );
         }
+        Ok(())
     }
 }
 
@@ -405,7 +412,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>, @builtin(num_workgroups) n:
 }
 ";
 
-fn bandwidth(gpu: &Gpu) {
+fn bandwidth(gpu: &Gpu) -> anyhow::Result<()> {
     println!("\n# memory bandwidth (256 MiB buffers)");
     let words = 64u64 << 20;
     let src = gpu.filled(words);
@@ -413,7 +420,7 @@ fn bandwidth(gpu: &Gpu) {
     for (name, source, factor) in [("copy (read + write)", COPY, 2.0), ("read only", READ, 1.0)] {
         let pipeline = gpu.compute(source, &[]);
         let group = gpu.bind(&pipeline.get_bind_group_layout(0), &[&src, &dst]);
-        let (med, min) = gpu.time_dispatch(&pipeline, &[group], 8192);
+        let (med, min) = gpu.time_dispatch(&pipeline, &[group], 8192)?;
         let bytes = (words * 4) as f64 * factor;
         println!(
             "{name:<22} {med:8.3} ms median {min:8.3} min  {:7.1} GB/s median {:7.1} GB/s best",
@@ -421,6 +428,7 @@ fn bandwidth(gpu: &Gpu) {
             bytes / min * 1e-6
         );
     }
+    Ok(())
 }
 
 const FMA: &str = r"
@@ -461,7 +469,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
 }
 ";
 
-fn arithmetic(gpu: &Gpu) {
+fn arithmetic(gpu: &Gpu) -> anyhow::Result<()> {
     println!("\n# arithmetic (1,048,576 lanes)");
     let lanes = 1u32 << 20;
     let out = gpu.buffer(u64::from(lanes) * 16, BufferUsages::empty());
@@ -472,7 +480,7 @@ fn arithmetic(gpu: &Gpu) {
     ] {
         let pipeline = gpu.compute(source, &[]);
         let group = gpu.bind(&pipeline.get_bind_group_layout(0), &[&out]);
-        let (med, min) = gpu.time_dispatch(&pipeline, &[group], lanes / 256);
+        let (med, min) = gpu.time_dispatch(&pipeline, &[group], lanes / 256)?;
         let total = f64::from(lanes) * ops;
         println!(
             "{name:<22} {med:8.3} ms median {min:8.3} min  {:9.1} {unit} median {:9.1} best",
@@ -480,20 +488,32 @@ fn arithmetic(gpu: &Gpu) {
             total / min * 1e-6
         );
     }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+struct Mob {
+    position: [f64; 3],
+    yaw: [f32; 2],
+    pitch: f32,
+    walk: [f32; 2],
+    slot: u32,
+}
+
+#[derive(Clone, Copy, Default)]
+#[repr(C)]
+struct Tick {
+    block: [i32; 3],
+    fraction: [u16; 3],
+    yaw: [u16; 2],
+    pitch: i16,
+    walk: [f32; 2],
 }
 
 /// One thread packs the tick record of each moving mob into the CPU mirror of its slot and marks
 /// the page dirty. Slots are a random permutation of the mobs, as the arena hands them out.
 fn cpu_records() {
     println!("\n# CPU tick records: pack and scatter into the slot mirror, one thread");
-    #[derive(Clone, Copy)]
-    struct Mob {
-        position: [f64; 3],
-        yaw: [f32; 2],
-        pitch: f32,
-        walk: [f32; 2],
-        slot: u32,
-    }
     for n in [10_000usize, 100_000, 300_000] {
         let mut state = 0x9e37_79b9u32;
         let mut next = || {
@@ -516,77 +536,61 @@ fn cpu_records() {
                 slot,
             })
             .collect();
-        for (bytes, label) in [(64usize, "64 B record"), (32, "32 B record")] {
-            let mut mirror = vec![0u8; n * bytes];
-            let mut dirty = vec![0u64; n.div_ceil(64 * 64)];
-            let mut times = Vec::new();
-            for _ in 0..RUNS {
-                let start = Instant::now();
-                for mob in &mobs {
-                    let block = mob.position.map(f64::floor);
-                    let mut record = [0u8; 64];
-                    for a in 0..3 {
-                        record[a * 4..a * 4 + 4].copy_from_slice(&(block[a] as i32).to_le_bytes());
-                        let frac = ((mob.position[a] - block[a]) * 65536.0) as u16;
-                        record[12 + a * 2..14 + a * 2].copy_from_slice(&frac.to_le_bytes());
-                    }
-                    record[18..20].copy_from_slice(&((mob.yaw[0] * 65536.0) as u16).to_le_bytes());
-                    record[20..22].copy_from_slice(&((mob.yaw[1] * 65536.0) as u16).to_le_bytes());
-                    record[22..24].copy_from_slice(&((mob.pitch * 32767.0) as i16).to_le_bytes());
-                    record[24..28].copy_from_slice(&mob.walk[0].to_le_bytes());
-                    record[28..32].copy_from_slice(&mob.walk[1].to_le_bytes());
-                    let at = mob.slot as usize * bytes;
-                    mirror[at..at + bytes].copy_from_slice(&record[..bytes]);
-                    let page = mob.slot as usize / 64;
-                    dirty[page / 64] |= 1 << (page % 64);
+        time_packing(&mobs, "64 B record, byte packing ", [0u8; 64], packed_bytes);
+        time_packing(&mobs, "32 B record, byte packing ", [0u8; 32], packed_bytes);
+        time_packing(
+            &mobs,
+            "32 B record, struct store ",
+            Tick::default(),
+            |mob| {
+                let block = mob.position.map(f64::floor);
+                Tick {
+                    block: block.map(|b| b as i32),
+                    fraction: [0, 1, 2].map(|a| ((mob.position[a] - block[a]) * 65536.0) as u16),
+                    yaw: mob.yaw.map(|y| (y * 65536.0) as u16),
+                    pitch: (mob.pitch * 32767.0) as i16,
+                    walk: mob.walk,
                 }
-                times.push(start.elapsed().as_secs_f64() * 1e3);
-                std::hint::black_box((&mirror, &dirty));
-            }
-            times.sort_by(f64::total_cmp);
-            println!(
-                "mobs {n:>7} {label}, byte packing   {:7.3} ms median  {:6.2} ns/mob",
-                times[RUNS / 2],
-                times[RUNS / 2] * 1e6 / n as f64
-            );
-            if bytes != 32 {
-                continue;
-            }
-            #[derive(Clone, Copy, Default)]
-            #[repr(C)]
-            struct Tick {
-                block: [i32; 3],
-                fraction: [u16; 3],
-                yaw: [u16; 2],
-                pitch: i16,
-                walk: [f32; 2],
-            }
-            let mut mirror = vec![Tick::default(); n];
-            let mut times = Vec::new();
-            for _ in 0..RUNS {
-                let start = Instant::now();
-                for mob in &mobs {
-                    let block = mob.position.map(f64::floor);
-                    mirror[mob.slot as usize] = Tick {
-                        block: block.map(|b| b as i32),
-                        fraction: [0, 1, 2]
-                            .map(|a| ((mob.position[a] - block[a]) * 65536.0) as u16),
-                        yaw: mob.yaw.map(|y| (y * 65536.0) as u16),
-                        pitch: (mob.pitch * 32767.0) as i16,
-                        walk: mob.walk,
-                    };
-                    let page = mob.slot as usize / 64;
-                    dirty[page / 64] |= 1 << (page % 64);
-                }
-                times.push(start.elapsed().as_secs_f64() * 1e3);
-                std::hint::black_box((&mirror, &dirty));
-            }
-            times.sort_by(f64::total_cmp);
-            println!(
-                "mobs {n:>7} {label}, struct store   {:7.3} ms median  {:6.2} ns/mob",
-                times[RUNS / 2],
-                times[RUNS / 2] * 1e6 / n as f64
-            );
-        }
+            },
+        );
     }
+}
+
+fn packed_bytes<const N: usize>(mob: &Mob) -> [u8; N] {
+    let block = mob.position.map(f64::floor);
+    let mut record = [0u8; N];
+    for a in 0..3 {
+        record[a * 4..a * 4 + 4].copy_from_slice(&(block[a] as i32).to_le_bytes());
+        let frac = ((mob.position[a] - block[a]) * 65536.0) as u16;
+        record[12 + a * 2..14 + a * 2].copy_from_slice(&frac.to_le_bytes());
+    }
+    record[18..20].copy_from_slice(&((mob.yaw[0] * 65536.0) as u16).to_le_bytes());
+    record[20..22].copy_from_slice(&((mob.yaw[1] * 65536.0) as u16).to_le_bytes());
+    record[22..24].copy_from_slice(&((mob.pitch * 32767.0) as i16).to_le_bytes());
+    record[24..28].copy_from_slice(&mob.walk[0].to_le_bytes());
+    record[28..32].copy_from_slice(&mob.walk[1].to_le_bytes());
+    record
+}
+
+fn time_packing<T: Copy>(mobs: &[Mob], label: &str, empty: T, pack: impl Fn(&Mob) -> T) {
+    let n = mobs.len();
+    let mut mirror = vec![empty; n];
+    let mut dirty = vec![0u64; n.div_ceil(64 * 64)];
+    let mut times = Vec::new();
+    for _ in 0..RUNS {
+        let start = Instant::now();
+        for mob in mobs {
+            mirror[mob.slot as usize] = pack(mob);
+            let page = mob.slot as usize / 64;
+            dirty[page / 64] |= 1 << (page % 64);
+        }
+        times.push(start.elapsed().as_secs_f64() * 1e3);
+        std::hint::black_box((&mirror, &dirty));
+    }
+    times.sort_by(f64::total_cmp);
+    println!(
+        "mobs {n:>7} {label}  {:7.3} ms median  {:6.2} ns/mob",
+        times[RUNS / 2],
+        times[RUNS / 2] * 1e6 / n as f64
+    );
 }

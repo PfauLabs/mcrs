@@ -390,7 +390,7 @@ fn on_damage_event(
     ) else {
         return;
     };
-    let Some(damage_type) = Id::checked(wire, types.len()) else {
+    let Some(damage_type) = Id::checked(wire, types.names().len()) else {
         return;
     };
     let uuid_of = |shifted_id: i32| {

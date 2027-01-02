@@ -7,7 +7,7 @@ use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_entity::{ColumnLoaded, JigsawFront, Loaded, SavedBlockEntity};
 use mcrs_minecraft_chunk::{
-    BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
+    BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId,
 };
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_heightmap::{
@@ -108,10 +108,10 @@ impl PaletteLookup<u8> for RegistryBiomes<'_> {
 fn stored_blocks(
     blocks: Option<PalettedContainer<VoxelId, { SectionPos::SIZE }>>,
 ) -> Result<ChunkBlocks, RegionDiskError> {
-    let voxels = VoxelPalette(blocks.unwrap_or(PalettedContainer::Homogeneous(VoxelId(0))));
+    let voxels = blocks.unwrap_or(PalettedContainer::Homogeneous(VoxelId(0)));
     let state = |voxel: VoxelId| BlockStateId::checked(voxel.0, usize::MAX);
     let mut unknown = None;
-    voxels.for_each_distinct(|voxel| {
+    voxels.for_each_counted(|voxel, _| {
         if state(voxel).is_none() {
             unknown = Some(voxel.0);
         }
@@ -119,10 +119,8 @@ fn stored_blocks(
     if let Some(id) = unknown {
         return Err(RegionDiskError::UnknownBlock(id));
     }
-    let states = voxels
-        .0
-        .map(|voxel| state(voxel).unwrap_or(BlockStateId::AIR));
-    Ok(ChunkBlocks::new(VoxelPalette(states)))
+    let states = voxels.map(|voxel| state(voxel).unwrap_or(BlockStateId::AIR));
+    Ok(ChunkBlocks::new(states))
 }
 
 pub(crate) fn stored(
@@ -263,18 +261,16 @@ fn dense_sections(
             let Some(section) = section else {
                 return Ok(StoredSection::new(
                     stored_blocks(None)?,
-                    VoxelPalette::homogeneous(absent_biome),
+                    PalettedContainer::Homogeneous(absent_biome),
                     None,
                     None,
                 ));
             };
             Ok(StoredSection::new(
                 stored_blocks(section.block_states)?,
-                VoxelPalette(
-                    section
-                        .biomes
-                        .unwrap_or(PalettedContainer::Homogeneous(absent_biome)),
-                ),
+                section
+                    .biomes
+                    .unwrap_or(PalettedContainer::Homogeneous(absent_biome)),
                 section.block_light.map(|light| {
                     BlockLight(mcrs_minecraft_chunk::LightStorage::from_nibbles(&light))
                 }),

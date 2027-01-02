@@ -31,16 +31,16 @@ pub fn death_message_text(
 }
 
 fn bug_report_link(base: &str) -> Text {
-    Text::text("[")
+    Text::plain("[")
         .child(Text::translate(format!("{base}.link"), Vec::new()))
-        .child(Text::text("]"))
+        .child(Text::plain("]"))
         .styled(
             Style::new()
                 .click(ClickEvent::OpenUrl {
                     url: BUG_REPORT_URL.into(),
                 })
                 .hover(HoverEvent::ShowText {
-                    value: Text::text(BUG_REPORT),
+                    value: Text::plain(BUG_REPORT),
                 }),
         )
 }

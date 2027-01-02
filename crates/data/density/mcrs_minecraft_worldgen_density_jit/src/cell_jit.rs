@@ -1,7 +1,7 @@
 use crate::cell_kernel::CellKernel;
 use crate::jit_buffers::JitBuffers;
 use core::num::NonZeroUsize;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::density_node::{Node, NodeId};
@@ -60,7 +60,7 @@ impl CellJit {
             if graph.variation(resolve(program, target)) != Variation::Volume {
                 return None;
             }
-            let layout = input_layout(&graph, horizontal.clone(), geometry);
+            let layout = input_layout(&graph, horizontal.clone(), geometry)?;
             let lowered = CellLowering::new(&graph, geometry, &layout)?.compile(target)?;
             let y_inputs = vertical_inputs(&graph, &layout, geometry, lowered.padded_rows)?;
             kernels.push(CellKernel::new(lowered, y_inputs, xz_nodes.len()));
@@ -68,7 +68,7 @@ impl CellJit {
         let gather = if xz_nodes.is_empty() {
             None
         } else {
-            Some(program.gather(&xz_nodes)?)
+            Some(program.gather(&xz_nodes).ok()??)
         };
         Some(Self {
             kernels,
@@ -123,7 +123,7 @@ impl CellJit {
     ) -> Option<()> {
         let first_row = self.first_row(volume)?;
         let rows = usize::try_from(volume.size().y).ok()?;
-        let count = NonZeroUsize::new(volume.len())?;
+        let count = NonZeroUsize::new(volume.point_count())?;
         if out.len() != self.kernels.len().checked_mul(count.get())? {
             return None;
         }
@@ -146,7 +146,7 @@ fn input_layout(
     graph: &NodeGraph<'_>,
     horizontal: HashMap<NodeId, usize>,
     geometry: CellGeometry,
-) -> InputLayout {
+) -> Option<InputLayout> {
     let mut constants = HashMap::new();
     let mut vertical = HashMap::new();
     let mut constant_ids = Vec::new();
@@ -161,7 +161,7 @@ fn input_layout(
     }
     if !constant_ids.is_empty() {
         let point = SampleGrid::point(IVec3::new(0, geometry.min_y, 0));
-        let program = graph.program().with_roots(constant_ids.clone());
+        let program = graph.program().with_roots(constant_ids.clone()).ok()?;
         let mut ws = Workspace::new();
         for id in constant_ids {
             let mut value = [0.0f32];
@@ -170,11 +170,11 @@ fn input_layout(
             constants.insert(id, value);
         }
     }
-    InputLayout {
+    Some(InputLayout {
         constants,
         vertical,
         horizontal,
-    }
+    })
 }
 
 fn vertical_inputs(
@@ -185,13 +185,14 @@ fn vertical_inputs(
 ) -> Option<Vec<f32>> {
     let mut table = vec![0.0f32; layout.vertical.len() * padded_rows];
     let grid = SampleGrid::new(
-        IVec3::new(1, i32::try_from(padded_rows).ok()?, 1),
+        UVec3::new(1, u32::try_from(padded_rows).ok()?, 1),
         IVec3::new(0, geometry.min_y, 0),
         geometry.step(),
     );
     let program = graph
         .program()
-        .with_roots(layout.vertical.keys().copied().collect());
+        .with_roots(layout.vertical.keys().copied().collect())
+        .ok()?;
     let mut ws = Workspace::new();
     for (&id, &slot) in &layout.vertical {
         let row = table.get_mut(slot * padded_rows..(slot + 1) * padded_rows)?;

@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
-use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
 
 fn var_int(value: i32) -> Vec<u8> {
     let mut bytes = Vec::new();

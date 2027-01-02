@@ -2,12 +2,12 @@ use mcrs_minecraft_command_tree::{
     ArgumentForm, DEFINED_FLAGS, KIND_ARGUMENT, KIND_LITERAL, KIND_MASK, REDIRECT, ResourceKind,
     SUGGESTIONS,
 };
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, RegistryHold, SessionState, TranslateError,
 };
 use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 pub fn argument_parser(
     hop: &HopContext,

@@ -56,7 +56,7 @@ impl LootChecker<'_> {
             .ok_or(NOT_FOUND)
     }
 
-    pub fn test_predicate<W: LootWorld<Entity>, R: Random>(
+    pub fn test_predicate<W: LootWorld<Entity = Entity>, R: Random>(
         &self,
         value: LootValue<'_>,
         context: &LootContext<'_, Entity>,

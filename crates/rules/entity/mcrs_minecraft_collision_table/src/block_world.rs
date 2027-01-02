@@ -18,8 +18,8 @@ pub struct BlockWorld<'a, V> {
 }
 
 pub struct BlockSection<S> {
-    blocks: S,
-    masks: SectionMasks,
+    pub blocks: S,
+    pub masks: SectionMasks,
 }
 
 impl<V: BlockVolume> CollisionWorld for BlockWorld<'_, V> {
@@ -59,22 +59,21 @@ impl<S: SectionBlocks> CollisionSection for BlockSection<S> {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_physics_fixtures::TestBlocks;
-    use mcrs_minecraft_volume::BlockVolumeMut;
-    use mcrs_minecraft_volume_paletted::SparseVolume;
-    use mcrs_voxel::BlockPos;
+    use mcrs_minecraft_volume::{BlockVolumeMut, BoxVolume};
+    use mcrs_voxel::{BlockPos, BoundingBox};
 
     use super::*;
 
     #[test]
     fn the_masks_of_a_section_cover_the_masks_from_its_blocks() {
         let blocks = TestBlocks::new();
-        let mut volume = SparseVolume::unbounded();
-        for (y, state) in [
-            (0, BlockStateId::AIR),
-            (1, blocks.stone),
-            (2, BlockStateId::AIR),
-        ] {
-            volume.insert(SectionPos::new(0, y, 0), state);
+        let bounds = BoundingBox {
+            min: BlockPos::new(0, 0, 0),
+            max: BlockPos::new(15, 47, 15),
+        };
+        let mut volume = BoxVolume::filled(bounds, BlockStateId::AIR).unwrap();
+        for y in 16..32 {
+            volume.fill_layer(y, blocks.stone);
         }
         volume
             .set_block(BlockPos::new(3, 40, 5), blocks.stone)

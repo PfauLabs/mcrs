@@ -178,7 +178,7 @@ async fn write_places(file: &Path, places: &Places) -> std::io::Result<()> {
 }
 
 fn failure(text: &str) -> CommandFailure {
-    CommandFailure(Text::text(text.to_owned()))
+    CommandFailure(Text::plain(text.to_owned()))
 }
 
 fn player_of(invocation: &Invocation) -> Result<PlayerSession, CommandFailure> {
@@ -257,7 +257,7 @@ fn set_home(
     };
     saves.get(home)?;
     homes.forget([player]);
-    let message = Text::text(format!("Home {name} is set"));
+    let message = Text::plain(format!("Home {name} is set"));
     output.success(call.invocation, message, Feedback::Source);
     Ok(1)
 }
@@ -346,7 +346,7 @@ fn create_arena(
             });
         }
     }
-    let message = Text::text(format!("Arena {name} is here"));
+    let message = Text::plain(format!("Arena {name} is here"));
     output.success(call.invocation, message, Feedback::SourceAndOperators);
     Ok(1)
 }

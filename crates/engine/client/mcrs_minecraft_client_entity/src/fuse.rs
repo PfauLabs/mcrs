@@ -6,7 +6,7 @@ pub(crate) const FUSE_INDEX: u8 = 8;
 const DEFAULT_FUSE: i32 = 80;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Fuse(pub i32);
+pub(crate) struct Fuse(pub i32);
 
 impl Default for Fuse {
     fn default() -> Self {

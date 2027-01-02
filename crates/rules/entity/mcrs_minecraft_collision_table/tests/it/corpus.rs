@@ -48,7 +48,8 @@ fn a_position_outside_the_world_reads_as_the_block_air() {
 fn every_corpus_state_round_trips() {
     let definitions = definitions();
     let table = table();
-    assert_eq!(table.len(), definitions.state_count());
+    let count = u16::try_from(definitions.state_count()).unwrap();
+    assert_eq!(table.state_id(count), None);
     for id in definitions.states() {
         let boxes: Vec<[f64; 6]> = definitions
             .shape(definitions.state(id).collision_shape)

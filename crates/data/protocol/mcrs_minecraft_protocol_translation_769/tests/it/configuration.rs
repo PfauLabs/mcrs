@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
@@ -9,6 +8,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v769::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as newer;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::run::{NEWER, OLDER, Run, encoded, id, tag};
 

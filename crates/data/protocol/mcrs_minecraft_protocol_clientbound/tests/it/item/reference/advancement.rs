@@ -1,6 +1,5 @@
 use crate::item::harness::WireCodec;
 use mcrs_minecraft_item::{ItemValue, Text};
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::advancement::{
     Advancement, AdvancementProgress, AdvancementType, CriterionProgress, DisplayInfo,
     PositionedAdvancement,
@@ -9,8 +8,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAdvanceme
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     SeenAdvancementsAction, ServerboundSeenAdvancements,
 };
-use mcrs_minecraft_registries::FromWire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_wire::{Decode, Encode, FromWire};
 
 use crate::item::harness::{block_lookup, hex, json_of, read_json};
 use crate::item::reference::particle::{golden, to_hex};
@@ -31,7 +30,7 @@ fn root() -> Advancement {
         parent: None,
         display: Some(DisplayInfo {
             icon: item("apple", 1, "{}"),
-            title: Text::text("Root"),
+            title: Text::plain("Root"),
             description: Text::translate("adv.desc", vec![]),
             background: Some(id("minecraft:gui/advancements/backgrounds/stone")),
             frame: AdvancementType::Challenge,
@@ -49,8 +48,8 @@ fn child() -> Advancement {
         parent: Some(id("mcrs:root")),
         display: Some(DisplayInfo {
             icon: item("diamond_sword", 2, r#"{"max_stack_size":16}"#),
-            title: Text::text("Child"),
-            description: Text::text("hidden one"),
+            title: Text::plain("Child"),
+            description: Text::plain("hidden one"),
             background: None,
             frame: AdvancementType::Goal,
             show_toast: false,

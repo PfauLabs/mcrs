@@ -13,10 +13,10 @@ use mcrs_minecraft_client_ticks::Header;
 use mcrs_minecraft_client_ticks::Recording;
 use mcrs_minecraft_core::VERSION;
 
-use crate::console::Console;
 use crate::proxy::Observed;
 use crate::scenario::Scenario;
 use crate::scenario::Step;
+use mcrs_minecraft_dev_machine::JavaServer;
 
 const SETTLE_TICKS: u32 = 40;
 
@@ -80,7 +80,7 @@ impl Snapshot {
 }
 
 pub(crate) struct Session {
-    console: Console,
+    console: JavaServer,
     scenario: Scenario,
     out: PathBuf,
     input: Option<PathBuf>,
@@ -92,7 +92,7 @@ pub(crate) struct Session {
 
 impl Session {
     pub(crate) fn new(
-        console: Console,
+        console: JavaServer,
         scenario: Scenario,
         out: PathBuf,
         input: Option<PathBuf>,
@@ -204,8 +204,8 @@ impl Session {
         Ok(())
     }
 
-    pub(crate) fn close(self) -> anyhow::Result<()> {
-        self.console.stop()
+    pub(crate) fn close(mut self) -> anyhow::Result<()> {
+        Ok(self.console.stop()?)
     }
 
     fn enter(&mut self) -> anyhow::Result<()> {
@@ -238,7 +238,8 @@ impl Session {
     fn teleport(&mut self, step: usize) -> anyhow::Result<()> {
         let [x, y, z, yaw, pitch] = step_at(&self.scenario, step)?.start;
         self.console
-            .run(&format!("tp @a {x} {y} {z} {yaw} {pitch}"))
+            .run(&format!("tp @a {x} {y} {z} {yaw} {pitch}"))?;
+        Ok(())
     }
 
     fn finish(&mut self, step: usize) -> anyhow::Result<()> {

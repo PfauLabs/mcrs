@@ -113,14 +113,6 @@ impl<'a, R> Entries<'a, R> {
         }
     }
 
-    pub fn len(&self) -> usize {
-        self.names.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.names.is_empty()
-    }
-
     pub fn by_name<'n>(&self, name: impl Into<ResourceLocation<'n>>) -> Option<Id<R>> {
         self.names.id(name.into())
     }
@@ -152,14 +144,6 @@ impl<V: RegistryValue> Registry<V> {
         <V::Registry as Registered>::REGISTRY.location()
     }
 
-    pub fn len(&self) -> usize {
-        self.values.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
-    }
-
     pub fn values(&self) -> &Arc<[V]> {
         &self.values
     }
@@ -187,7 +171,7 @@ impl<V: RegistryValue> fmt::Debug for Registry<V> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Registry")
             .field("key", &self.key())
-            .field("len", &self.len())
+            .field("len", &self.values.len())
             .finish()
     }
 }

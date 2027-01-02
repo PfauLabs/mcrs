@@ -1,0 +1,20 @@
+[package]
+name = "mcrs_minecraft_resource_fixtures"
+description = "The resource set and the entity pack of the pinned client jar and of this repository, each read once for the tests"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_client_jar.workspace = true
+mcrs_minecraft_entity_library.workspace = true
+mcrs_minecraft_dev_machine.workspace = true
+mcrs_minecraft_resource_set.workspace = true
+mcrs_zip.workspace = true

@@ -88,30 +88,6 @@ impl LightStorage {
             LightStorage::Dense(arr) => arr.get(x, y, z),
         }
     }
-
-    pub fn set(&mut self, x: usize, y: usize, z: usize, val: u8) {
-        debug_assert!(val < 16);
-        match self {
-            LightStorage::Empty => {
-                if val != 0 {
-                    let mut arr = SectionNibbles::zeros();
-                    arr.set(x, y, z, val);
-                    *self = LightStorage::Dense(Arc::new(arr));
-                }
-            }
-            LightStorage::Uniform(current) => {
-                if *current == val {
-                    return;
-                }
-                let mut arr = SectionNibbles::filled(*current);
-                arr.set(x, y, z, val);
-                *self = LightStorage::Dense(Arc::new(arr));
-            }
-            LightStorage::Dense(arr) => {
-                Arc::make_mut(arr).set(x, y, z, val);
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -152,18 +128,5 @@ mod tests {
         assert!(back.iter().all(|&c| c == 0));
         LightStorage::Uniform(4).write_field(&mut back);
         assert!(back.iter().all(|&c| c == 4));
-    }
-
-    #[test]
-    fn a_set_densifies_and_leaves_a_shared_copy_alone() {
-        let mut original = LightStorage::Uniform(5);
-        original.set(0, 0, 0, 9);
-        assert!(matches!(original, LightStorage::Dense(_)));
-        let shared = original.clone();
-        original.set(1, 0, 0, 2);
-        assert_eq!(original.get(1, 0, 0), 2);
-        assert_eq!(original.get(7, 8, 9), 5);
-        assert_eq!(shared.get(1, 0, 0), 5);
-        assert_eq!(shared.get(0, 0, 0), 9);
     }
 }

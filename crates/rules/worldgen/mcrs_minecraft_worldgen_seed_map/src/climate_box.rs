@@ -2,7 +2,7 @@ use crate::biome_window::BiomeWindow;
 use crate::multi_noise_biomes::MultiNoiseBiomeTable;
 use core::num::NonZeroUsize;
 use core::ops::Range;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::climate::{ClimateMatch, TargetPoint};
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -268,7 +268,11 @@ impl ClimateBox {
         let origin = self.volume.min_block();
         let quarts = i32::from(QUARTS_PER_COLUMN);
         let window = SampleGrid::new(
-            IVec3::new(i32::from(WINDOW), self.volume.size().y, i32::from(WINDOW)),
+            UVec3::new(
+                u32::from(WINDOW),
+                self.volume.size().y as u32,
+                u32::from(WINDOW),
+            ),
             IVec3::new(col.x * 16 - 4, origin.y, col.z * 16 - 4),
             QUART_STEP,
         );
@@ -319,15 +323,11 @@ impl BoxLayout {
         }
         let rows = || {
             last.checked_add(1)?.checked_mul(16)?;
-            last.checked_sub(first)?
-                .checked_add(1)?
-                .checked_mul(i32::from(QUARTS_PER_COLUMN))
+            let sections = u32::try_from(last.checked_sub(first)?.checked_add(1)?).ok()?;
+            sections.checked_mul(u32::from(QUARTS_PER_COLUMN))
         };
         let rows = rows().ok_or(OutOfRange)?;
-        let height = usize::try_from(rows)
-            .ok()
-            .and_then(NonZeroUsize::new)
-            .ok_or(OutOfRange)?;
+        let height = NonZeroUsize::new(rows as usize).ok_or(OutOfRange)?;
         let origin = || {
             Some(IVec3::new(
                 window_origin(min.x, max.x)?,
@@ -335,9 +335,9 @@ impl BoxLayout {
                 window_origin(min.z, max.z)?,
             ))
         };
-        let quarts = |columns: u8| i32::from(columns) * i32::from(QUARTS_PER_COLUMN) + 2;
+        let quarts = |columns: u8| u32::from(columns) * u32::from(QUARTS_PER_COLUMN) + 2;
         let volume = SampleGrid::new(
-            IVec3::new(quarts(columns_x), rows, quarts(columns_z)),
+            UVec3::new(quarts(columns_x), rows, quarts(columns_z)),
             origin().ok_or(OutOfRange)?,
             QUART_STEP,
         );
@@ -352,7 +352,7 @@ impl BoxLayout {
 
     fn reset_ids(&self, ids: &mut Vec<u8>) {
         ids.clear();
-        ids.resize(self.volume.len(), 0);
+        ids.resize(self.volume.point_count(), 0);
     }
 
     fn quarts(columns: u8) -> usize {
@@ -400,7 +400,7 @@ impl BoxLayout {
         roots: &'b mut Vec<f32>,
     ) -> Roots<'b> {
         roots.clear();
-        roots.resize(CLIMATE_ROOTS.len() * self.volume.len(), 0.0);
+        roots.resize(CLIMATE_ROOTS.len() * self.volume.point_count(), 0.0);
         noise_router.fill_climate(ws, &self.volume, roots);
         Roots {
             values: roots,

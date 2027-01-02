@@ -26,11 +26,11 @@ use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_numeric::Divisor;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 use std::num::NonZeroUsize;
@@ -132,17 +132,6 @@ pub struct ColumnStreams {
 }
 
 impl ColumnStreams {
-    #[cfg(feature = "world-access")]
-    pub fn subscribed_to(columns: impl IntoIterator<Item = ColumnPos>) -> Self {
-        Self {
-            subscribed: columns
-                .into_iter()
-                .map(|column| (column, SubscriptionId::default()))
-                .collect(),
-            ..Self::default()
-        }
-    }
-
     #[must_use]
     pub fn is_subscribed(&self, column: ColumnPos) -> bool {
         self.subscribed.contains_key(&column)
@@ -710,7 +699,7 @@ mod tests {
     use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
     use mcrs_minecraft_anvil::StoredSection;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
-    use mcrs_minecraft_chunk::{ChunkBlocks, LightStorage};
+    use mcrs_minecraft_chunk::{ChunkBlocks, LightStorage, SectionStates};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_core::MaxViewDistance;
     use mcrs_minecraft_engine_block_update::BlockPlaced;
@@ -721,7 +710,7 @@ mod tests {
         PendingColumnHeightmaps, WantKind,
     };
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, SectionStates};
+    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::BlockStateId;
@@ -857,10 +846,25 @@ mod tests {
         }
     }
 
+    fn loading_around(column: ColumnPos) -> ColumnLoading {
+        let mut app = App::new();
+        app.add_plugins(TicketPlugin);
+        let dim = app
+            .world_mut()
+            .spawn((ColumnLoading::bounded(0..=0), SectionIndex::new()))
+            .id();
+        app.world_mut().write_message(ColumnTicket::Raise(column));
+        app.world_mut().run_schedule(FixedUpdate);
+        app.world_mut()
+            .entity_mut(dim)
+            .take()
+            .expect("the dimension keeps its column loading")
+    }
+
     fn spawn_waiting_dimension(app: &mut App, waiting: ColumnPos, column: Entity) -> Entity {
         let mut index = ColumnIndex::default();
         index.insert(waiting, ColumnSlot { entity: column });
-        let loading = ColumnLoading::bounded(0..=0).with_tickets([ColumnPos::new(0, 0)]);
+        let loading = loading_around(ColumnPos::new(0, 0));
         let mut streams = ColumnStreams::default();
         streams
             .subscribed
@@ -991,7 +995,7 @@ mod tests {
             ColumnHeightmapSet::new(ColumnLayout::new(0, 1).expect("a column extent")),
         );
         stored.sections.push(StoredSection::new(
-            ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+            ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
             BiomePalette::default(),
             Some(BlockLight(LightStorage::Uniform(level))),
             None,

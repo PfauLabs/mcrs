@@ -18,7 +18,7 @@ impl CommandTargets {
         match (source.player, source.mob) {
             (Some(session), _) => self.players.get(session).map(PlayerEntry::display_name),
             (None, Some(_)) => None,
-            (None, None) => Some(Text::text(SERVER_NAME)),
+            (None, None) => Some(Text::plain(SERVER_NAME)),
         }
     }
 }

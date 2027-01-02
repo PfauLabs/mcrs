@@ -20,7 +20,6 @@ use mcrs_minecraft_item_shape_codec::{
     SavedSink, TextPlace, walk_components, walk_saved, walk_stack,
 };
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::{Compound, CompoundRef, Tag, TagRef, TagString};
 use mcrs_minecraft_protocol::nbt::{EncodedTag, NetworkTag, StrRef, StringPlace};
 use mcrs_minecraft_protocol::wire::VarInt;
@@ -37,6 +36,7 @@ use mcrs_minecraft_text::field_name::{
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
+use mcrs_minecraft_wire::Decode;
 
 const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
@@ -371,8 +371,7 @@ impl NbtRules {
         if *e.read::<u8>()?.value() == 0 {
             return Ok(0);
         }
-        let text = e.read::<NetworkTag>()?;
-        self.text(e, &text)
+        self.next_text(e)
     }
 
     fn map_nbt(

@@ -5,13 +5,14 @@ use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
-use mcrs_minecraft_protocol::{Decode, EncodedBody, EndpointProfile};
+use mcrs_minecraft_protocol::{EncodedBody, EndpointProfile};
 use mcrs_minecraft_protocol_translation::{
     PreparedConfiguration, PreparedConfigurationBuilder, Transform, UpdateTags,
 };
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::test_network;
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
+use mcrs_minecraft_wire::Decode;
 
 use crate::capture::{records_of, split};
 use crate::prepared::{install, joining, older_profiles, sent_in};

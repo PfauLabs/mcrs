@@ -1,12 +1,12 @@
 use crate::support::{CorpusBlockStates, RegistryBiomes, block_definitions, column_sections};
-use mcrs_minecraft_anvil::{Chunk, ChunkError, LIGHT_BYTES, parse_chunk};
+use mcrs_minecraft_anvil::{Chunk, ChunkError, LIGHT_BYTES, parse_chunk_in_slot};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockStateId, ColumnPos};
 
 fn text(value: &PropertyValue) -> String {
     match value {
@@ -60,7 +60,8 @@ fn section(y: i8, palette: Vec<Tag>) -> Tag {
         states.insert(
             "data",
             Tag::from(
-                mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
+                mcrs_minecraft_chunk::PackedArray::pack_words(bits, &indices, |&i| u32::from(i))
+                    .collect::<Box<[i64]>>()
                     .into_vec(),
             ),
         );
@@ -73,7 +74,7 @@ fn section(y: i8, palette: Vec<Tag>) -> Tag {
 
 fn section_with_light(y: i8, palette: Vec<Tag>, sky: u8, block: u8) -> Tag {
     let Tag::Compound(mut section) = section(y, palette) else {
-        unreachable!()
+        panic!()
     };
     section.insert(
         "SkyLight",
@@ -106,7 +107,8 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<Tag>) -> Result<Chunk, Chu
     let mut file = Vec::new();
     root.write_file(&mut file, "").unwrap();
     let bytes = file;
-    parse_chunk(
+    parse_chunk_in_slot(
+        ColumnPos::new(0, 0),
         &bytes,
         &mut CorpusBlockStates(block_definitions()),
         &mut RegistryBiomes(
@@ -116,6 +118,7 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<Tag>) -> Result<Chunk, Chu
         ),
         |_| true,
     )
+    .map(|chunk| chunk.expect("the column has a status"))
 }
 
 fn resolve(sections: Vec<(i8, Vec<Tag>)>) -> Result<Vec<u32>, ChunkError> {
@@ -188,7 +191,11 @@ fn the_typed_cases_resolve_to_the_ids_the_corpus_states() {
 
     for (name, saved, typed) in cases {
         let block = definitions.block(name).unwrap();
-        let expected = block.state_id(&typed).unwrap();
+        let expected = typed
+            .iter()
+            .fold(block.default_state_id, |id, (property, value)| {
+                block.with(id, property, value).unwrap()
+            });
         let properties: Vec<(&str, String)> =
             saved.iter().map(|(k, v)| (*k, v.to_string())).collect();
         let ids = resolve(vec![(0, vec![entry(name, &properties)])]).unwrap();
@@ -325,14 +332,14 @@ fn a_saved_section_decodes_its_blocks_and_nothing_else() {
 
     let (blocks, _) = sections[0].as_ref().expect("the saved section");
     assert_eq!(
-        blocks.0.get(0, 0, 0),
+        blocks.get(0, 0, 0),
         Some(stone.default_state_id.number().into())
     );
 
     let (blocks, _) = sections[1]
         .as_ref()
         .expect("a Y the save skipped is empty, not absent");
-    assert_eq!(blocks.0, BlockPalette::default().0);
+    assert_eq!(*blocks, BlockPalette::default());
 }
 
 const OVERWORLD_SECTIONS: std::ops::Range<i32> = -4..20;
@@ -344,7 +351,7 @@ fn overworld_sections_with_blocks(chunk: Chunk) -> Vec<i32> {
         .zip(OVERWORLD_SECTIONS)
         .filter_map(|(section, y)| {
             section
-                .is_some_and(|(blocks, _)| blocks.0 != BlockPalette::default().0)
+                .is_some_and(|(blocks, _)| blocks != BlockPalette::default())
                 .then_some(y)
         })
         .collect()
@@ -353,7 +360,7 @@ fn overworld_sections_with_blocks(chunk: Chunk) -> Vec<i32> {
 fn a_record_without_y_pos_places_a_section_without_y_at_zero() {
     let stone = block_definitions().block("minecraft:stone").unwrap();
     let Tag::Compound(mut section) = section(5, vec![default_entry(stone)]) else {
-        unreachable!()
+        panic!()
     };
     section.retain(|name, _| name != "Y");
     let chunk =
