@@ -1,13 +1,13 @@
 use crate::modifiers::SHIFT;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{
-    ButtonSprite, GuiInput, InputDevice, PointerButton, PointerShape, WidgetKind, WidgetSprite,
+    ButtonSprite, GuiInput, InputDevice, PointerButton, PointerShape, WidgetSprite,
 };
-use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
+use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 use mcrs_minecraft_widget_kernel::{WidgetEvent, WidgetId};
 
-use crate::screen::{button, focus_of, key, press, screen_of, screen_with_input, widget};
+use crate::screen::{button, focus_of, key, press, screen_of, screen_with_input};
 
 #[test]
 fn a_move_beyond_seven_units_from_the_anchor_gives_the_device_to_the_mouse() {
@@ -89,37 +89,6 @@ fn a_press_goes_to_the_first_active_visible_widget_under_the_event_position() {
         );
         assert_eq!(screen.input().device(), InputDevice::Mouse);
     }
-}
-
-#[test]
-fn a_checkbox_toggles_on_a_press_and_on_an_activation_key_while_active() {
-    let rect = GuiRect::new(0, 0, 60, 17);
-    let mut screen = screen_of([widget(1, rect, WidgetKind::Checkbox { selected: false })]);
-    let selected = |screen: &mcrs_minecraft_client_widget::Widgets| {
-        matches!(
-            *screen.get(WidgetId(1)).unwrap().kind(),
-            WidgetKind::Checkbox { selected: true }
-        )
-    };
-    let changed = WidgetEvent::ValueChanged {
-        widget: WidgetId(1),
-    };
-    assert_eq!(
-        press(&mut screen, 5.0, 5.0, PointerButton::Left),
-        [changed, focus_of(1)]
-    );
-    assert!(selected(&screen), "the press selects the checkbox");
-    assert_eq!(
-        key(&mut screen, GuiKey::Space, KeyModifiers::NONE),
-        [changed]
-    );
-    assert!(!selected(&screen), "Space clears the checkbox again");
-    screen.get_mut(WidgetId(1)).unwrap().active = false;
-    assert!(key(&mut screen, GuiKey::Enter, KeyModifiers::NONE).is_empty());
-    assert!(
-        !selected(&screen),
-        "an inactive checkbox takes no activation key"
-    );
 }
 
 #[test]

@@ -25,10 +25,6 @@ pub enum WidgetSprite {
         active: bool,
         highlighted: bool,
     },
-    Checkbox {
-        selected: bool,
-        highlighted: bool,
-    },
     Slider {
         bar_highlighted: bool,
         handle_highlighted: bool,

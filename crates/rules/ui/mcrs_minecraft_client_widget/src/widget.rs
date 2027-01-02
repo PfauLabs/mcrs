@@ -61,13 +61,11 @@ impl Widget {
     pub fn value(&self) -> Option<WidgetValue<'_>> {
         match &self.kind {
             WidgetKind::EditBox(edit) => Some(WidgetValue::Text(edit.text())),
-            WidgetKind::Slider(slider) => Some(match (slider.value(), slider.index()) {
-                (Some(value), _) => WidgetValue::Int(value),
-                (None, Some(index)) => WidgetValue::Choice(index),
-                (None, None) => WidgetValue::Number(slider.position()),
+            WidgetKind::Slider(slider) => Some(match slider.value() {
+                Some(value) => WidgetValue::Int(value),
+                None => WidgetValue::Number(slider.position()),
             }),
             WidgetKind::CycleButton(cycle) => Some(WidgetValue::Choice(cycle.index())),
-            WidgetKind::Checkbox { selected } => Some(WidgetValue::Bool(*selected)),
             _ => None,
         }
     }
@@ -89,8 +87,7 @@ impl Widget {
 
     #[must_use]
     pub fn caption_color(&self) -> u32 {
-        let greys = !matches!(self.kind, WidgetKind::Checkbox { .. }) && !self.kind.is_text();
-        if greys && !self.active {
+        if !self.kind.is_text() && !self.active {
             CaptionLayout::INACTIVE
         } else {
             CaptionLayout::WHITE
@@ -111,11 +108,9 @@ impl Widget {
                 ..
             }
             | WidgetKind::ImageButton
-            | WidgetKind::Checkbox { .. }
             | WidgetKind::MultiLineText { .. }
             | WidgetKind::SelectionList(_)
             | WidgetKind::WidgetList(_)
-            | WidgetKind::ScrollPanel(_)
             | WidgetKind::TabBar(_)
             | WidgetKind::EditBox(_) => None,
             WidgetKind::SectionLabel => {

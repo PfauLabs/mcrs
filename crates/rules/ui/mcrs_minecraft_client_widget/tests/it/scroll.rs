@@ -2,7 +2,7 @@ use mcrs_minecraft_client_widget::{
     AreaSlot, GuiInput, PointerButton, Widget, WidgetKind, WidgetPushError, Widgets,
 };
 use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
-use mcrs_minecraft_widget_kernel::{ScrollPanel, SelectionList, WidgetEvent, WidgetId, WidgetList};
+use mcrs_minecraft_widget_kernel::{SelectionList, WidgetEvent, WidgetId, WidgetList};
 
 use crate::screen::{AWAY, button, mono, press, screen_of, screen_with_input, widget};
 
@@ -21,11 +21,12 @@ fn option_list(rows: usize) -> WidgetKind {
     WidgetKind::WidgetList(options(rows))
 }
 
-fn panel(area: GuiRect, content_height: i32) -> Widget {
+fn list_of(area: GuiRect, content_height: i32) -> Widget {
+    let rows_height = content_height - 4;
     widget(
         LIST.0,
         area,
-        WidgetKind::ScrollPanel(ScrollPanel::new(content_height)),
+        WidgetKind::SelectionList(SelectionList::new(1, rows_height)),
     )
 }
 
@@ -55,18 +56,6 @@ fn wheel_moves_the_offset_by_the_step_within_the_limits() {
             -1.0,
             0.0,
         ),
-        (
-            "panel",
-            WidgetKind::ScrollPanel(ScrollPanel::new(340)),
-            -1.0,
-            10.0,
-        ),
-        (
-            "panel to the bottom",
-            WidgetKind::ScrollPanel(ScrollPanel::new(340)),
-            -100.0,
-            172.0,
-        ),
     ];
     for (name, kind, v, expected) in cases {
         let mut screen = screen_of([widget(LIST.0, AREA, kind)]);
@@ -79,8 +68,8 @@ fn wheel_moves_the_offset_by_the_step_within_the_limits() {
 fn thumb_follows_the_offset() {
     let cases = [
         ("top", 168, 340, 0.0, Some((33, 83))),
-        ("spec example at s = 86", 168, 340, -8.6, Some((75, 83))),
-        ("bottom", 168, 340, -100.0, Some((118, 83))),
+        ("half of the range", 168, 340, 86.0, Some((75, 83))),
+        ("bottom", 168, 340, 1000.0, Some((118, 83))),
         ("minimum height", 168, 10_000, 0.0, Some((33, 32))),
         (
             "eight units short of the track",
@@ -91,11 +80,11 @@ fn thumb_follows_the_offset() {
         ),
         ("not scrollable", 168, 168, 0.0, None),
     ];
-    for (name, height, content, v, expected) in cases {
-        let mut screen = screen_of([panel(GuiRect::new(0, 33, 427, height), content)]);
-        wheel(&mut screen, v);
+    for (name, height, content, offset, expected) in cases {
+        let mut screen = screen_of([list_of(GuiRect::new(0, 33, 427, height), content)]);
+        screen.set_scroll_offset(LIST, offset);
         let scrollbar = screen.get(LIST).and_then(Widget::scrollbar);
-        let expected = expected.map(|(y, h)| GuiRect::new(421, y, 6, h));
+        let expected = expected.map(|(y, h)| GuiRect::new(331, y, 6, h));
         assert_eq!(scrollbar.map(|bar| bar.thumb), expected, "{name}");
     }
 }
@@ -108,13 +97,13 @@ fn scrollbar_drag_moves_the_offset() {
         (
             "track, then down by 17",
             150,
-            Some(GuiPoint::new(422, 167)),
+            Some(GuiPoint::new(332, 167)),
             dragged_17,
         ),
         (
             "thumb, then down by 17",
             50,
-            Some(GuiPoint::new(422, 67)),
+            Some(GuiPoint::new(332, 67)),
             dragged_17,
         ),
         (
@@ -123,16 +112,16 @@ fn scrollbar_drag_moves_the_offset() {
             Some(GuiPoint::new(100, 67)),
             dragged_17,
         ),
-        ("above the area", 50, Some(GuiPoint::new(422, 10)), 0.0),
-        ("below the area", 50, Some(GuiPoint::new(422, 230)), 172.0),
+        ("above the area", 50, Some(GuiPoint::new(332, 10)), 0.0),
+        ("below the area", 50, Some(GuiPoint::new(332, 230)), 172.0),
     ];
     for (name, press_y, to, expected) in cases {
-        let mut screen = screen_with_input(GuiInput::new(AWAY), [panel(AREA, 340)]);
-        screen.mouse_move(GuiPoint::new(422, press_y));
-        press(&mut screen, 422.0, f64::from(press_y), PointerButton::Left);
+        let mut screen = screen_with_input(GuiInput::new(AWAY), [list_of(AREA, 340)]);
+        screen.mouse_move(GuiPoint::new(332, press_y));
+        press(&mut screen, 332.0, f64::from(press_y), PointerButton::Left);
         if let Some(to) = to {
             screen.mouse_move(to);
-            screen.mouse_drag(f64::from(to.x), 0, &mono, &mut Vec::new());
+            screen.mouse_drag(f64::from(to.x), &mono, &mut Vec::new());
         }
         assert_eq!(offset(&screen), Some(expected), "{name}");
     }
@@ -140,9 +129,8 @@ fn scrollbar_drag_moves_the_offset() {
 
 #[test]
 fn a_scroll_container_is_refused_as_a_member_of_a_scroll_area() {
-    let mut screen = screen_of([panel(AREA, 340)]);
-    let nested = widget(2, AREA, WidgetKind::ScrollPanel(ScrollPanel::new(100)))
-        .in_area(AreaSlot { area: LIST, row: 0 });
+    let mut screen = screen_of([list_of(AREA, 340)]);
+    let nested = widget(2, AREA, option_list(1)).in_area(AreaSlot { area: LIST, row: 0 });
     assert_eq!(
         screen.push(nested),
         Err(WidgetPushError::ContainerInArea(WidgetId(2)))

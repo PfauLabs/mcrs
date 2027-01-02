@@ -10,7 +10,6 @@ pub enum EditBoxLook {
 impl EditBoxLook {
     const FORM_TEXT_COLOR: u32 = 0xFFE0_E0E0;
     const SEARCH_TEXT_COLOR: u32 = 0xFFFF_FFFF;
-    pub(crate) const UNEDITABLE_COLOR: u32 = 0xFF70_7070;
     pub(crate) const SUGGESTION_COLOR: u32 = 0xFF80_8080;
 
     #[must_use]

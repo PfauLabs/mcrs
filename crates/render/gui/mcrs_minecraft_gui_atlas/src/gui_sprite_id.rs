@@ -9,10 +9,6 @@ pub enum GuiSpriteId {
     SliderHighlighted,
     SliderHandle,
     SliderHandleHighlighted,
-    Checkbox,
-    CheckboxHighlighted,
-    CheckboxSelected,
-    CheckboxSelectedHighlighted,
     IconLanguage,
     IconAccessibility,
     TextField,
@@ -26,7 +22,7 @@ pub enum GuiSpriteId {
 }
 
 impl GuiSpriteId {
-    pub(crate) const ALL: [Self; 23] = [
+    pub(crate) const ALL: [Self; 19] = [
         Self::TooltipBackground,
         Self::TooltipFrame,
         Self::Button,
@@ -36,10 +32,6 @@ impl GuiSpriteId {
         Self::SliderHighlighted,
         Self::SliderHandle,
         Self::SliderHandleHighlighted,
-        Self::Checkbox,
-        Self::CheckboxHighlighted,
-        Self::CheckboxSelected,
-        Self::CheckboxSelectedHighlighted,
         Self::IconLanguage,
         Self::IconAccessibility,
         Self::TextField,
@@ -64,10 +56,6 @@ impl GuiSpriteId {
             Self::SliderHighlighted => "widget/slider_highlighted",
             Self::SliderHandle => "widget/slider_handle",
             Self::SliderHandleHighlighted => "widget/slider_handle_highlighted",
-            Self::Checkbox => "widget/checkbox",
-            Self::CheckboxHighlighted => "widget/checkbox_highlighted",
-            Self::CheckboxSelected => "widget/checkbox_selected",
-            Self::CheckboxSelectedHighlighted => "widget/checkbox_selected_highlighted",
             Self::IconLanguage => "icon/language",
             Self::IconAccessibility => "icon/accessibility",
             Self::TextField => "widget/text_field",

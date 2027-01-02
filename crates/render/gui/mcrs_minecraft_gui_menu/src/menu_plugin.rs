@@ -5,7 +5,7 @@ use mcrs_minecraft_client_widget::PointerShape;
 
 use crate::menu::Menu;
 use crate::menu_event::MenuEvent;
-use crate::menu_input::{menu_deferred, menu_keys, menu_pointer};
+use crate::menu_input::{menu_keys, menu_pointer};
 use crate::menu_input_systems::MenuInputSystems;
 use mcrs_minecraft_gui_scene::GuiPointerSystems;
 use mcrs_minecraft_gui_screen::TopScreen;
@@ -23,7 +23,7 @@ impl Plugin for MenuPlugin {
             )
             .add_systems(
                 PreUpdate,
-                (menu_pointer, menu_keys, menu_deferred, show_pointer_shape)
+                (menu_pointer, menu_keys, show_pointer_shape)
                     .chain()
                     .in_set(MenuInputSystems)
                     .run_if(any_match_filter::<(With<Menu>, With<TopScreen>)>),

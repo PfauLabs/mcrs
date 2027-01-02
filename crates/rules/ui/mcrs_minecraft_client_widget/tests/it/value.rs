@@ -23,8 +23,6 @@ fn an_input_widget_reports_its_value_and_the_others_report_none() {
             rect,
             WidgetKind::CycleButton(CycleButton::new(3, 2).unwrap()),
         ),
-        widget(7, rect, WidgetKind::Checkbox { selected: true }),
-        widget(8, rect, WidgetKind::Slider(Slider::list(4, 3).unwrap())),
         button(5, 0, 0, 10, 10),
     ]);
     let cases = [
@@ -32,8 +30,6 @@ fn an_input_widget_reports_its_value_and_the_others_report_none() {
         (2, Some(WidgetValue::Number(0.25))),
         (3, Some(WidgetValue::Int(70))),
         (4, Some(WidgetValue::Choice(2))),
-        (7, Some(WidgetValue::Bool(true))),
-        (8, Some(WidgetValue::Choice(3))),
         (5, None),
         (6, None),
     ];
