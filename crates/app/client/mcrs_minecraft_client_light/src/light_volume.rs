@@ -1150,7 +1150,7 @@ mod tests {
         settle(&mut app);
 
         let queue = app.world().resource::<VolumeQueue>().clone();
-        queue.close();
+        queue.restart(0);
         app.update();
         let feed = app.world().resource::<LightVolumeFeed>();
         assert!(!feed.active && feed.built.is_empty() && feed.emitters.is_empty());

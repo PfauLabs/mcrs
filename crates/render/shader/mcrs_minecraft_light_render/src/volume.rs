@@ -93,13 +93,6 @@ impl VolumeQueue {
         inbox.commands.clear();
     }
 
-    pub fn close(&self) {
-        let mut inbox = self.inbox();
-        inbox.radius = 0;
-        inbox.pending = 0;
-        inbox.commands.clear();
-    }
-
     pub fn take(&self, into: &mut Vec<VolumeCommand>) {
         into.extend(self.inbox().commands.drain(..));
     }
@@ -1506,7 +1499,7 @@ mod tests {
     }
 
     #[test]
-    fn closing_drops_commands_and_reopening_starts_a_new_generation() {
+    fn a_restart_drops_commands_and_starts_a_new_generation() {
         let queue = VolumeQueue::default();
         queue.restart(6);
         let opened = queue.generation();
@@ -1514,9 +1507,8 @@ mod tests {
             section: IVec3::ZERO,
         });
         queue.set_pending(3);
-        queue.close();
+        queue.restart(0);
         assert_eq!((queue.radius(), queue.idle()), (0, true));
-        assert_eq!(queue.generation(), opened, "closing alone starts nothing");
         queue.restart(6);
         assert!(queue.generation() > opened);
         let mut commands = Vec::new();

@@ -151,11 +151,6 @@ impl ResourceSet {
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.files.is_empty()
-    }
-
-    #[must_use]
     pub fn get(&self, path: &str) -> Option<&[u8]> {
         self.files.get(path)
     }

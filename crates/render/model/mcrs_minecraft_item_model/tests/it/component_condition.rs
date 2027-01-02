@@ -1,3 +1,4 @@
+use crate::pack_models::node;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -245,7 +246,7 @@ fn a_component_condition_follows_the_experiment_imd_cond_001_to_004_imd_test_001
         .collect();
     for condition in loaded {
         let BakedNode::Condition { property, .. } =
-            models.get(&format!("minecraft:condition_{}", condition.name))
+            node(&models, &format!("minecraft:condition_{}", condition.name))
         else {
             panic!("{} is not a condition", condition.name);
         };
