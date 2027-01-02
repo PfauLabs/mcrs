@@ -7,8 +7,6 @@ use mcrs_minecraft_biome::climate::ParameterList;
 use mcrs_minecraft_biome::overworld_preset::{nether_parameter_list, overworld_parameter_list};
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
-use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_random::fnv1a;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
@@ -18,8 +16,8 @@ use super::carving_regions::planned_mask;
 use crate::fault::Checked;
 use crate::fault::Fault;
 use crate::fault::OrFault;
+use crate::pins::{FNV_OFFSET, assert_pinned, block_key, mix};
 use mcrs_minecraft_registry_fixtures::corpus;
-use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
@@ -29,13 +27,6 @@ use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_terrain::GenerationPlanner;
 use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, ModernCarverBlockIds};
 use mcrs_minecraft_worldgen_terrain::{ColumnGenerator, fill_pooled};
-
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x100_0000_01b3;
-
-fn mix(hash: u64, value: u64) -> u64 {
-    (hash ^ value).wrapping_mul(FNV_PRIME)
-}
 
 fn mask_digest(mask: &CarvingMask) -> u64 {
     let mut hash = mix(
@@ -91,17 +82,6 @@ fn world(dimension: Dimension, seed: u64) -> Checked<(NoiseRouter, CarverBiomeTa
 
 fn square(x: std::ops::Range<i32>, z: std::ops::Range<i32>) -> Vec<(i32, i32)> {
     x.flat_map(|x| z.clone().map(move |z| (x, z))).collect()
-}
-
-fn assert_pinned<T: PartialEq + std::fmt::Debug>(got: Vec<(String, T)>, pinned: &[T]) {
-    assert_eq!(got.len(), pinned.len(), "the number of pinned sets");
-    let moved: Vec<String> = got
-        .iter()
-        .zip(pinned)
-        .filter(|((_, got), pinned)| got != *pinned)
-        .map(|((label, got), pinned)| format!("{label}: pinned {pinned:?}, now {got:?}"))
-        .collect();
-    assert!(moved.is_empty(), "{}", moved.join("\n"));
 }
 
 struct MaskSet {
@@ -218,20 +198,6 @@ fn carving_context(dimension: Dimension, seed: u64) -> Checked<DimensionWorldgen
         *carver_blocks = ModernCarverBlockIds::resolve(corpus(), [bedrock]);
     }
     Ok(context)
-}
-
-fn block_key(keys: &mut HashMap<u16, u64>, state: VoxelId) -> Checked<u64> {
-    if let Some(&key) = keys.get(&state.0) {
-        return Ok(key);
-    }
-    let id = corpus_state_of(state).or_fault("a voxel of the column is a state of the corpus")?;
-    let block = corpus()
-        .owner(id)
-        .or_fault("a state of the corpus has an owner")?;
-    let name = fnv1a(block.identifier.as_str().as_bytes());
-    let key = mix(name, u64::from(id.number() - block.base_state_id.number()));
-    keys.insert(state.0, key);
-    Ok(key)
 }
 
 fn column_digest(
