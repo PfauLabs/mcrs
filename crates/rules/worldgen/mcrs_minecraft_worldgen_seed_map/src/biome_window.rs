@@ -10,7 +10,7 @@ pub struct BiomeWindow<'a> {
 }
 
 impl<'a> BiomeWindow<'a> {
-    pub(crate) fn new(
+    pub fn new(
         volume: SampleGrid,
         storage: SampleGrid,
         offset_x: i32,

@@ -394,14 +394,6 @@ impl StructureIndex {
         starts
     }
 
-    pub fn reaching<'a>(
-        &self,
-        column: ColumnPos,
-        tile: impl FnMut(StartTile) -> &'a [(ColumnPos, Start)],
-    ) -> Vec<(ColumnPos, Start)> {
-        self.reaching_where(column, tile, |_| true)
-    }
-
     pub fn reaching_where<'a>(
         &self,
         column: ColumnPos,

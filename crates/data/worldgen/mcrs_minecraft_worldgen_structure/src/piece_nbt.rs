@@ -3,14 +3,14 @@ use mcrs_minecraft_structure_piece::piece::{
     DoorTag, GridTag, MonumentBuildingTag, MonumentChildTag, MonumentRoomTag, RegistryId,
     SavedPiece, SavedPoolElement, SavedProcessors, SavedSingleElement, StairsDownTag,
 };
-use std::fmt;
 
 use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_voxel::ColumnPos;
 use serde::de::DeserializeSeed;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::ser::Error as SerError;
+use serde::{Deserialize, Deserializer};
 
 use crate::MineshaftType;
 use crate::frozen::{
@@ -118,13 +118,6 @@ pub struct PieceContext<'a> {
 }
 
 impl PieceContext<'_> {
-    pub fn nbt<'a>(&'a self, piece: &'a Piece) -> PieceNbt<'a> {
-        PieceNbt {
-            piece,
-            context: self,
-        }
-    }
-
     fn kind(&self) -> Option<&StructureKind> {
         self.frozen
             .structure(self.structure)
@@ -167,24 +160,26 @@ impl PieceContext<'_> {
             .map(|(location, _)| location.clone())
     }
 
-    fn template_name_or<E: serde::ser::Error>(
+    fn template_name_or(
         &self,
         template: TemplateId,
-    ) -> Result<ResourceLocationBuf, E> {
+    ) -> Result<ResourceLocationBuf, mcrs_minecraft_nbt::Error> {
         self.template_name(template)
-            .ok_or_else(|| E::custom("a piece names a template no loaded pool holds"))
+            .ok_or_else(|| SerError::custom("a piece names a template no loaded pool holds"))
     }
 
-    fn template_suffix<E: serde::ser::Error>(
+    fn template_suffix(
         &self,
         template: TemplateId,
         prefix: &str,
-    ) -> Result<String, E> {
-        let name = self.template_name_or::<E>(template)?;
+    ) -> Result<String, mcrs_minecraft_nbt::Error> {
+        let name = self.template_name_or(template)?;
         name.path()
             .strip_prefix(prefix)
             .map(str::to_owned)
-            .ok_or_else(|| E::custom(format!("the piece's template {name} is not under {prefix}")))
+            .ok_or_else(|| {
+                SerError::custom(format!("the piece's template {name} is not under {prefix}"))
+            })
     }
 
     fn pool_element(&self, element: ElementId) -> Option<SavedPoolElement> {
@@ -631,25 +626,12 @@ impl GridTagExt for GridTag {
     }
 }
 
-pub struct PieceNbt<'a> {
-    piece: &'a Piece,
-    context: &'a PieceContext<'a>,
-}
-
-impl Serialize for PieceNbt<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.context
-            .saved::<S::Error>(self.piece)?
-            .serialize(serializer)
-    }
-}
-
 impl PieceContext<'_> {
     #[expect(
         clippy::too_many_lines,
         reason = "one arm per piece kind, each writing that kind's tag, in the reference's kind order"
     )]
-    pub fn saved<E: serde::ser::Error>(&self, piece: &Piece) -> Result<SavedPiece, E> {
+    pub fn saved(&self, piece: &Piece) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
         let tag = match piece {
             Piece::Jigsaw(piece) => {
                 let liquid = self.liquid_settings();
@@ -664,7 +646,7 @@ impl PieceContext<'_> {
                     pos_z: piece.position.z,
                     ground_level_delta: piece.ground_level_delta,
                     pool_element: self.pool_element(piece.element).ok_or_else(|| {
-                        E::custom("a jigsaw piece of an element no loaded pool holds")
+                        SerError::custom("a jigsaw piece of an element no loaded pool holds")
                     })?,
                     rotation: piece.rotation,
                     junctions: piece.junctions.clone(),
@@ -757,7 +739,7 @@ impl PieceContext<'_> {
                 template_x: piece.position.x,
                 template_y: piece.height,
                 template_z: piece.position.z,
-                template: self.template_name_or::<E>(piece.template)?.to_string(),
+                template: self.template_name_or(piece.template)?.to_string(),
                 is_beached: piece.is_beached,
                 rotation: piece.rotation,
                 height_adjusted: true,
@@ -771,7 +753,7 @@ impl PieceContext<'_> {
                 template_x: piece.position.x,
                 template_y: piece.floor_y,
                 template_z: piece.position.z,
-                template: self.template_name_or::<E>(piece.template)?.to_string(),
+                template: self.template_name_or(piece.template)?.to_string(),
                 rotation: piece.rotation,
                 integrity: piece.integrity,
                 biome_temp: piece.biome_temp,
@@ -786,7 +768,7 @@ impl PieceContext<'_> {
                 pos_x: piece.position.x,
                 pos_y: piece.position.y,
                 pos_z: piece.position.z,
-                template: self.template_name_or::<E>(piece.template)?.to_string(),
+                template: self.template_name_or(piece.template)?.to_string(),
                 rotation: piece.rotation,
                 mirror: piece.mirror,
                 placement: piece.placement,
@@ -829,7 +811,9 @@ impl PieceContext<'_> {
                         two_floored: *two_floored,
                         direction: piece
                             .direction
-                            .ok_or_else(|| E::custom("a mineshaft crossing without a direction"))?
+                            .ok_or_else(|| {
+                                SerError::custom("a mineshaft crossing without a direction")
+                            })?
                             .data_2d()
                             .try_into()
                             .unwrap_or_default(),
@@ -861,7 +845,7 @@ impl PieceContext<'_> {
                 template_x: piece.position.x,
                 template_y: piece.position.y,
                 template_z: piece.position.z,
-                template: self.template_name_or::<E>(piece.template)?.to_string(),
+                template: self.template_name_or(piece.template)?.to_string(),
                 rotation: piece.rotation,
             },
             Piece::EndCity(piece) => SavedPiece::EndCity {
@@ -873,7 +857,7 @@ impl PieceContext<'_> {
                 template_x: piece.position.x,
                 template_y: piece.position.y,
                 template_z: piece.position.z,
-                template: self.template_suffix::<E>(piece.template, END_CITY_TEMPLATE_PREFIX)?,
+                template: self.template_suffix(piece.template, END_CITY_TEMPLATE_PREFIX)?,
                 rotation: piece.rotation,
                 overwrite: piece.overwrite,
             },
@@ -887,7 +871,7 @@ impl PieceContext<'_> {
                 template_y: piece.position.y,
                 template_z: piece.position.z,
                 template: self
-                    .template_suffix::<E>(piece.template, WoodlandMansionPiece::TEMPLATE_PREFIX)?,
+                    .template_suffix(piece.template, WoodlandMansionPiece::TEMPLATE_PREFIX)?,
                 rotation: piece.rotation,
                 mirror: piece.mirror,
             },
@@ -960,12 +944,6 @@ impl PieceContext<'_> {
             }
         };
         Ok(tag)
-    }
-}
-
-impl fmt::Debug for PieceNbt<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.piece.fmt(f)
     }
 }
 

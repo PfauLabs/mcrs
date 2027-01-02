@@ -38,13 +38,6 @@ impl Orientation {
         Orientation::East,
     ];
 
-    pub const HORIZONTAL: [Orientation; 4] = [
-        Orientation::North,
-        Orientation::East,
-        Orientation::South,
-        Orientation::West,
-    ];
-
     pub fn random<R: Random>(rng: &mut R) -> Self {
         match rng.next_i32_bound(4) {
             0 => Orientation::North,
@@ -230,9 +223,15 @@ mod tests {
     fn a_random_orientation_reads_the_horizontal_plane_in_face_order() {
         let mut rng = LegacyRandom::new(5);
         let mut replay = rng.clone();
+        let horizontal = [
+            Orientation::North,
+            Orientation::East,
+            Orientation::South,
+            Orientation::West,
+        ];
         let picked: Vec<_> = (0..8).map(|_| Orientation::random(&mut rng)).collect();
         let expected: Vec<_> = (0..8)
-            .map(|_| Orientation::HORIZONTAL[replay.next_i32_bound(4) as usize])
+            .map(|_| horizontal[replay.next_i32_bound(4) as usize])
             .collect();
         assert_eq!(picked, expected);
         assert_eq!(Orientation::from_data_2d(2), Some(Orientation::North));

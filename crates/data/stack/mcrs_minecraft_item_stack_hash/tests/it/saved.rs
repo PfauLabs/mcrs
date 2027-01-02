@@ -14,12 +14,10 @@ use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_fixtures::DenseNames as Names;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_item_stack_saved::read_saved_optional;
 use mcrs_minecraft_item_stack_saved::read_saved_patch;
 use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_item_stack_saved::write_saved;
-use mcrs_minecraft_item_stack_saved::write_saved_optional;
 use mcrs_minecraft_item_stack_saved::write_saved_with_slot;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
@@ -660,16 +658,8 @@ fn a_bare_patch_reads_with_the_rules_of_the_patch_of_a_stack() {
 }
 
 #[test]
-fn the_optional_form_is_an_empty_map_and_the_slot_is_an_unsigned_byte() {
-    assert_eq!(read_saved_optional(&Compound::new(), &Names), Ok(None));
-    assert_eq!(write_saved_optional(None, &Names), Ok(Compound::new()));
+fn the_slot_is_an_unsigned_byte() {
     let stone = stack(STONE, 3);
-    let written = write_saved_optional(Some(&stone), &Names).expect("a stone has a saved form");
-    assert_eq!(
-        read_saved_optional(&written, &Names),
-        Ok(Some(stone.clone()))
-    );
-
     let slots: [(&str, Result<u8, SavedError>); 12] = [
         (r#"{id:"stone"}"#, Ok(0)),
         (r#"{id:"stone",Slot:5b}"#, Ok(5)),

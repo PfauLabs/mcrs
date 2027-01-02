@@ -18,10 +18,6 @@ pub struct SmearedPerlinNoise {
 }
 
 impl PerlinNoise {
-    pub fn from_random<T: Random>(random: &mut T) -> Self {
-        Self(GradientNoise::from_random(random))
-    }
-
     pub fn from_gradient(base: GradientNoise) -> Self {
         Self(base)
     }
@@ -141,13 +137,6 @@ impl SmearedPerlinNoise {
     pub fn from_random<T: Random>(random: &mut T, fudge_y_scale: f64) -> Self {
         Self {
             base: GradientNoise::from_random(random),
-            fudge_y_scale,
-        }
-    }
-
-    pub fn from_gradient(base: GradientNoise, fudge_y_scale: f64) -> Self {
-        Self {
-            base,
             fudge_y_scale,
         }
     }
@@ -277,7 +266,10 @@ mod modern {
         let lattice = GradientNoise::from_random(&mut LegacyRandom::new(845));
         let plain = PerlinNoise::from_gradient(lattice.clone());
         for (y_step, fudge) in [(0.03_f64, 0.0_f64), (0.03, 0.25), (0.37, 2.0), (1.5, 0.0)] {
-            let smeared = SmearedPerlinNoise::from_gradient(lattice.clone(), fudge);
+            let smeared = SmearedPerlinNoise {
+                base: lattice.clone(),
+                fudge_y_scale: fudge,
+            };
             let ys: Vec<f64> = (0..49).map(|k| -64.0 + f64::from(k) * y_step).collect();
             for xi in 0..7 {
                 for zi in 0..7 {

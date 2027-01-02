@@ -155,7 +155,7 @@ mod exhaustive {
                 structure: id,
             };
             for (i, (piece, want)) in start.pieces.iter().zip(expected).enumerate() {
-                let got = to_nbt_compound(&context.nbt(piece)).unwrap();
+                let got = to_nbt_compound(&context.saved(piece).unwrap()).unwrap();
                 assert_eq!(
                     comparable(&got),
                     comparable(want),

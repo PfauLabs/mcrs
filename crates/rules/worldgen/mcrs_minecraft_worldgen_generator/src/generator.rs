@@ -221,12 +221,6 @@ impl<W: WorldGenVolume, C: Fn(u8) -> bool> TreeSink<W> for TreeRun<'_, '_, '_, C
 }
 
 impl Nested {
-    fn places_something(&self) -> bool {
-        self.generator
-            .as_ref()
-            .is_some_and(Generator::places_something)
-    }
-
     pub fn place<W: WorldGenVolume>(
         &self,
         run: &mut Run,
@@ -250,32 +244,6 @@ impl Nested {
 }
 
 impl Generator {
-    pub fn places_something(&self) -> bool {
-        let any = |nested: &[Nested]| nested.iter().any(Nested::places_something);
-        match self {
-            Generator::RandomSelector { features, default } => {
-                features.iter().any(|(_, nested)| nested.places_something())
-                    || default.places_something()
-            }
-            Generator::WeightedRandomSelector(features) => {
-                features.iter().any(|(_, nested)| nested.places_something())
-            }
-            Generator::RandomBooleanSelector {
-                feature_true,
-                feature_false,
-            } => feature_true.places_something() || feature_false.places_something(),
-            Generator::Overlay(features) | Generator::Sequence(features) => any(features),
-            Generator::CoralTree(nested) | Generator::CoralClaw(nested) => {
-                nested.places_something()
-            }
-            Generator::RootSystem { .. }
-            | Generator::VegetationPatch { .. }
-            | Generator::SingleBlockPillar { .. } => true,
-            Generator::NoOp => false,
-            _ => true,
-        }
-    }
-
     #[expect(clippy::too_many_lines, reason = "one arm per generator kind")]
     pub fn place<W: WorldGenVolume>(
         &self,

@@ -1,10 +1,8 @@
 use crate::CarveShape;
 use crate::canyon::carve_canyon_into;
 use crate::config::{CarverConfig, RANGE};
-use crate::mask::CarvingMask;
-use crate::target::{CarveTarget, SingleColumn};
+use crate::target::CarveTarget;
 use crate::tunnel::{SplitSeeding, TunnelKind, TunnelShape, walk_tunnel_into};
-use crate::water::WaterMask;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig::Sine;
@@ -45,21 +43,6 @@ pub fn carve_source_into<T: CarveTarget>(
         CarverConfig::BetaCave => return false,
     }
     true
-}
-
-pub fn carve_caves<R: Random>(
-    config: &CarverConfig,
-    context: HeightContext,
-    chunk_x: i32,
-    chunk_z: i32,
-    source_x: i32,
-    source_z: i32,
-    water: &WaterMask,
-    mask: &mut CarvingMask,
-    rng: &mut R,
-) {
-    let mut target = SingleColumn::new(chunk_x, chunk_z, water, mask);
-    carve_caves_into(config, context, &mut target, source_x, source_z, rng);
 }
 
 pub fn carve_caves_into<T: CarveTarget, R: Random>(
@@ -175,7 +158,25 @@ fn create_room_into<T: CarveTarget>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mask::CarvingMask;
+    use crate::target::SingleColumn;
+    use crate::water::WaterMask;
     use mcrs_minecraft_value_provider::{HeightProvider, IntProvider, VerticalAnchor};
+
+    fn carve_caves<R: Random>(
+        config: &CarverConfig,
+        context: HeightContext,
+        chunk_x: i32,
+        chunk_z: i32,
+        source_x: i32,
+        source_z: i32,
+        water: &WaterMask,
+        mask: &mut CarvingMask,
+        rng: &mut R,
+    ) {
+        let mut target = SingleColumn::new(chunk_x, chunk_z, water, mask);
+        carve_caves_into(config, context, &mut target, source_x, source_z, rng);
+    }
 
     fn overworld() -> HeightContext {
         HeightContext {

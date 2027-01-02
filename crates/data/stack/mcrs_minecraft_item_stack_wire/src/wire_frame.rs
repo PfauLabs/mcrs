@@ -1,5 +1,6 @@
 use core::hash::Hash;
 use core::hash::Hasher;
+use mcrs_minecraft_item_stack::ItemTemplate;
 
 use alloc::vec::Vec;
 
@@ -142,10 +143,10 @@ impl WireFrame {
         Ok(())
     }
 
-    pub(crate) fn read<T>(
+    pub(crate) fn read(
         &self,
-        read: impl FnOnce(&mut &[u8]) -> Result<T, WireError>,
-    ) -> Result<T, WireError> {
+        read: impl FnOnce(&mut &[u8]) -> Result<Option<ItemTemplate>, WireError>,
+    ) -> Result<Option<ItemTemplate>, WireError> {
         let mut input = self.bytes();
         let value = read(&mut input)?;
         if !input.is_empty() {

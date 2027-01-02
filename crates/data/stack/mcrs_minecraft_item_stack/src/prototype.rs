@@ -29,10 +29,6 @@ impl Prototype {
         self.opaque.is_empty()
     }
 
-    pub fn opaque(&self) -> impl ExactSizeIterator<Item = &OpaqueComponent> {
-        self.opaque.iter()
-    }
-
     #[must_use]
     pub fn opaque_value(&self, component: ComponentType) -> Option<&[u8]> {
         self.opaque

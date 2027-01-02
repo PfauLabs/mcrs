@@ -150,9 +150,11 @@ fn the_index_locates_the_nearest_starts_and_lists_reaching_ones_in_their_order()
         .or_default()
         .push(far);
     assert_eq!(
-        index.reaching(column, |tile| tiles
-            .get(&tile)
-            .map_or(&[][..], Vec::as_slice)),
+        index.reaching_where(
+            column,
+            |tile| tiles.get(&tile).map_or(&[][..], Vec::as_slice),
+            |_| true
+        ),
         vec![near]
     );
     Ok(())
@@ -298,9 +300,11 @@ fn assert_tiles_agree(index: &StructureIndex, centre: ColumnPos) -> (usize, usiz
     let (mut crowded, mut crossing, mut found) = (0, 0, 0);
     let expected = index.starts_reaching_each(&columns);
     for (column, expected) in columns.into_iter().zip(expected) {
-        let new = index.reaching(column, |tile| {
-            tiles.get(&tile).map_or(&[][..], Vec::as_slice)
-        });
+        let new = index.reaching_where(
+            column,
+            |tile| tiles.get(&tile).map_or(&[][..], Vec::as_slice),
+            |_| true,
+        );
         assert_eq!(new, expected, "{column:?}");
         assert_eq!(
             index.beard_from(column, new.iter().map(|(_, start)| start)),

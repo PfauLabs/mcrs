@@ -107,11 +107,10 @@ pub trait TreeSink<W> {
     fn moss_patch(&mut self, site: &mut Site<'_, W>, at: BlockPos);
 }
 
-#[cfg(any(test, feature = "test-support"))]
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct NoMoss;
+#[cfg(test)]
+pub(crate) struct NoMoss;
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 impl<W> TreeSink<W> for NoMoss {
     fn moss_patch(&mut self, _site: &mut Site<'_, W>, _at: BlockPos) {}
 }

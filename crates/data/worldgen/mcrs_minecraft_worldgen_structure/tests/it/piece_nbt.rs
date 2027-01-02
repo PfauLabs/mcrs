@@ -118,7 +118,7 @@ fn piece(element: u32, projection: Projection) -> Piece {
 
 fn round_trip(context: &PieceContext<'_>, piece: &Piece) -> Piece {
     let mut bytes = Vec::new();
-    write_file(&context.nbt(piece), &mut bytes).unwrap();
+    write_file(&context.saved(piece).unwrap(), &mut bytes).unwrap();
     from_file_seed(PieceSeed(*context), &bytes, &mut Budget::unlimited()).unwrap()
 }
 
@@ -139,7 +139,7 @@ fn a_jigsaw_piece_round_trips_through_nbt_as_the_reference_writes_it() {
         assert_eq!(round_trip(&context, &piece), piece);
     }
 
-    let tag = to_nbt_compound(&context.nbt(&piece(1, Projection::Rigid))).unwrap();
+    let tag = to_nbt_compound(&context.saved(&piece(1, Projection::Rigid)).unwrap()).unwrap();
     assert_eq!(tag.get_str("id").as_deref(), Some("minecraft:jigsaw"));
     assert_eq!(
         tag.get("BB"),
@@ -538,7 +538,7 @@ fn pieces_round_trip_through_nbt_as_the_reference_writes_them() {
             structure,
         };
         assert_eq!(round_trip(&context, &piece), piece);
-        let tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
+        let tag = to_nbt_compound(&context.saved(&piece).unwrap()).unwrap();
         for (key, field) in fields {
             let written = match field {
                 Field::Int(value) => tag.get(key) == Some(TagRef::Int(value)),
@@ -598,7 +598,7 @@ fn the_monument_building_round_trips_with_its_room_graph() {
             )),
         }],
     });
-    let tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
+    let tag = to_nbt_compound(&context.saved(&piece).unwrap()).unwrap();
     assert_eq!(tag.get_str("id").as_deref(), Some("minecraft:omb"));
     assert_eq!(tag.get("O"), Some(TagRef::Int(3)));
     assert_eq!(tag.get("GD"), Some(TagRef::Int(0)));
@@ -638,7 +638,7 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
             )),
         }],
     });
-    let mut tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
+    let mut tag = to_nbt_compound(&context.saved(&piece).unwrap()).unwrap();
     tag.retain(|name, _| name != "mcrs:rooms" && name != "mcrs:children");
     let mut bytes = Vec::new();
     write_file(&mcrs_minecraft_nbt::Tag::Compound(tag), &mut bytes).unwrap();
@@ -665,7 +665,7 @@ fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
         direction: None,
         gen_depth: 0,
     });
-    let tag = to_nbt_compound(&mesa.nbt(&room)).unwrap();
+    let tag = to_nbt_compound(&mesa.saved(&room).unwrap()).unwrap();
     let entrances = tag.get_list("Entrances").unwrap();
     assert_eq!(
         entrances.get(0),
@@ -687,7 +687,7 @@ fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
         structure: StructureId(0),
     };
     let mut bytes = Vec::new();
-    write_file(&mesa.nbt(&room), &mut bytes).unwrap();
+    write_file(&mesa.saved(&room).unwrap(), &mut bytes).unwrap();
     assert!(
         from_file_seed(PieceSeed(normal), &bytes, &mut Budget::unlimited()).is_err(),
         "a mesa piece does not load into a normal mineshaft"

@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_stack_fixtures::ItemTemplateExt;
 use std::sync::LazyLock;
 
 use bevy_app::App;

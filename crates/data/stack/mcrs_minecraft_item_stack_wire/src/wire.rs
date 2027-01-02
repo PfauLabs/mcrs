@@ -38,31 +38,12 @@ pub fn read_wire<L: NameIds + IdNames>(
     read_frame(input, names, Entries::Bare, budget)
 }
 
-pub fn read_wire_not_empty<L: NameIds + IdNames>(
-    input: &mut &[u8],
-    names: &L,
-    budget: &mut Budget,
-) -> Result<ItemTemplate, WireError> {
-    read_wire(input, names, budget)?.ok_or(WireError::EmptyStack)
-}
-
 pub fn write_wire<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
     output: &mut Vec<u8>,
 ) -> Result<(), WireError> {
     write_frame(stack, names, Entries::Bare, output)
-}
-
-pub fn write_wire_not_empty<L: NameIds + IdNames>(
-    stack: &ItemTemplate,
-    names: &L,
-    output: &mut Vec<u8>,
-) -> Result<(), WireError> {
-    if present(Some(stack), names, WireError::UnnamedId(NameTable::Item))?.is_none() {
-        return Err(WireError::EmptyStack);
-    }
-    write_wire(Some(stack), names, output)
 }
 
 pub(crate) fn read_frame<L: NameIds + IdNames>(

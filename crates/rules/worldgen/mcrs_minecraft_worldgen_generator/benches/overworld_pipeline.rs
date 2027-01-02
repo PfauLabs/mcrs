@@ -8,6 +8,7 @@
 use mcrs_minecraft_random::zoom::FiddleCache;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::{BiomeGrid, multi_noise_grid};
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use mcrs_minecraft_worldgen_seed_map::ClimateBox;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
@@ -24,9 +25,8 @@ use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_seed_map::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
-use mcrs_minecraft_worldgen_seed_map::{multi_noise_grid, multi_noise_palettes};
+use mcrs_minecraft_worldgen_seed_map::multi_noise_palettes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;

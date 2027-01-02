@@ -29,8 +29,8 @@ pub use density_function::{
 pub use distance_metric::DistanceMetric;
 pub use noise_generator_settings::{
     Aquifers, CHUNK_SURFACE_LEVEL, CLIMATE_ROOTS, CONTINENTS, DEPTH, DebugFunction, EROSION,
-    FINAL_DENSITY, NoiseGeneratorSettings, RIDGES, ROOT_NAMES, RouterFunctions, SpawnTargetPoint,
-    TEMPERATURE, VEGETATION,
+    FINAL_DENSITY, NoiseGeneratorSettings, RIDGES, RouterFunctions, SpawnTargetPoint, TEMPERATURE,
+    VEGETATION,
 };
 pub use noise_settings::NoiseSettings;
 pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue, NoiseValueOutOfRange};

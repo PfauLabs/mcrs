@@ -128,7 +128,7 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn sample_and_fill_match_the_reference_bit_for_bit() {
+    fn point_and_grid_fills_match_the_reference_bit_for_bit() {
         let (_, cases) = read_dump().expect("the beard dump parses");
         assert!(!cases.is_empty(), "the dump holds no cases");
         let mut failures = Vec::new();
@@ -140,8 +140,14 @@ mod exhaustive {
 
             for (label, produce) in [
                 (
-                    "sample",
-                    &(|x, y, z| case.beard.sample(x, y, z)) as &dyn Fn(i32, i32, i32) -> f32,
+                    "point",
+                    &(|x, y, z| {
+                        let mut out = [0.0];
+                        let point = SampleGrid::point(IVec3::new(x, y, z));
+                        case.beard
+                            .fill(&point, &mut out, &mut BeardBuffers::default());
+                        out[0]
+                    }) as &dyn Fn(i32, i32, i32) -> f32,
                 ),
                 ("fill", &|x, y, z| {
                     let index = grid

@@ -1,6 +1,7 @@
 use crate::bare_fill::fill_bare;
 use crate::fault::{Checked, OrFault};
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::multi_noise_grid;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -21,7 +22,7 @@ use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 
-use mcrs_minecraft_worldgen_seed_map::{multi_noise_grid, multi_noise_palettes};
+use mcrs_minecraft_worldgen_seed_map::multi_noise_palettes;
 use mcrs_minecraft_worldgen_terrain::{SurfaceIds, apply_material_surface, spans_dimension};
 
 use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
@@ -38,7 +39,7 @@ use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 
-use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
+use mcrs_minecraft_worldgen_surface::compile::{CLAY_BAND_COUNT, MaterialProgram};
 
 use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 
@@ -602,7 +603,9 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
     let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(2, &ids);
     let layout = ColumnLayout::new(-4, 24).or_fault("a column extent")?;
-    let bands: Vec<VoxelId> = material.clay_bands().to_vec();
+    let bands: Vec<VoxelId> = (0..CLAY_BAND_COUNT as i32)
+        .filter_map(|height| material.clay_band(height))
+        .collect();
     assert!(!bands.is_empty());
 
     let mut banded = 0;

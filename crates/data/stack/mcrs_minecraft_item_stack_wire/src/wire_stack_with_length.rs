@@ -2,7 +2,6 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack::ItemTemplate;
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::{Encode, Sink};
@@ -65,16 +64,6 @@ impl<'a> WireStackWithLength<'a> {
 
     pub fn charge(&self, budget: &mut Budget) -> Result<(), WireError> {
         scan_stack(&mut { self.bytes }, Entries::LengthPrefixed, budget).map(drop)
-    }
-
-    #[must_use]
-    pub fn count(&self) -> i32 {
-        self.head.count
-    }
-
-    #[must_use]
-    pub fn kind(&self) -> Option<Kind> {
-        self.head.kind()
     }
 
     #[must_use]

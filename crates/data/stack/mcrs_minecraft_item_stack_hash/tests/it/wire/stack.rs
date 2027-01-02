@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_stack_fixtures::ItemTemplateExt;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::Compare;
 use mcrs_minecraft_nbt::TagRef;
@@ -36,10 +37,8 @@ use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_item_stack_wire::read_wire;
-use mcrs_minecraft_item_stack_wire::read_wire_not_empty;
 use mcrs_minecraft_item_stack_wire::strip_lengths;
 use mcrs_minecraft_item_stack_wire::write_wire;
-use mcrs_minecraft_item_stack_wire::write_wire_not_empty;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
@@ -254,11 +253,6 @@ fn each_decoded_type_writes_the_bytes_of_the_specification_and_reads_back() {
             "{name}"
         );
         assert_eq!(
-            read_all(&bare, read_wire_not_empty).as_ref(),
-            Ok(&stack),
-            "{name}"
-        );
-        assert_eq!(
             read_all(&prefixed, read_wire_with_length),
             Ok(Some(stack)),
             "{name}"
@@ -302,12 +296,12 @@ fn removals_follow_the_values_and_the_empty_stack_is_one_byte() {
     let air_with_patch = unhex("01 00 01 00 03 07");
     let mut input = air_with_patch.as_slice();
     assert_eq!(
-        read_wire_not_empty(&mut input, &IndexedNames, &mut Budget::default()),
-        Err(WireError::EmptyStack)
+        read_wire(&mut input, &IndexedNames, &mut Budget::default()),
+        Ok(None)
     );
     assert!(
         input.is_empty(),
-        "the reader reads the patch before the error"
+        "the reader reads the patch of an empty stack"
     );
 }
 
@@ -378,7 +372,6 @@ impl<'a> Typed<'a> for Raw<'a> {
 
 #[test]
 fn the_count_of_each_wire_form_follows_the_table_of_the_count_rules() {
-    let empty = Err(WireError::EmptyStack);
     let over = Err(WireError::CountOutOfRange);
     let cases: [(&str, i32, Result<Option<u8>, WireError>); 8] = [
         ("00", 0, Ok(None)),
@@ -419,18 +412,7 @@ fn the_count_of_each_wire_form_follows_the_table_of_the_count_rules() {
         let read =
             read_wire_with_length(&mut input, &IndexedNames, &mut Budget::default()).map(count_of);
         assert_eq!(read, expected, "{count}");
-        let mut input = bytes.as_slice();
-        let not_empty = read_wire_not_empty(&mut input, &IndexedNames, &mut Budget::default())
-            .map(|stack| Some(stack.count.get()));
-        let expected = expected.and_then(|count| count.map(Some).ok_or(WireError::EmptyStack));
-        assert_eq!(not_empty, expected, "{count}");
     }
-
-    let mut output = vec![0xaa];
-    assert_eq!(
-        write_wire_not_empty(&stack(AIR, 1), &IndexedNames, &mut output),
-        empty
-    );
 
     let written =
         WireStack::write(Some(&stack(STONE, 7)), &IndexedNames).expect("stone has a name");
@@ -438,9 +420,9 @@ fn the_count_of_each_wire_form_follows_the_table_of_the_count_rules() {
     assert_eq!(written.count(), 7);
     assert_eq!(
         written
-            .read_not_empty(&IndexedNames, &mut Budget::default())
-            .map(|stack| stack.count.get()),
-        Ok(7)
+            .read(&IndexedNames, &mut Budget::default())
+            .map(|stack| stack.map(|stack| stack.count.get())),
+        Ok(Some(7))
     );
     let air = WireStack::write(Some(&stack(AIR, 1)), &IndexedNames).expect("air has a name");
     assert_eq!(air, WireStack::EMPTY);

@@ -6,6 +6,7 @@
     reason = "test support reports a failure by panicking"
 )]
 
+pub mod biome_grid;
 pub mod column_plans;
 pub mod corpus_generators;
 pub mod corpus_ores;

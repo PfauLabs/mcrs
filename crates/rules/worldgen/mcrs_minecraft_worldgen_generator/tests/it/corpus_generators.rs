@@ -19,7 +19,7 @@ use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 
-use mcrs_minecraft_worldgen_generator::generator::Generator;
+use mcrs_minecraft_worldgen_generator::generator::{Generator, Nested};
 
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 
@@ -62,6 +62,26 @@ fn corpus_program() -> Checked<&'static (FeatureTables, FeatureProgram)> {
         .map_err(|fault| Fault::new(format!("{fault:?}")))
 }
 
+fn places_something(generator: &Generator) -> bool {
+    let nested = |nested: &Nested| nested.generator.as_ref().is_some_and(places_something);
+    match generator {
+        Generator::RandomSelector { features, default } => {
+            features.iter().any(|(_, feature)| nested(feature)) || nested(default)
+        }
+        Generator::WeightedRandomSelector(features) => {
+            features.iter().any(|(_, feature)| nested(feature))
+        }
+        Generator::RandomBooleanSelector {
+            feature_true,
+            feature_false,
+        } => nested(feature_true) || nested(feature_false),
+        Generator::Overlay(features) | Generator::Sequence(features) => features.iter().any(nested),
+        Generator::CoralTree(feature) | Generator::CoralClaw(feature) => nested(feature),
+        Generator::NoOp => false,
+        _ => true,
+    }
+}
+
 fn runnable() -> Checked<BTreeSet<ResourceLocationBuf>> {
     let (tables, program) = corpus_program()?;
     let step = tables
@@ -71,10 +91,7 @@ fn runnable() -> Checked<BTreeSet<ResourceLocationBuf>> {
         .or_fault("the corpus has a step")?;
     let mut named = BTreeSet::new();
     for (index, entry) in step.iter().enumerate() {
-        if program
-            .generator_at(0, index)
-            .is_some_and(Generator::places_something)
-        {
+        if program.generator_at(0, index).is_some_and(places_something) {
             named.insert(entry.id.clone().or_fault("every corpus entry is named")?);
         }
     }

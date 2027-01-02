@@ -5,7 +5,6 @@ use super::climate::{ClimateParameters, ParameterPoint};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -95,20 +94,6 @@ pub enum BiomeSource<M: Refs = Resolved> {
 
 fn beta_lookup() -> Arc<[[BetaLandBiome; 64]; 64]> {
     Arc::new(build_beta_lookup_table())
-}
-
-impl BiomeSource {
-    pub fn beta_biome(&self, temp: f32, rain: f32) -> Option<Id<registry_keys::Biome>> {
-        match self {
-            BiomeSource::Beta {
-                land_biomes,
-                lookup,
-            } => land_biomes
-                .get(beta_biome_from_climate(lookup, temp, rain) as usize)
-                .copied(),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Resolve)]

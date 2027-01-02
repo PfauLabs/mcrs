@@ -248,7 +248,8 @@ fn ground_below(feature: Holder<Feature>, floor: &str) -> Checked<Ground> {
             Some(FLOOR_Y + 1),
         )
     });
-    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, layout);
+    let mut column = ColumnBlocks::new(layout);
+    column.unpack(&snapshots[4].sections);
     let mut writes = RegionWrites::default();
     let mut biome = BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();

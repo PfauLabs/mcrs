@@ -3,6 +3,7 @@ use mcrs_minecraft_random::zoom::FiddleCache;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::{BiomeGrid, multi_noise_grid};
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -28,13 +29,11 @@ use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-use mcrs_minecraft_worldgen_seed_map::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeNames, BiomeTableError, MultiNoiseBiomeTable, UnknownEntry, climate_target_at,
 };
 use mcrs_minecraft_worldgen_seed_map::{
-    ClimateBox, ClimateSampleError, ColumnBiomes, column_biome_palettes, multi_noise_grid,
-    multi_noise_palettes,
+    ClimateBox, ClimateSampleError, ColumnBiomes, column_biome_palettes, multi_noise_palettes,
 };
 use mcrs_minecraft_worldgen_terrain::PresetBiomeTables;
 
@@ -75,7 +74,10 @@ fn the_overworld_parameter_list_builds_the_overworld_table() {
         biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
     )
     .expect("the overworld preset resolves");
-    assert_eq!(table.len(), overworld_parameter_list().len());
+    assert_eq!(
+        table.climate().values().count(),
+        overworld_parameter_list().values().count()
+    );
 
     let mut digest = 0xcbf2_9ce4_8422_2325_u64;
     for index in 0..STEPS.len().pow(6) {
@@ -240,7 +242,15 @@ fn table_of_picks_the_named_or_inline_table() {
         at(0.0, "minecraft:desert"),
         at(1.0, "minecraft:swamp"),
     ]);
-    assert_eq!(tables.table_of(&inline).expect("an inline list").len(), 3);
+    assert_eq!(
+        tables
+            .table_of(&inline)
+            .expect("an inline list")
+            .climate()
+            .values()
+            .count(),
+        3
+    );
 }
 
 #[test]
@@ -253,7 +263,11 @@ fn the_shipped_parameter_lists_resolve_into_preset_tables() {
     for (id, name, list) in lists.iter() {
         let id = Id::checked(id.number(), lists.len()).expect("an id of the registry");
         let table = tables.get(id).expect("every list has a resolved table");
-        assert_eq!(table.len(), list.preset.parameter_list().len(), "{name}");
+        assert_eq!(
+            table.climate().values().count(),
+            list.preset.parameter_list().values().count(),
+            "{name}"
+        );
     }
 }
 

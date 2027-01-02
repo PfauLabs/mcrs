@@ -110,7 +110,10 @@ fn facing(tag: Tag) -> Read {
         ("Item", Tag::Compound(item)),
         ("Facing", tag),
     ]);
-    match GeneratedEntity::from_compound(&frame).unwrap().kind {
+    match mcrs_minecraft_nbt_serde::from_compound::<GeneratedEntity>(&frame)
+        .unwrap()
+        .kind
+    {
         GeneratedKind::ItemFrame { facing, .. } => Read::Number(facing as i64),
         kind => panic!("not an item frame: {kind:?}"),
     }

@@ -237,9 +237,9 @@ fn stack_round_trips(slot: &ItemTemplate) {
         "the wire form keeps the bytes of {slot:?}"
     );
     let back = unchecked
-        .read_not_empty(names(), &mut Budget::default())
+        .read(names(), &mut Budget::default())
         .unwrap_or_else(|error| panic!("check {:02x?} of {slot:?}: {error:?}", frame.bytes()));
-    assert_eq!(&back, slot, "wire stack round trip");
+    assert_eq!(back.as_ref(), Some(slot), "wire stack round trip");
 }
 
 fn saved_of(template: &ItemTemplate) -> Compound {

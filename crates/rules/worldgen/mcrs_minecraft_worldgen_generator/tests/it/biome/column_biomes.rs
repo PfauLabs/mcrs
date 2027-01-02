@@ -12,9 +12,10 @@ use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_sour
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain};
+use mcrs_minecraft_worldgen_generator_fixtures::biome_grid::{BiomeGrid, multi_noise_grid};
 use mcrs_minecraft_worldgen_seed_map::{
-    BiomeBuffers, BiomeGrid, ColumnBiomes, EndBiomes, MultiNoiseBiomeTable, StructureIndex,
-    beta_biome_grid, column_biome_palettes, end_biome_grid, multi_noise_grid, upscale_biomes,
+    BiomeBuffers, ColumnBiomes, EndBiomes, MultiNoiseBiomeTable, StructureIndex, beta_biome_grid,
+    column_biome_palettes, end_biome_grid, upscale_biomes,
 };
 use mcrs_minecraft_worldgen_staging::{stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;

@@ -173,28 +173,6 @@ pub fn read_saved_template<'a, L: NameIds>(
     }
 }
 
-pub fn read_saved_optional<'a, L: NameIds>(
-    saved: impl Into<CompoundRef<'a>>,
-    names: &L,
-) -> Result<Option<ItemTemplate>, SavedError> {
-    let saved = saved.into();
-    if saved.is_empty() {
-        Ok(None)
-    } else {
-        read_saved(saved, names).map(Some)
-    }
-}
-
-pub fn write_saved_optional<L: NameIds + IdNames>(
-    stack: Option<&ItemTemplate>,
-    names: &L,
-) -> Result<Compound, SavedError> {
-    match stack {
-        Some(stack) => write_saved(stack, names),
-        None => Ok(Compound::new()),
-    }
-}
-
 pub fn read_slot(number: Number) -> Option<u8> {
     strict(NumberDeserializer::<mcrs_minecraft_nbt::Error>::new(number)).ok()
 }
