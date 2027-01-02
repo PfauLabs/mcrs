@@ -13,19 +13,15 @@ test = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_demo_server.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-bevy_log.workspace = true
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
-mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
-mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_server.workspace = true
 mcrs_minecraft_text.workspace = true
-tokio.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
