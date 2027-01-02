@@ -63,9 +63,7 @@ impl EntityArgument {
     ) {
         let input = builder.input();
         let start = builder.start();
-        let mut reader = Reader::at(input, start);
-        let mut state = State::new();
-        let _ = read_selector(&mut reader, source, &mut state);
+        let state = scan(&mut Reader::at(input, start), source).state;
         let next = state.stop.next;
         let selectors = source.level.can_use_selectors();
         let mut at = builder.at(state.stop.cursor);
@@ -137,8 +135,8 @@ impl<L> Argument<Source<'_, L>> for EntityArgument {
     ) -> SelectorResult<Selector<'a>> {
         let start = reader.cursor();
         let input = reader.input();
-        let mut state = State::new();
-        read_selector(reader, source, &mut state)?;
+        let Scan { state, end } = scan(reader, source);
+        end?;
         self.check(&state.criteria, start)?;
         Ok(Selector {
             target: state.target,
@@ -168,6 +166,17 @@ fn uuid_form(value: &StringValue<'_>) -> UuidForm {
         .filter(|text| text.len() == UUID_LENGTH)
         .and_then(|text| Uuid::try_parse(text).ok())
         .map_or(UuidForm::Malformed, UuidForm::Valid)
+}
+
+struct Scan<'a> {
+    state: State<'a>,
+    end: SelectorResult<()>,
+}
+
+fn scan<'a, L>(reader: &mut Reader<'a>, source: &Source<'_, L>) -> Scan<'a> {
+    let mut state = State::new();
+    let end = read_selector(reader, source, &mut state);
+    Scan { state, end }
 }
 
 fn read_selector<'a, L>(
