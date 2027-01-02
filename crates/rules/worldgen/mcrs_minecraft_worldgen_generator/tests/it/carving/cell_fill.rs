@@ -107,14 +107,14 @@ fn cell_elimination_matches_the_block_by_block_fill() {
     );
 }
 
-fn beard_at(beard: &Beard, at: IVec3) -> f32 {
-    let mut out = vec![0.0];
+fn beard_at(beard: &Beard, at: IVec3) -> Checked<f32> {
+    let mut out = Vec::new();
     beard.fill(
         &SampleGrid::point(at),
         &mut out,
         &mut BeardBuffers::default(),
     );
-    out.pop().expect("a grid of one point has one sample")
+    out.pop().or_fault("a grid of one point has one sample")
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
                         let summed = *density
                             .get(volume.index_unchecked(x, y, z))
                             .or_fault("the density holds the cell")?
-                            + beard_at(&beard, at);
+                            + beard_at(&beard, at)?;
                         let expected = oracle
                             .substance(at.x, at.y, at.z, f64::from(summed), &mut barrier)
                             .unwrap_or(stone);
