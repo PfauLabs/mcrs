@@ -375,8 +375,7 @@ mod tests {
         let block = |volume: &BoxRegion, x, y, z| volume.voxel_in_area(BlockPos::new(x, y, z));
 
         let lids: Vec<(i32, i32)> = volume
-            .blocks
-            .iter()
+            .cells()
             .filter(|(_, state)| VoxelId(state.number()) == LID)
             .map(|(at, _)| {
                 assert_eq!(at.y, SURFACE_Y);
@@ -392,8 +391,7 @@ mod tests {
         assert_eq!(block(&volume, 0, fill_level, 0), WATER);
         assert!(
             volume
-                .blocks
-                .iter()
+                .cells()
                 .all(|(at, state)| VoxelId(state.number()) != WATER || at.y <= fill_level)
         );
     }
