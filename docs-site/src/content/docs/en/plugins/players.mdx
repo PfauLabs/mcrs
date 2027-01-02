@@ -105,7 +105,7 @@ The examples come from repository files; this docs update did not run them.
 
 Every player entity has the marker component `Player`. A system in a dimension world sees the players of that dimension only, as [Dimensions](/docs/en/plugins/dimensions/) explains. The test harness finds a player with this kind of query:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn player_in(" title="Find a player entity by its session" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn player_of(" title="Find a player entity by its session" />
 
 In a plugin you write the query as a system parameter, for example `Query<(&GameProfile, &PlayerGameMode), With<Player>>`. That line is an illustration and was not compiled. Its type names come from the files in the next section.
 
@@ -127,7 +127,7 @@ The flight state and the operator level are in the engine:
 
 `PlayerOpLevel` in the same file holds the operator level, which goes from 0 for a player who is not an operator up to 4. The test harness reads a game mode like this:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn game_mode(" title="Read PlayerGameMode of a player" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="let players = world" to=".collect();" title="Read PlayerGameMode of a player" />
 
 `ClientLocale` in the crate `mcrs_minecraft_engine_player_state` holds the language that the client sent in its settings, such as `en_us`. A plugin reads it in the world of the dimension, and it changes when the player picks another language.
 
