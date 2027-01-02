@@ -21,12 +21,12 @@ impl Pass {
     }
 
     #[must_use]
-    pub const fn translucent(self) -> bool {
+    pub(crate) const fn translucent(self) -> bool {
         matches!(self, Pass::Translucent)
     }
 
     #[must_use]
-    pub const fn writes_depth(self) -> bool {
+    pub(crate) const fn writes_depth(self) -> bool {
         !self.translucent()
     }
 
@@ -40,7 +40,7 @@ impl Pass {
     }
 
     #[must_use]
-    pub const fn from_index(index: usize) -> Option<Pass> {
+    pub(crate) const fn from_index(index: usize) -> Option<Pass> {
         match index {
             0 => Some(Pass::Solid),
             1 => Some(Pass::Cutout),

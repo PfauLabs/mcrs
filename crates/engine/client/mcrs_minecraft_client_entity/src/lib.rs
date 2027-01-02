@@ -13,10 +13,7 @@ mod remove_spent_entities;
 mod simulated_step;
 mod velocity_approach;
 
-pub use add_entity_data::*;
-pub use fuse::Fuse;
 pub use in_water::InWaterPlugin;
-pub use item_entity_stack::ItemEntityStack;
 pub use network_entities::*;
 pub use plugin::*;
 pub use receive::EntityDamaged;

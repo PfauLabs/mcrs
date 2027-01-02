@@ -27,7 +27,7 @@ const MINCERAFT_ONE_IN: u64 = 10_000;
 
 #[derive(Component, Default)]
 #[require(GuiLayer = GuiLayer::new(GuiBand::Screen, 2))]
-pub struct TitleLayer;
+pub(crate) struct TitleLayer;
 
 #[derive(Default)]
 pub(crate) struct TitleTexts {

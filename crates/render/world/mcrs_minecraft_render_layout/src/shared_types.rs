@@ -18,7 +18,7 @@ pub enum DrawArgRow {
 }
 
 impl DrawArgRow {
-    pub const COUNT: usize = 9;
+    pub(crate) const COUNT: usize = 9;
     pub const TOTAL_SLOTS: usize = Self::COUNT * DrawKind::COUNT;
     pub(crate) const DRAW_ARGS_BYTES: u64 = size_of::<DrawArgs>() as u64;
 

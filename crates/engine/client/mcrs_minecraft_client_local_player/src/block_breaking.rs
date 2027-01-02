@@ -67,7 +67,7 @@ impl Plugin for BlockBreakingPlugin {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outgoing {
+enum Outgoing {
     Start {
         pos: BlockPos,
         face: Direction,
@@ -79,7 +79,7 @@ pub enum Outgoing {
     Stab,
 }
 
-pub trait BreakWorld {
+trait BreakWorld {
     fn is_air(&self, pos: BlockPos) -> bool;
 
     fn predict_break(&mut self, pos: BlockPos) -> i32;
@@ -96,7 +96,7 @@ pub trait BreakWorld {
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Attack {
+struct Attack {
     break_delay: u8,
     miss_cooldown: u32,
 }

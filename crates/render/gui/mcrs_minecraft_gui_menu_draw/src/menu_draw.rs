@@ -38,7 +38,7 @@ type ShownLayer<'w, 's> = Single<
     (With<TopScreen>, With<MenuLayer>),
 >;
 
-pub fn draw_menu(
+pub(crate) fn draw_menu(
     menu: &Menu,
     world: WorldShown,
     now_ms: u64,
@@ -74,7 +74,7 @@ pub(crate) fn draw_widget(
     }
 }
 
-pub fn request_menu_tooltip(menu: &mut Menu, now_ms: u64, font: &Font, tooltip: &mut Tooltip) {
+fn request_menu_tooltip(menu: &mut Menu, now_ms: u64, font: &Font, tooltip: &mut Tooltip) {
     let Some(request) = menu.widgets.tooltip(now_ms) else {
         return;
     };

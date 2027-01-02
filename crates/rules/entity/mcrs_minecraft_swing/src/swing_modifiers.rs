@@ -8,7 +8,7 @@ pub struct SwingModifiers {
 }
 
 impl SwingModifiers {
-    pub fn record_effect(&mut self, kind: MobEffect, amplifier: u8) {
+    fn record_effect(&mut self, kind: MobEffect, amplifier: u8) {
         match kind {
             MobEffect::Haste => self.haste = self.haste.max(Some(amplifier)),
             MobEffect::ConduitPower => {
@@ -31,7 +31,7 @@ impl SwingModifiers {
     }
 
     #[must_use]
-    pub fn speed_amplifier(self) -> Option<u8> {
+    fn speed_amplifier(self) -> Option<u8> {
         self.haste.max(self.conduit_power)
     }
 

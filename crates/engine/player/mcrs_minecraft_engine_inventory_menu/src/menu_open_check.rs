@@ -21,7 +21,7 @@ impl MenuOpenCheck {
     }
 
     #[must_use]
-    pub fn is_refused(&self) -> bool {
+    pub(crate) fn is_refused(&self) -> bool {
         self.refused
     }
 }

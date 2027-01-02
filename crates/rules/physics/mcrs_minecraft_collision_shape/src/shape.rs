@@ -53,7 +53,7 @@ impl Shape {
     }
 
     #[must_use]
-    pub fn is_one_box(&self) -> bool {
+    pub(crate) fn is_one_box(&self) -> bool {
         matches!(self.cells, Cells::Block(_))
     }
 

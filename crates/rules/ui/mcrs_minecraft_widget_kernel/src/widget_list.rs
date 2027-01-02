@@ -25,7 +25,7 @@ pub struct WidgetList {
 
 impl WidgetList {
     #[must_use]
-    pub const fn new(row_width: i32, default_row_height: i32) -> Self {
+    pub(crate) const fn new(row_width: i32, default_row_height: i32) -> Self {
         Self {
             row_width,
             default_row_height,

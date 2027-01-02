@@ -55,7 +55,7 @@ fn look(yaw: f32) -> DVec2 {
 }
 
 #[must_use]
-pub fn knockback(
+pub(crate) fn knockback(
     velocity: DVec3,
     direction: DVec2,
     strength: f64,

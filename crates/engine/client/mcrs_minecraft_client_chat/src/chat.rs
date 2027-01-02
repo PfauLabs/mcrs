@@ -26,7 +26,7 @@ use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_world::GuiTick;
 
 #[derive(Message, Clone, Debug)]
-pub struct ChatMessage {
+pub(crate) struct ChatMessage {
     pub text: Text<Named>,
     pub tag: Option<Tag>,
     pub origin: MessageOrigin,
@@ -43,7 +43,7 @@ pub struct ChatLogSystems;
 
 impl DebugFeedback {
     #[must_use]
-    pub fn text(self) -> Text<Named> {
+    pub(crate) fn text(self) -> Text<Named> {
         Text::text("")
             .child(
                 Text::translate("debug.prefix", vec![])
@@ -55,7 +55,7 @@ impl DebugFeedback {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MessageOrigin {
+pub(crate) enum MessageOrigin {
     System,
     Player,
 }

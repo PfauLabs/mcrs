@@ -9,7 +9,7 @@ mod stack_overlay;
 
 pub use gui_vertex::GuiVertex;
 pub use icon_meshes::IconMeshes;
-pub use icon_quad::{IconQuad, icon_quads};
+pub use icon_quad::IconQuad;
 pub use item_icon::{IconLayer, ItemIcon};
 pub use light_directions::light_factor;
 pub use models_over_caps::models_over_caps;

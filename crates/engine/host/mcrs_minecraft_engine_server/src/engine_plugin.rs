@@ -3,7 +3,7 @@ use mcrs_minecraft_engine_edge::MuxerPlugin;
 use mcrs_minecraft_engine_host::CoordinatorPlugin;
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct EnginePlugin;
+pub(crate) struct EnginePlugin;
 
 impl Plugin for EnginePlugin {
     fn build(&self, app: &mut App) {

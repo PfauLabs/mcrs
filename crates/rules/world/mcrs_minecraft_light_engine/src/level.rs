@@ -11,7 +11,7 @@ pub struct BlockColumn {
 }
 
 impl BlockColumn {
-    pub const fn section_column(self) -> ColumnPos {
+    pub(crate) const fn section_column(self) -> ColumnPos {
         ColumnPos {
             x: self.x >> SectionPos::BITS,
             z: self.z >> SectionPos::BITS,
@@ -41,23 +41,23 @@ impl LightBounds {
         }
     }
 
-    pub const fn min_light_section_y(self) -> i32 {
+    const fn min_light_section_y(self) -> i32 {
         self.min_section_y - 1
     }
 
-    pub const fn max_light_section_y(self) -> i32 {
+    const fn max_light_section_y(self) -> i32 {
         self.max_section_y + 1
     }
 
-    pub const fn light_sections(self) -> RangeInclusive<i32> {
+    pub(crate) const fn light_sections(self) -> RangeInclusive<i32> {
         self.min_light_section_y()..=self.max_light_section_y()
     }
 
-    pub const fn min_block_y(self) -> i32 {
+    pub(crate) const fn min_block_y(self) -> i32 {
         self.min_section_y * SECTION_WIDTH
     }
 
-    pub const fn max_block_y(self) -> i32 {
+    pub(crate) const fn max_block_y(self) -> i32 {
         self.max_section_y * SECTION_WIDTH + SECTION_WIDTH - 1
     }
 
@@ -65,7 +65,7 @@ impl LightBounds {
         y < self.min_block_y() || y > self.max_block_y()
     }
 
-    pub fn sky_flip_span(self, old: i32, new: i32) -> Option<(i32, i32)> {
+    pub(crate) fn sky_flip_span(self, old: i32, new: i32) -> Option<(i32, i32)> {
         if old == new {
             return None;
         }

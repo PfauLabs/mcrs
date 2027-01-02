@@ -21,10 +21,6 @@ impl ButtonSprite {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WidgetSprite {
     Button(ButtonSprite),
-    Image {
-        active: bool,
-        highlighted: bool,
-    },
     Slider {
         bar_highlighted: bool,
         handle_highlighted: bool,

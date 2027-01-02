@@ -16,5 +16,5 @@ mod sync_work;
 mod unshown_entries;
 mod wire_names;
 
-pub use inventory_sync_plugin::{InventoryServerSet, InventorySyncPlugin};
+pub use inventory_sync_plugin::InventorySyncPlugin;
 pub use menu_sync::MenuSync;

@@ -24,7 +24,7 @@ use crate::sync_menus::sync_menus;
 use crate::sync_work::SyncWork;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum InventoryServerSet {
+enum InventoryServerSet {
     Sync,
 }
 

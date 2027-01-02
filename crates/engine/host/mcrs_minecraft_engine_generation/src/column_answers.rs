@@ -8,7 +8,7 @@ pub struct ColumnAnswers {
 
 impl ColumnAnswers {
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.answers.is_empty()
     }
 

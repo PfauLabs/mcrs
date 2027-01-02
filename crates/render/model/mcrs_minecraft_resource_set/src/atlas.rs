@@ -104,7 +104,7 @@ impl Default for SpriteRegistry {
 }
 
 impl SpriteRegistry {
-    pub fn sprite(&self, id: u16) -> Option<Sprite> {
+    pub(crate) fn sprite(&self, id: u16) -> Option<Sprite> {
         self.table.get(usize::from(id)).copied()
     }
 

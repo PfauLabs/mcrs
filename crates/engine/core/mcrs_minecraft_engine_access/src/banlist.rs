@@ -196,7 +196,7 @@ impl BanList {
             })
     }
 
-    pub fn pardon(&mut self, id: Uuid) -> Option<BanEntry> {
+    fn pardon(&mut self, id: Uuid) -> Option<BanEntry> {
         if self.entries.contains_key(&id) {
             Arc::make_mut(&mut self.entries).remove(&id)
         } else {
@@ -204,7 +204,7 @@ impl BanList {
         }
     }
 
-    pub fn add(&mut self, entry: BanEntry) -> bool {
+    pub(crate) fn add(&mut self, entry: BanEntry) -> bool {
         if self.active(&entry.uuid).is_some() {
             return false;
         }
@@ -212,7 +212,7 @@ impl BanList {
         true
     }
 
-    pub fn read_entries(path: &Path) -> std::io::Result<Vec<BanEntry>> {
+    pub(crate) fn read_entries(path: &Path) -> std::io::Result<Vec<BanEntry>> {
         let raw: Vec<BanFileEntry> = read_json_list(path)?;
         let now = OffsetDateTime::now_utc();
 

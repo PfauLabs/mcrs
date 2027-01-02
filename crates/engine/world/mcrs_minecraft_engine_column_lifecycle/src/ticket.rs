@@ -176,7 +176,7 @@ fn despawn_chunks(
     }
 }
 
-pub fn spawn_chunks(
+fn spawn_chunks(
     mut dims: Populated<(Entity, &mut ColumnLoading, &mut SectionIndex)>,
     mut commands: Commands,
     mut stages: SectionStages,

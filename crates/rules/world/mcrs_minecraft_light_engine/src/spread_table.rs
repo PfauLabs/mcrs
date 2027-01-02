@@ -107,7 +107,7 @@ impl SpreadTable {
     }
 
     #[inline]
-    pub fn packed(&self, index: CellIndex) -> Option<u8> {
+    pub(crate) fn packed(&self, index: CellIndex) -> Option<u8> {
         let entry = self.sections.get((index >> LOCAL_BITS) as usize)?;
         match entry.cells {
             SectionCells::Uniform(packed) => Some(packed),
@@ -119,7 +119,7 @@ impl SpreadTable {
     }
 
     #[inline]
-    pub fn step(&self, index: CellIndex, dir: Direction) -> Option<CellIndex> {
+    pub(crate) fn step(&self, index: CellIndex, dir: Direction) -> Option<CellIndex> {
         let shift = match dir as usize >> 1 {
             0 => 8,
             1 => 4,

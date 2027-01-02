@@ -75,19 +75,19 @@ impl Whitelist {
             .map(|entry| entry.name.as_str())
             .collect()
     }
-    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+    fn save(&self, path: &Path) -> std::io::Result<()> {
         let entries: Vec<_> = self.entries.values().collect();
         mcrs_atomic_file::write_atomic(path, serde_json::to_string_pretty(&entries)?.as_bytes())
     }
 
-    pub fn remove(&mut self, id: &Uuid) -> Option<WhitelistEntry> {
+    pub(crate) fn remove(&mut self, id: &Uuid) -> Option<WhitelistEntry> {
         if self.entries.contains_key(id) {
             return Arc::make_mut(&mut self.entries).remove(id);
         }
         None
     }
 
-    pub fn add(&mut self, entry: WhitelistEntry) -> bool {
+    pub(crate) fn add(&mut self, entry: WhitelistEntry) -> bool {
         if self.entries.contains_key(&entry.uuid) {
             return false;
         }
@@ -124,7 +124,7 @@ impl Whitelist {
         self.enabled
     }
 
-    pub fn reload(&mut self) {
+    fn reload(&mut self) {
         let Some(path) = self.path.clone() else {
             return;
         };
@@ -145,7 +145,7 @@ impl Whitelist {
         !self.enabled || self.entries.contains_key(id)
     }
 
-    pub fn read_entries(path: &Path) -> Vec<WhitelistEntry> {
+    pub(crate) fn read_entries(path: &Path) -> Vec<WhitelistEntry> {
         read_json_list(path).unwrap_or_else(|err| {
             tracing::warn!("failed to read {}: {err}", path.display());
             vec![]

@@ -6,8 +6,8 @@ mod overlay;
 mod title_packets;
 
 pub use chat::{
-    ChatInput, ChatLogSystems, ChatMessage, ChatOptions, ClearChat, ClientLookup, CommandTree,
-    CommandWorld, DebugFeedback, MessageOrigin, OnlinePlayer, OnlinePlayers,
+    ChatInput, ChatLogSystems, ChatOptions, ClearChat, ClientLookup, CommandTree, CommandWorld,
+    DebugFeedback, OnlinePlayer, OnlinePlayers,
 };
 pub use chat_history::CommandHistoryFile;
 pub use client_chat_plugin::ClientChatPlugin;

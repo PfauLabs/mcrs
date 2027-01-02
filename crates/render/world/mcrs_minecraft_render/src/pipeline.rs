@@ -20,15 +20,15 @@ use mcrs_minecraft_render_frame::{
 use mcrs_minecraft_render_sprites::world_shader_defs;
 use mcrs_minecraft_render_terrain::{MODEL_DEPTH_BIAS, Terrain};
 
-pub const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;
+const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wireframe {
+pub(crate) enum Wireframe {
     Off,
     On,
 }
 
-pub const fn terrain_slot(kind: DrawKind, wireframe: Wireframe) -> usize {
+pub(crate) const fn terrain_slot(kind: DrawKind, wireframe: Wireframe) -> usize {
     kind.index() * 2 + wireframe as usize
 }
 

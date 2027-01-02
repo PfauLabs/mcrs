@@ -20,7 +20,7 @@ impl Axis {
     }
 
     #[must_use]
-    pub const fn others(self) -> [Axis; 2] {
+    pub(crate) const fn others(self) -> [Axis; 2] {
         match self {
             Axis::X => [Axis::Y, Axis::Z],
             Axis::Y => [Axis::X, Axis::Z],
@@ -38,7 +38,7 @@ impl Axis {
     }
 
     #[must_use]
-    pub const fn pick<T>(self, values: &[T; 3]) -> &T {
+    pub(crate) const fn pick<T>(self, values: &[T; 3]) -> &T {
         match self {
             Axis::X => &values[0],
             Axis::Y => &values[1],

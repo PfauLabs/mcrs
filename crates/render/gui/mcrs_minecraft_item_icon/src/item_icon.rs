@@ -8,7 +8,7 @@ pub struct IconLayer {
 
 impl IconLayer {
     pub const MAX_TINTS: usize = 4;
-    pub const UNTINTED: u32 = 0xFFFF_FFFF;
+    pub(crate) const UNTINTED: u32 = 0xFFFF_FFFF;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

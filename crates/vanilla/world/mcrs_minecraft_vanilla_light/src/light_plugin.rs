@@ -49,7 +49,7 @@ fn light_has_replies(light: Res<LightLink>) -> bool {
     light.has_replies()
 }
 
-pub fn publish_light(
+fn publish_light(
     mut light: ResMut<LightLink>,
     mut commands: Commands,
     mut lit: Query<(&mut BlockLight, &mut SkyLight)>,

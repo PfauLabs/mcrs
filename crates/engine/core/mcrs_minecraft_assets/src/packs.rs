@@ -11,7 +11,7 @@ use mcrs_minecraft_datapack::{PACKS_ROOT, PackStorage, VANILLA_ROOT, below_vanil
 use std::path::Path;
 use std::sync::OnceLock;
 
-pub async fn pack_names(reader: &dyn ErasedAssetReader) -> Vec<String> {
+pub(crate) async fn pack_names(reader: &dyn ErasedAssetReader) -> Vec<String> {
     let Ok(mut listing) = reader.read_directory(Path::new(PACKS_ROOT)).await else {
         return Vec::new();
     };
@@ -50,7 +50,7 @@ pub struct PackRoots {
     pub vanilla: PackStorage,
 }
 
-pub struct VanillaRoot {
+struct VanillaRoot {
     assets: Box<dyn ErasedAssetReader>,
     vanilla: Box<dyn ErasedAssetReader>,
 }

@@ -94,7 +94,7 @@ impl CarriedPlayer {
         })
     }
 
-    pub fn transform(&self) -> Transform {
+    pub(crate) fn transform(&self) -> Transform {
         self.snapshot.transform().unwrap_or_default()
     }
 

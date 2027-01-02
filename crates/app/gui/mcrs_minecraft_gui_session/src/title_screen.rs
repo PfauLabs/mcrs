@@ -15,7 +15,7 @@ use mcrs_minecraft_widget_kernel::WidgetId;
 pub const SINGLEPLAYER: WidgetId = WidgetId(0);
 pub const ACCESSIBILITY: WidgetId = WidgetId(1);
 pub const OPTIONS: WidgetId = WidgetId(2);
-pub const QUIT: WidgetId = WidgetId(3);
+pub(crate) const QUIT: WidgetId = WidgetId(3);
 
 const ROW: i32 = 24;
 const FULL_WIDTH: i32 = 200;

@@ -39,7 +39,7 @@ pub struct WorldText {
     pub revision: u64,
 }
 
-pub struct WorldTextPlugin;
+pub(crate) struct WorldTextPlugin;
 
 impl Plugin for WorldTextPlugin {
     fn build(&self, app: &mut App) {

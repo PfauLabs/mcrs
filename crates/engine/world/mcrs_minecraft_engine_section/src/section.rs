@@ -19,7 +19,7 @@ pub struct SectionBundle {
 
 #[derive(Component, Debug, Default)]
 #[component(storage = "SparseSet")]
-pub struct Section;
+pub(crate) struct Section;
 
 impl SectionBundle {
     pub fn new(dimension: InDimension, chunk_pos: SectionPos) -> Self {

@@ -35,7 +35,7 @@ impl ColumnStage {
     }
 }
 
-pub const STAGES: usize = ColumnStage::ALL.len();
+const STAGES: usize = ColumnStage::ALL.len();
 
 #[derive(Clone, Copy)]
 struct Trace {
@@ -93,7 +93,7 @@ const CAPACITY: usize = 1 << 16;
 const PENDING_BATCHES: usize = 1 << 10;
 
 #[derive(Default)]
-pub struct ColumnTraces(FxHashMap<ColumnPos, Trace>);
+struct ColumnTraces(FxHashMap<ColumnPos, Trace>);
 
 impl ColumnTraces {
     pub fn apply(&mut self, event: TraceEvent) {
@@ -175,7 +175,7 @@ pub fn mark(log: Option<&ColumnTraceLog>, pos: ColumnPos, stage: ColumnStage) {
     }
 }
 
-pub struct DimensionTraces {
+struct DimensionTraces {
     pub dimension: String,
     pub events: Vec<TraceEvent>,
 }

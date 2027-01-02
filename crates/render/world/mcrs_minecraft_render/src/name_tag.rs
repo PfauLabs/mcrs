@@ -42,7 +42,7 @@ pub struct NameTags {
     pub revision: u64,
 }
 
-pub struct NameTagRenderPlugin;
+pub(crate) struct NameTagRenderPlugin;
 
 impl Plugin for NameTagRenderPlugin {
     fn build(&self, app: &mut App) {

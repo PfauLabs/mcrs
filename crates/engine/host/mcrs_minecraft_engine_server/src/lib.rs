@@ -13,7 +13,6 @@ pub mod world_options;
 
 pub use data_pack::{DataPack, DataPackError};
 pub use dimension_worlds_plugin::DimensionWorldsPlugin;
-pub use engine_plugin::EnginePlugin;
 pub use mcrs_minecraft_engine_connection::InboundRateLimit;
 pub use mcrs_minecraft_region_file::RecordCompression;
 pub use runner::{

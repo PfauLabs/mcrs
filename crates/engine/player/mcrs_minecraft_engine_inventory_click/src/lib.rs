@@ -17,6 +17,6 @@ pub use menu_click_error::MenuClickError;
 pub use menu_click_plugin::MenuClickPlugin;
 pub use menu_clicker::MenuClicker;
 pub use menu_clicks::MenuClicks;
-pub use menu_drag::MenuDrag;
+pub(crate) use menu_drag::MenuDrag;
 pub use menu_target_view::MenuTargetView;
 pub use menu_targets::MenuTargets;

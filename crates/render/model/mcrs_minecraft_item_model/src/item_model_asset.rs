@@ -115,7 +115,7 @@ pub enum UnbakedItemModel {
 }
 
 impl UnbakedItemModel {
-    pub fn children(&self) -> Vec<&UnbakedItemModel> {
+    pub(crate) fn children(&self) -> Vec<&UnbakedItemModel> {
         match self {
             Self::Empty | Self::BundleSelectedItem | Self::Model { .. } | Self::Special { .. } => {
                 Vec::new()
@@ -141,7 +141,7 @@ impl UnbakedItemModel {
         }
     }
 
-    pub fn walk(&self) -> Vec<&UnbakedItemModel> {
+    fn walk(&self) -> Vec<&UnbakedItemModel> {
         let mut out = vec![self];
         let mut i = 0;
         while let Some(&node) = out.get(i) {
@@ -431,7 +431,7 @@ pub enum SelectSwitch {
 }
 
 impl SelectSwitch {
-    pub fn case_models(&self) -> Vec<&UnbakedItemModel> {
+    pub(crate) fn case_models(&self) -> Vec<&UnbakedItemModel> {
         match self {
             Self::TrimMaterial { cases } => Case::models(cases),
             Self::DisplayContext { cases } => Case::models(cases),

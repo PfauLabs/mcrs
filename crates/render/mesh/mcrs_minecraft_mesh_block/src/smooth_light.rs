@@ -27,7 +27,7 @@ impl LightState {
     }
 
     #[must_use]
-    pub fn light_under(&self, light: CellLight) -> CellLight {
+    fn light_under(&self, light: CellLight) -> CellLight {
         if self.emissive {
             CellLight::FULL
         } else {
@@ -52,7 +52,7 @@ pub struct CellLight {
 }
 
 impl CellLight {
-    pub const FULL: CellLight = CellLight { block: 15, sky: 15 };
+    const FULL: CellLight = CellLight { block: 15, sky: 15 };
 
     #[must_use]
     pub const fn from_packed(packed: u8) -> Self {

@@ -139,7 +139,7 @@ pub(crate) fn bake_damage_types(
 }
 
 #[derive(Resource, Debug, PartialEq, Eq)]
-pub struct ImmunityTable {
+pub(crate) struct ImmunityTable {
     rows: Vec<DamageTags>,
 }
 

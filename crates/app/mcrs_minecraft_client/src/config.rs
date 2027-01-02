@@ -226,14 +226,14 @@ impl Knobs {
         self.knob("CERT")
     }
 
-    pub fn upload_budget(&self) -> usize {
+    fn upload_budget(&self) -> usize {
         self.knob("UPLOAD")
             .and_then(|megabytes| megabytes.parse::<usize>().ok())
             .unwrap_or(UPLOAD_MB)
             << 20
     }
 
-    pub fn arena_budget(&self) -> (usize, usize, usize) {
+    fn arena_budget(&self) -> (usize, usize, usize) {
         let default = (QUAD_MB_PER_FILE, MODEL_MB_PER_FILE, FACE_MB_PER_FILE);
         let Some(spec) = self.knob("ARENA") else {
             return default;
@@ -274,7 +274,7 @@ impl Knobs {
         )
     }
 
-    pub fn gpu_hot(&self) -> Option<u32> {
+    pub(crate) fn gpu_hot(&self) -> Option<u32> {
         self.parsed(
             "GPU_HOT",
             |&workgroups| workgroups > 0,
@@ -282,11 +282,11 @@ impl Knobs {
         )
     }
 
-    pub fn pass_timestamps(&self) -> bool {
+    pub(crate) fn pass_timestamps(&self) -> bool {
         !self.overlay_times_encoders && self.knob("PROBE").is_none_or(|on| on != "0")
     }
 
-    pub fn always_time_passes(&self) -> bool {
+    pub(crate) fn always_time_passes(&self) -> bool {
         self.knob("PROBE").is_some_and(|on| on == "1") || self.knob("CAPTURE").is_some()
     }
 
@@ -298,11 +298,11 @@ impl Knobs {
         self.options.vsync
     }
 
-    pub fn chunk_map(&self) -> bool {
+    pub(crate) fn chunk_map(&self) -> bool {
         self.flag("CHUNK_MAP") == Some(true)
     }
 
-    pub fn light_levels(&self) -> bool {
+    pub(crate) fn light_levels(&self) -> bool {
         self.flag("LIGHT_LEVELS") == Some(true)
     }
 
@@ -311,15 +311,15 @@ impl Knobs {
         self.parsed_or("ASYNC", async_compute_threads())
     }
 
-    pub fn mesh_per_frame(&self) -> usize {
+    pub(crate) fn mesh_per_frame(&self) -> usize {
         self.parsed_or("MESH", MESH_PER_FRAME)
     }
 
-    pub fn mesh_in_flight(&self) -> usize {
+    pub(crate) fn mesh_in_flight(&self) -> usize {
         self.parsed_or("MESH_FLIGHT", MESH_IN_FLIGHT)
     }
 
-    pub fn stats_interval(&self) -> Option<f32> {
+    pub(crate) fn stats_interval(&self) -> Option<f32> {
         self.seconds("STATS").map(|interval| interval.as_secs_f32())
     }
 
@@ -397,7 +397,7 @@ impl Knobs {
         self.knob("SCENE_RECORD").map(PathBuf::from)
     }
 
-    pub fn options(&self) -> ClientOptions {
+    pub(crate) fn options(&self) -> ClientOptions {
         self.options
     }
 
@@ -405,15 +405,15 @@ impl Knobs {
         self.stored_options
     }
 
-    pub fn options_file(&self) -> Option<PathBuf> {
+    pub(crate) fn options_file(&self) -> Option<PathBuf> {
         self.options_file.clone()
     }
 
-    pub fn occlusion(&self) -> bool {
+    pub(crate) fn occlusion(&self) -> bool {
         self.flag("OCCLUSION") != Some(false)
     }
 
-    pub fn cave(&self) -> bool {
+    pub(crate) fn cave(&self) -> bool {
         self.flag("CAVE") != Some(false)
     }
 
@@ -467,7 +467,7 @@ impl Knobs {
         }
     }
 
-    pub fn gui_scale(&self) -> Option<u32> {
+    pub(crate) fn gui_scale(&self) -> Option<u32> {
         self.parsed("GUI_SCALE", |_| true, "expected a whole GUI scale")
     }
 
@@ -514,12 +514,12 @@ impl Knobs {
         }
     }
 
-    pub fn gui_cursor(&self) -> Option<bevy::math::IVec2> {
+    fn gui_cursor(&self) -> Option<bevy::math::IVec2> {
         self.pair("CURSOR", ',', "expected <x>,<y> in GUI units")
             .map(|(x, y)| bevy::math::IVec2::new(x, y))
     }
 
-    pub fn terrain(&self, limits: TerrainLimits) -> (Arc<Budget>, Uploads, CaveCull) {
+    pub(crate) fn terrain(&self, limits: TerrainLimits) -> (Arc<Budget>, Uploads, CaveCull) {
         let (quad_mb, model_mb, face_mb) = self.arena_budget();
         let budget = Arc::new(Budget {
             quads: quad_mb * limits.arena_scale * 1_000_000 / QUAD_BYTES,

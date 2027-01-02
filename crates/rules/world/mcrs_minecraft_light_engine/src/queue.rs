@@ -34,11 +34,11 @@ impl<T> PriorityColumns<T> {
         self.columns.contains_key(&column)
     }
 
-    pub fn priority_of(&self, column: ColumnPos) -> Option<Priority> {
+    pub(crate) fn priority_of(&self, column: ColumnPos) -> Option<Priority> {
         self.columns.get(&column).map(|(priority, _)| *priority)
     }
 
-    pub fn get(&self, column: ColumnPos) -> Option<&T> {
+    pub(crate) fn get(&self, column: ColumnPos) -> Option<&T> {
         self.columns.get(&column).map(|(_, work)| work)
     }
 

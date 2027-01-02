@@ -4,7 +4,7 @@ use mcrs_minecraft_item_stack_wire::WireStack;
 pub(crate) const ITEM_STACK_INDEX: u8 = 8;
 
 #[derive(Component, Clone, Debug, PartialEq)]
-pub struct ItemEntityStack(pub WireStack);
+pub(crate) struct ItemEntityStack(pub WireStack);
 
 impl Default for ItemEntityStack {
     fn default() -> Self {
