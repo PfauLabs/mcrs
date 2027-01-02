@@ -61,9 +61,7 @@ impl Scratch {
         catalog: &[BlockInfo],
         colors: &BlockColors<impl BiomeVolume>,
     ) {
-        for group in self.models_by_pass.iter_mut().flatten() {
-            group.clear();
-        }
+        self.models_by_pass.clear();
 
         for y in 0..SECTION_SIZE {
             for z in 0..SECTION_SIZE {
@@ -109,8 +107,7 @@ impl Scratch {
                             .map(|occlusion| smooth_light::shade_byte(occlusion, face_shade));
                         let light = values.light.map(|light| light.with_emission(quad.emission));
                         let group = quad.face.map_or(UNGROUPED, |group| group as usize);
-                        let Some(out) = quad.pass.of_mut(&mut self.models_by_pass).get_mut(group)
-                        else {
+                        let Some(out) = self.models_by_pass.of_mut(quad.pass).get_mut(group) else {
                             continue;
                         };
                         let offset = [x as f32, y as f32, z as f32];
@@ -138,8 +135,8 @@ impl Scratch {
     }
 
     pub(super) fn emit_models(&self, sink: &mut Sink) {
-        for (pass, groups) in Pass::ALL.into_iter().zip(&self.models_by_pass) {
-            for (group, verts) in groups.iter().enumerate() {
+        for pass in Pass::ALL {
+            for (group, verts) in self.models_by_pass.of(pass).iter().enumerate() {
                 let face = if group == UNGROUPED {
                     u64::from(FACE_NONE)
                 } else {

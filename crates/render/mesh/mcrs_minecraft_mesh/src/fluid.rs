@@ -13,8 +13,8 @@ use super::cube;
 use super::model::{self, UNGROUPED};
 use super::scratch::{
     COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, Face, NOT_FLAT,
-    Scratch, Sloped, block_info, border_index, cell, column_index, fluid_kind, section_cell,
-    set_bit,
+    Scratch, Sloped, block_info, border_index, cell, column_index, fluid_kind, front_index,
+    section_cell, set_bit,
 };
 use super::sweep::{FLUID_KEY, PASS_KEY_BITS};
 use crate::biome_tint::BlockColors;
@@ -267,13 +267,7 @@ impl Scratch {
         if cell(&*self.cover, here) >> face & 1 == 1 {
             return None;
         }
-        let normal = face_normal(face);
-        let front = [
-            local[0] + normal[0],
-            local[1] + normal[1],
-            local[2] + normal[2],
-        ];
-        let front_index = border_index(front[0], front[1], front[2]);
+        let front_index = front_index(local, face);
         let front_cover = cell(&*self.cover, front_index);
         if front_cover >> (face ^ 1) & 1 == 1 && !(face == 1 && drop > 0) {
             return None;
@@ -342,7 +336,7 @@ impl Scratch {
                 Pass::Translucent
             };
             let tint = colors.color(&mut self.blend, fluid_tint(fluid), slope.cell);
-            let out = &mut pass.of_mut(&mut self.models_by_pass)[UNGROUPED];
+            let out = &mut self.models_by_pass.of_mut(pass)[UNGROUPED];
 
             let mut corners = slope.corners;
             let facing = |face: usize| {
