@@ -28,13 +28,9 @@ impl WhitelistEntry {
 #[derive(Resource, Clone, Debug, Default)]
 pub struct Whitelist {
     enabled: bool,
-    enforced: bool,
     entries: Arc<FxHashMap<Uuid, WhitelistEntry>>,
     path: Option<Arc<Path>>,
 }
-
-#[derive(Event, Clone, Copy, Debug)]
-pub struct EnforceWhitelist;
 
 #[derive(Event, Clone, Debug, PartialEq, Eq)]
 pub enum EditWhitelist {
@@ -48,7 +44,6 @@ impl Whitelist {
     pub fn new(entries: impl IntoIterator<Item = WhitelistEntry>) -> Self {
         Self {
             enabled: false,
-            enforced: false,
             entries: Arc::new(
                 entries
                     .into_iter()
@@ -123,15 +118,6 @@ impl Whitelist {
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
-    }
-
-    pub fn enforced(mut self, enforced: bool) -> Self {
-        self.enforced = enforced;
-        self
-    }
-
-    pub fn enforces(&self) -> bool {
-        self.enabled && self.enforced
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -239,7 +225,7 @@ mod tests {
     #[test]
     fn wl_file_002_a_reload_reads_the_file_and_keeps_the_state_of_the_check() {
         let path = temp_file("wl_file_002");
-        let mut whitelist = Whitelist::read(&path).enabled(true).enforced(true);
+        let mut whitelist = Whitelist::read(&path).enabled(true);
         std::fs::write(
             &path,
             r#"[{"uuid": "2ab59332-79f8-3b40-9c54-ea9d7be549c8", "name": "wa"}]"#,
@@ -251,7 +237,6 @@ mod tests {
 
         assert!(whitelist.contains(&WA));
         assert!(whitelist.is_enabled());
-        assert!(whitelist.enforces());
     }
 
     #[test]

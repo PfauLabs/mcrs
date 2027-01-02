@@ -1181,10 +1181,6 @@ fn wl_join_004_an_operator_that_is_not_listed_joins() {
     hello(&mut app, "Steve", Uuid::new_v4());
 }
 
-fn not_whitelisted() -> Text {
-    Text::translate("multiplayer.disconnect.not_whitelisted", Vec::new())
-}
-
 fn in_play(app: &mut App, name: &str) -> Client {
     let mut client = connect(app);
     send_hello(app, &client, name, Uuid::new_v4());
@@ -1288,120 +1284,29 @@ fn ban_exp_001_a_new_ban_does_not_disconnect_a_player_whose_ban_has_expired() {
     assert!(steve.received(&mut app).is_empty());
 }
 
-fn turn_the_check_on(app: &mut App) {
-    app.world_mut().trigger(EditWhitelist::SetEnabled(true));
-    app.update();
-    run_pending_flush(app.world_mut());
-}
-
 #[test]
-fn wl_enf_001_without_enforcement_a_player_that_is_not_listed_stays() {
+fn wl_enf_001_a_change_to_the_whitelist_does_not_disconnect_an_online_player() {
     let mut app = server(None);
-    app.insert_resource(Whitelist::default());
+    app.insert_resource(Whitelist::new([WhitelistEntry {
+        uuid: STEVE,
+        name: "Steve".to_owned(),
+    }]));
     let mut client = in_play(&mut app, "Steve");
 
-    turn_the_check_on(&mut app);
-
-    assert!(connected(&app, &client));
-    assert!(client.received(&mut app).is_empty());
-}
-
-#[test]
-fn wl_enf_002_with_enforcement_only_a_player_that_is_not_listed_is_disconnected() {
-    let mut app = server(None);
-    app.insert_resource(
-        Whitelist::new([WhitelistEntry {
-            uuid: GUEST,
-            name: "Guest".to_owned(),
-        }])
-        .enforced(true),
-    );
-    let mut steve = in_play(&mut app, "Steve");
-    let mut guest = in_play(&mut app, "Guest");
-
-    turn_the_check_on(&mut app);
-
-    assert_eq!(
-        mock_connection::play_disconnect_reason(&steve.received(&mut app)),
-        not_whitelisted()
-    );
-    assert!(!connected(&app, &steve));
-    assert!(connected(&app, &guest));
-    assert!(guest.received(&mut app).is_empty());
-}
-
-#[test]
-fn wl_enf_002_a_remove_disconnects_with_the_check_on_and_not_with_the_check_off() {
-    for (enabled, stays) in [(true, false), (false, true)] {
-        let mut app = server(None);
-        app.insert_resource(
-            Whitelist::new([WhitelistEntry {
-                uuid: STEVE,
-                name: "Steve".to_owned(),
-            }])
-            .enabled(enabled)
-            .enforced(true),
-        );
-        let client = in_play(&mut app, "Steve");
-        app.update();
-
-        app.world_mut().trigger(EditWhitelist::Remove(STEVE));
+    for edit in [
+        EditWhitelist::SetEnabled(true),
+        EditWhitelist::Remove(STEVE),
+        EditWhitelist::Reload,
+    ] {
+        app.world_mut().trigger(edit.clone());
         app.update();
         run_pending_flush(app.world_mut());
 
-        assert_eq!(connected(&app, &client), stays, "{enabled}");
+        assert!(connected(&app, &client), "{edit:?}");
+        assert!(client.received(&mut app).is_empty(), "{edit:?}");
     }
-}
 
-#[test]
-fn wl_enf_002_a_player_after_the_login_finished_gets_the_packet_of_configuration() {
-    let mut app = server(None);
-    app.insert_resource(Whitelist::default().enforced(true));
-    let mut client = connect(&mut app);
-    send_hello(&mut app, &client, "Steve", Uuid::new_v4());
-    client.received(&mut app);
-
-    turn_the_check_on(&mut app);
-
-    assert_eq!(
-        configuration_disconnect_reason(&client.received(&mut app)),
-        not_whitelisted()
-    );
-}
-
-#[test]
-fn wl_enf_003_enforcement_also_disconnects_an_operator_that_is_not_listed() {
-    let mut app = server(None);
-    app.insert_resource(Whitelist::default().enforced(true));
-    app.insert_resource(OpList::new([OpListEntry {
-        uuid: STEVE,
-        name: "Steve".to_owned(),
-        level: 4,
-        bypasses_player_limit: false,
-    }]));
-    let client = in_play(&mut app, "Steve");
-
-    turn_the_check_on(&mut app);
-
-    assert!(!connected(&app, &client));
-}
-
-#[test]
-fn wl_enf_003_an_add_does_not_disconnect_an_operator_that_is_not_listed() {
-    let mut app = server(None);
-    app.insert_resource(Whitelist::default().enabled(true).enforced(true));
-    app.insert_resource(OpList::new([OpListEntry {
-        uuid: STEVE,
-        name: "Steve".to_owned(),
-        level: 4,
-        bypasses_player_limit: false,
-    }]));
-    let client = in_play(&mut app, "Steve");
-
-    app.world_mut()
-        .trigger(EditWhitelist::Add(WhitelistEntry::offline("Guest")));
-    app.update();
-
+    assert_not_whitelisted(&mut app, "Steve");
     assert!(connected(&app, &client));
 }
 

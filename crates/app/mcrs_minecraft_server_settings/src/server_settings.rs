@@ -163,7 +163,6 @@ pub struct ServerSettings {
     pub enable_status: bool,
     pub hide_online_players: bool,
     pub white_list: bool,
-    pub enforce_whitelist: bool,
     pub max_players: Option<u32>,
     pub max_players_per_ip: Option<LimitSetting<NonZeroU32>>,
     pub join_rate: Option<LimitSetting<RateSetting>>,
@@ -197,7 +196,6 @@ impl Default for ServerSettings {
             enable_status: true,
             hide_online_players: false,
             white_list: false,
-            enforce_whitelist: false,
             max_players: None,
             max_players_per_ip: None,
             join_rate: None,
@@ -258,7 +256,6 @@ impl ServerSettings {
             enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),
             hide_online_players: reader.flag("HIDE_ONLINE_PLAYERS", defaults.hide_online_players),
             white_list: reader.flag("WHITE_LIST", defaults.white_list),
-            enforce_whitelist: reader.flag("ENFORCE_WHITELIST", defaults.enforce_whitelist),
             max_players: reader.read("MAX_PLAYERS", "a whole number, 0 or more", |raw| {
                 raw.parse().ok()
             }),
@@ -436,7 +433,6 @@ mod tests {
             ("ENABLE_STATUS", "of f"),
             ("HIDE_ONLINE_PLAYERS", "1"),
             ("WHITE_LIST", "on"),
-            ("ENFORCE_WHITELIST", " True "),
             ("ONLINE_MODE", "off"),
             ("PREVENT_PROXY_CONNECTIONS", "true"),
             ("KEY_ROTATION_PERIOD_SECONDS", " 15 "),
@@ -473,7 +469,6 @@ mod tests {
                 enable_status: true,
                 hide_online_players: true,
                 white_list: true,
-                enforce_whitelist: true,
                 prevent_proxy_connections: true,
                 key_rotation_period_seconds: 15,
                 login_mode: LoginModeSetting::BungeeCord(

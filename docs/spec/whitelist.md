@@ -46,6 +46,9 @@ This document refines the whitelist check of LOGIN-SEQ-002 in `login.md`. It doe
 ban lists or the player limit, except for their order relative to the whitelist. It does not state
 a server in online mode.
 
+mcrs does not implement enforcement, by decision. An enabled whitelist applies to new connections
+only. WL-DEV-005 records this difference from WL-CFG-003, WL-ENF-002 and WL-ENF-003.
+
 ## 1. Server inputs
 
 ### WL-CFG-001: The property `white-list`
@@ -71,6 +74,7 @@ Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
 
 - **Behavior:** the property `enforce-whitelist` selects the behaviour of WL-ENF-001 and
   WL-ENF-002.
+- **This server:** mcrs does not implement this property, by decision (WL-DEV-005).
 
 Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
 
@@ -297,6 +301,7 @@ Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
   `whitelist reload`, with the whitelist check on.
 - **Behavior:** with the whitelist check off, `whitelist remove` and `whitelist reload` do not
   disconnect a player.
+- **This server:** mcrs does not implement this rule, by decision (WL-DEV-005).
 
 Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
 
@@ -304,6 +309,7 @@ Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
 
 - **Behavior:** WL-ENF-002 also disconnects an operator that is not listed, although WL-JOIN-004
   lets that operator join.
+- **This server:** mcrs does not implement this rule, by decision (WL-DEV-005).
 
 Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
 
@@ -331,7 +337,7 @@ Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
 - **Reference:** the whitelist check is on when no setting names it.
 - **This server:** the whitelist check is off when no setting names it. This server has no console,
   and `ops.json` starts empty, so the reference default refuses every player until an edit of the
-  files. The default of `enforce-whitelist` stays `false`.
+  files.
 - **Visible to the client:** yes. On a new server, a player that is not listed joins.
 - **Test:** a differential test sets `white-list` on both servers.
 
@@ -357,6 +363,17 @@ Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
   of `WlUp` when that player is not online. `whitelist remove WlUp` removes it.
 - **Visible to the client:** yes, in the reply and in the whitelist file.
 - **Test:** a differential test uses the exact case for a player that is not online.
+
+### WL-DEV-005: No enforcement
+
+- **Rule:** WL-CFG-003, WL-ENF-002, WL-ENF-003.
+- **Reference:** with `enforce-whitelist=true`, a change to the whitelist disconnects each online
+  player that is not listed, operators included.
+- **This server:** it has no setting for enforcement. An enabled whitelist applies to new
+  connections only. It never disconnects an online player. WL-ENF-001 applies in each case.
+- **Reason:** the whitelist controls who can join, not who can stay.
+- **Visible to the client:** yes. A player that is not listed stays until the player leaves.
+- **Test:** a differential test sets `enforce-whitelist=false` on the vanilla server.
 
 ## 6. Unresolved
 

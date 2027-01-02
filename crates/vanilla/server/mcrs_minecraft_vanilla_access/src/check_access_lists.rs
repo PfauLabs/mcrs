@@ -98,7 +98,7 @@ fn banned_reason(entry: &BanEntry) -> Text {
     text
 }
 
-pub(crate) fn not_whitelisted_reason() -> Text {
+fn not_whitelisted_reason() -> Text {
     Text::translate("multiplayer.disconnect.not_whitelisted", Vec::new())
 }
 

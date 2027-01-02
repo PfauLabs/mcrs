@@ -132,8 +132,8 @@ type.
 - `CoordinatorPlugin` of `engine_host` adds `BanListHostPlugin`, `WhitelistHostPlugin`,
   `OpListHostPlugin`, `WorldClockHostPlugin` and `ServerStateHostPlugin`.
 - `login.rs` of `engine_server` holds the gate. `Admission::admit` refuses a banned profile and a
-  profile that the whitelist does not allow. The observers `enforce_bans` and `enforce_whitelist`
-  end the connections of a profile that a list refuses after an edit.
+  profile that the whitelist does not allow. The observer `enforce_bans` ends the connections of a
+  profile that the ban list refuses after an edit. An edit of the whitelist ends no connection.
 - `local_server.rs` of the client names `OpList`. It names no ban list and no whitelist. `mcrs`
   reads the three lists from their files.
 
