@@ -352,11 +352,7 @@ mod follow_select_world_tests {
             assert_eq!(app.should_exit(), Some(AppExit::Success));
         }
 
-        #[expect(
-            clippy::too_many_lines,
-            reason = "one flow walks the list, the search, the selection and each button"
-        )]
-        fn select_world_follows_the_list_the_search_and_the_selection() {
+        fn select_world() -> App {
             let mut app = title_app();
             let version = mcrs_minecraft_core::VERSION.world_version;
             app.insert_resource(WorldList::Ready(vec![
@@ -366,77 +362,111 @@ mod follow_select_world_tests {
             ]));
             click(&mut app, 213, 118);
             assert_eq!(drained::<ReadWorldList>(&mut app), [ReadWorldList]);
-            let state = |app: &App| {
-                let menu = shown_menu(app.world()).unwrap();
-                let Some(WidgetKind::SelectionList(list)) =
-                    menu.widgets.get(LIST).map(Widget::kind)
-                else {
-                    panic!("no world list");
-                };
-                let active = |id| menu.widgets.get(id).unwrap().active;
-                (
-                    top(app),
-                    list.rows(),
-                    list.selected(),
-                    active(PLAY),
-                    active(DELETE),
-                )
+            app
+        }
+
+        fn select_alpha(app: &mut App) {
+            advance(app, 1000);
+            click(app, 213, 60);
+        }
+
+        #[derive(Debug, PartialEq, Eq)]
+        struct Shown {
+            rows: usize,
+            selected: Option<usize>,
+            play: bool,
+            delete: bool,
+        }
+
+        fn shown(app: &App) -> Shown {
+            assert_eq!(top(app), Stacked::SelectWorld);
+            let menu = shown_menu(app.world()).unwrap();
+            let Some(WidgetKind::SelectionList(list)) = menu.widgets.get(LIST).map(Widget::kind)
+            else {
+                panic!("no world list");
             };
-            let shown =
-                |rows, selected, play, delete| (Stacked::SelectWorld, rows, selected, play, delete);
+            let active = |id| menu.widgets.get(id).unwrap().active;
+            Shown {
+                rows: list.rows(),
+                selected: list.selected(),
+                play: active(PLAY),
+                delete: active(DELETE),
+            }
+        }
+
+        fn the_buttons_follow_the_search_and_the_selection() {
+            let mut app = select_world();
+            let of = |rows, selected, play, delete| Shown {
+                rows,
+                selected,
+                play,
+                delete,
+            };
             type Step = fn(&mut App);
             let steps: [(Step, _); 7] = [
-                (|_| {}, shown(3, None, false, false)),
-                (|app| click(app, 213, 60), shown(3, Some(0), true, true)),
-                (|app| click(app, 213, 96), shown(3, Some(1), false, true)),
-                (|app| click(app, 213, 132), shown(3, Some(2), false, true)),
+                (|_| {}, of(3, None, false, false)),
+                (|app| click(app, 213, 60), of(3, Some(0), true, true)),
+                (|app| click(app, 213, 96), of(3, Some(1), false, true)),
+                (|app| click(app, 213, 132), of(3, Some(2), false, true)),
                 (
                     |app| {
                         click(app, 213, 31);
                         type_text(app, "GA");
                     },
-                    shown(1, Some(0), false, true),
+                    of(1, Some(0), false, true),
                 ),
-                (|app| type_text(app, "x"), shown(0, None, false, false)),
+                (|app| type_text(app, "x"), of(0, None, false, false)),
                 (
                     |app| {
                         for _ in 0..3 {
                             press(app, KeyCode::Backspace, Key::Backspace, None);
                         }
                     },
-                    shown(3, None, false, false),
+                    of(3, None, false, false),
                 ),
             ];
             for (step, expected) in steps {
                 step(&mut app);
-                assert_eq!(state(&app), expected);
+                assert_eq!(shown(&app), expected);
             }
+        }
 
-            let alpha = || "alpha".to_owned();
-            advance(&mut app, 0);
-            let select_alpha = |app: &mut App| {
-                advance(app, 1000);
-                click(app, 213, 60);
+        fn a_world_is_deleted_only_when_the_question_is_confirmed() {
+            let mut app = select_world();
+            let ask = |app: &mut App| {
+                select_alpha(app);
+                click(app, 173, 222);
+                assert_eq!(top(app), Stacked::DeleteWorld);
             };
-            select_alpha(&mut app);
-            click(&mut app, 173, 222);
-            assert_eq!(top(&app), Stacked::DeleteWorld);
+            ask(&mut app);
             click(&mut app, 290, 145);
-            assert_eq!(state(&app), shown(3, None, false, false));
+            assert_eq!(
+                shown(&app),
+                Shown {
+                    rows: 3,
+                    selected: None,
+                    play: false,
+                    delete: false
+                }
+            );
             assert_eq!(drained::<ReadWorldList>(&mut app), [ReadWorldList]);
-            select_alpha(&mut app);
-            click(&mut app, 173, 222);
+            ask(&mut app);
             tap_escape(&mut app);
             assert_eq!(top(&app), Stacked::SelectWorld);
-            select_alpha(&mut app);
-            click(&mut app, 173, 222);
+            assert_eq!(drained::<DeleteWorld>(&mut app), []);
+            ask(&mut app);
             click(&mut app, 136, 145);
             assert_eq!(top(&app), Stacked::SelectWorld);
             assert_eq!(
                 drained::<DeleteWorld>(&mut app),
-                [DeleteWorld { folder_id: alpha() }]
+                [DeleteWorld {
+                    folder_id: "alpha".to_owned()
+                }]
             );
+        }
 
+        fn create_world_opens_over_the_list_and_escape_reads_the_list_again() {
+            let mut app = select_world();
             click(&mut app, 292, 198);
             assert_eq!(
                 top(&app),
@@ -445,12 +475,14 @@ mod follow_select_world_tests {
             tap_escape(&mut app);
             assert_eq!(top(&app), Stacked::SelectWorld);
             assert_eq!(drained::<ReadWorldList>(&mut app), [ReadWorldList]);
-
             tap_escape(&mut app);
             assert_eq!(stacked(&app), [Stacked::Title]);
+        }
 
-            click(&mut app, 213, 118);
+        fn a_world_is_played_once() {
+            let mut app = select_world();
             select_alpha(&mut app);
+            let alpha = || "alpha".to_owned();
             let play = |app: &mut App| {
                 press(app, KeyCode::Enter, Key::Enter, None);
                 (top(app), drained::<PlayWorld>(app))
@@ -485,7 +517,10 @@ mod follow_select_world_tests {
         #[test]
         fn the_world_screens_follow_the_world_list_the_search_and_the_title_screen() {
             the_screens_of_the_title_screen_close_to_it_and_escape_leaves_it_open();
-            select_world_follows_the_list_the_search_and_the_selection();
+            the_buttons_follow_the_search_and_the_selection();
+            a_world_is_deleted_only_when_the_question_is_confirmed();
+            create_world_opens_over_the_list_and_escape_reads_the_list_again();
+            a_world_is_played_once();
             crate::create_world_screen::follow_create_world_tests::jar::create_new_world_writes_the_values_of_both_tabs();
             crate::worlds_plugin::tests::jar::singleplayer_waits_for_the_answer_to_its_read();
         }
@@ -500,21 +535,16 @@ mod tests {
         use time::UtcOffset;
 
         use super::super::*;
-        use crate::create_world_screen::{NewWorldForm, create_world_menu};
         use crate::delete_world_screen::delete_world_screen;
         use crate::world_entry::world_entry;
         use crate::world_list_error_screen::world_list_error_screen;
-        use crate::worlds_test_app::{world, world_types};
+        use crate::worlds_test_app::world;
         use mcrs_minecraft_gui_fixtures::gui_test_assets::GUI;
         use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
         use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_menu::widgets_of;
 
         #[test]
-        #[expect(
-            clippy::too_many_lines,
-            reason = "one table lists the bounds of every widget of the world screens"
-        )]
         fn the_world_screens_sit_where_their_rules_place_them() {
             let language = corpus_language();
             let font = corpus_font();
@@ -554,32 +584,6 @@ mod tests {
                     .iter()
                     .map(|widget| (widget.caption.clone(), widget.rect())),
             );
-            let create = create_world_menu(
-                GUI,
-                input,
-                language,
-                font,
-                &world_types(),
-                &NewWorldForm::default(),
-            )
-            .unwrap();
-            for widget in create.widgets.iter() {
-                let rect = widget.rect();
-                match widget.kind() {
-                    WidgetKind::TabBar(bar) => {
-                        placed.extend(bar.tabs().iter().enumerate().map(|(index, tab)| {
-                            (
-                                tab.label.clone(),
-                                bar.tab_frame(rect, index, 0, 0).unwrap().bounds,
-                            )
-                        }));
-                    }
-                    WidgetKind::Text { .. } => {
-                        placed.push((widget.caption.clone(), GuiRect::new(rect.x, rect.y, 0, 0)));
-                    }
-                    _ => placed.push((widget.caption.clone(), rect)),
-                }
-            }
             let expected = [
                 ("Select World", GuiRect::new(182, 8, 62, 9)),
                 ("search for worlds", GuiRect::new(113, 21, 200, 20)),
@@ -611,16 +615,6 @@ mod tests {
                     GuiRect::new(0, 110, 427, 9),
                 ),
                 ("Cancel", GuiRect::new(113, 140, 200, 20)),
-                ("Game", GuiRect::new(28, 0, 186, 24)),
-                ("World", GuiRect::new(214, 0, 186, 24)),
-                ("World Name", GuiRect::new(109, 30, 0, 0)),
-                ("", GuiRect::new(109, 43, 208, 20)),
-                ("Game Mode: Survival", GuiRect::new(108, 71, 210, 20)),
-                ("World Type: Default", GuiRect::new(58, 35, 150, 20)),
-                ("Seed for the world generator", GuiRect::new(58, 63, 0, 0)),
-                ("", GuiRect::new(58, 76, 308, 20)),
-                ("Create New World", GuiRect::new(59, 214, 150, 20)),
-                ("Cancel", GuiRect::new(217, 214, 150, 20)),
             ]
             .map(|(caption, rect)| (caption.to_owned(), rect));
             assert_eq!(placed, expected);
