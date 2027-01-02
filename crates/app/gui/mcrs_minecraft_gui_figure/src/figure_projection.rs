@@ -93,8 +93,8 @@ pub(crate) fn figure_lights(tilt_degrees: f32) -> [Vec3; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_item_icon::light_factor;
     use mcrs_minecraft_pose::Pose;
+    use mcrs_minecraft_resource_set::light_factor::light_factor;
 
     fn near(actual: f32, expected: f32, tolerance: f32) -> bool {
         (actual - expected).abs() <= tolerance

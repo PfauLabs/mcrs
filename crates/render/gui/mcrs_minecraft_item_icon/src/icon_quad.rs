@@ -3,11 +3,12 @@ use std::f32::consts::PI;
 use glam::{EulerRot, Mat3, Mat4, Quat, Vec3};
 use mcrs_minecraft_item_model::item_model_bake::BakedItemModel;
 use mcrs_minecraft_item_model::item_quad::ItemQuad;
+use mcrs_minecraft_resource_set::light_factor::light_factor;
 use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
 use crate::gui_vertex::GuiVertex;
 use crate::item_icon::IconLayer;
-use crate::light_directions::{light_directions, light_factor};
+use crate::light_directions::light_directions;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IconQuad {
