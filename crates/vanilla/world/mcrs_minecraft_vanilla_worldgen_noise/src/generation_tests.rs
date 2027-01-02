@@ -1384,11 +1384,17 @@ fn normal_plans(
             builtin: mcrs_minecraft_worldgen_builtin::asset,
         },
     );
-    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
-        .insert_resource(CurrentRegistries::new(registries.clone()))
-        .insert_resource(Blocks(Arc::clone(&blocks().0)))
-        .insert_resource(Baked::new(world_structures))
-        .add_plugins((HeightmapPredicatesPlugin, NoiseWorldgenPlugin::default()));
+    app.add_plugins((
+        TaskPoolPlugin::default(),
+        AssetPlugin {
+            watch_for_changes_override: Some(false),
+            ..AssetPlugin::default()
+        },
+    ))
+    .insert_resource(CurrentRegistries::new(registries.clone()))
+    .insert_resource(Blocks(Arc::clone(&blocks().0)))
+    .insert_resource(Baked::new(world_structures))
+    .add_plugins((HeightmapPredicatesPlugin, NoiseWorldgenPlugin::default()));
     app.finish();
     normal_dimensions()
         .into_iter()

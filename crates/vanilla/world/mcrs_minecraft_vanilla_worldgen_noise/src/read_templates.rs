@@ -95,7 +95,13 @@ mod tests {
                 layered_reader(Box::new(MemoryAssetReader { root }), &layering)
             }),
         );
-        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+        app.add_plugins((
+            TaskPoolPlugin::default(),
+            AssetPlugin {
+                watch_for_changes_override: Some(false),
+                ..AssetPlugin::default()
+            },
+        ));
 
         let names = [
             "minecraft:base",
