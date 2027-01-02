@@ -1,4 +1,4 @@
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::Path;
 
 use bevy::asset::io::memory::{Dir, MemoryAssetReader};
@@ -23,23 +23,18 @@ const BLOB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/web_assets.bin"));
 
 const SPAWN: DVec3 = DVec3::new(0.5, 80.0, 0.5);
 
-pub fn register_asset_source(app: &mut App) {
+pub fn register_asset_source(app: &mut App) -> io::Result<()> {
     let mut raw = Vec::new();
-    flate2::read::DeflateDecoder::new(BLOB)
-        .read_to_end(&mut raw)
-        .expect("the baked asset blob decompresses");
+    flate2::read::DeflateDecoder::new(BLOB).read_to_end(&mut raw)?;
 
     let root = Dir::default();
     let mut rest = raw.as_slice();
     let mut files = 0usize;
     while !rest.is_empty() {
-        let (name, tail) = take(rest);
-        let (bytes, tail) = take(tail);
-        root.insert_asset(
-            Path::new(std::str::from_utf8(name).expect("asset paths are utf-8")),
-            bytes.to_vec(),
-        );
-        rest = tail;
+        let name = str::from_utf8(take(&mut rest)?)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let bytes = take(&mut rest)?;
+        root.insert_asset(Path::new(name), bytes.to_vec());
         files += 1;
     }
     info!(files, bytes = raw.len(), "unpacked baked assets");
@@ -52,12 +47,18 @@ pub fn register_asset_source(app: &mut App) {
             })))
         }),
     );
+    Ok(())
 }
 
-fn take(bytes: &[u8]) -> (&[u8], &[u8]) {
-    let (len, rest) = bytes.split_at(4);
-    let len = u32::from_le_bytes(len.try_into().unwrap()) as usize;
-    rest.split_at(len)
+fn take<'a>(rest: &mut &'a [u8]) -> io::Result<&'a [u8]> {
+    let (len, tail) = rest
+        .split_first_chunk()
+        .ok_or(io::ErrorKind::UnexpectedEof)?;
+    let (taken, tail) = tail
+        .split_at_checked(u32::from_le_bytes(*len) as usize)
+        .ok_or(io::ErrorKind::UnexpectedEof)?;
+    *rest = tail;
+    Ok(taken)
 }
 
 fn server(knobs: &Knobs) -> Option<mcrs_minecraft_client_connection::ServerAddress> {
@@ -94,7 +95,11 @@ pub fn run() {
     let knobs = query_knobs();
 
     let mut app = App::new();
-    register_asset_source(&mut app);
+    if let Err(error) = register_asset_source(&mut app) {
+        let message = format!("the baked assets do not unpack: {error}");
+        web_sys::console::error_1(&message.into());
+        return;
+    }
     vanilla::register(&mut app, Vec::new());
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(window()),
