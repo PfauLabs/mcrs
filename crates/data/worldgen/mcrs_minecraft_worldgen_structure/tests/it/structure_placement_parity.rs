@@ -2,12 +2,21 @@ use bytes::Buf;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_fixtures::{self as corpus, dump_string};
-use mcrs_minecraft_worldgen_structure::StructureSet;
-use mcrs_minecraft_worldgen_structure::placement::{SpreadPlacement, frequency_gate};
+use mcrs_minecraft_worldgen_structure::placement::{
+    FrozenPlacement, SpreadPlacement, frequency_gate,
+};
+use mcrs_minecraft_worldgen_structure::{StructurePlacement, StructureSet};
 use mcrs_voxel::ColumnPos;
 use std::collections::BTreeMap;
 
 const MAGIC: &[u8; 8] = b"MCPLACE0";
+
+fn spread_of(placement: &StructurePlacement) -> Option<SpreadPlacement> {
+    match FrozenPlacement::new(placement).unwrap() {
+        FrozenPlacement::RandomSpread { spread, .. } => Some(spread),
+        _ => None,
+    }
+}
 
 pub(crate) struct DumpGrid {
     x0: i32,
@@ -89,25 +98,22 @@ impl Placements {
 
     fn spread(&self, id: &str) -> (SpreadPlacement, Option<SpreadPlacement>) {
         let set = &self.sets[&ResourceLocationBuf::read(id).unwrap()];
-        let placement = SpreadPlacement::of(&set.placement)
-            .unwrap()
-            .unwrap_or_else(|| panic!("{id} is not a random-spread set"));
+        let placement =
+            spread_of(&set.placement).unwrap_or_else(|| panic!("{id} is not a random-spread set"));
         let excluded = match &set.placement {
-            mcrs_minecraft_worldgen_structure::StructurePlacement::RandomSpread {
-                spreading,
-                ..
-            } => spreading.exclusion_zone.as_ref().map(|zone| {
-                let other = SpreadPlacement::of(&self.sets[&zone.other_set].placement)
-                    .unwrap()
-                    .unwrap_or_else(|| panic!("{} is not a random-spread set", zone.other_set));
-                assert!(
-                    other.exclusion_chunks.is_none(),
-                    "{} excludes {}, which itself excludes a third set",
-                    id,
-                    zone.other_set
-                );
-                other
-            }),
+            StructurePlacement::RandomSpread { spreading, .. } => {
+                spreading.exclusion_zone.as_ref().map(|zone| {
+                    let other = spread_of(&self.sets[&zone.other_set].placement)
+                        .unwrap_or_else(|| panic!("{} is not a random-spread set", zone.other_set));
+                    assert!(
+                        other.exclusion_chunks.is_none(),
+                        "{} excludes {}, which itself excludes a third set",
+                        id,
+                        zone.other_set
+                    );
+                    other
+                })
+            }
             _ => None,
         };
         (placement, excluded)

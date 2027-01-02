@@ -31,7 +31,8 @@ impl CarvingMask {
         self.min_y + self.height - 1
     }
 
-    pub fn is_empty(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
         self.bits.is_clear()
     }
 

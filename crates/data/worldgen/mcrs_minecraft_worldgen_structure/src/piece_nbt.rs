@@ -3,14 +3,13 @@ use mcrs_minecraft_structure_piece::piece::{
     DoorTag, GridTag, MonumentBuildingTag, MonumentChildTag, MonumentRoomTag, RegistryId,
     SavedPiece, SavedPoolElement, SavedProcessors, SavedSingleElement, StairsDownTag,
 };
-use std::fmt;
 
 use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_voxel::ColumnPos;
 use serde::de::DeserializeSeed;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer};
 
 use crate::MineshaftType;
 use crate::frozen::{
@@ -118,13 +117,6 @@ pub struct PieceContext<'a> {
 }
 
 impl PieceContext<'_> {
-    pub fn nbt<'a>(&'a self, piece: &'a Piece) -> PieceNbt<'a> {
-        PieceNbt {
-            piece,
-            context: self,
-        }
-    }
-
     fn kind(&self) -> Option<&StructureKind> {
         self.frozen
             .structure(self.structure)
@@ -631,19 +623,6 @@ impl GridTagExt for GridTag {
     }
 }
 
-pub struct PieceNbt<'a> {
-    piece: &'a Piece,
-    context: &'a PieceContext<'a>,
-}
-
-impl Serialize for PieceNbt<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.context
-            .saved::<S::Error>(self.piece)?
-            .serialize(serializer)
-    }
-}
-
 impl PieceContext<'_> {
     #[expect(
         clippy::too_many_lines,
@@ -960,12 +939,6 @@ impl PieceContext<'_> {
             }
         };
         Ok(tag)
-    }
-}
-
-impl fmt::Debug for PieceNbt<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.piece.fmt(f)
     }
 }
 

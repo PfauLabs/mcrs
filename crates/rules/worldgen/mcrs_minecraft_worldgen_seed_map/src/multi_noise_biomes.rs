@@ -98,14 +98,6 @@ impl MultiNoiseBiomeTable {
     pub fn cursor(&self) -> ClimateCursor<'_, u8> {
         self.table.cursor()
     }
-
-    pub fn len(&self) -> usize {
-        self.table.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.table.len() == 0
-    }
 }
 
 pub fn climate_target_at(
@@ -159,7 +151,7 @@ mod tests {
         ];
         let table =
             MultiNoiseBiomeTable::from_entries(&entries).expect("an explicit list resolves");
-        assert_eq!(table.len(), 2);
+        assert_eq!(table.climate().values().count(), 2);
         assert_eq!(
             table.biome_at(mcrs_minecraft_biome::climate::TargetPoint::new(
                 -1.0, 0.0, 0.0, 0.0, 0.0, 0.0

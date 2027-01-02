@@ -148,7 +148,9 @@ fn a_column_below_zero_belongs_to_the_region_below_zero(router: &NoiseRouter) ->
         let slot = planned_mask(&mut planner, router, &regional, height, (x, z))?;
         let expected = per_column(router, &alone, height, (x, z))?;
         assert!(slot == expected, "column ({x}, {z})");
-        carved += usize::from(!expected.is_empty());
+        let mut any = false;
+        expected.visit(|_, _, _, _| any = true);
+        carved += usize::from(any);
         Ok(regional.region_of(ColumnPos::new(x, z)).region)
     };
 
@@ -200,7 +202,9 @@ fn a_source_past_a_columns_reach_does_not_carve_it_through_a_shared_region(
             slot == expected,
             "column ({x}, {z}) was carved by a source outside its own source radius"
         );
-        carved += usize::from(!expected.is_empty());
+        let mut any = false;
+        expected.visit(|_, _, _, _| any = true);
+        carved += usize::from(any);
     }
     assert!(carved > 0, "the canyons carved nothing");
     Ok(())

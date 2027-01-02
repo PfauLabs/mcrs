@@ -279,10 +279,6 @@ impl MaterialProgram {
         }
     }
 
-    pub fn clay_bands(&self) -> &[VoxelId; CLAY_BAND_COUNT] {
-        &self.clay_bands
-    }
-
     #[inline]
     pub fn clay_band(&self, height: i32) -> Option<VoxelId> {
         self.clay_bands

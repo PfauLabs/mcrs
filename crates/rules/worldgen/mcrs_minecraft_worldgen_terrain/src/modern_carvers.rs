@@ -892,7 +892,7 @@ mod tests {
     #[test]
     fn a_beta_source_runs_the_carvers_of_its_palette_biome() {
         use glam::IVec3;
-        use mcrs_minecraft_biome::source::BiomeSource;
+        use mcrs_minecraft_biome::source::{BiomeSource, beta_biome_from_climate};
         use mcrs_minecraft_noise::sample_grid::SampleGrid;
         use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
 
@@ -935,11 +935,9 @@ mod tests {
                 );
                 let mut climate = [0.0f32; 2];
                 router.fill_roots(&mut ws, &volume, &[TEMPERATURE, VEGETATION], &mut climate);
-                let biome = source.beta_biome(climate[0], climate[1]);
-                let index = land_biomes
-                    .iter()
-                    .position(|id| Some(*id) == biome)
-                    .unwrap();
+                let biome =
+                    land_biomes[beta_biome_from_climate(lookup, climate[0], climate[1]) as usize];
+                let index = land_biomes.iter().position(|id| *id == biome).unwrap();
                 let carvers =
                     table.carvers_of_source_for_test(&router, &mut ws, source_x, source_z);
                 assert_eq!(

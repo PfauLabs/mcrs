@@ -155,20 +155,6 @@ impl Beard {
                 .any(|junction| junction_reach(junction).intersects(block))
     }
 
-    pub fn sample(&self, x: i32, y: i32, z: i32) -> f32 {
-        match self.affected {
-            Some(affected)
-                if affected.contains(BoundingBox::from_corners(
-                    BlockPos::new(x, y, z),
-                    BlockPos::new(x, y, z),
-                )) =>
-            {
-                self.sample_unchecked(&KERNEL, x, y, z)
-            }
-            _ => 0.0,
-        }
-    }
-
     pub fn fill(&self, grid: &SampleGrid, out: &mut [f32], buffers: &mut BeardBuffers) {
         assert_eq!(out.len(), grid.len(), "the buffer must cover the grid");
         let Some(affected) = self.affected.filter(|_| self.intersects(grid)) else {
@@ -248,20 +234,6 @@ impl Beard {
                 });
             }
         }
-    }
-
-    fn sample_unchecked(&self, kernel: &[f32; KERNEL_LEN], x: i32, y: i32, z: i32) -> f32 {
-        let mut noise = 0.0f32;
-        for rigid in &self.rigids {
-            let bounds = rigid.bounds;
-            let dx = 0.max((bounds.min.x - x).max(x - bounds.max.x));
-            let dz = 0.max((bounds.min.z - z).max(z - bounds.max.z));
-            noise += rigid_contribution(kernel, rigid, dx, dz, y);
-        }
-        for junction in &self.junctions {
-            noise += junction_contribution(kernel, junction, x - junction.x, z - junction.z, y);
-        }
-        noise
     }
 }
 
@@ -490,6 +462,37 @@ mod tests {
 
     const CHUNK: ColumnPos = ColumnPos::new(0, 0);
 
+    fn filled_at(beard: &Beard, x: i32, y: i32, z: i32) -> f32 {
+        let mut out = [0.0];
+        beard.fill(
+            &SampleGrid::point(IVec3::new(x, y, z)),
+            &mut out,
+            &mut BeardBuffers::default(),
+        );
+        out[0]
+    }
+
+    fn scanned(beard: &Beard, x: i32, y: i32, z: i32) -> f32 {
+        let at = BlockPos::new(x, y, z);
+        if !beard
+            .affected
+            .is_some_and(|affected| affected.contains(BoundingBox::from_corners(at, at)))
+        {
+            return 0.0;
+        }
+        let mut noise = 0.0f32;
+        for rigid in &beard.rigids {
+            let bounds = rigid.bounds;
+            let dx = 0.max((bounds.min.x - x).max(x - bounds.max.x));
+            let dz = 0.max((bounds.min.z - z).max(z - bounds.max.z));
+            noise += rigid_contribution(&KERNEL, rigid, dx, dz, y);
+        }
+        for junction in &beard.junctions {
+            noise += junction_contribution(&KERNEL, junction, x - junction.x, z - junction.z, y);
+        }
+        noise
+    }
+
     fn cube(min: [i32; 3], max: [i32; 3]) -> BoundingBox {
         BoundingBox {
             min: BlockPos::new(min[0], min[1], min[2]),
@@ -659,7 +662,7 @@ mod tests {
         let mut out = vec![1.5; grid.len()];
         far.fill(&grid, &mut out, &mut BeardBuffers::default());
         assert!(out.iter().all(|&v| v == 1.5));
-        assert_eq!(far.sample(0, 0, 0), 0.0);
+        assert_eq!(filled_at(&far, 0, 0, 0), 0.0);
     }
 
     #[test]
@@ -737,7 +740,7 @@ mod tests {
                     let (bx, by, bz) = (grid.block_x(x), grid.block_y(y), grid.block_z(z));
                     assert_eq!(
                         out[grid.index_unchecked(x, y, z)].to_bits(),
-                        beard.sample(bx, by, bz).to_bits(),
+                        scanned(&beard, bx, by, bz).to_bits(),
                         "at ({bx}, {by}, {bz})"
                     );
                 }
@@ -779,7 +782,7 @@ mod tests {
             for y in affected.min.y..=affected.max.y {
                 for z in affected.min.z..=affected.max.z {
                     let block = SampleGrid::dense(IVec3::ONE, IVec3::new(x, y, z));
-                    if beard.sample(x, y, z) != 0.0 {
+                    if scanned(&beard, x, y, z) != 0.0 {
                         assert!(beard.reaches(&block), "at ({x}, {y}, {z})");
                     } else if !beard.reaches(&block) {
                         zero_unreached += 1;
@@ -921,7 +924,7 @@ mod tests {
                 jigsaw(cube([0, 63, 0], [8, 70, 8]), Projection::Rigid, Vec::new()),
             )],
         );
-        assert!(beard.sample(4, 60, 4) > 0.0);
-        assert!(beard.sample(4, 68, 4) < 0.0);
+        assert!(filled_at(&beard, 4, 60, 4) > 0.0);
+        assert!(filled_at(&beard, 4, 68, 4) < 0.0);
     }
 }

@@ -191,9 +191,15 @@ mod exhaustive {
                 write_pre_cave(&mut sections, layout, fix_col, local_x, local_z)?;
             }
 
-            let mut column = ColumnBlocks::from_sections(&sections, layout);
+            let mut column = ColumnBlocks::new(layout);
+            column.unpack(&sections);
             carve(&mut column, *cx, *cz, world_seed, &router.router, &table);
-            column.write_back(&mut sections);
+            let biomes: Vec<BiomePalette> = sections
+                .iter()
+                .flatten()
+                .map(|(_, biomes)| biomes.clone())
+                .collect();
+            let sections = column.into_sections(&biomes);
 
             for fix_col in fixture_cols {
                 total_columns += 1;

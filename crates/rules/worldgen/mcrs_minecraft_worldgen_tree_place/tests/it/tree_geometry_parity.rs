@@ -18,7 +18,7 @@ use mcrs_minecraft_worldgen_feature::placer::{
 };
 use mcrs_minecraft_worldgen_feature::proto::Feature;
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
-use mcrs_minecraft_worldgen_tree_place::decorator::{CompiledTreeDecorator, NoMoss};
+use mcrs_minecraft_worldgen_tree_place::decorator::{CompiledTreeDecorator, TreeSink};
 use mcrs_minecraft_worldgen_tree_place::foliage::Foliage;
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 use mcrs_minecraft_worldgen_tree_place::tree::{CompiledTree, place_tree};
@@ -27,6 +27,12 @@ use mcrs_minecraft_worldgen_tree_place::trunk::{TreeStates, Trunk};
 use mcrs_voxel::BlockPos;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+
+struct NoMoss;
+
+impl<W> TreeSink<W> for NoMoss {
+    fn moss_patch(&mut self, _site: &mut Site<'_, W>, _at: BlockPos) {}
+}
 
 const MAGIC: &[u8; 8] = b"MCTREEG0";
 const MIN_Y: i32 = -64;

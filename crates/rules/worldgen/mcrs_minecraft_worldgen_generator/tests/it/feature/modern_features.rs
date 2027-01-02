@@ -125,7 +125,8 @@ fn run_tables(
     let decoration = with_program(&ctx, Arc::clone(&program));
 
     let snapshots = region(center, layout)?;
-    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, layout);
+    let mut column = ColumnBlocks::new(layout);
+    column.unpack(&snapshots[4].sections);
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();

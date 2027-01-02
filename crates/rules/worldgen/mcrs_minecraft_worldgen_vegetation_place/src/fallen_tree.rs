@@ -150,8 +150,9 @@ fn decorate<W: WorldGenVolume>(
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_block::StateMask;
+    use mcrs_minecraft_worldgen_feature::placer::Site;
     use mcrs_minecraft_worldgen_feature::placer::mask_of;
-    use mcrs_minecraft_worldgen_tree_place::decorator::NoMoss;
+    use mcrs_minecraft_worldgen_tree_place::decorator::TreeSink;
     use mcrs_minecraft_worldgen_tree_place::tree_tables::LeafDistances;
     use std::sync::Arc;
 
@@ -165,6 +166,12 @@ mod tests {
     use mcrs_minecraft_worldgen_fixtures::AIR;
     use mcrs_minecraft_worldgen_tree_place::tree_tables::TreePalette;
     use mcrs_minecraft_worldgen_tree_place::trunk::TreeStates;
+
+    struct NoMoss;
+
+    impl<W> TreeSink<W> for NoMoss {
+        fn moss_patch(&mut self, _site: &mut Site<'_, W>, _at: BlockPos) {}
+    }
 
     const DIRT: VoxelId = VoxelId(1);
     const LOG: VoxelId = VoxelId(2);

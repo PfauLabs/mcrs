@@ -7,7 +7,6 @@ use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
-use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt_serde::as_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -166,12 +165,6 @@ impl GeneratedEntity {
             (self.pos[0].floor() as i32) >> 4,
             (self.pos[2].floor() as i32) >> 4,
         )
-    }
-
-    pub fn from_compound<'a>(
-        compound: impl Into<CompoundRef<'a>>,
-    ) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        mcrs_minecraft_nbt_serde::from_compound(compound)
     }
 
     pub fn from_template(
@@ -942,7 +935,7 @@ mod tests {
             assert_eq!(entity.kind.kind().as_static_str(), id);
             seen.insert(id.clone().into_owned());
             assert_eq!(
-                GeneratedEntity::from_compound(&compound).unwrap(),
+                mcrs_minecraft_nbt_serde::from_compound::<GeneratedEntity>(&compound).unwrap(),
                 entity,
                 "{id}"
             );

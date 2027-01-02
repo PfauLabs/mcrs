@@ -1146,14 +1146,6 @@ impl<T> ParameterList<T> {
         self.values.get(slot).map(|(_, value)| value)
     }
 
-    pub fn len(&self) -> usize {
-        self.values.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        false
-    }
-
     pub fn cursor(&self) -> ClimateCursor<'_, T> {
         ClimateCursor {
             list: self,
@@ -1189,19 +1181,6 @@ impl<T> ParameterList<T> {
         let hit = search(&self.tree, 0, &coords, seed, arithmetic).hit;
         *last = Some(hit.slot);
         hit
-    }
-
-    pub fn find_value_brute_force(&self, target: TargetPoint) -> &T {
-        let mut best = &self.values.head;
-        let mut best_fitness = best.0.fitness(target);
-        for candidate in &self.values.tail {
-            let fitness = candidate.0.fitness(target);
-            if fitness < best_fitness {
-                best_fitness = fitness;
-                best = candidate;
-            }
-        }
-        &best.1
     }
 }
 
@@ -1321,6 +1300,19 @@ mod tests {
         assert_eq!(only_depth.fitness(target), 10000 * 10000 + 5);
     }
 
+    fn scan<T>(table: &ParameterList<T>, target: TargetPoint) -> &T {
+        let mut best = &table.values.head;
+        let mut best_fitness = best.0.fitness(target);
+        for candidate in &table.values.tail {
+            let fitness = candidate.0.fitness(target);
+            if fitness < best_fitness {
+                best_fitness = fitness;
+                best = candidate;
+            }
+        }
+        &best.1
+    }
+
     #[test]
     fn the_index_agrees_with_a_full_scan() {
         let mut rng = 0x2545F4914F6CDD1Du64;
@@ -1359,7 +1351,7 @@ mod tests {
             } else {
                 *cursor.find_value(target)
             };
-            let scanned = *table.find_value_brute_force(target);
+            let scanned = *scan(&table, target);
             if indexed != scanned {
                 assert_eq!(
                     table.values.get(indexed).unwrap().0.fitness(target),

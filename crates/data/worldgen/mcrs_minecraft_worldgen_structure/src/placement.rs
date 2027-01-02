@@ -83,19 +83,6 @@ impl FrozenPlacement {
 }
 
 impl SpreadPlacement {
-    pub fn of(placement: &StructurePlacement) -> Result<Option<Self>, NonPositiveSpacing> {
-        let StructurePlacement::RandomSpread {
-            spreading,
-            spacing,
-            separation,
-            spread_type,
-        } = placement
-        else {
-            return Ok(None);
-        };
-        Self::new(spreading, spacing.0, separation.0, *spread_type).map(Some)
-    }
-
     fn new(
         spreading: &Spreading,
         spacing: i32,
@@ -359,10 +346,10 @@ mod tests {
             r#"{"type":"minecraft:random_spread","salt":1,"spacing":0,"separation":0}"#,
         )
         .unwrap();
-        assert_eq!(SpreadPlacement::of(&spread), Err(NonPositiveSpacing(0)));
+        assert_eq!(FrozenPlacement::new(&spread), Err(NonPositiveSpacing(0)));
         assert_eq!(
-            SpreadPlacement::of(&StructurePlacement::DimensionOrigin {}),
-            Ok(None)
+            FrozenPlacement::new(&StructurePlacement::DimensionOrigin {}),
+            Ok(FrozenPlacement::DimensionOrigin)
         );
     }
 

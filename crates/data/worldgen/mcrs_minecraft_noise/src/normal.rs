@@ -1,5 +1,4 @@
 use crate::gradient::GradientNoise;
-use crate::interval::Interval;
 use crate::perlin::PerlinNoise;
 use crate::proto::{NoiseParam, Octaves, declared_range};
 use crate::stack::{NoiseStack, Octave};
@@ -13,10 +12,6 @@ pub fn create_parity<R: Random>(
     random: &mut R,
 ) -> NoiseStack<Octave> {
     create(&NoiseParam::parity(base_octave, amplitudes), random)
-}
-
-pub fn range(params: &NoiseParam) -> Interval {
-    declared_range(params.octaves().target_amplitude)
 }
 
 pub fn create<R: Random>(params: &NoiseParam, random: &mut R) -> NoiseStack<Octave> {
