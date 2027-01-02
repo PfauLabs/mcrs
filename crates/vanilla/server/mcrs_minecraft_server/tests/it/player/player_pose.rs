@@ -16,7 +16,7 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_wire::{Decode, VarInt};
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer, own_decoded, replicated, sent_to};
 
 #[test]
@@ -34,7 +34,7 @@ fn a_player_is_told_its_health_only_when_the_server_holds_one() {
             app.add_plugins(VanillaEntityAttributesPlugin);
         }
         let mut server = PlayServer::start(app, &[], 0);
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let (_, packets) = server.join(Uuid::from_u128(1), "Entrant");
 
         let told = own_decoded::<ClientboundSetEntityData>(&packets)
@@ -66,7 +66,7 @@ fn the_flags_of_a_player_share_one_byte_and_a_late_viewer_gets_the_held_values()
     let mut app = host_app::make_host_app();
     app.add_plugins(VanillaEntityPhysicsPlugin);
     let mut server = PlayServer::start(app, &[], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let dim = server.dim;
     let runner = server.admit(dim, Uuid::from_u128(1), "Runner");
     let watcher = server.admit(dim, Uuid::from_u128(2), "Watcher");
@@ -123,7 +123,7 @@ fn the_flags_of_a_player_share_one_byte_and_a_late_viewer_gets_the_held_values()
 #[test]
 fn the_shared_values_of_a_player_reach_its_viewers_without_the_motion_plugins() {
     let mut server = PlayServer::start(host_app::make_host_app(), &[], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let dim = server.dim;
     let glower = server.admit(dim, Uuid::from_u128(1), "Glower");
     let watcher = server.admit(dim, Uuid::from_u128(2), "Watcher");
@@ -162,7 +162,7 @@ fn pose_net_003_a_shift_input_reaches_each_tracker_as_crouching_and_the_shift_fl
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin));
     let mut server = PlayServer::start(app, &[], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let dim = server.dim;
     let shifter = server.admit(dim, Uuid::from_u128(1), "Shifter");
     let watcher = server.admit(dim, Uuid::from_u128(2), "Watcher");
@@ -200,7 +200,7 @@ fn phy_box_006_a_crawling_player_with_free_space_above_stands_up_without_a_new_i
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin));
     let mut server = PlayServer::start(app, &[], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let dim = server.dim;
     let anchor = server.admit(dim, Uuid::from_u128(1), "Crawler");
     server.ticks_all(3);
@@ -215,7 +215,7 @@ fn pose_move_rules_a_forced_pose_replaces_the_selected_pose() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin));
     let mut server = PlayServer::start(app, &[], 0);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let dim = server.dim;
     let anchor = server.admit(dim, Uuid::from_u128(1), "Forced");
     server.ticks_all(3);

@@ -218,23 +218,28 @@ fn the_owner_learns_the_edits_in_the_order_in_which_they_applied() {
     ] {
         let mut server = start();
         let (anchor, _) = server.join(OPERATOR, "op");
-        let target = server.player(anchor);
-        server.world().add_observer(answer_review);
-        if let Some(action) = case.held {
-            EffectEdit { target, action }.apply(server.world());
-        }
+        let target = server.seen(anchor).entity;
+        server.at_tick_start(move |world| {
+            world.add_observer(answer_review);
+            if let Some(action) = case.held {
+                EffectEdit { target, action }.apply(world);
+            }
+        });
         server.ticks(anchor, 2);
 
-        server.world().insert_resource(ReviewAnswer {
+        let review = ReviewAnswer {
             of: case.edit.clone(),
             answer: case.answer,
-        });
-        EffectEdit {
+        };
+        let edit = EffectEdit {
             target,
-            action: case.edit,
-        }
-        .apply(server.world());
-        server.world().flush();
+            action: case.edit.clone(),
+        };
+        server.at_tick_start(move |world| {
+            world.insert_resource(review);
+            edit.apply(world);
+            world.flush();
+        });
         let packets = server.ticks(anchor, 2);
 
         let told: Vec<_> = packets.iter().filter_map(told).collect();

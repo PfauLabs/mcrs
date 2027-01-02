@@ -50,7 +50,7 @@ use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::BlockPos;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, Arrival, PlayServer, label_of};
 
 const FEET: DVec3 = DVec3::new(8.5, 64.0, 8.5);
@@ -101,8 +101,8 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
     ));
-    let mut server = PlayServer::start_in(app, dimensions, &[], 0);
-    load_stone_column(&mut server);
+    let server = PlayServer::start_in(app, dimensions, &[], 0);
+    queue_stone_column(&server, 0, 0);
     server
 }
 

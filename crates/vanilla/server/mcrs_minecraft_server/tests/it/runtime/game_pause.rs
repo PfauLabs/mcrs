@@ -28,7 +28,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_wire::Bounded;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::{WATCHER, chats, hears, set_host, stone_items};
 use crate::world::persistence::block_at;
@@ -138,7 +138,7 @@ fn filled_block(server: &mut PlayServer) -> Option<BlockStateId> {
 #[test]
 fn menu_pause_011_a_paused_local_world_keeps_commands_and_stops_the_game_tick() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     command(&mut server, operator, "summon minecraft:pig 4 100 4");
     command(
@@ -214,7 +214,7 @@ fn pause_and_save(server: &mut PlayServer) -> (GamePause, bool) {
 #[test]
 fn menu_pause_011_a_pause_needs_the_host_to_start_and_outlasts_its_leave() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     set_host(&mut server, PauseWish::Pause);
     let before_login: Vec<_> = (0..3)
         .map(|_| {

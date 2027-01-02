@@ -15,17 +15,21 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant as WallInstant};
 
-use bevy_app::{App, Last, PluginsState, SubApp, TaskPoolPlugin};
+use bevy_app::{App, Last, Plugin, PluginsState, SubApp, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::message::Messages;
+use bevy_ecs::observer::On;
 use bevy_ecs::prelude::With;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::Schedule;
-use bevy_ecs::system::Command;
+use bevy_ecs::system::{Command, Query, Res};
 use bevy_ecs::world::World;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::app::{AppExtStates, StatesPlugin};
@@ -46,7 +50,7 @@ use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_column_streams::ColumnRequests as StreamRequests;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
-use mcrs_minecraft_engine_dimension::LevelEntropy;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, LevelEntropy};
 use mcrs_minecraft_engine_dimensions::{
     DimensionAction, DimensionOrder, DimensionOrders, StartList,
 };
@@ -65,6 +69,7 @@ use mcrs_minecraft_engine_session::{
     Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_motion_state::{Rotation, Transform};
@@ -342,6 +347,61 @@ pub fn join(
 pub struct PlayServer {
     pub app: App,
     pub dim: Entity,
+    dimensions: Vec<ResourceKeyBuf<Dimension>>,
+    report: mpsc::Sender<PlayerReport>,
+    reports: mpsc::Receiver<PlayerReport>,
+    players: HashMap<ResourceKeyBuf<Dimension>, Vec<SeenPlayer>>,
+}
+
+#[derive(Clone, Copy)]
+pub struct SeenPlayer {
+    session: PlayerSession,
+    pub entity: Entity,
+    pub transform: Transform,
+    pub game_mode: Option<GameMode>,
+}
+
+enum PlayerReport {
+    Held(ResourceKeyBuf<Dimension>, Vec<SeenPlayer>),
+    Left(ResourceKeyBuf<Dimension>, PlayerSession),
+}
+
+#[derive(Resource, Clone)]
+struct ReportDepartures {
+    dimension: ResourceKeyBuf<Dimension>,
+    reports: mpsc::Sender<PlayerReport>,
+}
+
+impl Plugin for ReportDepartures {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.clone());
+        app.add_observer(report_departure);
+    }
+}
+
+fn report_departure(left: On<Remove<Player>>, owners: Query<&Owner>, to: Res<ReportDepartures>) {
+    if let Ok(owner) = owners.get(left.entity) {
+        let report = PlayerReport::Left(to.dimension.clone(), owner.0);
+        let _ = to.reports.send(report);
+    }
+}
+
+fn report_players(
+    world: &mut World,
+    dimension: ResourceKeyBuf<Dimension>,
+    reports: &mpsc::Sender<PlayerReport>,
+) {
+    let players = world
+        .query_filtered::<(Entity, &Owner, &Transform, Option<&PlayerGameMode>), With<Player>>()
+        .iter(world)
+        .map(|(entity, owner, transform, mode)| SeenPlayer {
+            session: owner.0,
+            entity,
+            transform: *transform,
+            game_mode: mode.map(|mode| mode.0),
+        })
+        .collect();
+    let _ = reports.send(PlayerReport::Held(dimension, players));
 }
 
 impl PlayServer {
@@ -373,16 +433,43 @@ impl PlayServer {
             bypasses_player_limit: false,
         })));
         app.insert_resource(DefaultOpLevel(PlayerOpLevel(default_level)));
+        let (report, reports) = mpsc::channel();
+        let mut reporting = Vec::new();
         for (id, _) in dimensions {
-            let key = id
+            let key: ResourceKeyBuf<Dimension> = id
                 .parse()
                 .expect("a test dimension id is a valid identifier");
+            reporting.push(key.clone());
+            app.add_dimension_plugin_to(
+                key.clone(),
+                ReportDepartures {
+                    dimension: key.clone(),
+                    reports: report.clone(),
+                },
+            );
             DimensionJobs::add_to(&mut app, key);
         }
         drive_to_playing(&mut app);
         materialise_sub_apps(&mut app, dimensions);
         let dim = label_of(&app, dimensions[0].0);
-        Self { app, dim }
+        Self {
+            dimensions: reporting,
+            report,
+            reports,
+            ..Self::over(app, dim)
+        }
+    }
+
+    pub fn over(app: App, dim: Entity) -> Self {
+        let (report, reports) = mpsc::channel();
+        Self {
+            app,
+            dim,
+            dimensions: Vec::new(),
+            report,
+            reports,
+            players: HashMap::new(),
+        }
     }
 
     pub fn leave_missing_columns_unanswered(&mut self, dim: Entity) {
@@ -564,9 +651,38 @@ impl PlayServer {
     pub fn ticks_all(&mut self, n: usize) -> Vec<OutboundPlayerPacket> {
         let mut packets = Vec::new();
         for _ in 0..n {
+            self.ask_for_players();
             packets.extend(tick(&mut self.app));
+            self.take_player_reports();
         }
         packets
+    }
+
+    fn ask_for_players(&self) {
+        let Some(jobs) = self.app.world().get_resource::<DimensionJobs>() else {
+            return;
+        };
+        for dimension in &self.dimensions {
+            let (key, reports) = (dimension.clone(), self.report.clone());
+            jobs.send(dimension, JobPoint::TickEnd, move |world| {
+                report_players(world, key, &reports);
+            });
+        }
+    }
+
+    fn take_player_reports(&mut self) {
+        for report in self.reports.try_iter() {
+            match report {
+                PlayerReport::Held(dimension, players) => {
+                    self.players.insert(dimension, players);
+                }
+                PlayerReport::Left(dimension, session) => {
+                    if let Some(players) = self.players.get_mut(&dimension) {
+                        players.retain(|player| player.session != session);
+                    }
+                }
+            }
+        }
     }
 
     pub fn submit_to(&mut self, dim: Entity, message: ToDim) {
@@ -672,6 +788,25 @@ impl PlayServer {
     pub fn player_in(&mut self, dim: Entity, anchor: Entity) -> Option<Entity> {
         let session = self.session_of(anchor)?;
         player_of(self.world_in(dim), session)
+    }
+
+    pub fn seen(&self, anchor: Entity) -> SeenPlayer {
+        self.seen_in(self.dim, anchor)
+            .expect("the player is in the dimension")
+    }
+
+    pub fn seen_in(&self, dim: Entity, anchor: Entity) -> Option<SeenPlayer> {
+        let session = self.session_of(anchor)?;
+        let key = self
+            .app
+            .world()
+            .get::<ResourceKeyBuf<Dimension>>(dim)
+            .expect("the dimension has a key");
+        let players = self.players.get(key)?;
+        players
+            .iter()
+            .find(|player| player.session == session)
+            .copied()
     }
 
     pub fn session_of(&self, anchor: Entity) -> Option<PlayerSession> {

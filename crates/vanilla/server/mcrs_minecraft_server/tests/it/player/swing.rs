@@ -49,7 +49,7 @@ use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_wire::{Bounded, VarInt};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer, decoded, label_of, replicated, sent_to};
 
 const ALICE: Uuid = Uuid::from_u128(101);
@@ -86,7 +86,7 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     ));
     let mut server = PlayServer::start_in(app, dimensions, &[(ALICE, 2)], 0);
     server.leave_missing_columns_unanswered(server.dim);
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     server
 }
 

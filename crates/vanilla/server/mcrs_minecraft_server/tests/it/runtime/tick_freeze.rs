@@ -21,7 +21,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 use mcrs_minecraft_wire::{Bounded, VarInt};
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;
 
@@ -105,7 +105,7 @@ fn snapshot(server: &mut PlayServer) -> (i64, f64) {
 #[test]
 fn a_frozen_game_stops_time_and_mobs_until_a_step_runs_them() {
     let mut server = start();
-    load_stone_column(&mut server);
+    queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     run(&mut server, operator, "summon minecraft:pig 4 100 4");
     ticks(&mut server, operator, 2);
