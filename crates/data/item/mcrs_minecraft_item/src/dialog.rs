@@ -8,8 +8,8 @@ use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_text::{ItemHover, TextMap};
 use mcrs_minecraft_wire::{FromWire, WireNames};
 
+use crate::canonical_component;
 use crate::resolved_item::ResolverNames;
-use crate::{ItemValue, canonical_component};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedDialog(pub Compound);
@@ -20,11 +20,6 @@ impl RegistryValue for ResolvedDialog {
 
 pub type DialogRef<M = Resolved> =
     mcrs_minecraft_registries::Ref<M, registry_keys::Dialog, <M as Refs>::Value<ResolvedDialog>>;
-
-impl<M: Refs> mcrs_minecraft_text::TextTypes for ItemValue<M> {
-    type EntityKey = M::Id<mcrs_minecraft_entity_type_key::entity_type_keys::EntityType>;
-    type Dialog = DialogRef<M>;
-}
 
 fn not_a_dialog(error: impl ToString) -> ResolveError {
     ResolveError::new(error.to_string())
