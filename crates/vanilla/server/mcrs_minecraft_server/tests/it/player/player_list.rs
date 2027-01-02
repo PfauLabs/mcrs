@@ -106,7 +106,9 @@ fn received(session: PlayerSession, packets: Vec<OutboundPlayerPacket>) -> Vec<S
     }
     mock_connection::run_system(&mut bridge, bridge_outbound);
     mock_connection::run_system(&mut bridge, dispatch_encode);
-    mock_connection::received_frames(&mut outgoing)
+    outgoing
+        .frames()
+        .unwrap()
         .iter()
         .filter_map(|frame| match frame.id {
             ClientboundPlayerInfoRemove::ID => Some(list_packet(frame.id, &frame.body)),

@@ -1,3 +1,4 @@
+use crate::mock_connection::Outgoing;
 use crate::mock_connection::placed_at;
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
@@ -11,7 +12,6 @@ use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
     OpList, OpListEntry, PersistedSnapshot, PlayerOpLevel,
 };
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::collections::HashMap;
@@ -481,7 +481,7 @@ impl PlayServer {
         key_of(&self.app, dim)
     }
 
-    pub fn connect(&mut self, anchor: Entity) -> (Entity, OutboundReceiver) {
+    pub fn connect(&mut self, anchor: Entity) -> (Entity, Outgoing) {
         let (mut raw, mut outgoing) = make_mock_raw_connection();
         bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
         let world = self.app.world_mut();

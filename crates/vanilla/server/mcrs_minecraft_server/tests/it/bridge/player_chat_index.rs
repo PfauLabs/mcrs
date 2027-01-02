@@ -1,6 +1,7 @@
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection;
 
+use crate::mock_connection::Outgoing;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
@@ -13,7 +14,6 @@ use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
@@ -80,8 +80,9 @@ fn playing(world: &mut World, socket: Entity) -> PlayerSession {
     mock_connection::register_player(world, socket, dim).1
 }
 
-fn indexes(rx: &mut OutboundReceiver) -> Vec<i32> {
-    mock_connection::received_frames(rx)
+fn indexes(rx: &mut Outgoing) -> Vec<i32> {
+    rx.frames()
+        .unwrap()
         .iter()
         .filter(|frame| frame.id == ClientboundPlayerChat::ID)
         .map(|frame| VarInt::decode(&mut &frame.body[..]).unwrap().0)
@@ -124,8 +125,9 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
     let dim = world.spawn_empty().id();
     let mut clients = Vec::new();
     for earlier in [0, 3, 200] {
-        let (mut raw, rx) = mock_connection::make_mock_raw_connection();
-        raw = raw.with_profile(EndpointProfile::of(PROTOCOL_26_3).unwrap());
+        let (mut raw, rx) = mock_connection::make_mock_raw_connection_of(
+            EndpointProfile::of(PROTOCOL_26_3).unwrap(),
+        );
         raw.announce_compression(threshold);
         let entity = world
             .spawn((
@@ -160,7 +162,7 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
     };
     for (_, rx, index) in &mut clients {
         let mut decoder = PacketDecoder::new();
-        while let Ok(bytes) = rx.try_recv() {
+        for bytes in rx {
             decoder.queue_bytes(BytesMut::from(&bytes[..]));
         }
         let announce = decoder
@@ -183,9 +185,9 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
     }
 }
 
-fn frames_of(rx: &mut OutboundReceiver) -> (Vec<Vec<u8>>, BytesMut) {
+fn frames_of(rx: &mut Outgoing) -> (Vec<Vec<u8>>, BytesMut) {
     let mut wire = BytesMut::new();
-    while let Ok(bytes) = rx.try_recv() {
+    for bytes in rx {
         wire.extend_from_slice(&bytes);
     }
     let mut rest = &wire[..];
@@ -224,8 +226,9 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
     let dim = world.spawn_empty().id();
     let mut clients = Vec::new();
     for earlier in [0, 0, 128, 128] {
-        let (mut raw, rx) = mock_connection::make_mock_raw_connection();
-        raw = raw.with_profile(EndpointProfile::of(PROTOCOL_26_3).unwrap());
+        let (mut raw, rx) = mock_connection::make_mock_raw_connection_of(
+            EndpointProfile::of(PROTOCOL_26_3).unwrap(),
+        );
         raw.announce_compression(threshold);
         let entity = world
             .spawn((

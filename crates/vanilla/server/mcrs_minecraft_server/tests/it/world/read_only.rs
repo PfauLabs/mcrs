@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::mock_connection::Outgoing;
 use bevy_app::{App, AppExit};
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
@@ -15,7 +16,6 @@ use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -24,7 +24,7 @@ use mcrs_minecraft_save::{PlayerDat, write_player_dat};
 use mcrs_voxel::BlockPos;
 
 use crate::host_app::{self, label_of, player_of};
-use crate::mock_connection::{bring_client_to, make_mock_raw_connection, received_frames};
+use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::persistence::{block_at, block_in, landed, save, scratch_world, started};
 use crate::world::world_server::{
     OVERWORLD, WorldServer, block_state, dimension_of, in_dimension, place, tick_host_until,
@@ -62,7 +62,7 @@ pub(crate) struct Joined {
     anchor: Entity,
     connection: Entity,
     pub(crate) session: PlayerSession,
-    _outgoing: OutboundReceiver,
+    _outgoing: Outgoing,
 }
 
 pub(crate) fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joined {
@@ -82,7 +82,9 @@ pub(crate) fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joine
         .id();
     host_app::start_preparation(app, connection);
     tick_host_until(app, "the configuration finished", |_| {
-        received_frames(&mut outgoing)
+        outgoing
+            .frames()
+            .unwrap()
             .iter()
             .any(|frame| frame.id == ClientboundFinishConfiguration::ID)
     });

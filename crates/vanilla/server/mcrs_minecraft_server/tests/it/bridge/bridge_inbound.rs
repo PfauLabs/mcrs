@@ -445,7 +445,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
             world.get_entity(socket).is_err(),
             "{state:?} is still connected"
         );
-        let received = crate::mock_connection::received_frames(&mut outgoing);
+        let received = outgoing.frames().unwrap();
         let [received] = received.as_slice() else {
             panic!("{state:?}: {received:?}");
         };
@@ -598,7 +598,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
             "{name} {budget}"
         );
         assert!(!connected, "{name} {budget} is still connected");
-        let received = crate::mock_connection::received_frames(&mut outgoing);
+        let received = outgoing.frames().unwrap();
         let [received] = received.as_slice() else {
             panic!("{name} {budget}: {received:?}");
         };
@@ -776,7 +776,7 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
         written: wires
             .iter_mut()
             .map(|wire| {
-                let frames = mock_connection::received_frames(wire).into_iter();
+                let frames = wire.frames().unwrap().into_iter();
                 frames.map(|frame| frame.body).collect()
             })
             .collect(),

@@ -1,4 +1,4 @@
-use crate::mock_connection::placed_at;
+use crate::mock_connection::{Outgoing, placed_at};
 use crate::routed_inputs::routed_control;
 use crate::support::{test_item_table, test_registries};
 use bevy_app::App;
@@ -8,6 +8,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, Query, ResMut, System};
 use bytes::BytesMut;
+use mcrs_minecraft_connection_fixtures::PlayedConnection;
 use mcrs_minecraft_core::{MainArm, VERSION};
 use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
@@ -42,7 +43,7 @@ use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
+use mcrs_minecraft_network::{Inbound, InboundSender};
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardedIdentity, ForwardingSecret};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -118,7 +119,7 @@ fn server_tick(app: &mut App) {
 
 struct Client {
     connection: Entity,
-    outgoing: OutboundReceiver,
+    outgoing: Outgoing,
     _inbound: InboundSender,
     decoder: PacketDecoder,
     compression: CompressionThreshold,
@@ -135,7 +136,7 @@ impl Client {
         {
             con.raw.flush().unwrap();
         }
-        while let Ok(blob) = self.outgoing.try_recv() {
+        for blob in &mut self.outgoing {
             self.decoder.queue_bytes(BytesMut::from(&blob[..]));
         }
         std::iter::from_fn(|| {
@@ -173,8 +174,11 @@ fn connect_with(app: &mut App, profile: &'static EndpointProfile) -> Client {
 }
 
 fn connect_in(app: &mut App, profile: &'static EndpointProfile, state: ConnectionState) -> Client {
-    let (raw, mut outgoing, inbound) = mock_connection::make_mock_raw_connection_full();
-    let mut raw = raw.with_profile(profile);
+    let PlayedConnection {
+        mut raw,
+        sent: mut outgoing,
+        inbound,
+    } = PlayedConnection::new(Inbound::FromClient, profile).unwrap();
     mock_connection::bring_client_to(state, &mut raw, &mut outgoing);
     let connection = app
         .world_mut()
@@ -330,7 +334,7 @@ fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
         .writer(&mut ConnectionBuffers::default())
         .write_packet(&large);
     con.raw.flush().unwrap();
-    let mut wire = BytesMut::from(&client.outgoing.try_recv().unwrap()[..]);
+    let mut wire = BytesMut::from(&client.outgoing.next().unwrap()[..]);
     let frame = mcrs_minecraft_protocol::frame::split_frame(&mut wire).unwrap();
     let mut uncompressed = Vec::new();
     large.encode_with_id(&mut uncompressed).unwrap();

@@ -105,18 +105,17 @@ mod tests {
     use bevy_ecs::entity::Entity;
     use bevy_ecs::prelude::{Commands, On, Query, ResMut, With};
     use bevy_ecs::resource::Resource;
-    use bytes::{Bytes, BytesMut};
+    use bytes::Bytes;
     use mcrs_minecraft_client_fixtures::Server;
+    use mcrs_minecraft_connection_fixtures::{PlayedConnection, SentBatches};
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_engine_packet_events::Received;
     use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_network::join::Configuration;
-    use mcrs_minecraft_network::{
-        InboundSender, Instant, OutboundReceiver, RawConnection, ReceivedPacket,
-    };
-    use mcrs_minecraft_protocol::CompressionThreshold;
+    use mcrs_minecraft_network::{Inbound, InboundSender, Instant, ReceivedPacket};
     use mcrs_minecraft_protocol::ConnectionState;
+    use mcrs_minecraft_protocol::EndpointProfile;
     use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
     use mcrs_minecraft_protocol::configuration::Entry;
@@ -126,7 +125,7 @@ mod tests {
         ClientboundFinishConfiguration, ClientboundRegistryData, ClientboundSelectKnownPacks,
         ClientboundUpdateEnabledFeatures, ClientboundUpdateTags, RegistryTags, TagGroup,
     };
-    use mcrs_minecraft_protocol::decode::PacketDecoder;
+    use mcrs_minecraft_protocol::frame::Identity;
     use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
     use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
     use mcrs_minecraft_protocol::game::{
@@ -347,14 +346,18 @@ mod tests {
     struct Harness {
         app: App,
         inbound: InboundSender,
-        outgoing: OutboundReceiver,
+        outgoing: SentBatches<Identity>,
         entity: Entity,
     }
 
     impl Harness {
         fn new(runtime: &Runtime, state: ConnectionState) -> Self {
             let _guard = runtime.enter();
-            let (raw, outgoing, inbound) = RawConnection::new_for_test_full(8);
+            let PlayedConnection {
+                raw,
+                sent: outgoing,
+                inbound,
+            } = PlayedConnection::new(Inbound::FromServer, EndpointProfile::NATIVE).unwrap();
             let mut app = App::new();
             app.add_message::<ConnectionEnded>();
             app.init_resource::<Handed>();
@@ -391,16 +394,7 @@ mod tests {
         }
 
         fn sent(&mut self) -> Vec<mcrs_minecraft_protocol::frame::PacketFrame> {
-            let mut decoder = PacketDecoder::new();
-            while let Ok(blob) = self.outgoing.try_recv() {
-                decoder.queue_bytes(BytesMut::from(&blob[..]));
-            }
-            std::iter::from_fn(|| {
-                decoder
-                    .try_next_packet(CompressionThreshold::default())
-                    .unwrap()
-            })
-            .collect()
+            self.outgoing.frames().unwrap()
         }
 
         fn sent_ids(&mut self) -> Vec<i32> {

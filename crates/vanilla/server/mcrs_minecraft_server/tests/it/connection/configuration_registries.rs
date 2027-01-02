@@ -429,7 +429,9 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
         .raw
         .flush()
         .unwrap();
-    let without_data: usize = crate::mock_connection::received_frames(&mut outgoing)
+    let without_data: usize = outgoing
+        .frames()
+        .unwrap()
         .iter()
         .filter(|frame| frame.id == ClientboundRegistryData::ID)
         .map(|frame| {
@@ -502,7 +504,7 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
             .flush()
             .unwrap();
 
-        let frames = crate::mock_connection::received_frames(&mut outgoing);
+        let frames = outgoing.frames().unwrap();
         let sent: Vec<(i32, &[u8])> = frames
             .iter()
             .map(|frame| (frame.id, &frame.body[..]))

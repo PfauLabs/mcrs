@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_connection_fixtures"
+description = "A connection without a socket: the test plays the reader, and steps the writer to read the bytes that it sends"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bytes.workspace = true
+mcrs_minecraft_network.workspace = true
+mcrs_minecraft_protocol.workspace = true
+tokio.workspace = true

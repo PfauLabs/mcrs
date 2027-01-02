@@ -3,10 +3,10 @@ use crate::host_app::PlayServer;
 use crate::mock_connection;
 use crate::support::{chats, reply};
 
+use crate::mock_connection::Outgoing;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_shared::WallClockStart;
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
 use mcrs_minecraft_text::{Color, Style};
@@ -230,7 +230,7 @@ struct SignedRun {
 struct SignedClient {
     server: PlayServer,
     op: Entity,
-    outgoing: OutboundReceiver,
+    outgoing: Outgoing,
 }
 
 impl SignedClient {

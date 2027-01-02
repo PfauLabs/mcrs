@@ -5165,6 +5165,7 @@ dependencies = [
  "bevy_ecs",
  "bytes",
  "mcrs_minecraft_client_fixtures",
+ "mcrs_minecraft_connection_fixtures",
  "mcrs_minecraft_core",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_item_stack_fixtures",
@@ -6301,6 +6302,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_connection_fixtures"
+version = "0.6.0"
+dependencies = [
+ "bytes",
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_protocol",
+ "tokio",
+]
+
+[[package]]
 name = "mcrs_minecraft_console"
 version = "0.6.0"
 dependencies = [
@@ -7005,6 +7016,7 @@ dependencies = [
  "bytes",
  "flume",
  "mcrs_metrics",
+ "mcrs_minecraft_connection_fixtures",
  "mcrs_minecraft_core",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_packet_events",
@@ -7552,6 +7564,7 @@ dependencies = [
  "flume",
  "mcrs_engine_link",
  "mcrs_minecraft_assets",
+ "mcrs_minecraft_connection_fixtures",
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_key",
@@ -12753,6 +12766,7 @@ dependencies = [
  "mcrs_minecraft_command_effects",
  "mcrs_minecraft_command_engine",
  "mcrs_minecraft_command_tree",
+ "mcrs_minecraft_connection_fixtures",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",

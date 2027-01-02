@@ -594,7 +594,7 @@ fn brk_seq_005_a_negative_sequence_breaks_the_block_and_closes_the_connection() 
     );
     let world = server.app.world();
     assert!(world.get::<ServerSideConnection>(connection).is_none());
-    let blob = sent.try_recv().expect("the disconnect packet");
+    let blob = sent.next().expect("the disconnect packet");
     let key = b"disconnect.packetError";
     assert!(
         blob.windows(key.len()).any(|window| window == key),

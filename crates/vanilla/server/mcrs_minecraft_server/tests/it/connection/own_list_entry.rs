@@ -61,7 +61,9 @@ fn own_properties(
     mock_connection::run_system(&mut bridge, bridge_outbound);
     mock_connection::run_system(&mut bridge, dispatch_encode);
 
-    mock_connection::received_frames(&mut outgoing)
+    outgoing
+        .frames()
+        .unwrap()
         .iter()
         .filter(|frame| frame.id == ClientboundPlayerInfoUpdate::ID)
         .map(|frame| ClientboundPlayerInfoUpdate::decode(&mut &frame.body[..]).unwrap())
