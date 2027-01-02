@@ -233,7 +233,7 @@ pub struct Region<'a> {
 }
 
 impl<'a> Region<'a> {
-    pub const MAX_WIDTH: i32 = 8;
+    const MAX_WIDTH: i32 = 8;
 
     pub fn new(
         origin_x: i32,

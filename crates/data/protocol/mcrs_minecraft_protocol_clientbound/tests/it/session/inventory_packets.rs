@@ -379,30 +379,32 @@ fn with_value(
     template
 }
 
-fn cost(template: &ItemTemplate) -> WireItemCost {
-    WireItemCost::write(template, &names()).expect("an item cost has a wire form")
+fn cost(
+    f: &Fixture,
+    path: &str,
+    count: i32,
+    components: &[(DataComponentType, &[u8])],
+) -> WireItemCost {
+    let var_int = |value: usize| encoded(&VarInt(i32::try_from(value).expect("a small id")));
+    let mut bytes = [
+        var_int(usize::from(item(f, path).number())),
+        encoded(&VarInt(count)),
+        var_int(components.len()),
+    ]
+    .concat();
+    for (component, value) in components {
+        bytes.extend(var_int(usize::from(component.id().number())));
+        bytes.extend_from_slice(value);
+    }
+    WireItemCost::decode(&mut bytes.as_slice()).expect("the bytes are an item cost")
 }
 
 fn offers(f: &Fixture) -> Vec<MerchantOffer> {
     let names = names();
-    let mut x = Vec::new();
-    read_saved_bytes(
-        ComponentType(DataComponentType::CustomName.id().number()),
-        &Tag::String("x".into()),
-        &names,
-        &mut x,
-    )
-    .expect("a string is a saved text")
-    .expect("the custom name has a saved seed");
-    let diamond = with_value(
-        with_value(
-            stack(f, "diamond", 1),
-            DataComponentType::MaxStackSize,
-            vec![16],
-        ),
-        DataComponentType::CustomName,
-        x,
-    );
+    let diamond = [
+        (DataComponentType::MaxStackSize, &[16][..]),
+        (DataComponentType::CustomName, b"\x08\x00\x01x"),
+    ];
     let sword = with_value(
         stack(f, "diamond_sword", 1),
         DataComponentType::Damage,
@@ -410,7 +412,7 @@ fn offers(f: &Fixture) -> Vec<MerchantOffer> {
     );
     vec![
         MerchantOffer {
-            cost_a: cost(&stack(f, "emerald", 3)),
+            cost_a: cost(f, "emerald", 3, &[]),
             result: plain(f, "apple", 2),
             cost_b: None,
             uses: 1,
@@ -421,9 +423,9 @@ fn offers(f: &Fixture) -> Vec<MerchantOffer> {
             demand: 2,
         },
         MerchantOffer {
-            cost_a: cost(&diamond),
+            cost_a: cost(f, "diamond", 1, &diamond),
             result: WireStack::write(Some(&sword), &names).expect("the sword has a wire form"),
-            cost_b: Some(cost(&stack(f, "stone", 4))),
+            cost_b: Some(cost(f, "stone", 4, &[])),
             uses: 4,
             max_uses: 4,
             xp: 0,
@@ -484,21 +486,16 @@ fn an_offer_never_sells_an_empty_stack() {
 }
 
 fn an_item_cost_refuses_air_a_count_out_of_range_and_a_repeated_type() {
-    let names = names();
     for (case, hex) in [
         ("count 0", "8C080000"),
         ("count 100", "8C086400"),
         ("max_stack_size two times", "8B08010201100110"),
     ] {
         let bytes = crate::common::hex(hex);
-        let refused = WireItemCost::decode(&mut bytes.as_slice())
-            .map_err(drop)
-            .and_then(|cost| {
-                cost.read(&names, &mut Budget::default())
-                    .map(drop)
-                    .map_err(drop)
-            });
-        assert!(refused.is_err(), "{case}");
+        assert!(
+            WireItemCost::decode(&mut bytes.as_slice()).is_err(),
+            "{case}"
+        );
     }
 
     let f = &fixture();

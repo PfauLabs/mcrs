@@ -323,13 +323,11 @@ impl GenerationPlanner {
             || match inputs.carving {
                 PlanCarving::None => false,
                 PlanCarving::Windows(_) => Self::pending_tiles(&self.source_tiles, group),
-                PlanCarving::Regions(table) => {
-                    regions_covering(table, group).any(|region| match self.regions.get(&region) {
+                PlanCarving::Regions(_) => {
+                    regions_covering(group).any(|region| match self.regions.get(&region) {
                         Some(Entry::Pending) => true,
                         Some(Entry::Ready(_)) => false,
-                        None => {
-                            Self::pending_tiles(&self.source_tiles, table.region_columns(region))
-                        }
+                        None => Self::pending_tiles(&self.source_tiles, region.columns()),
                     })
                 }
             }
@@ -396,18 +394,16 @@ impl GenerationPlanner {
             let sources = match inputs.carving {
                 PlanCarving::None => continue,
                 PlanCarving::Windows(_) => columns,
-                PlanCarving::Regions(table) => {
-                    self.keep_regions.extend(regions_covering(table, columns));
-                    let low = table.region_columns(
-                        table
-                            .region_of(ColumnPos::new(columns.min_x, columns.min_z))
-                            .region,
-                    );
-                    let high = table.region_columns(
-                        table
-                            .region_of(ColumnPos::new(columns.max_x, columns.max_z))
-                            .region,
-                    );
+                PlanCarving::Regions(_) => {
+                    self.keep_regions.extend(regions_covering(columns));
+                    let low =
+                        CarverRegionPos::holding(ColumnPos::new(columns.min_x, columns.min_z))
+                            .region
+                            .columns();
+                    let high =
+                        CarverRegionPos::holding(ColumnPos::new(columns.max_x, columns.max_z))
+                            .region
+                            .columns();
                     ColumnSpan {
                         min_x: low.min_x,
                         min_z: low.min_z,
@@ -532,28 +528,23 @@ impl GenerationPlanner {
         match inputs.carving {
             PlanCarving::None => Readiness::Ready,
             PlanCarving::Windows(_) => self.request_source_tiles(columns, jobs),
-            PlanCarving::Regions(table) => {
+            PlanCarving::Regions(_) => {
                 let mut readiness = Readiness::Ready;
-                for region in regions_covering(table, columns) {
-                    readiness = readiness.and(self.request_region(table, region, jobs));
+                for region in regions_covering(columns) {
+                    readiness = readiness.and(self.request_region(region, jobs));
                 }
                 readiness
             }
         }
     }
 
-    fn request_region(
-        &mut self,
-        table: &CarverBiomeTable,
-        region: CarverRegionPos,
-        jobs: &mut Vec<PlanJob>,
-    ) -> Readiness {
+    fn request_region(&mut self, region: CarverRegionPos, jobs: &mut Vec<PlanJob>) -> Readiness {
         match self.regions.get(&region) {
             Some(Entry::Ready(_)) => return Readiness::Ready,
             Some(Entry::Pending) => return Readiness::Waiting,
             None => {}
         }
-        let columns = table.region_columns(region);
+        let columns = region.columns();
         if let Readiness::Waiting = self.request_source_tiles(columns, jobs) {
             return Readiness::Waiting;
         }
@@ -574,8 +565,8 @@ impl GenerationPlanner {
             PlanCarving::Windows(_) => self
                 .window(ColumnSpan::around(column, 0))
                 .map(ColumnCarving::Window),
-            PlanCarving::Regions(table) => {
-                let at = table.region_of(column);
+            PlanCarving::Regions(_) => {
+                let at = CarverRegionPos::holding(column);
                 let masks = ready(&self.regions, &at.region)?;
                 masks.get(at.slot).cloned().map(ColumnCarving::Mask)
             }
@@ -595,15 +586,8 @@ fn start_tiles_reaching(columns: ColumnSpan) -> impl Iterator<Item = StartTile> 
     (low.x..=high.x + 1).flat_map(move |x| (low.z..=high.z + 1).map(move |z| StartTile { x, z }))
 }
 
-fn regions_covering(
-    table: &CarverBiomeTable,
-    columns: ColumnSpan,
-) -> impl Iterator<Item = CarverRegionPos> {
-    let low = table
-        .region_of(ColumnPos::new(columns.min_x, columns.min_z))
-        .region;
-    let high = table
-        .region_of(ColumnPos::new(columns.max_x, columns.max_z))
-        .region;
+fn regions_covering(columns: ColumnSpan) -> impl Iterator<Item = CarverRegionPos> {
+    let low = CarverRegionPos::holding(ColumnPos::new(columns.min_x, columns.min_z)).region;
+    let high = CarverRegionPos::holding(ColumnPos::new(columns.max_x, columns.max_z)).region;
     (low.x..=high.x).flat_map(move |x| (low.z..=high.z).map(move |z| CarverRegionPos { x, z }))
 }

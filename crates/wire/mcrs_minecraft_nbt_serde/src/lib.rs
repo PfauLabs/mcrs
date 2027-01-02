@@ -20,7 +20,7 @@ pub use nbt_array::{
 };
 pub use number::{NumberDeserializer, nbt_flag, whole};
 pub use read::{
-    DEFAULT_INFLATE_LIMIT, from_file, from_file_in_place, from_file_seed, from_gzip, from_network,
+    DEFAULT_INFLATE_LIMIT, from_file, from_file_in_place, from_gzip, from_network,
     from_network_in_place, from_network_seed, from_stream,
 };
 pub use result_types::{List, ListIter, LongVec, Longs, Slot};

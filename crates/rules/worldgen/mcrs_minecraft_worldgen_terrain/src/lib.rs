@@ -21,9 +21,8 @@ pub use generation_planner::{
     PlanKey, PlanResult, PlanTicket,
 };
 pub use modern_carvers::{
-    CarverBiomeTable, CarverRegionPos, ColumnSpan, ModernCarverBlockIds, REGION_WIDTH, RegionSlot,
-    SourceTile, SourceTileKey, SourceWindow, TerrainCarving, carve_sources, carve_unsurfaced,
-    whole_climate_space,
+    CarverBiomeTable, CarverRegionPos, ColumnSpan, ModernCarverBlockIds, SourceTile, SourceTileKey,
+    SourceWindow, TerrainCarving, carve_sources, carve_unsurfaced, whole_climate_space,
 };
 pub use surface::{SurfaceIds, SurfaceStates, apply_material_surface, spans_dimension};
 pub use terrain_column::{

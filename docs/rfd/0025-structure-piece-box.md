@@ -219,6 +219,8 @@ impl PieceBox {
   and the maximum of each axis move by the same number.
 - The saved form of a piece does not change. The two private functions of `piece_nbt.rs` read and
   write `min` and `max` of a `PieceBox`.
+  Superseded in part: no code reads a piece back from its saved form, because generation plans each
+  start again from the seed. The function that read the box is gone; `box_array` still writes it.
 
 ### The cost at the call sites
 
