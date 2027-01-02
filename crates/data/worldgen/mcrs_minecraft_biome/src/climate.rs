@@ -135,8 +135,9 @@ pub struct ParameterPoint {
     pub offset: i64,
 }
 
+#[cfg(test)]
 impl ParameterPoint {
-    pub fn fitness(&self, target: TargetPoint) -> i64 {
+    pub(crate) fn fitness(&self, target: TargetPoint) -> i64 {
         let terms = [
             self.temperature.distance(target.temperature),
             self.humidity.distance(target.humidity),

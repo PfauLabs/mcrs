@@ -956,7 +956,7 @@ fn structures_for(
         let pieces = start
             .pieces
             .iter()
-            .filter_map(|piece| match context.saved::<mcrs_minecraft_nbt::Error>(piece) {
+            .filter_map(|piece| match context.saved(piece) {
                 Ok(saved) => Some(saved),
                 Err(error) => {
                     error!(structure = %id, %error, "a generated piece does not convert to NBT");

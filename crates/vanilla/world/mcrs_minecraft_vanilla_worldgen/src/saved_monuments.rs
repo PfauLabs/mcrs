@@ -98,7 +98,7 @@ mod tests {
         let pieces = start
             .pieces
             .iter()
-            .map(|piece| context.saved::<mcrs_minecraft_nbt::Error>(piece).unwrap())
+            .map(|piece| context.saved(piece).unwrap())
             .collect();
         let mut structures = ChunkStructures::default();
         structures.starts.insert(
