@@ -3,11 +3,9 @@ use crate::cells::{
     AxisColumns, COLUMNS, COVER_SEE_THROUGH, Cells, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, Section,
     border_index, cell, column_index, fluid_kind, front_index, mark, section_cell,
 };
-use crate::cube;
+use crate::face::{FLUID_KEY, Face, PASS_KEY_BITS, set_corners};
 use crate::model::{self, Quad};
 use crate::model_groups::{ModelGroups, UNGROUPED};
-use crate::quad_sink::Sink;
-use crate::sweep::{FLUID_KEY, Face, FaceSource, Greedy, PASS_KEY_BITS};
 use mcrs_minecraft_core::{CardinalLight, Direction, put};
 use mcrs_minecraft_mesh_block::block::Fluid;
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
@@ -138,13 +136,14 @@ impl FluidSurfaces {
                         continue;
                     }
 
+                    let seen = FluidCells { cells, kind };
                     let corners = [
-                        cells.corner_height([x, y, z], kind, own, -1, -1),
-                        cells.corner_height([x, y, z], kind, own, -1, 1),
-                        cells.corner_height([x, y, z], kind, own, 1, 1),
-                        cells.corner_height([x, y, z], kind, own, 1, -1),
+                        seen.corner_height([x, y, z], own, -1, -1),
+                        seen.corner_height([x, y, z], own, -1, 1),
+                        seen.corner_height([x, y, z], own, 1, 1),
+                        seen.corner_height([x, y, z], own, 1, -1),
                     ];
-                    let flow = cells.flow_angle([x, y, z], kind, own);
+                    let flow = seen.flow_angle([x, y, z], own);
                     let level = exact_ninths(corners[0]).filter(|_| {
                         flow.is_none()
                             && corners
@@ -176,27 +175,6 @@ impl FluidSurfaces {
 
     pub(super) fn flat(&self, kind: usize) -> Option<&AxisColumns> {
         self.flat_columns.get(kind)
-    }
-
-    pub(super) fn sweep(
-        &self,
-        section: &Section<impl BiomeVolume>,
-        blend: &mut BlendLayers,
-        greedy: &mut Greedy,
-        sink: &mut Sink,
-    ) {
-        for kind in 0..FLUID_KINDS {
-            if section.cells.fluid_kinds >> kind & 1 == 0 {
-                continue;
-            }
-            let source = FaceSource::Fluid {
-                surfaces: self,
-                kind,
-            };
-            for face in 0..6 {
-                greedy.sweep(section, blend, sink, source, face);
-            }
-        }
     }
 
     pub(super) fn face<W>(
@@ -234,7 +212,7 @@ impl FluidSurfaces {
 
         let mut words = [0u32; FACE_WORDS];
         FACE_SPRITE.set(&mut words, sprite.into());
-        cube::set_corners(&mut words, [Value::ZERO; 4], [light; 4]);
+        set_corners(&mut words, [Value::ZERO; 4], [light; 4]);
         FACE_FLUID_SHADE.set(&mut words, true.into());
         FACE_FLUID.set(&mut words, (face >= 2).into());
         Some(Face {
@@ -430,39 +408,37 @@ fn fluid_pass(fluid: Fluid) -> Pass {
     }
 }
 
-impl Cells {
-    fn height_sample(&self, x: i32, y: i32, z: i32, kind: usize) -> Option<u8> {
+struct FluidCells<'a> {
+    cells: &'a Cells,
+    kind: usize,
+}
+
+impl FluidCells<'_> {
+    fn height_sample(&self, x: i32, y: i32, z: i32) -> Option<u8> {
         let index = border_index(x, y, z);
-        let here = cell(&*self.fluid, index);
-        if same_fluid(here, kind) {
-            let above = cell(&*self.fluid, border_index(x, y + 1, z));
-            return Some(if same_fluid(above, kind) {
+        let here = cell(&*self.cells.fluid, index);
+        if same_fluid(here, self.kind) {
+            let above = cell(&*self.cells.fluid, border_index(x, y + 1, z));
+            return Some(if same_fluid(above, self.kind) {
                 FLUID_FULL
             } else {
                 here & FLUID_AMOUNT
             });
         }
-        (!cell(&*self.occludes, index)).then_some(0)
+        (!cell(&*self.cells.occludes, index)).then_some(0)
     }
 
-    fn corner_height(
-        &self,
-        [x, y, z]: [i32; 3],
-        kind: usize,
-        own: u8,
-        dx: i32,
-        dz: i32,
-    ) -> (i32, i32) {
+    fn corner_height(&self, [x, y, z]: [i32; 3], own: u8, dx: i32, dz: i32) -> (i32, i32) {
         let full = (i32::from(FLUID_FULL), 1);
-        let a = self.height_sample(x + dx, y, z, kind);
-        let b = self.height_sample(x, y, z + dz, kind);
+        let a = self.height_sample(x + dx, y, z);
+        let b = self.height_sample(x, y, z + dz);
         if a == Some(FLUID_FULL) || b == Some(FLUID_FULL) {
             return full;
         }
         let mut num = 0;
         let mut den = 0;
         if a.unwrap_or(0) > 0 || b.unwrap_or(0) > 0 {
-            let diagonal = self.height_sample(x + dx, y, z + dz, kind);
+            let diagonal = self.height_sample(x + dx, y, z + dz);
             if diagonal == Some(FLUID_FULL) {
                 return full;
             }
@@ -474,7 +450,7 @@ impl Cells {
         (num, den)
     }
 
-    fn flow_angle(&self, [x, y, z]: [i32; 3], kind: usize, own: u8) -> Option<f32> {
+    fn flow_angle(&self, [x, y, z]: [i32; 3], own: u8) -> Option<f32> {
         let ninth = 1.0 / f32::from(FLUID_FULL);
         let own_height = f32::from(own) * ninth;
         let mut flow_x = 0.0f32;
@@ -483,17 +459,20 @@ impl Cells {
             let normal = face_normal(face);
             let side = [x + normal[0], y + normal[1], z + normal[2]];
             let index = border_index(side[0], side[1], side[2]);
-            let fluid = cell(&*self.fluid, index);
-            if fluid != 0 && fluid_kind(fluid) != kind {
+            let fluid = cell(&*self.cells.fluid, index);
+            if fluid != 0 && fluid_kind(fluid) != self.kind {
                 continue;
             }
             let distance = if fluid != 0 {
                 own_height - f32::from(fluid & FLUID_AMOUNT) * ninth
-            } else if cell(&*self.occludes, index) {
+            } else if cell(&*self.cells.occludes, index) {
                 0.0
             } else {
-                let below = cell(&*self.fluid, border_index(side[0], side[1] - 1, side[2]));
-                if same_fluid(below, kind) {
+                let below = cell(
+                    &*self.cells.fluid,
+                    border_index(side[0], side[1] - 1, side[2]),
+                );
+                if same_fluid(below, self.kind) {
                     own_height - (f32::from(below & FLUID_AMOUNT) * ninth - 8.0 * ninth)
                 } else {
                     0.0

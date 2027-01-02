@@ -1,6 +1,7 @@
 use crate::biome_tint::BlendLayers;
-use crate::cells::{AxisColumns, Cells, Section, cell, column_index, section_cell};
+use crate::cells::{AxisColumns, Cells, FLUID_KINDS, Section, cell, column_index, section_cell};
 use crate::cube::cube_face;
+use crate::face::{FLUID_KEY, Face, PASS_KEY_BITS};
 use crate::fluid::{FluidSurfaces, group_face};
 use crate::quad_sink::{Sink, axis_mut};
 use crate::tint_palette::TintPalette;
@@ -10,21 +11,11 @@ use mcrs_minecraft_mesh_format::pack::{
     QUAD_WORDS, QUAD_X, QUAD_Y, QUAD_Z, SECTION_SIZE, Value,
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
-use mcrs_minecraft_mesh_format::tint::Tint;
 use mcrs_minecraft_volume::BiomeVolume;
 
-pub(super) const PASS_KEY_BITS: u8 = 2;
 const PASS_KEY: u8 = (1 << PASS_KEY_BITS) - 1;
-pub(super) const FLUID_KEY: u8 = 1 << 7;
 
 const GRID: usize = SECTION_SIZE * SECTION_SIZE;
-
-pub(super) struct Face {
-    pub(super) key: u8,
-    pub(super) tint: Tint,
-    pub(super) tint_at: [i32; 3],
-    pub(super) words: [u32; FACE_WORDS],
-}
 
 #[derive(Copy, Clone)]
 pub(super) enum FaceSource<'a> {
@@ -101,6 +92,24 @@ impl Greedy {
     pub(super) fn clear(&mut self) {
         self.faces.clear();
         self.palette.clear();
+    }
+
+    pub(super) fn sweep_fluids(
+        &mut self,
+        section: &Section<impl BiomeVolume>,
+        blend: &mut BlendLayers,
+        sink: &mut Sink,
+        surfaces: &FluidSurfaces,
+    ) {
+        for kind in 0..FLUID_KINDS {
+            if section.cells.fluid_kinds >> kind & 1 == 0 {
+                continue;
+            }
+            for face in 0..6 {
+                let source = FaceSource::Fluid { surfaces, kind };
+                self.sweep(section, blend, sink, source, face);
+            }
+        }
     }
 
     pub(super) fn palette_faces(&self) -> usize {

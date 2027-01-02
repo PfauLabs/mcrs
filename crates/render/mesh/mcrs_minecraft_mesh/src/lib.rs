@@ -3,6 +3,7 @@ mod biome_tint;
 mod cells;
 mod connectivity;
 mod cube;
+mod face;
 mod fluid;
 mod model;
 mod model_groups;

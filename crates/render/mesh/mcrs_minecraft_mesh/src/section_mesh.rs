@@ -127,8 +127,8 @@ impl Scratch {
             self.greedy
                 .sweep(&input, &mut self.blend, &mut sink, FaceSource::Cubes, face);
         }
-        self.fluids
-            .sweep(&input, &mut self.blend, &mut self.greedy, &mut sink);
+        self.greedy
+            .sweep_fluids(&input, &mut self.blend, &mut sink, &self.fluids);
 
         block_models(&input, &mut self.blend, &mut self.models);
         self.fluids

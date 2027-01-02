@@ -1,12 +1,11 @@
 use crate::cells::{Section, border_index, cell, front_index};
-use crate::sweep::{Face, PASS_KEY_BITS};
+use crate::face::{Face, PASS_KEY_BITS, set_corners};
 use glam::Vec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_mesh_block::block::face_direction;
-use mcrs_minecraft_mesh_block::smooth_light::{self, LightPath, VertexLight};
+use mcrs_minecraft_mesh_block::smooth_light::{self, LightPath};
 use mcrs_minecraft_mesh_format::pack::{
-    FACE_AO, FACE_AO_CORNER_BITS, FACE_AO_HIGH, FACE_BLOCK_LIGHT, FACE_LIGHT_CORNER_BITS,
-    FACE_SKY_LIGHT, FACE_SPRITE, FACE_UV, FACE_WORDS, MODEL_STEPS, Value,
+    FACE_AO_CORNER_BITS, FACE_SPRITE, FACE_UV, FACE_WORDS, MODEL_STEPS, Value,
 };
 
 pub(super) fn cube_face<W>(section: &Section<W>, local: [i32; 3], face: usize) -> Option<Face> {
@@ -60,31 +59,4 @@ fn ao_code(occlusion: f32) -> Value<FACE_AO_CORNER_BITS> {
         "{occlusion} is a mean of four shades of 0.2 or 1.0"
     );
     Value::saturating((255 - byte) / 51)
-}
-
-fn quarter(level: u8) -> Value<FACE_LIGHT_CORNER_BITS> {
-    debug_assert_eq!(
-        level % 4,
-        0,
-        "a face that spans its cell sums four whole levels, so {level} is a multiple of 4"
-    );
-    Value::saturating(u32::from(level / 4))
-}
-
-pub(super) fn set_corners(
-    words: &mut [u32; FACE_WORDS],
-    ao: [Value<FACE_AO_CORNER_BITS>; 4],
-    light: [VertexLight; 4],
-) {
-    let codes = Value::<{ 4 * FACE_AO_CORNER_BITS }>::of_corners(ao).get();
-    FACE_AO.set(words, Value::low_bits_of(codes));
-    FACE_AO_HIGH.set(words, Value::low_bits_of(codes >> FACE_AO.bits()));
-    FACE_BLOCK_LIGHT.set(
-        words,
-        Value::of_corners(light.map(|light| quarter(light.block))),
-    );
-    FACE_SKY_LIGHT.set(
-        words,
-        Value::of_corners(light.map(|light| quarter(light.sky))),
-    );
 }
