@@ -489,12 +489,32 @@ impl PlayServer {
         job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
     ) -> (Entity, Vec<PacketPayload>, R) {
         let anchor = self.admit(dim, uuid, name);
+        let (packets, answer) = self.ticks_to_player_in(dim, anchor, 3, job);
+        (anchor, packets, answer)
+    }
+
+    pub fn ticks_to_player<R: Send + 'static>(
+        &mut self,
+        anchor: Entity,
+        n: usize,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Vec<PacketPayload>, R) {
+        self.ticks_to_player_in(self.dim, anchor, n, job)
+    }
+
+    pub fn ticks_to_player_in<R: Send + 'static>(
+        &mut self,
+        dim: Entity,
+        anchor: Entity,
+        n: usize,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Vec<PacketPayload>, R) {
         let session = self.session_of(anchor).expect("the anchor has a session");
-        let (packets, answer) = self.ticks_all_to_in(dim, 3, move |world| {
+        let (packets, answer) = self.ticks_all_to_in(dim, n, move |world| {
             let player = player_of(world, session).expect("the player is in the dimension");
             job(world, player)
         });
-        (anchor, sent_to(session, packets), answer)
+        (sent_to(session, packets), answer)
     }
 
     pub fn ticks_to<R: Send + 'static>(
