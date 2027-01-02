@@ -10,14 +10,13 @@ use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_move_report::Move;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_player_tick::Observation;
 use mcrs_minecraft_player_tick::observed_velocity;
 use mcrs_minecraft_player_tick::tick_player;
-use mcrs_voxel::BlockPos;
-use mcrs_voxel::BlockStateId;
 
 use crate::Change;
 use crate::ClientTick;
@@ -33,10 +32,7 @@ use crate::candidates::Scored;
 use crate::candidates::Search;
 use crate::candidates::Stop;
 use crate::candidates::Work;
-use crate::candidates::world_view;
 use crate::kept_changes::KeptChanges;
-use crate::rollback::Edit;
-use crate::rollback::Rollback;
 
 const KEPT_FROM_CLIENT: RelativeFlags = RelativeFlags::POSITION.union(RelativeFlags::VELOCITY);
 
@@ -53,7 +49,6 @@ pub struct Prediction {
     pending: Option<Teleport>,
     resync: bool,
     after_accept: bool,
-    rollback: Option<Rollback>,
     work: Work,
     spare: Vec<Candidate>,
 }
@@ -73,7 +68,6 @@ impl Prediction {
             pending: None,
             resync: false,
             after_accept: false,
-            rollback: None,
             work: Work::default(),
             spare: Vec::new(),
         }
@@ -85,28 +79,7 @@ impl Prediction {
     }
 
     pub fn change(&mut self, change: Change) {
-        let number = self.kept.push(change);
-        if change == Change::BlockAck
-            && let Some(rollback) = &mut self.rollback
-        {
-            rollback.ack.get_or_insert(number);
-        }
-    }
-
-    pub fn block_requested(&mut self, at: BlockPos, state: Option<BlockStateId>) {
-        let position = self.first.state.body.position;
-        let rollback = match &mut self.rollback {
-            Some(rollback) if rollback.ack.is_none() => rollback,
-            _ => self.rollback.insert(Rollback::default()),
-        };
-        match rollback.edits.iter_mut().find(|edit| edit.block == at) {
-            Some(edit) => edit.state = state,
-            None => rollback.edits.push(Edit {
-                block: at,
-                position,
-                state,
-            }),
-        }
+        self.kept.push(change);
     }
 
     pub fn teleport(&mut self, teleport: Teleport) {
@@ -136,11 +109,12 @@ impl Prediction {
                 ..Outcome::default()
             };
         };
+        let unknown_velocity = self.resync && teleport.relative.intersects(RelativeFlags::VELOCITY);
         self.restart(moved);
+        self.resync = unknown_velocity;
         self.rotation = rotation;
         self.reference = moved.state.body.position;
         self.pending = None;
-        self.rollback = None;
         self.after_accept = true;
         Outcome::default()
     }
@@ -158,18 +132,22 @@ impl Prediction {
             }
             return Outcome::from(Mode::Exempt);
         }
-        if self
-            .rollback
-            .as_ref()
-            .is_some_and(|rollback| rollback.acked(tick.changes.applied))
-        {
-            self.rollback = None;
-        }
         let outcome = if self.resync {
             self.resync(view, tick)
         } else {
             self.predict(view, pushers, tick)
         };
+        self.trim_kept();
+        outcome
+    }
+
+    pub fn skip(&mut self, tick: &ClientTick) {
+        self.rotation = tick.input.rotation;
+        self.coarse(tick);
+        self.trim_kept();
+    }
+
+    fn trim_kept(&mut self) {
         let oldest = match self.records.front() {
             Some(record) => record.start.as_slice(),
             None => &[],
@@ -181,7 +159,6 @@ impl Prediction {
             .min()
             .unwrap_or(self.first.applied);
         self.kept.trim(keep);
-        outcome
     }
 
     fn record(&mut self, tick: &ClientTick) -> Record {
@@ -192,7 +169,6 @@ impl Prediction {
             start,
             tick: tick.clone(),
             reference: self.reference,
-            rollback: self.rollback.clone(),
             explored: false,
         }
     }
@@ -358,6 +334,7 @@ impl Prediction {
         if let Some(position) = tick.reported.position {
             first.state.body.position = position;
         }
+        first.state.body.flags = reported_flags(first.state.body.flags, &tick.reported);
         self.restart(first);
         self.resync = true;
         Outcome::from(Mode::Coarse)
@@ -374,12 +351,7 @@ impl Prediction {
         let mut start = self.first;
         let applied = start.applied.max(tick.changes.seen);
         self.kept.apply(&mut start.state, start.applied, applied);
-        world_view(
-            &self.kept,
-            self.rollback.as_ref(),
-            applied,
-            &mut self.work.undone,
-        );
+        self.kept.undo_from(applied, &mut self.work.undone);
         let world = BlockOverlay {
             base: view.world,
             blocks: &self.work.undone,
@@ -396,11 +368,7 @@ impl Prediction {
             &mut self.work.scratch,
         );
         self.work.actions.clear();
-        end.body.flags = MoveFlags {
-            on_ground: tick.reported.on_ground,
-            horizontal_collision: tick.reported.horizontal_collision,
-            ..end.body.flags
-        };
+        end.body.flags = reported_flags(end.body.flags, &tick.reported);
         let observation = Observation {
             displacement: position - start.state.body.position,
             end_flags: end.body.flags,
@@ -411,16 +379,15 @@ impl Prediction {
         };
         let velocities = observed_velocity(client, &start.state, &observation);
         end.body.position = position;
-        let resynced: Vec<Candidate> = velocities
-            .as_slice()
-            .iter()
-            .map(|&velocity| {
+        self.work.matched.clear();
+        self.work
+            .matched
+            .extend(velocities.as_slice().iter().map(|&velocity| {
                 let mut state = end;
                 state.body.velocity = velocity;
                 Candidate { state, applied }
-            })
-            .collect();
-        self.set_accepted(&resynced);
+            }));
+        self.accept_matched();
         self.records.clear();
         self.resync = false;
         self.reference = position;
@@ -463,6 +430,14 @@ impl Prediction {
 
     fn candidates(&self) -> impl Iterator<Item = &Candidate> {
         std::iter::once(&self.first).chain(&self.others)
+    }
+}
+
+fn reported_flags(flags: MoveFlags, reported: &Move) -> MoveFlags {
+    MoveFlags {
+        on_ground: reported.on_ground,
+        horizontal_collision: reported.horizontal_collision,
+        ..flags
     }
 }
 

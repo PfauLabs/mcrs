@@ -30,7 +30,6 @@ pub enum Change {
         old: BlockStateId,
         new: BlockStateId,
     },
-    BlockAck,
 }
 
 impl Change {
@@ -59,7 +58,7 @@ impl Change {
                 state.sprint_speed = sprint_speed;
             }
             Change::Effects(effects) => state.effects = effects,
-            Change::Block { .. } | Change::BlockAck => {}
+            Change::Block { .. } => {}
         }
     }
 }

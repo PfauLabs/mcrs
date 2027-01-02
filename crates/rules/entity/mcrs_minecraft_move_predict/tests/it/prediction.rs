@@ -113,6 +113,19 @@ impl Session {
         push: DVec3,
         edit: impl FnOnce(&mut Move),
     ) -> Outcome {
+        let tick = self.client_tick(keys, states, client_applies, push, edit);
+        let view = View::new(&self.fixture.world, &NoEntities, &self.fixture.tables);
+        self.prediction.tick(view, self.pushers.as_slice(), &tick)
+    }
+
+    fn client_tick(
+        &mut self,
+        keys: Keys,
+        states: ChangeStates,
+        client_applies: usize,
+        push: DVec3,
+        edit: impl FnOnce(&mut Move),
+    ) -> ClientTick {
         let new = self
             .changes
             .get(self.client_applied..client_applies)
@@ -139,21 +152,23 @@ impl Session {
         );
         let mut reported = Move {
             position: Some(self.client.body.position),
-            look: None,
             on_ground: self.client.body.flags.on_ground,
             horizontal_collision: self.client.body.flags.horizontal_collision,
         };
         edit(&mut reported);
-        let tick = ClientTick {
+        ClientTick {
             input: self.input,
             reported,
             changes: states,
             sprint: self.sprint,
             flight: self.flight,
             item_use: self.item_use,
-        };
-        let view = View::new(&self.fixture.world, &NoEntities, &self.fixture.tables);
-        self.prediction.tick(view, self.pushers.as_slice(), &tick)
+        }
+    }
+
+    fn skip(&mut self, push: DVec3) {
+        let tick = self.client_tick(FORWARD, ChangeStates::default(), 0, push, |_| {});
+        self.prediction.skip(&tick);
     }
 }
 
@@ -444,208 +459,41 @@ fn pred_019_too_many_pushers_make_the_tick_coarse_and_the_next_position_resyncs(
     }
 }
 
-fn refuse_break(session: &mut Session, at: BlockPos) {
-    let carpet = session.fixture.blocks.carpet;
-    session.client_world.set(at, BlockStateId::AIR);
-    session.step(FORWARD);
-    session.step(FORWARD);
-    session.send(Change::Block {
-        at,
-        old: carpet,
-        new: carpet,
-    });
-    session.client_applied = 1;
-    let kept = ChangeStates {
-        applied: 1,
-        seen: 1,
-    };
-    let outcome = session.tick(FORWARD, kept, 1, DVec3::ZERO, |_| {});
-    assert!(passes(outcome), "the client keeps the carpet: {outcome:?}");
-}
-
-fn ack_and_move(session: &mut Session, at: BlockPos, back: DVec3) -> Outcome {
-    session.send(Change::BlockAck);
-    session.client_world.set(at, session.fixture.blocks.carpet);
-    session.client_applied = 2;
-    move_to(session, back, 2)
-}
-
-fn move_to(session: &mut Session, back: DVec3, seen: u64) -> Outcome {
-    session.client.body.position = back;
-    let window = ChangeStates { applied: 1, seen };
-    session.tick(FORWARD, window, 2, DVec3::ZERO, |_| {})
-}
-
-fn on_carpets() -> (Session, BlockPos, BlockPos) {
+#[test]
+fn a_skip_accepts_the_reported_position_and_the_next_position_resyncs() {
     let mut session = Session::new();
-    let carpet = session.fixture.blocks.carpet;
-    let (under, far) = (BlockPos::new(0, 0, 0), BlockPos::new(10, 0, 10));
-    for at in [under, far] {
-        session.fixture.world.set(at, carpet);
-        session.client_world.set(at, carpet);
-    }
-    (session, under, far)
-}
-
-fn broken_two_times() -> (Session, BlockPos, [DVec3; 2]) {
-    let (mut session, under, _) = on_carpets();
-    session
-        .prediction
-        .block_requested(under, Some(BlockStateId::AIR));
-    let first = session.client.body.position;
-    session.step(FORWARD);
-    session
-        .prediction
-        .block_requested(under, Some(BlockStateId::AIR));
-    let second = session.client.body.position;
-    refuse_break(&mut session, under);
-    (session, under, [first, second])
-}
-
-#[test]
-fn lat_007_client_moves_back_once_when_kept_state_meets_its_box() {
-    let (mut session, under, [first, _]) = broken_two_times();
-    let outcome = ack_and_move(&mut session, under, first);
-    assert!(passes(outcome), "{outcome:?}");
-    let again = move_to(&mut session, first, 2);
-    assert!(
-        again.offset.is_some(),
-        "a run that applied the ack before does not move: {again:?}"
-    );
-}
-
-#[test]
-fn lat_007_a_later_request_keeps_the_first_position() {
-    let (mut session, under, [_, second]) = broken_two_times();
-    let outcome = ack_and_move(&mut session, under, second);
-    assert!(outcome.offset.is_some(), "{outcome:?}");
-}
-
-#[test]
-fn lat_007_a_client_does_not_move_back_before_the_ack_is_in_its_prefix() {
-    let (mut session, _, [first, _]) = broken_two_times();
-    session.send(Change::BlockAck);
-    let outcome = move_to(&mut session, first, 1);
-    assert!(outcome.offset.is_some(), "{outcome:?}");
-}
-
-#[test]
-fn lat_007_a_client_does_not_move_back_when_no_kept_state_meets_its_box() {
-    let (mut session, _, far) = on_carpets();
-    session
-        .prediction
-        .block_requested(far, Some(BlockStateId::AIR));
-    let first = session.client.body.position;
-    refuse_break(&mut session, far);
-    let outcome = ack_and_move(&mut session, far, first);
-    assert!(outcome.offset.is_some(), "{outcome:?}");
-}
-
-#[test]
-fn lat_007_a_request_after_the_ack_waits_for_a_later_ack() {
-    let (mut session, under, far) = on_carpets();
-    session
-        .prediction
-        .block_requested(far, Some(BlockStateId::AIR));
-    session.send(Change::BlockAck);
-    session
-        .prediction
-        .block_requested(under, Some(BlockStateId::AIR));
-    let second = session.client.body.position;
-    session.tick(FORWARD, ChangeStates::default(), 0, DVec3::ZERO, |_| {});
-    session.client.body.position = second;
-    let window = ChangeStates {
-        applied: 0,
-        seen: 1,
-    };
-    let outcome = session.tick(FORWARD, window, 1, DVec3::ZERO, |_| {});
-    assert!(outcome.offset.is_some(), "{outcome:?}");
-}
-
-fn before_a_wall() -> (Session, [BlockPos; 2]) {
-    let mut session = Session::new();
-    let stone = session.fixture.blocks.stone;
-    let wall = [BlockPos::new(1, 0, 0), BlockPos::new(1, 1, 0)];
-    for at in wall {
-        session.fixture.world.set(at, stone);
-        session.client_world.set(at, stone);
-    }
-    (session, wall)
-}
-
-fn refused_wall_break() -> Session {
-    let (mut session, wall) = before_a_wall();
-    let stone = session.fixture.blocks.stone;
-    for at in wall {
-        session
-            .prediction
-            .block_requested(at, Some(BlockStateId::AIR));
-        session.client_world.set(at, BlockStateId::AIR);
-        session.send(Change::Block {
-            at,
-            old: stone,
-            new: stone,
-        });
-    }
-    session.send(Change::BlockAck);
-    session.client_applied = 3;
-    session
-}
-
-fn walk(session: &mut Session, states: ChangeStates) -> f64 {
-    for tick in 0..15 {
-        let outcome = session.tick(FORWARD, states, 3, DVec3::ZERO, |_| {});
-        assert!(passes(outcome), "tick {tick}: {outcome:?}");
-    }
-    session.prediction.accepted().body.position.x
-}
-
-#[test]
-fn lat_007_until_the_ack_the_client_has_its_edit_and_not_the_update() {
-    let mut session = refused_wall_break();
-    let before_ack = ChangeStates {
-        applied: 2,
-        seen: 2,
-    };
-    let x = walk(&mut session, before_ack);
-    assert!(x > 1.5, "the client walked into the cells it broke: {x}");
-}
-
-#[test]
-fn lat_007_the_kept_state_enters_at_the_ack() {
-    let mut session = refused_wall_break();
-    let stone = session.fixture.blocks.stone;
-    for y in 0..2 {
-        session.client_world.set(BlockPos::new(1, y, 0), stone);
-    }
-    let ack_in_window = ChangeStates {
-        applied: 2,
-        seen: 3,
-    };
-    let x = walk(&mut session, ack_in_window);
-    assert!(x < 1.0, "the kept stone stops the client: {x}");
-}
-
-#[test]
-fn lat_007_an_unsettled_edit_makes_a_tick_coarse_when_the_grown_box_touches_it() {
-    let mut session = Session::new();
-    session
-        .prediction
-        .block_requested(BlockPos::new(1, 0, 1), None);
-    let near = session.step(Keys::default());
-    assert!(
-        passes(near),
-        "a still player does not touch the block beside it: {near:?}"
-    );
-    session
-        .prediction
-        .block_requested(BlockPos::new(0, -1, 0), None);
-    let under = session.step(Keys::default());
+    let push = DVec3::new(0.0, 0.3, 0.2);
+    session.skip(push);
     assert_eq!(
-        under.mode,
-        Mode::Coarse,
-        "the player stands on the block: {under:?}"
+        session.prediction.accepted().body.position,
+        session.client.body.position
     );
+    assert_eq!(session.step(FORWARD).mode, Mode::Resync);
+    for tick in 0..10 {
+        assert!(passes(session.step(FORWARD)), "tick {tick}");
+    }
+
+    let teleport = Teleport {
+        position: DVec3::new(3.0, 2.0, 0.0),
+        velocity: DVec3::ZERO,
+        look: Look::default(),
+        relative: RelativeFlags::VELOCITY | RelativeFlags::ROTATION,
+    };
+    session.prediction.teleport(teleport);
+    session.skip(push);
+    apply_teleport(
+        &mut session.client.body,
+        &mut session.input.rotation,
+        &teleport,
+    );
+    assert!(passes(session.prediction.accept(teleport.position)));
+    assert_eq!(session.step(FORWARD).mode, Mode::Resync);
+    for tick in 0..10 {
+        assert!(
+            passes(session.step(FORWARD)),
+            "tick {tick} after the teleport"
+        );
+    }
 }
 
 #[test]

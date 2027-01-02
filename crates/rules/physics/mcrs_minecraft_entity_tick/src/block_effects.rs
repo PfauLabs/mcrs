@@ -20,7 +20,6 @@ use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::EFFECT_OFFSET;
-use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::any_section;
@@ -225,7 +224,6 @@ fn inside_boxes<'t, W: CollisionWorld, B: EntityColliders>(
             let shape_context = ShapeContext {
                 entity: &entity,
                 feet: body.position.y,
-                variant: QueryVariant::Collision,
             };
             let deep = entity_shape(table, block, at, &shape_context)
                 .is_some_and(|shape| shape == table.powder_snow_deep());

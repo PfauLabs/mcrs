@@ -10,10 +10,3 @@ pub struct QueryEntity {
     pub powder_snow_solid: bool,
     pub walks_on_powder_snow: bool,
 }
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum QueryVariant {
-    #[default]
-    Collision,
-    Placement,
-}

@@ -1,5 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::PushFlags;
 use mcrs_minecraft_collision_query::PushRow;
 use mcrs_minecraft_collision_query::PushRules;
@@ -56,12 +55,7 @@ struct Simulated<'a> {
     failure: Failure,
 }
 
-fn replay(
-    fixture: &Fixture,
-    tables: &Tables,
-    colliders: &[EntityCollider],
-    entities: &mut [Simulated<'_>],
-) {
+fn replay(fixture: &Fixture, tables: &Tables, colliders: &[Aabb], entities: &mut [Simulated<'_>]) {
     let mut world = world_of(fixture);
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
@@ -179,16 +173,13 @@ fn server_entities_follow_the_vanilla_fixtures() {
     let mut failures = String::new();
     let mut checked = 0;
     for fixture in fixture::fixtures(&mcrs_minecraft_fixtures::fixture("physics").files()) {
-        let colliders: Vec<EntityCollider> = fixture
+        let colliders: Vec<Aabb> = fixture
             .entities
             .iter()
             .filter(|recorded| recorded.collider)
             .filter_map(|recorded| {
                 let sample = recorded.ticks.first().copied().flatten()?;
-                Some(EntityCollider {
-                    bounds: Aabb::of_entity(DVec3::from_array(sample.pos), 1.0, 1.0),
-                    id: EntityId(1000),
-                })
+                Some(Aabb::of_entity(DVec3::from_array(sample.pos), 1.0, 1.0))
             })
             .collect();
         let runs: Vec<Vec<Failure>> = (0..4)

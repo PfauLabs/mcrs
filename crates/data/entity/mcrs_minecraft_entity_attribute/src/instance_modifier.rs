@@ -71,7 +71,8 @@ impl InstanceModifier {
             && self.kind == other.kind
     }
 
-    pub(crate) fn to_modifier(&self) -> Modifier {
+    #[must_use]
+    pub fn to_modifier(&self) -> Modifier {
         Modifier {
             operation: self.operation,
             amount: self.amount,

@@ -11,7 +11,7 @@ workspace = true
 serde_json.workspace = true
 
 [dependencies]
-bitflags = "2"
+bitflags = { version = "2", features = ["serde"] }
 bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 serde.workspace = true

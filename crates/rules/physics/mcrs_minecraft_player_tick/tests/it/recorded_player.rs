@@ -9,16 +9,15 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_entity_tick::Side;
+use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_physics_fixtures::RecordedStats;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
-use mcrs_minecraft_physics_fixtures::parsed_modifiers;
-use mcrs_minecraft_physics_fixtures::set_attribute;
-use mcrs_minecraft_physics_fixtures::set_effect;
 use mcrs_minecraft_physics_fixtures::teleport_of;
 use mcrs_minecraft_physics_fixtures::test_state;
-use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::apply_teleport;
+use mcrs_minecraft_player_motion_state::{PlayerState, SneakingSpeed, SprintSpeed, WalkingSpeed};
 use mcrs_minecraft_player_tick::PlayerInput;
 use mcrs_minecraft_player_tick::tick_player;
 use mcrs_voxel::BlockPos;
@@ -74,6 +73,7 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
         world.fill(BlockPos::new(x0, y0, z0), BlockPos::new(x1, y1, z1), state);
     }
     let mut state = PlayerState::new(DVec3::ZERO);
+    let mut stats = RecordedStats::of_player().ok_or("a player has attributes")?;
     let mut input = PlayerInput::default();
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
@@ -94,17 +94,15 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
                     state.flight_speed = abilities.flying_speed;
                 }
                 Event::Attribute(attribute) => {
-                    set_attribute(
-                        &mut state,
-                        &attribute.name,
-                        attribute.base,
-                        parsed_modifiers(attribute),
-                    );
+                    stats.set_attribute(attribute)?;
+                    let instances = &stats.attributes;
+                    state.attributes = MotionAttributes::of(instances);
+                    state.walking_speed = WalkingSpeed::of(instances);
+                    state.sneaking_speed = SneakingSpeed::of(instances);
+                    state.sprint_speed = SprintSpeed::of(instances);
                 }
-                Event::Effect(effect) => {
-                    set_effect(&mut state.effects, &effect.name, Some(effect.amplifier));
-                }
-                Event::RemoveEffect(effect) => set_effect(&mut state.effects, effect, None),
+                Event::Effect(effect) => state.effects = stats.set_effect(effect),
+                Event::RemoveEffect(effect) => state.effects = stats.remove_effect(effect),
                 Event::Block(change) => {
                     let [x, y, z] = change.position;
                     world.set(BlockPos::new(x, y, z), test_state(&blocks, &change.state)?);

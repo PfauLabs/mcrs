@@ -303,8 +303,9 @@ impl MovingPlayers<'_, '_> {
         }
         if let Some(destination) = state.resend_due(time) {
             let destination = destination.with_rotation(transform.rotation);
-            let id = state.sent(destination, time);
-            self.packets.write(resend(owner, id, destination));
+            let teleport = resend(destination);
+            let id = state.sent(destination, teleport.relative, time);
+            self.packets.write(position(owner, id, &teleport));
         }
         true
     }
@@ -388,18 +389,13 @@ fn reachable(position: DVec3) -> DVec3 {
     position.clamp(-MAX_POS, MAX_POS)
 }
 
-fn resend(owner: &Owner, teleport_id: i32, destination: Transform) -> OutboundPlayerPacket {
-    let teleport = Teleport {
+fn resend(destination: Transform) -> Teleport {
+    Teleport {
         position: destination.translation,
         velocity: DVec3::ZERO,
         look: destination.rotation.into(),
         relative: RelativeFlags::empty(),
-    };
-    position(owner, teleport_id, &teleport)
-}
-
-fn correction(owner: &Owner, teleport_id: i32, destination: Transform) -> OutboundPlayerPacket {
-    position(owner, teleport_id, &teleport_to(destination, destination))
+    }
 }
 
 fn position(owner: &Owner, teleport_id: i32, teleport: &Teleport) -> OutboundPlayerPacket {
@@ -423,7 +419,7 @@ fn teleport(
         };
         let teleport = teleport_to(known, *transform);
         let destination = landing(known, &teleport);
-        let teleport_id = state.sent(destination, *time);
+        let teleport_id = state.sent(destination, teleport.relative, *time);
         packet_writer.write(position(owner, teleport_id, &teleport));
     }
 }
@@ -464,8 +460,9 @@ fn handle_accept_teleportation(
     let look = packet_rotation(accept.look);
     match state.accept(accept.teleport_id.0, position, look) {
         AcceptOutcome::Mismatch { destination } => {
-            let id = state.sent(destination, *time);
-            packets.write(correction(owner, id, destination));
+            let correction = teleport_to(destination, destination);
+            let id = state.sent(destination, correction.relative, *time);
+            packets.write(self::position(owner, id, &correction));
         }
         AcceptOutcome::Invalid => {
             packets.write(invalid_movement(owner));
@@ -596,7 +593,7 @@ mod tests {
             world.insert_resource(now);
             let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
             let mut state = TeleportSync::default();
-            state.sent(destination, GameTime(0));
+            state.sent(destination, RelativeFlags::empty(), GameTime(0));
             let player = moving_player(&mut world, destination, state);
             accept(
                 &mut world,
@@ -647,7 +644,7 @@ mod tests {
         let mut world = movement_world();
         world.add_observer(handle_accept_teleportation);
         let mut state = TeleportSync::default();
-        let id = state.sent(destination, GameTime(0));
+        let id = state.sent(destination, RelativeFlags::empty(), GameTime(0));
         let start = case
             .moved_to
             .map_or(destination, |to| destination.with_translation(to));
@@ -800,7 +797,7 @@ mod tests {
             for (index, player) in held.iter_mut().enumerate() {
                 let mut state = TeleportSync::default();
                 if index == 2 {
-                    teleport_id = state.sent(start, GameTime(0));
+                    teleport_id = state.sent(start, RelativeFlags::empty(), GameTime(0));
                 }
                 *player = moving_player(&mut world, start, state);
             }
@@ -839,7 +836,7 @@ mod tests {
         world.add_observer(handle_move_vehicle);
         let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
         let mut state = TeleportSync::default();
-        state.sent(destination, GameTime(0));
+        state.sent(destination, RelativeFlags::empty(), GameTime(0));
         let player = moving_player(&mut world, destination, state);
         let mut body = Vec::new();
         ServerboundMoveVehicle {

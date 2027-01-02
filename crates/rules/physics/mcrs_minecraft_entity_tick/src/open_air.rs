@@ -4,7 +4,6 @@ use mcrs_voxel::SectionPos;
 use crate::MovePath;
 use crate::Moving;
 use crate::RestState;
-use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::entity_colliders;
@@ -19,7 +18,7 @@ use mcrs_minecraft_collision_world::floor_block;
 pub fn in_open_air<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     moving: &Moving<'_>,
-    scratch_entities: &mut Vec<EntityCollider>,
+    scratch_entities: &mut Vec<Aabb>,
 ) -> bool {
     let row = moving.kind;
     let body = &*moving.body;

@@ -14,14 +14,12 @@ pub(crate) struct KeptChanges {
 }
 
 impl KeptChanges {
-    pub(crate) fn end(&self) -> u64 {
+    fn end(&self) -> u64 {
         self.first.saturating_add(self.changes.len() as u64)
     }
 
-    pub(crate) fn push(&mut self, change: Change) -> u64 {
-        let number = self.end();
+    pub(crate) fn push(&mut self, change: Change) {
         self.changes.push_back(change);
-        number
     }
 
     pub(crate) fn apply(&self, state: &mut PlayerState, from: u64, to: u64) {

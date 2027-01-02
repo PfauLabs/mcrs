@@ -63,7 +63,6 @@ fn script(fixture: &TestFixture) -> Vec<(PlayerState, Vec<ClientTick>)> {
                         input,
                         reported: Move {
                             position: Some(client.body.position),
-                            look: None,
                             on_ground: client.body.flags.on_ground,
                             horizontal_collision: client.body.flags.horizontal_collision,
                         },

@@ -11007,6 +11007,7 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_pose",
  "mcrs_voxel",
  "serde",
@@ -11024,9 +11025,7 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_core",
- "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_tick",
- "mcrs_minecraft_motion_row",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_move_report",
  "mcrs_minecraft_physics_fixtures",
@@ -11041,7 +11040,6 @@ name = "mcrs_minecraft_move_report"
 version = "0.6.0"
 dependencies = [
  "glam",
- "mcrs_minecraft_core",
 ]
 
 [[package]]
@@ -11299,10 +11297,12 @@ dependencies = [
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity",
+ "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_motion_row",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_player_motion_state",
@@ -11379,8 +11379,11 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
+ "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_entity",
+ "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_pose",
@@ -14034,14 +14037,11 @@ dependencies = [
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_motion_state",
- "mcrs_minecraft_protocol_clientbound",
- "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_text",
- "mcrs_minecraft_wire",
  "tracing",
 ]
 

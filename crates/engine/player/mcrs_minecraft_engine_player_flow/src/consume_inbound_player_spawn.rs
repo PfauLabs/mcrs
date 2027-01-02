@@ -79,7 +79,8 @@ pub(crate) fn consume_inbound_player_spawn(
         let op_level = ops.level_of(&profile.id, *default_op_level);
         let arrival = Arrival::absolute(transform);
         let mut teleport_state = TeleportSync::default();
-        let login_teleport_id = teleport_state.sent(transform, level.game_time());
+        let login_teleport_id =
+            teleport_state.sent(transform, arrival.relative(), level.game_time());
         let new_entity = spawn_player_entity(
             commands.reborrow(),
             spawn,

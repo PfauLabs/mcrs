@@ -949,7 +949,7 @@ pub(crate) fn flush_player_saves(world: &mut World) {
 pub(crate) mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
-    use mcrs_minecraft_core::MainArm;
+    use mcrs_minecraft_core::{MainArm, RelativeFlags};
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_engine_player_state::PlayerFileState;
@@ -1170,7 +1170,7 @@ pub(crate) mod tests {
 
         let mut loading = persistence_test_app(&dir);
         let mut live = TeleportSync::default();
-        let login_id = live.sent(Transform::default(), GameTime(5));
+        let login_id = live.sent(Transform::default(), RelativeFlags::empty(), GameTime(5));
         let player = loading
             .world_mut()
             .spawn((test_profile(), client_info(9), live))
