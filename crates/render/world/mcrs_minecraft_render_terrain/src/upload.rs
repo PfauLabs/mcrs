@@ -3,13 +3,12 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bevy::ecs::system::SystemParam;
-use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 
 use crate::arenas::{Pending, Placement};
-use crate::budget::TerrainBudget;
+use crate::budget::{TerrainBudget, UploadAllowance};
 use crate::stats::FrameCounts;
 use crate::terrain::{FrameParams, Terrain, WorldView};
 use mcrs_minecraft_render_deferred::Lightmap;
@@ -86,22 +85,6 @@ pub(crate) fn upload_frame(
     frame.counts.terrain_draws.store(0, Ordering::Relaxed);
 }
 
-pub(crate) struct UploadAllowance {
-    pub(crate) bytes: usize,
-    deadline: Option<Instant>,
-}
-
-impl UploadAllowance {
-    pub(crate) fn is_late(&self) -> bool {
-        self.deadline
-            .is_some_and(|deadline| Instant::now() >= deadline)
-    }
-
-    pub(crate) const fn spend(&mut self, bytes: usize) {
-        self.bytes = self.bytes.saturating_sub(bytes);
-    }
-}
-
 #[derive(SystemParam)]
 pub(crate) struct UploadParams<'w> {
     terrain: Option<ResMut<'w, Terrain>>,
@@ -148,10 +131,7 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
         device,
     };
     let limit = budget.sprites.upload;
-    let mut allowance = UploadAllowance {
-        bytes: limit,
-        deadline: Instant::now().checked_add(budget.upload_time),
-    };
+    let mut allowance = UploadAllowance::new(limit, budget.upload_time);
 
     while allowance.bytes > 0 && !allowance.is_late() {
         let mut pending = match terrain.arenas.pending.take() {

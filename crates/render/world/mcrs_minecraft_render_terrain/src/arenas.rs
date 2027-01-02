@@ -5,11 +5,10 @@ use bevy::render::renderer::RenderDevice;
 use mcrs_minecraft_mesh_format::pack::{FACE_WORDS, QUAD_WORDS};
 use mcrs_minecraft_mesh_format::{Draw, Group};
 
-use crate::budget::{Budget, FACE_BYTES, MODEL_BYTES};
+use crate::budget::{Budget, FACE_BYTES, MODEL_BYTES, UploadAllowance};
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_layout::{SECTION_BYTES, SectionDesc};
 
-use crate::upload::UploadAllowance;
 use mcrs_minecraft_render_sprites::{Staged, Words};
 
 pub(crate) struct Grown {
