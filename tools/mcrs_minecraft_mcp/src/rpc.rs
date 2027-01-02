@@ -33,7 +33,7 @@ struct Request {
     #[serde(default)]
     method: String,
     #[serde(default)]
-    params: Params,
+    params: Value,
 }
 
 #[derive(Default, Deserialize)]
@@ -54,7 +54,10 @@ pub fn handle_line(
         Err(error) => return Some(error_reply(&Value::Null, -32700, &error.to_string())),
     };
     let id = request.id?;
-    let params = request.params;
+    let params = match Option::<Params>::deserialize(request.params) {
+        Ok(params) => params.unwrap_or_default(),
+        Err(error) => return Some(error_reply(&id, -32602, &error.to_string())),
+    };
     let result = match request.method.as_str() {
         "initialize" => json!({
             "protocolVersion": negotiate(params.protocol_version.as_deref()),
