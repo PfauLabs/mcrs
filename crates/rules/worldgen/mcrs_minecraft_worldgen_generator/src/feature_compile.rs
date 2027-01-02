@@ -1,5 +1,7 @@
 use crate::beta_ores::BetaOreBlockIds;
-use crate::generator::{BetaPopulate, CompiledFossil, CompiledTemplateFeature, Generator, Nested};
+use crate::generator::{
+    BetaPopulate, CompiledFossil, CompiledTemplateFeature, Generator, Nested, Selector,
+};
 use crate::resolver::{
     Compiled, Resolver, horizontal_facings, missing, multiface_states, set, union_masks, with_bits,
 };
@@ -113,10 +115,10 @@ pub(crate) fn compile_generator(
                     ))
                 })
                 .collect::<Compiled<Vec<_>>>()?;
-            Generator::RandomSelector {
+            Generator::Selector(Selector::Chance {
                 features: entries,
                 default: Box::new(compile_nested(default, trees, resolver, world, corpus)?),
-            }
+            })
         }
         Feature::SimpleRandomSelector { features } => {
             let entries = corpus
@@ -124,27 +126,27 @@ pub(crate) fn compile_generator(
                 .iter()
                 .map(|holder| Ok((1, compile_nested(holder, trees, resolver, world, corpus)?)))
                 .collect::<Compiled<Vec<_>>>()?;
-            Generator::WeightedRandomSelector(entries)
+            Generator::Selector(Selector::Weighted(entries))
         }
         Feature::RandomBooleanSelector {
             feature_true,
             feature_false,
-        } => Generator::RandomBooleanSelector {
-            feature_true: Box::new(compile_nested(
+        } => Generator::Selector(Selector::Coin {
+            heads: Box::new(compile_nested(
                 feature_true,
                 trees,
                 resolver,
                 world,
                 corpus,
             )?),
-            feature_false: Box::new(compile_nested(
+            tails: Box::new(compile_nested(
                 feature_false,
                 trees,
                 resolver,
                 world,
                 corpus,
             )?),
-        },
+        }),
         Feature::FallenTree {
             trunk_provider,
             log_length,
@@ -213,7 +215,7 @@ pub(crate) fn compile_generator(
                     ))
                 })
                 .collect::<Compiled<Vec<_>>>()?;
-            Generator::WeightedRandomSelector(entries)
+            Generator::Selector(Selector::Weighted(entries))
         }
         Feature::SimpleBlock {
             to_place,

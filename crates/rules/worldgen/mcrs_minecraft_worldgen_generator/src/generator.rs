@@ -100,15 +100,7 @@ use mcrs_voxel::{BlockPos, BoundingBox};
 pub enum Generator {
     Ore(CompiledOre),
     Tree(Box<CompiledTree>),
-    RandomSelector {
-        features: Vec<(f32, Nested)>,
-        default: Box<Nested>,
-    },
-    WeightedRandomSelector(Vec<(i32, Nested)>),
-    RandomBooleanSelector {
-        feature_true: Box<Nested>,
-        feature_false: Box<Nested>,
-    },
+    Selector(Selector),
     FallenTree(Box<CompiledFallenTree>),
     RootSystem {
         config: Box<CompiledRootSystem>,
@@ -172,9 +164,88 @@ pub enum Generator {
     Fossil(Box<CompiledFossil>),
 }
 
+pub enum Selector {
+    Chance {
+        features: Vec<(f32, Nested)>,
+        default: Box<Nested>,
+    },
+    Weighted(Vec<(i32, Nested)>),
+    Coin {
+        heads: Box<Nested>,
+        tails: Box<Nested>,
+    },
+}
+
+impl Selector {
+    fn pick(&self, rng: &mut impl Random) -> Option<&Nested> {
+        match self {
+            Selector::Chance { features, default } => Some(
+                features
+                    .iter()
+                    .find(|(chance, _)| rng.next_f32() < *chance)
+                    .map_or(default, |(_, nested)| nested),
+            ),
+            Selector::Weighted(features) => {
+                pick_weighted_by(features, |(weight, _)| *weight, rng).map(|(_, nested)| nested)
+            }
+            Selector::Coin { heads, tails } => Some(if rng.next_bool() { heads } else { tails }),
+        }
+    }
+}
+
 pub struct CompiledTemplateFeature {
     pub(crate) entries: Vec<(i32, FrozenTemplate, Vec<Rotation>)>,
     pub(crate) chain: CompiledChain,
+}
+
+impl CompiledTemplateFeature {
+    fn place<W: WorldGenVolume>(
+        &self,
+        site: &mut Site<'_, W>,
+        at: BlockPos,
+        spawns: &mut Vec<GeneratedEntity>,
+    ) -> bool {
+        let Some((_, template, rotations)) =
+            pick_weighted_by(&self.entries, |(weight, _, _)| *weight, site.rng)
+        else {
+            return false;
+        };
+        if rotations.is_empty() {
+            return false;
+        }
+        let Some(&rotation) =
+            rotations.get(site.rng.next_i32_bound(rotations.len() as i32) as usize)
+        else {
+            return false;
+        };
+        let [size_x, _, size_z] = template.size.map(i32::from);
+        let position = *at
+            + rotation.rotate(Direction::West).normal() * (size_x / 2)
+            + rotation.rotate(Direction::North).normal() * (size_z / 2);
+        if template.palettes.is_empty() {
+            return false;
+        }
+        let palette = site.rng.next_i32_bound(template.palettes.len() as i32) as usize;
+        place_template(
+            &Placement {
+                template,
+                jigsaws: &[],
+                palette,
+                position,
+                reference: position,
+                rotation,
+                mirror: Mirror::None,
+                pivot: IVec3::ZERO,
+                random: SettingsRandom::Stream,
+                clip: None,
+                chain: &self.chain,
+                liquid: LiquidSettings::ApplyWaterlogging,
+                entities: EntitySpawning::Skip,
+            },
+            site,
+            spawns,
+        )
+    }
 }
 
 pub struct CompiledFossil {
@@ -205,6 +276,15 @@ pub struct Run<'a> {
     pub nested: &'a mut Vec<PlacerBuffers>,
     pub ore: &'a mut OreBuffers,
     pub tree: &'a mut Vec<TreeBuffers>,
+}
+
+impl Run<'_> {
+    fn with_tree_buffers<T>(&mut self, grow: impl FnOnce(&mut Self, &mut TreeBuffers) -> T) -> T {
+        let mut buffers = self.tree.pop().unwrap_or_default();
+        let grown = grow(self, &mut buffers);
+        self.tree.push(buffers);
+        grown
+    }
 }
 
 struct TreeRun<'r, 'a, 'c, C> {
@@ -244,7 +324,6 @@ impl Nested {
 }
 
 impl Generator {
-    #[expect(clippy::too_many_lines, reason = "one arm per generator kind")]
     pub fn place<W: WorldGenVolume>(
         &self,
         run: &mut Run,
@@ -254,45 +333,15 @@ impl Generator {
     ) -> bool {
         match self {
             Generator::Ore(ore) => place_modern_ore(ore, site, at, run.ore),
-            Generator::Tree(tree) => {
-                let mut buffers = run.tree.pop().unwrap_or_default();
-                let placed =
-                    place_tree::<W>(tree, site, &mut TreeRun { run, carries }, &mut buffers, at);
-                run.tree.push(buffers);
-                placed
-            }
-            Generator::RandomSelector { features, default } => {
-                for (chance, nested) in features {
-                    if site.rng.next_f32() < *chance {
-                        return nested.place(run, site, at, carries);
-                    }
-                }
-                default.place(run, site, at, carries)
-            }
-            Generator::WeightedRandomSelector(features) => {
-                match pick_weighted_by(features, |(weight, _)| *weight, site.rng) {
-                    Some((_, nested)) => nested.place(run, site, at, carries),
-                    None => false,
-                }
-            }
-            Generator::RandomBooleanSelector {
-                feature_true,
-                feature_false,
-            } => {
-                let nested = if site.rng.next_bool() {
-                    feature_true
-                } else {
-                    feature_false
-                };
-                nested.place(run, site, at, carries)
-            }
-            Generator::FallenTree(tree) => {
-                let mut buffers = run.tree.pop().unwrap_or_default();
-                let placed =
-                    place_fallen_tree(tree, site, &mut TreeRun { run, carries }, &mut buffers, at);
-                run.tree.push(buffers);
-                placed
-            }
+            Generator::Tree(tree) => run.with_tree_buffers(|run, buffers| {
+                place_tree::<W>(tree, site, &mut TreeRun { run, carries }, buffers, at)
+            }),
+            Generator::Selector(selector) => selector
+                .pick(site.rng)
+                .is_some_and(|nested| nested.place(run, site, at, carries)),
+            Generator::FallenTree(tree) => run.with_tree_buffers(|run, buffers| {
+                place_fallen_tree(tree, site, &mut TreeRun { run, carries }, buffers, at)
+            }),
             Generator::RootSystem { config, feature } => {
                 place_root_system(config, site, at, |site, pos| {
                     feature.place(run, site, pos, carries)
@@ -314,12 +363,11 @@ impl Generator {
                 .all(|nested| nested.place(run, site, at, carries)),
             Generator::ScatteredOre(ore) => ore.place_scattered(site, at),
             Generator::VegetationPatch { config, feature } => {
-                let mut buffers = run.tree.pop().unwrap_or_default();
-                let placed = place_vegetation_patch(config, site, &mut buffers, at, |site, pos| {
-                    feature.place(run, site, pos, carries)
-                });
-                run.tree.push(buffers);
-                placed
+                run.with_tree_buffers(|run, buffers| {
+                    place_vegetation_patch(config, site, buffers, at, |site, pos| {
+                        feature.place(run, site, pos, carries)
+                    })
+                })
             }
             Generator::Disk(config) => place_disk(config, site, at),
             Generator::BlockBlob(config) => place_block_blob(config, site, at),
@@ -371,58 +419,12 @@ impl Generator {
             Generator::EndSpikes(config) => place_end_spike(config, site, at),
             Generator::FillLayer(config) => place_fill_layer(config, site, at),
             Generator::BetaPopulate(populate) => {
-                apply_beta_ores_in(
-                    site,
-                    at.x >> 4,
-                    at.z >> 4,
-                    populate.world_seed,
-                    &populate.ids,
-                );
+                let (x, z) = (at.x >> 4, at.z >> 4);
+                apply_beta_ores_in(site, x, z, populate.world_seed, &populate.ids);
                 true
             }
             Generator::ReplaceSingleBlock(config) => config.place_single(site, at),
-            Generator::Template(config) => {
-                let Some((_, template, rotations)) =
-                    pick_weighted_by(&config.entries, |(weight, _, _)| *weight, site.rng)
-                else {
-                    return false;
-                };
-                if rotations.is_empty() {
-                    return false;
-                }
-                let Some(&rotation) =
-                    rotations.get(site.rng.next_i32_bound(rotations.len() as i32) as usize)
-                else {
-                    return false;
-                };
-                let [size_x, _, size_z] = template.size.map(i32::from);
-                let position = *at
-                    + rotation.rotate(Direction::West).normal() * (size_x / 2)
-                    + rotation.rotate(Direction::North).normal() * (size_z / 2);
-                if template.palettes.is_empty() {
-                    return false;
-                }
-                let palette = site.rng.next_i32_bound(template.palettes.len() as i32) as usize;
-                place_template(
-                    &Placement {
-                        template,
-                        jigsaws: &[],
-                        palette,
-                        position,
-                        reference: position,
-                        rotation,
-                        mirror: Mirror::None,
-                        pivot: IVec3::ZERO,
-                        random: SettingsRandom::Stream,
-                        clip: None,
-                        chain: &config.chain,
-                        liquid: LiquidSettings::ApplyWaterlogging,
-                        entities: EntitySpawning::Skip,
-                    },
-                    site,
-                    &mut run.spawns,
-                )
-            }
+            Generator::Template(config) => config.place(site, at, &mut run.spawns),
             Generator::Fossil(config) => place_fossil(config, site, at, &mut run.spawns),
         }
     }

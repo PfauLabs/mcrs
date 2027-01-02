@@ -10,7 +10,7 @@ use mcrs_minecraft_codec::Holder;
 
 use mcrs_minecraft_worldgen_feature::proto::Feature;
 
-use mcrs_minecraft_worldgen_generator::generator::{Generator, Nested};
+use mcrs_minecraft_worldgen_generator::generator::{Generator, Nested, Selector};
 
 use mcrs_minecraft_registry_fixtures::biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::{
@@ -26,16 +26,13 @@ const EXPECTED_MISSING: [&str; 0] = [];
 fn places_something(generator: &Generator) -> bool {
     let nested = |nested: &Nested| nested.generator.as_ref().is_some_and(places_something);
     match generator {
-        Generator::RandomSelector { features, default } => {
+        Generator::Selector(Selector::Chance { features, default }) => {
             features.iter().any(|(_, feature)| nested(feature)) || nested(default)
         }
-        Generator::WeightedRandomSelector(features) => {
+        Generator::Selector(Selector::Weighted(features)) => {
             features.iter().any(|(_, feature)| nested(feature))
         }
-        Generator::RandomBooleanSelector {
-            feature_true,
-            feature_false,
-        } => nested(feature_true) || nested(feature_false),
+        Generator::Selector(Selector::Coin { heads, tails }) => nested(heads) || nested(tails),
         Generator::Overlay(features) | Generator::Sequence(features) => features.iter().any(nested),
         Generator::CoralTree(feature) | Generator::CoralClaw(feature) => nested(feature),
         Generator::NoOp => false,
