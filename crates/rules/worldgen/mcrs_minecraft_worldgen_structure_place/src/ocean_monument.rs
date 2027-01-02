@@ -65,6 +65,46 @@ const SOUTH: Direction = Direction::South;
 const WEST: Direction = Direction::West;
 const EAST: Direction = Direction::East;
 
+#[derive(Clone, Copy)]
+struct Cell {
+    room: u8,
+    at: [i32; 3],
+}
+
+impl Cell {
+    fn doorway(self, side: Direction) -> Option<([i32; 3], [i32; 3])> {
+        let [x, y, z] = self.at;
+        let (low, high) = (y + 1, y + 2);
+        match side {
+            SOUTH => Some(([x + 3, low, z], [x + 4, high, z])),
+            NORTH => Some(([x + 3, low, z + 7], [x + 4, high, z + 7])),
+            WEST => Some(([x, low, z + 3], [x, high, z + 4])),
+            EAST => Some(([x + 7, low, z + 3], [x + 7, high, z + 4])),
+            DOWN | UP => None,
+        }
+    }
+}
+
+struct Shell<'a> {
+    cells: &'a [Cell],
+    far: [i32; 2],
+}
+
+impl Shell<'_> {
+    fn is_outer(&self, cell: Cell, side: Direction) -> bool {
+        let [far_x, far_z] = self.far;
+        match side {
+            SOUTH => cell.at[2] == 0,
+            NORTH => cell.at[2] + 7 == far_z,
+            WEST => cell.at[0] == 0,
+            EAST => cell.at[0] + 7 == far_x,
+            DOWN | UP => false,
+        }
+    }
+}
+
+const SIDES: [Direction; 4] = [SOUTH, NORTH, WEST, EAST];
+
 struct Room<'a, 'b, W: WorldGenVolume> {
     b: &'a OceanMonumentBlocks,
     c: PieceCanvas<'b, W>,
@@ -154,6 +194,75 @@ impl<W: WorldGenVolume> Room<'_, '_, W> {
                 .solid(&light, [xo + 5, 0, zo + 3], [xo + 5, 0, zo + 4]);
         } else {
             self.c.solid(&gray, [xo, 0, zo], [xo + 7, 0, zo + 7]);
+        }
+    }
+
+    fn floors_and_ceilings(&mut self, shell: &Shell) {
+        let gray = self.b.gray;
+        for cell in shell.cells.iter().rev() {
+            let [x, y, z] = cell.at;
+            if y == 0 && self.above_ground_floor(cell.room) {
+                self.default_floor(x, z, self.open(cell.room, DOWN));
+            }
+        }
+        let [far_x, far_z] = shell.far;
+        for cell in shell.cells {
+            let [x, y, z] = cell.at;
+            if !self.has_up(cell.room) {
+                self.box_on_fill_only(
+                    [x.max(1), y + 4, z.max(1)],
+                    [(x + 7).min(far_x - 1), y + 4, (z + 7).min(far_z - 1)],
+                    &gray,
+                );
+            }
+        }
+    }
+
+    fn ring(&mut self, state: &Oriented, y: i32, [far_x, far_z]: [i32; 2]) {
+        self.c.solid(state, [0, y, 0], [0, y, far_z]);
+        self.c.solid(state, [far_x, y, 0], [far_x, y, far_z]);
+        self.c.solid(state, [1, y, 0], [far_x - 1, y, 0]);
+        self.c.solid(state, [1, y, far_z], [far_x - 1, y, far_z]);
+    }
+
+    fn walls(&mut self, band: &Oriented, courses: impl IntoIterator<Item = i32>, far: [i32; 2]) {
+        let light = self.b.light;
+        for y in courses {
+            self.ring(if y == 2 || y == 6 { band } else { &light }, y, far);
+        }
+    }
+
+    fn open_doorway(&mut self, cell: Cell, side: Direction) {
+        if self.open(cell.room, side)
+            && let Some((min, max)) = cell.doorway(side)
+        {
+            self.water_box(min, max);
+        }
+    }
+
+    fn open_doorways(&mut self, shell: &Shell) {
+        for cell in shell.cells {
+            for side in SIDES {
+                if shell.is_outer(*cell, side) {
+                    self.open_doorway(*cell, side);
+                }
+            }
+        }
+    }
+
+    fn dark_walls(&mut self, cell: Cell, far: [i32; 2]) {
+        let black = self.b.black;
+        self.walls(&black, 1..=3, far);
+        for (min, max) in SIDES.into_iter().filter_map(|side| cell.doorway(side)) {
+            self.c.solid(&black, min, max);
+        }
+    }
+
+    fn roof_edge(&mut self, x: i32, inward: i32, y: i32, back: i32) {
+        let light = self.b.light;
+        for i in 0..4 {
+            let x = x + inward * i;
+            self.c.solid(&light, [x, y + i, 21], [x, y + i, back - i]);
         }
     }
 
@@ -444,16 +553,11 @@ fn lower_wall<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
         r.c.solid(&gray, [0, 0, 21], [6, 0, 57]);
         r.water_box([0, 1, 21], [6, 7, 57]);
         r.c.solid(&gray, [4, 4, 21], [6, 4, 53]);
-        for i in 0..4 {
-            r.c.solid(&light, [i, i + 1, 21], [i, i + 1, 57 - i]);
-        }
+        r.roof_edge(0, 1, 1, 57);
         for z in (23..53).step_by(3) {
             r.place(&light, 5, 5, z);
         }
         r.place(&light, 5, 5, 52);
-        for i in 0..4 {
-            r.c.solid(&light, [i, i + 1, 21], [i, i + 1, 57 - i]);
-        }
         r.c.solid(&gray, [4, 1, 52], [6, 3, 52]);
         r.c.solid(&gray, [5, 1, 51], [5, 3, 53]);
     }
@@ -461,9 +565,7 @@ fn lower_wall<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
         r.c.solid(&gray, [51, 0, 21], [57, 0, 57]);
         r.water_box([51, 1, 21], [57, 7, 57]);
         r.c.solid(&gray, [51, 4, 21], [53, 4, 53]);
-        for i in 0..4 {
-            r.c.solid(&light, [57 - i, i + 1, 21], [57 - i, i + 1, 57 - i]);
-        }
+        r.roof_edge(57, -1, 1, 57);
         for z in (23..53).step_by(3) {
             r.place(&light, 52, 5, z);
         }
@@ -538,9 +640,7 @@ fn upper_wall<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
         r.water_box([14, 1, 22], [20, 14, 43]);
         r.c.solid(&gray, [18, 12, 22], [20, 12, 39]);
         r.c.solid(&light, [18, 12, 21], [20, 12, 21]);
-        for i in 0..4 {
-            r.c.solid(&light, [i + 14, i + 9, 21], [i + 14, i + 9, 43 - i]);
-        }
+        r.roof_edge(14, 1, 9, 43);
         for z in (23..=39).step_by(3) {
             r.place(&light, 19, 13, z);
         }
@@ -550,9 +650,7 @@ fn upper_wall<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
         r.water_box([37, 1, 22], [43, 14, 43]);
         r.c.solid(&gray, [37, 12, 22], [39, 12, 39]);
         r.c.solid(&light, [37, 12, 21], [39, 12, 21]);
-        for i in 0..4 {
-            r.c.solid(&light, [43 - i, i + 9, 21], [43 - i, i + 9, 43 - i]);
-        }
+        r.roof_edge(43, -1, 9, 43);
         for z in (23..=39).step_by(3) {
             r.place(&light, 38, 13, z);
         }
@@ -573,10 +671,7 @@ fn upper_wall<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
 fn core_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
     let (gray, light, black, lamp, gold) = (r.b.gray, r.b.light, r.b.black, r.b.lamp, r.b.gold);
     r.box_on_fill_only([1, 8, 0], [14, 8, 14], &gray);
-    r.c.solid(&light, [0, 7, 0], [0, 7, 15]);
-    r.c.solid(&light, [15, 7, 0], [15, 7, 15]);
-    r.c.solid(&light, [1, 7, 0], [15, 7, 0]);
-    r.c.solid(&light, [1, 7, 15], [14, 7, 15]);
+    r.ring(&light, 7, [15, 15]);
     for y in 1..=6 {
         let block = if y == 2 || y == 6 { gray } else { light };
         for x in (0..=15).step_by(15) {
@@ -636,51 +731,27 @@ fn double_x_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, west: u8) {
     let Some(east) = r.past(west, EAST) else {
         return;
     };
-    if r.above_ground_floor(west) {
-        r.default_floor(8, 0, r.open(east, DOWN));
-        r.default_floor(0, 0, r.open(west, DOWN));
-    }
-    if !r.has_up(west) {
-        r.box_on_fill_only([1, 4, 1], [7, 4, 6], &gray);
-    }
-    if !r.has_up(east) {
-        r.box_on_fill_only([8, 4, 1], [14, 4, 6], &gray);
-    }
-    r.c.solid(&light, [0, 3, 0], [0, 3, 7]);
-    r.c.solid(&light, [15, 3, 0], [15, 3, 7]);
-    r.c.solid(&light, [1, 3, 0], [15, 3, 0]);
-    r.c.solid(&light, [1, 3, 7], [14, 3, 7]);
-    r.c.solid(&gray, [0, 2, 0], [0, 2, 7]);
-    r.c.solid(&gray, [15, 2, 0], [15, 2, 7]);
-    r.c.solid(&gray, [1, 2, 0], [15, 2, 0]);
-    r.c.solid(&gray, [1, 2, 7], [14, 2, 7]);
-    r.c.solid(&light, [0, 1, 0], [0, 1, 7]);
-    r.c.solid(&light, [15, 1, 0], [15, 1, 7]);
-    r.c.solid(&light, [1, 1, 0], [15, 1, 0]);
-    r.c.solid(&light, [1, 1, 7], [14, 1, 7]);
+    let shell = Shell {
+        cells: &[
+            Cell {
+                room: west,
+                at: [0, 0, 0],
+            },
+            Cell {
+                room: east,
+                at: [8, 0, 0],
+            },
+        ],
+        far: [15, 7],
+    };
+    r.floors_and_ceilings(&shell);
+    r.walls(&gray, (1..=3).rev(), shell.far);
     r.c.solid(&light, [5, 1, 0], [10, 1, 4]);
     r.c.solid(&gray, [6, 2, 0], [9, 2, 3]);
     r.c.solid(&light, [5, 3, 0], [10, 3, 4]);
     r.place(&lamp, 6, 2, 3);
     r.place(&lamp, 9, 2, 3);
-    if r.open(west, SOUTH) {
-        r.water_box([3, 1, 0], [4, 2, 0]);
-    }
-    if r.open(west, NORTH) {
-        r.water_box([3, 1, 7], [4, 2, 7]);
-    }
-    if r.open(west, WEST) {
-        r.water_box([0, 1, 3], [0, 2, 4]);
-    }
-    if r.open(east, SOUTH) {
-        r.water_box([11, 1, 0], [12, 2, 0]);
-    }
-    if r.open(east, NORTH) {
-        r.water_box([11, 1, 7], [12, 2, 7]);
-    }
-    if r.open(east, EAST) {
-        r.water_box([15, 1, 3], [15, 2, 4]);
-    }
+    r.open_doorways(&shell);
 }
 
 fn double_xy_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, west: u8) {
@@ -694,23 +765,29 @@ fn double_xy_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, west: u8) {
     let Some(east_up) = r.past(east, UP) else {
         return;
     };
-    if r.above_ground_floor(west) {
-        r.default_floor(8, 0, r.open(east, DOWN));
-        r.default_floor(0, 0, r.open(west, DOWN));
-    }
-    if !r.has_up(west_up) {
-        r.box_on_fill_only([1, 8, 1], [7, 8, 6], &gray);
-    }
-    if !r.has_up(east_up) {
-        r.box_on_fill_only([8, 8, 1], [14, 8, 6], &gray);
-    }
-    for y in 1..=7 {
-        let block = if y == 2 || y == 6 { gray } else { light };
-        r.c.solid(&block, [0, y, 0], [0, y, 7]);
-        r.c.solid(&block, [15, y, 0], [15, y, 7]);
-        r.c.solid(&block, [1, y, 0], [15, y, 0]);
-        r.c.solid(&block, [1, y, 7], [14, y, 7]);
-    }
+    let shell = Shell {
+        cells: &[
+            Cell {
+                room: west,
+                at: [0, 0, 0],
+            },
+            Cell {
+                room: east,
+                at: [8, 0, 0],
+            },
+            Cell {
+                room: west_up,
+                at: [0, 4, 0],
+            },
+            Cell {
+                room: east_up,
+                at: [8, 4, 0],
+            },
+        ],
+        far: [15, 7],
+    };
+    r.floors_and_ceilings(&shell);
+    r.walls(&gray, 1..=7, shell.far);
     for (min, max) in [
         ([2, 1, 3], [2, 7, 4]),
         ([3, 1, 2], [4, 7, 2]),
@@ -738,55 +815,28 @@ fn double_xy_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, west: u8) {
     r.place(&lamp, 5, 4, 5);
     r.place(&lamp, 10, 4, 2);
     r.place(&lamp, 10, 4, 5);
-    if r.open(west, SOUTH) {
-        r.water_box([3, 1, 0], [4, 2, 0]);
-    }
-    if r.open(west, NORTH) {
-        r.water_box([3, 1, 7], [4, 2, 7]);
-    }
-    if r.open(west, WEST) {
-        r.water_box([0, 1, 3], [0, 2, 4]);
-    }
-    if r.open(east, SOUTH) {
-        r.water_box([11, 1, 0], [12, 2, 0]);
-    }
-    if r.open(east, NORTH) {
-        r.water_box([11, 1, 7], [12, 2, 7]);
-    }
-    if r.open(east, EAST) {
-        r.water_box([15, 1, 3], [15, 2, 4]);
-    }
-    if r.open(west_up, SOUTH) {
-        r.water_box([3, 5, 0], [4, 6, 0]);
-    }
-    if r.open(west_up, NORTH) {
-        r.water_box([3, 5, 7], [4, 6, 7]);
-    }
-    if r.open(west_up, WEST) {
-        r.water_box([0, 5, 3], [0, 6, 4]);
-    }
-    if r.open(east_up, SOUTH) {
-        r.water_box([11, 5, 0], [12, 6, 0]);
-    }
-    if r.open(east_up, NORTH) {
-        r.water_box([11, 5, 7], [12, 6, 7]);
-    }
-    if r.open(east_up, EAST) {
-        r.water_box([15, 5, 3], [15, 6, 4]);
-    }
+    r.open_doorways(&shell);
 }
 
 fn double_y_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
     let (gray, light) = (r.b.gray, r.b.light);
-    if r.above_ground_floor(room) {
-        r.default_floor(0, 0, r.open(room, DOWN));
-    }
     let Some(above) = r.past(room, UP) else {
         return;
     };
-    if !r.has_up(above) {
-        r.box_on_fill_only([1, 8, 1], [6, 8, 6], &gray);
-    }
+    let shell = Shell {
+        cells: &[
+            Cell {
+                room,
+                at: [0, 0, 0],
+            },
+            Cell {
+                room: above,
+                at: [0, 4, 0],
+            },
+        ],
+        far: [7, 7],
+    };
+    r.floors_and_ceilings(&shell);
     for (min, max) in [
         ([0, 4, 0], [0, 4, 7]),
         ([7, 4, 0], [7, 4, 7]),
@@ -852,74 +902,45 @@ fn double_yz_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, south: u8) {
     let Some(south_up) = r.past(south, UP) else {
         return;
     };
-    if r.above_ground_floor(south) {
-        r.default_floor(0, 8, r.open(north, DOWN));
-        r.default_floor(0, 0, r.open(south, DOWN));
-    }
-    if !r.has_up(south_up) {
-        r.box_on_fill_only([1, 8, 1], [6, 8, 7], &gray);
-    }
-    if !r.has_up(north_up) {
-        r.box_on_fill_only([1, 8, 8], [6, 8, 14], &gray);
-    }
-    for y in 1..=7 {
-        let block = if y == 2 || y == 6 { gray } else { light };
-        r.c.solid(&block, [0, y, 0], [0, y, 15]);
-        r.c.solid(&block, [7, y, 0], [7, y, 15]);
-        r.c.solid(&block, [1, y, 0], [6, y, 0]);
-        r.c.solid(&block, [1, y, 15], [6, y, 15]);
-    }
+    let shell = Shell {
+        cells: &[
+            Cell {
+                room: south,
+                at: [0, 0, 0],
+            },
+            Cell {
+                room: north,
+                at: [0, 0, 8],
+            },
+            Cell {
+                room: south_up,
+                at: [0, 4, 0],
+            },
+            Cell {
+                room: north_up,
+                at: [0, 4, 8],
+            },
+        ],
+        far: [7, 15],
+    };
+    r.floors_and_ceilings(&shell);
+    r.walls(&gray, 1..=7, shell.far);
     for y in 1..=7 {
         let block = if y == 2 || y == 6 { lamp } else { black };
         r.c.solid(&block, [3, y, 7], [4, y, 8]);
     }
-    if r.open(south, SOUTH) {
-        r.water_box([3, 1, 0], [4, 2, 0]);
-    }
-    if r.open(south, EAST) {
-        r.water_box([7, 1, 3], [7, 2, 4]);
-    }
-    if r.open(south, WEST) {
-        r.water_box([0, 1, 3], [0, 2, 4]);
-    }
-    if r.open(north, NORTH) {
-        r.water_box([3, 1, 15], [4, 2, 15]);
-    }
-    if r.open(north, WEST) {
-        r.water_box([0, 1, 11], [0, 2, 12]);
-    }
-    if r.open(north, EAST) {
-        r.water_box([7, 1, 11], [7, 2, 12]);
-    }
-    if r.open(south_up, SOUTH) {
-        r.water_box([3, 5, 0], [4, 6, 0]);
-    }
-    if r.open(south_up, EAST) {
-        r.water_box([7, 5, 3], [7, 6, 4]);
-        r.c.solid(&light, [5, 4, 2], [6, 4, 5]);
-        r.c.solid(&light, [6, 1, 2], [6, 3, 2]);
-        r.c.solid(&light, [6, 1, 5], [6, 3, 5]);
-    }
-    if r.open(south_up, WEST) {
-        r.water_box([0, 5, 3], [0, 6, 4]);
-        r.c.solid(&light, [1, 4, 2], [2, 4, 5]);
-        r.c.solid(&light, [1, 1, 2], [1, 3, 2]);
-        r.c.solid(&light, [1, 1, 5], [1, 3, 5]);
-    }
-    if r.open(north_up, NORTH) {
-        r.water_box([3, 5, 15], [4, 6, 15]);
-    }
-    if r.open(north_up, WEST) {
-        r.water_box([0, 5, 11], [0, 6, 12]);
-        r.c.solid(&light, [1, 4, 10], [2, 4, 13]);
-        r.c.solid(&light, [1, 1, 10], [1, 3, 10]);
-        r.c.solid(&light, [1, 1, 13], [1, 3, 13]);
-    }
-    if r.open(north_up, EAST) {
-        r.water_box([7, 5, 11], [7, 6, 12]);
-        r.c.solid(&light, [5, 4, 10], [6, 4, 13]);
-        r.c.solid(&light, [6, 1, 10], [6, 3, 10]);
-        r.c.solid(&light, [6, 1, 13], [6, 3, 13]);
+    r.open_doorways(&shell);
+    for (cell, side, near, post, z) in [
+        (south_up, EAST, 5, 6, 2),
+        (south_up, WEST, 1, 1, 2),
+        (north_up, WEST, 1, 1, 10),
+        (north_up, EAST, 5, 6, 10),
+    ] {
+        if r.open(cell, side) {
+            r.c.solid(&light, [near, 4, z], [near + 1, 4, z + 3]);
+            r.c.solid(&light, [post, 1, z], [post, 3, z]);
+            r.c.solid(&light, [post, 1, z + 3], [post, 3, z + 3]);
+        }
     }
 }
 
@@ -928,29 +949,22 @@ fn double_z_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, south: u8) {
     let Some(north) = r.past(south, NORTH) else {
         return;
     };
-    if r.above_ground_floor(south) {
-        r.default_floor(0, 8, r.open(north, DOWN));
-        r.default_floor(0, 0, r.open(south, DOWN));
-    }
-    if !r.has_up(south) {
-        r.box_on_fill_only([1, 4, 1], [6, 4, 7], &gray);
-    }
-    if !r.has_up(north) {
-        r.box_on_fill_only([1, 4, 8], [6, 4, 14], &gray);
-    }
-    r.c.solid(&light, [0, 3, 0], [0, 3, 15]);
-    r.c.solid(&light, [7, 3, 0], [7, 3, 15]);
-    r.c.solid(&light, [1, 3, 0], [7, 3, 0]);
-    r.c.solid(&light, [1, 3, 15], [6, 3, 15]);
-    r.c.solid(&gray, [0, 2, 0], [0, 2, 15]);
-    r.c.solid(&gray, [7, 2, 0], [7, 2, 15]);
-    r.c.solid(&gray, [1, 2, 0], [7, 2, 0]);
-    r.c.solid(&gray, [1, 2, 15], [6, 2, 15]);
+    let shell = Shell {
+        cells: &[
+            Cell {
+                room: south,
+                at: [0, 0, 0],
+            },
+            Cell {
+                room: north,
+                at: [0, 0, 8],
+            },
+        ],
+        far: [7, 15],
+    };
+    r.floors_and_ceilings(&shell);
+    r.walls(&gray, (1..=3).rev(), shell.far);
     for (min, max) in [
-        ([0, 1, 0], [0, 1, 15]),
-        ([7, 1, 0], [7, 1, 15]),
-        ([1, 1, 0], [7, 1, 0]),
-        ([1, 1, 15], [6, 1, 15]),
         ([1, 1, 1], [1, 1, 2]),
         ([6, 1, 1], [6, 1, 2]),
         ([1, 3, 1], [1, 3, 2]),
@@ -978,24 +992,7 @@ fn double_z_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, south: u8) {
     r.place(&light, 5, 3, 5);
     r.place(&light, 2, 3, 10);
     r.place(&light, 5, 3, 10);
-    if r.open(south, SOUTH) {
-        r.water_box([3, 1, 0], [4, 2, 0]);
-    }
-    if r.open(south, EAST) {
-        r.water_box([7, 1, 3], [7, 2, 4]);
-    }
-    if r.open(south, WEST) {
-        r.water_box([0, 1, 3], [0, 2, 4]);
-    }
-    if r.open(north, NORTH) {
-        r.water_box([3, 1, 15], [4, 2, 15]);
-    }
-    if r.open(north, WEST) {
-        r.water_box([0, 1, 11], [0, 2, 12]);
-    }
-    if r.open(north, EAST) {
-        r.water_box([7, 1, 11], [7, 2, 12]);
-    }
+    r.open_doorways(&shell);
 }
 
 fn entry_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
@@ -1013,9 +1010,13 @@ fn entry_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
     ] {
         r.c.solid(&light, min, max);
     }
-    if r.open(room, NORTH) {
-        r.water_box([3, 1, 7], [4, 2, 7]);
-    }
+    r.open_doorway(
+        Cell {
+            room,
+            at: [0, 0, 0],
+        },
+        NORTH,
+    );
     if r.open(room, WEST) {
         r.water_box([0, 1, 3], [1, 2, 4]);
     }
@@ -1031,10 +1032,7 @@ fn penthouse<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
     r.c.solid(&gray, [12, -1, 0], [13, -1, 11]);
     r.c.solid(&gray, [2, -1, 0], [11, -1, 1]);
     r.c.solid(&gray, [2, -1, 12], [11, -1, 13]);
-    r.c.solid(&light, [0, 0, 0], [0, 0, 13]);
-    r.c.solid(&light, [13, 0, 0], [13, 0, 13]);
-    r.c.solid(&light, [1, 0, 0], [12, 0, 0]);
-    r.c.solid(&light, [1, 0, 13], [12, 0, 13]);
+    r.ring(&light, 0, [13, 13]);
     for i in (2..=11).step_by(3) {
         r.place(&lamp, 0, 0, i);
         r.place(&lamp, 13, 0, i);
@@ -1067,13 +1065,16 @@ fn penthouse<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
     reason = "one case per room design in the reference's order"
 )]
 fn simple_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8, main_design: i32) {
-    let (gray, light, black, lamp) = (r.b.gray, r.b.light, r.b.black, r.b.lamp);
-    if r.above_ground_floor(room) {
-        r.default_floor(0, 0, r.open(room, DOWN));
-    }
-    if !r.has_up(room) {
-        r.box_on_fill_only([1, 4, 1], [6, 4, 6], &gray);
-    }
+    let (gray, light, lamp) = (r.b.gray, r.b.light, r.b.lamp);
+    let cell = Cell {
+        room,
+        at: [0, 0, 0],
+    };
+    let shell = Shell {
+        cells: &[cell],
+        far: [7, 7],
+    };
+    r.floors_and_ceilings(&shell);
     let openings = r.room(room).map_or(0, |room| {
         room.has_opening.iter().filter(|open| **open).count()
     });
@@ -1177,34 +1178,8 @@ fn simple_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8, main_design
             r.c.solid(&light, [7, 1, 1], [7, 1, 6]);
         }
     } else if main_design == 2 {
-        r.c.solid(&light, [0, 1, 0], [0, 1, 7]);
-        r.c.solid(&light, [7, 1, 0], [7, 1, 7]);
-        r.c.solid(&light, [1, 1, 0], [6, 1, 0]);
-        r.c.solid(&light, [1, 1, 7], [6, 1, 7]);
-        r.c.solid(&black, [0, 2, 0], [0, 2, 7]);
-        r.c.solid(&black, [7, 2, 0], [7, 2, 7]);
-        r.c.solid(&black, [1, 2, 0], [6, 2, 0]);
-        r.c.solid(&black, [1, 2, 7], [6, 2, 7]);
-        r.c.solid(&light, [0, 3, 0], [0, 3, 7]);
-        r.c.solid(&light, [7, 3, 0], [7, 3, 7]);
-        r.c.solid(&light, [1, 3, 0], [6, 3, 0]);
-        r.c.solid(&light, [1, 3, 7], [6, 3, 7]);
-        r.c.solid(&black, [0, 1, 3], [0, 2, 4]);
-        r.c.solid(&black, [7, 1, 3], [7, 2, 4]);
-        r.c.solid(&black, [3, 1, 0], [4, 2, 0]);
-        r.c.solid(&black, [3, 1, 7], [4, 2, 7]);
-        if r.open(room, SOUTH) {
-            r.water_box([3, 1, 0], [4, 2, 0]);
-        }
-        if r.open(room, NORTH) {
-            r.water_box([3, 1, 7], [4, 2, 7]);
-        }
-        if r.open(room, WEST) {
-            r.water_box([0, 1, 3], [0, 2, 4]);
-        }
-        if r.open(room, EAST) {
-            r.water_box([7, 1, 3], [7, 2, 4]);
-        }
+        r.dark_walls(cell, shell.far);
+        r.open_doorways(&shell);
     }
     if centre_pillar {
         r.c.solid(&light, [3, 1, 3], [4, 1, 4]);
@@ -1214,13 +1189,16 @@ fn simple_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8, main_design
 }
 
 fn simple_top_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
-    let (gray, light, black, wet_sponge) = (r.b.gray, r.b.light, r.b.black, r.b.wet_sponge);
-    if r.above_ground_floor(room) {
-        r.default_floor(0, 0, r.open(room, DOWN));
-    }
-    if !r.has_up(room) {
-        r.box_on_fill_only([1, 4, 1], [6, 4, 6], &gray);
-    }
+    let wet_sponge = r.b.wet_sponge;
+    let cell = Cell {
+        room,
+        at: [0, 0, 0],
+    };
+    let shell = Shell {
+        cells: &[cell],
+        far: [7, 7],
+    };
+    r.floors_and_ceilings(&shell);
     for x in 1..=6 {
         for z in 1..=6 {
             if r.c.site.rng.next_i32_bound(3) != 0 {
@@ -1233,25 +1211,8 @@ fn simple_top_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
             }
         }
     }
-    r.c.solid(&light, [0, 1, 0], [0, 1, 7]);
-    r.c.solid(&light, [7, 1, 0], [7, 1, 7]);
-    r.c.solid(&light, [1, 1, 0], [6, 1, 0]);
-    r.c.solid(&light, [1, 1, 7], [6, 1, 7]);
-    r.c.solid(&black, [0, 2, 0], [0, 2, 7]);
-    r.c.solid(&black, [7, 2, 0], [7, 2, 7]);
-    r.c.solid(&black, [1, 2, 0], [6, 2, 0]);
-    r.c.solid(&black, [1, 2, 7], [6, 2, 7]);
-    r.c.solid(&light, [0, 3, 0], [0, 3, 7]);
-    r.c.solid(&light, [7, 3, 0], [7, 3, 7]);
-    r.c.solid(&light, [1, 3, 0], [6, 3, 0]);
-    r.c.solid(&light, [1, 3, 7], [6, 3, 7]);
-    r.c.solid(&black, [0, 1, 3], [0, 2, 4]);
-    r.c.solid(&black, [7, 1, 3], [7, 2, 4]);
-    r.c.solid(&black, [3, 1, 0], [4, 2, 0]);
-    r.c.solid(&black, [3, 1, 7], [4, 2, 7]);
-    if r.open(room, SOUTH) {
-        r.water_box([3, 1, 0], [4, 2, 0]);
-    }
+    r.dark_walls(cell, shell.far);
+    r.open_doorway(cell, SOUTH);
 }
 
 fn wing_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, main_design: i32) {

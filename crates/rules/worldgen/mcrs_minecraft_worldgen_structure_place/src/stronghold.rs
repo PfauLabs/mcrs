@@ -235,8 +235,8 @@ pub fn paint_stronghold<W: WorldGenVolume, R: Random>(
         StrongholdKind::Start | StrongholdKind::StairsDown => stairs_down(b, c, entry_door),
         StrongholdKind::Straight { left, right } => straight(b, c, entry_door, left, right),
         StrongholdKind::PrisonHall => prison_hall(b, c, entry_door),
-        StrongholdKind::LeftTurn => left_turn(b, c, entry_door),
-        StrongholdKind::RightTurn => right_turn(b, c, entry_door),
+        StrongholdKind::LeftTurn => turn(b, c, entry_door, left_exit_x(c.orientation)),
+        StrongholdKind::RightTurn => turn(b, c, entry_door, 4 - left_exit_x(c.orientation)),
         StrongholdKind::RoomCrossing { variant } => room_crossing(b, c, entry_door, variant),
         StrongholdKind::StraightStairsDown => straight_stairs_down(b, c, entry_door),
         StrongholdKind::FiveCrossing {
@@ -331,36 +331,22 @@ fn prison_hall<W: WorldGenVolume, R: Random>(
     c.place(&b.iron_door_west_upper, 4, 2, 8);
 }
 
-fn turns_left(orientation: Option<Orientation>) -> bool {
-    matches!(orientation, Some(Orientation::North | Orientation::East))
-}
-
-fn left_turn<W: WorldGenVolume, R: Random>(
-    b: &StrongholdBlocks,
-    c: &mut PieceCanvas<'_, W, R>,
-    entry_door: SmallDoor,
-) {
-    walls(b, c, [0, 0, 0], [4, 4, 4], AirPolicy::Skip);
-    door(b, c, entry_door, 1, 1, 0);
-    if turns_left(c.orientation) {
-        c.solid(&b.cave_air, [0, 1, 1], [0, 3, 3]);
-    } else {
-        c.solid(&b.cave_air, [4, 1, 1], [4, 3, 3]);
+fn left_exit_x(orientation: Option<Orientation>) -> i32 {
+    match orientation {
+        Some(Orientation::North | Orientation::East) => 0,
+        _ => 4,
     }
 }
 
-fn right_turn<W: WorldGenVolume, R: Random>(
+fn turn<W: WorldGenVolume, R: Random>(
     b: &StrongholdBlocks,
     c: &mut PieceCanvas<'_, W, R>,
     entry_door: SmallDoor,
+    exit_x: i32,
 ) {
     walls(b, c, [0, 0, 0], [4, 4, 4], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
-    if turns_left(c.orientation) {
-        c.solid(&b.cave_air, [4, 1, 1], [4, 3, 3]);
-    } else {
-        c.solid(&b.cave_air, [0, 1, 1], [0, 3, 3]);
-    }
+    c.solid(&b.cave_air, [exit_x, 1, 1], [exit_x, 3, 3]);
 }
 
 fn room_crossing<W: WorldGenVolume, R: Random>(
