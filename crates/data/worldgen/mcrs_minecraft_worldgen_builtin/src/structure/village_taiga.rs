@@ -1137,11 +1137,15 @@ fn taiga_tannery_1(c: &mut Canvas) {
     west_entrance(c, [1, 0, 5], COBBLE);
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one run of canvas calls in the template's order"
-)]
 fn temple_1(c: &mut Canvas) {
+    temple_1_ground(c);
+    temple_1_hall(c);
+    temple_1_tower(c);
+    temple_1_tower_roof(c);
+    temple_1_yard(c);
+}
+
+fn temple_1_ground(c: &mut Canvas) {
     let ground = [
         8, 8, 0, 10, 12, 0, 8, 12, 1, 4, 12, 2, 4, 12, 3, 1, 12, 4, 1, 12, 5, 1, 10, 6, 1, 9, 7, 1,
         9, 8, 0, 6, 9, 0, 7, 10,
@@ -1155,7 +1159,9 @@ fn temple_1(c: &mut Canvas) {
     c.place(&S.spruce_planks, 11, 0, 1);
     c.place(&S.path, 6, 0, 9);
     c.solid(&S.path, [5, 0, 10], [7, 0, 10]);
+}
 
+fn temple_1_hall(c: &mut Canvas) {
     c.boxes(&S.cobble, &[([1, 1, 4], [6, 3, 4]), ([1, 1, 5], [1, 3, 7])]);
     c.boxes(&S.cobble, &[([1, 1, 8], [7, 3, 8]), ([7, 1, 7], [7, 4, 7])]);
     let vault = Gable::new(X, [5, 7], [1, 6], 4, 2);
@@ -1171,7 +1177,9 @@ fn temple_1(c: &mut Canvas) {
     c.brewing_stand([2, 1, 6]);
     c.place(&wall_torch(East), 2, 4, 6);
     c.place(&wall_torch(West), 6, 4, 6);
+}
 
+fn temple_1_tower(c: &mut Canvas) {
     c.boxes(
         &S.cobble,
         &[([7, 1, 2], [9, 10, 2]), ([7, 1, 6], [9, 10, 6])],
@@ -1201,7 +1209,9 @@ fn temple_1(c: &mut Canvas) {
     c.place(&block(Block::PottedPoppy.as_static_str()), 9, 2, 4);
     c.place(&wall_torch(East), 7, 3, 5);
     c.fill(&S.wall_torch, [7, 9], 10, 4);
+}
 
+fn temple_1_tower_roof(c: &mut Canvas) {
     let wood = |axis| log(Block::SpruceWood.as_static_str(), axis);
     for z in [1, 7] {
         c.solid(&K.log_x, [7, 11, z], [9, 11, z]);
@@ -1226,7 +1236,9 @@ fn temple_1(c: &mut Canvas) {
     c.solid(&wood(X), [8, 13, 3], [8, 13, 5]);
     c.fill(&wood(Y), [7, 9], 13, [3, 5]);
     c.fill(&wood(Z), [7, 9], 13, 4);
+}
 
+fn temple_1_yard(c: &mut Canvas) {
     c.solid(&S.grass, [2, 1, 9], [4, 1, 9]);
     c.place(&trapdoor(West, "bottom"), 1, 1, 9);
     c.place(&trapdoor(East, "bottom"), 5, 1, 9);

@@ -125,40 +125,35 @@ impl DesertPyramidBlocks {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one run of canvas calls in the reference's order"
-)]
 pub fn paint_desert_pyramid<W: WorldGenVolume>(
     b: &DesertPyramidBlocks,
     c: &mut PieceCanvas<'_, W>,
 ) {
+    c.site.rng.next_i32_bound(3);
+    stepped_body(b, c);
+    towers(b, c);
+    entrance(b, c);
+    hall(b, c);
+    tower_stairs(b, c);
+    side_corridors(b, c);
+    floor_mosaic(b, c);
+    tower_patterns(b, c);
+    entrance_sign(b, c);
+    treasure_shaft(b, c);
+    let IVec3 { x, y, z } = CELLAR_CENTRE;
+    let centre = *c.world_pos(x, y, z);
+    let mut own = WorldgenRandom::over(own_random(c.site.rng, "desert_pyramid", centre));
+    add_cellar_stairs(b, c, &mut own);
+    add_cellar_room(b, c, &mut own);
+}
+
+fn stepped_body<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
     const W: i32 = DesertPyramidPiece::WIDTH;
     const D: i32 = DesertPyramidPiece::DEPTH;
-    c.site.rng.next_i32_bound(3);
-
-    c.generate_box(
-        [0, -4, 0],
-        [W - 1, 0, D - 1],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
+    c.solid(&b.sandstone, [0, -4, 0], [W - 1, 0, D - 1]);
     for i in 1..=9 {
-        c.generate_box(
-            [i, i, i],
-            [W - 1 - i, i, D - 1 - i],
-            &b.sandstone,
-            &b.sandstone,
-            AirPolicy::Place,
-        );
-        c.generate_box(
-            [i + 1, i, i + 1],
-            [W - 2 - i, i, D - 2 - i],
-            &b.air,
-            &b.air,
-            AirPolicy::Place,
-        );
+        c.solid(&b.sandstone, [i, i, i], [W - 1 - i, i, D - 1 - i]);
+        c.solid(&b.air, [i + 1, i, i + 1], [W - 2 - i, i, D - 2 - i]);
     }
     let sandstone = b.sandstone.unoriented();
     for x in 0..W {
@@ -166,15 +161,12 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
             c.fill_column_down(&b.replaceable_by_structures, sandstone, x, -5, z);
         }
     }
+}
 
+fn towers<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
+    const W: i32 = DesertPyramidPiece::WIDTH;
     c.generate_box([0, 0, 0], [4, 9, 4], &b.sandstone, &b.air, AirPolicy::Place);
-    c.generate_box(
-        [1, 10, 1],
-        [3, 10, 3],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
+    c.solid(&b.sandstone, [1, 10, 1], [3, 10, 3]);
     c.place(&b.stairs_north, 2, 10, 0);
     c.place(&b.stairs_south, 2, 10, 4);
     c.place(&b.stairs_east, 0, 10, 2);
@@ -186,17 +178,14 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
         &b.air,
         AirPolicy::Place,
     );
-    c.generate_box(
-        [W - 4, 10, 1],
-        [W - 2, 10, 3],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
+    c.solid(&b.sandstone, [W - 4, 10, 1], [W - 2, 10, 3]);
     c.place(&b.stairs_north, W - 3, 10, 0);
     c.place(&b.stairs_south, W - 3, 10, 4);
     c.place(&b.stairs_east, W - 5, 10, 2);
     c.place(&b.stairs_west, W - 1, 10, 2);
+}
+
+fn entrance<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
     c.generate_box(
         [8, 0, 0],
         [12, 4, 4],
@@ -204,7 +193,7 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
         &b.air,
         AirPolicy::Place,
     );
-    c.generate_box([9, 1, 0], [11, 3, 4], &b.air, &b.air, AirPolicy::Place);
+    c.solid(&b.air, [9, 1, 0], [11, 3, 4]);
     c.place(&b.cut_sandstone, 9, 1, 1);
     c.place(&b.cut_sandstone, 9, 2, 1);
     c.place(&b.cut_sandstone, 9, 3, 1);
@@ -213,7 +202,7 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
     c.place(&b.cut_sandstone, 11, 2, 1);
     c.place(&b.cut_sandstone, 11, 1, 1);
     c.generate_box([4, 1, 1], [8, 3, 3], &b.sandstone, &b.air, AirPolicy::Place);
-    c.generate_box([4, 1, 2], [8, 2, 2], &b.air, &b.air, AirPolicy::Place);
+    c.solid(&b.air, [4, 1, 2], [8, 2, 2]);
     c.generate_box(
         [12, 1, 1],
         [16, 3, 3],
@@ -221,152 +210,65 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
         &b.air,
         AirPolicy::Place,
     );
-    c.generate_box([12, 1, 2], [16, 2, 2], &b.air, &b.air, AirPolicy::Place);
-    c.generate_box(
-        [5, 4, 5],
-        [W - 6, 4, D - 6],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box([9, 4, 9], [11, 4, 11], &b.air, &b.air, AirPolicy::Place);
-    c.generate_box(
-        [8, 1, 8],
-        [8, 3, 8],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [12, 1, 8],
-        [12, 3, 8],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [8, 1, 12],
-        [8, 3, 12],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [12, 1, 12],
-        [12, 3, 12],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [1, 1, 5],
-        [4, 4, 11],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [W - 5, 1, 5],
-        [W - 2, 4, 11],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [6, 7, 9],
-        [6, 7, 11],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [W - 7, 7, 9],
-        [W - 7, 7, 11],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [5, 5, 9],
-        [5, 7, 11],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [W - 6, 5, 9],
-        [W - 6, 7, 11],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
+    c.solid(&b.air, [12, 1, 2], [16, 2, 2]);
+}
+
+fn hall<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
+    const W: i32 = DesertPyramidPiece::WIDTH;
+    const D: i32 = DesertPyramidPiece::DEPTH;
+    c.solid(&b.sandstone, [5, 4, 5], [W - 6, 4, D - 6]);
+    c.solid(&b.air, [9, 4, 9], [11, 4, 11]);
+    c.solid(&b.cut_sandstone, [8, 1, 8], [8, 3, 8]);
+    c.solid(&b.cut_sandstone, [12, 1, 8], [12, 3, 8]);
+    c.solid(&b.cut_sandstone, [8, 1, 12], [8, 3, 12]);
+    c.solid(&b.cut_sandstone, [12, 1, 12], [12, 3, 12]);
+    c.solid(&b.sandstone, [1, 1, 5], [4, 4, 11]);
+    c.solid(&b.sandstone, [W - 5, 1, 5], [W - 2, 4, 11]);
+    c.solid(&b.sandstone, [6, 7, 9], [6, 7, 11]);
+    c.solid(&b.sandstone, [W - 7, 7, 9], [W - 7, 7, 11]);
+    c.solid(&b.cut_sandstone, [5, 5, 9], [5, 7, 11]);
+    c.solid(&b.cut_sandstone, [W - 6, 5, 9], [W - 6, 7, 11]);
     c.place(&b.air, 5, 5, 10);
     c.place(&b.air, 5, 6, 10);
     c.place(&b.air, 6, 6, 10);
     c.place(&b.air, W - 6, 5, 10);
     c.place(&b.air, W - 6, 6, 10);
     c.place(&b.air, W - 7, 6, 10);
-    c.generate_box([2, 4, 4], [2, 6, 4], &b.air, &b.air, AirPolicy::Place);
-    c.generate_box(
-        [W - 3, 4, 4],
-        [W - 3, 6, 4],
-        &b.air,
-        &b.air,
-        AirPolicy::Place,
-    );
+}
+
+fn tower_stairs<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
+    const W: i32 = DesertPyramidPiece::WIDTH;
+    c.solid(&b.air, [2, 4, 4], [2, 6, 4]);
+    c.solid(&b.air, [W - 3, 4, 4], [W - 3, 6, 4]);
     c.place(&b.stairs_north, 2, 4, 5);
     c.place(&b.stairs_north, 2, 3, 4);
     c.place(&b.stairs_north, W - 3, 4, 5);
     c.place(&b.stairs_north, W - 3, 3, 4);
-    c.generate_box(
-        [1, 1, 3],
-        [2, 2, 3],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [W - 3, 1, 3],
-        [W - 2, 2, 3],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
+    c.solid(&b.sandstone, [1, 1, 3], [2, 2, 3]);
+    c.solid(&b.sandstone, [W - 3, 1, 3], [W - 2, 2, 3]);
     c.place(&b.sandstone, 1, 1, 2);
     c.place(&b.sandstone, W - 2, 1, 2);
     c.place(&b.sandstone_slab, 1, 2, 2);
     c.place(&b.sandstone_slab, W - 2, 2, 2);
     c.place(&b.stairs_west, 2, 1, 2);
     c.place(&b.stairs_east, W - 3, 1, 2);
-    c.generate_box(
-        [4, 3, 5],
-        [4, 3, 17],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [W - 5, 3, 5],
-        [W - 5, 3, 17],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box([3, 1, 5], [4, 2, 16], &b.air, &b.air, AirPolicy::Place);
-    c.generate_box(
-        [W - 6, 1, 5],
-        [W - 5, 2, 16],
-        &b.air,
-        &b.air,
-        AirPolicy::Place,
-    );
+}
+
+fn side_corridors<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
+    const W: i32 = DesertPyramidPiece::WIDTH;
+    c.solid(&b.sandstone, [4, 3, 5], [4, 3, 17]);
+    c.solid(&b.sandstone, [W - 5, 3, 5], [W - 5, 3, 17]);
+    c.solid(&b.air, [3, 1, 5], [4, 2, 16]);
+    c.solid(&b.air, [W - 6, 1, 5], [W - 5, 2, 16]);
     for z in (5..=17).step_by(2) {
         c.place(&b.cut_sandstone, 4, 1, z);
         c.place(&b.chiseled_sandstone, 4, 2, z);
         c.place(&b.cut_sandstone, W - 5, 1, z);
         c.place(&b.chiseled_sandstone, W - 5, 2, z);
     }
+}
 
+fn floor_mosaic<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
     c.place(&b.orange_terracotta, 10, 0, 7);
     c.place(&b.orange_terracotta, 10, 0, 8);
     c.place(&b.orange_terracotta, 9, 0, 9);
@@ -380,96 +282,55 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
     c.place(&b.orange_terracotta, 10, 0, 12);
     c.place(&b.orange_terracotta, 10, 0, 13);
     c.place(&b.blue_terracotta, 10, 0, 10);
+}
 
-    for x in [0, W - 1] {
-        c.place(&b.cut_sandstone, x, 2, 1);
-        c.place(&b.orange_terracotta, x, 2, 2);
-        c.place(&b.cut_sandstone, x, 2, 3);
-        c.place(&b.cut_sandstone, x, 3, 1);
-        c.place(&b.orange_terracotta, x, 3, 2);
-        c.place(&b.cut_sandstone, x, 3, 3);
-        c.place(&b.orange_terracotta, x, 4, 1);
-        c.place(&b.chiseled_sandstone, x, 4, 2);
-        c.place(&b.orange_terracotta, x, 4, 3);
-        c.place(&b.cut_sandstone, x, 5, 1);
-        c.place(&b.orange_terracotta, x, 5, 2);
-        c.place(&b.cut_sandstone, x, 5, 3);
-        c.place(&b.orange_terracotta, x, 6, 1);
-        c.place(&b.chiseled_sandstone, x, 6, 2);
-        c.place(&b.orange_terracotta, x, 6, 3);
-        c.place(&b.orange_terracotta, x, 7, 1);
-        c.place(&b.orange_terracotta, x, 7, 2);
-        c.place(&b.orange_terracotta, x, 7, 3);
-        c.place(&b.cut_sandstone, x, 8, 1);
-        c.place(&b.cut_sandstone, x, 8, 2);
-        c.place(&b.cut_sandstone, x, 8, 3);
-    }
-
-    for x in [2, W - 3] {
-        c.place(&b.cut_sandstone, x - 1, 2, 0);
-        c.place(&b.orange_terracotta, x, 2, 0);
-        c.place(&b.cut_sandstone, x + 1, 2, 0);
-        c.place(&b.cut_sandstone, x - 1, 3, 0);
-        c.place(&b.orange_terracotta, x, 3, 0);
-        c.place(&b.cut_sandstone, x + 1, 3, 0);
-        c.place(&b.orange_terracotta, x - 1, 4, 0);
-        c.place(&b.chiseled_sandstone, x, 4, 0);
-        c.place(&b.orange_terracotta, x + 1, 4, 0);
-        c.place(&b.cut_sandstone, x - 1, 5, 0);
-        c.place(&b.orange_terracotta, x, 5, 0);
-        c.place(&b.cut_sandstone, x + 1, 5, 0);
-        c.place(&b.orange_terracotta, x - 1, 6, 0);
-        c.place(&b.chiseled_sandstone, x, 6, 0);
-        c.place(&b.orange_terracotta, x + 1, 6, 0);
-        c.place(&b.orange_terracotta, x - 1, 7, 0);
-        c.place(&b.orange_terracotta, x, 7, 0);
-        c.place(&b.orange_terracotta, x + 1, 7, 0);
-        c.place(&b.cut_sandstone, x - 1, 8, 0);
-        c.place(&b.cut_sandstone, x, 8, 0);
-        c.place(&b.cut_sandstone, x + 1, 8, 0);
-    }
-
-    c.generate_box(
-        [8, 4, 0],
-        [12, 6, 0],
+fn tower_patterns<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
+    const W: i32 = DesertPyramidPiece::WIDTH;
+    let (cut, orange, chiseled) = (
         &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
+        &b.orange_terracotta,
+        &b.chiseled_sandstone,
     );
+    let rows = [
+        [cut, orange, cut],
+        [cut, orange, cut],
+        [orange, chiseled, orange],
+        [cut, orange, cut],
+        [orange, chiseled, orange],
+        [orange, orange, orange],
+        [cut, cut, cut],
+    ];
+    for x in [0, W - 1] {
+        for (y, row) in (2..).zip(rows) {
+            for (z, state) in (1..).zip(row) {
+                c.place(state, x, y, z);
+            }
+        }
+    }
+    for centre in [2, W - 3] {
+        for (y, row) in (2..).zip(rows) {
+            for (x, state) in (centre - 1..).zip(row) {
+                c.place(state, x, y, 0);
+            }
+        }
+    }
+}
+
+fn entrance_sign<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
+    c.solid(&b.cut_sandstone, [8, 4, 0], [12, 6, 0]);
     c.place(&b.air, 8, 6, 0);
     c.place(&b.air, 12, 6, 0);
     c.place(&b.orange_terracotta, 9, 5, 0);
     c.place(&b.chiseled_sandstone, 10, 5, 0);
     c.place(&b.orange_terracotta, 11, 5, 0);
-    c.generate_box(
-        [8, -14, 8],
-        [12, -11, 12],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [8, -10, 8],
-        [12, -10, 12],
-        &b.chiseled_sandstone,
-        &b.chiseled_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [8, -9, 8],
-        [12, -9, 12],
-        &b.cut_sandstone,
-        &b.cut_sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box(
-        [8, -8, 8],
-        [12, -1, 12],
-        &b.sandstone,
-        &b.sandstone,
-        AirPolicy::Place,
-    );
-    c.generate_box([9, -11, 9], [11, -1, 11], &b.air, &b.air, AirPolicy::Place);
+}
+
+fn treasure_shaft<W: WorldGenVolume>(b: &DesertPyramidBlocks, c: &mut PieceCanvas<'_, W>) {
+    c.solid(&b.cut_sandstone, [8, -14, 8], [12, -11, 12]);
+    c.solid(&b.chiseled_sandstone, [8, -10, 8], [12, -10, 12]);
+    c.solid(&b.cut_sandstone, [8, -9, 8], [12, -9, 12]);
+    c.solid(&b.sandstone, [8, -8, 8], [12, -1, 12]);
+    c.solid(&b.air, [9, -11, 9], [11, -1, 11]);
     c.place(&b.stone_pressure_plate, 10, -11, 10);
     c.generate_box([9, -13, 9], [11, -13, 11], &b.tnt, &b.air, AirPolicy::Place);
     c.place(&b.air, 8, -11, 10);
@@ -498,12 +359,6 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
             mcrs_minecraft_loot::loot_table_keys::CHESTS_DESERT_PYRAMID,
         );
     }
-
-    let IVec3 { x, y, z } = CELLAR_CENTRE;
-    let centre = *c.world_pos(x, y, z);
-    let mut own = WorldgenRandom::over(own_random(c.site.rng, "desert_pyramid", centre));
-    add_cellar_stairs(b, c, &mut own);
-    add_cellar_room(b, c, &mut own);
 }
 
 fn add_cellar_stairs<W: WorldGenVolume>(

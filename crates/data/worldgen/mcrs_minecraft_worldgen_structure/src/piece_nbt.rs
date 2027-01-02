@@ -15,9 +15,11 @@ use crate::frozen::{
 use crate::hardcoded::ocean_monument;
 use crate::orient::Orientation;
 use crate::piece::{
-    DesertPyramidPiece, END_CITY_TEMPLATE_PREFIX, FortressKind, FortressPiece, JungleTemplePiece,
-    MineshaftKind, MonumentChild, MonumentRoom, MonumentRoomKind, OceanMonumentPiece, Piece,
-    StrongholdKind, StrongholdPiece, SwampHutPiece, WoodlandMansionPiece,
+    BuriedTreasurePiece, DesertPyramidPiece, END_CITY_TEMPLATE_PREFIX, EndCityPiece, FortressKind,
+    FortressPiece, IglooPiece, JigsawPiece, JungleTemplePiece, MineshaftKind, MineshaftPiece,
+    MonumentChild, MonumentRoom, MonumentRoomKind, NetherFossilPiece, OceanMonumentPiece,
+    OceanRuinPiece, Piece, RuinedPortalPiece, ShipwreckPiece, StrongholdKind, StrongholdPiece,
+    SwampHutPiece, WoodlandMansionPiece,
 };
 use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
@@ -295,322 +297,375 @@ impl GridTagExt for GridTag {
 }
 
 impl PieceContext<'_> {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one arm per piece kind, each writing that kind's tag, in the reference's kind order"
-    )]
     pub fn saved(&self, piece: &Piece) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
-        let tag = match piece {
-            Piece::Jigsaw(piece) => {
-                let liquid = self.liquid_settings();
-                SavedPiece::Jigsaw {
-                    header: GridTag {
-                        bounds: box_array(piece.bounds),
-                        orientation: NO_ORIENTATION,
-                        gen_depth: 0,
-                    },
-                    pos_x: piece.position.x,
-                    pos_y: piece.position.y,
-                    pos_z: piece.position.z,
-                    ground_level_delta: piece.ground_level_delta,
-                    pool_element: self.pool_element(piece.element).ok_or_else(|| {
-                        SerError::custom("a jigsaw piece of an element no loaded pool holds")
-                    })?,
-                    rotation: piece.rotation,
-                    junctions: piece.junctions.clone(),
-                    liquid_settings: (liquid != LiquidSettings::default()).then_some(liquid),
-                }
+        Ok(match piece {
+            Piece::Jigsaw(piece) => self.jigsaw_tag(piece)?,
+            Piece::DesertPyramid(piece) => desert_pyramid_tag(piece),
+            Piece::JungleTemple(piece) => jungle_temple_tag(piece),
+            Piece::SwampHut(piece) => swamp_hut_tag(piece),
+            Piece::BuriedTreasure(piece) => buried_treasure_tag(piece),
+            Piece::Fortress(piece) => fortress_tag(piece),
+            Piece::Shipwreck(piece) => self.shipwreck_tag(piece)?,
+            Piece::OceanRuin(piece) => self.ocean_ruin_tag(piece)?,
+            Piece::RuinedPortal(piece) => self.ruined_portal_tag(piece)?,
+            Piece::OceanMonument(piece) => {
+                SavedPiece::OceanMonumentBuilding(MonumentBuildingTag::of(piece))
             }
-            Piece::DesertPyramid(piece) => SavedPiece::DesertPyramid {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: piece.orientation.data_2d(),
-                    gen_depth: 0,
-                },
-                width: DesertPyramidPiece::WIDTH,
-                height: DesertPyramidPiece::HEIGHT,
-                depth: DesertPyramidPiece::DEPTH,
-                height_position: piece.height_position,
-                has_placed_chest_0: false,
-                has_placed_chest_1: false,
-                has_placed_chest_2: false,
-                has_placed_chest_3: false,
-            },
-            Piece::JungleTemple(piece) => SavedPiece::JungleTemple {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: piece.orientation.data_2d(),
-                    gen_depth: 0,
-                },
-                width: JungleTemplePiece::WIDTH,
-                height: JungleTemplePiece::HEIGHT,
-                depth: JungleTemplePiece::DEPTH,
-                height_position: piece.height_position,
-                placed_main_chest: false,
-                placed_hidden_chest: false,
-                placed_trap_1: false,
-                placed_trap_2: false,
-            },
-            Piece::SwampHut(piece) => SavedPiece::SwampHut {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: piece.orientation.data_2d(),
-                    gen_depth: 0,
-                },
-                width: SwampHutPiece::WIDTH,
-                height: SwampHutPiece::HEIGHT,
-                depth: SwampHutPiece::DEPTH,
-                height_position: piece.height_position,
-                witch: false,
-                cat: false,
-            },
-            Piece::BuriedTreasure(piece) => SavedPiece::BuriedTreasure {
+            Piece::Mineshaft(piece) => self.mineshaft_tag(piece)?,
+            Piece::Igloo(piece) => igloo_tag(piece),
+            Piece::NetherFossil(piece) => self.nether_fossil_tag(piece)?,
+            Piece::EndCity(piece) => self.end_city_tag(piece)?,
+            Piece::WoodlandMansion(piece) => self.woodland_mansion_tag(piece)?,
+            Piece::Stronghold(piece) => stronghold_tag(piece),
+        })
+    }
+
+    fn jigsaw_tag(&self, piece: &JigsawPiece) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        let liquid = self.liquid_settings();
+        Ok(SavedPiece::Jigsaw {
+            header: GridTag {
                 bounds: box_array(piece.bounds),
                 orientation: NO_ORIENTATION,
                 gen_depth: 0,
             },
-            Piece::Fortress(piece) => {
-                let header = GridTag::of(piece);
-                match piece.kind {
-                    FortressKind::BridgeCrossing => SavedPiece::FortressBridgeCrossing(header),
-                    FortressKind::BridgeEndFiller { seed } => {
-                        SavedPiece::FortressBridgeEndFiller { header, seed }
-                    }
-                    FortressKind::BridgeStraight => SavedPiece::FortressBridgeStraight(header),
-                    FortressKind::CorridorStairs => SavedPiece::FortressCorridorStairs(header),
-                    FortressKind::CorridorBalcony => SavedPiece::FortressCorridorBalcony(header),
-                    FortressKind::CastleEntrance => SavedPiece::FortressCastleEntrance(header),
-                    FortressKind::SmallCorridorCrossing => {
-                        SavedPiece::FortressSmallCorridorCrossing(header)
-                    }
-                    FortressKind::SmallCorridorLeftTurn { chest } => {
-                        SavedPiece::FortressSmallCorridorLeftTurn { header, chest }
-                    }
-                    FortressKind::SmallCorridor => SavedPiece::FortressSmallCorridor(header),
-                    FortressKind::SmallCorridorRightTurn { chest } => {
-                        SavedPiece::FortressSmallCorridorRightTurn { header, chest }
-                    }
-                    FortressKind::StalkRoom => SavedPiece::FortressStalkRoom(header),
-                    FortressKind::MonsterThrone => {
-                        SavedPiece::FortressMonsterThrone { header, mob: false }
-                    }
-                    FortressKind::RoomCrossing => SavedPiece::FortressRoomCrossing(header),
-                    FortressKind::StairsRoom => SavedPiece::FortressStairsRoom(header),
-                }
-            }
-            Piece::Shipwreck(piece) => SavedPiece::Shipwreck {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: NORTH_ORIENTATION,
-                    gen_depth: 0,
-                },
-                template_x: piece.position.x,
-                template_y: piece.height,
-                template_z: piece.position.z,
-                template: self.template_name_or(piece.template)?.to_string(),
-                is_beached: piece.is_beached,
-                rotation: piece.rotation,
-                height_adjusted: true,
+            pos_x: piece.position.x,
+            pos_y: piece.position.y,
+            pos_z: piece.position.z,
+            ground_level_delta: piece.ground_level_delta,
+            pool_element: self.pool_element(piece.element).ok_or_else(|| {
+                SerError::custom("a jigsaw piece of an element no loaded pool holds")
+            })?,
+            rotation: piece.rotation,
+            junctions: piece.junctions.clone(),
+            liquid_settings: (liquid != LiquidSettings::default()).then_some(liquid),
+        })
+    }
+
+    fn shipwreck_tag(
+        &self,
+        piece: &ShipwreckPiece,
+    ) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        Ok(SavedPiece::Shipwreck {
+            header: GridTag {
+                bounds: box_array(piece.bounds),
+                orientation: NORTH_ORIENTATION,
+                gen_depth: 0,
             },
-            Piece::OceanRuin(piece) => SavedPiece::OceanRuin {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: Orientation::North.data_2d(),
-                    gen_depth: 0,
-                },
-                template_x: piece.position.x,
-                template_y: piece.floor_y,
-                template_z: piece.position.z,
-                template: self.template_name_or(piece.template)?.to_string(),
-                rotation: piece.rotation,
-                integrity: piece.integrity,
-                biome_temp: piece.biome_temp,
-                large: piece.large,
+            template_x: piece.position.x,
+            template_y: piece.height,
+            template_z: piece.position.z,
+            template: self.template_name_or(piece.template)?.to_string(),
+            is_beached: piece.is_beached,
+            rotation: piece.rotation,
+            height_adjusted: true,
+        })
+    }
+
+    fn ocean_ruin_tag(
+        &self,
+        piece: &OceanRuinPiece,
+    ) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        Ok(SavedPiece::OceanRuin {
+            header: GridTag {
+                bounds: box_array(piece.bounds),
+                orientation: Orientation::North.data_2d(),
+                gen_depth: 0,
             },
-            Piece::RuinedPortal(piece) => SavedPiece::RuinedPortal {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: Orientation::North.data_2d(),
-                    gen_depth: 0,
-                },
-                pos_x: piece.position.x,
-                pos_y: piece.position.y,
-                pos_z: piece.position.z,
-                template: self.template_name_or(piece.template)?.to_string(),
-                rotation: piece.rotation,
-                mirror: piece.mirror,
-                placement: piece.placement,
-                properties: piece.properties,
+            template_x: piece.position.x,
+            template_y: piece.floor_y,
+            template_z: piece.position.z,
+            template: self.template_name_or(piece.template)?.to_string(),
+            rotation: piece.rotation,
+            integrity: piece.integrity,
+            biome_temp: piece.biome_temp,
+            large: piece.large,
+        })
+    }
+
+    fn ruined_portal_tag(
+        &self,
+        piece: &RuinedPortalPiece,
+    ) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        Ok(SavedPiece::RuinedPortal {
+            header: GridTag {
+                bounds: box_array(piece.bounds),
+                orientation: Orientation::North.data_2d(),
+                gen_depth: 0,
             },
-            Piece::OceanMonument(piece) => {
-                SavedPiece::OceanMonumentBuilding(MonumentBuildingTag::of(piece))
-            }
-            Piece::Mineshaft(piece) => {
-                let header = GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: piece
-                        .orientation()
-                        .map_or(NO_ORIENTATION, Orientation::data_2d),
-                    gen_depth: piece.gen_depth,
-                };
-                let mineshaft_type = self.mineshaft_type();
-                match &piece.kind {
-                    MineshaftKind::Room { entrances } => SavedPiece::MineshaftRoom {
-                        header,
-                        mineshaft_type,
-                        entrances: entrances.iter().map(|b| box_array(*b)).collect(),
-                    },
-                    MineshaftKind::Corridor {
-                        has_rails,
-                        spider_corridor,
-                        num_sections,
-                        spawner_host: _,
-                    } => SavedPiece::MineshaftCorridor {
-                        header,
-                        mineshaft_type,
-                        has_rails: *has_rails,
-                        spider_corridor: *spider_corridor,
-                        has_placed_spider: false,
-                        num_sections: *num_sections,
-                    },
-                    MineshaftKind::Crossing { two_floored } => SavedPiece::MineshaftCrossing {
-                        header,
-                        mineshaft_type,
-                        two_floored: *two_floored,
-                        direction: piece
-                            .direction
-                            .ok_or_else(|| {
-                                SerError::custom("a mineshaft crossing without a direction")
-                            })?
-                            .data_2d()
-                            .try_into()
-                            .unwrap_or_default(),
-                    },
-                    MineshaftKind::Stairs => SavedPiece::MineshaftStairs {
-                        header,
-                        mineshaft_type,
-                    },
-                }
-            }
-            Piece::Igloo(piece) => SavedPiece::Igloo {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: NORTH_ORIENTATION,
-                    gen_depth: 0,
-                },
-                template_x: piece.position.x,
-                template_y: piece.height,
-                template_z: piece.position.z,
-                template: piece.template.location().to_string(),
-                rotation: piece.rotation,
-            },
-            Piece::NetherFossil(piece) => SavedPiece::NetherFossil {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: NORTH_ORIENTATION,
-                    gen_depth: 0,
-                },
-                template_x: piece.position.x,
-                template_y: piece.position.y,
-                template_z: piece.position.z,
-                template: self.template_name_or(piece.template)?.to_string(),
-                rotation: piece.rotation,
-            },
-            Piece::EndCity(piece) => SavedPiece::EndCity {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: NORTH_ORIENTATION,
-                    gen_depth: piece.gen_depth,
-                },
-                template_x: piece.position.x,
-                template_y: piece.position.y,
-                template_z: piece.position.z,
-                template: self.template_suffix(piece.template, END_CITY_TEMPLATE_PREFIX)?,
-                rotation: piece.rotation,
-                overwrite: piece.overwrite,
-            },
-            Piece::WoodlandMansion(piece) => SavedPiece::WoodlandMansion {
-                header: GridTag {
-                    bounds: box_array(piece.bounds),
-                    orientation: NORTH_ORIENTATION,
-                    gen_depth: 0,
-                },
-                template_x: piece.position.x,
-                template_y: piece.position.y,
-                template_z: piece.position.z,
-                template: self
-                    .template_suffix(piece.template, WoodlandMansionPiece::TEMPLATE_PREFIX)?,
-                rotation: piece.rotation,
-                mirror: piece.mirror,
-            },
-            Piece::Stronghold(piece) => {
-                let door = DoorTag::of(piece);
-                let DoorTag { header, entry_door } = door;
-                let stairs = |source| StairsDownTag {
-                    header,
-                    entry_door,
-                    source,
-                };
-                match piece.kind {
-                    StrongholdKind::Start => SavedPiece::StrongholdStart(stairs(true)),
-                    StrongholdKind::StairsDown => SavedPiece::StrongholdStairsDown(stairs(false)),
-                    StrongholdKind::Straight { left, right } => SavedPiece::StrongholdStraight {
-                        header,
-                        entry_door,
-                        left,
-                        right,
-                    },
-                    StrongholdKind::PrisonHall => SavedPiece::StrongholdPrisonHall(door),
-                    StrongholdKind::LeftTurn => SavedPiece::StrongholdLeftTurn(door),
-                    StrongholdKind::RightTurn => SavedPiece::StrongholdRightTurn(door),
-                    StrongholdKind::RoomCrossing { variant } => {
-                        SavedPiece::StrongholdRoomCrossing {
-                            header,
-                            entry_door,
-                            variant,
-                        }
-                    }
-                    StrongholdKind::StraightStairsDown => {
-                        SavedPiece::StrongholdStraightStairsDown(door)
-                    }
-                    StrongholdKind::FiveCrossing {
-                        left_low,
-                        left_high,
-                        right_low,
-                        right_high,
-                    } => SavedPiece::StrongholdFiveCrossing {
-                        header,
-                        entry_door,
-                        left_low,
-                        left_high,
-                        right_low,
-                        right_high,
-                    },
-                    StrongholdKind::ChestCorridor => SavedPiece::StrongholdChestCorridor {
-                        header,
-                        entry_door,
-                        chest: false,
-                    },
-                    StrongholdKind::Library { tall } => SavedPiece::StrongholdLibrary {
-                        header,
-                        entry_door,
-                        tall,
-                    },
-                    StrongholdKind::PortalRoom => SavedPiece::StrongholdPortalRoom {
-                        header,
-                        entry_door,
-                        mob: false,
-                    },
-                    StrongholdKind::FillerCorridor { steps } => {
-                        SavedPiece::StrongholdFillerCorridor {
-                            header,
-                            entry_door,
-                            steps,
-                        }
-                    }
-                }
-            }
+            pos_x: piece.position.x,
+            pos_y: piece.position.y,
+            pos_z: piece.position.z,
+            template: self.template_name_or(piece.template)?.to_string(),
+            rotation: piece.rotation,
+            mirror: piece.mirror,
+            placement: piece.placement,
+            properties: piece.properties,
+        })
+    }
+
+    fn mineshaft_tag(
+        &self,
+        piece: &MineshaftPiece,
+    ) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        let header = GridTag {
+            bounds: box_array(piece.bounds),
+            orientation: piece
+                .orientation()
+                .map_or(NO_ORIENTATION, Orientation::data_2d),
+            gen_depth: piece.gen_depth,
         };
-        Ok(tag)
+        let mineshaft_type = self.mineshaft_type();
+        Ok(match &piece.kind {
+            MineshaftKind::Room { entrances } => SavedPiece::MineshaftRoom {
+                header,
+                mineshaft_type,
+                entrances: entrances.iter().map(|b| box_array(*b)).collect(),
+            },
+            MineshaftKind::Corridor {
+                has_rails,
+                spider_corridor,
+                num_sections,
+                spawner_host: _,
+            } => SavedPiece::MineshaftCorridor {
+                header,
+                mineshaft_type,
+                has_rails: *has_rails,
+                spider_corridor: *spider_corridor,
+                has_placed_spider: false,
+                num_sections: *num_sections,
+            },
+            MineshaftKind::Crossing { two_floored } => SavedPiece::MineshaftCrossing {
+                header,
+                mineshaft_type,
+                two_floored: *two_floored,
+                direction: piece
+                    .direction
+                    .ok_or_else(|| SerError::custom("a mineshaft crossing without a direction"))?
+                    .data_2d()
+                    .try_into()
+                    .unwrap_or_default(),
+            },
+            MineshaftKind::Stairs => SavedPiece::MineshaftStairs {
+                header,
+                mineshaft_type,
+            },
+        })
+    }
+
+    fn nether_fossil_tag(
+        &self,
+        piece: &NetherFossilPiece,
+    ) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        Ok(SavedPiece::NetherFossil {
+            header: GridTag {
+                bounds: box_array(piece.bounds),
+                orientation: NORTH_ORIENTATION,
+                gen_depth: 0,
+            },
+            template_x: piece.position.x,
+            template_y: piece.position.y,
+            template_z: piece.position.z,
+            template: self.template_name_or(piece.template)?.to_string(),
+            rotation: piece.rotation,
+        })
+    }
+
+    fn end_city_tag(&self, piece: &EndCityPiece) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        Ok(SavedPiece::EndCity {
+            header: GridTag {
+                bounds: box_array(piece.bounds),
+                orientation: NORTH_ORIENTATION,
+                gen_depth: piece.gen_depth,
+            },
+            template_x: piece.position.x,
+            template_y: piece.position.y,
+            template_z: piece.position.z,
+            template: self.template_suffix(piece.template, END_CITY_TEMPLATE_PREFIX)?,
+            rotation: piece.rotation,
+            overwrite: piece.overwrite,
+        })
+    }
+
+    fn woodland_mansion_tag(
+        &self,
+        piece: &WoodlandMansionPiece,
+    ) -> Result<SavedPiece, mcrs_minecraft_nbt::Error> {
+        Ok(SavedPiece::WoodlandMansion {
+            header: GridTag {
+                bounds: box_array(piece.bounds),
+                orientation: NORTH_ORIENTATION,
+                gen_depth: 0,
+            },
+            template_x: piece.position.x,
+            template_y: piece.position.y,
+            template_z: piece.position.z,
+            template: self
+                .template_suffix(piece.template, WoodlandMansionPiece::TEMPLATE_PREFIX)?,
+            rotation: piece.rotation,
+            mirror: piece.mirror,
+        })
+    }
+}
+
+fn desert_pyramid_tag(piece: &DesertPyramidPiece) -> SavedPiece {
+    SavedPiece::DesertPyramid {
+        header: GridTag {
+            bounds: box_array(piece.bounds),
+            orientation: piece.orientation.data_2d(),
+            gen_depth: 0,
+        },
+        width: DesertPyramidPiece::WIDTH,
+        height: DesertPyramidPiece::HEIGHT,
+        depth: DesertPyramidPiece::DEPTH,
+        height_position: piece.height_position,
+        has_placed_chest_0: false,
+        has_placed_chest_1: false,
+        has_placed_chest_2: false,
+        has_placed_chest_3: false,
+    }
+}
+
+fn jungle_temple_tag(piece: &JungleTemplePiece) -> SavedPiece {
+    SavedPiece::JungleTemple {
+        header: GridTag {
+            bounds: box_array(piece.bounds),
+            orientation: piece.orientation.data_2d(),
+            gen_depth: 0,
+        },
+        width: JungleTemplePiece::WIDTH,
+        height: JungleTemplePiece::HEIGHT,
+        depth: JungleTemplePiece::DEPTH,
+        height_position: piece.height_position,
+        placed_main_chest: false,
+        placed_hidden_chest: false,
+        placed_trap_1: false,
+        placed_trap_2: false,
+    }
+}
+
+fn swamp_hut_tag(piece: &SwampHutPiece) -> SavedPiece {
+    SavedPiece::SwampHut {
+        header: GridTag {
+            bounds: box_array(piece.bounds),
+            orientation: piece.orientation.data_2d(),
+            gen_depth: 0,
+        },
+        width: SwampHutPiece::WIDTH,
+        height: SwampHutPiece::HEIGHT,
+        depth: SwampHutPiece::DEPTH,
+        height_position: piece.height_position,
+        witch: false,
+        cat: false,
+    }
+}
+
+fn buried_treasure_tag(piece: &BuriedTreasurePiece) -> SavedPiece {
+    SavedPiece::BuriedTreasure {
+        bounds: box_array(piece.bounds),
+        orientation: NO_ORIENTATION,
+        gen_depth: 0,
+    }
+}
+
+fn fortress_tag(piece: &FortressPiece) -> SavedPiece {
+    let header = GridTag::of(piece);
+    match piece.kind {
+        FortressKind::BridgeCrossing => SavedPiece::FortressBridgeCrossing(header),
+        FortressKind::BridgeEndFiller { seed } => {
+            SavedPiece::FortressBridgeEndFiller { header, seed }
+        }
+        FortressKind::BridgeStraight => SavedPiece::FortressBridgeStraight(header),
+        FortressKind::CorridorStairs => SavedPiece::FortressCorridorStairs(header),
+        FortressKind::CorridorBalcony => SavedPiece::FortressCorridorBalcony(header),
+        FortressKind::CastleEntrance => SavedPiece::FortressCastleEntrance(header),
+        FortressKind::SmallCorridorCrossing => SavedPiece::FortressSmallCorridorCrossing(header),
+        FortressKind::SmallCorridorLeftTurn { chest } => {
+            SavedPiece::FortressSmallCorridorLeftTurn { header, chest }
+        }
+        FortressKind::SmallCorridor => SavedPiece::FortressSmallCorridor(header),
+        FortressKind::SmallCorridorRightTurn { chest } => {
+            SavedPiece::FortressSmallCorridorRightTurn { header, chest }
+        }
+        FortressKind::StalkRoom => SavedPiece::FortressStalkRoom(header),
+        FortressKind::MonsterThrone => SavedPiece::FortressMonsterThrone { header, mob: false },
+        FortressKind::RoomCrossing => SavedPiece::FortressRoomCrossing(header),
+        FortressKind::StairsRoom => SavedPiece::FortressStairsRoom(header),
+    }
+}
+
+fn igloo_tag(piece: &IglooPiece) -> SavedPiece {
+    SavedPiece::Igloo {
+        header: GridTag {
+            bounds: box_array(piece.bounds),
+            orientation: NORTH_ORIENTATION,
+            gen_depth: 0,
+        },
+        template_x: piece.position.x,
+        template_y: piece.height,
+        template_z: piece.position.z,
+        template: piece.template.location().to_string(),
+        rotation: piece.rotation,
+    }
+}
+
+fn stronghold_tag(piece: &StrongholdPiece) -> SavedPiece {
+    let door = DoorTag::of(piece);
+    let DoorTag { header, entry_door } = door;
+    let stairs = |source| StairsDownTag {
+        header,
+        entry_door,
+        source,
+    };
+    match piece.kind {
+        StrongholdKind::Start => SavedPiece::StrongholdStart(stairs(true)),
+        StrongholdKind::StairsDown => SavedPiece::StrongholdStairsDown(stairs(false)),
+        StrongholdKind::Straight { left, right } => SavedPiece::StrongholdStraight {
+            header,
+            entry_door,
+            left,
+            right,
+        },
+        StrongholdKind::PrisonHall => SavedPiece::StrongholdPrisonHall(door),
+        StrongholdKind::LeftTurn => SavedPiece::StrongholdLeftTurn(door),
+        StrongholdKind::RightTurn => SavedPiece::StrongholdRightTurn(door),
+        StrongholdKind::RoomCrossing { variant } => SavedPiece::StrongholdRoomCrossing {
+            header,
+            entry_door,
+            variant,
+        },
+        StrongholdKind::StraightStairsDown => SavedPiece::StrongholdStraightStairsDown(door),
+        StrongholdKind::FiveCrossing {
+            left_low,
+            left_high,
+            right_low,
+            right_high,
+        } => SavedPiece::StrongholdFiveCrossing {
+            header,
+            entry_door,
+            left_low,
+            left_high,
+            right_low,
+            right_high,
+        },
+        StrongholdKind::ChestCorridor => SavedPiece::StrongholdChestCorridor {
+            header,
+            entry_door,
+            chest: false,
+        },
+        StrongholdKind::Library { tall } => SavedPiece::StrongholdLibrary {
+            header,
+            entry_door,
+            tall,
+        },
+        StrongholdKind::PortalRoom => SavedPiece::StrongholdPortalRoom {
+            header,
+            entry_door,
+            mob: false,
+        },
+        StrongholdKind::FillerCorridor { steps } => SavedPiece::StrongholdFillerCorridor {
+            header,
+            entry_door,
+            steps,
+        },
     }
 }

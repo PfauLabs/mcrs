@@ -70,6 +70,12 @@ fn step(direction: Direction) -> (i32, i32) {
     (normal.x, normal.z)
 }
 
+fn cells() -> impl Iterator<Item = (i32, i32)> {
+    let side = 0..SIZE as i32;
+    side.clone()
+        .flat_map(move |y| side.clone().map(move |x| (x, y)))
+}
+
 #[derive(Clone)]
 struct Grid {
     cells: [[i32; SIZE]; SIZE],
@@ -125,6 +131,15 @@ impl Grid {
 
     fn is_house(&self, x: i32, y: i32) -> bool {
         matches!(self.get(x, y), CORRIDOR | ROOM | START_ROOM | TEST_ROOM)
+    }
+
+    fn continues(&self, x: i32, y: i32, side: Direction) -> bool {
+        let (sx, sz) = step(side);
+        self.is_house(x + sx, y + sz)
+    }
+
+    fn houses(&self) -> impl Iterator<Item = (i32, i32)> {
+        cells().filter(|&(x, y)| self.is_house(x, y))
     }
 }
 
@@ -496,6 +511,42 @@ impl FloorRooms {
         }
     }
 
+    fn corridor_carpets(self) -> [Carpet; 4] {
+        let (south, west) = match self {
+            FloorRooms::First => (mansion!("carpet_south_1"), mansion!("carpet_west_1")),
+            FloorRooms::Upper => (mansion!("carpet_south_2"), mansion!("carpet_west_2")),
+        };
+        let carpet = |side, name, at| Carpet { side, name, at };
+        [
+            carpet(
+                Direction::North,
+                mansion!("carpet_north"),
+                IVec3::new(1, 1, 0),
+            ),
+            carpet(
+                Direction::East,
+                mansion!("carpet_east"),
+                IVec3::new(5, 1, 1),
+            ),
+            carpet(Direction::South, south, IVec3::new(-1, 0, 5)),
+            carpet(Direction::West, west, IVec3::new(-1, 0, -1)),
+        ]
+    }
+
+    fn indoors_wall(self) -> ResourceLocation<'static> {
+        match self {
+            FloorRooms::First => mansion!("indoors_wall_1"),
+            FloorRooms::Upper => mansion!("indoors_wall_2"),
+        }
+    }
+
+    fn indoors_door(self) -> ResourceLocation<'static> {
+        match self {
+            FloorRooms::First => mansion!("indoors_door_1"),
+            FloorRooms::Upper => mansion!("indoors_door_2"),
+        }
+    }
+
     fn numbered(
         names: &[ResourceLocation<'static>],
         rng: &mut LegacyRandom,
@@ -559,6 +610,151 @@ impl FloorRooms {
     }
 }
 
+struct Carpet {
+    side: Direction,
+    name: ResourceLocation<'static>,
+    at: IVec3,
+}
+
+#[derive(Clone, Copy)]
+struct Fitting {
+    at: IVec3,
+    turn: Rotation,
+}
+
+impl Fitting {
+    const fn new(east: i32, south: i32, turn: Rotation) -> Self {
+        Fitting {
+            at: IVec3::new(east, 0, south),
+            turn,
+        }
+    }
+}
+
+struct SidePiece {
+    side: Direction,
+    fit: Fitting,
+}
+
+struct SmallWallCorner {
+    sides: [Direction; 2],
+    fit: Fitting,
+}
+
+struct RoofCorner {
+    sides: [Direction; 2],
+    outer: Fitting,
+    inner: Fitting,
+}
+
+const ROOF_FRONTS: [SidePiece; 4] = [
+    SidePiece {
+        side: Direction::East,
+        fit: Fitting::new(6, 0, Rotation::None),
+    },
+    SidePiece {
+        side: Direction::West,
+        fit: Fitting::new(0, 7, Rotation::Clockwise180),
+    },
+    SidePiece {
+        side: Direction::North,
+        fit: Fitting::new(-1, 0, Rotation::Counterclockwise90),
+    },
+    SidePiece {
+        side: Direction::South,
+        fit: Fitting::new(6, 6, Rotation::Clockwise90),
+    },
+];
+
+const SMALL_WALLS: [SidePiece; 4] = [
+    SidePiece {
+        side: Direction::East,
+        fit: Fitting::new(7, 0, Rotation::None),
+    },
+    SidePiece {
+        side: Direction::West,
+        fit: Fitting::new(-1, 6, Rotation::Clockwise180),
+    },
+    SidePiece {
+        side: Direction::North,
+        fit: Fitting::new(0, -1, Rotation::Counterclockwise90),
+    },
+    SidePiece {
+        side: Direction::South,
+        fit: Fitting::new(6, 7, Rotation::Clockwise90),
+    },
+];
+
+const SMALL_WALL_CORNERS: [SmallWallCorner; 4] = [
+    SmallWallCorner {
+        sides: [Direction::East, Direction::North],
+        fit: Fitting::new(7, -2, Rotation::None),
+    },
+    SmallWallCorner {
+        sides: [Direction::East, Direction::South],
+        fit: Fitting::new(8, 7, Rotation::Clockwise90),
+    },
+    SmallWallCorner {
+        sides: [Direction::West, Direction::North],
+        fit: Fitting::new(-2, -1, Rotation::Counterclockwise90),
+    },
+    SmallWallCorner {
+        sides: [Direction::West, Direction::South],
+        fit: Fitting::new(-1, 8, Rotation::Clockwise180),
+    },
+];
+
+const ROOF_CORNERS: [RoofCorner; 4] = [
+    RoofCorner {
+        sides: [Direction::East, Direction::South],
+        outer: Fitting::new(6, 6, Rotation::None),
+        inner: Fitting::new(6, 5, Rotation::None),
+    },
+    RoofCorner {
+        sides: [Direction::East, Direction::North],
+        outer: Fitting::new(6, 0, Rotation::Counterclockwise90),
+        inner: Fitting::new(9, -2, Rotation::Clockwise90),
+    },
+    RoofCorner {
+        sides: [Direction::West, Direction::South],
+        outer: Fitting::new(0, 6, Rotation::Clockwise90),
+        inner: Fitting::new(-3, 8, Rotation::Counterclockwise90),
+    },
+    RoofCorner {
+        sides: [Direction::West, Direction::North],
+        outer: Fitting::new(0, 0, Rotation::Clockwise180),
+        inner: Fitting::new(0, 1, Rotation::Clockwise180),
+    },
+];
+
+const ROOM_WALLS: [SidePiece; 4] = [
+    SidePiece {
+        side: Direction::West,
+        fit: Fitting::new(0, 0, Rotation::None),
+    },
+    SidePiece {
+        side: Direction::East,
+        fit: Fitting::new(8, 0, Rotation::None),
+    },
+    SidePiece {
+        side: Direction::South,
+        fit: Fitting::new(7, 7, Rotation::Clockwise90),
+    },
+    SidePiece {
+        side: Direction::North,
+        fit: Fitting::new(7, -1, Rotation::Clockwise90),
+    },
+];
+
+struct Floor<'a> {
+    grid: &'a Grid,
+    rooms: &'a Grid,
+    origin: IVec3,
+    rotation: Rotation,
+    pool: FloorRooms,
+    is_third: bool,
+}
+
 struct PlacementData {
     position: IVec3,
     rotation: Rotation,
@@ -594,14 +790,6 @@ impl Placer<'_> {
             }));
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "places the mansion's walls, roofs and floors in the reference's order"
-    )]
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "one pass keeps the pieces in the reference's order"
-    )]
     fn create_mansion(&mut self, origin: IVec3, rotation: Rotation, mansion: &MansionGrid) {
         let mut data = PlacementData {
             position: origin,
@@ -643,181 +831,151 @@ impl Placer<'_> {
             rotation: data.rotation,
             wall: mansion!("wall_window"),
         };
-        'third: for y in 0..SIZE as i32 {
-            for x in (0..SIZE as i32).rev() {
-                if third.is_house(x, y) {
-                    third_data.position = self.grid_pos(third_data.position, rotation, x, y);
-                    self.traverse_wall_piece(&mut third_data);
-                    self.traverse_outer_walls(&mut third_data, third, Direction::South, x, y, x, y);
-                    break 'third;
-                }
-            }
+        let northmost = (0..SIZE as i32)
+            .flat_map(|y| (0..SIZE as i32).rev().map(move |x| (x, y)))
+            .find(|&(x, y)| third.is_house(x, y));
+        if let Some((x, y)) = northmost {
+            third_data.position = self.grid_pos(third_data.position, rotation, x, y);
+            self.traverse_wall_piece(&mut third_data);
+            self.traverse_outer_walls(&mut third_data, third, Direction::South, x, y, x, y);
         }
 
         self.create_roof(origin + IVec3::Y * 16, rotation, base, Some(third));
         self.create_roof(origin + IVec3::Y * 27, rotation, third, None);
 
-        for (floor, rooms) in mansion.rooms.iter().enumerate() {
-            let floor_origin =
-                origin + IVec3::Y * (8 * floor as i32 + if floor == 2 { 3 } else { 0 });
-            let grid = if floor == 2 { third } else { base };
-            let pool = FloorRooms::of(floor);
-            let south_piece = if floor == 0 {
-                mansion!("carpet_south_1")
-            } else {
-                mansion!("carpet_south_2")
+        for (index, rooms) in mansion.rooms.iter().enumerate() {
+            let is_third = index == 2;
+            let floor = Floor {
+                grid: if is_third { third } else { base },
+                rooms,
+                origin: origin + IVec3::Y * (8 * index as i32 + if is_third { 3 } else { 0 }),
+                rotation,
+                pool: FloorRooms::of(index),
+                is_third,
             };
-            let west_piece = if floor == 0 {
-                mansion!("carpet_west_1")
-            } else {
-                mansion!("carpet_west_2")
-            };
-            let corridor_or_flagged = |x: i32, y: i32| {
-                grid.get(x, y) == CORRIDOR || rooms.get(x, y) & ROOM_CORRIDOR == ROOM_CORRIDOR
-            };
-
-            for y in 0..SIZE as i32 {
-                for x in 0..SIZE as i32 {
-                    if grid.get(x, y) != CORRIDOR {
-                        continue;
-                    }
-                    let pos = self.grid_pos(floor_origin, rotation, x, y);
-                    self.add(mansion!("corridor_floor"), pos, rotation, Mirror::None);
-                    if corridor_or_flagged(x, y - 1) {
-                        self.add(
-                            mansion!("carpet_north"),
-                            pos + rotation.rotate(Direction::East).normal() * 1 + IVec3::Y,
-                            rotation,
-                            Mirror::None,
-                        );
-                    }
-                    if corridor_or_flagged(x + 1, y) {
-                        let at = pos + rotation.rotate(Direction::South).normal() * 1;
-                        let at = at + rotation.rotate(Direction::East).normal() * 5 + IVec3::Y;
-                        self.add(mansion!("carpet_east"), at, rotation, Mirror::None);
-                    }
-                    if corridor_or_flagged(x, y + 1) {
-                        let at = pos + rotation.rotate(Direction::South).normal() * 5;
-                        let at = at + rotation.rotate(Direction::West).normal() * 1;
-                        self.add(south_piece, at, rotation, Mirror::None);
-                    }
-                    if corridor_or_flagged(x - 1, y) {
-                        let at = pos + rotation.rotate(Direction::West).normal() * 1;
-                        let at = at + rotation.rotate(Direction::North).normal() * 1;
-                        self.add(west_piece, at, rotation, Mirror::None);
-                    }
-                }
+            for (x, y) in cells() {
+                self.add_corridor(&floor, x, y);
             }
-
-            let wall_piece = if floor == 0 {
-                mansion!("indoors_wall_1")
-            } else {
-                mansion!("indoors_wall_2")
-            };
-            let door_piece = if floor == 0 {
-                mansion!("indoors_door_1")
-            } else {
-                mansion!("indoors_door_2")
-            };
-            for y in 0..SIZE as i32 {
-                for x in 0..SIZE as i32 {
-                    let mut third_floor_start_room = floor == 2 && grid.get(x, y) == START_ROOM;
-                    if grid.get(x, y) != ROOM && !third_floor_start_room {
-                        continue;
-                    }
-                    let room_data = rooms.get(x, y);
-                    let room_type = room_data & ROOM_TYPE_MASK;
-                    let room_id = room_data & ROOM_ID_MASK;
-                    third_floor_start_room =
-                        third_floor_start_room && room_data & ROOM_CORRIDOR == ROOM_CORRIDOR;
-                    let door_dirs: Vec<Direction> = if room_data & ROOM_DOOR == ROOM_DOOR {
-                        Direction::HORIZONTAL
-                            .into_iter()
-                            .filter(|direction| {
-                                let (sx, sz) = step(*direction);
-                                grid.get(x + sx, y + sz) == CORRIDOR
-                            })
-                            .collect()
-                    } else {
-                        Vec::new()
-                    };
-                    let door_dir = if !door_dirs.is_empty() {
-                        door_dirs
-                            .get(self.rng.next_i32_bound(door_dirs.len() as i32) as usize)
-                            .copied()
-                    } else if room_data & ROOM_ORIGIN == ROOM_ORIGIN {
-                        Some(Direction::Up)
-                    } else {
-                        None
-                    };
-
-                    let room_pos = floor_origin
-                        + rotation.rotate(Direction::South).normal() * (8 + (y - self.start_y) * 8);
-                    let room_pos = room_pos
-                        + rotation.rotate(Direction::East).normal() * (-1 + (x - self.start_x) * 8);
-                    let wall_or_door = |side: Direction| {
-                        if door_dir == Some(side) {
-                            door_piece
-                        } else {
-                            wall_piece
-                        }
-                    };
-                    if grid.is_house(x - 1, y) && !is_room_id(rooms, x - 1, y, room_id) {
-                        self.add(
-                            wall_or_door(Direction::West),
-                            room_pos,
-                            rotation,
-                            Mirror::None,
-                        );
-                    }
-                    if grid.get(x + 1, y) == CORRIDOR && !third_floor_start_room {
-                        let at = room_pos + rotation.rotate(Direction::East).normal() * 8;
-                        self.add(wall_or_door(Direction::East), at, rotation, Mirror::None);
-                    }
-                    if grid.is_house(x, y + 1) && !is_room_id(rooms, x, y + 1, room_id) {
-                        let at = room_pos + rotation.rotate(Direction::South).normal() * 7;
-                        let at = at + rotation.rotate(Direction::East).normal() * 7;
-                        self.add(
-                            wall_or_door(Direction::South),
-                            at,
-                            rotation.rotated(Rotation::Clockwise90),
-                            Mirror::None,
-                        );
-                    }
-                    if grid.get(x, y - 1) == CORRIDOR && !third_floor_start_room {
-                        let at = room_pos + rotation.rotate(Direction::North).normal() * 1;
-                        let at = at + rotation.rotate(Direction::East).normal() * 7;
-                        self.add(
-                            wall_or_door(Direction::North),
-                            at,
-                            rotation.rotated(Rotation::Clockwise90),
-                            Mirror::None,
-                        );
-                    }
-
-                    match (room_type, door_dir) {
-                        (ROOM_1X1, _) => self.add_room_1x1(room_pos, rotation, door_dir, pool),
-                        (ROOM_1X2, Some(door_dir)) => {
-                            let room_dir = room_1x2_direction(rooms, x, y, room_id);
-                            let stairs = room_data & ROOM_STAIRS == ROOM_STAIRS;
-                            self.add_room_1x2(room_pos, rotation, room_dir, door_dir, pool, stairs);
-                        }
-                        (ROOM_2X2, Some(Direction::Up)) => {
-                            self.add_room_2x2_secret(room_pos, rotation, pool);
-                        }
-                        (ROOM_2X2, Some(door_dir)) => {
-                            let mut room_dir = Rotation::Clockwise90.rotate(door_dir);
-                            let (sx, sz) = step(room_dir);
-                            if !is_room_id(rooms, x + sx, y + sz, room_id) {
-                                room_dir = room_dir.opposite();
-                            }
-                            self.add_room_2x2(room_pos, rotation, room_dir, door_dir, pool);
-                        }
-                        _ => {}
-                    }
-                }
+            for (x, y) in cells() {
+                self.add_room(&floor, x, y);
             }
         }
+    }
+
+    fn add_corridor(&mut self, floor: &Floor<'_>, x: i32, y: i32) {
+        let &Floor {
+            grid,
+            rooms,
+            rotation,
+            ..
+        } = floor;
+        if grid.get(x, y) != CORRIDOR {
+            return;
+        }
+        let pos = self.grid_pos(floor.origin, rotation, x, y);
+        self.add(mansion!("corridor_floor"), pos, rotation, Mirror::None);
+        for Carpet { side, name, at } in floor.pool.corridor_carpets() {
+            let (sx, sz) = step(side);
+            let (x, y) = (x + sx, y + sz);
+            if grid.get(x, y) == CORRIDOR || rooms.get(x, y) & ROOM_CORRIDOR == ROOM_CORRIDOR {
+                let fit = Fitting {
+                    at,
+                    turn: Rotation::None,
+                };
+                self.add_fitted(name, pos, rotation, fit);
+            }
+        }
+    }
+
+    fn add_room(&mut self, floor: &Floor<'_>, x: i32, y: i32) {
+        let &Floor {
+            grid,
+            rooms,
+            rotation,
+            ..
+        } = floor;
+        let on_third_start = floor.is_third && grid.get(x, y) == START_ROOM;
+        if grid.get(x, y) != ROOM && !on_third_start {
+            return;
+        }
+        let room_data = rooms.get(x, y);
+        let room_type = room_data & ROOM_TYPE_MASK;
+        let room_id = room_data & ROOM_ID_MASK;
+        let open_to_corridor = on_third_start && room_data & ROOM_CORRIDOR == ROOM_CORRIDOR;
+        let door_dirs: Vec<Direction> = if room_data & ROOM_DOOR == ROOM_DOOR {
+            Direction::HORIZONTAL
+                .into_iter()
+                .filter(|direction| {
+                    let (sx, sz) = step(*direction);
+                    grid.get(x + sx, y + sz) == CORRIDOR
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let door_dir = if !door_dirs.is_empty() {
+            door_dirs
+                .get(self.rng.next_i32_bound(door_dirs.len() as i32) as usize)
+                .copied()
+        } else if room_data & ROOM_ORIGIN == ROOM_ORIGIN {
+            Some(Direction::Up)
+        } else {
+            None
+        };
+
+        let room_pos =
+            self.grid_pos(floor.origin, rotation, x, y) - rotation.rotate(Direction::East).normal();
+        for SidePiece { side, fit } in ROOM_WALLS {
+            let (sx, sz) = step(side);
+            let has_wall = if matches!(side, Direction::West | Direction::South) {
+                grid.is_house(x + sx, y + sz) && !is_room_id(rooms, x + sx, y + sz, room_id)
+            } else {
+                grid.get(x + sx, y + sz) == CORRIDOR && !open_to_corridor
+            };
+            if has_wall {
+                let name = if door_dir == Some(side) {
+                    floor.pool.indoors_door()
+                } else {
+                    floor.pool.indoors_wall()
+                };
+                self.add_fitted(name, room_pos, rotation, fit);
+            }
+        }
+
+        match (room_type, door_dir) {
+            (ROOM_1X1, _) => self.add_room_1x1(room_pos, rotation, door_dir, floor.pool),
+            (ROOM_1X2, Some(door_dir)) => {
+                let room_dir = room_1x2_direction(floor.rooms, x, y, room_id);
+                let stairs = room_data & ROOM_STAIRS == ROOM_STAIRS;
+                self.add_room_1x2(room_pos, rotation, room_dir, door_dir, floor.pool, stairs);
+            }
+            (ROOM_2X2, Some(Direction::Up)) => {
+                self.add_room_2x2_secret(room_pos, rotation, floor.pool);
+            }
+            (ROOM_2X2, Some(door_dir)) => {
+                let mut room_dir = Rotation::Clockwise90.rotate(door_dir);
+                let (sx, sz) = step(room_dir);
+                if !is_room_id(floor.rooms, x + sx, y + sz, room_id) {
+                    room_dir = room_dir.opposite();
+                }
+                self.add_room_2x2(room_pos, rotation, room_dir, door_dir, floor.pool);
+            }
+            _ => {}
+        }
+    }
+
+    fn add_fitted(
+        &mut self,
+        name: ResourceLocation<'static>,
+        cell: IVec3,
+        rotation: Rotation,
+        fit: Fitting,
+    ) {
+        let position = cell
+            + rotation.rotate(Direction::East).normal() * fit.at.x
+            + IVec3::Y * fit.at.y
+            + rotation.rotate(Direction::South).normal() * fit.at.z;
+        self.add(name, position, rotation.rotated(fit.turn), Mirror::None);
     }
 
     fn grid_pos(&self, origin: IVec3, rotation: Rotation, x: i32, y: i32) -> IVec3 {
@@ -865,14 +1023,6 @@ impl Placer<'_> {
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one case per direction, read against the reference"
-    )]
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "one case per direction, read against the reference"
-    )]
     fn create_roof(
         &mut self,
         roof_origin: IVec3,
@@ -880,216 +1030,52 @@ impl Placer<'_> {
         grid: &Grid,
         above: Option<&Grid>,
     ) {
-        let is_above = |x: i32, y: i32| above.is_some_and(|above| above.is_house(x, y));
-        let east = |pos: IVec3, count: i32| pos + rotation.rotate(Direction::East).normal() * count;
-        let south =
-            |pos: IVec3, count: i32| pos + rotation.rotate(Direction::South).normal() * count;
-        let west = |pos: IVec3, count: i32| pos + rotation.rotate(Direction::West).normal() * count;
-        let north =
-            |pos: IVec3, count: i32| pos + rotation.rotate(Direction::North).normal() * count;
-        for y in 0..SIZE as i32 {
-            for x in 0..SIZE as i32 {
-                let position = self.grid_pos(roof_origin, rotation, x, y);
-                if !grid.is_house(x, y) || is_above(x, y) {
-                    continue;
-                }
-                self.add(
-                    mansion!("roof"),
-                    position + IVec3::Y * 3,
-                    rotation,
-                    Mirror::None,
-                );
-                if !grid.is_house(x + 1, y) {
-                    self.add(
-                        mansion!("roof_front"),
-                        east(position, 6),
-                        rotation,
-                        Mirror::None,
-                    );
-                }
-                if !grid.is_house(x - 1, y) {
-                    let at = south(east(position, 0), 7);
-                    self.add(
-                        mansion!("roof_front"),
-                        at,
-                        rotation.rotated(Rotation::Clockwise180),
-                        Mirror::None,
-                    );
-                }
-                if !grid.is_house(x, y - 1) {
-                    self.add(
-                        mansion!("roof_front"),
-                        west(position, 1),
-                        rotation.rotated(Rotation::Counterclockwise90),
-                        Mirror::None,
-                    );
-                }
-                if !grid.is_house(x, y + 1) {
-                    let at = south(east(position, 6), 6);
-                    self.add(
-                        mansion!("roof_front"),
-                        at,
-                        rotation.rotated(Rotation::Clockwise90),
-                        Mirror::None,
-                    );
+        let is_above = |&(x, y): &(i32, i32)| above.is_some_and(|above| above.is_house(x, y));
+        for (x, y) in grid.houses().filter(|cell| !is_above(cell)) {
+            let position = self.grid_pos(roof_origin, rotation, x, y);
+            self.add(
+                mansion!("roof"),
+                position + IVec3::Y * 3,
+                rotation,
+                Mirror::None,
+            );
+            for SidePiece { side, fit } in ROOF_FRONTS {
+                if !grid.continues(x, y, side) {
+                    self.add_fitted(mansion!("roof_front"), position, rotation, fit);
                 }
             }
         }
 
-        if above.is_some() {
-            for y in 0..SIZE as i32 {
-                for x in 0..SIZE as i32 {
-                    let position = self.grid_pos(roof_origin, rotation, x, y);
-                    if !grid.is_house(x, y) || !is_above(x, y) {
-                        continue;
-                    }
-                    if !grid.is_house(x + 1, y) {
-                        self.add(
-                            mansion!("small_wall"),
-                            east(position, 7),
-                            rotation,
-                            Mirror::None,
-                        );
-                    }
-                    if !grid.is_house(x - 1, y) {
-                        let at = south(west(position, 1), 6);
-                        self.add(
-                            mansion!("small_wall"),
-                            at,
-                            rotation.rotated(Rotation::Clockwise180),
-                            Mirror::None,
-                        );
-                    }
-                    if !grid.is_house(x, y - 1) {
-                        let at = north(west(position, 0), 1);
-                        self.add(
-                            mansion!("small_wall"),
-                            at,
-                            rotation.rotated(Rotation::Counterclockwise90),
-                            Mirror::None,
-                        );
-                    }
-                    if !grid.is_house(x, y + 1) {
-                        let at = south(east(position, 6), 7);
-                        self.add(
-                            mansion!("small_wall"),
-                            at,
-                            rotation.rotated(Rotation::Clockwise90),
-                            Mirror::None,
-                        );
-                    }
-                    if !grid.is_house(x + 1, y) {
-                        if !grid.is_house(x, y - 1) {
-                            let at = north(east(position, 7), 2);
-                            self.add(mansion!("small_wall_corner"), at, rotation, Mirror::None);
-                        }
-                        if !grid.is_house(x, y + 1) {
-                            let at = south(east(position, 8), 7);
-                            self.add(
-                                mansion!("small_wall_corner"),
-                                at,
-                                rotation.rotated(Rotation::Clockwise90),
-                                Mirror::None,
-                            );
-                        }
-                    }
-                    if !grid.is_house(x - 1, y) {
-                        if !grid.is_house(x, y - 1) {
-                            let at = north(west(position, 2), 1);
-                            self.add(
-                                mansion!("small_wall_corner"),
-                                at,
-                                rotation.rotated(Rotation::Counterclockwise90),
-                                Mirror::None,
-                            );
-                        }
-                        if !grid.is_house(x, y + 1) {
-                            let at = south(west(position, 1), 8);
-                            self.add(
-                                mansion!("small_wall_corner"),
-                                at,
-                                rotation.rotated(Rotation::Clockwise180),
-                                Mirror::None,
-                            );
-                        }
-                    }
+        for (x, y) in grid.houses().filter(is_above) {
+            let position = self.grid_pos(roof_origin, rotation, x, y);
+            for SidePiece { side, fit } in SMALL_WALLS {
+                if !grid.continues(x, y, side) {
+                    self.add_fitted(mansion!("small_wall"), position, rotation, fit);
+                }
+            }
+            for SmallWallCorner { sides, fit } in SMALL_WALL_CORNERS {
+                if sides.iter().all(|side| !grid.continues(x, y, *side)) {
+                    self.add_fitted(mansion!("small_wall_corner"), position, rotation, fit);
                 }
             }
         }
 
-        for y in 0..SIZE as i32 {
-            for x in 0..SIZE as i32 {
-                let position = self.grid_pos(roof_origin, rotation, x, y);
-                if !grid.is_house(x, y) || is_above(x, y) {
+        for (x, y) in grid.houses().filter(|cell| !is_above(cell)) {
+            let position = self.grid_pos(roof_origin, rotation, x, y);
+            for RoofCorner {
+                sides: [beside, along],
+                outer,
+                inner,
+            } in ROOF_CORNERS
+            {
+                let (sx, _) = step(beside);
+                if grid.continues(x, y, beside) {
                     continue;
                 }
-                if !grid.is_house(x + 1, y) {
-                    let p2 = east(position, 6);
-                    if !grid.is_house(x, y + 1) {
-                        self.add(
-                            mansion!("roof_corner"),
-                            south(p2, 6),
-                            rotation,
-                            Mirror::None,
-                        );
-                    } else if grid.is_house(x + 1, y + 1) {
-                        self.add(
-                            mansion!("roof_inner_corner"),
-                            south(p2, 5),
-                            rotation,
-                            Mirror::None,
-                        );
-                    }
-                    if !grid.is_house(x, y - 1) {
-                        self.add(
-                            mansion!("roof_corner"),
-                            p2,
-                            rotation.rotated(Rotation::Counterclockwise90),
-                            Mirror::None,
-                        );
-                    } else if grid.is_house(x + 1, y - 1) {
-                        let at = north(east(position, 9), 2);
-                        self.add(
-                            mansion!("roof_inner_corner"),
-                            at,
-                            rotation.rotated(Rotation::Clockwise90),
-                            Mirror::None,
-                        );
-                    }
-                }
-                if !grid.is_house(x - 1, y) {
-                    let p2 = south(east(position, 0), 0);
-                    if !grid.is_house(x, y + 1) {
-                        self.add(
-                            mansion!("roof_corner"),
-                            south(p2, 6),
-                            rotation.rotated(Rotation::Clockwise90),
-                            Mirror::None,
-                        );
-                    } else if grid.is_house(x - 1, y + 1) {
-                        let at = west(south(p2, 8), 3);
-                        self.add(
-                            mansion!("roof_inner_corner"),
-                            at,
-                            rotation.rotated(Rotation::Counterclockwise90),
-                            Mirror::None,
-                        );
-                    }
-                    if !grid.is_house(x, y - 1) {
-                        self.add(
-                            mansion!("roof_corner"),
-                            p2,
-                            rotation.rotated(Rotation::Clockwise180),
-                            Mirror::None,
-                        );
-                    } else if grid.is_house(x - 1, y - 1) {
-                        self.add(
-                            mansion!("roof_inner_corner"),
-                            south(p2, 1),
-                            rotation.rotated(Rotation::Clockwise180),
-                            Mirror::None,
-                        );
-                    }
+                if !grid.continues(x, y, along) {
+                    self.add_fitted(mansion!("roof_corner"), position, rotation, outer);
+                } else if grid.continues(x + sx, y, along) {
+                    self.add_fitted(mansion!("roof_inner_corner"), position, rotation, inner);
                 }
             }
         }
