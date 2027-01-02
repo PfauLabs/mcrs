@@ -64,7 +64,15 @@ struct Client {
 }
 
 impl Client {
-    fn join(mut app: App, recording: &Recording) -> Self {
+    fn join(app: App, recording: &Recording) -> Self {
+        Self::arrive(app, recording, PlayServer::load)
+    }
+
+    fn arrive(
+        mut app: App,
+        recording: &Recording,
+        before_the_teleport: impl FnOnce(&mut PlayServer, Entity),
+    ) -> Self {
         let start = recording
             .events
             .iter()
@@ -93,7 +101,7 @@ impl Client {
         server.ticks(anchor, 3);
         let player = server.seen(anchor).entity;
         crate::support::set_game_mode(&server, player, GameMode::Survival);
-        server.load(anchor);
+        before_the_teleport(&mut server, anchor);
         let mut client = Self {
             server,
             anchor,
@@ -325,6 +333,20 @@ fn a_client_that_hides_a_change_of_its_flags_reports_a_run() {
         panic!("the run has a start: {phases:?}");
     };
     assert_eq!(first.check, Check::OnGround, "{first:?}");
+}
+
+#[test]
+fn a_tick_of_a_loading_client_is_skipped_when_the_load_ends_in_the_same_server_tick() {
+    let recording = recorded("conformance/c1_walk.txt");
+    let mut client = Client::arrive(observed_app(), &recording, |_, _| {});
+    for _ in 0..3 {
+        client
+            .server
+            .queue(client.anchor, &ServerboundClientTickEnd);
+    }
+    client.server.load(client.anchor);
+    client.play(&recording);
+    assert_eq!(client.phases(), []);
 }
 
 #[test]

@@ -1,11 +1,13 @@
 use bevy_app::App;
 use bevy_ecs::component::Component;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::Has;
 use bevy_ecs::system::{Query, Res, ResMut};
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::ClientTick;
 use mcrs_minecraft_move_report::Move;
@@ -26,6 +28,7 @@ const MOST_REPORTS: usize = 64;
 pub(crate) struct ReportedTick {
     pub(crate) client: ClientTick,
     pub(crate) starts_glide: bool,
+    pub(crate) is_unloaded: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -51,7 +54,8 @@ impl MoveInbox {
         self.reports.push(report);
     }
 
-    fn end_tick(&mut self) {
+    fn end_tick(&mut self, is_unloaded: bool) {
+        self.open.is_unloaded = is_unloaded;
         let ended = self.open.clone();
         self.open.starts_glide = false;
         self.open.client.sprint = None;
@@ -238,11 +242,11 @@ fn note_accept(
 
 fn note_tick_end(
     event: On<Received<ServerboundClientTickEnd>>,
-    mut inboxes: Query<&mut MoveInbox>,
+    mut inboxes: Query<(&mut MoveInbox, Has<UnloadedClient>)>,
 ) {
     if event.packet().is_some()
-        && let Ok(mut inbox) = inboxes.get_mut(event.entity)
+        && let Ok((mut inbox, is_unloaded)) = inboxes.get_mut(event.entity)
     {
-        inbox.end_tick();
+        inbox.end_tick(is_unloaded);
     }
 }

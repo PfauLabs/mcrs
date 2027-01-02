@@ -147,6 +147,7 @@ pub(crate) fn check_movement(
                 }
                 Report::Tick(tick) => tick,
             };
+            let is_exempt = is_exempt || tick.is_unloaded;
             if let Some(line) = player
                 .check
                 .tick(view, tick, now, is_exempt, is_unpredicted)
