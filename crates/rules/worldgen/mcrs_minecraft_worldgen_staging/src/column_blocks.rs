@@ -259,7 +259,7 @@ impl ColumnBlocks {
                 {
                     *slot = cell;
                 }
-                BlockPalette::from_cube(cube)
+                BlockPalette::from_cube(&cube)
             })
             .collect()
     }
