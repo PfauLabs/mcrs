@@ -82,6 +82,7 @@ mod tests {
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_structure_piece::piece::{MonumentBuildingTag, SavedPiece};
     use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
+    use mcrs_minecraft_worldgen_seed_map::StartBuffers;
     use mcrs_voxel::{ColumnPos, SectionPos};
 
     fn generated_monument() -> (ColumnPos, i64, ChunkStructures) {
@@ -91,8 +92,12 @@ mod tests {
         let id = index
             .structure_named(&name)
             .expect("the monument is a structure");
-        let start = index
-            .start_of(dim.centre, id)
+        let mut buffers = StartBuffers::default();
+        let mut reader = index.reader(&mut buffers);
+        let start = reader
+            .site(dim.centre, id)
+            .filter(|site| site.biome_ok)
+            .and_then(|site| reader.start(dim.centre, id, site))
             .expect("the monument starts at the centre");
         let context = index.piece_context(id);
         let pieces = start
