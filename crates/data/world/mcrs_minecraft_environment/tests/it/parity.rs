@@ -6,6 +6,7 @@ use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registries::Named;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use mcrs_minecraft_environment::{ClockTime, ClockTimeMarker};
@@ -252,7 +253,7 @@ fn bezier_y_within_tolerance(controls: &[f32], x: f32) -> (f32, f32) {
     (low as f32, high as f32)
 }
 
-fn vanilla_timeline(name: &str) -> Timeline<Named> {
+fn vanilla_timeline<T: DeserializeOwned>(name: &str) -> T {
     let path = name.trim_start_matches("minecraft:");
     let bytes = mcrs_minecraft_worldgen_fixtures::vanilla_file(&format!("timeline/{path}.json"));
     serde_json::from_slice(&bytes).unwrap()
@@ -279,7 +280,8 @@ fn assert_close(actual: &Argument, expected: &Argument, scale: f32, context: &st
 #[test]
 fn the_vanilla_timelines_sample_as_the_artefact() {
     for (name, expected) in entries(section("timelines")) {
-        let timeline = vanilla_timeline(name);
+        let timeline: Timeline<Named> = vanilla_timeline(name);
+        let file: Value = vanilla_timeline(name);
         assert_eq!(
             timeline.period_ticks.map(i64::from),
             expected["period_ticks"].as_i64(),
@@ -290,22 +292,27 @@ fn the_vanilla_timelines_sample_as_the_artefact() {
             let actual = &timeline.tracks[&attribute];
             let modifier = Operation::from_name(track["modifier"].as_str().unwrap()).unwrap();
             assert_eq!(actual.modifier(), modifier, "{name} {attribute_name}");
-            let eased = !matches!(
-                actual.ease(),
-                Easing::Named(NamedEasing::Linear | NamedEasing::Constant)
-            );
-            let scale = actual
-                .keyframes()
+            let ease = &file["tracks"][attribute_name]["ease"];
+            let eased = !matches!(ease.as_str(), Some("linear" | "constant")) && !ease.is_null();
+            let samples: Vec<(i64, Argument)> = rows(&track["samples"])
                 .iter()
-                .filter_map(|keyframe| match &keyframe.argument {
+                .map(|sample| {
+                    let wanted = json(&sample[1]);
+                    (
+                        sample[0].as_i64().unwrap(),
+                        read_argument(attribute, modifier, wanted.as_ref()).unwrap(),
+                    )
+                })
+                .collect();
+            let scale = samples
+                .iter()
+                .filter_map(|(_, wanted)| match wanted {
                     Argument::Value(value) => Some(floats(value)),
                     _ => None,
                 })
                 .flatten()
                 .fold(0.0f32, |largest, float| largest.max(float.abs()));
-            for sample in rows(&track["samples"]) {
-                let ticks = sample[0].as_i64().unwrap();
-                let wanted = read_argument(attribute, modifier, json(&sample[1]).as_ref()).unwrap();
+            for (ticks, wanted) in samples {
                 let got = actual.sample(ticks).unwrap();
                 let context = format!("{name} {attribute_name} at {ticks}");
                 if eased {
