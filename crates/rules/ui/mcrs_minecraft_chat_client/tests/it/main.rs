@@ -12,9 +12,9 @@ use mcrs_minecraft_command_tree::{
     ArgumentParser, CommandNode, CommandNodeKind, ParserProperties, SuggestionType,
 };
 use mcrs_minecraft_keys::command_argument_type as parser;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::VarInt;
 use std::borrow::Cow;
 
 pub struct Players(pub &'static [&'static str]);

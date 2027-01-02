@@ -10,12 +10,12 @@ use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::common::CookieResponse;
 use mcrs_minecraft_protocol::common::{CustomClickAction, Pong, ResourcePack, ServerboundPayload};
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::{
     ChatSession, CommandArgumentSignature, MessageSignature, PlayerAction,
 };
 use mcrs_minecraft_protocol_field::{Hand, LpVec3, RecipeBookType};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 
 use mcrs_voxel::BlockPos;
 
@@ -62,13 +62,13 @@ pub struct ServerboundPlayerAbilities {
 const ABILITIES_FLYING: u8 = 2;
 
 impl Encode for ServerboundPlayerAbilities {
-    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         (if self.flying { ABILITIES_FLYING } else { 0 }).encode(out)
     }
 }
 
 impl Decode<'_> for ServerboundPlayerAbilities {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         Ok(Self {
             flying: u8::decode(r)? & ABILITIES_FLYING != 0,
         })
@@ -107,13 +107,13 @@ pub struct PlayerInputFlags {
 }
 
 impl Encode for PlayerInputFlags {
-    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         self.into_bits().encode(out)
     }
 }
 
 impl Decode<'_> for PlayerInputFlags {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
         Ok(Self::from_bits(u8::decode(r)?))
     }
 }
@@ -160,7 +160,7 @@ impl ServerboundCustomClickAction<'_> {
     pub(crate) fn charge_held_nbt(
         &self,
         budget: &mut mcrs_minecraft_protocol::nbt::Budget,
-    ) -> mcrs_minecraft_protocol::Result<()> {
+    ) -> mcrs_minecraft_wire::Result<()> {
         if let Some(payload) = self.0.payload {
             payload.tag().charge(budget)?;
         }
@@ -391,7 +391,7 @@ impl ServerboundSetCreativeModeSlot<'_> {
     pub(crate) fn charge_held_nbt(
         &self,
         budget: &mut mcrs_minecraft_protocol::nbt::Budget,
-    ) -> mcrs_minecraft_protocol::Result<()> {
+    ) -> mcrs_minecraft_wire::Result<()> {
         Ok(self.item.charge(budget)?)
     }
 }

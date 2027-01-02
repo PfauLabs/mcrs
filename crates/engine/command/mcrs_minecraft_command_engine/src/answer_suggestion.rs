@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_bus::{TypedSuggestion, TypedSuggestions};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_minecraft_wire::utf16_len;
 use std::time::Duration;
 

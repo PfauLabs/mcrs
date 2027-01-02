@@ -9,10 +9,11 @@ use mcrs_minecraft_protocol::frame::{
     PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
-    PacketError, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3,
-    record_packets, translate_records, write_headed_record, write_raw_record, write_record,
+    CompressionThreshold, ConnectionState, EndpointProfile, Packet, PacketEncoder, PacketError,
+    RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
+    translate_records, write_headed_record, write_raw_record, write_record,
 };
+use mcrs_minecraft_wire::Encode;
 use tokio::io::AsyncWrite;
 use tokio::sync::oneshot;
 use tracing::warn;
@@ -1397,7 +1398,7 @@ mod tests {
 
     fn configuration_close()
     -> mcrs_minecraft_protocol::configuration::ClientboundDisconnect<'static> {
-        use mcrs_minecraft_protocol::Decode;
+        use mcrs_minecraft_wire::Decode;
         let mut nbt = Vec::new();
         mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::from("closed")
             .encode(&mut nbt)

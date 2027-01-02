@@ -1,7 +1,5 @@
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::action_id::{
@@ -14,6 +12,8 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
     can_hold_unsafe_value, container_click_with, entry_count,
 };
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::renames;
 use crate::state::{State, TeleportAnswer};

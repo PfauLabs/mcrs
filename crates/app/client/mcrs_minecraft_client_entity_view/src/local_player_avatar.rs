@@ -201,13 +201,13 @@ mod tests {
     use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
     use mcrs_minecraft_entity_visual::ClientEntity;
     use mcrs_minecraft_motion_state::{Age, Rotation};
-    use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundDamageEvent, ClientboundPlayerPosition, ClientboundRespawn, ClientboundSetHealth,
     };
     use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_minecraft_wire::VarInt;
     use mcrs_voxel::ColumnPos;
 
     fn spawn_player(app: &mut App, position: DVec3, yaw: f32, pitch: f32) -> Entity {

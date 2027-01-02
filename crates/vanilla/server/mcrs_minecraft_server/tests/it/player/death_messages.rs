@@ -2,7 +2,6 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{
@@ -11,6 +10,7 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_text::{Text, TextContent};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

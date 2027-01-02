@@ -11,10 +11,8 @@ use crate::frame::{
     DeflatedBody, FaultKind, FrameError, PacketHead, TransformFault, Translated, append_frame,
     append_headed_frame,
 };
-use crate::{
-    BodyError, CompressionThreshold, Decode, Encode, Packet, PacketError, PacketUnpacker,
-    RecordTooLong, VarInt,
-};
+use crate::{BodyError, CompressionThreshold, Packet, PacketError, PacketUnpacker, RecordTooLong};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -312,7 +310,7 @@ mod tests {
     }
 
     impl Encode for Raw {
-        fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+        fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
             out.put(&self.0);
             Ok(())
         }
@@ -329,9 +327,9 @@ mod tests {
     }
 
     impl Encode for Failing {
-        fn encode(&self, out: &mut impl Sink) -> crate::Result<()> {
+        fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
             out.put(&[1, 2, 3]);
-            Err(crate::Error::invalid("refused after writing"))
+            Err(mcrs_minecraft_wire::Error::invalid("refused after writing"))
         }
     }
 

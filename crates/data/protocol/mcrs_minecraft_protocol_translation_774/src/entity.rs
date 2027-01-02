@@ -1,5 +1,4 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_field::entity_data_index::AGE_LOCKED;
 use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
@@ -7,6 +6,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEntry, DataPacket, Handled, Walks, entity_ref, map_entity_data, map_entity_value,
     map_particle,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::stack;
 use crate::state::State;

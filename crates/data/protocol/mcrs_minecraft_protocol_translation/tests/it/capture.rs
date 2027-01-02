@@ -4,13 +4,14 @@ use std::sync::LazyLock;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down, up};
 use mcrs_minecraft_protocol_translation_core::{Counters, Malformed, Phase, TranslateError};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::capture_file::{Record, read_capture};
 

@@ -2,11 +2,11 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;

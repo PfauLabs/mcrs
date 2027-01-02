@@ -1,10 +1,11 @@
 use hmac::{Hmac, KeyInit, Mac};
 use mcrs_minecraft_profile::{MAX_PROPERTIES, ProfileProperties, Property};
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::login::CustomQuery;
 use mcrs_minecraft_protocol::login::ServerboundCustomQueryAnswer;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, Decode, RawBytes, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_wire::{Bounded, Decode, VarInt};
 use sha2::Sha256;
 
 use crate::forwarding::{ForwardedIdentity, ForwardedPlayer, ForwardingRefusal};
@@ -98,8 +99,8 @@ mod tests {
     use mcrs_minecraft_fixtures::unhex as hex;
 
     use super::*;
-    use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_text::Text;
+    use mcrs_minecraft_wire::Encode;
 
     const KEY: &str = "example-secret";
     const SIGNED_V4: &str = "040b3230332e302e3131332e37001122334455667788\

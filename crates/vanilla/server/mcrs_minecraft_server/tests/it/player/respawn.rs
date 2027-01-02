@@ -42,7 +42,6 @@ use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFla
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_motion_state::{FallDistance, Transform};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
@@ -57,6 +56,7 @@ use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsP
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use crate::command::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, PlayServer, sent_to};

@@ -7,10 +7,10 @@ use mcrs_minecraft_chunk::{
 };
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::END_ID;
-use mcrs_minecraft_protocol::{
+use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{
     Decode as DecodeTrait, Encode as EncodeTrait, Error, ErrorKind, Result, VarInt, VarLong,
 };
-use mcrs_minecraft_wire::Sink;
 use mcrs_minecraft_wire::{Decode, Encode, reserved_vec};
 
 use std::borrow::Cow;
@@ -258,13 +258,13 @@ pub struct ChunkBlockUpdateEntry {
     _pad: u64,
 }
 
-impl mcrs_minecraft_protocol::Encode for ChunkBlockUpdateEntry {
+impl mcrs_minecraft_wire::Encode for ChunkBlockUpdateEntry {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         VarLong(self.0 as _).encode(out)
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for ChunkBlockUpdateEntry {
+impl mcrs_minecraft_wire::Decode<'_> for ChunkBlockUpdateEntry {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(ChunkBlockUpdateEntry(VarLong::decode(r)?.0 as _))
     }

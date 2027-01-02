@@ -1,6 +1,5 @@
 use crate::item::harness::WireCodec;
 use mcrs_minecraft_item::{ItemValue, Text};
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::advancement::{
     Advancement, AdvancementProgress, AdvancementType, CriterionProgress, DisplayInfo,
     PositionedAdvancement,
@@ -11,6 +10,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_registries::FromWire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::item::harness::{block_lookup, hex, json_of, read_json};
 use crate::item::reference::particle::{golden, to_hex};

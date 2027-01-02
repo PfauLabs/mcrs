@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{Weather, WorldHost};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -22,6 +21,7 @@ use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsP
 use mcrs_minecraft_text::{Color, Style};
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRequestsPlugin};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::command::commands::{
     GUEST, OPERATOR, THIRD as VIEWER, command, command_host, load_stone_column, red,

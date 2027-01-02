@@ -7,8 +7,6 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -24,6 +22,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
     StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::body;
 

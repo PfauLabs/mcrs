@@ -17,9 +17,9 @@ use mcrs_minecraft_inventory_input::HandInput;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
 use crate::click_request_id::ClickPurpose;

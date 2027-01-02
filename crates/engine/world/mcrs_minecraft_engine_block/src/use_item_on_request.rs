@@ -8,9 +8,9 @@ use bevy_math::Vec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundUseItemOn;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
 #[derive(Message, EntityEvent, Clone, Copy, Debug)]

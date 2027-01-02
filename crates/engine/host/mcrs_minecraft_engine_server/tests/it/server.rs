@@ -20,7 +20,7 @@ use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use tokio::net::TcpStream;
 
 pub async fn begin_login(

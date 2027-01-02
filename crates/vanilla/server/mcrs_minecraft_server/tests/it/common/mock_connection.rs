@@ -18,12 +18,11 @@ use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Packet, PacketDecoder, VarInt,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, PacketDecoder};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::{Text, TextContent};
+use mcrs_minecraft_wire::{Bounded, Decode, VarInt};
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
 

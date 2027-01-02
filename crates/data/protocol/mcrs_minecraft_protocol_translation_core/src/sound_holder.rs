@@ -1,6 +1,6 @@
-use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::wire::Sink;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::data::SOURCE_ONLY_SOUNDS;
 use crate::remap::Remap;

@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Subjects, Translated};
-use mcrs_minecraft_protocol::{ConnectionState, Encode, VarInt};
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol_translation_rules::{ChunkScratch, level_chunk};
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 use crate::hop::{RouteStep, step_at};
 #[cfg(feature = "oldest-777")]

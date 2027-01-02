@@ -1,10 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::{CustomPayload, CustomPayloadAppExt, CustomPayloadChannel};
 use mcrs_minecraft_client_session_fixtures::receive;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::common::{Brand, ClientboundPayload, ClientboundRawPayload};
-use mcrs_minecraft_protocol::{Bounded, RawBytes};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCustomPayload;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_wire::Bounded;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Alpha(u16);

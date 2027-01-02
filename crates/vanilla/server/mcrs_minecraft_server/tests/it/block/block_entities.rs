@@ -25,9 +25,9 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_wire::{Decode, Encode};
 use mcrs_voxel::{BlockStateId, SectionPos};
 
 fn section_pos() -> SectionPos {

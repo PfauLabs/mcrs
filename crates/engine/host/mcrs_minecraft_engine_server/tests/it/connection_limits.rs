@@ -6,8 +6,9 @@ use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_network::join::{Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::Upstream;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
+use mcrs_minecraft_wire::Decode;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 

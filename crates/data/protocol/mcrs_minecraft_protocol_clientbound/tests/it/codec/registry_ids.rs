@@ -4,10 +4,10 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_fixtures::raw_text;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol::{ErrorKind, Result, VarInt};
 use mcrs_minecraft_protocol_field::entity::OptionalBlockState;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{ErrorKind, Result, VarInt};
 use std::borrow::Cow;
 
 type Decoder = fn(&mut &[u8]) -> Result<()>;

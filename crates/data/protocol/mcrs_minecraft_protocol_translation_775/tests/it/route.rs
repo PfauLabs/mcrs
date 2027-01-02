@@ -1,13 +1,13 @@
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::configuration::{ClientboundUpdateTags, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::capture::{Record, capture, packets};
 use crate::play::{id, var_int};

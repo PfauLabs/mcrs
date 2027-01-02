@@ -2,7 +2,7 @@ use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::wire::Sink;
-use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide, Result, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketSide};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, Player
 use mcrs_minecraft_replication::{Listing, PlayerProfile};
 use mcrs_minecraft_tab_list::{Field, Fields};
 use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::{Encode, Result, VarInt};
 use uuid::Uuid;
 
 const ALL_ACTIONS: PlayerListActions = PlayerListActions::new()
@@ -257,8 +258,8 @@ fn encode<P: Packet + Encode>(packet: &P) -> Result<Bytes> {
 mod tests {
     use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_profile::Property;
-    use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_text::Text;
+    use mcrs_minecraft_wire::Decode;
 
     use super::*;
 

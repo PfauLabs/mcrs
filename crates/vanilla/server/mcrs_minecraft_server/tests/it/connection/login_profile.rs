@@ -63,9 +63,7 @@ use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
@@ -75,6 +73,7 @@ use mcrs_minecraft_vanilla_access::AccessPlugin;
 use mcrs_minecraft_vanilla_chat::{
     JoinAnnouncement, JoinAnnouncerPlugin, LeaveAnnouncement, LeaveAnnouncerPlugin,
 };
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 use smallvec::SmallVec;
 use std::path::Path;
 use std::slice;

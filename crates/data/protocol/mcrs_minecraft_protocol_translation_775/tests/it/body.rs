@@ -5,7 +5,7 @@ use crate::driver::down;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::Tag;
-use mcrs_minecraft_protocol::{Decode, Encode, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_core::Edits;
@@ -14,6 +14,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_tag;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::capture::split;
 

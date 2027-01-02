@@ -3,9 +3,9 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{Event, ResMut, Resource};
 use mcrs_minecraft_environment::{ClockEdit, ClockTime, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
-use mcrs_minecraft_protocol::{VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundSetTime, ClockUpdate};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{VarInt, VarLong};
 
 #[derive(Event, Clone, Copy, Debug, PartialEq)]
 pub struct EditClock {

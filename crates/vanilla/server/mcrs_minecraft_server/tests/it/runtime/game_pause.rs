@@ -19,13 +19,13 @@ use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::{GamePause, PauseWish};
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::command::commands::load_stone_column;

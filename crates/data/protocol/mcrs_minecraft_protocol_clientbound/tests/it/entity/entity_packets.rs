@@ -14,7 +14,6 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundSetEntityData, ClientboundSetEquipment,
     ClientboundSetPassengers,
@@ -26,6 +25,7 @@ use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::BlockStateNumber;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use uuid::Uuid;
 
 fn id<R>(number: u16) -> Id<R> {
@@ -269,8 +269,8 @@ fn a_villager_data_on_the_wire_follows_the_reference_stream_codec() {
 
 #[test]
 fn a_player_info_update_reads_the_list_order_and_hat_actions_from_the_top_two_bits() {
-    use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
+    use mcrs_minecraft_wire::Decode;
 
     let mut frame = vec![0b1100_0000, 1];
     frame.extend_from_slice(&[7; 16]);

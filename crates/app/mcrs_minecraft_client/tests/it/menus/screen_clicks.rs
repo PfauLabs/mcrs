@@ -19,8 +19,8 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_player_holders::HandAction;
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 use super::container_menus;
 use crate::local_world::{self, InventoryScreen, LocalWorld};

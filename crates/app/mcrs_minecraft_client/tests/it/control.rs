@@ -22,9 +22,9 @@ use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::ShownHealth;
 use mcrs_minecraft_entity_visual::ClientEntity;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos};
 
 use crate::local_world::LocalWorld;

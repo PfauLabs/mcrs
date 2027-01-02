@@ -5,12 +5,13 @@ use bevy_ecs::prelude::Resource;
 use mcrs_minecraft_engine_connection::{TickWake, WakingTask};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::frame::{PreparedPart, TransformFault};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, EncodedBody};
+use mcrs_minecraft_protocol::{CompressionThreshold, EncodedBody};
 use mcrs_minecraft_protocol_translation::{
     Hop, Installed, PreparedConfiguration, PreparedConfigurationBuilder, PreparedVersion,
     Transform, UpdateTags,
 };
 use mcrs_minecraft_registries::{ClientPacks, NetworkSnapshot, Registries};
+use mcrs_minecraft_wire::Decode;
 use tracing::{error, warn};
 
 struct Preparing {

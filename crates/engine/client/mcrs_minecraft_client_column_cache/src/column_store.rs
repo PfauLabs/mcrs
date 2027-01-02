@@ -340,7 +340,6 @@ mod tests {
     use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_chunk::{VoxelId, direct_bits, encode_container};
     use mcrs_minecraft_item::DyeColor;
-    use mcrs_minecraft_protocol::{Decode, VarInt};
     use mcrs_minecraft_protocol_clientbound::chunk::{
         ChunkData, ChunkDataBlockEntity, ChunkSection, ColumnBiomesData, LightData,
     };
@@ -348,6 +347,7 @@ mod tests {
         ClientboundLevelChunkWithLight, ClientboundLightUpdate,
     };
     use mcrs_minecraft_protocol_clientbound::light_codec::unpack_light_data;
+    use mcrs_minecraft_wire::{Decode, VarInt};
 
     use super::*;
     use crate::column_fixtures::{

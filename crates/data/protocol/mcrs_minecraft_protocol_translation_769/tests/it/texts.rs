@@ -1,8 +1,8 @@
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::login_clientbound::LOGIN_DISCONNECT;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_registry_fixtures::sorted;
+use mcrs_minecraft_wire::Decode;
 
 use crate::run::{Run, chat, creative_value, encoded, tag, var};
 

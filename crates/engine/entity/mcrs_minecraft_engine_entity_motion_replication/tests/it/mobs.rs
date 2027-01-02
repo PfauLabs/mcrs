@@ -34,7 +34,6 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
@@ -45,6 +44,7 @@ use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::VarLong;
 
 const DAMAGE: Id<DamageType> = Id::checked(7, 8).expect("an id");
 

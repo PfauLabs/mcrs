@@ -18,10 +18,10 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
 use mcrs_minecraft_motion_state::{OnGround, Transform, Velocity};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_replication::MobSignal;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::attack_knockback::{AttackHit, AttackKnockbacks};
 

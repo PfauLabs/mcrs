@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol::frame::{
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9,
-    PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
+    EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9, PROTOCOL_1_21_11,
+    PROTOCOL_26_1,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundEntityPositionSync,
@@ -46,6 +46,7 @@ use mcrs_minecraft_team::{
     CollisionRule, NameTagVisibility, TeamAction, TeamOptions, TeamSettings,
 };
 use mcrs_minecraft_text::{HoverEvent, ItemHover, NamedColor, RawText, Text};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt, VarLong};
 
 use crate::capture::{CAPTURE, records_of, split};
 use crate::pipeline::{registry_id, spawn};

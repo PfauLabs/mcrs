@@ -14,16 +14,17 @@ use mcrs_minecraft_client_session_fixtures::{login, receive};
 use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRespawn, ClientboundSetChunkCacheCenter,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;

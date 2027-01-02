@@ -2,7 +2,6 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
     ClientboundHurtAnimation, ClientboundMoveEntityPos, ClientboundRemoveEntities,
@@ -11,6 +10,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
+use mcrs_minecraft_wire::VarInt;
 
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};

@@ -1,6 +1,6 @@
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{Decode, Encode, Result};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GameEventKind {
@@ -82,7 +82,7 @@ impl<'a> Decode<'a> for GameEventKind {
                     2 => GameMode::Adventure,
                     3 => GameMode::Spectator,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                        return Err(mcrs_minecraft_wire::Error::invalid(
                             "invalid GameMode value",
                         ));
                     }
@@ -94,7 +94,7 @@ impl<'a> Decode<'a> for GameEventKind {
                     0 => EnterCredits::SeenBefore,
                     1 => EnterCredits::FirstTime,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                        return Err(mcrs_minecraft_wire::Error::invalid(
                             "invalid EnterCredits value",
                         ));
                     }
@@ -109,7 +109,7 @@ impl<'a> Decode<'a> for GameEventKind {
                     103 => DemoMessage::InventoryControl,
                     104 => DemoMessage::ScreenshotControl,
                     _ => {
-                        return Err(mcrs_minecraft_protocol::Error::invalid(
+                        return Err(mcrs_minecraft_wire::Error::invalid(
                             "invalid DemoMessage value",
                         ));
                     }
@@ -124,7 +124,7 @@ impl<'a> Decode<'a> for GameEventKind {
             11 => Ok(GameEventKind::ImmediateRespawn(param != 0.0)),
             12 => Ok(GameEventKind::LimitedCrafting(param != 0.0)),
             13 => Ok(GameEventKind::LevelChunksLoadStart),
-            _ => Err(mcrs_minecraft_protocol::ErrorKind::UnknownTag {
+            _ => Err(mcrs_minecraft_wire::ErrorKind::UnknownTag {
                 ty: "GameEventKind",
                 tag: i32::from(event_id),
             }

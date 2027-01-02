@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 
 use crate::driver::up;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
@@ -16,6 +15,7 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Malformed, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 use crate::capture::{packets, split};
 use crate::stack::{item, lengthed, stack_of, typed_nbt, unlengthed};

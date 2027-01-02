@@ -1,10 +1,10 @@
 use alloc::string::ToString;
 
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::{Tag, TagRef};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, same_key};
+use mcrs_minecraft_wire::Decode;
 
 use crate::state::State;
 

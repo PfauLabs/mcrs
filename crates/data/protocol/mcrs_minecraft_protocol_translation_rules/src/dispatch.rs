@@ -3,9 +3,7 @@ use mcrs_minecraft_protocol_layout::{Layout, PacketLayout};
 
 use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
@@ -15,6 +13,8 @@ use mcrs_minecraft_protocol_translation_core::{
     Direction, DownScope, Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
     TranslateError, drop_unmapped, renumber,
 };
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::chunk::{
     ChunkRules, LevelEvents, QuartWalk, block_entity_counted, block_entity_nbt, block_entity_types,

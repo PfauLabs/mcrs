@@ -2,9 +2,9 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use mcrs_minecraft_environment::{ClockTime, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
-use mcrs_minecraft_protocol::{VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundSetTime, ClockUpdate};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{VarInt, VarLong};
 
 use crate::receive;
 

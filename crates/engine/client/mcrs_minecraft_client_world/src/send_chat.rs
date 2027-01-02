@@ -8,11 +8,12 @@ use mcrs_minecraft_chat_message::{Outgoing, Signing};
 use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_connection::PlayWriter;
 use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_field::player::MessageSignature;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChat, ServerboundChatCommand, ServerboundChatCommandSigned,
 };
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 #[derive(Message, Clone, Debug)]
 pub struct SendChat(pub Outgoing);

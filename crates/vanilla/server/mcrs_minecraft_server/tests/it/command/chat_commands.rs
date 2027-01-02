@@ -7,10 +7,10 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_network::OutboundReceiver;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
 use mcrs_minecraft_text::{Color, Style};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 #[derive(Debug, PartialEq)]
 enum Outcome {

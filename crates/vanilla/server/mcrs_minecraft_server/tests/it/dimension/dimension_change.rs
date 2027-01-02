@@ -16,7 +16,6 @@ use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClock};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{Rotation, Transform};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -37,6 +36,7 @@ use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::command::chat::line;
 use crate::host_app::{self, PlayServer, own_decoded};

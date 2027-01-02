@@ -1,8 +1,8 @@
 use mcrs_minecraft_game_mode::OptGameMode;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
 use glam::DVec3;

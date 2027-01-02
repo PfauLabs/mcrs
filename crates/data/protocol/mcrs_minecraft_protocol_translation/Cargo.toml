@@ -28,6 +28,7 @@ oldest-770 = ["oldest-771", "dep:mcrs_minecraft_protocol_translation_770"]
 oldest-769 = ["oldest-770", "dep:mcrs_minecraft_protocol_translation_769"]
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true

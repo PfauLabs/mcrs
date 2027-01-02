@@ -25,12 +25,12 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_wire::Bounded;
+use mcrs_minecraft_wire::Encode;
 
 use crate::fixture::STONE;
 use crate::fixture::cursor;

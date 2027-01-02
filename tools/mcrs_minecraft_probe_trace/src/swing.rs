@@ -1,7 +1,7 @@
 use crate::EntityEvent;
 use mcrs_minecraft_profile::offline_player_uuid;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundAnimate, ClientboundEntityPositionSync,
     ClientboundRemoveEntities, ClientboundSwingAnimation, ClientboundTeleportEntity, PositionPath,
@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_protocol_field::{Hand, position_delta};
 use mcrs_minecraft_protocol_serverbound::Position;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;

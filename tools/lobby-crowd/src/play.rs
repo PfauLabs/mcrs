@@ -6,8 +6,7 @@ use bytes::BytesMut;
 use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::game::{ClientboundKeepAlive, ServerboundKeepAlive};
 use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Encode, Packet, PacketEncoder, RECORD_LENGTH_BYTES,
-    VarInt, write_record,
+    CompressionThreshold, Packet, PacketEncoder, RECORD_LENGTH_BYTES, write_record,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundChunkBatchFinished, ClientboundChunkCacheRadius,
@@ -21,6 +20,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos, ServerboundMovePlayerPosRot,
     ServerboundMovePlayerRot, ServerboundPlayerLoaded, ServerboundPong, ServerboundPunch,
 };
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 
 use crate::inbox::{Arrived, Wanted};
 use crate::link::{CountedWrite, ShapedRead};

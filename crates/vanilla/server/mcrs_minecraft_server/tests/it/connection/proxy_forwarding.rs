@@ -27,9 +27,10 @@ use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
-use mcrs_minecraft_protocol::{Bounded, Decode, Packet, RawBytes, VarInt};
+use mcrs_minecraft_protocol::{Packet, RawBytes};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_wire::{Bounded, Decode, VarInt};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

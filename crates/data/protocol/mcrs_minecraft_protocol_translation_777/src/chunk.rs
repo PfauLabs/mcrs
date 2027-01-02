@@ -5,9 +5,9 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{DirectWidth, SectionKind, WireContainer, direct_bits, encode_cells};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::zoom::{FiddleCache, cell_corners};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::{BlockPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, RegistryFacts, SessionState};

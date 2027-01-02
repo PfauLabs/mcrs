@@ -53,11 +53,6 @@ fn join(app: &mut App, dir: &Path, id: Uuid) -> Entity {
     player
 }
 
-fn save(app: &mut App, dir: &Path, id: Uuid, player: Entity) {
-    let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
-    write_player_dat(dir, id, &dat).unwrap();
-}
-
 #[test]
 fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
     let dir = temp_world_dir().unwrap();
@@ -76,7 +71,8 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
     app.world_mut()
         .write_message(HealthRequest::set(player, 3.5));
     health(&mut app, player);
-    save(&mut app, &dir, id, player);
+    let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
+    write_player_dat(&dir, id, &dat).unwrap();
     let saved = read_player_dat(&dir, id).unwrap().unwrap();
     assert_eq!(
         saved.get("Health"),

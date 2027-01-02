@@ -3,7 +3,8 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
-use mcrs_minecraft_protocol::{ConnectionState, Decode, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
+use mcrs_minecraft_wire::Decode;
 
 use crate::facts::{ENTITY_RECORD, ReaderFacts, RegistryFacts, Teleport, Tracked};
 use crate::head::{EntityHead, RecentEntities, TrackedEntities, removed_entities};

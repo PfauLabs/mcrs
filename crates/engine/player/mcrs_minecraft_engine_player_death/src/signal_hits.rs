@@ -11,9 +11,9 @@ use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundHurtAnimation;
 use mcrs_minecraft_replication::MobSignal;
+use mcrs_minecraft_wire::VarInt;
 
 pub(crate) fn signal_player_hits(
     mut damaged: MessageReader<Damaged>,

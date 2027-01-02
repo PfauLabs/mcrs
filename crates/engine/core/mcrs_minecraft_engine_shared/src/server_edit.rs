@@ -4,12 +4,12 @@ use mcrs_minecraft_core::{DifficultyEdit, WorldDifficulty};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace, TickState};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundChangeDifficulty, ClientboundGameEvent, ClientboundTickingState,
     ClientboundTickingStep,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_engine_dimension::GameRules;
 

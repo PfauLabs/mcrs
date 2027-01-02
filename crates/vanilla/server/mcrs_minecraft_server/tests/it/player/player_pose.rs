@@ -2,8 +2,8 @@ use mcrs_minecraft_engine_entity_data::Glowing;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, SHARED_FLAG_GLOWING, SHARED_FLAGS};
@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer, own_decoded, replicated, sent_to};

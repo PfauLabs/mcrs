@@ -7,7 +7,7 @@ use mcrs_engine_tile_delta::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_profile::ProfileProperties;
-use mcrs_minecraft_protocol::{Packet, VarInt, record_packets};
+use mcrs_minecraft_protocol::{Packet, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
@@ -16,6 +16,7 @@ use mcrs_minecraft_replication::{
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 use uuid::Uuid;
 
 const SUBJECT: EntityId = EntityId(2);

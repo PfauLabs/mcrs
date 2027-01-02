@@ -7,9 +7,10 @@ use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, ServerSideCo
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::common::{BRAND_CHANNEL, ClientboundPayload, MAX_CLIENTBOUND_PAYLOAD};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Packet, PacketDecoder};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, PacketDecoder};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCustomPayload;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_wire::Decode;
 
 use crate::mock_connection::{
     build_bridge_world, make_mock_raw_connection, register_player, run_system,

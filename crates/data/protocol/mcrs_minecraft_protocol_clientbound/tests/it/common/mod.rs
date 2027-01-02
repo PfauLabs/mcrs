@@ -1,7 +1,7 @@
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_registry_fixtures::sorted;
 
-pub fn encoded(value: &impl mcrs_minecraft_protocol::Encode) -> Vec<u8> {
+pub fn encoded(value: &impl mcrs_minecraft_wire::Encode) -> Vec<u8> {
     let mut out = Vec::new();
     value.encode(&mut out).unwrap();
     out

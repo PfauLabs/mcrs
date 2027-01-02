@@ -21,7 +21,7 @@ use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_network::join::client_information;
 use mcrs_minecraft_protocol::client_information::{ClientInformation, DisplayedSkinParts};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Packet};
+use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundRemoveEntities,
@@ -30,6 +30,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformati
 use mcrs_minecraft_replication::Listing;
 use mcrs_minecraft_text::{Color, Style, Text};
 use mcrs_minecraft_vanilla_chat::{ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin};
+use mcrs_minecraft_wire::Decode;
 
 use crate::command::chat::line;
 use crate::host_app::{self, PlayServer, sent_to};

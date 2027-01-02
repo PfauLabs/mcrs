@@ -8,9 +8,6 @@ use std::collections::BTreeMap;
 use crate::driver::{down, up};
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776, ShapeTable};
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
@@ -24,6 +21,9 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
 use mcrs_minecraft_snbt::parse_tag;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::capture::{Record, capture, packets, split};
 

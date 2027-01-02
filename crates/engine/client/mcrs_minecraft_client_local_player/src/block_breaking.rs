@@ -19,12 +19,13 @@ use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_motion_state::{Transform as PhysicsTransform, Velocity};
-use mcrs_minecraft_protocol::{VarInt, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAttack, ServerboundPlayerAction, ServerboundPunch, ServerboundSpectatorAction,
 };
 use mcrs_minecraft_volume::BlockVolume;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::attack_counter_plugin::{self, AttackCounterPlugin};

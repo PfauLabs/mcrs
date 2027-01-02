@@ -28,7 +28,6 @@ use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundClientCommand,
@@ -36,6 +35,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_replication::wire_id;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, sent_to};

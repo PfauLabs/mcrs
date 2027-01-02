@@ -38,7 +38,7 @@ use mcrs_minecraft_protocol::login::{
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    BodyError, Bounded, CompressionThreshold, PROTOCOL_26_2, Packet, VarInt, WritePacket,
+    BodyError, CompressionThreshold, PROTOCOL_26_2, Packet, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, KeyForm, SwitchMode};
 use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocationBuf};
@@ -48,6 +48,7 @@ use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinRequest, SessionCall};
 #[cfg(target_family = "wasm")]
 use mcrs_minecraft_session::{NotCompleted, classify_join};
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use rand::Rng;
 use std::fmt;
 use std::net::SocketAddr;
@@ -514,7 +515,8 @@ mod tests {
     use mcrs_minecraft_protocol::login::GameProfile;
     use mcrs_minecraft_protocol::login::ServerboundLoginAcknowledged;
     use mcrs_minecraft_protocol::status::StatusResponse;
-    use mcrs_minecraft_protocol::{Decode, Encode, PacketEncoder, PacketError};
+    use mcrs_minecraft_protocol::{PacketEncoder, PacketError};
+    use mcrs_minecraft_wire::{Decode, Encode};
     use std::borrow::Cow;
     use std::time::Duration;
 

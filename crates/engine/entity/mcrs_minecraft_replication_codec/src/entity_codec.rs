@@ -17,7 +17,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
-use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundRemoveEntities,
 };
@@ -26,6 +26,7 @@ use mcrs_minecraft_replication::{
     EntityDataRecord, EntryBytes, MobReport, MobSignal, PlayerData, PlayerProfile, PlayerSpawn,
     Recipients, ReplicationData, record, wire_id,
 };
+use mcrs_minecraft_wire::VarInt;
 use std::collections::BTreeMap;
 use std::mem;
 use uuid::Uuid;
@@ -630,7 +631,6 @@ mod tests {
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
-    use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundMoveEntityPos, ClientboundSetEntityData, ClientboundSwingAnimation,
         ClientboundTakeItemEntity, VecDelta,
@@ -639,6 +639,7 @@ mod tests {
     use mcrs_minecraft_protocol_field::entity_data_index::SHARED_FLAGS;
     use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
     use mcrs_minecraft_wire::Decode;
+    use mcrs_minecraft_wire::Encode;
     use std::iter;
 
     use super::*;

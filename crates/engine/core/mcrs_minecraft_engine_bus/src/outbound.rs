@@ -10,7 +10,7 @@ use bytes::{Bytes, BytesMut};
 use core::ops::Range;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::{Encode, PackedPacket, Packet, VarInt};
+use mcrs_minecraft_protocol::{PackedPacket, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockDestruction, ClientboundBlockEntityData,
     ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundChangeDifficulty,
@@ -26,6 +26,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Encode, VarInt};
 use mcrs_voxel::ColumnPos;
 use smallvec::SmallVec;
 

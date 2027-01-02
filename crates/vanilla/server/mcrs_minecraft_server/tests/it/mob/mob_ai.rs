@@ -22,7 +22,6 @@ use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{PathOrder, PathTarget, Progress};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_pathfind::MalusTable;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
@@ -35,6 +34,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_mob_goals::FLOAT;
 use mcrs_minecraft_vanilla_mob_goals::PANIC;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column;

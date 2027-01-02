@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::{Decode, Encode, Error, ErrorKind, Result, VarInt};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result, VarInt};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChatTypeId(pub u32);

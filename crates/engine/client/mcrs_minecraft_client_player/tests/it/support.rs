@@ -4,8 +4,9 @@ use mcrs_minecraft_client_session_fixtures::TestSession;
 use mcrs_minecraft_engine_health::InitialHealth;
 use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_protocol::{Encode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
+use mcrs_minecraft_wire::Encode;
 
 pub fn session(position: DVec3) -> TestSession {
     let mut session = TestSession::new(

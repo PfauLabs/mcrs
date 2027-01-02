@@ -23,7 +23,7 @@ use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
-use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong, wire::reserved_vec};
+use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::player::*;
 use mcrs_minecraft_protocol_field::{ByteAngle, CommandSuggestion, Hand, LpVec3};
@@ -31,6 +31,7 @@ use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{Sound, SoundCategory};
 use mcrs_minecraft_wire::BlockStateNumber;
+use mcrs_minecraft_wire::{Bounded, Result, VarInt, VarLong};
 
 use mcrs_minecraft_boss_bar::{BossBarFlags, BossBarLook};
 use mcrs_minecraft_sound::SoundPosition;
@@ -89,7 +90,7 @@ impl Decode<'_> for ClientboundBlockEntityData {
 impl Encode for ClientboundBlockEntityData {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         let (kind, data) = self.data.as_ref().ok_or_else(|| {
-            mcrs_minecraft_protocol::Error::invalid("a block entity update without its data")
+            mcrs_minecraft_wire::Error::invalid("a block entity update without its data")
         })?;
         self.pos.encode(out)?;
         kind.encode(out)?;
@@ -194,14 +195,14 @@ pub enum PositionPath {
     },
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for PositionPath {
+impl mcrs_minecraft_wire::Decode<'_> for PositionPath {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         match VarInt::decode(r)?.0 {
-            0 => Ok(Self::Linear(mcrs_minecraft_protocol::Decode::decode(r)?)),
+            0 => Ok(Self::Linear(mcrs_minecraft_wire::Decode::decode(r)?)),
             1 => {
-                let steps: Vec<PositionStep> = mcrs_minecraft_protocol::Decode::decode(r)?;
+                let steps: Vec<PositionStep> = mcrs_minecraft_wire::Decode::decode(r)?;
                 if steps.is_empty() {
-                    return Err(mcrs_minecraft_protocol::Error::invalid(
+                    return Err(mcrs_minecraft_wire::Error::invalid(
                         "a stepped PositionPath has no step and so no end position",
                     ));
                 }
@@ -279,7 +280,7 @@ pub enum ParticleRandomization {
     AlternativeWithSpeed,
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for ParticleRandomization {
+impl mcrs_minecraft_wire::Decode<'_> for ParticleRandomization {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(match VarInt::decode(r)?.0 {
             1 => Self::Alternative,
@@ -385,12 +386,12 @@ impl VecDelta {
 
     fn decode(r: &mut &[u8], step_count: i32) -> Result<Self> {
         if step_count <= 0 {
-            return Ok(Self::Linear(mcrs_minecraft_protocol::Decode::decode(r)?));
+            return Ok(Self::Linear(mcrs_minecraft_wire::Decode::decode(r)?));
         }
         let start_immediately = bool::decode(r)?;
         let step_count = step_count as usize;
         if step_count > r.len() / Self::MIN_ENCODED_STEP_LEN {
-            return Err(mcrs_minecraft_protocol::ErrorKind::UnexpectedEnd.into());
+            return Err(mcrs_minecraft_wire::ErrorKind::UnexpectedEnd.into());
         }
         let mut steps = Vec::with_capacity(step_count);
         for _ in 0..step_count {
@@ -418,7 +419,7 @@ pub struct ClientboundMoveEntityPos {
     pub on_ground: bool,
 }
 
-impl mcrs_minecraft_protocol::Encode for ClientboundMoveEntityPos {
+impl mcrs_minecraft_wire::Encode for ClientboundMoveEntityPos {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         self.entity_id.encode(out)?;
         pack_move_properties(self.on_ground, self.delta.step_count()).encode(out)?;
@@ -426,7 +427,7 @@ impl mcrs_minecraft_protocol::Encode for ClientboundMoveEntityPos {
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for ClientboundMoveEntityPos {
+impl mcrs_minecraft_wire::Decode<'_> for ClientboundMoveEntityPos {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let entity_id = VarInt::decode(r)?;
         let (on_ground, step_count) = unpack_move_properties(VarInt::decode(r)?);
@@ -447,7 +448,7 @@ pub struct ClientboundMoveEntityPosRot {
     pub on_ground: bool,
 }
 
-impl mcrs_minecraft_protocol::Encode for ClientboundMoveEntityPosRot {
+impl mcrs_minecraft_wire::Encode for ClientboundMoveEntityPosRot {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         self.entity_id.encode(out)?;
         pack_move_properties(self.on_ground, self.delta.step_count()).encode(out)?;
@@ -457,7 +458,7 @@ impl mcrs_minecraft_protocol::Encode for ClientboundMoveEntityPosRot {
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for ClientboundMoveEntityPosRot {
+impl mcrs_minecraft_wire::Decode<'_> for ClientboundMoveEntityPosRot {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let entity_id = VarInt::decode(r)?;
         let (on_ground, step_count) = unpack_move_properties(VarInt::decode(r)?);
@@ -699,10 +700,10 @@ pub struct ClientboundSetEquipment {
     pub slots: Vec<(EquipmentSlot, WireStack)>,
 }
 
-impl mcrs_minecraft_protocol::Encode for ClientboundSetEquipment {
+impl mcrs_minecraft_wire::Encode for ClientboundSetEquipment {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         if self.slots.is_empty() {
-            return Err(mcrs_minecraft_protocol::Error::invalid(
+            return Err(mcrs_minecraft_wire::Error::invalid(
                 "SetEquipment with no slots",
             ));
         }
@@ -717,7 +718,7 @@ impl mcrs_minecraft_protocol::Encode for ClientboundSetEquipment {
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for ClientboundSetEquipment {
+impl mcrs_minecraft_wire::Decode<'_> for ClientboundSetEquipment {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let entity_id = VarInt::decode(r)?;
         let mut slots = Vec::new();
@@ -725,12 +726,10 @@ impl mcrs_minecraft_protocol::Decode<'_> for ClientboundSetEquipment {
             let byte = u8::decode(r)?;
             slots.push((
                 EquipmentSlot::from_id(byte & 0x7F).ok_or_else(|| {
-                    mcrs_minecraft_protocol::Error::from(
-                        mcrs_minecraft_protocol::ErrorKind::OutOfRange {
-                            what: "equipment slot",
-                            value: i32::from(byte & 0x7F),
-                        },
-                    )
+                    mcrs_minecraft_wire::Error::from(mcrs_minecraft_wire::ErrorKind::OutOfRange {
+                        what: "equipment slot",
+                        value: i32::from(byte & 0x7F),
+                    })
                 })?,
                 WireStack::decode(r)?,
             ));

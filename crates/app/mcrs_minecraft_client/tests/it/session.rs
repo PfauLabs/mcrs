@@ -24,7 +24,6 @@ use mcrs_minecraft_item_shape::{EntryRef, ValueView, Values};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -37,6 +36,7 @@ use mcrs_minecraft_registry_receive::Received;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::boot::{boot, receive_registries, received_id};
 

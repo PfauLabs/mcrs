@@ -2,7 +2,8 @@ use std::vec;
 
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, FrameTransform, Subjects};
-use mcrs_minecraft_protocol::{PacketEncoder, PacketUnpacker, VarInt, write_raw_record};
+use mcrs_minecraft_protocol::{PacketEncoder, PacketUnpacker, write_raw_record};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::Instant;
 use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};

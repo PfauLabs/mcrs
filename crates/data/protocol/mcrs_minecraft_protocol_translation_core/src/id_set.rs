@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::editor::Editor;
 use crate::remap::Remap;

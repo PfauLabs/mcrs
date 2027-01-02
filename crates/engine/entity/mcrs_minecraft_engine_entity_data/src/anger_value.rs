@@ -1,6 +1,6 @@
 use mcrs_minecraft_mob_ai::Anger;
-use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_wire::VarLong;
 
 use crate::entry_value::{EntryData, EntryValue};
 

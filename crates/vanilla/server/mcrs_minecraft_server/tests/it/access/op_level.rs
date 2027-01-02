@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_host::OpListHostPlugin;
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList, OpListEntry, PlayerOpLevel};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
@@ -16,6 +15,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::host_app::{self, PlayServer, sent_to};
 use crate::support::{LevelStep, failed, level_steps, named, op_statuses};

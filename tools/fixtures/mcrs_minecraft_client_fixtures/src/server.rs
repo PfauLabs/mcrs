@@ -8,10 +8,9 @@ use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::{ClientboundLoginFinished, OptionFlags};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Encode, Packet, PacketEncoder,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, PacketEncoder};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode};
 use std::borrow::Cow;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

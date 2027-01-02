@@ -8,8 +8,8 @@ use mcrs_engine_tile_delta::{
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TILE_WIDTH, TileKey};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::table::Decoded;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
@@ -21,6 +21,7 @@ use mcrs_minecraft_replication::{
     wire_id,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_test_alloc::{CountingAllocator, allocations};
 use uuid::Uuid;
 

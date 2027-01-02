@@ -9,9 +9,9 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_stack_wire::scan_wire;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::remap::Remap;
 use crate::remap::Remaps;

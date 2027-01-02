@@ -1,7 +1,8 @@
-use mcrs_minecraft_protocol::{ConnectionState, VarInt};
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundEntityPositionSync, PositionPath,
 };
+use mcrs_minecraft_wire::VarInt;
 use std::time::Instant;
 
 use bevy_ecs::entity::Entity;

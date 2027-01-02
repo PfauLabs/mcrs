@@ -14,9 +14,9 @@ use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, Serverboun
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::PingRequest;
 use mcrs_minecraft_protocol::status::PongResponse;
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol::{EndpointProfile, configuration, game};
 use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;

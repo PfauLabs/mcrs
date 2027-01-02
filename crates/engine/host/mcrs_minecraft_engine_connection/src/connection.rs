@@ -8,12 +8,13 @@ use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_item_shape::{IdNames, NameIds, NoNames};
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
+use mcrs_minecraft_protocol::EncodedBody;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::{Bounded, EncodedBody};
 use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_wire::Bounded;
 use tracing::warn;
 
 pub type ConnectionBuffers = FrameBuffers<Transform>;

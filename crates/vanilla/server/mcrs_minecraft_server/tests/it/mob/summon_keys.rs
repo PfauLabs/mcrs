@@ -12,7 +12,6 @@ use mcrs_minecraft_entity_value::{CustomName, Tags};
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::{Age, BodyRotation, Transform, Velocity};
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MobLooks};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -22,6 +21,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, DeathTable};
+use mcrs_minecraft_wire::Bounded;
 use serde_json::{Map, Value, json};
 
 use crate::host_app::PlayServer;

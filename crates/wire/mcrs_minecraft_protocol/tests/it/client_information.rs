@@ -2,7 +2,7 @@ use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, ClientInformation, DisplayedSkinParts, ParticleStatus,
 };
-use mcrs_minecraft_protocol::{Decode, Encode};
+use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::encoded;
 

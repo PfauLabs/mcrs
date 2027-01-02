@@ -1,9 +1,9 @@
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_layout::registry_ids::v770::command_argument_type::RESOURCE_SELECTOR;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{argument_parser, resource_location_id};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 pub(crate) fn parser(
     hop: &HopContext,

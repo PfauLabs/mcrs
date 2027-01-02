@@ -21,12 +21,13 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_profile::{ProfileProperties, Property};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_wire::Decode;
 
 use super::player_list::{FAR, JOINER, Lobby, NEAR};
 use crate::host_app::{self, sent_to};

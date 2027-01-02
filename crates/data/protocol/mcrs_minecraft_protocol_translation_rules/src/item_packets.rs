@@ -1,8 +1,6 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
@@ -15,6 +13,8 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::id_list;
 use mcrs_minecraft_protocol_translation_core::id_set;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::slot_display::display;
 use crate::stack::AdvancementPosition;

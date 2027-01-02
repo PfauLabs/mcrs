@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::{VarInt, VarLong};
+use mcrs_minecraft_wire::{VarInt, VarLong};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, TranslateError};

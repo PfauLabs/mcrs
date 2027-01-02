@@ -23,10 +23,11 @@ use mcrs_minecraft_gui_scene::{DebugChord, DebugChordPlugin, DebugChordSystems};
 use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::close_top_screen;
-use mcrs_minecraft_protocol::{VarInt, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
 const FOCUS_LOSS_GRACE: Duration = Duration::from_millis(500);

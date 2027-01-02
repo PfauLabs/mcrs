@@ -1,11 +1,11 @@
 use mcrs_minecraft_item_stack_wire::scan_wire;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Part, Remaps, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::state::State;
 

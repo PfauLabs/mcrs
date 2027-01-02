@@ -37,8 +37,9 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_engine_world::WorldPlacement;
-use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use common::{Answered, TICK};
 

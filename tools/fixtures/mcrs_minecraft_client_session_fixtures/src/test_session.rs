@@ -4,9 +4,10 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::{Encode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
+use mcrs_minecraft_wire::Encode;
 
 use crate::login::OWN_PLAYER;
 use crate::receive;

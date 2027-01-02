@@ -6,9 +6,9 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
 use mcrs_minecraft_replication::{AttributeState, PlayerData};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::replicated::Replicated;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};

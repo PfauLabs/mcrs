@@ -1,4 +1,3 @@
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -8,6 +7,7 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::id_set;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::stack::StackRules;
 use crate::stack::Stacks;

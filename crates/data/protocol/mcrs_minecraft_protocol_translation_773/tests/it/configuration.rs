@@ -6,7 +6,6 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::Tag;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_translation::Hop;
@@ -16,6 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_tag;
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::harness::{Packets, Session, encoded, split};
 

@@ -5,7 +5,8 @@ use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_kind::TrackingRange;
-use mcrs_minecraft_protocol::{PacketError, VarInt};
+use mcrs_minecraft_protocol::PacketError;
+use mcrs_minecraft_wire::VarInt;
 use rustc_hash::FxHashMap;
 use uuid::Uuid;
 

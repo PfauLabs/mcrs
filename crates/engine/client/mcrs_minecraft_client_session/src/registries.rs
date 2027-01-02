@@ -63,7 +63,7 @@ impl LastConfiguration {
     fn next(
         previous: Option<&Self>,
         configuration: &Configuration,
-    ) -> mcrs_minecraft_protocol::Result<Self> {
+    ) -> mcrs_minecraft_wire::Result<Self> {
         let kept = previous.filter(|_| configuration.registry_data.is_empty());
         Ok(Self {
             received: received(

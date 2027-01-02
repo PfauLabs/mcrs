@@ -3,11 +3,11 @@ use mcrs_minecraft_chunk::{
     ContainerError, PackedArray, PalettedContainer, SectionKind, VoxelId, decode_container,
     direct_bits, encode_container,
 };
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkSection, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
+use mcrs_minecraft_wire::{Encode, VarInt};
 use std::borrow::Cow;
 
 type BlockContainer = PalettedContainer<VoxelId, { Blocks::SIZE }>;

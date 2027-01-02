@@ -9,8 +9,6 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::StackSite;
 use mcrs_minecraft_item_shape::WireCheck;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Direction;
@@ -30,6 +28,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{source_slot_display, target_slot_display};
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::body;
 

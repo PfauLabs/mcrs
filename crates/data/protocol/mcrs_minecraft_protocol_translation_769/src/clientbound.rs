@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::nbt::NetworkTag;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, walk_after_leading_var_int};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::body::NBT_RULES;
 use crate::stack::RULES;

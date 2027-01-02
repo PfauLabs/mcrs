@@ -1,8 +1,8 @@
 use derive_more::{From, Into};
 use glam::DVec3;
 
-use mcrs_minecraft_protocol::{Decode, Encode, Result, VarInt};
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 
 #[derive(Copy, Clone, PartialEq, Default, Debug, From, Into)]
 pub struct LpVec3(pub DVec3);

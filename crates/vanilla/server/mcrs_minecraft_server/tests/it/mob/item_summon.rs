@@ -6,7 +6,6 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
@@ -14,6 +13,7 @@ use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin}
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

@@ -2,9 +2,10 @@ use bevy_ecs::component::Component;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_profile::ProfileProperties;
-use mcrs_minecraft_protocol::{Bounded, uuid};
+use mcrs_minecraft_protocol::uuid;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style, Text};
+use mcrs_minecraft_wire::Bounded;
 use std::borrow::Cow;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]

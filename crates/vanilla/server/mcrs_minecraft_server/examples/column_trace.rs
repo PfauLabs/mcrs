@@ -18,13 +18,14 @@ use bevy_math::DVec3;
 use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundForgetLevelChunk, ClientboundLevelChunkWithLight,
     ClientboundLightUpdate, ClientboundSectionBlocksUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
+use mcrs_minecraft_wire::Decode;
 use mcrs_voxel::ColumnPos;
 
 use common::{Answered, TICK};

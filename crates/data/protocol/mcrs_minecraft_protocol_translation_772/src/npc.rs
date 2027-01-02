@@ -8,10 +8,10 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::wire::decode_whole;
-use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_clientbound::player_list::PlayerListActions;
@@ -22,6 +22,7 @@ use mcrs_minecraft_protocol_translation_core::{
     removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::entity::Subject;
 use crate::entity::{self, Spawn};

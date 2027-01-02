@@ -25,18 +25,18 @@ use mcrs_minecraft_move_validate::{Disconnect, Verdict};
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_network::{InboundSender, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound, row_of};
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundEditBook, ServerboundMovePlayerPos, ServerboundSetCreativeModeSlot,
 };
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::{Encode, VarInt};
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 

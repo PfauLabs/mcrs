@@ -2,7 +2,6 @@ use alloc::string::ToString;
 
 use mcrs_minecraft_command_tree::ArgumentForm;
 use mcrs_minecraft_keys::command_suggestion_type as suggestion;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, SessionState, TranslateError,
 };
@@ -10,6 +9,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     ArgumentValue, argument_value, resource_argument, resource_id, resource_location_id,
 };
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_protocol_layout::registry_ids::v778::command_argument_type as newer;
 

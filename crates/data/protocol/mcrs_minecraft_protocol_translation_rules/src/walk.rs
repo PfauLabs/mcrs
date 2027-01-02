@@ -1,4 +1,3 @@
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{
@@ -7,6 +6,7 @@ use mcrs_minecraft_protocol_layout::{
 use mcrs_minecraft_protocol_translation_core::{
     Editor, MALFORMED, Remap, Remaps, SoundHolder, TranslateError, sound_holder,
 };
+use mcrs_minecraft_wire::Decode;
 
 use crate::particles::replace_holder;
 use crate::stack::{StackRules, Stacks};

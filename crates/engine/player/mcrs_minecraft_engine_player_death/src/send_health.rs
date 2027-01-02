@@ -9,8 +9,8 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_player_state::PlayerFood;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHealth;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 #[component(storage = "SparseSet")]

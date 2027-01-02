@@ -1,14 +1,14 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::frame::Subjects;
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
+use mcrs_minecraft_wire::VarLong;
 
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,

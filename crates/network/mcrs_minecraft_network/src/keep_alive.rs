@@ -1,7 +1,8 @@
 use std::mem;
 use std::time::Duration;
 
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Packet, common, configuration, game};
+use mcrs_minecraft_protocol::{ConnectionState, Packet, common, configuration, game};
+use mcrs_minecraft_wire::Decode;
 use tokio::sync::watch;
 use tokio::time::{Interval, MissedTickBehavior, interval_at};
 

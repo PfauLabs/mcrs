@@ -1,4 +1,3 @@
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -7,6 +6,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_core::{
     Malformed, Remaps, Schema, Settings, TranslateError,
 };
+use mcrs_minecraft_wire::Encode;
 
 use crate::driver::{Driver, id, string, var_int};
 use crate::serverbound::{click, click_result};

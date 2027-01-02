@@ -37,10 +37,11 @@ use mcrs_minecraft_protocol::login::{ClientboundLoginFinished, LoginCompression,
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    BodyError, CompressionThreshold, ConnectionState, Decode, Encode, PackedPacket, Packet,
-    PacketDecoder, PacketEncoder, PacketError, PacketSide, PacketUnpacker, VarInt, WritePacket,
+    BodyError, CompressionThreshold, ConnectionState, PackedPacket, Packet, PacketDecoder,
+    PacketEncoder, PacketError, PacketSide, PacketUnpacker, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use std::future::poll_fn;
 use std::io;
 use std::io::ErrorKind;
@@ -1930,9 +1931,10 @@ mod tests {
     use mcrs_minecraft_protocol::login::{ClientboundLoginDisconnect, LoginCompression};
     use mcrs_minecraft_protocol::status::PingRequest;
     use mcrs_minecraft_protocol::status::StatusResponse;
-    use mcrs_minecraft_protocol::{Bounded, VarInt, write_raw_record};
+    use mcrs_minecraft_protocol::write_raw_record;
     use mcrs_minecraft_text::Text;
     use mcrs_minecraft_text::{ItemHover, RawText};
+    use mcrs_minecraft_wire::{Bounded, VarInt};
     use std::borrow::Cow;
     use std::future::Future;
     use std::task::Context;

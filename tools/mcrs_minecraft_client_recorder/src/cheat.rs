@@ -2,16 +2,16 @@ use std::str::FromStr;
 
 use anyhow::bail;
 use glam::DVec3;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::table::game_serverbound;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::PlayerCommandAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::PlayerInputFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerCommand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerInput;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Module {

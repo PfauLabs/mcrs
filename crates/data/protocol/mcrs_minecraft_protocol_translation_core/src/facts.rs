@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol::bytes::{Buf, BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::TagRef;
 use mcrs_minecraft_protocol::wire::decode_whole;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::translate_error::{MALFORMED, TranslateError};
 

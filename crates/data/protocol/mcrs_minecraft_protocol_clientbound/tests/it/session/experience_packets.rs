@@ -1,8 +1,9 @@
 use crate::common::encoded;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::table::Decoded;
-use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetExperience;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 #[test]
 fn set_experience_round_trips_in_progress_level_total_wire_order() {

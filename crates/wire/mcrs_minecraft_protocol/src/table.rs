@@ -1,4 +1,5 @@
-use crate::{ConnectionState, Decode, Packet, PacketSide};
+use crate::{ConnectionState, Packet, PacketSide};
+use mcrs_minecraft_wire::Decode;
 
 pub const fn row_of(names: &[&str], name: &str) -> Option<i32> {
     let mut row = 0;
@@ -423,7 +424,7 @@ macro_rules! tables {
                             fn $charge(
                                 &self,
                                 budget: &mut $crate::nbt::Budget,
-                            ) -> $crate::Result<()> {
+                            ) -> $crate::wire::Result<()> {
                                 self.charge_held_nbt(budget)
                             }
                         )?
@@ -443,7 +444,7 @@ macro_rules! tables {
                 ) -> Result<$crate::table::Decoded<$enum $(<$tlt>)?>, $crate::BodyError> {
                     $($(
                         if id == <rows::$ty as $crate::Packet>::ID {
-                            return <rows::$ty as $crate::Decode>::decode(r)
+                            return <rows::$ty as $crate::wire::Decode>::decode(r)
                                 .map($enum::$ty)
                                 .map($crate::table::Decoded::Packet)
                                 .map_err($crate::BodyError::of::<rows::$ty>);
@@ -583,7 +584,7 @@ macro_rules! extend_packet_table {
                             fn $charge(
                                 &self,
                                 budget: &mut $crate::nbt::Budget,
-                            ) -> $crate::Result<()> {
+                            ) -> $crate::wire::Result<()> {
                                 self.charge_held_nbt(budget)
                             }
                         )?
@@ -605,7 +606,7 @@ macro_rules! extend_packet_table {
                     use $crate::table::Decoded;
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
-                            return <rows::$ty as $crate::Decode>::decode(r)
+                            return <rows::$ty as $crate::wire::Decode>::decode(r)
                                 .map($enum::$ty)
                                 .map(Decoded::Packet)
                                 .map_err($crate::BodyError::of::<rows::$ty>);
@@ -628,7 +629,7 @@ macro_rules! extend_packet_table {
                 ) -> Result<$crate::table::Decoded<V::Output>, $crate::BodyError> {
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
-                            return <rows::$ty as $crate::Decode>::decode(r)
+                            return <rows::$ty as $crate::wire::Decode>::decode(r)
                                 .map(|packet| $crate::table::Decoded::Packet(
                                     visitor.row::<$crate::__table_row!(rows, $ty $(, $lt)?)>(&packet),
                                 ))

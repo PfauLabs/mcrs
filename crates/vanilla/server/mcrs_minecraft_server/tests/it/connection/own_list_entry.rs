@@ -12,9 +12,10 @@ use mcrs_minecraft_engine_session::{Place, PlayerSession};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
 use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
+use mcrs_minecraft_wire::Decode;
 
 fn property(name: &str, signature: Option<&str>) -> Property {
     Property {

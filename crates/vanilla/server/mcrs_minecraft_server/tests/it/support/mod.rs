@@ -64,7 +64,6 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -83,6 +82,7 @@ use mcrs_minecraft_simulation::CellWrite;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::{self, PlayServer};

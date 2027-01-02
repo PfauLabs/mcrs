@@ -160,7 +160,7 @@ fn finish_orders_inserts_and_rejects_conflicts() {
             |e| {
                 e.bytes(1)?;
                 let field = take(e, 1)?;
-                e.replace(&field, &mcrs_minecraft_protocol::VarInt(300))
+                e.replace(&field, &mcrs_minecraft_wire::VarInt(300))
             },
             Ok(vec![0, 0xAC, 0x02, 2, 3, 4, 5, 6, 7, 8, 9]),
         ),

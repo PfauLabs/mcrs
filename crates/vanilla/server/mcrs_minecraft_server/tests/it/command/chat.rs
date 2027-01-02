@@ -5,8 +5,6 @@ use mcrs_minecraft_engine_shared::{Unlisted, WallClockStart};
 use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_profile_key::{ProfilePublicKey, ServicesKeys};
-use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::{ChatSession, MessageSignature};
@@ -15,6 +13,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_registries::{CurrentRegistries, Named};
 use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_wire::Bounded;
+use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 use serde_json::Value;
 

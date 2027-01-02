@@ -13,6 +13,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_data_value.workspace = true

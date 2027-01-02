@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::game::ClientboundKeepAlive;
 use mcrs_minecraft_protocol::game::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundChunkBatchFinished, ClientboundPing, ClientboundPlayerPosition,
 };
@@ -18,6 +18,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundChunkBatchReceived, ServerboundPlayerAbilities,
     ServerboundPlayerLoaded, ServerboundPong,
 };
+use mcrs_minecraft_wire::Decode;
 
 pub(crate) const TICK: Duration = Duration::from_millis(50);
 pub(crate) const VIEW_DISTANCE: u8 = 10;

@@ -16,7 +16,6 @@ use mcrs_minecraft_protocol::configuration::Entry;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,
 };
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries, Registries};
 use mcrs_minecraft_registry_fixtures::{sent_by, test_packs, test_registries};
@@ -25,6 +24,7 @@ use mcrs_minecraft_resource::{
     EnabledFeatures, RegistryValue, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, rl,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{Encode, VarInt};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 

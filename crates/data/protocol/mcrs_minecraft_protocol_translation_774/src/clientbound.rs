@@ -3,10 +3,10 @@ use alloc::vec;
 use mcrs_minecraft_environment::ClockTime;
 use mcrs_minecraft_text::field_name::EXTRA;
 
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
+use mcrs_minecraft_wire::VarLong;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{

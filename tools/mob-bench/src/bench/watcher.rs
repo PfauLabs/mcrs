@@ -7,7 +7,7 @@ use anyhow::Context;
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundGameEvent, ClientboundLogin,
     ClientboundMoveEntityPos, ClientboundMoveEntityPosRot, ClientboundRemoveEntities,
@@ -18,6 +18,7 @@ use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,
 };
+use mcrs_minecraft_wire::Decode;
 use mcrs_process_usage::unix_now;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::MissedTickBehavior;

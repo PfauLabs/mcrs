@@ -3,9 +3,9 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,7 +75,7 @@ impl PredictedStack {
     pub fn with_length(
         stack: Option<Self>,
         bytes: &mut Vec<u8>,
-    ) -> mcrs_minecraft_protocol::Result<WireStackWithLength<'_>> {
+    ) -> mcrs_minecraft_wire::Result<WireStackWithLength<'_>> {
         let Some(stack) = stack.filter(|stack| stack.count > 0 && stack.item != Item::Air) else {
             return Ok(WireStackWithLength::EMPTY);
         };

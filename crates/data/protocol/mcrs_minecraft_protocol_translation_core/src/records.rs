@@ -1,9 +1,8 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BufMut;
-use mcrs_minecraft_protocol::{
-    Decode, Encode, RECORD_LENGTH_BYTES, VarInt, record_packets, write_raw_record,
-};
+use mcrs_minecraft_protocol::{RECORD_LENGTH_BYTES, record_packets, write_raw_record};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::editor::Editor;
 use crate::editor::Edits;

@@ -72,15 +72,14 @@ use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    CompressionThreshold, Decode, Encode, Packet, VarInt, record_packets,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_save::StartDimension;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::ColumnPos;
 
 pub fn add_assets(app: &mut App) {

@@ -18,6 +18,7 @@ test = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 anyhow.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_core.workspace = true

@@ -228,9 +228,9 @@ mod tests {
     use mcrs_minecraft_core::Direction;
     use mcrs_minecraft_engine_entity_data::ReceivedData;
     use mcrs_minecraft_entity_visual::{EntityForm, EntityFormQuery};
-    use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_field::entity::MetadataEntry;
     use mcrs_minecraft_resource_id::Id;
+    use mcrs_minecraft_wire::VarInt;
 
     use super::*;
 

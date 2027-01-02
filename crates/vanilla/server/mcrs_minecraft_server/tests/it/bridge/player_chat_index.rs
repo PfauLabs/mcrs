@@ -17,12 +17,12 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, PROTOCOL_26_3,
-    Packet, PacketDecoder, VarInt,
+    CompressionThreshold, ConnectionState, EndpointProfile, PROTOCOL_26_3, Packet, PacketDecoder,
 };
 use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerChat, PlayerChatBody};
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 
 fn chat() -> PacketPayload {
     chat_of("hi")

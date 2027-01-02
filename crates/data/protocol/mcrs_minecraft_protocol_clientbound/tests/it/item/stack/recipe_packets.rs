@@ -7,7 +7,6 @@ use mcrs_minecraft_item::{ItemValue, Text};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
-use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRecipeBookAdd, ClientboundRecipeBookRemove, ClientboundRecipeBookSettings,
     ClientboundUpdateRecipes,
@@ -29,6 +28,7 @@ use mcrs_minecraft_registries::{FromWire, IdSet, Ref, Resolved, Wire};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_trim::{TrimPattern, TrimPatternRef};
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
 
 use crate::item::harness::{
     WireCodec, entry, hex, list_set, lookup, one_set, read_json, tag_set, wire_form,

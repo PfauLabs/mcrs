@@ -4,7 +4,6 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::{WireItemCost, WireStack, WireTemplate};
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::wire::WireId;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::advancement::{
     Advancement, AdvancementType, DisplayInfo, PositionedAdvancement,
 };
@@ -23,6 +22,7 @@ use mcrs_minecraft_recipe::Ingredient;
 use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_registries::{Wire, WireSet};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::driver::{Driver, Packet, id, string, var_int};
 

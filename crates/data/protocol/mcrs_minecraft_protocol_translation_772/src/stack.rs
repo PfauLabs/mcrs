@@ -7,10 +7,10 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::nbt::{Budget, CompoundRef, NetworkTag};
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::wire::reserved_vec;
-use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, TranslateError};
@@ -21,6 +21,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
     StackSplice, Stacks, TagForm, item_packet, item_route, mapped_component, no_prelude,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::body::NBT_RULES;
 use crate::profile;

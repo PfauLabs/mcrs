@@ -41,13 +41,14 @@ use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundAddEntity;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, entity_data_index};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{NamedColor, Style, Text};
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::ColumnPos;
 
 const SECOND: u32 = 20;

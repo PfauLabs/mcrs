@@ -2,16 +2,16 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::borrow::Cow;
 
 use mcrs_minecraft_network::join::Configuration;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags,
 };
 use mcrs_minecraft_registry_receive::{Received, ReceivedTags};
+use mcrs_minecraft_wire::Decode;
 
 pub(crate) fn received(
     configuration: &Configuration,
     mut received: Received,
-) -> mcrs_minecraft_protocol::Result<Received> {
+) -> mcrs_minecraft_wire::Result<Received> {
     for body in &configuration.registry_data {
         let data = ClientboundRegistryData::decode(&mut &body[..])?;
         collect_registry(&mut received, data);
@@ -62,8 +62,8 @@ mod tests {
     use mcrs_minecraft_nbt::Tag;
     use mcrs_minecraft_protocol::configuration::Entry;
     use mcrs_minecraft_protocol::configuration::TagGroup;
-    use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_wire::{Encode, VarInt};
     use serde::Serialize;
 
     #[derive(Serialize)]

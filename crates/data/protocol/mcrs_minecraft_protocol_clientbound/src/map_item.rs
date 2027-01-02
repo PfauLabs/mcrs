@@ -1,7 +1,7 @@
 use mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType;
-use mcrs_minecraft_protocol::{Decode, Encode, Error, Result};
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::Sink;
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
 use std::borrow::Cow;
 use thiserror::Error as ThisError;
 

@@ -3,12 +3,13 @@ use std::time::Duration;
 use mcrs_minecraft_engine_server::{InboundRateLimit, ServerNetworkPlugin};
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
-use mcrs_minecraft_protocol::{Decode, Encode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Packet, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,
 };
 use mcrs_minecraft_protocol_serverbound::{MoveFlags, Position};
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::server::RunningServer;
 

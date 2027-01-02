@@ -20,10 +20,11 @@ use mcrs_minecraft_network::{
 use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::frame::{PacketHead, PacketLife};
 use mcrs_minecraft_protocol::{
-    ConnectionState, Decode, EndpointProfile, PacketUnpacker, RECORD_LENGTH_BYTES, record_packets,
+    ConnectionState, EndpointProfile, PacketUnpacker, RECORD_LENGTH_BYTES, record_packets,
 };
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::Decode;
 use tracing::{trace, warn};
 
 use crate::bridge::{

@@ -3,7 +3,7 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_protocol::{PacketError, VarInt};
+use mcrs_minecraft_protocol::PacketError;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSetEntityMotion,
     ClientboundSwingAnimation, ClientboundTakeItemEntity, ClientboundTeleportEntity,
@@ -12,6 +12,7 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::encode::record;
 use crate::player_data::Recipients;
