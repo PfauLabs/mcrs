@@ -85,22 +85,26 @@ pub struct PassTimestamps {
 
 impl PassTimestamps {
     pub fn compute(&self, slot: PassSlot) -> Option<ComputePassTimestampWrites<'_>> {
-        let (query_set, first) = self.queries.as_ref()?;
-        let begin = first + 2 * slot as u32;
+        let (query_set, [begin, end]) = self.writes(slot)?;
         Some(ComputePassTimestampWrites {
             query_set,
             beginning_of_pass_write_index: Some(begin),
-            end_of_pass_write_index: Some(begin + 1),
+            end_of_pass_write_index: Some(end),
         })
     }
 
     pub fn render(&self, slot: PassSlot) -> Option<RenderPassTimestampWrites<'_>> {
-        let (query_set, first) = self.queries.as_ref()?;
-        let begin = first + 2 * slot as u32;
+        let (query_set, [begin, end]) = self.writes(slot)?;
         Some(RenderPassTimestampWrites {
             query_set,
             beginning_of_pass_write_index: Some(begin),
-            end_of_pass_write_index: Some(begin + 1),
+            end_of_pass_write_index: Some(end),
         })
+    }
+
+    fn writes(&self, slot: PassSlot) -> Option<(&QuerySet, [u32; 2])> {
+        let (query_set, first) = self.queries.as_ref()?;
+        let begin = first + 2 * slot as u32;
+        Some((query_set, [begin, begin + 1]))
     }
 }
