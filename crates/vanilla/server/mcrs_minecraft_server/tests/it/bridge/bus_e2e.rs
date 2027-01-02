@@ -1,11 +1,16 @@
-use bevy_app::{App, FixedPreUpdate, Update};
+use std::sync::mpsc;
+
+use bevy_app::{App, FixedPreUpdate, Plugin, Update};
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use bytes::Bytes;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -23,8 +28,18 @@ use crate::mock_connection::{marker, marker_seq};
 #[derive(Resource, Default)]
 struct OutboundLog(Vec<u32>);
 
-#[derive(Resource, Default)]
-struct InboundLog(Vec<i32>);
+#[derive(Resource, Clone)]
+struct RecordsInbound(mpsc::Sender<i32>);
+
+impl Plugin for RecordsInbound {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.clone());
+        app.add_systems(
+            FixedPreUpdate,
+            record_sub_inbound.in_set(DimInboxDrain::After),
+        );
+    }
+}
 
 fn drive_to_playing_and_spawn_subapps(app: &mut App) {
     crate::host_app::drive_to_playing(app);
@@ -55,8 +70,10 @@ fn record_host_outbound(
     }
 }
 
-fn record_sub_inbound(packets: Res<InboundPackets>, mut log: ResMut<InboundLog>) {
-    log.0.extend(packets.0.iter().map(|packet| packet.id));
+fn record_sub_inbound(packets: Res<InboundPackets>, log: Res<RecordsInbound>) {
+    for packet in &packets.0 {
+        let _ = log.0.send(packet.id);
+    }
 }
 
 fn outbound_latency_is_one_host_tick() {
@@ -65,16 +82,18 @@ fn outbound_latency_is_one_host_tick() {
     app.init_resource::<OutboundLog>();
     app.add_systems(Update, record_host_outbound);
 
+    DimensionJobs::add_to(&mut app, OVERWORLD.into());
     enqueue_overworld(&mut app);
     drive_to_playing_and_spawn_subapps(&mut app);
 
-    let label_entity = first_label_entity(&mut app);
-
-    host_app::world(&mut app, label_entity)
-        .resource_mut::<Messages<OutboundPlayerPacket>>()
-        .write(OutboundPlayerPacket {
-            target: PacketTarget::SinglePlayer(PlayerSession(0)),
-            data: marker(0xDEAD),
+    let overworld = OVERWORLD.into();
+    app.world()
+        .resource::<DimensionJobs>()
+        .send(&overworld, JobPoint::TickStart, |world| {
+            world.write_message(OutboundPlayerPacket {
+                target: PacketTarget::SinglePlayer(PlayerSession(0)),
+                data: marker(0xDEAD),
+            });
         });
 
     app.update();
@@ -97,21 +116,14 @@ fn outbound_latency_is_one_host_tick() {
 
 fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
     let mut app = host_app::make_host_app();
+    let (inbound, log) = mpsc::channel();
+    app.add_dimension_plugin(RecordsInbound(inbound));
 
     crate::host_app::drive_to_playing(&mut app);
 
     host_app::materialise_sub_apps(&mut app, &[("minecraft:the_end", "minecraft:the_end")]);
 
     let label_entity = first_label_entity(&mut app);
-
-    {
-        let sub = host_app::sub_app(&mut app, label_entity);
-        sub.world_mut().init_resource::<InboundLog>();
-        sub.add_systems(
-            FixedPreUpdate,
-            record_sub_inbound.in_set(DimInboxDrain::After),
-        );
-    }
 
     let session = PlayerSession(1);
     let trigger = PacketDispatcher::serverbound()
@@ -151,13 +163,8 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
 
     app.update();
 
-    let log = host_app::world(&mut app, label_entity)
-        .resource::<InboundLog>()
-        .0
-        .clone();
-
     assert_eq!(
-        log,
+        log.try_iter().collect::<Vec<i32>>(),
         vec![200, 201, 202],
         "buffered serverbound messages must be delivered FIFO on the first dim tick"
     );

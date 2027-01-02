@@ -108,7 +108,7 @@ mod runtime {
     mod tick_record;
 }
 mod world {
-    mod column_store;
+    pub(crate) mod column_store;
     mod first_spawn;
     mod light_engine_e2e;
     pub(crate) mod persistence;

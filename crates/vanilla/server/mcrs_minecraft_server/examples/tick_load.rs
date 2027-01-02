@@ -22,18 +22,21 @@
 //! each bot over the whole run, by the dimension the bot ends up in.
 #![recursion_limit = "256"]
 
+use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, PluginGroup};
+use bevy_app::{App, Last, Plugin, PluginGroup};
+use bevy_ecs::entity::Entity;
+use bevy_ecs::system::{Local, Query, Res};
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
 use mcrs_metrics::Label;
-use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_engine_world::WorldPlacement;
@@ -130,6 +133,8 @@ fn main() -> anyhow::Result<()> {
     plugins.worlds.default_op_level = 2;
     let mut app = App::new();
     app.add_plugins(plugins.build());
+    let (count, counted) = mpsc::channel();
+    app.add_dimension_plugin(CountColumns(count));
     common::set_simulation_distance(&mut app, simulation);
     let address = app.world().resource::<BoundAddress>().0;
 
@@ -141,7 +146,7 @@ fn main() -> anyhow::Result<()> {
     let server_counts = counts.clone();
     let server = mcrs_minecraft_engine_world::spawn_server_thread(app, move |app| {
         times_send
-            .send(run_timed(app, &server_stop, &server_counts))
+            .send(run_timed(app, &server_stop, &server_counts, &counted))
             .ok();
     })?;
 
@@ -191,9 +196,15 @@ fn main() -> anyhow::Result<()> {
 /// Ticks between two counts of the columns the dimension worlds hold.
 const COLUMN_SAMPLE_TICKS: usize = 20;
 
-/// `run_server_loop`, timing the tick and the hand-over to the sockets after it, and counting
-/// the columns of the dimension worlds now and then, outside the timed parts.
-fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes>, Vec<usize>) {
+/// `run_server_loop`, timing the tick and the hand-over to the sockets after it, and adding up
+/// the columns that the dimension worlds report.
+fn run_timed(
+    mut app: App,
+    stop: &AtomicBool,
+    counts: &Counts,
+    counted: &mpsc::Receiver<(Entity, usize)>,
+) -> (Vec<TickTimes>, Vec<usize>) {
+    let mut held = HashMap::new();
     app.finish();
     app.cleanup();
     let mut times = Vec::new();
@@ -221,25 +232,33 @@ fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes
             session_bytes: counts.session_bytes(&mut received),
         });
         if times.len() % COLUMN_SAMPLE_TICKS == 0 {
-            columns.push(dimension_columns(&mut app));
+            held.extend(counted.try_iter());
+            columns.push(held.values().sum());
         }
     }
     (times, columns)
 }
 
-/// The columns every dimension world holds.
-fn dimension_columns(app: &mut App) -> usize {
-    let Some(mut cells) = app.world_mut().get_resource_mut::<DimCells>() else {
-        return 0;
-    };
-    cells
-        .sub_apps_mut()
-        .map(|sub_app| {
-            let world = sub_app.world_mut();
-            let mut indices = world.query::<&ColumnIndex>();
-            indices.iter(world).map(|index| index.len()).sum::<usize>()
-        })
-        .sum()
+/// Reports the columns that a dimension world holds.
+#[derive(Clone)]
+struct CountColumns(mpsc::Sender<(Entity, usize)>);
+
+impl Plugin for CountColumns {
+    fn build(&self, app: &mut App) {
+        let count = self.0.clone();
+        app.add_systems(
+            Last,
+            move |dimension: Res<DimensionLabel>,
+                  indices: Query<&ColumnIndex>,
+                  mut ticks: Local<usize>| {
+                *ticks += 1;
+                if ticks.is_multiple_of(COLUMN_SAMPLE_TICKS) {
+                    let columns = indices.iter().map(|index| index.len()).sum();
+                    let _ = count.send((dimension.0, columns));
+                }
+            },
+        );
+    }
 }
 
 /// The packets and bytes the bridge handed to the connections, per tick and per connection.

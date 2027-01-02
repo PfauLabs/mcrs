@@ -1,15 +1,14 @@
 use crate::support::test_item_table;
-use bevy_app::{App, Last};
+use bevy_app::App;
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use bevy_math::{DVec3, IVec3, Vec3};
 use mcrs_minecraft_block_support::SupportAndConnections;
 use mcrs_minecraft_core::{Baked, Direction, Look};
-use mcrs_minecraft_dimension_job_fixtures::TickEndJobs;
 use mcrs_minecraft_engine_block::BlockRules;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
@@ -40,9 +39,8 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{
-    Captured, Out, WATCHER, add_placing_plugins, add_section, capture, chats, hears,
-    placing_app_with, rows_hold, run_case, standalone_corpus, stone_items, take_captured, ticks,
-    write_block,
+    CapturePlugin, Out, WATCHER, add_placing_plugins, add_section, chats, hears, placing_app_with,
+    rows_hold, run_case, standalone_corpus, stone_items, take_captured, ticks, write_block,
 };
 
 const PLACER: Uuid = Uuid::from_u128(1);
@@ -76,14 +74,12 @@ pub(super) fn placer_beside(
 }
 
 pub(super) fn placer_in(
-    app: App,
+    mut app: App,
     ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
 ) -> (PlayServer, Placer, BlockPos) {
+    app.add_dimension_plugin(CapturePlugin);
     let mut server = PlayServer::start(app, &[], 0);
     server.leave_missing_columns_unanswered(server.dim);
-    let sub_app = host_app::sub_app(&mut server.app, server.dim);
-    sub_app.init_resource::<Captured>();
-    sub_app.add_systems(Last, capture.before(TickEndJobs));
     let anchor = server.admit(server.dim, PLACER, "Placer");
     let session = server.session_of(anchor).unwrap();
     let (_, (player, dimension, config)) = server.ticks_to(anchor, 3, move |world| {

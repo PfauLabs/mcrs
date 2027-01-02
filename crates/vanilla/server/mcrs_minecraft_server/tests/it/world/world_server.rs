@@ -1,35 +1,34 @@
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::support::write_block;
-use bevy_app::{App, PluginGroup};
+use bevy_app::{App, Last, Plugin, PluginGroup};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::With;
+use bevy_ecs::prelude::{Commands, With};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
-use mcrs_minecraft_core::MaxViewDistance;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells, DimensionExecutor};
+use mcrs_minecraft_engine_cells::{AutosaveCadence, DimensionExecutor};
 use mcrs_minecraft_engine_columns::LandingPace;
-use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension};
 use mcrs_minecraft_engine_dimensions::FirstStart;
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
 use mcrs_minecraft_engine_server::WorldFolder;
-use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_world::WorldPlacement;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
-use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
 use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::connection::configuration_registries::assets;
+use crate::host_app::{Arrival, admit, player_of, send_job, session_of};
 
 pub const OVERWORLD: &str = "minecraft:overworld";
 
@@ -39,6 +38,17 @@ const PATIENCE: Duration = Duration::from_secs(120);
 pub enum BlockRules {
     Inert,
     Vanilla,
+}
+
+#[derive(Clone)]
+struct SteadyLandingPace;
+
+impl Plugin for SteadyLandingPace {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Last, |mut commands: Commands| {
+            commands.insert_resource(LandingPace::default());
+        });
+    }
 }
 
 pub struct WorldServer {
@@ -86,32 +96,25 @@ impl WorldServer {
                 app.add_plugins(plugins);
             }
         }
+        if self.worlds == WorldPlacement::Inline {
+            app.add_dimension_plugin(SteadyLandingPace);
+        }
+        DimensionJobs::add_to(&mut app, OVERWORLD.parse().expect("a valid dimension id"));
         (self.extend)(&mut app);
         app.finish();
         app.cleanup();
         crate::support::open_start_list(&mut app);
-        finish_first_start_in_lockstep(&mut app);
+        finish_first_start(&mut app);
         app
     }
 }
 
-fn finish_first_start_in_lockstep(app: &mut App) {
-    let label = crate::host_app::label_of(app, OVERWORLD);
+fn finish_first_start(app: &mut App) {
     let deadline = Instant::now() + PATIENCE;
     while app.world().contains_resource::<FirstStart>() {
         assert!(Instant::now() < deadline, "the first start never ended");
-        lockstep_tick(app, label);
+        crate::host_app::tick(app);
     }
-}
-
-pub fn cell_worlds(app: &mut App, label: Entity) -> Vec<&mut World> {
-    app.world_mut()
-        .resource_mut::<DimCells>()
-        .into_inner()
-        .cell_sub_apps_mut(label)
-        .map(bevy_app::SubApp::world_mut)
-        .into_iter()
-        .collect()
 }
 
 pub fn wait_for_generation(app: &mut App, label: Entity) {
@@ -129,32 +132,47 @@ pub fn wait_for_generation(app: &mut App, label: Entity) {
     }
 }
 
-pub fn wait_for_steps(app: &mut App, label: Entity) {
-    block_on(app.world_mut().resource_mut::<DimCells>().stores_answered());
-    if let Some(mut generation) = app.world_mut().get_mut::<WorldGeneration>(label) {
-        block_on(generation.answered());
-    }
-    for world in cell_worlds(app, label) {
-        if let Some(mut light) = world.get_resource_mut::<LightLink>() {
-            block_on(light.answered());
+pub fn in_dimension<R: Send + 'static>(
+    app: &mut App,
+    label: Entity,
+    point: JobPoint,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> R {
+    in_dimension_to(app, label, point, job, |_, _| {})
+}
+
+pub fn in_dimension_to<R: Send + 'static>(
+    app: &mut App,
+    label: Entity,
+    point: JobPoint,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+    mut receive: impl FnMut(&mut App, &[OutboundPlayerPacket]),
+) -> R {
+    let (sender, answers) = mpsc::channel();
+    drop(send_job(app, label, point, move |world| {
+        let _ = sender.send(job(world));
+    }));
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let packets = crate::host_app::tick(app);
+        receive(app, &packets);
+        if let Ok(answer) = answers.try_recv() {
+            return answer;
         }
-        if let Some(mut light) = world.get_resource_mut::<ColdLightLink>() {
-            block_on(light.answered());
-        }
+        assert!(Instant::now() < deadline, "the dimension never answered");
     }
 }
 
-pub fn lockstep_tick(app: &mut App, label: Entity) -> Vec<OutboundPlayerPacket> {
-    for world in cell_worlds(app, label) {
-        world.insert_resource(LandingPace::default());
+pub fn tick_until(
+    app: &mut App,
+    label: Entity,
+    what: &str,
+    done: impl FnOnce(&mut World) -> bool + Clone + Send + 'static,
+) {
+    let deadline = Instant::now() + PATIENCE;
+    while !in_dimension(app, label, JobPoint::TickEnd, done.clone()) {
+        assert!(Instant::now() < deadline, "{what} never happened");
     }
-    let packets = crate::host_app::tick(app);
-    wait_for_steps(app, label);
-    packets
-}
-
-pub fn tick_until(app: &mut App, label: Entity, what: &str, done: impl Fn(&mut World) -> bool) {
-    tick_host_until(app, what, |app| done(crate::host_app::world(app, label)));
 }
 
 pub fn tick_host_until(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool) {
@@ -192,23 +210,20 @@ pub fn place_block_entity(world: &mut World, entry: TypedBlockEntity) {
     world.flush();
 }
 
-pub fn spawn_viewer(
-    world: &mut World,
-    session: PlayerSession,
+pub fn admit_viewer(
+    app: &mut App,
+    label: Entity,
     position: DVec3,
     view_distance: u8,
-) -> Entity {
-    let dimension = dimension_of(world);
-    world
-        .spawn((
-            Player,
-            Transform::from_translation(position),
-            PlayerViewDistance::new(view_distance, MaxViewDistance::default()),
-            SentChunkView::default(),
-            InDimension(dimension),
-            Owner(session),
-        ))
-        .id()
+) -> PlayerSession {
+    let arrival = Arrival {
+        uuid: Uuid::new_v4(),
+        name: "Viewer",
+        position,
+        view_distance,
+    };
+    let anchor = admit(app, label, &arrival);
+    session_of(app, anchor).expect("the viewer has a session")
 }
 
 pub fn place(
@@ -218,13 +233,11 @@ pub fn place(
     pos: BlockPos,
     state: BlockStateId,
 ) {
-    let world = crate::host_app::world(app, label);
-    assert!(
-        world
-            .query_filtered::<&Owner, With<Player>>()
-            .iter(world)
-            .any(|owner| owner.0 == actor),
-        "the actor is in the world"
-    );
-    write_block(world, pos, state, BlockUpdateFlags::ALL);
+    in_dimension(app, label, JobPoint::TickStart, move |world| {
+        assert!(
+            player_of(world, actor).is_some(),
+            "the actor is in the world"
+        );
+        write_block(world, pos, state, BlockUpdateFlags::ALL);
+    });
 }

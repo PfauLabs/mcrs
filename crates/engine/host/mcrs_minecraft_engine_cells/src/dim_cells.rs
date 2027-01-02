@@ -235,8 +235,6 @@ impl Dim {
 #[derive(Default)]
 struct Worlds {
     cells: Cells<DimWorld>,
-    #[cfg(feature = "world-access")]
-    lent: BTreeMap<Entity, mcrs_engine_cell::Lent<DimWorld>>,
 }
 
 pub(crate) struct DimTicked {
@@ -307,10 +305,6 @@ impl DimCells {
             let Retiring { mut dim, .. } = retiring;
             self.awake.remove(&label);
             self.wants.retain(|&(held, _), _| held != label);
-            #[cfg(feature = "world-access")]
-            if let Some(lent) = worlds.lent.remove(&label) {
-                worlds.cells.give_back(lent);
-            }
             let world = worlds.cells.remove(label);
             match pool {
                 Some(pool) => pool.spawn(async move { drop(world.await) }).detach(),
@@ -351,38 +345,6 @@ impl DimCells {
 
     pub(crate) fn take_ended_closes(&mut self) -> Vec<EndedClose> {
         mem::take(&mut self.ended_closes)
-    }
-
-    #[cfg(feature = "world-access")]
-    pub fn cell_sub_apps_mut(&mut self, label: Entity) -> Option<&mut SubApp> {
-        if !self.dims.contains_key(&label) {
-            return None;
-        }
-        let worlds = self.worlds.get();
-        lend(worlds, label);
-        worlds
-            .lent
-            .get_mut(&label)
-            .map(|lent| lent.world_mut().sub_app_mut())
-    }
-
-    #[cfg(feature = "world-access")]
-    pub fn sub_apps_mut(&mut self) -> impl Iterator<Item = &mut SubApp> {
-        let worlds = self.worlds.get();
-        for &label in self.dims.keys().chain(self.retiring.keys()) {
-            lend(worlds, label);
-        }
-        worlds
-            .lent
-            .values_mut()
-            .map(|lent| lent.world_mut().sub_app_mut())
-    }
-
-    #[cfg(feature = "world-access")]
-    pub async fn stores_answered(&mut self) {
-        for dim in self.dims.values_mut() {
-            dim.store.answered().await;
-        }
     }
 
     pub fn request_save_all(&mut self) {
@@ -602,11 +564,6 @@ impl DimCells {
             .map(|(label, _)| *label);
         self.awake.extend(requested);
         let worlds = self.worlds.get();
-        #[cfg(feature = "world-access")]
-        for (label, lent) in mem::take(&mut worlds.lent) {
-            self.awake.insert(label);
-            worlds.cells.give_back(lent);
-        }
         let dims = &mut self.dims;
         let retiring = &mut self.retiring;
         let saving = &self.saving;
@@ -749,16 +706,6 @@ fn dim_mut<'a>(
     match dims.get_mut(&label) {
         Some(dim) => Some(dim),
         None => retiring.get_mut(&label).map(|retiring| &mut retiring.dim),
-    }
-}
-
-#[cfg(feature = "world-access")]
-fn lend(worlds: &mut Worlds, label: Entity) {
-    if worlds.lent.contains_key(&label) {
-        return;
-    }
-    if let Some(lent) = block_on(worlds.cells.lend(label)) {
-        worlds.lent.insert(label, lent);
     }
 }
 

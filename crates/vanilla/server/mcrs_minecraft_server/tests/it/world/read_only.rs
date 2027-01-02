@@ -4,13 +4,12 @@ use std::time::SystemTime;
 
 use bevy_app::{App, AppExit};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::With;
 use bevy_math::DVec3;
+use mcrs_minecraft_dimension_job_fixtures::JobPoint;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_server::WorldFolder;
-use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerSessionCounter};
+use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, GameProfile, SavedSpawn};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -24,12 +23,12 @@ use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_save::{PlayerDat, write_player_dat};
 use mcrs_voxel::BlockPos;
 
-use crate::host_app::{self, label_of, world as dimension_world};
+use crate::host_app::{self, label_of, player_of};
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection, received_frames};
-use crate::world::persistence::{block_at, landed, save, scratch_world, started};
+use crate::world::persistence::{block_at, block_in, landed, save, scratch_world, started};
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, dimension_of, place, tick_host_until, tick_until,
-    wait_for_generation,
+    OVERWORLD, WorldServer, block_state, dimension_of, in_dimension, place, tick_host_until,
+    tick_until, wait_for_generation,
 };
 
 const EDITED: BlockPos = BlockPos::new(8, 64, 8);
@@ -60,18 +59,10 @@ pub(crate) fn folder(root: &Path) -> Folder {
 }
 
 pub(crate) struct Joined {
+    anchor: Entity,
     connection: Entity,
     pub(crate) session: PlayerSession,
     _outgoing: OutboundReceiver,
-}
-
-pub(crate) fn player(app: &mut App, label: Entity, session: PlayerSession) -> Option<Entity> {
-    let world = dimension_world(app, label);
-    world
-        .query_filtered::<(Entity, &Owner), With<Player>>()
-        .iter(world)
-        .find(|(_, owner)| owner.0 == session)
-        .map(|(player, _)| player)
 }
 
 pub(crate) fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joined {
@@ -96,23 +87,15 @@ pub(crate) fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joine
             .any(|frame| frame.id == ClientboundFinishConfiguration::ID)
     });
     host_app::acknowledge_configuration(app, connection);
-    tick_until_player(app, label, session, true);
+    tick_until(app, label, "the player entered", move |world| {
+        player_of(world, session).is_some()
+    });
     Joined {
+        anchor,
         connection,
         session,
         _outgoing: outgoing,
     }
-}
-
-fn tick_until_player(app: &mut App, label: Entity, session: PlayerSession, present: bool) {
-    let what = if present {
-        "the player entered"
-    } else {
-        "the player left"
-    };
-    tick_host_until(app, what, |app| {
-        player(app, label, session).is_some() == present
-    });
 }
 
 #[derive(Debug, PartialEq)]
@@ -123,12 +106,16 @@ struct Arrival {
 
 fn arrival(app: &mut App, label: Entity, session: PlayerSession) -> Arrival {
     let [x, _, z] = app.world().resource::<SavedSpawn>().0.pos.map(f64::from);
-    let player = player(app, label, session).expect("the player is in the world");
-    let world = dimension_world(app, label);
-    let at = world.get::<Transform>(player).unwrap().translation;
+    let (at, mode) = in_dimension(app, label, JobPoint::TickEnd, move |world| {
+        let player = player_of(world, session).expect("the player is in the world");
+        (
+            world.get::<Transform>(player).unwrap().translation,
+            world.get::<PlayerGameMode>(player).unwrap().0,
+        )
+    });
     Arrival {
         near_spawn: (at.x - x).abs() < NEAR_SPAWN && (at.z - z).abs() < NEAR_SPAWN,
-        mode: world.get::<PlayerGameMode>(player).unwrap().0,
+        mode,
     }
 }
 
@@ -140,19 +127,20 @@ fn fresh(app: &App) -> Arrival {
 }
 
 fn move_to(app: &mut App, label: Entity, session: PlayerSession, position: DVec3) {
-    let player = player(app, label, session).expect("the player is in the world");
-    let world = dimension_world(app, label);
-    world.get_mut::<Transform>(player).unwrap().translation = position;
+    in_dimension(app, label, JobPoint::TickStart, move |world| {
+        let player = player_of(world, session).expect("the player is in the world");
+        world.get_mut::<Transform>(player).unwrap().translation = position;
+    });
 }
 
 #[test]
 fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was() {
     let dir = scratch_world("read-only");
-    let (mut source, label) = started(WorldFolder::Save(dir.clone()));
+    let (mut source, label, viewer) = started(WorldFolder::Save(dir.clone()));
     let glowstone = block_state(&source, "minecraft:glowstone");
     let air = block_state(&source, "minecraft:air");
-    place(&mut source, label, PlayerSession(1), EDITED, glowstone);
-    tick_until(&mut source, label, "the edit landed", |world| {
+    place(&mut source, label, viewer, EDITED, glowstone);
+    tick_until(&mut source, label, "the edit landed", move |world| {
         let dimension = dimension_of(world);
         block_at(world, dimension, EDITED) == Some(glowstone)
     });
@@ -188,15 +176,10 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
     let home = DVec3::new(8.5, 100.0, 8.5);
     move_to(&mut app, label, first.session, home);
     landed(&mut app, label, EDITED);
-    let saved = |app: &mut App| {
-        let world = dimension_world(app, label);
-        let dimension = dimension_of(world);
-        block_at(world, dimension, EDITED)
-    };
-    assert_eq!(saved(&mut app), Some(glowstone));
+    assert_eq!(block_in(&mut app, label, EDITED), Some(glowstone));
 
     place(&mut app, label, first.session, EDITED, air);
-    tick_until(&mut app, label, "the block broke", |world| {
+    tick_until(&mut app, label, "the block broke", move |world| {
         let dimension = dimension_of(world);
         block_at(world, dimension, EDITED) == Some(air)
     });
@@ -207,16 +190,21 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
     });
     move_to(&mut app, label, first.session, home);
     landed(&mut app, label, EDITED);
-    assert_eq!(saved(&mut app), Some(air), "the broken block came back");
+    assert_eq!(
+        block_in(&mut app, label, EDITED),
+        Some(air),
+        "the broken block came back"
+    );
 
     move_to(&mut app, label, first.session, FAR);
-    let changed = player(&mut app, label, first.session).unwrap();
-    dimension_world(&mut app, label)
-        .get_mut::<PlayerGameMode>(changed)
-        .unwrap()
-        .0 = GameMode::Spectator;
+    in_dimension(&mut app, label, JobPoint::TickStart, move |world| {
+        let changed = player_of(world, first.session).unwrap();
+        world.get_mut::<PlayerGameMode>(changed).unwrap().0 = GameMode::Spectator;
+    });
     app.world_mut().despawn(first.connection);
-    tick_until_player(&mut app, label, first.session, false);
+    tick_host_until(&mut app, "the player left", |app| {
+        app.world().get_entity(first.anchor).is_err()
+    });
 
     let second = join(&mut app, label, &profile);
     assert_eq!(arrival(&mut app, label, second.session), fresh(&app));
@@ -224,10 +212,8 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
     drop(app);
     assert_eq!(folder(&dir), before);
 
-    let (mut again, label) = started(WorldFolder::ReadOnly(dir.clone()));
-    let world = dimension_world(&mut again, label);
-    let dimension = dimension_of(world);
-    assert_eq!(block_at(world, dimension, EDITED), Some(glowstone));
+    let (mut again, label, _) = started(WorldFolder::ReadOnly(dir.clone()));
+    assert_eq!(block_in(&mut again, label, EDITED), Some(glowstone));
     drop(again);
     let _ = std::fs::remove_dir_all(dir);
 }

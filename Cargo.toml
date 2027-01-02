@@ -641,7 +641,6 @@ tikv-jemallocator = "0.7"
 mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_client_connection.workspace = true
-mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_save.workspace = true

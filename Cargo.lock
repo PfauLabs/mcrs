@@ -12919,6 +12919,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_worldgen_flat",
  "mcrs_minecraft_vanilla_worldgen_noise",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_volume_paletted",
  "mcrs_minecraft_wire",
  "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_builtin",

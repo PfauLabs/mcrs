@@ -1,15 +1,17 @@
-use bevy_app::Last;
+use std::sync::mpsc;
+
+use bevy_app::{App, Last, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::ResMut;
+use bevy_ecs::system::Res;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
-use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
@@ -21,17 +23,27 @@ use mcrs_minecraft_wire::VarInt;
 use crate::host_app::{self, PlayServer};
 use crate::support::{row, rows_hold};
 
-#[derive(Resource, Default)]
-struct Captured(Vec<OutboundPlayerPacket>);
+#[derive(Resource, Clone)]
+struct CapturesPackets(mpsc::Sender<OutboundPlayerPacket>);
 
-fn capture(mut packets: MessageReader<OutboundPlayerPacket>, mut captured: ResMut<Captured>) {
-    captured.0.extend(packets.read().cloned());
+impl Plugin for CapturesPackets {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.clone());
+        app.add_systems(Last, capture);
+    }
+}
+
+fn capture(mut packets: MessageReader<OutboundPlayerPacket>, captured: Res<CapturesPackets>) {
+    for packet in packets.read() {
+        let _ = captured.0.send(packet.clone());
+    }
 }
 
 struct Client {
     server: PlayServer,
     anchor: Entity,
     login: ClientboundPlayerPosition,
+    captured: mpsc::Receiver<OutboundPlayerPacket>,
 }
 
 impl Client {
@@ -40,16 +52,15 @@ impl Client {
         app.add_plugins(WorldClockPlugin);
         app.insert_resource(AdvanceTime(false));
         app.add_plugins(WorldClockHostPlugin);
+        let (packets, captured) = mpsc::channel();
+        app.add_dimension_plugin(CapturesPackets(packets));
         let mut server = PlayServer::start(app, &[], 0);
-        let dim = server.dim;
-        let sub_app = host_app::sub_app(&mut server.app, dim);
-        sub_app.init_resource::<Captured>();
-        sub_app.add_systems(Last, capture);
         let (anchor, _) = server.join(Uuid::from_u128(1), "Client");
         server.load(anchor);
         let mut client = Self {
             server,
             anchor,
+            captured,
             login: ClientboundPlayerPosition {
                 teleport_id: VarInt(0),
                 position: DVec3::ZERO,
@@ -65,8 +76,8 @@ impl Client {
 
     fn packets(&mut self) -> Vec<PacketPayload> {
         let session = self.server.session_of(self.anchor).unwrap();
-        std::mem::take(&mut self.server.world().resource_mut::<Captured>().0)
-            .into_iter()
+        self.captured
+            .try_iter()
             .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(s) if s == session))
             .map(|packet| packet.data)
             .collect()
@@ -90,12 +101,7 @@ impl Client {
     }
 
     fn position(&mut self) -> DVec3 {
-        let player = self.server.player(self.anchor);
-        self.server
-            .world()
-            .get::<Transform>(player)
-            .unwrap()
-            .translation
+        self.server.seen(self.anchor).transform.translation
     }
 
     fn accept(&mut self, id: i32, at: DVec3) {
@@ -163,7 +169,7 @@ fn without_a_move_nothing_is_resent_and_the_client_stays() {
     assert!(
         client
             .server
-            .player_in(client.server.dim, client.anchor)
+            .seen_in(client.server.dim, client.anchor)
             .is_some(),
         "TP-CONFIRM-RES-005"
     );

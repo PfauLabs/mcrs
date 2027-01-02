@@ -2,21 +2,23 @@ use std::num::NonZeroU32;
 
 use bevy_app::{App, Last};
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Entity, ResMut, Resource, World};
+use bevy_ecs::prelude::{Entity, ResMut, Resource, With, World};
 use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, ColumnHeights, SectionStates, SkyLight};
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobAnswer, JobPoint};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTicket;
-use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking,
 };
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_heightmap::{
     MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
@@ -44,15 +46,41 @@ fn filled(block: BlockStateId) -> SectionStates {
     SectionStates::Homogeneous(block)
 }
 
-fn light_one_column(app: &mut App, label: Entity, stone_floor: bool) {
+fn at_start_of_tick<R: Send + 'static>(
+    app: &mut App,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> R {
+    let answer = order_at_tick_start(app, job);
+    app.update();
+    answer.take().expect("the dimension ran its tick")
+}
+
+fn order_at_tick_start<R: Send + 'static>(
+    app: &App,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> JobAnswer<R> {
+    let dimension = app
+        .world()
+        .try_query_filtered::<Entity, With<DimSubAppHandle>>()
+        .and_then(|mut dimensions| dimensions.single(app.world()).ok())
+        .expect("one dimension is spawned");
+    host_app::send_job(app, dimension, JobPoint::TickStart, job)
+}
+
+fn light_one_column(app: &mut App, stone_floor: bool) {
     let blocks = app.world().resource::<Blocks>().clone();
     let air = state(&blocks, "minecraft:air");
     let stone = state(&blocks, "minecraft:stone");
 
-    let sub_app = host_app::sub_app(app, label);
-    let world = sub_app.world_mut();
+    order_at_tick_start(app, move |world| {
+        spawn_column(world, stone_floor, air, stone);
+    });
+    settle(app);
+}
+
+fn spawn_column(world: &mut World, stone_floor: bool, air: BlockStateId, stone: BlockStateId) {
     let dimension = world
-        .query_filtered::<Entity, bevy_ecs::prelude::With<ColumnIndex>>()
+        .query_filtered::<Entity, With<ColumnIndex>>()
         .iter(world)
         .next()
         .expect("the dimension entity");
@@ -68,16 +96,23 @@ fn light_one_column(app: &mut App, label: Entity, stone_floor: bool) {
     });
     for pos in sections {
         let solid = stone_floor && pos.y == STONE_SECTION_Y;
-        let blocks = ChunkBlocks::new(filled(if solid { stone } else { air }));
-        let section = spawn_loaded_section(world, dimension, pos, blocks);
-        world.write_message(SectionStageChanged::spawned(
-            section,
-            pos,
-            dimension,
-            SectionStage::Loaded,
-        ));
+        spawn_filled_section(world, dimension, pos, if solid { stone } else { air });
     }
-    settle(app, label);
+}
+
+fn spawn_filled_section(
+    world: &mut World,
+    dimension: Entity,
+    pos: SectionPos,
+    block: BlockStateId,
+) {
+    let section = spawn_loaded_section(world, dimension, pos, ChunkBlocks::new(filled(block)));
+    world.write_message(SectionStageChanged::spawned(
+        section,
+        pos,
+        dimension,
+        SectionStage::Loaded,
+    ));
 }
 
 fn spawn_loaded_section(
@@ -102,103 +137,100 @@ fn spawn_loaded_section(
     section
 }
 
-fn settle(app: &mut App, label: Entity) {
+fn settle(app: &mut App) {
+    app.update();
     for _ in 0..400 {
-        app.update();
-        let world = host_app::sub_app(app, label).world_mut();
-        let mut light = world.resource_mut::<LightLink>();
-        if light.is_idle() {
+        if at_start_of_tick(app, |world| world.resource::<LightLink>().is_idle()) {
             return;
         }
-        bevy_tasks::block_on(light.answered());
     }
     panic!("light never settled");
 }
 
-fn published(app: &mut App, label: Entity, pos: SectionPos) -> (BlockLight, SkyLight) {
-    let world = host_app::sub_app(app, label).world_mut();
-    let mut sections = world.query::<(&SectionPos, &BlockLight, &SkyLight)>();
-    let (_, block, sky) = sections
-        .iter(world)
-        .find(|(at, _, _)| **at == pos)
-        .unwrap_or_else(|| panic!("{pos:?} was published"));
-    (block.clone(), sky.clone())
+fn published(app: &mut App, pos: SectionPos) -> (BlockLight, SkyLight) {
+    at_start_of_tick(app, move |world| {
+        let mut sections = world.query::<(&SectionPos, &BlockLight, &SkyLight)>();
+        let (_, block, sky) = sections
+            .iter(world)
+            .find(|(at, _, _)| **at == pos)
+            .unwrap_or_else(|| panic!("{pos:?} was published"));
+        (block.clone(), sky.clone())
+    })
 }
 
-fn spawn_dimension(id: &str, dimension_type: &str) -> (App, Entity) {
+fn spawn_dimension(id: &str) -> App {
     let mut app = host_app::make_host_app();
-    host_app::enable_lighting(&mut app);
-    host_app::enqueue_spawn(&mut app, id, dimension_type);
-    crate::host_app::spawn_enqueued(&mut app);
-
-    let mut handles = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
-    let handle = handles
-        .iter(app.world())
-        .map(|(entity, _)| entity)
-        .next()
-        .expect("one sub-app handle");
-    host_app::leave_missing_columns_unanswered(&mut app, handle);
-    (app, handle)
+    app.insert_resource(WorldPlacement::Inline);
+    open_dimension(&mut app, id);
+    app
 }
 
-fn place_torch(app: &mut App, label: Entity, at: BlockPos) -> u8 {
+fn open_dimension(app: &mut App, id: &str) {
+    host_app::enable_lighting(app);
+    let key = id.parse().expect("a valid dimension id");
+    DimensionJobs::add_to(app, key);
+    host_app::enqueue_spawn(app, id, id);
+    host_app::spawn_enqueued(app);
+    let label = host_app::label_of(app, id);
+    host_app::leave_missing_columns_unanswered(app, label);
+}
+
+fn place_torch(app: &mut App, at: BlockPos) -> u8 {
     let blocks = app.world().resource::<Blocks>().clone();
     let torch = state(&blocks, "minecraft:torch");
-    let emission = blocks
-        .state(blocks.default_state("minecraft:torch").unwrap())
-        .light_emission;
+    let air = state(&blocks, "minecraft:air");
+    let emission = blocks.state(torch).light_emission;
+    order_at_tick_start(app, move |world| write_torch(world, at, air, torch));
+    settle(app);
+    emission
+}
 
-    let sub_app = host_app::sub_app(app, label);
+fn write_torch(world: &mut World, at: BlockPos, air: BlockStateId, torch: BlockStateId) {
     let chunk_pos = SectionPos::from(at);
-    let mut sections = sub_app
-        .world_mut()
-        .query::<(Entity, &SectionPos, &InDimension)>();
+    let mut sections = world.query::<(Entity, &SectionPos, &InDimension)>();
     let (chunk, dimension) = sections
-        .iter(sub_app.world())
+        .iter(world)
         .find(|(_, pos, _)| **pos == chunk_pos)
         .map(|(entity, _, &InDimension(dimension))| (entity, dimension))
         .expect("the section holding the torch");
-    sub_app
-        .world_mut()
+    world
         .get_mut::<SectionIndex>(dimension)
         .expect("the dimension indexes its sections")
         .into_inner()
         .section_mut(chunk_pos, None)
         .expect("the section has blocks")
         .set(LocalPos::from(at), torch);
-    sub_app.world_mut().write_message(BlockPlaced {
+    world.write_message(BlockPlaced {
         chunk,
         chunk_pos,
         block_pos: at,
-        old_state: state(&blocks, "minecraft:air"),
+        old_state: air,
         new_state: torch,
         flags: BlockUpdateFlags::empty(),
     });
-    settle(app, label);
-    emission
 }
 
 fn a_placed_torch_lights_its_neighbourhood() {
-    let (mut app, label) = spawn_dimension("minecraft:overworld", "minecraft:overworld");
-    light_one_column(&mut app, label, true);
+    let mut app = spawn_dimension("minecraft:overworld");
+    light_one_column(&mut app, true);
 
     let at = BlockPos::new(8, -8, 8);
-    let emission = place_torch(&mut app, label, at);
+    let emission = place_torch(&mut app, at);
     assert!(emission > 1, "a torch emits light");
 
     let chunk_pos = SectionPos::from(at);
-    let (block, _) = published(&mut app, label, chunk_pos);
+    let (block, _) = published(&mut app, chunk_pos);
     assert_eq!(block.0.get(8, 8, 8), emission);
     assert_eq!(block.0.get(9, 8, 8), emission - 1);
     assert_eq!(block.0.get(8, 8, 10), emission - 2);
 }
 
 fn a_dimension_without_a_sky_publishes_none() {
-    let (mut app, label) = spawn_dimension("minecraft:the_nether", "minecraft:the_nether");
-    light_one_column(&mut app, label, false);
+    let mut app = spawn_dimension("minecraft:the_nether");
+    light_one_column(&mut app, false);
 
     for y in [15, 0] {
-        let (_, sky) = published(&mut app, label, SectionPos::new(0, y, 0));
+        let (_, sky) = published(&mut app, SectionPos::new(0, y, 0));
         for local_y in [0, 8, 15] {
             assert_eq!(
                 sky.0.get(8, local_y, 8),
@@ -261,38 +293,35 @@ fn put_heightmaps(world: &mut World, column: ColumnPos) {
 }
 
 fn torch_delta(subscribed: bool) -> Vec<ColumnChange> {
-    let (mut app, label) = spawn_dimension("minecraft:overworld", "minecraft:overworld");
-    let sub_app = host_app::sub_app(&mut app, label);
-    sub_app.init_resource::<CapturedLightUpdates>();
-    sub_app.add_systems(Last, capture_light_updates);
+    let mut app = host_app::make_host_app();
+    app.insert_resource(WorldPlacement::Inline);
+    app.add_dimension_plugin(|app: &mut App| {
+        app.init_resource::<CapturedLightUpdates>();
+        app.add_systems(Last, capture_light_updates);
+    });
+    open_dimension(&mut app, "minecraft:overworld");
 
-    light_one_column(&mut app, label, true);
+    light_one_column(&mut app, true);
 
     let column = ColumnPos::new(0, 0);
-    let sub_app = host_app::sub_app(&mut app, label);
-    let world = sub_app.world_mut();
-    put_heightmaps(world, column);
-    world.write_message(ColumnTicket::Raise(column));
-    if subscribed {
-        host_app::want_column(world, column);
-    }
+    order_at_tick_start(&app, move |world| {
+        put_heightmaps(world, column);
+        world.write_message(ColumnTicket::Raise(column));
+        if subscribed {
+            host_app::want_column(world, column);
+        }
+    });
     for _ in 0..8 {
         app.update();
     }
-    settle(&mut app, label);
-    host_app::sub_app(&mut app, label)
-        .world_mut()
-        .resource_mut::<CapturedLightUpdates>()
-        .0
-        .clear();
+    settle(&mut app);
+    let captured =
+        |world: &mut World| std::mem::take(&mut world.resource_mut::<CapturedLightUpdates>().0);
+    order_at_tick_start(&app, captured);
 
-    place_torch(&mut app, label, torch_at());
+    place_torch(&mut app, torch_at());
 
-    host_app::sub_app(&mut app, label)
-        .world()
-        .resource::<CapturedLightUpdates>()
-        .0
-        .clone()
+    at_start_of_tick(&mut app, captured)
 }
 
 fn a_torch_sends_one_delta_carrying_only_the_rows_it_changed() {
@@ -345,59 +374,55 @@ fn a_column_no_client_holds_gets_no_delta() {
 
 const SPREAD: [(i32, i32); 6] = [(0, 0), (2, 0), (0, 2), (4, 0), (0, 4), (4, 4)];
 
-fn the_column_under_the_player_is_lit_before_the_far_ones() {
-    let (mut app, label) = spawn_dimension("minecraft:overworld", "minecraft:overworld");
-    let blocks = app.world().resource::<Blocks>().clone();
-    let stone = state(&blocks, "minecraft:stone");
-    let air = state(&blocks, "minecraft:air");
-
-    let sub_app = host_app::sub_app(&mut app, label);
-    sub_app.insert_resource(LightBudget {
-        cells_per_epoch: 1,
-        epochs_in_flight: 1,
-    });
-    let world = sub_app.world_mut();
+fn spawn_spread(world: &mut World, air: BlockStateId, stone: BlockStateId) {
     let dimension = world
-        .query_filtered::<Entity, bevy_ecs::prelude::With<ColumnIndex>>()
+        .query_filtered::<Entity, With<ColumnIndex>>()
         .iter(world)
         .next()
         .expect("the dimension entity");
-    world.spawn((
-        Player,
-        Owner(PlayerSession(1)),
-        Transform::from_translation(DVec3::new(8.0, 64.0, 8.0)),
-    ));
-    app.update();
-    let world = host_app::sub_app(&mut app, label).world_mut();
     for (x, z) in SPREAD {
         for y in SECTIONS {
             let solid = y == STONE_SECTION_Y;
             let pos = SectionPos::new(x, y, z);
-            let blocks = ChunkBlocks::new(filled(if solid { stone } else { air }));
-            let section = spawn_loaded_section(world, dimension, pos, blocks);
-            world.write_message(SectionStageChanged::spawned(
-                section,
-                pos,
-                dimension,
-                SectionStage::Loaded,
-            ));
+            spawn_filled_section(world, dimension, pos, if solid { stone } else { air });
         }
     }
+}
+
+fn the_column_under_the_player_is_lit_before_the_far_ones() {
+    let mut app = host_app::make_host_app();
+    open_dimension(&mut app, "minecraft:overworld");
+    let blocks = app.world().resource::<Blocks>().clone();
+    let stone = state(&blocks, "minecraft:stone");
+    let air = state(&blocks, "minecraft:air");
+
+    at_start_of_tick(&mut app, |world| {
+        world.insert_resource(LightBudget {
+            cells_per_epoch: 1,
+            epochs_in_flight: 1,
+        });
+        world.spawn((
+            Player,
+            Owner(PlayerSession(1)),
+            Transform::from_translation(DVec3::new(8.0, 64.0, 8.0)),
+        ));
+    });
+    at_start_of_tick(&mut app, move |world| spawn_spread(world, air, stone));
 
     let mut lit: Vec<(ColumnPos, usize)> = Vec::new();
     for tick in 0..400 {
-        app.update();
-        let world = host_app::sub_app(&mut app, label).world_mut();
-        if !world.resource::<LightLink>().is_idle() {
+        let (idle, columns) = at_start_of_tick(&mut app, |world| {
+            let columns: Vec<ColumnPos> = world
+                .query_filtered::<&SectionPos, With<BlockLight>>()
+                .iter(world)
+                .map(|pos| ColumnPos::from(*pos))
+                .collect();
+            (world.resource::<LightLink>().is_idle(), columns)
+        });
+        if !idle {
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
-        let newly: Vec<ColumnPos> = world
-            .query_filtered::<&SectionPos, bevy_ecs::prelude::With<BlockLight>>()
-            .iter(world)
-            .map(|pos| ColumnPos::from(*pos))
-            .filter(|column| !lit.iter().any(|(seen, _)| seen == column))
-            .collect();
-        for column in newly {
+        for column in columns {
             if !lit.iter().any(|(seen, _)| *seen == column) {
                 lit.push((column, tick));
             }
