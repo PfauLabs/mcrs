@@ -13,7 +13,7 @@ use mcrs_minecraft_wire::WireNames;
 use crate::saved_item::SavedItem;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ResolvedItem(pub ItemTemplate);
+pub(crate) struct ResolvedItem(pub(crate) ItemTemplate);
 
 impl Resolve for ResolvedItem {
     type Named = SavedItem;
@@ -41,7 +41,6 @@ impl Resolve for ResolvedItem {
             _ => Compound::new(),
         };
         SavedItem::new(id, self.0.count, components)
-            .map_err(|error| ResolveError::new(error.to_string()))
     }
 }
 

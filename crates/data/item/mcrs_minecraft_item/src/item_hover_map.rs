@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::dialog::DialogRef;
-use crate::{ItemValue, SavedItem, SavedItemError, Text};
+use crate::saved_item::{SavedItem, count_out_of_range};
+use crate::{ItemValue, Text};
 use mcrs_minecraft_item_stack::Count;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -29,11 +30,8 @@ impl TextMap<ItemHover, ItemValue<Named>> for ItemHoverMap {
         let count = u8::try_from(item.count)
             .ok()
             .and_then(Count::new)
-            .ok_or(SavedItemError::CountOutOfRange);
-        count
-            .and_then(|count| SavedItem::new(item.id.clone(), count, item.components.clone()))
-            .map(ItemValue)
-            .map_err(|error| ResolveError::new(error.to_string()))
+            .ok_or_else(count_out_of_range)?;
+        SavedItem::new(item.id.clone(), count, item.components.clone()).map(ItemValue)
     }
 
     fn entity(

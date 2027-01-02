@@ -114,8 +114,8 @@ fn reported_items() -> Vec<String> {
 fn ids_are_dense_and_named() {
     let items = items();
     let reported = reported_items();
-    assert_eq!(items.len(), files().len());
-    assert_eq!(items.len(), reported.len());
+    assert_eq!(items.iter().count(), files().len());
+    assert_eq!(items.iter().count(), reported.len());
     for (index, entry) in items.iter().enumerate() {
         assert_eq!(reported[index], entry.identifier.as_str());
         assert_eq!(entry.id.index(), index, "{}", entry.identifier);

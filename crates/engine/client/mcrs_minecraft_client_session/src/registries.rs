@@ -229,7 +229,7 @@ fn install(
     }
     .map_err(ReceiveError::Items)?;
     info!(
-        items = definitions.len(),
+        items = definitions.iter().count(),
         rebaked = reused.is_none(),
         "derived the item table from the session registries"
     );

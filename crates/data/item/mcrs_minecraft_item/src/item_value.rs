@@ -11,7 +11,7 @@ use crate::resolved_item::ResolvedItem;
     Clone, Debug, PartialEq, Resolve, mcrs_minecraft_registries::FromWire, Serialize, Deserialize,
 )]
 #[serde(transparent)]
-pub struct ItemValue<M: Refs = Resolved>(pub M::Value<ResolvedItem>);
+pub struct ItemValue<M: Refs = Resolved>(pub(crate) M::Value<ResolvedItem>);
 
 impl Encode for ItemValue<Wire> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {

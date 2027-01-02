@@ -91,6 +91,10 @@ impl ItemDefinitions {
         self.entries.get(id.index())
     }
 
+    pub fn by_protocol_id(&self, id: u16) -> Option<&ItemEntry> {
+        self.entries.get(usize::from(id))
+    }
+
     pub fn id_of(&self, location: &str) -> Option<Id<Item>> {
         self.ids
             .get(&ResourceLocation::read(location).ok()?)
@@ -99,14 +103,6 @@ impl ItemDefinitions {
 
     pub fn iter(&self) -> impl Iterator<Item = &ItemEntry> {
         self.entries.iter()
-    }
-
-    #[expect(
-        clippy::len_without_is_empty,
-        reason = "the table is addressed by registry id and nothing asks whether it is empty"
-    )]
-    pub fn len(&self) -> usize {
-        self.entries.len()
     }
 }
 

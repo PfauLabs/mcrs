@@ -190,7 +190,7 @@ fn entering_configuration_clears_the_play_world() {
         connection,
     } = in_play();
     let before = (
-        app.world().resource::<Items>().len(),
+        app.world().resource::<Items>().iter().count(),
         disc_song(app.world().resource::<ItemTable>()),
         markers_by_clock(&app),
         app.world().resource::<WorldClocks>().len(),
@@ -238,7 +238,7 @@ fn entering_configuration_clears_the_play_world() {
     set_connection_state(&mut app, connection, ConnectionState::Game);
     join(&mut app, connection);
     let after = (
-        app.world().resource::<Items>().len(),
+        app.world().resource::<Items>().iter().count(),
         disc_song(app.world().resource::<ItemTable>()),
         markers_by_clock(&app),
         app.world().resource::<WorldClocks>().len(),

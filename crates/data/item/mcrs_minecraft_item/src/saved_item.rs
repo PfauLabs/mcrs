@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, cut_bounded, is_default};
 use mcrs_minecraft_data_value::{DataKind, DataValue};
@@ -16,12 +15,13 @@ use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::ResolveError;
 use serde::de::Error as _;
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct SavedItem {
+pub(crate) struct SavedItem {
     id: ResourceLocationBuf,
     count: Count,
     components: Compound,
@@ -32,9 +32,9 @@ impl SavedItem {
         id: ResourceLocationBuf,
         count: Count,
         components: Compound,
-    ) -> Result<Self, SavedItemError> {
+    ) -> Result<Self, ResolveError> {
         if is_air(id.as_location()) {
-            return Err(SavedItemError::AirItem);
+            return Err(ResolveError::new("Item must not be minecraft:air"));
         }
         Ok(Self {
             id,
@@ -59,25 +59,13 @@ impl SavedItem {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum SavedItemError {
-    AirItem,
-    CountOutOfRange,
-    Component(String),
+pub(crate) fn count_out_of_range() -> ResolveError {
+    ResolveError::new("Value must be within range [1;99]")
 }
 
-impl fmt::Display for SavedItemError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::AirItem => formatter.write_str("Item must not be minecraft:air"),
-            Self::CountOutOfRange => formatter.write_str("Value must be within range [1;99]"),
-            Self::Component(key) => write!(formatter, "the component {key} does not read"),
-        }
-    }
+fn unreadable(key: &str) -> ResolveError {
+    ResolveError::new(format!("the component {key} does not read"))
 }
-
-impl core::error::Error for SavedItemError {}
 
 pub fn saved_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i32, D::Error> {
     cut_bounded::<D, 1, 99, 1>(deserializer).map(i32::from)
@@ -97,11 +85,11 @@ struct SavedItemRepr {
 }
 
 impl SavedItemRepr {
-    fn item(self) -> Result<SavedItem, SavedItemError> {
+    fn item(self) -> Result<SavedItem, ResolveError> {
         let count = u8::try_from(self.count)
             .ok()
             .and_then(Count::new)
-            .ok_or(SavedItemError::CountOutOfRange)?;
+            .ok_or_else(count_out_of_range)?;
         SavedItem::new(self.id, count, self.components.into_compound())
     }
 }
@@ -147,7 +135,7 @@ impl Serialize for ShapedComponents<'_> {
             }
             bytes.clear();
             let (_, saved) = shaped(&key, value, &names, &mut bytes)
-                .ok_or_else(|| S::Error::custom(SavedItemError::Component(key.to_string())))?;
+                .ok_or_else(|| S::Error::custom(unreadable(&key)))?;
             map.serialize_entry(&key, &saved)?;
         }
         map.end()
@@ -163,7 +151,7 @@ fn interned_names(components: CompoundRef<'_>) -> InternedNames<'_> {
     )
 }
 
-fn canonical(components: Compound) -> Result<Compound, SavedItemError> {
+fn canonical(components: Compound) -> Result<Compound, ResolveError> {
     let names = interned_names(components.view());
     let mut bytes = Vec::new();
     let mut canonical_form = Compound::new();
@@ -172,7 +160,7 @@ fn canonical(components: Compound) -> Result<Compound, SavedItemError> {
         bytes.clear();
         let (key, value) = canonical_entry(&key, value, &names, &mut bytes)
             .filter(|(canonical, _)| !canonical_form.contains_key(canonical))
-            .ok_or_else(|| SavedItemError::Component(key.to_string()))?;
+            .ok_or_else(|| unreadable(&key))?;
         canonical_form.insert(key, value);
     }
     Ok(canonical_form)

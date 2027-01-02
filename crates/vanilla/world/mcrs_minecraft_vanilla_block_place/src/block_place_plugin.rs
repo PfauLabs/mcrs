@@ -302,9 +302,7 @@ fn block_item(
     stack: Entity,
 ) -> Option<BlockItem> {
     let view = stacks.view(stack)?;
-    let state = items
-        .get(Id::checked(stacks.kind(stack)?.0, items.len())?)?
-        .block_placer?;
+    let state = items.by_protocol_id(stacks.kind(stack)?.0)?.block_placer?;
     let interact: Option<InteractAnimation> = view.get();
     Some(BlockItem {
         block: definitions.block_index(state)?,
