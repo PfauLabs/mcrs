@@ -10,6 +10,7 @@ use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_move_report::Move;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
@@ -108,7 +109,9 @@ impl Prediction {
                 ..Outcome::default()
             };
         };
+        let unknown_velocity = self.resync && teleport.relative.intersects(RelativeFlags::VELOCITY);
         self.restart(moved);
+        self.resync = unknown_velocity;
         self.rotation = rotation;
         self.reference = moved.state.body.position;
         self.pending = None;
@@ -134,6 +137,17 @@ impl Prediction {
         } else {
             self.predict(view, pushers, tick)
         };
+        self.trim_kept();
+        outcome
+    }
+
+    pub fn skip(&mut self, tick: &ClientTick) {
+        self.rotation = tick.input.rotation;
+        self.coarse(tick);
+        self.trim_kept();
+    }
+
+    fn trim_kept(&mut self) {
         let oldest = match self.records.front() {
             Some(record) => record.start.as_slice(),
             None => &[],
@@ -145,7 +159,6 @@ impl Prediction {
             .min()
             .unwrap_or(self.first.applied);
         self.kept.trim(keep);
-        outcome
     }
 
     fn record(&mut self, tick: &ClientTick) -> Record {
@@ -321,6 +334,7 @@ impl Prediction {
         if let Some(position) = tick.reported.position {
             first.state.body.position = position;
         }
+        first.state.body.flags = reported_flags(first.state.body.flags, &tick.reported);
         self.restart(first);
         self.resync = true;
         Outcome::from(Mode::Coarse)
@@ -354,11 +368,7 @@ impl Prediction {
             &mut self.work.scratch,
         );
         self.work.actions.clear();
-        end.body.flags = MoveFlags {
-            on_ground: tick.reported.on_ground,
-            horizontal_collision: tick.reported.horizontal_collision,
-            ..end.body.flags
-        };
+        end.body.flags = reported_flags(end.body.flags, &tick.reported);
         let observation = Observation {
             displacement: position - start.state.body.position,
             end_flags: end.body.flags,
@@ -369,16 +379,15 @@ impl Prediction {
         };
         let velocities = observed_velocity(client, &start.state, &observation);
         end.body.position = position;
-        let resynced: Vec<Candidate> = velocities
-            .as_slice()
-            .iter()
-            .map(|&velocity| {
+        self.work.matched.clear();
+        self.work
+            .matched
+            .extend(velocities.as_slice().iter().map(|&velocity| {
                 let mut state = end;
                 state.body.velocity = velocity;
                 Candidate { state, applied }
-            })
-            .collect();
-        self.set_accepted(&resynced);
+            }));
+        self.accept_matched();
         self.records.clear();
         self.resync = false;
         self.reference = position;
@@ -421,6 +430,14 @@ impl Prediction {
 
     fn candidates(&self) -> impl Iterator<Item = &Candidate> {
         std::iter::once(&self.first).chain(&self.others)
+    }
+}
+
+fn reported_flags(flags: MoveFlags, reported: &Move) -> MoveFlags {
+    MoveFlags {
+        on_ground: reported.on_ground,
+        horizontal_collision: reported.horizontal_collision,
+        ..flags
     }
 }
 

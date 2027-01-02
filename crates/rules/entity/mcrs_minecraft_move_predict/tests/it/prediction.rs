@@ -113,6 +113,19 @@ impl Session {
         push: DVec3,
         edit: impl FnOnce(&mut Move),
     ) -> Outcome {
+        let tick = self.client_tick(keys, states, client_applies, push, edit);
+        let view = View::new(&self.fixture.world, &NoEntities, &self.fixture.tables);
+        self.prediction.tick(view, self.pushers.as_slice(), &tick)
+    }
+
+    fn client_tick(
+        &mut self,
+        keys: Keys,
+        states: ChangeStates,
+        client_applies: usize,
+        push: DVec3,
+        edit: impl FnOnce(&mut Move),
+    ) -> ClientTick {
         let new = self
             .changes
             .get(self.client_applied..client_applies)
@@ -143,16 +156,19 @@ impl Session {
             horizontal_collision: self.client.body.flags.horizontal_collision,
         };
         edit(&mut reported);
-        let tick = ClientTick {
+        ClientTick {
             input: self.input,
             reported,
             changes: states,
             sprint: self.sprint,
             flight: self.flight,
             item_use: self.item_use,
-        };
-        let view = View::new(&self.fixture.world, &NoEntities, &self.fixture.tables);
-        self.prediction.tick(view, self.pushers.as_slice(), &tick)
+        }
+    }
+
+    fn skip(&mut self, push: DVec3) {
+        let tick = self.client_tick(FORWARD, ChangeStates::default(), 0, push, |_| {});
+        self.prediction.skip(&tick);
     }
 }
 
@@ -440,6 +456,43 @@ fn pred_019_too_many_pushers_make_the_tick_coarse_and_the_next_position_resyncs(
     assert_eq!(session.step(FORWARD).mode, Mode::Resync);
     for tick in 0..10 {
         assert!(passes(session.step(FORWARD)), "tick {tick}");
+    }
+}
+
+#[test]
+fn a_skip_accepts_the_reported_position_and_the_next_position_resyncs() {
+    let mut session = Session::new();
+    let push = DVec3::new(0.0, 0.3, 0.2);
+    session.skip(push);
+    assert_eq!(
+        session.prediction.accepted().body.position,
+        session.client.body.position
+    );
+    assert_eq!(session.step(FORWARD).mode, Mode::Resync);
+    for tick in 0..10 {
+        assert!(passes(session.step(FORWARD)), "tick {tick}");
+    }
+
+    let teleport = Teleport {
+        position: DVec3::new(3.0, 2.0, 0.0),
+        velocity: DVec3::ZERO,
+        look: Look::default(),
+        relative: RelativeFlags::VELOCITY | RelativeFlags::ROTATION,
+    };
+    session.prediction.teleport(teleport);
+    session.skip(push);
+    apply_teleport(
+        &mut session.client.body,
+        &mut session.input.rotation,
+        &teleport,
+    );
+    assert!(passes(session.prediction.accept(teleport.position)));
+    assert_eq!(session.step(FORWARD).mode, Mode::Resync);
+    for tick in 0..10 {
+        assert!(
+            passes(session.step(FORWARD)),
+            "tick {tick} after the teleport"
+        );
     }
 }
 
