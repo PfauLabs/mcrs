@@ -30,12 +30,12 @@ impl SideHeight {
     }
 
     #[must_use]
-    pub fn property_value(self) -> PropertyValue {
+    pub(crate) fn property_value(self) -> PropertyValue {
         PropertyValue::Str(self.name().into())
     }
 
     #[must_use]
-    pub fn from_property_value(value: &PropertyValue) -> Option<SideHeight> {
+    pub(crate) fn from_property_value(value: &PropertyValue) -> Option<SideHeight> {
         Self::ALL
             .into_iter()
             .find(|side| value.renders_to(side.name()))

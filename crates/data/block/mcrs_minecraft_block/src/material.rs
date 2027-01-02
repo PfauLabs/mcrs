@@ -7,7 +7,7 @@ pub mod map {
     }
 
     impl MapColor {
-        pub const fn from_u32(value: u32) -> Self {
+        pub(crate) const fn from_u32(value: u32) -> Self {
             MapColor {
                 r: ((value >> 16) & 0xFF) as u8,
                 g: ((value >> 8) & 0xFF) as u8,

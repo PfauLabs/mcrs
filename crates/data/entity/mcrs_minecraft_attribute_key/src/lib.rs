@@ -25,7 +25,6 @@ pub use attribute_bases::AttributeBases;
 pub use attribute_bases::TypeBase;
 pub use attribute_definition::AttributeDefinition;
 pub use attribute_id::AttributeId;
-pub use attribute_mask::AttributeMask;
 pub use attribute_modifier::AttributeModifier;
 pub use fold::fold;
 pub use home_slot::HomeSlot;

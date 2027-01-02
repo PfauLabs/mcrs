@@ -1,7 +1,7 @@
 use crate::attribute_keys::Attribute;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct AttributeMask(u64);
+pub(crate) struct AttributeMask(u64);
 
 impl AttributeMask {
     pub(crate) const COMMON: Self = Self::EMPTY

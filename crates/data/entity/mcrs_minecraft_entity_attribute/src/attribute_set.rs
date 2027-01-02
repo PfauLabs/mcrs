@@ -126,7 +126,7 @@ impl AttributeSet {
         })
     }
 
-    pub fn clear_modifiers(
+    pub(crate) fn clear_modifiers(
         &mut self,
         bases: AttributeBases,
         attribute: Attribute,

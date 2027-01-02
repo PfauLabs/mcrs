@@ -631,7 +631,7 @@ impl<'a> TextTape<'a> {
         Self(bytes, TapeForm::Binary)
     }
 
-    pub fn json(bytes: &'a [u8]) -> Self {
+    fn json(bytes: &'a [u8]) -> Self {
         Self(bytes, TapeForm::Json)
     }
 

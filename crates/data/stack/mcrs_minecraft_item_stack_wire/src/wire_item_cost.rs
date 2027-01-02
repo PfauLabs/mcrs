@@ -27,7 +27,7 @@ impl WireItemCost {
     }
 
     #[must_use]
-    pub fn bytes(&self) -> &[u8] {
+    pub(crate) fn bytes(&self) -> &[u8] {
         &self.bytes
     }
 

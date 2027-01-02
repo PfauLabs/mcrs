@@ -33,7 +33,7 @@ impl Prototype {
     }
 
     #[must_use]
-    pub fn opaque_same(&self, component: ComponentType, bytes: &[u8]) -> bool {
+    pub(crate) fn opaque_same(&self, component: ComponentType, bytes: &[u8]) -> bool {
         let Some(base) = self.opaque_value(component) else {
             return false;
         };

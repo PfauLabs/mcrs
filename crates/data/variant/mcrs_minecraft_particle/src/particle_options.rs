@@ -287,10 +287,10 @@ pub struct PowerParticle {
 pub struct ParticleScale(pub f32);
 
 impl ParticleScale {
-    pub const MIN: f32 = 0.01;
-    pub const MAX: f32 = 4.0;
+    const MIN: f32 = 0.01;
+    const MAX: f32 = 4.0;
 
-    pub fn clamped(scale: f32) -> Self {
+    fn clamped(scale: f32) -> Self {
         ParticleScale(scale.clamp(Self::MIN, Self::MAX))
     }
 }

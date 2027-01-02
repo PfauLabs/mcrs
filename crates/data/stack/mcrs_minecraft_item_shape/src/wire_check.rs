@@ -766,7 +766,7 @@ impl<'t> WireCheck<'t> {
         self.patch(input, components, sink)
     }
 
-    pub fn patch<'a, S: WireSink<'a>>(
+    pub(crate) fn patch<'a, S: WireSink<'a>>(
         &self,
         input: &mut &'a [u8],
         components: u32,

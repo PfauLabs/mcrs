@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
 use mcrs_minecraft_wire::{Decode, Encode, Result, Sink, VarInt};
 use serde::{Deserialize, Serialize};
 
-pub const MIN_VILLAGER_LEVEL: i32 = 1;
+const MIN_VILLAGER_LEVEL: i32 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(from = "Fields")]
