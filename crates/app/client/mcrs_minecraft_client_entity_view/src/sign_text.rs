@@ -75,7 +75,6 @@ fn build_sign(
     text: (&Font, &ClientLanguage),
     page: &mut GlyphPage,
 ) -> Built {
-    const FILTERING: bool = false;
     let (font, language) = text;
     let in_range = sign_text_layout::outline_range(camera, sign.pos, Sight::Naked);
     let packed = packed_light(light >> 4, light & 15);
@@ -93,8 +92,7 @@ fn build_sign(
             Glow::Plain
         };
         let paint: Paint = sign_text_layout::paint(text.color, glow, in_range, packed);
-        let lines =
-            sign_text_layout::lines(text, FILTERING, block.family, paint.color, font, language);
+        let lines = sign_text_layout::lines(text, block.family, paint.color, font, language);
         let matrix = sign_text_layout::text_matrix(block.family, block.mount, block.angle, side);
         let mut quads = Vec::new();
         sign_text_layout::quads(font, &lines, &matrix, &paint, &mut quads);
