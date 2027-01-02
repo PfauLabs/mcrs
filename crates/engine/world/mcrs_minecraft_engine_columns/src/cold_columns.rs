@@ -222,11 +222,11 @@ mod tests {
     use mcrs_minecraft_anvil::StoredTick;
     use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
     use mcrs_minecraft_block_key::block_keys::Block;
-    use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+    use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
     use mcrs_minecraft_engine_dimension::InDimension;
     use mcrs_minecraft_engine_section::BlockEntity;
-    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, SectionStates, Ticking};
+    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, Ticking};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_random_tick::{SubTick, TickKey};
     use mcrs_minecraft_scheduled_tick::TickUrgency;
@@ -349,7 +349,7 @@ mod tests {
             assert!(sections.land(
                 section_pos,
                 section,
-                ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
                 None,
                 Ticking::Static,
             ));

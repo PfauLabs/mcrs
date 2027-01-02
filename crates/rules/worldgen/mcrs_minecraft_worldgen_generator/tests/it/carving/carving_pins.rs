@@ -260,7 +260,7 @@ fn column_digest(
             hash = mix(hash, u64::MAX);
             continue;
         };
-        blocks.0.for_each(|state| match block_key(keys, state) {
+        blocks.for_each(|state| match block_key(keys, state) {
             Ok(key) => hash = mix(hash, key),
             Err(error) => fault = fault.take().or(Some(error)),
         });

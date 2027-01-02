@@ -124,7 +124,6 @@ fn block_at(column: &FilledSnapshot, x: usize, y: i32, z: usize) -> Checked<Voxe
         return Ok(VoxelId::default());
     };
     palette
-        .0
         .get(x, (y & 0xF) as usize, z)
         .or_fault("the palette holds the cell")
 }

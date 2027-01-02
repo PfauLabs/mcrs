@@ -57,7 +57,7 @@ impl StoredColumn {
         }
         let row = section_row(self.min_section_y, pos.y >> SectionPos::BITS)?;
         let section = self.sections.get(row)?;
-        Some(section.blocks.0.get(LocalPos::from(pos)))
+        Some(section.blocks.get_local(LocalPos::from(pos)))
     }
 
     #[must_use]

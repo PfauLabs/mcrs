@@ -838,11 +838,14 @@ impl LightWorld {
     fn edit_block(&mut self, pos: BlockPos, block: BlockStateId) -> Option<Influence> {
         let registry = Arc::clone(self.registry());
         let section = self.section_mut(SectionPos::from(pos))?;
-        let old = section.blocks.get(LocalPos::from(pos));
+        let old = section.blocks.get_local(LocalPos::from(pos));
         if !registry.light_properties_differ(old.into(), block.into()) {
             return None;
         }
-        Arc::make_mut(&mut section.blocks).set(LocalPos::from(pos), block);
+        section
+            .blocks
+            .make_mut()
+            .set_local(LocalPos::from(pos), block);
         if !registry.emission(block.into()).is_zero() {
             section.emits = true;
         } else if !registry.emission(old.into()).is_zero() {

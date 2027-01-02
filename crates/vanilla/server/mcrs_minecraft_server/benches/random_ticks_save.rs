@@ -20,8 +20,8 @@ use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, FactFlags, StateFacts, StepBlocks, StepSchedule, StepUpdates,
     StepWrites,
 };
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::section_states;
-use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::CellVolume;
@@ -359,7 +359,7 @@ fn load(
                         let Some(blocks) = section.block_states else {
                             continue;
                         };
-                        let states = section_states(&VoxelPalette(blocks), state_count);
+                        let states = section_states(&blocks, state_count);
                         let at = SectionPos::new(pos.x, i32::from(section.y), pos.z);
                         let blocks = ChunkBlocks::new(states);
                         let entity = ecs

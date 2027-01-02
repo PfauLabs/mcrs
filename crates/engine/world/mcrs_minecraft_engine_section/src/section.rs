@@ -93,7 +93,7 @@ impl SectionIndex {
 
     pub fn block_state(&self, pos: BlockPos) -> Option<BlockStateId> {
         let local = LocalPos::from(pos);
-        self.blocks(SectionPos::from(pos))?.get_cell(
+        self.blocks(SectionPos::from(pos))?.get(
             usize::from(local.x()),
             usize::from(local.y()),
             usize::from(local.z()),
@@ -106,7 +106,7 @@ impl SectionIndex {
         random_ticks: Option<&'a mut RandomTickIndex>,
     ) -> Option<TickingSectionMut<'a, PalettedSectionMut<'a>>> {
         let blocks = self.0.get_mut(&pos)?.blocks.as_mut()?;
-        let blocks = PalettedSectionMut(&mut blocks.make_mut().0);
+        let blocks = PalettedSectionMut(blocks.make_mut());
         Some(match random_ticks {
             Some(index) => index.section_mut(pos, blocks),
             None => TickingSectionMut::untracked(blocks),
@@ -132,7 +132,7 @@ impl SectionIndex {
         if let Some(random_ticks) = random_ticks {
             random_ticks.insert(
                 pos,
-                &PalettedSection(&blocks.0.0),
+                &PalettedSection(blocks),
                 ticking == Ticking::RandomTicked,
             );
         }

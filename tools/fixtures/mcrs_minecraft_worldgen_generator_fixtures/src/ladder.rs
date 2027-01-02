@@ -225,7 +225,7 @@ pub fn decode(sections: &[Option<SectionData>]) -> Column {
             if let Some((palette, _)) = section {
                 for (index, cell) in cells.iter_mut().enumerate() {
                     *cell = palette
-                        .get_cell(index & 15, index >> 8, (index >> 4) & 15)
+                        .get(index & 15, index >> 8, (index >> 4) & 15)
                         .unwrap();
                 }
             }

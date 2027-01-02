@@ -1,12 +1,11 @@
 use std::num::NonZeroUsize;
-use std::sync::Arc;
 
 use crate::fixture::{AIR, TORCH, filled, registry, state};
 use bevy_app::{App, Last, TaskPoolPlugin};
 use bevy_ecs::schedule::ScheduleLabel;
 use bevy_tasks::block_on;
 use mcrs_engine_link::{Placement, StageHost, StagePool};
-use mcrs_minecraft_chunk::{BlockLight, SkyLight};
+use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SkyLight};
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_minecraft_vanilla_light::{LightLink, LightPlugin, LightSet};
@@ -42,7 +41,7 @@ fn a_torch_lights_its_neighbour_through_the_plugin() {
             .push(Edit::LoadSection {
                 entity: entity.to_bits(),
                 pos: *pos,
-                blocks: Arc::new(filled(AIR)),
+                blocks: ChunkBlocks::new(filled(AIR)),
             });
     }
     settle(&mut app);
@@ -81,7 +80,7 @@ fn a_section_respawned_the_tick_its_predecessor_died_is_still_published() {
             light.push(Edit::LoadSection {
                 entity: entity.to_bits(),
                 pos: *pos,
-                blocks: Arc::new(filled(AIR)),
+                blocks: ChunkBlocks::new(filled(AIR)),
             });
         }
     }
@@ -133,7 +132,7 @@ fn light_by_tick<'a>(host: impl Into<StageHost<'a>>) -> Vec<Snapshot> {
                 .push(Edit::LoadSection {
                     entity: entity.to_bits(),
                     pos,
-                    blocks: Arc::new(filled(AIR)),
+                    blocks: ChunkBlocks::new(filled(AIR)),
                 });
         }
     }

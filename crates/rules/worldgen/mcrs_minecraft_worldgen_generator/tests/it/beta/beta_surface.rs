@@ -46,7 +46,8 @@ fn beta_terrain_height_matches_back2beta_oracle() {
             if let Some(Some((blocks, _))) = sections.get(si) {
                 let base_y = sy * 16;
                 for local_y in (0..16i32).rev() {
-                    if blocks.get(LocalPos::from(BlockPos::new(lx, local_y, lz))) == stone_id {
+                    if blocks.get_local(LocalPos::from(BlockPos::new(lx, local_y, lz))) == stone_id
+                    {
                         return Some(base_y + local_y);
                     }
                 }

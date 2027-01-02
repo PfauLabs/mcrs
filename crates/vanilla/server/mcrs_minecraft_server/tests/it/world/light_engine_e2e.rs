@@ -3,7 +3,7 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Entity, ResMut, Resource, World};
 use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SkyLight};
+use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SectionStates, SkyLight};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
+    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking,
 };
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_motion_state::Transform;
@@ -35,7 +35,7 @@ fn state(blocks: &Blocks, name: &str) -> BlockStateId {
 }
 
 fn filled(block: BlockStateId) -> SectionStates {
-    SectionStates::homogeneous(block)
+    SectionStates::Homogeneous(block)
 }
 
 fn light_one_column(app: &mut App, label: Entity, stone_floor: bool) {

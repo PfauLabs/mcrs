@@ -13,7 +13,7 @@ use mcrs_minecraft_worldgen_seed_map::ClimateBox;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{ColumnPos, SectionPos};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -78,12 +78,12 @@ fn biome_hash(sections: &[Option<(BlockPalette, BiomePalette)>]) -> u64 {
             mix(u64::MAX);
             continue;
         };
-        biomes.for_each_distinct(|biome| mix(u64::from(biome)));
+        biomes.for_each_counted(|biome, _| mix(u64::from(biome)));
         mix(u64::MAX - 1);
-        for y in 0..BiomePalette::SIZE {
-            for z in 0..BiomePalette::SIZE {
-                for x in 0..BiomePalette::SIZE {
-                    mix(biomes.get_cell(x, y, z).map_or(u64::MAX, u64::from));
+        for y in 0..SectionPos::SIZE {
+            for z in 0..SectionPos::SIZE {
+                for x in 0..SectionPos::SIZE {
+                    mix(biomes.get(x, y, z).map_or(u64::MAX, u64::from));
                 }
             }
         }

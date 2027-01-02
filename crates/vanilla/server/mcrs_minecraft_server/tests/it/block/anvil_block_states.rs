@@ -332,14 +332,14 @@ fn a_saved_section_decodes_its_blocks_and_nothing_else() {
 
     let (blocks, _) = sections[0].as_ref().expect("the saved section");
     assert_eq!(
-        blocks.0.get(0, 0, 0),
+        blocks.get(0, 0, 0),
         Some(stone.default_state_id.number().into())
     );
 
     let (blocks, _) = sections[1]
         .as_ref()
         .expect("a Y the save skipped is empty, not absent");
-    assert_eq!(blocks.0, BlockPalette::default().0);
+    assert_eq!(*blocks, BlockPalette::default());
 }
 
 const OVERWORLD_SECTIONS: std::ops::Range<i32> = -4..20;
@@ -351,7 +351,7 @@ fn overworld_sections_with_blocks(chunk: Chunk) -> Vec<i32> {
         .zip(OVERWORLD_SECTIONS)
         .filter_map(|(section, y)| {
             section
-                .is_some_and(|(blocks, _)| blocks.0 != BlockPalette::default().0)
+                .is_some_and(|(blocks, _)| blocks != BlockPalette::default())
                 .then_some(y)
         })
         .collect()

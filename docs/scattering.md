@@ -336,7 +336,7 @@ descent per column before carving, which by the fast path of
 **Wn4. The biome set is computed once per `Run`.** F6 asks for once per batch;
 here the batch is the unit, and the set is the union of the distinct entries of
 every section palette of the nine snapshots
-(`VoxelPalette::for_each_distinct`,
+(`PalettedContainer::for_each_counted`,
 `crates/data/storage/mcrs_minecraft_chunk/src/voxel_palette.rs`, `set`), intersected with the
 biome source's possible biomes as the reference does. The
 block-resolution biome query the `biome` filter needs (F3, Cl4) reads the

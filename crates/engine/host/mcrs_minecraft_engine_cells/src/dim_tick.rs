@@ -477,15 +477,15 @@ pub(crate) mod tests {
     use mcrs_engine_cell::CellWorld;
     use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
-    use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+    use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_column_lifecycle::ColumnTicket;
     use mcrs_minecraft_engine_column_streams::ColumnStreams;
     use mcrs_minecraft_engine_columns::{ColumnStorePlugin, PendingColumnHeightmaps, SaveRequest};
     use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
-    use mcrs_minecraft_engine_section::{SectionIndex, SectionStage, SectionStates};
+    use mcrs_minecraft_engine_section::{SectionIndex, SectionStage};
     use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
     use mcrs_minecraft_engine_world::{DimensionBundle, DimensionPlugin};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
@@ -578,7 +578,7 @@ pub(crate) mod tests {
                 ColumnHeightmapSet::new(ColumnLayout::new(0, 1).expect("a column extent")),
             );
             stored.sections = vec![StoredSection::new(
-                ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
                 BiomePalette::default(),
                 None,
                 None,

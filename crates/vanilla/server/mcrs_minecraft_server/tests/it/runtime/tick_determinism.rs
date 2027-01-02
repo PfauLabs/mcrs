@@ -133,7 +133,7 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
         hash_light(&mut hasher, block.map(|light| &light.0));
         hash_light(&mut hasher, sky.map(|light| &light.0));
         if hashed == Hashed::WithBlocks {
-            hash_debug(&mut hasher, &chunk.map(|chunk| &chunk.0));
+            hash_debug(&mut hasher, &chunk);
         }
     }
     let mut columns: Vec<_> = world

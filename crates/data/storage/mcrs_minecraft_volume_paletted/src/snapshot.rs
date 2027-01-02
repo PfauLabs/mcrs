@@ -1,7 +1,6 @@
-use std::sync::Arc;
+use mcrs_minecraft_chunk::ChunkBlocks;
 
-use mcrs_minecraft_chunk::VoxelPalette;
-use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
+use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
 use mcrs_minecraft_volume::{
     Access, BlockVolume, ColumnLayout, SectionBox, SectionVolume, Unavailable, VisitOrder, Volume,
@@ -9,15 +8,13 @@ use mcrs_minecraft_volume::{
 
 use crate::paletted::PalettedSection;
 
-pub type SharedSection = Arc<VoxelPalette<BlockStateId, { SectionPos::SIZE }>>;
-
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     area: SectionBox,
     layout: Option<ColumnLayout>,
     width: usize,
     depth: usize,
-    sections: Box<[Result<SharedSection, Unavailable>]>,
+    sections: Box<[Result<ChunkBlocks, Unavailable>]>,
 }
 
 fn extent(lo: i32, hi: i32) -> usize {
@@ -27,7 +24,7 @@ fn extent(lo: i32, hi: i32) -> usize {
 impl Snapshot {
     pub fn take<F>(area: SectionBox, layout: Option<ColumnLayout>, section: F) -> Self
     where
-        F: FnMut(SectionPos) -> Result<SharedSection, Unavailable>,
+        F: FnMut(SectionPos) -> Result<ChunkBlocks, Unavailable>,
     {
         Self {
             area,
@@ -38,7 +35,7 @@ impl Snapshot {
         }
     }
 
-    pub fn shared(&self, at: SectionPos) -> Result<&SharedSection, Unavailable> {
+    pub fn shared(&self, at: SectionPos) -> Result<&ChunkBlocks, Unavailable> {
         match self
             .sections
             .get(self.index(at).ok_or(Unavailable::Outside)?)
@@ -102,7 +99,7 @@ impl BlockVolume for Snapshot {
     type Section<'a> = PalettedSection<'a>;
 
     fn section(&self, at: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
-        self.shared(at).map(|section| PalettedSection(&section.0))
+        self.shared(at).map(|section| PalettedSection(section))
     }
 }
 

@@ -216,12 +216,12 @@ fn a_merge_applies_deltas_in_ascending_rank() -> Checked {
     let merged = merge_column(snapshot.clone(), &store.deltas(col, 0), &predicates()?, &[]);
     let (palette, _) = merged.sections[0].as_ref().expect("the section survives");
     assert_eq!(
-        palette.0.get(5, 6, 7),
+        palette.get(5, 6, 7),
         Some(VoxelId(70)),
         "the highest rank stands whatever order the deltas arrived in"
     );
     assert_eq!(
-        palette.0.get(0, 0, 0),
+        palette.get(0, 0, 0),
         Some(VoxelId(1)),
         "the fill is untouched"
     );

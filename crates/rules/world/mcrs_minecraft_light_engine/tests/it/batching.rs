@@ -1,6 +1,5 @@
-use std::sync::Arc;
-
 use crate::common::*;
+use mcrs_minecraft_chunk::ChunkBlocks;
 
 fn drain_one(queue: &mut LightQueue, budget_cells: u64, avoid: &[FieldArea]) -> Vec<Influence> {
     queue
@@ -332,7 +331,7 @@ fn loading_a_stack_of_sections_produces_work_for_each() {
         .map(|y| Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(0, y, 0),
-            blocks: Arc::new(filled(AIR)),
+            blocks: ChunkBlocks::new(filled(AIR)),
         })
         .collect();
 
@@ -361,7 +360,7 @@ fn loading_and_editing_a_column_in_one_batch_stays_inside_the_world() {
         Edit::LoadSection {
             entity: 0,
             pos: SectionPos::new(0, 0, 0),
-            blocks: Arc::new(filled(AIR)),
+            blocks: ChunkBlocks::new(filled(AIR)),
         },
         Edit::SetBlock {
             pos,

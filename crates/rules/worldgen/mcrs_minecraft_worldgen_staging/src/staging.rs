@@ -181,9 +181,7 @@ impl FilledSnapshot {
             .sections
             .iter()
             .flatten()
-            .map(|(blocks, biomes)| {
-                palette_bytes(&blocks.0).saturating_add(palette_bytes(&biomes.0))
-            })
+            .map(|(blocks, biomes)| palette_bytes(blocks).saturating_add(palette_bytes(biomes)))
             .fold(0, usize::saturating_add);
         [
             size_of::<Self>(),
@@ -491,7 +489,7 @@ pub fn merge_column(
         if let Some(Some((blocks, _))) = merged.sections.get_mut(slot) {
             let local = LocalPos::from_index(index);
 
-            blocks.0.set(
+            blocks.set(
                 local.x() as usize,
                 local.y() as usize,
                 local.z() as usize,
@@ -554,7 +552,7 @@ fn settle_block_entities<'a>(
             .slot(at.y)
             .and_then(|slot| merged.sections.get(slot)?.as_ref())
             .and_then(|(blocks, _)| {
-                *block_entity_of_state.get(usize::from(blocks.0.get_local(local).0))?
+                *block_entity_of_state.get(usize::from(blocks.get_local(local).0))?
             })
             .is_some_and(|of_block| entity.kind() == Some(of_block))
     });

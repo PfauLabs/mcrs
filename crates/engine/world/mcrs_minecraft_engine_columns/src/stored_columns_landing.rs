@@ -499,7 +499,7 @@ fn land_column(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use mcrs_minecraft_chunk::VoxelPalette;
+    use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_engine_dimension::InDimension;
 
     use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -1036,11 +1036,11 @@ pub(crate) mod tests {
             .map(|_| {
                 StoredSection::new(
                     mcrs_minecraft_chunk::ChunkBlocks::new(
-                        mcrs_minecraft_engine_section::SectionStates::homogeneous(
+                        mcrs_minecraft_chunk::SectionStates::Homogeneous(
                             mcrs_voxel::BlockStateId::AIR,
                         ),
                     ),
-                    VoxelPalette::default(),
+                    PalettedContainer::default(),
                     None,
                     None,
                 )

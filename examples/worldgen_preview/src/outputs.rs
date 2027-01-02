@@ -121,10 +121,10 @@ fn chunk_of(
             .and_then(Option::as_ref)
             .context("a section of the dimension is not generated")?;
         let mut failure = None;
-        blocks.for_each_distinct(|state| {
+        blocks.for_each_counted(|state, _| {
             failure = failure.take().or_else(|| names.block(data, state).err());
         });
-        biomes.for_each_distinct(|biome| {
+        biomes.for_each_counted(|biome, _| {
             failure = failure.take().or_else(|| names.biome(data, biome).err());
         });
         if let Some(error) = failure {
@@ -134,8 +134,8 @@ fn chunk_of(
         let biome = |value: u8| names.biome_ids.get(&value).copied().unwrap_or_default();
         sections.push(Section {
             y: i8::try_from(y).context("a section lies outside the anvil range")?,
-            block_states: Some(blocks.0.map(block)),
-            biomes: Some(biomes.0.map(biome)),
+            block_states: Some(blocks.map(block)),
+            biomes: Some(biomes.map(biome)),
             noise_biomes: None,
             block_light: None,
             sky_light: None,

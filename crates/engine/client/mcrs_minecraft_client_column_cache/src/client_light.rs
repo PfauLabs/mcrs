@@ -1,11 +1,10 @@
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, SectionStates};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_light_engine::block::LightRegistry;
 use mcrs_minecraft_light_engine::level::LightBounds;
-use mcrs_minecraft_light_engine::world::SectionBlocks;
 use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
@@ -134,7 +133,7 @@ pub(crate) fn light_arrived(
                 loads.push(Edit::ReplaceSection {
                     pos: at,
                     entity: 0,
-                    blocks: Arc::new(blocks_before(store, at, &no_changes)),
+                    blocks: ChunkBlocks::new(blocks_before(store, at, &no_changes)),
                 });
             }
         }
@@ -219,7 +218,7 @@ fn load_edits(
             Edit::LoadSection {
                 pos: at,
                 entity: 0,
-                blocks: Arc::new(blocks_before(store, at, first_old)),
+                blocks: ChunkBlocks::new(blocks_before(store, at, first_old)),
             }
         })
         .collect()
@@ -229,14 +228,14 @@ fn blocks_before(
     store: &ColumnStore,
     at: SectionPos,
     first_old: &HashMap<BlockPos, BlockStateId>,
-) -> SectionBlocks {
+) -> SectionStates {
     let mut blocks = store
         .stored_blocks(at)
-        .and_then(|stored| VoxelPalette::from_cells(stored.cells.as_slice()))
-        .unwrap_or_else(|| VoxelPalette::homogeneous(AIR));
+        .and_then(|stored| PalettedContainer::from_cells(stored.cells.as_slice()))
+        .unwrap_or(PalettedContainer::Homogeneous(AIR));
     for (&pos, &old) in first_old {
         if SectionPos::from(pos) == at {
-            blocks.set(LocalPos::from(pos), old);
+            blocks.set_local(LocalPos::from(pos), old);
         }
     }
     blocks

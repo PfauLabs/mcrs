@@ -449,7 +449,7 @@ fn fill(context: &DimensionWorldgen, (x, z): (i32, i32), plan: ColumnPlan) -> Ch
     let mut blocks = Vec::new();
     for section in &snapshot.sections {
         match section {
-            Some((palette, _)) => palette.0.for_each(|state| blocks.push(state.0)),
+            Some((palette, _)) => palette.for_each(|state| blocks.push(state.0)),
             None => blocks.push(u16::MAX),
         }
     }

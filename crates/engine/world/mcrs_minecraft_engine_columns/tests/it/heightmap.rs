@@ -62,7 +62,7 @@ fn naive_heightmaps(
                     let Some((blocks, _)) = sections.get(index)?.as_ref() else {
                         continue;
                     };
-                    let id = blocks.0.get(x, y.rem_euclid(16) as usize, z)?;
+                    let id = blocks.get(x, y.rem_euclid(16) as usize, z)?;
                     if table.get(id).contains(kind) {
                         found = y + 1;
                         break;
@@ -110,7 +110,7 @@ fn sample_column() -> Option<(Vec<Option<(BlockPalette, BiomePalette)>>, ColumnL
                id: VoxelId|
      -> Option<()> {
         let (blocks, _) = sections.get_mut((y / 16) as usize)?.as_mut()?;
-        blocks.0.set(x, (y % 16) as usize, z, id);
+        blocks.set(x, (y % 16) as usize, z, id);
         Some(())
     };
 
@@ -324,7 +324,7 @@ fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
     for (x, y, z, id) in edits {
         let index = (y / 16) as usize;
         let (blocks, _) = sections[index].as_mut().unwrap();
-        let old = blocks.0.set(x, (y % 16) as usize, z, id).unwrap();
+        let old = blocks.set(x, (y % 16) as usize, z, id).unwrap();
         let state = |id: VoxelId| BlockStateId::checked(id.0, corpus().state_count()).unwrap();
         let block_pos = BlockPos::new(x as i32, y, z as i32);
         let InDimension(dim) = *app

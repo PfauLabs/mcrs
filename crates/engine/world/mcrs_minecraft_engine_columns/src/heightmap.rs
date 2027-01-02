@@ -153,6 +153,6 @@ fn block_at(index: &SectionIndex, col: ColumnPos, x: usize, y: i32, z: usize) ->
     let section = SectionPos::new(col.x, y >> SectionPos::BITS, col.z);
     index
         .blocks(section)
-        .and_then(|blocks| blocks.get_cell(x, (y & SectionPos::MASK as i32) as usize, z))
+        .and_then(|blocks| blocks.get(x, (y & SectionPos::MASK as i32) as usize, z))
         .map_or_else(VoxelId::default, Into::into)
 }

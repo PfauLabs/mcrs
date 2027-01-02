@@ -338,7 +338,7 @@ mod tests {
 
     use std::sync::Arc;
 
-    use mcrs_minecraft_chunk::{PalettedContainer, VoxelId, VoxelPalette};
+    use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, VoxelId};
     use mcrs_minecraft_core::LightLevel;
     use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
     use mcrs_minecraft_light_engine::level::LightBounds;
@@ -375,7 +375,7 @@ mod tests {
             .map(|y| Edit::LoadSection {
                 entity: 0,
                 pos: SectionPos::new(column.x, y, column.z),
-                blocks: Arc::new(VoxelPalette(PalettedContainer::Homogeneous(state_of(AIR)))),
+                blocks: ChunkBlocks::new(PalettedContainer::Homogeneous(state_of(AIR))),
             })
             .collect()
     }
@@ -435,7 +435,10 @@ mod tests {
             .world
             .section(SectionPos::from(pos))
             .expect("the column is loaded");
-        assert_eq!(section.blocks.get(LocalPos::from(pos)), state_of(TORCH));
+        assert_eq!(
+            section.blocks.get_local(LocalPos::from(pos)),
+            state_of(TORCH)
+        );
     }
 
     #[test]

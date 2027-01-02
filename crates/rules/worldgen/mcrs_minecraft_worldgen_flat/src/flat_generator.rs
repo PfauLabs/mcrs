@@ -53,7 +53,7 @@ impl ColumnGenerator for FlatGenerator {
                 error!(%error, "a flat generator uses {} in its place", PLAINS.location());
                 inputs.biome(PLAINS.location())
             })?;
-        let biomes = BiomePalette::homogeneous(biome);
+        let biomes = BiomePalette::Homogeneous(biome);
         let layers: Vec<_> = (self.settings.layers.as_slice().iter())
             .map(|layer| StateLayer {
                 state: inputs.blocks.default_state_of(layer.block.id()),

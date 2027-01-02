@@ -8,7 +8,7 @@ use bevy_tasks::IoTaskPool;
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -711,8 +711,8 @@ fn an_opening_waits_for_the_columns_that_the_earlier_close_of_its_folder_writes(
     let mut written = StoredColumn::new(ChunkStatus::Full, 0, ColumnHeightmapSet::new(layout));
     written.inhabited_time = 7;
     written.sections = vec![StoredSection::new(
-        ChunkBlocks::new(VoxelPalette::homogeneous(BlockStateId::AIR)),
-        VoxelPalette::homogeneous(0),
+        ChunkBlocks::new(PalettedContainer::Homogeneous(BlockStateId::AIR)),
+        PalettedContainer::Homogeneous(0),
         None,
         None,
     )];

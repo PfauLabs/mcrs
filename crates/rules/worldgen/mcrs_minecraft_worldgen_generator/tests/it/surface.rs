@@ -485,13 +485,13 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
             let Some((palette, biome_palette)) = payload.as_ref() else {
                 continue;
             };
-            palette.0.for_each(|state| states.push(state));
+            palette.for_each(|state| states.push(state));
             for cx in 0..16 {
                 for cy in 0..16 {
                     for cz in 0..16 {
                         biomes.push(
                             biome_palette
-                                .get_cell(cx, cy, cz)
+                                .get(cx, cy, cz)
                                 .or_fault("the palette holds the cell")?,
                         );
                     }
@@ -571,7 +571,7 @@ fn surfaced_column_fixed(
     let id = u8::try_from(*ids.get(biome).or_fault(format!("{biome} has a biome id"))?)
         .ok()
         .or_fault("a biome id the palette can store")?;
-    let biomes = vec![BiomePalette::homogeneous(id); layout.sections().get() as usize];
+    let biomes = vec![BiomePalette::Homogeneous(id); layout.sections().get() as usize];
 
     let mut scratch = MaterialBuffers::default();
     scratch.bypass_shortcuts(bypass_shortcuts);

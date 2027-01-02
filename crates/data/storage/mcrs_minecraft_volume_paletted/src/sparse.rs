@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 
-use mcrs_minecraft_chunk::PalettedContainer;
+use mcrs_minecraft_chunk::SectionStates;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 use mcrs_minecraft_volume::{
@@ -9,7 +9,7 @@ use mcrs_minecraft_volume::{
     VisitOptions, VisitOrder, Volume,
 };
 
-use crate::paletted::{Container, PalettedSection, PalettedSectionMut};
+use crate::paletted::{PalettedSection, PalettedSectionMut};
 
 type Key = (i32, i32, i32);
 
@@ -24,7 +24,7 @@ fn position((y, z, x): Key) -> SectionPos {
 #[derive(Clone, Debug)]
 pub struct SparseVolume {
     bounds: BoundingBox,
-    sections: BTreeMap<Key, Container>,
+    sections: BTreeMap<Key, SectionStates>,
 }
 
 impl SparseVolume {
@@ -47,7 +47,7 @@ impl SparseVolume {
             return false;
         }
         self.sections
-            .insert(key(at), PalettedContainer::Homogeneous(state));
+            .insert(key(at), SectionStates::Homogeneous(state));
         true
     }
 

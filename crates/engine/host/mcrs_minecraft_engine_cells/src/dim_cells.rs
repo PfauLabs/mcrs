@@ -998,7 +998,7 @@ mod tests {
     use mcrs_engine_link::Placement;
     use mcrs_engine_store::Backing;
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
-    use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+    use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, SectionStates};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_bus::{ColumnRequest, OutboundPlayerPacket};
     use mcrs_minecraft_engine_columns::{ColumnWant, GenerationPin};
@@ -1007,7 +1007,6 @@ mod tests {
     use mcrs_minecraft_engine_player_flow::{
         Leaver, PlayerFlowPlugin, PlayerPersistencePlugin, despawn_leavers,
     };
-    use mcrs_minecraft_engine_section::SectionStates;
     use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
@@ -1151,8 +1150,8 @@ mod tests {
         (0..count)
             .map(|_| {
                 StoredSection::new(
-                    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
-                    VoxelPalette::default(),
+                    ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
+                    PalettedContainer::default(),
                     None,
                     None,
                 )

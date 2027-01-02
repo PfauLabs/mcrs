@@ -163,7 +163,7 @@ fn the_pale_garden_grows_pale_oaks_and_their_moss() {
             for index in 0..4096 {
                 let cell = section
                     .0
-                    .get_cell(index & 15, index >> 8, (index >> 4) & 15)
+                    .get(index & 15, index >> 8, (index >> 4) & 15)
                     .unwrap();
                 for (slot, (_, states)) in wanted.iter().enumerate() {
                     counts[slot] += usize::from(states.contains(&cell.0));

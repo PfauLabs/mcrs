@@ -80,7 +80,7 @@ fn beta_sections_outside_noise_range_are_air() {
 
         if !inside_range {
             assert!(
-                blocks.0 == BlockPalette::default().0,
+                *blocks == BlockPalette::default(),
                 "section sy={sy} (Y {section_min_y}..{section_max_y}) is outside beta noise range [0,128) but contains non-air blocks",
             );
         }

@@ -214,11 +214,11 @@ fn column_bytes(column: &StoredColumn) -> usize {
 }
 
 fn section_bytes(section: &StoredSection) -> usize {
-    let blocks = match &section.blocks.0.0 {
+    let blocks = match &*section.blocks {
         PalettedContainer::Homogeneous(_) => 0,
         PalettedContainer::Heterogeneous(data) => size_of_val(&**data),
     };
-    let biomes = match &section.biomes.0 {
+    let biomes = match &section.biomes {
         PalettedContainer::Homogeneous(_) => 0,
         PalettedContainer::Heterogeneous(data) => size_of_val(&**data),
     };
@@ -802,7 +802,7 @@ impl ColumnStoreLink {
 pub(crate) mod tests {
     use super::*;
     use bevy_ecs::entity::Entity;
-    use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+    use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_voxel::BlockStateId;
 
     use crate::stored_columns_landing::tests::empty_column;
@@ -902,8 +902,8 @@ pub(crate) mod tests {
         stored.sections = (0..24)
             .map(|_| {
                 StoredSection::new(
-                    ChunkBlocks::new(VoxelPalette::from_cells(&cells).unwrap()),
-                    VoxelPalette::default(),
+                    ChunkBlocks::new(PalettedContainer::from_cells(&cells).unwrap()),
+                    PalettedContainer::default(),
                     None,
                     None,
                 )

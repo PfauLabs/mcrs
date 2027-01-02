@@ -102,7 +102,7 @@ pub(crate) fn block_at(
         return None;
     }
     let blocks = index.blocks(SectionPos::from(pos))?;
-    Some(blocks.0.get(pos.into()))
+    Some(blocks.get_local(pos.into()))
 }
 
 fn viewed(app: &mut App, label: Entity) {
@@ -868,7 +868,10 @@ fn a_kept_entry_leaves_the_save_only_when_another_block_replaces_its_block() {
     for case in &cases {
         for &(pos, state) in case.blocks.iter().filter(|(pos, _)| pos.y == KEPT_Y) {
             let local = LocalPos::from(pos);
-            stored.sections[section].blocks.make_mut().set(local, state);
+            stored.sections[section]
+                .blocks
+                .make_mut()
+                .set_local(local, state);
         }
         stored.block_entities.extend(case.saved.iter().cloned());
     }
@@ -895,7 +898,9 @@ fn a_kept_entry_leaves_the_save_only_when_another_block_replaces_its_block() {
     for case in &cases {
         row(&mut failed, case.name, || {
             for &(pos, state) in &case.becomes {
-                let held = written.sections[section].blocks.get(LocalPos::from(pos));
+                let held = written.sections[section]
+                    .blocks
+                    .get_local(LocalPos::from(pos));
                 assert_eq!(held, state, "{pos:?}");
             }
             let held: Vec<_> = written

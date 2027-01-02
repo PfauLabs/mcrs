@@ -136,9 +136,8 @@ impl RandomTickIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::palette::{SectionStates, air_section};
     use bevy_app::App;
-    use mcrs_minecraft_chunk::ChunkBlocks;
+    use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
     use mcrs_minecraft_random_tick::{
         GameTick, PRECIPITATION_TILE, RandomTicks, Serial, StreamSeed,
     };
@@ -179,8 +178,8 @@ mod tests {
     fn each_section_of_a_tile_answers_with_its_own_ticking_positions() {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
         let mut index = RandomTickIndex::new(table_of(grass));
-        let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
-        let air = air_section();
+        let grass_section = ChunkBlocks::new(SectionStates::Homogeneous(grass));
+        let air = ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR));
         let sections = [
             (5, 2, 9),
             (4, 1, 8),
@@ -192,11 +191,7 @@ mod tests {
         let ticks = |y: i32| y.rem_euclid(2) == 0;
         for (x, y, z) in sections {
             let blocks = if ticks(y) { &grass_section } else { &air };
-            index.insert(
-                SectionPos::new(x, y, z),
-                &PalettedSection(&blocks.0.0),
-                true,
-            );
+            index.insert(SectionPos::new(x, y, z), &PalettedSection(blocks), true);
         }
         let check = |index: &RandomTickIndex, removed: Option<(i32, i32, i32)>| {
             for (x, y, z) in sections {
@@ -227,8 +222,8 @@ mod tests {
     fn a_listing_holds_the_owned_columns_of_random_ticked_sections() {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
         let mut index = RandomTickIndex::new(table_of(grass));
-        let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
-        let air = air_section();
+        let grass_section = ChunkBlocks::new(SectionStates::Homogeneous(grass));
+        let air = ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR));
         let sections = [
             (SectionPos::new(1, 0, 2), &grass_section, true),
             (SectionPos::new(0, 5, 3), &air, true),
@@ -237,7 +232,7 @@ mod tests {
             (SectionPos::new(9, 0, 0), &grass_section, true),
         ];
         for (pos, blocks, random_ticked) in sections {
-            index.insert(pos, &PalettedSection(&blocks.0.0), random_ticked);
+            index.insert(pos, &PalettedSection(blocks), random_ticked);
         }
         let listing = draw(&mut index, |column| column.x < 8);
 
@@ -272,12 +267,12 @@ mod tests {
     fn tiles_drawn_on_threads_give_the_listing_of_one_thread() {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
         let mut index = RandomTickIndex::new(table_of(grass));
-        let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
+        let grass_section = ChunkBlocks::new(SectionStates::Homogeneous(grass));
         for x in -4..4 {
             for z in -4..4 {
                 index.insert(
                     SectionPos::new(x * PRECIPITATION_TILE, 0, z * PRECIPITATION_TILE + 1),
-                    &PalettedSection(&grass_section.0.0),
+                    &PalettedSection(&grass_section),
                     true,
                 );
             }
@@ -304,11 +299,11 @@ mod tests {
                 .resource_mut::<RandomTickIndex>()
                 .set_random_ticked(ColumnPos::from(pos), pos.y..=pos.y, random_ticked);
         };
-        let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
+        let grass_section = ChunkBlocks::new(SectionStates::Homogeneous(grass));
         let land = |app: &mut App, blocks: &ChunkBlocks| {
             app.world_mut().resource_mut::<RandomTickIndex>().insert(
                 pos,
-                &PalettedSection(&blocks.0.0),
+                &PalettedSection(blocks),
                 true,
             );
         };
@@ -316,7 +311,10 @@ mod tests {
         land(&mut app, &grass_section);
         assert_eq!(listed(&mut app), [pos], "a landed section of grass");
 
-        land(&mut app, &air_section());
+        land(
+            &mut app,
+            &ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR)),
+        );
         assert!(listed(&mut app).is_empty(), "replaced by air");
 
         land(&mut app, &grass_section);

@@ -1,7 +1,7 @@
 use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
-use mcrs_minecraft_chunk::{VoxelId, VoxelPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, VoxelId};
 use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_light_color::colors::{LightColors, LightType};
 use mcrs_minecraft_light_color::region::{
@@ -452,7 +452,9 @@ pub fn oracle(neighbourhood: &Neighbourhood, t: LightType) -> Vec<u8> {
                     .iter()
                     .filter_map(|&id| BlockStateId::checked(id, 1 << 16))
                     .collect();
-                SectionSource::Loaded(Arc::new(VoxelPalette::from_cells(&ids).unwrap()))
+                SectionSource::Loaded(ChunkBlocks::new(
+                    PalettedContainer::from_cells(&ids).unwrap(),
+                ))
             }
             None if neighbourhood
                 .bounds

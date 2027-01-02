@@ -126,7 +126,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
     let distinct: std::collections::BTreeSet<u8> = column.iter().copied().collect();
     let mut stored = std::collections::BTreeSet::new();
     for palette in &palettes {
-        palette.for_each_distinct(|biome| {
+        palette.for_each_counted(|biome, _| {
             stored.insert(biome);
         });
     }
@@ -361,7 +361,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     assert!(
         palettes.iter().any(|palette| {
             let mut distinct = 0;
-            palette.for_each_distinct(|_| distinct += 1);
+            palette.for_each_counted(|_, _| distinct += 1);
             distinct > 1
         }),
         "a column with a section of several biomes"
@@ -386,7 +386,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
                         chunk_z * 16 + z as i32,
                     );
                     assert_eq!(
-                        palettes[index].get_cell(x, y, z).unwrap(),
+                        palettes[index].get(x, y, z).unwrap(),
                         plain_pick(block),
                         "block {x},{y},{z} of section {section_y}"
                     );

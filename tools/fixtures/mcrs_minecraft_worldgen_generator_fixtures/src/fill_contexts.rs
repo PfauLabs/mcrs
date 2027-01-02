@@ -211,8 +211,8 @@ pub fn flat_snapshot(
         .map(|section_y| {
             let block = section_block(section_y)?;
             Some((
-                BlockPalette::homogeneous(block),
-                BiomePalette::homogeneous(0),
+                BlockPalette::Homogeneous(block),
+                BiomePalette::Homogeneous(0),
             ))
         })
         .collect();

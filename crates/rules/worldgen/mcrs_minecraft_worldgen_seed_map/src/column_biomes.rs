@@ -7,7 +7,6 @@ use glam::IVec3;
 use mcrs_minecraft_biome::source::{
     BetaLandBiome, BiomeSource, MultiNoiseBiomeSource, beta_biome_from_climate,
 };
-use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -191,7 +190,7 @@ pub fn column_biome_palettes(
             (palettes, true)
         }
         ColumnBiomes::Fixed(biome) => (
-            vec![BiomePalette::homogeneous(*biome); layout.sections().get() as usize],
+            vec![BiomePalette::Homogeneous(*biome); layout.sections().get() as usize],
             true,
         ),
         ColumnBiomes::Beta(beta) => {
@@ -532,7 +531,7 @@ pub fn upscale_biomes(
     zoom_seed: i64,
     layout: ColumnLayout,
     cache: &mut FiddleCache,
-) -> Vec<VoxelPalette<u8, EDGE>> {
+) -> Vec<BiomePalette> {
     let (first, last) = (layout.min_section_y(), layout.max_section_y());
     let min = grid.volume().min_block();
     let column = UpscaleColumn {
@@ -559,7 +558,7 @@ pub fn upscale_biomes(
             let block_y = section_y * 16;
             let quarts = column.neighbourhood(block_x >> 2, section_y * 4, block_z >> 2);
             if let Some(biome) = quarts.single_biome() {
-                return VoxelPalette::homogeneous(biome);
+                return BiomePalette::Homogeneous(biome);
             }
 
             let common = quarts.most_common();
@@ -591,7 +590,7 @@ pub fn upscale_biomes(
                     }
                 }
             }
-            VoxelPalette::from_cube(cube)
+            BiomePalette::from_cube(cube)
         })
         .collect()
 }
@@ -600,15 +599,13 @@ pub fn upscale_biomes(
 mod tests {
     use crate::column_biomes::{BiomeGrid, upscale_biomes};
     use glam::IVec3;
-    use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
+    use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_random::QuartPos;
     use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, quart_cell};
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::BlockPos;
-
-    type Container = VoxelPalette<u8, 16>;
 
     fn grid_of(size: IVec3, min_block: IVec3, id: impl Fn(i32, i32, i32) -> u8) -> BiomeGrid {
         let volume = SampleGrid::new(size, min_block, GridStep::of(IVec3::splat(4)).unwrap());
@@ -636,7 +633,7 @@ mod tests {
         grid: &BiomeGrid,
         zoom_seed: i64,
         sections: &[i32],
-        containers: &[Container],
+        containers: &[BiomePalette],
         biome: impl Fn(QuartPos) -> u8,
     ) {
         let min = grid.volume.min_block();
@@ -647,9 +644,7 @@ mod tests {
                     for x in 0..16 {
                         let pos = BlockPos::new(min.x + 4 + x, section_y * 16 + y, min.z + 4 + z);
                         assert_eq!(
-                            container
-                                .get_cell(x as usize, y as usize, z as usize)
-                                .unwrap(),
+                            container.get(x as usize, y as usize, z as usize).unwrap(),
                             biome(quart_cell(zoom_seed, pos)),
                             "block {x},{y},{z} of section {section_y}"
                         );
@@ -689,7 +684,7 @@ mod tests {
         );
 
         for container in &containers {
-            container.for_each_distinct(|biome| assert_ne!(biome, MARGIN));
+            container.for_each_counted(|biome, _| assert_ne!(biome, MARGIN));
         }
         assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
             read(quart, 1, rows - 2)
@@ -731,7 +726,7 @@ mod tests {
             assert_eq!(containers.len(), sections.len());
             for container in &containers {
                 assert!(
-                    matches!(container.0, PalettedContainer::Homogeneous(5)),
+                    matches!(container, BiomePalette::Homogeneous(5)),
                     "margin {margin}"
                 );
             }
@@ -754,7 +749,7 @@ mod tests {
         );
 
         for container in &containers {
-            assert!(matches!(container.0, PalettedContainer::Heterogeneous(_)));
+            assert!(matches!(container, BiomePalette::Heterogeneous(_)));
         }
         assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
             grid.get(
@@ -785,7 +780,7 @@ mod tests {
 
         for container in &containers {
             let mut distinct = 0;
-            container.for_each_distinct(|_| distinct += 1);
+            container.for_each_counted(|_, _| distinct += 1);
             assert!(distinct > 1);
         }
         assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {

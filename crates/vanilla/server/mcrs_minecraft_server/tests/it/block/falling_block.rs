@@ -135,7 +135,7 @@ fn block_at(server: &mut PlayServer, pos: BlockPos) -> Option<BlockStateId> {
         .unwrap();
     index
         .blocks(SectionPos::from(pos))
-        .map(|blocks| blocks.get(LocalPos::from(pos)))
+        .map(|blocks| blocks.get_local(LocalPos::from(pos)))
 }
 
 fn place(server: &mut PlayServer, pos: BlockPos, state: BlockStateId) {

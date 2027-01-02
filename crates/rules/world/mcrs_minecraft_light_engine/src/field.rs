@@ -1,13 +1,10 @@
-use std::sync::Arc;
-
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
+use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, VoxelId};
 use mcrs_minecraft_core::Direction;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 use crate::block::LightRegistry;
 use crate::field_area::FieldArea;
 use crate::level::SECTION_WIDTH;
-use crate::world::SectionBlocks;
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_volume::{SectionBox, Unavailable};
@@ -128,7 +125,7 @@ pub struct BlockSnapshot {
 }
 
 pub enum SectionSource {
-    Loaded(Arc<SectionBlocks>),
+    Loaded(ChunkBlocks),
     Open(VoxelId),
     Absent(VoxelId),
 }
@@ -137,7 +134,7 @@ impl SectionSource {
     #[inline]
     pub fn block_at(&self, local: LocalPos) -> VoxelId {
         match self {
-            SectionSource::Loaded(blocks) => blocks.get(local).into(),
+            SectionSource::Loaded(blocks) => blocks.get_local(local).into(),
             SectionSource::Open(block) | SectionSource::Absent(block) => *block,
         }
     }
@@ -145,7 +142,7 @@ impl SectionSource {
     pub fn emits_light(&self, registry: &LightRegistry) -> bool {
         let emits = |block: VoxelId| !registry.emission(block).is_zero();
         match self {
-            SectionSource::Loaded(blocks) => match &blocks.0 {
+            SectionSource::Loaded(blocks) => match &**blocks {
                 PalettedContainer::Homogeneous(block) => emits((*block).into()),
                 PalettedContainer::Heterogeneous(data) => {
                     data.entries().iter().any(|entry| emits(entry.value.into()))
@@ -157,7 +154,7 @@ impl SectionSource {
 
     pub fn uniform_block(&self) -> Option<VoxelId> {
         match self {
-            SectionSource::Loaded(blocks) => match &blocks.0 {
+            SectionSource::Loaded(blocks) => match &**blocks {
                 PalettedContainer::Homogeneous(block) => Some((*block).into()),
                 PalettedContainer::Heterogeneous(_) => None,
             },
@@ -176,7 +173,7 @@ impl BlockSnapshot {
         let sections = layout
             .sections()
             .map(|(_, at)| match blocks.shared(at) {
-                Ok(section) => SectionSource::Loaded(Arc::clone(section)),
+                Ok(section) => SectionSource::Loaded(section.clone()),
                 Err(Unavailable::Outside) => SectionSource::Open(registry.outside()),
                 Err(_) => SectionSource::Absent(registry.unloaded()),
             })

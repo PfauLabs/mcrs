@@ -612,7 +612,6 @@ mod tests {
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_chunk::{
         BlockLight, ChunkBlocks, ColumnHeights, LightStorage, PalettedContainer, SkyLight, VoxelId,
-        VoxelPalette,
     };
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_region_file::SECTOR_BYTES;
@@ -673,8 +672,8 @@ mod tests {
         column.inhabited_time = 12;
         column.last_update = 34;
         column.sections = vec![StoredSection::new(
-            ChunkBlocks::new(VoxelPalette::homogeneous(state)),
-            VoxelPalette::homogeneous(biome),
+            ChunkBlocks::new(PalettedContainer::Homogeneous(state)),
+            PalettedContainer::Homogeneous(biome),
             Some(BlockLight(LightStorage::Uniform(15))),
             Some(SkyLight(LightStorage::Uniform(7))),
         )];
@@ -718,7 +717,7 @@ mod tests {
         assert_eq!(read.last_update, 34);
         assert!(read.is_light_on);
         assert_eq!(
-            read.sections[0].blocks.get_cell(0, 0, 0),
+            read.sections[0].blocks.get(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Stone.id()))
         );
         let maps = read.heightmaps;
@@ -746,7 +745,7 @@ mod tests {
         );
         let neighbour = read_back(&mut disk, second);
         assert_eq!(
-            neighbour.sections[0].blocks.get_cell(0, 0, 0),
+            neighbour.sections[0].blocks.get(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Dirt.id()))
         );
         assert!(
@@ -775,8 +774,9 @@ mod tests {
         let mut cells = vec![log.default_state_id; LocalPos::COUNT];
         cells[1] = rotated;
         let mut column = column(Block::Stone, 0, ChunkStatus::Full);
-        column.sections[0].blocks = ChunkBlocks::new(VoxelPalette::from_cells(&cells).unwrap());
-        column.sections[0].biomes = VoxelPalette::homogeneous(
+        column.sections[0].blocks =
+            ChunkBlocks::new(PalettedContainer::from_cells(&cells).unwrap());
+        column.sections[0].biomes = PalettedContainer::Homogeneous(
             registries
                 .registry::<BiomeFile>()
                 .and_then(|registry| registry.iter().next())
@@ -1127,7 +1127,7 @@ mod tests {
 
     fn place(column: &mut StoredColumn, block: Block, [x, y, z]: [usize; 3]) {
         let state = test_corpus().0.default_state_of(block.id());
-        column.sections[0].blocks.make_mut().0.set(x, y, z, state);
+        column.sections[0].blocks.make_mut().set(x, y, z, state);
     }
 
     fn disk_in(dir: PathBuf) -> RegionDisk {
@@ -1192,7 +1192,7 @@ mod tests {
         .unwrap();
         let read = read_back(&mut disk, pos);
         assert_eq!(
-            read.sections[0].blocks.get_cell(0, 0, 0),
+            read.sections[0].blocks.get(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Dirt.id()))
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -1333,7 +1333,7 @@ mod tests {
         let mut disk = disk_in(dir.clone());
         let read = read_back(&mut disk, failing);
         assert_eq!(
-            read.sections[0].blocks.get_cell(0, 0, 0),
+            read.sections[0].blocks.get(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Dirt.id()))
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -1382,7 +1382,7 @@ mod tests {
         assert_eq!(
             read_back(&mut disk_in(dir.clone()), failed).sections[0]
                 .blocks
-                .get_cell(0, 0, 0),
+                .get(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Stone.id()))
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -1409,7 +1409,7 @@ mod tests {
         .unwrap();
         let read = read_back(&mut disk, pos);
         assert_eq!(
-            read.sections[0].blocks.get_cell(0, 0, 0),
+            read.sections[0].blocks.get(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Dirt.id()))
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -1805,7 +1805,7 @@ mod tests {
             let cells: Vec<_> = read
                 .sections
                 .iter()
-                .map(|section| section.blocks.get_cell(0, 0, 0))
+                .map(|section| section.blocks.get(0, 0, 0))
                 .collect();
             let expected: Vec<_> = blocks
                 .iter()
@@ -1836,7 +1836,7 @@ mod tests {
 
         assert_eq!(read.version, ChunkVersion(2));
         assert_eq!(
-            read.chunk.sections[0].blocks.get_cell(0, 0, 0),
+            read.chunk.sections[0].blocks.get(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Stone.id()))
         );
         let _ = std::fs::remove_dir_all(&dir);

@@ -1,10 +1,9 @@
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
+use mcrs_minecraft_chunk::{PalettedContainer, SectionStates, VoxelId};
 use mcrs_minecraft_core::Direction;
 use mcrs_voxel::{BlockStateId, LocalPos};
 
 use crate::block::LightRegistry;
 use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LOCAL_BITS, LOCAL_MASK, SectionSource};
-use crate::world::SectionBlocks;
 
 const NO_SECTION: u32 = u32::MAX;
 
@@ -28,7 +27,7 @@ pub struct SpreadTable {
 impl SpreadTable {
     pub fn new(layout: &FieldLayout, blocks: &BlockSnapshot, registry: &LightRegistry) -> Self {
         let mut sections = Vec::with_capacity(layout.section_count());
-        let mut dense_sources: Vec<&SectionBlocks> = Vec::new();
+        let mut dense_sources: Vec<&SectionStates> = Vec::new();
         let bounds = layout.section_box();
         let dim_x = (bounds.max.x - bounds.min.x + 1) as u32;
         let dim_y = (bounds.max.y - bounds.min.y + 1) as u32;
@@ -38,7 +37,7 @@ impl SpreadTable {
         for section_index in 0..layout.section_count() {
             let index = section_index as u32;
             let cells = match blocks.section(section_index) {
-                Some(SectionSource::Loaded(loaded)) => match &loaded.0 {
+                Some(SectionSource::Loaded(loaded)) => match &**loaded {
                     PalettedContainer::Homogeneous(block) => {
                         SectionCells::Uniform(registry.packed(VoxelId::from(*block)))
                     }
@@ -93,8 +92,8 @@ impl SpreadTable {
         }
 
         let mut dense = vec![0u8; dense_sources.len() * LocalPos::COUNT];
-        let fill = |(out, source): (&mut [u8], &&SectionBlocks)| {
-            if let PalettedContainer::Heterogeneous(data) = &source.0 {
+        let fill = |(out, source): (&mut [u8], &&SectionStates)| {
+            if let PalettedContainer::Heterogeneous(data) = source {
                 let cube: &[BlockStateId] = data.cube().as_flattened().as_flattened();
                 for (cell, block) in out.iter_mut().zip(cube) {
                     *cell = registry.packed(VoxelId::from(*block));

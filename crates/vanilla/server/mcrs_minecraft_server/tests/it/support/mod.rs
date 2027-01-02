@@ -14,7 +14,7 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
@@ -57,7 +57,6 @@ use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_item_table::ItemTable;
@@ -142,7 +141,7 @@ pub fn flat_template(dimension_type: impl std::fmt::Display) -> DimensionTemplat
 }
 
 pub fn air_section() -> ChunkBlocks {
-    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR))
+    ChunkBlocks::new(SectionStates::Homogeneous(BlockStateId::AIR))
 }
 
 pub fn flat_without_layers() -> ChunkGenerator {
@@ -251,10 +250,7 @@ pub fn column_sections(
                 .next()
                 .map(|section| (section.block_states, section.biomes))
                 .unwrap_or_default();
-            Some((
-                mcrs_minecraft_chunk::VoxelPalette(blocks.unwrap_or_default()),
-                mcrs_minecraft_chunk::VoxelPalette(biomes.unwrap_or_default()),
-            ))
+            Some((blocks.unwrap_or_default(), biomes.unwrap_or_default()))
         })
         .collect()
 }
