@@ -1,5 +1,5 @@
 use crate::RawBytes;
-use crate::common::CookieResponse;
+use crate::common::{CookieRequest, CookieResponse};
 use bitfield_struct::bitfield;
 use derive_more::Into;
 use mcrs_minecraft_profile::Property;
@@ -62,6 +62,9 @@ pub struct CustomQuery<'a> {
     pub channel: ResourceLocation<'a>,
     pub data: Bounded<RawBytes<'a>, 1048576>,
 }
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundCookieRequest<'a>(pub CookieRequest<'a>);
 
 #[derive(Copy, Clone, Debug, Encode, Decode)]
 pub struct ServerboundHello<'a> {

@@ -15,7 +15,8 @@ use mcrs_minecraft_engine_server::{
 };
 use mcrs_minecraft_engine_world::spawn_server_thread;
 use mcrs_minecraft_network::join::{
-    Configuration, ConfigurationStep, Join, OnlineLogin, VanillaPack, client_information, log_in,
+    Configuration, ConfigurationStep, Cookies, Join, OnlineLogin, VanillaPack, client_information,
+    log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::configuration::{
@@ -146,9 +147,10 @@ impl RunningServer {
             .await
             .unwrap();
         let mut configuration = Configuration::default();
+        let mut cookies = Cookies::default();
         loop {
             let (id, body) = io.recv_frame().await.unwrap();
-            let step = configuration.read(id, &body, VanillaPack::Absent, &mut io);
+            let step = configuration.read(id, &body, VanillaPack::Absent, &mut cookies, &mut io);
             let step = step.unwrap();
             io.flush().await.unwrap();
             match step {

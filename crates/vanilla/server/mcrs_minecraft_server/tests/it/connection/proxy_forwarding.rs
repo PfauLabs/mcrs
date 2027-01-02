@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::join::{
-    Configuration, ConfigurationStep, VanillaPack, client_information,
+    Configuration, ConfigurationStep, Cookies, VanillaPack, client_information,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::{FORWARDING_CHANNEL, ForwardingSecret};
@@ -178,10 +178,11 @@ async fn fakeproxy(
         .await
         .unwrap();
     let mut configuration = Configuration::default();
+    let mut cookies = Cookies::default();
     loop {
         let (id, body) = io.recv_frame().await.unwrap();
         let step = configuration
-            .read(id, &body, VanillaPack::Absent, &mut io)
+            .read(id, &body, VanillaPack::Absent, &mut cookies, &mut io)
             .unwrap();
         io.flush().await.unwrap();
         match step {

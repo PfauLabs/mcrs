@@ -6,7 +6,7 @@ use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::{Direction, VERSION};
 use mcrs_minecraft_network::PacketIoError;
-use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, VanillaPack};
+use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, Cookies, VanillaPack};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_probe_trace::{
     AnimateObserved, CapturedSwing, Click, CommandTree, ConnectionState, EntityEvent, EntityNames,
@@ -193,6 +193,7 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
 
     let mut state = ConnectionState::Login;
     let mut configuration = Configuration::default();
+    let mut cookies = Cookies::default();
     loop {
         let (id, body) = match io.recv_frame().await {
             Ok(frame) => frame,
@@ -222,7 +223,8 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
             }
             ConnectionState::Login => anyhow::bail!("unexpected login packet {id:#04x}"),
             ConnectionState::Configuration => {
-                let step = configuration.read(id, &body, VanillaPack::Held, &mut io)?;
+                let step =
+                    configuration.read(id, &body, VanillaPack::Held, &mut cookies, &mut io)?;
                 let reason = match step {
                     ConfigurationStep::Pending => None,
                     ConfigurationStep::Finished(_) => {

@@ -1,8 +1,11 @@
 use bevy::input::InputSystems;
 use bevy::prelude::*;
-use mcrs_minecraft_client_connection::{ConnectionEnded, LeaveRequest};
+use mcrs_minecraft_client_connection::{
+    ConnectionEnd, ConnectionEnded, LeaveRequest, close_connection_later,
+};
 use mcrs_minecraft_client_local_world::{LocalServerStopped, WorldTypes};
 use mcrs_minecraft_client_session::JoinedGame;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_menu::{
     Menu, MenuEvent, MenuEventKind, MenuInputSystems, WidgetScreenLayoutSystems, add_widget_screen,
@@ -10,6 +13,8 @@ use mcrs_minecraft_gui_menu::{
 use mcrs_minecraft_gui_menu_draw::MenuDrawSystems;
 use mcrs_minecraft_gui_scene::{GuiPhase, layer_stale};
 use mcrs_minecraft_gui_screen::{GuiFade, ScreenStack, TopScreen};
+use mcrs_minecraft_protocol::configuration::ClientboundCodeOfConduct;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::disconnected_screen::{self, DisconnectReason, DisconnectedScreen};
@@ -33,6 +38,7 @@ impl Plugin for SessionScreensPlugin {
             .init_resource::<DisconnectReason>()
             .add_message::<LocalServerStopped>()
             .add_message::<ConnectionEnded>()
+            .add_observer(on_code_of_conduct)
             .configure_sets(PreUpdate, WidgetScreenLayoutSystems.after(SessionSystems))
             .add_systems(
                 PreUpdate,
@@ -84,6 +90,16 @@ impl Plugin for SessionScreensPlugin {
                 ),
             );
     }
+}
+
+fn on_code_of_conduct(event: On<Received<ClientboundCodeOfConduct<'static>>>, commands: Commands) {
+    close_connection_later(
+        commands,
+        event.entity,
+        ConnectionEnd::JoinFailed(Text::text(
+            "This server asks you to accept its code of conduct, and this client cannot show it.",
+        )),
+    );
 }
 
 pub(crate) fn follow_disconnected_screen(

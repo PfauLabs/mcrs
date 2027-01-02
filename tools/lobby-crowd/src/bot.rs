@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 use anyhow::Context;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_network::join::{
-    Configuration, ConfigurationStep, Join, OnlineLogin, VanillaPack, client_information, log_in,
+    Configuration, ConfigurationStep, Cookies, Join, OnlineLogin, VanillaPack, client_information,
+    log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::common::{Brand, ServerboundPayload};
@@ -153,11 +154,12 @@ impl Bot {
         )));
         io.flush().await?;
         let mut collected = Configuration::default();
+        let mut cookies = Cookies::default();
         loop {
             let (id, body) = io.recv_frame().await.context("configuration")?;
             let id = speech.configuration_id(id);
             let step = collected
-                .read(id, &body, VanillaPack::Held, &mut io)
+                .read(id, &body, VanillaPack::Held, &mut cookies, &mut io)
                 .context("configuration")?;
             match step {
                 ConfigurationStep::Pending => {}

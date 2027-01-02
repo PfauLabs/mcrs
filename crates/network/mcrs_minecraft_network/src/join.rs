@@ -13,16 +13,21 @@ use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey, X25519KeyP
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::common::Brand;
-use mcrs_minecraft_protocol::common::{KeepAlive, ModList, PropertyMap, ServerboundPayload};
+use mcrs_minecraft_protocol::common::{
+    CookieRequest, CookieResponse, KeepAlive, ModList, Pong, PropertyMap, ResourcePack,
+    ResourcePackStatus, ServerboundPayload,
+};
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundDisconnect, ClientboundFinishConfiguration, ClientboundKeepAlive,
-    ClientboundRegistryData, ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
-    ClientboundUpdateTags,
+    ClientboundCodeOfConduct, ClientboundCookieRequest, ClientboundDisconnect,
+    ClientboundFinishConfiguration, ClientboundKeepAlive, ClientboundPing, ClientboundRegistryData,
+    ClientboundResourcePackPush, ClientboundSelectKnownPacks, ClientboundStoreCookie,
+    ClientboundUpdateEnabledFeatures, ClientboundUpdateTags,
 };
 use mcrs_minecraft_protocol::configuration::{
-    ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
-    ServerboundKeepAlive, ServerboundSelectKnownPacks,
+    ServerboundClientInformation, ServerboundCookieResponse, ServerboundCustomPayload,
+    ServerboundFinishConfiguration, ServerboundKeepAlive, ServerboundPong, ServerboundResourcePack,
+    ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::frame::Identity;
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -35,12 +40,12 @@ use mcrs_minecraft_protocol::login::{
 use mcrs_minecraft_protocol::login::{
     ServerboundHello, ServerboundKey, ServerboundLoginAcknowledged, ServerboundOptionsApplied,
 };
-use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     BodyError, CompressionThreshold, PROTOCOL_26_2, Packet, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, KeyForm, SwitchMode};
+use mcrs_minecraft_protocol::{login, login_26_3};
 use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocationBuf};
 use mcrs_minecraft_session::JoinFailure;
 #[cfg(not(target_family = "wasm"))]
@@ -50,6 +55,7 @@ use mcrs_minecraft_session::{NotCompleted, classify_join};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{Bounded, VarInt};
 use rand::Rng;
+use std::collections::HashMap;
 use std::fmt;
 use std::net::SocketAddr;
 use tracing::{info, warn};
@@ -140,63 +146,89 @@ pub struct Joined {
     pub configuration: Configuration,
 }
 
-pub async fn join<S: ByteStream>(io: PacketIo<S>, join: Join) -> Result<Joined, JoinError> {
-    let mut joined = configure(io, join).await?;
-    joined
-        .connection
-        .write_packet_fallible(&ServerboundFinishConfiguration)?;
-    joined.connection.flush()?;
-    Ok(joined)
+pub struct LoginFinished {
+    pub connection: RawConnection,
+    pub profile: ServerProfile,
 }
 
-pub async fn configure<S: ByteStream>(
-    mut io: PacketIo<S>,
-    join: Join,
-) -> Result<Joined, JoinError> {
+pub async fn join<S: ByteStream>(mut io: PacketIo<S>, join: Join) -> Result<Joined, JoinError> {
     let LoggedIn { profile, endpoint } = log_in(&mut io, &join).await?;
-    let vanilla_pack = if join.holds_vanilla_pack {
-        VanillaPack::Held
-    } else {
-        VanillaPack::Absent
-    };
-    let configuration = collect(&mut io, join.view_distance, vanilla_pack)
-        .await
-        .map_err(JoinError::Configuration)?
-        .map_err(JoinError::Kicked)?;
+    let configuration = collect(&mut io, &join).await?;
     info!(
         "configured by {}:{} as {}",
         join.server_address, join.server_port, profile.username
     );
+    let mut connection = into_connection(io, &join, endpoint);
+    connection.write_packet_fallible(&ServerboundFinishConfiguration)?;
+    connection.flush()?;
     Ok(Joined {
-        connection: io.into_raw_connection(
-            Peer::Known(join.remote_addr),
-            endpoint,
-            Inbound::FromServer,
-            Identity,
-            None,
-            Framing::default(),
-        ),
+        connection,
         profile,
         configuration,
     })
 }
 
+pub async fn start_configuration<S: ByteStream>(
+    mut io: PacketIo<S>,
+    join: Join,
+) -> Result<LoginFinished, JoinError> {
+    let LoggedIn { profile, endpoint } = log_in(&mut io, &join).await?;
+    write_first_configuration_packets(&mut io, join.view_distance);
+    io.flush()
+        .await
+        .map_err(|error| JoinError::Configuration(error.into()))?;
+    info!(
+        "logged in to {}:{} as {}",
+        join.server_address, join.server_port, profile.username
+    );
+    Ok(LoginFinished {
+        connection: into_connection(io, &join, endpoint),
+        profile,
+    })
+}
+
+fn into_connection<S: ByteStream>(
+    io: PacketIo<S>,
+    join: &Join,
+    endpoint: &'static EndpointProfile,
+) -> RawConnection {
+    io.into_raw_connection(
+        Peer::Known(join.remote_addr),
+        endpoint,
+        Inbound::FromServer,
+        Identity,
+        None,
+        Framing::default(),
+    )
+}
+
 async fn collect<S: ByteStream>(
     io: &mut PacketIo<S>,
-    view_distance: u8,
-    vanilla_pack: VanillaPack,
-) -> Result<Result<Configuration, Text>, PacketIoError> {
-    write_first_configuration_packets(io, view_distance);
-    io.flush().await?;
+    join: &Join,
+) -> Result<Configuration, JoinError> {
+    let vanilla_pack = if join.holds_vanilla_pack {
+        VanillaPack::Held
+    } else {
+        VanillaPack::Absent
+    };
+    let failed = JoinError::Configuration;
+    write_first_configuration_packets(io, join.view_distance);
+    io.flush().await.map_err(|error| failed(error.into()))?;
     let mut collected = Configuration::default();
+    let mut cookies = Cookies::default();
     loop {
-        let (id, body) = io.recv_frame().await?;
-        let step = collected.read(id, &body, vanilla_pack, io)?;
-        io.flush().await?;
+        let (id, body) = io.recv_frame().await.map_err(failed)?;
+        if id == ClientboundCodeOfConduct::ID {
+            return Err(JoinError::CodeOfConduct);
+        }
+        let step = collected
+            .read(id, &body, vanilla_pack, &mut cookies, io)
+            .map_err(failed)?;
+        io.flush().await.map_err(|error| failed(error.into()))?;
         match step {
             ConfigurationStep::Pending => {}
-            ConfigurationStep::Finished(configuration) => return Ok(Ok(configuration)),
-            ConfigurationStep::Refused(reason) => return Ok(Err(reason)),
+            ConfigurationStep::Finished(configuration) => return Ok(configuration),
+            ConfigurationStep::Refused(reason) => return Err(JoinError::Kicked(reason)),
         }
     }
 }
@@ -273,6 +305,13 @@ pub async fn log_in<S: ByteStream>(
             io.apply_options(options, &ServerboundLoginAcknowledged, keys.as_ref())
                 .await?;
             break profile;
+        } else if id == login::ClientboundCookieRequest::ID {
+            let request = decode_body::<login::ClientboundCookieRequest>(&body)?.0;
+            io.send_packet(&login::ServerboundCookieResponse(CookieResponse {
+                key: request.key,
+                payload: None,
+            }))
+            .await?;
         } else {
             return Err(JoinError::UnexpectedPacket(id));
         }
@@ -440,6 +479,24 @@ pub enum VanillaPack {
     Absent,
 }
 
+#[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+pub struct Cookies(HashMap<ResourceLocationBuf, Box<[u8]>>);
+
+impl Cookies {
+    fn store(&mut self, cookie: ClientboundStoreCookie<'_>) {
+        self.0.insert(cookie.key.into(), cookie.payload.0.into());
+    }
+
+    fn answer<'a>(&'a self, request: CookieRequest<'a>) -> CookieResponse<'a> {
+        let payload = self.0.get(&ResourceLocationBuf::from(request.key));
+        CookieResponse {
+            key: request.key,
+            payload: payload.map(|payload| Bounded(&**payload)),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct Configuration {
@@ -463,6 +520,7 @@ impl Configuration {
         id: i32,
         body: &Bytes,
         vanilla_pack: VanillaPack,
+        cookies: &mut Cookies,
         out: &mut W,
     ) -> Result<ConfigurationStep, PacketIoError>
     where
@@ -492,6 +550,22 @@ impl Configuration {
             out.write_packet_fallible(&ServerboundKeepAlive(KeepAlive {
                 payload: keep_alive.0.payload,
             }))?;
+        } else if id == ClientboundPing::ID {
+            let ping = decode_body::<ClientboundPing>(body)?;
+            out.write_packet_fallible(&ServerboundPong(Pong {
+                payload: ping.0.payload,
+            }))?;
+        } else if id == ClientboundStoreCookie::ID {
+            cookies.store(decode_body::<ClientboundStoreCookie>(body)?);
+        } else if id == ClientboundCookieRequest::ID {
+            let request = decode_body::<ClientboundCookieRequest>(body)?.0;
+            out.write_packet_fallible(&ServerboundCookieResponse(cookies.answer(request)))?;
+        } else if id == ClientboundResourcePackPush::ID {
+            let pack = decode_body::<ClientboundResourcePackPush>(body)?;
+            out.write_packet_fallible(&ServerboundResourcePack(ResourcePack {
+                id: pack.id,
+                status: ResourcePackStatus::Declined,
+            }))?;
         } else if id == ClientboundFinishConfiguration::ID {
             decode_body::<ClientboundFinishConfiguration>(body)?;
             return Ok(ConfigurationStep::Finished(std::mem::take(self)));
@@ -512,10 +586,9 @@ mod tests {
     use super::*;
     use bytes::BytesMut;
     use mcrs_minecraft_protocol::decode::PacketDecoder;
-    use mcrs_minecraft_protocol::login::GameProfile;
-    use mcrs_minecraft_protocol::login::ServerboundLoginAcknowledged;
     use mcrs_minecraft_protocol::status::StatusResponse;
     use mcrs_minecraft_protocol::{PacketEncoder, PacketError};
+    use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_wire::{Decode, Encode};
     use std::borrow::Cow;
     use std::time::Duration;
@@ -577,6 +650,95 @@ mod tests {
         assert_eq!(information.view_distance, 11);
     }
 
+    fn join_request(address: SocketAddr) -> Join {
+        Join {
+            server_address: "127.0.0.1".to_owned(),
+            server_port: address.port(),
+            remote_addr: address,
+            username: "Steve".to_owned(),
+            profile_id: Uuid::nil(),
+            protocol_version: VERSION.protocol_version,
+            view_distance: 8,
+            holds_vanilla_pack: false,
+            online: OnlineLogin::default(),
+        }
+    }
+
+    fn login_finished() -> ClientboundLoginFinished<'static> {
+        ClientboundLoginFinished {
+            profile: GameProfile {
+                id: Uuid::nil(),
+                username: Bounded("Steve"),
+                properties: Cow::default(),
+            },
+            session_id: Uuid::nil(),
+            options: OptionFlags::new(),
+        }
+    }
+
+    async fn served<T>(
+        server: impl AsyncFnOnce(&mut PacketIo<tokio::net::TcpStream>) -> T,
+    ) -> (T, Result<Joined, JoinError>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let serving = async {
+            let mut io = PacketIo::new(listener.accept().await.unwrap().0);
+            io.recv_frame().await.unwrap();
+            io.recv_frame().await.unwrap();
+            (server(&mut io).await, io)
+        };
+        let joining = async {
+            join(
+                PacketIo::connect(address).await.unwrap(),
+                join_request(address),
+            )
+            .await
+        };
+        let ((answers, _io), joined) = tokio::time::timeout(Duration::from_secs(10), async {
+            tokio::join!(serving, joining)
+        })
+        .await
+        .unwrap();
+        (answers, joined)
+    }
+
+    #[test]
+    fn a_cookie_request_during_the_login_is_answered_without_a_payload() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let key = rl!("mcrs:k");
+        let (answer, joined) = runtime.block_on(served(async |io| {
+            io.send_packet(&login::ClientboundCookieRequest(CookieRequest {
+                key: rl!("mcrs:k"),
+            }))
+            .await
+            .unwrap();
+            let answer = io.recv_frame().await.unwrap();
+            io.send_packet(&login_finished()).await.unwrap();
+            io.send_packet(&ClientboundFinishConfiguration)
+                .await
+                .unwrap();
+            answer
+        }));
+        joined.unwrap();
+        assert_eq!(answer.0, login::ServerboundCookieResponse::ID);
+        assert_eq!(
+            CookieResponse::decode(&mut &answer.1[..]).unwrap(),
+            CookieResponse { key, payload: None }
+        );
+    }
+
+    #[test]
+    fn a_join_without_a_host_refuses_the_code_of_conduct() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let ((), joined) = runtime.block_on(served(async |io| {
+            io.send_packet(&login_finished()).await.unwrap();
+            io.send_packet(&ClientboundCodeOfConduct { text: "Be kind" })
+                .await
+                .unwrap();
+        }));
+        assert!(matches!(joined, Err(JoinError::CodeOfConduct)));
+    }
+
     #[test]
     fn an_acknowledged_switch_login_compresses_each_direction_at_its_own_boundary() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -597,13 +759,8 @@ mod tests {
                 .await
                 .unwrap();
                 io.send_packet(&ClientboundLoginFinished {
-                    profile: GameProfile {
-                        id: Uuid::nil(),
-                        username: Bounded("Steve"),
-                        properties: Cow::default(),
-                    },
-                    session_id: Uuid::nil(),
                     options: OptionFlags::new().with_compression(true),
+                    ..login_finished()
                 })
                 .await
                 .unwrap();
@@ -630,22 +787,7 @@ mod tests {
                 mut connection,
                 profile,
                 ..
-            } = join(
-                io,
-                Join {
-                    server_address: "127.0.0.1".to_owned(),
-                    server_port: address.port(),
-                    remote_addr: address,
-                    username: "Steve".to_owned(),
-                    profile_id: Uuid::nil(),
-                    protocol_version: mcrs_minecraft_core::VERSION.protocol_version,
-                    view_distance: 8,
-                    holds_vanilla_pack: false,
-                    online: OnlineLogin::default(),
-                },
-            )
-            .await
-            .unwrap();
+            } = join(io, join_request(address)).await.unwrap();
             assert_eq!(profile.username, "Steve");
             let mut server = server.await.unwrap();
 

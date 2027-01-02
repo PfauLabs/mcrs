@@ -1,13 +1,15 @@
 use crate::client_information::ClientInformation;
 use crate::common::{
-    ClientboundPayload, CookieResponse, CustomClickAction, KeepAlive, Pong, ResourcePack,
-    ServerboundPayload,
+    ClientboundPayload, CookieRequest, CookieResponse, CustomClickAction, KeepAlive,
+    MAX_COOKIE_PAYLOAD, Ping, Pong, ResourcePack, ServerboundPayload,
 };
 use derive_more::From;
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode};
 use std::borrow::Cow;
+use uuid::Uuid;
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct Entry<'a> {
@@ -33,12 +35,20 @@ impl<'a> KnownPack<'a> {
     }
 }
 
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundCodeOfConduct<'a> {
+    pub text: &'a str,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundCookieRequest<'a>(pub CookieRequest<'a>);
+
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ClientboundCustomPayload<'a>(pub ClientboundPayload<'a>);
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundDisconnect<'a> {
-    pub reason: mcrs_minecraft_text::RawText<'a>,
+    pub reason: RawText<'a>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -48,9 +58,21 @@ pub struct ClientboundFinishConfiguration;
 pub struct ClientboundKeepAlive(pub KeepAlive);
 
 #[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundPing(pub Ping);
+
+#[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundRegistryData<'a> {
     pub registry: ResourceLocation<'a>,
     pub entries: Vec<Entry<'a>>,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundResourcePackPush<'a> {
+    pub id: Uuid,
+    pub url: &'a str,
+    pub hash: Bounded<&'a str, 40>,
+    pub required: bool,
+    pub prompt: Option<RawText<'a>>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -61,6 +83,12 @@ pub struct ClientboundSelectKnownPacks<'a> {
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundShowDialog {
     pub dialog: Compound,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundStoreCookie<'a> {
+    pub key: ResourceLocation<'a>,
+    pub payload: Bounded<&'a [u8], MAX_COOKIE_PAYLOAD>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
