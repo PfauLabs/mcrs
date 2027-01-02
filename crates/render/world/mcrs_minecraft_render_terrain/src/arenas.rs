@@ -1,3 +1,4 @@
+use bevy::log::info_span;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
@@ -8,7 +9,8 @@ use crate::budget::{Budget, FACE_BYTES, MODEL_BYTES};
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_layout::{SECTION_BYTES, SectionDesc};
 
-use mcrs_minecraft_render_sprites::Words;
+use crate::upload::UploadAllowance;
+use mcrs_minecraft_render_sprites::{Staged, Words};
 
 pub(crate) struct Grown {
     pub geometry: bool,
@@ -92,8 +94,59 @@ pub struct Placement {
 
 pub(crate) struct Pending {
     pub placement: Placement,
-    pub part: usize,
-    pub done: usize,
+    part: usize,
+    done: usize,
+}
+
+impl Pending {
+    pub(crate) const fn new(placement: Placement) -> Self {
+        Self {
+            placement,
+            part: 0,
+            done: 0,
+        }
+    }
+
+    pub(crate) fn copy(
+        &mut self,
+        arenas: &Arenas,
+        allowance: &mut UploadAllowance,
+        staged: &mut Staged,
+    ) -> bool {
+        let _copying = info_span!("upload copy").entered();
+        let parts = self.placement.parts(arenas);
+        while allowance.bytes > 0
+            && let Some(&(words, offset, data)) = parts.get(self.part)
+        {
+            if data.is_empty() {
+                self.part += 1;
+                self.done = 0;
+                continue;
+            }
+            let left = data.len() - self.done;
+            let mut take = left.min(allowance.bytes);
+            if take < left {
+                take -= take % COPY_BUFFER_ALIGNMENT as usize;
+                if take == 0 {
+                    break;
+                }
+            }
+            let Some(chunk) = data.get(self.done..self.done + take) else {
+                break;
+            };
+            words.stage(offset + self.done as u64, chunk, staged);
+            allowance.spend(take);
+            self.done += take;
+            if self.done == data.len() {
+                self.part += 1;
+                self.done = 0;
+            }
+            if allowance.is_late() {
+                break;
+            }
+        }
+        self.part >= parts.len()
+    }
 }
 
 impl Placement {
