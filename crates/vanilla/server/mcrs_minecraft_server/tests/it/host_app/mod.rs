@@ -65,7 +65,6 @@ use mcrs_minecraft_engine_session::{
     Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_motion_state::{Rotation, Transform};
@@ -655,6 +654,16 @@ impl PlayServer {
         self.ticks(anchor, 2)
     }
 
+    pub fn send_to<P: Packet + Encode, R: Send + 'static>(
+        &mut self,
+        anchor: Entity,
+        packet: &P,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> (Vec<PacketPayload>, R) {
+        self.queue(anchor, packet);
+        self.ticks_to(anchor, 2, job)
+    }
+
     pub fn player(&mut self, anchor: Entity) -> Entity {
         self.player_in(self.dim, anchor)
             .expect("the player is in the dimension")
@@ -667,11 +676,6 @@ impl PlayServer {
 
     pub fn session_of(&self, anchor: Entity) -> Option<PlayerSession> {
         session_of(&self.app, anchor)
-    }
-
-    pub fn game_mode(&mut self, anchor: Entity) -> GameMode {
-        let player = self.player(anchor);
-        self.world().get::<PlayerGameMode>(player).unwrap().0
     }
 }
 

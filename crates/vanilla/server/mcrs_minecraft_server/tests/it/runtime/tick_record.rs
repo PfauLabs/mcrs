@@ -38,7 +38,7 @@ use mcrs_minecraft_wire::{Bounded, VarInt};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, sent_to};
-use crate::mob::mob_replication::mob_entities;
+use crate::mob::mob_replication::mobs_in;
 use crate::support::{StackValue, dropped, read_stack_value, write_block};
 use crate::world::world_server::{
     BlockRules, OVERWORLD, WorldServer, block_state, cell_worlds, lockstep_tick,
@@ -260,7 +260,7 @@ impl Stage {
             ),
             75 => write_block(server.world(), SAND_START, self.sand, BlockUpdateFlags::ALL),
             80 => {
-                let wolf = mob_entities(server)
+                let wolf = mobs_in(server.world())
                     .into_iter()
                     .find(|mob| mob.entity_type == EntityType::Wolf)
                     .expect("the wolf is summoned");
