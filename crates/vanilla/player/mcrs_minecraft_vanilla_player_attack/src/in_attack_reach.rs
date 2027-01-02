@@ -4,7 +4,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 const MARGIN: f64 = 3.0;
 
 #[must_use]
-pub fn in_attack_reach(eye: DVec3, target: Aabb, entity_range: f64) -> bool {
+pub(crate) fn in_attack_reach(eye: DVec3, target: Aabb, entity_range: f64) -> bool {
     let nearest = eye.max(target.min).min(target.max);
     eye.distance(nearest) <= f64::from(entity_range as f32) + MARGIN
 }

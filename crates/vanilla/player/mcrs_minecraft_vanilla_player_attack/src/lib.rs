@@ -11,6 +11,6 @@ mod player_attack_plugin;
 mod surroundings;
 mod sweep;
 
-pub use attack_amount::attack_amount;
-pub use in_attack_reach::in_attack_reach;
+pub(crate) use attack_amount::attack_amount;
+pub(crate) use in_attack_reach::in_attack_reach;
 pub use player_attack_plugin::PlayerAttackPlugin;

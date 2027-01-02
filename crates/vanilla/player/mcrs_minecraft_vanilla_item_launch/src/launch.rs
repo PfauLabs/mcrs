@@ -41,7 +41,7 @@ impl Form {
     }
 
     #[must_use]
-    pub fn position(self) -> DVec3 {
+    pub(crate) fn position(self) -> DVec3 {
         self.start(&KeyedStream::new(&EntityUuid::from_u128(0), 0))
             .position
     }
