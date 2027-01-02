@@ -589,7 +589,7 @@ Each crate is of layer 6 and uses Bevy. The entries include `lib.rs`.
 
 | Crate | Directory | Entries | Content |
 |---|---|---|---|
-| `vanilla_access`, new | `crates/vanilla/server` | 8 | the gate, the two enforce observers, the two host plugins, `ban.rs`, `whitelist.rs`, `op.rs`, one plugin file |
+| `vanilla_access`, new | `crates/vanilla/server` | 8 | the gate, the observer `enforce_bans`, the two host plugins, `ban.rs`, `whitelist.rs`, `op.rs`, one plugin file |
 | `vanilla_server_state`, new | `crates/vanilla/server` | 9 | `time`, `weather`, `gamerule`, `tick`, `list`, `advance_time_rule`, `clear_weather_count`, one plugin file |
 | `vanilla_worldgen` | `crates/vanilla/world` | 15 | one file more: `locate.rs` |
 | `vanilla_command` | `crates/vanilla/command` | 15 | the 15 files of section "The count" |

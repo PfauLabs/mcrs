@@ -215,6 +215,9 @@ feature to each of them.
 | `telemetry-tracy` | player, edge |
 | `test-support` | shared, player; the engine crates take it as a dev-dependency feature |
 
+**Superseded**: the feature `world-access` is deleted. The server tests run jobs in a dimension
+through `tools/fixtures/mcrs_minecraft_dimension_job_fixtures`.
+
 ### Shared state of RFD 6
 
 RFD 6, the boundary between the host and the dimensions, is drafted in parallel as
