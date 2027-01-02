@@ -163,6 +163,10 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
     land_stone_column(server.world(), column_x, column_z);
 }
 
+pub(crate) fn queue_stone_column(server: &PlayServer, column_x: i32, column_z: i32) {
+    server.at_tick_start(move |world| land_stone_column(world, column_x, column_z));
+}
+
 pub(crate) fn land_stone_column(world: &mut World, column_x: i32, column_z: i32) {
     use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
     use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};

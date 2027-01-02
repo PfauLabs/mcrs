@@ -68,8 +68,6 @@ use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
-use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
-use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_profile::ProfileProperties;
@@ -432,7 +430,89 @@ impl PlayServer {
         &self,
         job: impl FnOnce(&mut World) -> R + Send + 'static,
     ) -> JobAnswer<R> {
-        self.send_job(JobPoint::TickStart, job)
+        self.at_tick_start_in(self.dim, job)
+    }
+
+    pub fn at_tick_start_in<R: Send + 'static>(
+        &self,
+        dim: Entity,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        self.send_job(dim, JobPoint::TickStart, job)
+    }
+
+    pub fn at_tick_end_in<R: Send + 'static>(
+        &self,
+        dim: Entity,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        self.send_job(dim, JobPoint::TickEnd, job)
+    }
+
+    pub fn on_player<R: Send + 'static>(
+        &self,
+        anchor: Entity,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        self.on_player_in(self.dim, anchor, job)
+    }
+
+    pub fn on_player_in<R: Send + 'static>(
+        &self,
+        dim: Entity,
+        anchor: Entity,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        let session = self.session_of(anchor).expect("the anchor has a session");
+        self.at_tick_start_in(dim, move |world| {
+            let player = player_of(world, session).expect("the player is in the dimension");
+            job(world, player)
+        })
+    }
+
+    pub fn join_to<R: Send + 'static>(
+        &mut self,
+        uuid: Uuid,
+        name: &str,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Entity, Vec<PacketPayload>, R) {
+        self.join_in_to(self.dim, uuid, name, job)
+    }
+
+    pub fn join_in_to<R: Send + 'static>(
+        &mut self,
+        dim: Entity,
+        uuid: Uuid,
+        name: &str,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Entity, Vec<PacketPayload>, R) {
+        let anchor = self.admit(dim, uuid, name);
+        let (packets, answer) = self.ticks_to_player_in(dim, anchor, 3, job);
+        (anchor, packets, answer)
+    }
+
+    pub fn ticks_to_player<R: Send + 'static>(
+        &mut self,
+        anchor: Entity,
+        n: usize,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Vec<PacketPayload>, R) {
+        self.ticks_to_player_in(self.dim, anchor, n, job)
+    }
+
+    pub fn ticks_to_player_in<R: Send + 'static>(
+        &mut self,
+        dim: Entity,
+        anchor: Entity,
+        n: usize,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> (Vec<PacketPayload>, R) {
+        let session = self.session_of(anchor).expect("the anchor has a session");
+        let (packets, answer) = self.ticks_all_to_in(dim, n, move |world| {
+            let player = player_of(world, session).expect("the player is in the dimension");
+            job(world, player)
+        });
+        (sent_to(session, packets), answer)
     }
 
     pub fn ticks_to<R: Send + 'static>(
@@ -452,20 +532,30 @@ impl PlayServer {
         n: usize,
         job: impl FnOnce(&mut World) -> R + Send + 'static,
     ) -> (Vec<OutboundPlayerPacket>, R) {
+        self.ticks_all_to_in(self.dim, n, job)
+    }
+
+    pub fn ticks_all_to_in<R: Send + 'static>(
+        &mut self,
+        dim: Entity,
+        n: usize,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> (Vec<OutboundPlayerPacket>, R) {
         let mut packets = self.ticks_all(n - 1);
-        let answer = self.send_job(JobPoint::TickEnd, job);
+        let answer = self.send_job(dim, JobPoint::TickEnd, job);
         packets.extend(self.ticks_all(1));
         (packets, answer.take().expect("the dimension ran its tick"))
     }
 
     fn send_job<R: Send + 'static>(
         &self,
+        dim: Entity,
         point: JobPoint,
         job: impl FnOnce(&mut World) -> R + Send + 'static,
     ) -> JobAnswer<R> {
         let host = self.app.world();
         let key = host
-            .get::<ResourceKeyBuf<Dimension>>(self.dim)
+            .get::<ResourceKeyBuf<Dimension>>(dim)
             .expect("the dimension has a key");
         host.resource::<DimensionJobs>()
             .send(key, point, job)
@@ -582,22 +672,6 @@ impl PlayServer {
     pub fn game_mode(&mut self, anchor: Entity) -> GameMode {
         let player = self.player(anchor);
         self.world().get::<PlayerGameMode>(player).unwrap().0
-    }
-
-    pub fn set_game_mode(&mut self, player: Entity, mode: GameMode) {
-        self.world().get_mut::<PlayerGameMode>(player).unwrap().0 = mode;
-    }
-
-    pub fn push_effect(&mut self, player: Entity, kind: MobEffect, amplifier: u8, duration: u32) {
-        let effect = Effect::new(
-            kind,
-            amplifier,
-            EffectDuration::Ticks(duration),
-            EffectFlags::default(),
-        );
-        let mut effects = ActiveEffects::default();
-        let _ = effects.add(effect, &mut Vec::new());
-        self.world().entity_mut(player).insert(effects);
     }
 }
 

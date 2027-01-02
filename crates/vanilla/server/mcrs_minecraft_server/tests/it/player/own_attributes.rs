@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -36,6 +37,7 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, own_body, replicated, sent_to};
+use crate::support::set_game_mode;
 use crate::world::world_server::OVERWORLD;
 
 #[derive(Debug, PartialEq)]
@@ -140,39 +142,35 @@ fn a_sprint_stop_without_a_sprint_sends_nothing_and_changes_nothing() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaSprintAttributePlugin));
     let mut server = PlayServer::start(app, &[], 0);
-    let (anchor, _) = server.join(Uuid::from_u128(1), "Walker");
-    let player = server.player(anchor);
-    server.ticks(anchor, 2);
-    let last_changed = |server: &mut PlayServer| {
-        server
-            .world()
+    let (anchor, _, ()) = server.join_to(Uuid::from_u128(1), "Walker", |_, _| ());
+    let last_changed = |world: &mut World, player: Entity| {
+        world
             .entity(player)
             .get_ref::<Attributes>()
             .unwrap()
             .last_changed()
     };
-    let before = last_changed(&mut server);
+    let (_, before) = server.ticks_to_player(anchor, 2, last_changed);
 
-    let sprinting = *server.world().get::<PlayerSprinting>(player).unwrap();
-    server.world().entity_mut(player).insert(sprinting);
-    let packets = server.ticks(anchor, 2);
+    server.on_player(anchor, |world, player| {
+        let sprinting = *world.get::<PlayerSprinting>(player).unwrap();
+        world.entity_mut(player).insert(sprinting);
+    });
+    let (packets, after) = server.ticks_to_player(anchor, 2, last_changed);
 
     assert_eq!(own_updates(&packets), []);
-    assert_eq!(last_changed(&mut server), before);
+    assert_eq!(after, before);
 }
 
 fn two_instances_changed_in_one_tick_go_out_in_one_packet_in_id_order() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
     let mut server = PlayServer::start(app, &[], 0);
-    server
-        .world()
-        .insert_resource(DefaultGameMode(GameMode::Survival));
-    let (anchor, _) = server.join(Uuid::from_u128(2), "Builder");
-    let player = server.player(anchor);
+    server.at_tick_start(|world| world.insert_resource(DefaultGameMode(GameMode::Survival)));
+    let (anchor, _, player) = server.join_to(Uuid::from_u128(2), "Builder", |_, player| player);
     server.ticks(anchor, 2);
 
-    server.set_game_mode(player, GameMode::Creative);
+    set_game_mode(&server, player, GameMode::Creative);
     let updates = own_updates(&server.ticks(anchor, 2));
 
     assert_eq!(
@@ -246,9 +244,7 @@ fn trk_data_004_the_spawn_bundle_of_a_creative_player_holds_its_range_modifiers(
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
     let mut server = PlayServer::start(app, &[], 0);
-    server
-        .world()
-        .insert_resource(DefaultGameMode(GameMode::Creative));
+    server.at_tick_start(|world| world.insert_resource(DefaultGameMode(GameMode::Creative)));
     let builder = server.admit(server.dim, Uuid::from_u128(3), "Builder");
     server.ticks_all(3);
     let watcher = server.admit(server.dim, Uuid::from_u128(4), "Watcher");
@@ -313,9 +309,7 @@ fn atr_net_005_a_creative_player_gets_its_range_modifiers_after_the_login() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
     let mut server = PlayServer::start(app, &[], 0);
-    server
-        .world()
-        .insert_resource(DefaultGameMode(GameMode::Creative));
+    server.at_tick_start(|world| world.insert_resource(DefaultGameMode(GameMode::Creative)));
     let anchor = server.admit(server.dim, Uuid::from_u128(2), "Builder");
     let packets = server.ticks(anchor, 4);
 
@@ -349,9 +343,7 @@ fn a_modifier_of_a_player_holds_after_a_change_of_dimension() {
         0,
     );
     let (anchor, _) = server.join(Uuid::from_u128(5), "Walker");
-    let overworld = server.dim;
     let end = label_of(&server.app, "minecraft:the_end");
-    let player = server.player(anchor);
     let boost = || {
         InstanceModifier::new(
             ResourceLocationBuf::read("mcrs:boost").unwrap(),
@@ -360,30 +352,32 @@ fn a_modifier_of_a_player_holds_after_a_change_of_dimension() {
             ModifierKind::Permanent,
         )
     };
-    server.world().trigger(AttributeEdit::instance(
-        player,
-        Attribute::MovementSpeed,
-        InstanceEdit::Put(boost()),
-    ));
-    server.ticks(anchor, 1);
-    host_app::travel(
-        server.world_in(overworld),
-        player,
-        "minecraft:the_end",
-        Transform::from_translation(DVec3::new(100.5, 49.0, 0.5)),
-    );
-    let packets = server.ticks(anchor, 3);
-
-    let arrived = server.player_in(end, anchor).expect("the player arrived");
-    let instance = server
-        .world_in(end)
-        .get::<Attributes>(arrived)
-        .unwrap()
-        .instances()
-        .set()
-        .instance(Attribute::MovementSpeed)
-        .cloned()
-        .expect("the instance holds its modifier");
+    let edit = InstanceEdit::Put(boost());
+    server.on_player(anchor, move |world, player| {
+        world.trigger(AttributeEdit::instance(
+            player,
+            Attribute::MovementSpeed,
+            edit,
+        ));
+    });
+    server.ticks_to_player(anchor, 1, |world, player| {
+        host_app::travel(
+            world,
+            player,
+            "minecraft:the_end",
+            Transform::from_translation(DVec3::new(100.5, 49.0, 0.5)),
+        );
+    });
+    let (packets, instance) = server.ticks_to_player_in(end, anchor, 3, |world, arrived| {
+        world
+            .get::<Attributes>(arrived)
+            .unwrap()
+            .instances()
+            .set()
+            .instance(Attribute::MovementSpeed)
+            .cloned()
+    });
+    let instance = instance.expect("the instance holds its modifier");
     assert_eq!(instance.modifiers(), [boost()]);
     let respawn = packets
         .iter()
@@ -417,7 +411,8 @@ fn a_modifier_of_a_player_holds_after_a_change_of_dimension() {
 fn leave_and_read_file(server: &mut PlayServer, anchor: Entity, uuid: Uuid) -> PlayerDat {
     let save_dir = std::env::temp_dir().join(format!("mcrs-attributes-leave-{uuid}"));
     std::fs::create_dir_all(&save_dir).unwrap();
-    server.world().insert_resource(WorldSave(save_dir.clone()));
+    let save = WorldSave(save_dir.clone());
+    server.at_tick_start(move |world| world.insert_resource(save));
     let session = server.session_of(anchor).unwrap();
     let dim = server.dim;
     server.submit_to(dim, ToDim::Despawn(InboundPlayerDespawn { session }));
@@ -460,8 +455,7 @@ fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() 
     app.add_plugins(VanillaEntityAttributesPlugin);
     let mut server = PlayServer::start_in(app, &[(OVERWORLD, OVERWORLD)], &[], 0);
     let uuid = Uuid::new_v4();
-    let (anchor, _) = server.join(uuid, "Keeper");
-    let player = server.player(anchor);
+    let (anchor, _, ()) = server.join_to(uuid, "Keeper", |_, _| ());
     let lucky = || {
         InstanceModifier::new(
             ResourceLocationBuf::read("test:a").unwrap(),
@@ -470,24 +464,18 @@ fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() 
             ModifierKind::Permanent,
         )
     };
-    let world = server.world();
-    world.trigger(AttributeEdit::instance(
-        player,
-        Attribute::MaxHealth,
-        InstanceEdit::SetBase(30.0),
-    ));
-    world.trigger(AttributeEdit::instance(
-        player,
-        Attribute::Luck,
-        InstanceEdit::Put(lucky()),
-    ));
-    server.ticks(anchor, 1);
-    let edited = server
-        .world()
-        .get::<Attributes>(player)
-        .unwrap()
-        .instances()
-        .clone();
+    let luck = InstanceEdit::Put(lucky());
+    server.on_player(anchor, move |world, player| {
+        world.trigger(AttributeEdit::instance(
+            player,
+            Attribute::MaxHealth,
+            InstanceEdit::SetBase(30.0),
+        ));
+        world.trigger(AttributeEdit::instance(player, Attribute::Luck, luck));
+    });
+    let (_, edited) = server.ticks_to_player(anchor, 1, |world, player| {
+        world.get::<Attributes>(player).unwrap().instances().clone()
+    });
 
     let dat = leave_and_read_file(&mut server, anchor, uuid);
     let registry = server.app.world().resource::<PersistedRegistry>();
@@ -499,13 +487,10 @@ fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() 
         view_distance: 2,
     };
     let anchor = host_app::admit_with_file(&mut server.app, server.dim, &arrival, &file);
-    server.ticks(anchor, 3);
-    let player = server.player(anchor);
-    assert_eq!(
-        server
-            .world()
+    let (_, loaded) = server.ticks_to_player(anchor, 3, |world, player| {
+        world
             .get::<Attributes>(player)
-            .map(Attributes::instances),
-        Some(&edited)
-    );
+            .map(|attributes| attributes.instances().clone())
+    });
+    assert_eq!(loaded, Some(edited));
 }
