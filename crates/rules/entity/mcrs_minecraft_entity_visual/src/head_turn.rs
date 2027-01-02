@@ -1,6 +1,6 @@
 use mcrs_minecraft_trig as trig;
 
-pub const HEAD_TURN_TICKS: u8 = 3;
+const HEAD_TURN_TICKS: u8 = 3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HeadTurn {
@@ -18,7 +18,7 @@ impl HeadTurn {
         self.ticks_left = ticks;
     }
 
-    pub fn step(&mut self, head_yaw: f32) -> f32 {
+    pub(crate) fn step(&mut self, head_yaw: f32) -> f32 {
         if self.ticks_left == 0 {
             return head_yaw;
         }

@@ -58,7 +58,7 @@ impl SectionMasks {
     }
 
     #[must_use]
-    pub fn may_collide(&self, at: LocalPos) -> bool {
+    pub(crate) fn may_collide(&self, at: LocalPos) -> bool {
         self.solid >> brick(at) & 1 == 1
     }
 }

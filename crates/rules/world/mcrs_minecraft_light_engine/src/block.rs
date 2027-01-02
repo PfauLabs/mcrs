@@ -86,11 +86,11 @@ impl LightRegistry {
     }
 
     #[inline]
-    pub fn packed(&self, id: VoxelId) -> u8 {
+    pub(crate) fn packed(&self, id: VoxelId) -> u8 {
         self.get(id).packed()
     }
 
-    pub fn get(&self, id: VoxelId) -> &LightProperties {
+    pub(crate) fn get(&self, id: VoxelId) -> &LightProperties {
         self.properties
             .get(id.0 as usize)
             .unwrap_or(&LightProperties::SOLID)

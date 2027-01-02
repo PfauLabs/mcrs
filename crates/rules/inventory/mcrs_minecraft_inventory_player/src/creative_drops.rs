@@ -8,7 +8,7 @@ pub enum CreativeDropLimit {
 
 impl CreativeDropLimit {
     #[must_use]
-    pub fn counter(self) -> u16 {
+    fn counter(self) -> u16 {
         match self {
             Self::Client => 1280,
             Self::Server => 1480,

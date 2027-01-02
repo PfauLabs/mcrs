@@ -9,9 +9,9 @@ use crate::colors::{LightColors, LightType};
 
 pub const REACH: i32 = 14;
 
-pub const EAST_FACE: u8 = 1 << 0;
-pub const UP_FACE: u8 = 1 << 1;
-pub const SOUTH_FACE: u8 = 1 << 2;
+const EAST_FACE: u8 = 1 << 0;
+const UP_FACE: u8 = 1 << 1;
+const SOUTH_FACE: u8 = 1 << 2;
 
 pub fn section_output(section: SectionPos) -> (BlockPos, i32) {
     let size = SectionPos::SIZE as i32;
@@ -98,7 +98,7 @@ impl Region {
         (x + self.size * (z + self.size * y)) as usize
     }
 
-    pub fn cell_count(&self) -> usize {
+    fn cell_count(&self) -> usize {
         self.blocks.len()
     }
 }

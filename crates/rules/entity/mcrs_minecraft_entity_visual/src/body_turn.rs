@@ -1,10 +1,10 @@
 use glam::DVec2;
 use mcrs_minecraft_trig as trig;
 
-pub const MOVING_DISTANCE_SQUARED: f64 = 2.5e-7;
-pub const HEAD_TURN_DEGREES: f32 = 15.0;
-pub const BODY_REST_TICKS: u32 = 10;
-pub const BODY_CATCH_UP_TICKS: u32 = 10;
+const MOVING_DISTANCE_SQUARED: f64 = 2.5e-7;
+const HEAD_TURN_DEGREES: f32 = 15.0;
+const BODY_REST_TICKS: u32 = 10;
+const BODY_CATCH_UP_TICKS: u32 = 10;
 
 const WALKER_DISTANCE_SQUARED: f64 = 0.0025;
 const WALKER_BACKWARD_MIN: f32 = 95.0;
@@ -13,7 +13,7 @@ const WALKER_FOLLOW: f32 = 0.3;
 const WALKER_BODY_LIMIT: f32 = 50.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Turn {
+pub(crate) struct Turn {
     pub body_yaw: f32,
     pub head_yaw: f32,
 }
@@ -25,7 +25,7 @@ pub struct BodyTurn {
 }
 
 impl BodyTurn {
-    pub fn follow(
+    pub(crate) fn follow(
         &mut self,
         yaw: f32,
         head_yaw: f32,
@@ -61,7 +61,7 @@ impl BodyTurn {
 }
 
 #[must_use]
-pub fn follow_movement(yaw: f32, body_yaw: f32, movement: DVec2) -> f32 {
+pub(crate) fn follow_movement(yaw: f32, body_yaw: f32, movement: DVec2) -> f32 {
     let mut target = body_yaw;
     if movement.length_squared() > WALKER_DISTANCE_SQUARED {
         let heading = (movement.y.atan2(movement.x) as f32).to_degrees() - 90.0;

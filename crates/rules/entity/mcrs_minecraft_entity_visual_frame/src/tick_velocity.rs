@@ -22,7 +22,7 @@ impl TickVelocity {
     }
 
     #[must_use]
-    pub fn frame(&self, partial_tick: f32) -> DVec3 {
+    pub(crate) fn frame(&self, partial_tick: f32) -> DVec3 {
         self.previous.lerp(self.current, f64::from(partial_tick))
     }
 }

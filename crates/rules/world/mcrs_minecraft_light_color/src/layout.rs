@@ -3,10 +3,10 @@ use mcrs_voxel::SectionPos;
 use crate::colors::{LightColors, LightType};
 use crate::region::{REACH, SectionBricks};
 
-pub const REGION_SIDE: u32 = SectionPos::SIZE as u32 + 2 * (REACH as u32 + 1);
+const REGION_SIDE: u32 = SectionPos::SIZE as u32 + 2 * (REACH as u32 + 1);
 pub const REGION_CELLS: usize = (REGION_SIDE * REGION_SIDE * REGION_SIDE) as usize;
 pub const WAVES: usize = 15;
-pub const MAX_LANES: usize = 64;
+const MAX_LANES: usize = 64;
 pub const SLOT_UNLOADED: u32 = u32::MAX;
 pub const SLOT_ABOVE: u32 = u32::MAX - 1;
 

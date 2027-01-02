@@ -2,7 +2,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_voxel::ColumnPos;
 
-pub const PRECIPITATION_GATE: u32 = 48;
+const PRECIPITATION_GATE: u32 = 48;
 
 const PRECIPITATION_TILE_SHIFT: u32 = 2;
 pub const PRECIPITATION_TILE: i32 = 1 << PRECIPITATION_TILE_SHIFT;

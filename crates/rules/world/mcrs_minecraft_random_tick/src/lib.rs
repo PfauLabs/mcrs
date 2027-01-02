@@ -13,9 +13,7 @@ mod ticking_positions;
 
 pub use block_update_flags::BlockUpdateFlags;
 pub use footprints::Footprints;
-pub use precipitation::{
-    PRECIPITATION_GATE, PRECIPITATION_TILE, PrecipitationHit, block_tile, precipitation_hits,
-};
+pub use precipitation::{PRECIPITATION_TILE, PrecipitationHit, block_tile, precipitation_hits};
 pub use random_pick::{RandomHit, RandomPick, RandomPicks, draw_random_picks};
 pub use random_tick_table::{RandomTickTable, RandomTicks};
 pub use scalar::{GameTick, ShardId};

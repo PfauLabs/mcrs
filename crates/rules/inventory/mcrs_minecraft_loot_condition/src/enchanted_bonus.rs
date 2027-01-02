@@ -16,7 +16,7 @@ pub struct EnchantedBonus {
 }
 
 impl EnchantedBonus {
-    pub fn chance<W: EntityView>(&self, world: &W, attacker: Option<W::Entity>) -> f32 {
+    pub(crate) fn chance<W: EntityView>(&self, world: &W, attacker: Option<W::Entity>) -> f32 {
         let level = attacker
             .zip(self.enchantment)
             .map_or(0, |(entity, enchantment)| {

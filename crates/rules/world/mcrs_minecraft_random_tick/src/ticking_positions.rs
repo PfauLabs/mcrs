@@ -27,7 +27,7 @@ impl TickingPositions {
         });
     }
 
-    pub fn record(
+    fn record(
         &mut self,
         at: LocalPos,
         old: BlockStateId,

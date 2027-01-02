@@ -40,7 +40,7 @@ pub enum UpdateRequest<K: Kinds> {
 }
 
 impl<K: Kinds> UpdateRequest<K> {
-    pub fn pos(&self) -> BlockPos {
+    pub(crate) fn pos(&self) -> BlockPos {
         match self {
             Self::Around { source, .. } => *source,
             Self::Single { target, .. }
@@ -76,7 +76,7 @@ pub enum MessageBody<K: Kinds> {
 }
 
 impl<K: Kinds> Message<K> {
-    pub fn section(&self) -> SectionPos {
+    pub(crate) fn section(&self) -> SectionPos {
         let pos = match &self.body {
             MessageBody::Set { pos, .. }
             | MessageBody::BlockTick { pos, .. }

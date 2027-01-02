@@ -8,7 +8,7 @@ pub enum Side {
 
 impl Side {
     #[must_use]
-    pub const fn has_authority(self) -> bool {
+    pub(crate) const fn has_authority(self) -> bool {
         match self {
             Side::OwnClient | Side::Viewer => true,
             Side::Server { authority } => authority,
@@ -16,7 +16,7 @@ impl Side {
     }
 
     #[must_use]
-    pub const fn applies_corrections(self) -> bool {
+    pub(crate) const fn applies_corrections(self) -> bool {
         matches!(self, Side::OwnClient | Side::Server { authority: true })
     }
 }

@@ -64,7 +64,7 @@ pub enum NbtNumber {
 
 impl NbtNumber {
     #[must_use]
-    pub fn to_i32(self) -> i32 {
+    pub(crate) fn to_i32(self) -> i32 {
         match self {
             NbtNumber::Byte(value) => i32::from(value),
             NbtNumber::Short(value) => i32::from(value),
@@ -76,7 +76,7 @@ impl NbtNumber {
     }
 
     #[must_use]
-    pub fn to_f32(self) -> f32 {
+    pub(crate) fn to_f32(self) -> f32 {
         match self {
             NbtNumber::Byte(value) => f32::from(value),
             NbtNumber::Short(value) => f32::from(value),

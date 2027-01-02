@@ -26,7 +26,7 @@ use crate::tick_velocity::TickVelocity;
 use crate::warden_events::WardenEvents;
 
 pub const TICKS_PER_SECOND: f32 = 20.0;
-pub const MOVING_DISTANCE: f64 = 1e-5;
+const MOVING_DISTANCE: f64 = 1e-5;
 
 #[cfg(feature = "bevy")]
 pub type RenderInputsQuery = (

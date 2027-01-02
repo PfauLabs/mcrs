@@ -70,7 +70,7 @@ impl Interpolation {
         self.total_weight = 0.0;
     }
 
-    pub fn start(
+    pub(crate) fn start(
         &mut self,
         current: Transform,
         path: Option<PacketPath>,
@@ -180,7 +180,7 @@ impl Interpolation {
         }
     }
 
-    pub fn step(&mut self, current: Transform, tick_speed: f32) -> Transform {
+    pub(crate) fn step(&mut self, current: Transform, tick_speed: f32) -> Transform {
         if !self.is_active() {
             self.segments.clear();
             self.total_weight = 0.0;

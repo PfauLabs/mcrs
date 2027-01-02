@@ -75,12 +75,12 @@ impl Aabb {
     }
 
     #[must_use]
-    pub fn min_of(&self, axis: Axis) -> f64 {
+    pub(crate) fn min_of(&self, axis: Axis) -> f64 {
         axis.of(self.min)
     }
 
     #[must_use]
-    pub fn max_of(&self, axis: Axis) -> f64 {
+    pub(crate) fn max_of(&self, axis: Axis) -> f64 {
         axis.of(self.max)
     }
 

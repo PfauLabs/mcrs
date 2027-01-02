@@ -87,7 +87,7 @@ pub struct ValueCheck<P> {
 }
 
 impl<P> ValueCheck<P> {
-    pub fn providers(&self) -> impl Iterator<Item = &P> {
+    pub(crate) fn providers(&self) -> impl Iterator<Item = &P> {
         self.test.providers().chain(iter::once(&self.value))
     }
 }

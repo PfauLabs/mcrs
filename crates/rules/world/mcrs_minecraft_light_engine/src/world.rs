@@ -24,7 +24,7 @@ pub struct Section {
 }
 
 impl Section {
-    pub fn new(registry: &LightRegistry, entity: u64, blocks: ChunkBlocks) -> Self {
+    pub(crate) fn new(registry: &LightRegistry, entity: u64, blocks: ChunkBlocks) -> Self {
         let emits = holds_emitter(registry, &blocks);
         Self {
             entity,
@@ -48,7 +48,7 @@ pub(crate) fn holds_emitter(registry: &LightRegistry, blocks: &SectionStates) ->
 }
 
 #[derive(Clone, Debug)]
-pub struct SkyFloor {
+pub(crate) struct SkyFloor {
     lowest_source_y: Box<[i32; SectionPos::AREA]>,
 }
 
@@ -452,7 +452,7 @@ impl BlockVolume for LightWorld {
 }
 
 impl LightWorld {
-    pub fn snapshot(&self, area: SectionBox) -> Snapshot {
+    pub(crate) fn snapshot(&self, area: SectionBox) -> Snapshot {
         Snapshot::take(area, self.column_layout(), |at| self.shared(at).cloned())
     }
 }

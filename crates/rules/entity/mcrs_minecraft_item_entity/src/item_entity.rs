@@ -1,7 +1,7 @@
-pub const LIFETIME: i16 = 6000;
+const LIFETIME: i16 = 6000;
 pub const NEVER_PICKED_UP: i16 = 32767;
 pub const NEVER_AGES: i16 = -32768;
-pub const DEFAULT_HEALTH: i16 = 5;
+const DEFAULT_HEALTH: i16 = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
