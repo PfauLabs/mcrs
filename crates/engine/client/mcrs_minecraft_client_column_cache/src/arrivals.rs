@@ -157,7 +157,7 @@ impl Arrivals {
 fn biome_count_of(registries: Option<&CurrentRegistries>) -> Option<usize> {
     registries?
         .registry::<BiomeFile>()
-        .map(mcrs_minecraft_registries::Registry::len)
+        .map(|registry| registry.values().len())
 }
 
 fn extent_of(dimension_type: &DimensionTypeFile) -> Option<ColumnLayout> {
@@ -481,7 +481,7 @@ mod tests {
                 .unwrap();
             CurrentDimension {
                 key: dimension,
-                dimension_type: Id::checked(id.number(), types.len()).unwrap(),
+                dimension_type: Id::checked(id.number(), types.values().len()).unwrap(),
                 is_flat: false,
             }
         };
@@ -502,7 +502,8 @@ mod tests {
         );
         let past = CurrentDimension {
             key: OVERWORLD.into(),
-            dimension_type: Id::checked(types.len() as u16, types.len() + 1).unwrap(),
+            dimension_type: Id::checked(types.values().len() as u16, types.values().len() + 1)
+                .unwrap(),
             is_flat: false,
         };
         assert_eq!(reach(&past), None, "no such dimension type");

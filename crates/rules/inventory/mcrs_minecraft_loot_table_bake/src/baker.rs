@@ -298,13 +298,13 @@ impl<'a> Load<'a> {
             entries,
             files,
             modifier_files,
-            first_modifier: files.len(),
+            first_modifier: files.values().len(),
         })
     }
 
     fn nodes(&self) -> usize {
         self.first_modifier
-            .saturating_add(self.modifier_files.len())
+            .saturating_add(self.modifier_files.values().len())
     }
 
     fn baker<'i>(

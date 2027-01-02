@@ -4,8 +4,6 @@ use mcrs_minecraft_datapack::{
     SelectedStack, StackMode, pack_stack,
 };
 
-use mcrs_minecraft_client_jar::vanilla_file;
-
 use crate::{META, rl};
 
 fn features(world: Option<&[&str]>) -> Features {
@@ -84,12 +82,12 @@ fn stack_is_built_from_the_selection_then_new_packs_in_id_order() {
             )],
         },
         Case {
-            name: "new packs append in ascending id with the zip name kept whole",
+            name: "new packs append in ascending id with the file name kept whole",
             selection: selection(&["vanilla"], &[]),
             available: vec![
                 AvailablePack::vanilla(),
                 AvailablePack::directory("b", META),
-                AvailablePack::zip("a.zip", Some(META.into())),
+                AvailablePack::directory("a.zip", META),
             ],
             world_features: None,
             mode: StackMode::Normal,
@@ -197,74 +195,6 @@ fn world_features_gate_which_packs_join_the_stack() {
 }
 
 #[test]
-fn feature_packs_join_only_for_a_world_feature_no_pack_provides() {
-    let trade = vanilla_file("datapacks/trade_rebalance/pack.mcmeta").unwrap();
-    assert_stacks(vec![
-        Case {
-            name: "a world feature no selected pack provides appends its feature pack",
-            selection: selection(&["vanilla"], &[]),
-            available: vec![
-                AvailablePack::vanilla(),
-                AvailablePack::feature("trade_rebalance", trade.clone()),
-                AvailablePack::feature("t_extra", EXTRA),
-            ],
-            world_features: Some(&["vanilla", "trade_rebalance"]),
-            mode: StackMode::Normal,
-            stack: &["vanilla", "trade_rebalance"],
-            diagnostics: vec![(
-                PackDiagnostic::FeaturePackAppended {
-                    pack: "trade_rebalance".into(),
-                },
-                Level::Info,
-            )],
-        },
-        Case {
-            name: "a selected feature pack is not appended twice",
-            selection: selection(&["vanilla", "trade_rebalance"], &[]),
-            available: vec![
-                AvailablePack::vanilla(),
-                AvailablePack::feature("trade_rebalance", trade.clone()),
-                AvailablePack::feature("t_extra", EXTRA),
-            ],
-            world_features: Some(&["vanilla", "trade_rebalance", "t:extra"]),
-            mode: StackMode::Normal,
-            stack: &["vanilla", "trade_rebalance", "t_extra"],
-            diagnostics: vec![(
-                PackDiagnostic::FeaturePackAppended {
-                    pack: "t_extra".into(),
-                },
-                Level::Info,
-            )],
-        },
-        Case {
-            name: "feature packs are not appended while every world feature is provided",
-            selection: selection(&["vanilla", "file/sel"], &[]),
-            available: vec![
-                AvailablePack::vanilla(),
-                AvailablePack::directory("sel", EXTRA),
-                AvailablePack::feature("t_extra", EXTRA),
-            ],
-            world_features: Some(&["vanilla", "t:extra"]),
-            mode: StackMode::Normal,
-            stack: &["vanilla", "file/sel"],
-            diagnostics: vec![],
-        },
-        Case {
-            name: "a feature pack is never appended as a new pack",
-            selection: selection(&["vanilla"], &[]),
-            available: vec![
-                AvailablePack::vanilla(),
-                AvailablePack::feature("trade_rebalance", trade.clone()),
-            ],
-            world_features: None,
-            mode: StackMode::Normal,
-            stack: &["vanilla"],
-            diagnostics: vec![],
-        },
-    ]);
-}
-
-#[test]
 fn enabled_features_are_the_union_of_the_stack_and_the_world() {
     let cases: [(Option<&[&str]>, &[&str]); 2] = [
         (None, &["t:extra", "vanilla"]),
@@ -300,15 +230,15 @@ enum Outcome {
 
 fn assert_metadata_outcomes(pack_type: PackType, cases: &[(&str, Option<&str>, Outcome)]) {
     for &(name, meta, ref outcome) in cases {
-        let pack = AvailablePack::zip("p.zip", meta.map(|m| m.as_bytes().to_vec()));
+        let pack = AvailablePack::embedded("p", meta.map(|m| m.as_bytes().to_vec()));
         let SelectedStack { stack, diagnostics } = pack_stack(
             pack_type,
-            &selection(&["vanilla", "file/p.zip"], &[]),
+            &selection(&["vanilla", "p"], &[]),
             &[AvailablePack::vanilla(), pack],
             &features(None),
             StackMode::Normal,
         );
-        let available = stack.packs().iter().any(|pack| pack.id() == "file/p.zip");
+        let available = stack.packs().iter().any(|pack| pack.id() == "p");
         let about_pack: Vec<&PackDiagnostic> = diagnostics
             .iter()
             .filter(|d| {
@@ -316,7 +246,7 @@ fn assert_metadata_outcomes(pack_type: PackType, cases: &[(&str, Option<&str>, O
                     PackDiagnostic::UnknownCompatibility { pack, .. }
                     | PackDiagnostic::UnavailablePack { pack, .. }
                     | PackDiagnostic::OverlaySkipped { pack, .. }
-                    | PackDiagnostic::FilterIgnored { pack, .. } if pack == "file/p.zip")
+                    | PackDiagnostic::FilterIgnored { pack, .. } if pack == "p")
             })
             .collect();
         let observed = match (available, about_pack.as_slice()) {
@@ -367,7 +297,11 @@ fn pack_metadata_shape_decides_availability() {
                 Some(r#"{"pack":{"description":null,"min_format":122,"max_format":122}}"#),
                 Outcome::Unavailable,
             ),
-            ("a zip without metadata", None, Outcome::Unavailable),
+            (
+                "an embedded pack without metadata",
+                None,
+                Outcome::Available,
+            ),
             (
                 "unknown fields are ignored",
                 Some(
@@ -836,32 +770,23 @@ fn format_rules_decide_the_outcome_for_both_pack_types() {
 }
 
 #[test]
-fn known_packs_are_offered_in_stack_order_for_built_in_packs_only() {
-    let trade = vanilla_file("datapacks/trade_rebalance/pack.mcmeta").unwrap();
+fn the_built_in_pack_is_the_only_known_pack() {
     let SelectedStack { stack, .. } = pack_stack(
         PackType::Data,
-        &selection(&["vanilla", "file/x", "trade_rebalance"], &[]),
+        &selection(&["vanilla", "file/x"], &[]),
         &[
             AvailablePack::vanilla(),
             AvailablePack::directory("x", META),
-            AvailablePack::feature("trade_rebalance", trade),
         ],
         &features(None),
         StackMode::Normal,
     );
     let offered: Vec<&KnownPack> = stack.known_packs().collect();
-    let expected = [
-        KnownPack {
-            namespace: "minecraft".into(),
-            id: "core".into(),
-            version: VERSION.id.to_owned(),
-        },
-        KnownPack {
-            namespace: "minecraft".into(),
-            id: "trade_rebalance".into(),
-            version: VERSION.id.to_owned(),
-        },
-    ];
+    let expected = [KnownPack {
+        namespace: "minecraft".into(),
+        id: "core".into(),
+        version: VERSION.id.to_owned(),
+    }];
     assert_eq!(offered, expected.iter().collect::<Vec<_>>());
 }
 

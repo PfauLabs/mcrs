@@ -102,7 +102,7 @@ pub(crate) fn intern_biomes(
             if map.contains_key(&value) {
                 continue;
             }
-            let id = Id::checked(u16::from(value), biomes.len())
+            let id = Id::checked(u16::from(value), biomes.values().len())
                 .ok_or(RegionDiskError::UnknownBiome(value))?;
             let name = biomes
                 .name(id)

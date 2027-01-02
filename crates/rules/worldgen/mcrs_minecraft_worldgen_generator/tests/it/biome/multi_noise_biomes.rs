@@ -249,9 +249,9 @@ fn the_shipped_parameter_lists_resolve_into_preset_tables() {
     let lists = mcrs_minecraft_registry_fixtures::test_registries()
         .registry::<MultiNoiseBiomeSourceParameterList>()
         .expect("the loaded registries hold the parameter lists");
-    assert!(!lists.is_empty());
+    assert!(!lists.values().is_empty());
     for (id, name, list) in lists.iter() {
-        let id = Id::checked(id.number(), lists.len()).expect("an id of the registry");
+        let id = Id::checked(id.number(), lists.values().len()).expect("an id of the registry");
         let table = tables.get(id).expect("every list has a resolved table");
         assert_eq!(table.len(), list.preset.parameter_list().len(), "{name}");
     }

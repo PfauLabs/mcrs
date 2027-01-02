@@ -129,7 +129,7 @@ pub(crate) fn bake_damage_types(
 ) {
     let count = registries
         .entries::<DamageType>()
-        .map_or(0, |entries| entries.len());
+        .map_or(0, |entries| entries.names().len());
     let mut rows = vec![DamageTags::empty(); count];
     mark_members(&registries, TAGS, &mut rows);
     let baked = DamageTypeRules::new(rows);

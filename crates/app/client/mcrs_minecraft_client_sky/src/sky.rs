@@ -272,7 +272,7 @@ fn build_sky_environment(
         dimension_type,
         is_flat,
     } = &**current;
-    let type_id = Id::checked(dimension_type.number(), dimension_types.len());
+    let type_id = Id::checked(dimension_type.number(), dimension_types.values().len());
     let file = type_id.and_then(|id| dimension_types.get(id));
     let clock = file.and_then(|file| file.default_clock);
     let min_y = file.map_or(f32::MIN, |file| file.min_y as f32);
@@ -295,7 +295,7 @@ fn build_sky_environment(
         effects = ?key.effects,
         draws = key.draws(),
         clock = ?clock
-            .and_then(|clock| Id::checked(clock.number(), world_clocks.len()))
+            .and_then(|clock| Id::checked(clock.number(), world_clocks.values().len()))
             .and_then(|clock| world_clocks.name(clock))
             .map(ToString::to_string),
         "built the sky environment"

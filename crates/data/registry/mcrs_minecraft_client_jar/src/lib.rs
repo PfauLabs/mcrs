@@ -27,8 +27,6 @@ mod test_data_error;
 mod vanilla_data_error;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 mod vanilla_files;
-#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
-mod vanilla_round_trip;
 #[cfg(target_family = "wasm")]
 mod web;
 
@@ -48,8 +46,6 @@ pub use test_data_error::TestDataError;
 pub use vanilla_data_error::VanillaDataError;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use vanilla_files::{installed_vanilla, vanilla_file, vanilla_files};
-#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
-pub use vanilla_round_trip::assert_vanilla_round_trip;
 #[cfg(target_family = "wasm")]
 pub use web::{Download, pinned_assets, web_objects_size};
 

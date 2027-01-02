@@ -183,10 +183,6 @@ impl Packs {
         self.world_with_meta(name, META, files)
     }
 
-    pub fn zip(self, name: &str, files: &[(&str, &str)]) -> Self {
-        self.with_pack(AvailablePack::zip(name, Some(META.into())), files)
-    }
-
     pub fn world_with_meta(self, name: &str, meta: &str, files: &[(&str, &str)]) -> Self {
         self.with_pack(AvailablePack::directory(name, meta), files)
     }
@@ -205,12 +201,6 @@ impl Packs {
         for (path, content) in files {
             self.files.insert("vanilla", *path, *content);
         }
-        self
-    }
-
-    pub fn feature(mut self, id: &str, meta: Vec<u8>) -> Self {
-        self.selection.enabled.push(id.to_owned());
-        self.available.push(AvailablePack::feature(id, meta));
         self
     }
 
@@ -235,11 +225,6 @@ impl Packs {
         let SelectedStack { stack, .. } = self.stack();
         let builder = RegistriesBuilder::new(declarations.into_iter().collect())?;
         load(builder, &stack, self.files)
-    }
-
-    pub fn reload(self, previous: &Registries) -> Result<(Registries, Diagnostics), Diagnostics> {
-        let SelectedStack { stack, .. } = self.stack();
-        load(RegistriesBuilder::reload(previous), &stack, self.files)
     }
 }
 

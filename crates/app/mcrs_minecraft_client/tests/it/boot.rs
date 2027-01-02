@@ -268,10 +268,10 @@ fn a_client_ends_configuration_with_the_registries_the_server_holds() {
     let types = registries
         .registry::<DimensionTypeFile>()
         .expect("the dimension type registry is received");
-    assert!(!types.is_empty());
+    assert!(!types.values().is_empty());
     for (id, name, _) in types.iter() {
         let dimension = ResourceKeyBuf::<Dimension>::from_location(name.clone());
-        let id = Id::checked(id.number(), types.len()).unwrap();
+        let id = Id::checked(id.number(), types.values().len()).unwrap();
         assert!(
             DimensionAttributes::of_dimension(registries, &dimension, id).is_ok(),
             "every dimension type has the environment its sky is built from: {name}"

@@ -30,7 +30,7 @@ pub(crate) fn section_direct_bits(
         blocks.state_count(),
         registries
             .registry::<BiomeFile>()
-            .map_or(0, mcrs_minecraft_registries::Registry::len),
+            .map_or(0, |registry| registry.values().len()),
     )
 }
 

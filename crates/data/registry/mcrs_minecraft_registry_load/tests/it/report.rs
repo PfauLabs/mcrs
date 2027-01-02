@@ -62,8 +62,8 @@ fn validated() -> Declaration {
         .validate(|registry, registries| {
             let seen = registries
                 .registry::<Damage>()
-                .map(mcrs_minecraft_registries::Registry::len);
-            if seen != Some(registry.len()) {
+                .map(|registry| registry.values().len());
+            if seen != Some(registry.values().len()) {
                 return vec![(0, format!("the context sees {seen:?} entries"))];
             }
             (registry.values().iter().enumerate())

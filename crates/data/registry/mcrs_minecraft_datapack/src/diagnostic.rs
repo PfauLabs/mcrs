@@ -38,9 +38,6 @@ pub enum PackDiagnostic {
         pack: String,
         features: Vec<ResourceLocationBuf>,
     },
-    FeaturePackAppended {
-        pack: String,
-    },
     EmptyStack,
     FilterIgnored {
         pack: String,
@@ -48,7 +45,6 @@ pub enum PackDiagnostic {
     },
     InvalidFileName {
         pack: String,
-        zip: bool,
         namespace: String,
         path: String,
     },
@@ -59,14 +55,12 @@ impl PackDiagnostic {
         match self {
             PackDiagnostic::PackFound { .. }
             | PackDiagnostic::PackNotAppended { .. }
-            | PackDiagnostic::FeaturePackAppended { .. }
             | PackDiagnostic::EmptyStack => Level::Info,
             PackDiagnostic::MissingPack { .. }
             | PackDiagnostic::UnavailablePack { .. }
             | PackDiagnostic::UnknownCompatibility { .. }
             | PackDiagnostic::OverlaySkipped { .. }
-            | PackDiagnostic::PackFeaturesDisabled { .. }
-            | PackDiagnostic::InvalidFileName { zip: true, .. } => Level::Warning,
+            | PackDiagnostic::PackFeaturesDisabled { .. } => Level::Warning,
             PackDiagnostic::FilterIgnored { .. } | PackDiagnostic::InvalidFileName { .. } => {
                 Level::Error
             }
@@ -105,9 +99,6 @@ impl fmt::Display for PackDiagnostic {
                 "new pack {pack} not enabled: it requests disabled features {}",
                 joined(features)
             ),
-            PackDiagnostic::FeaturePackAppended { pack } => {
-                write!(f, "enabled feature pack {pack} for the world's features")
-            }
             PackDiagnostic::EmptyStack => f.write_str("no pack selected, using vanilla"),
             PackDiagnostic::FilterIgnored { pack, reason } => {
                 write!(f, "filter of pack {pack} ignored: {reason}")

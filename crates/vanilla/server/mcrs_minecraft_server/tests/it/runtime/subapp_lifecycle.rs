@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_environment::{ClockTime, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_resource_id::Resolver;
 
@@ -57,9 +58,14 @@ fn dim_sub_apps_are_isolated_worlds_that_come_and_go() {
         let held = world
             .get_resource::<CurrentRegistries>()
             .expect("CurrentRegistries resource present in sub-app");
-        assert!(
-            Registries::ptr_eq(&host_registry, held),
-            "the registries must share the host Arc"
+        let block_names = |registries: &Registries| {
+            let names = registries.names_of(rl!("minecraft:block"));
+            names.map(std::ptr::from_ref)
+        };
+        assert_eq!(
+            block_names(&host_registry),
+            block_names(held),
+            "the registries must share the tables of the host"
         );
         assert!(
             world.get_resource::<Blocks>().is_some(),
@@ -117,6 +123,7 @@ fn world_clock_count(app: &App) -> usize {
         .resource::<CurrentRegistries>()
         .registry::<WorldClock>()
         .expect("the world clock registry is loaded")
+        .values()
         .len()
 }
 

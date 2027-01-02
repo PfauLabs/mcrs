@@ -319,7 +319,7 @@ impl DimensionAttributes {
             .registry::<DimensionTypeFile>()
             .ok_or(EnvironmentError::MissingRegistry("dimension_type"))?;
         let (dimension_type, environment) =
-            Id::checked(dimension_type.number(), dimension_types.len())
+            Id::checked(dimension_type.number(), dimension_types.values().len())
                 .and_then(|id| dimension_types.get(id))
                 .ok_or(EnvironmentError::UnknownDimensionType(
                     dimension_type.number(),
@@ -335,7 +335,7 @@ impl DimensionAttributes {
         Self::build(
             &DimensionEnvironment::of(dimension, &dimension_type, &environment),
             &dimension_timelines,
-            world_clocks.len(),
+            world_clocks.values().len(),
         )
     }
 

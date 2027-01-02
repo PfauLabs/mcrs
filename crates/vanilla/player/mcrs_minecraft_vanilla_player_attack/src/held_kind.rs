@@ -46,7 +46,7 @@ pub(crate) fn is_sword(registries: Option<&CurrentRegistries>, kind: Option<Kind
     };
     registries
         .entries::<Item>()
-        .and_then(|items| Id::<Item>::checked(kind.0, items.len()))
+        .and_then(|items| Id::<Item>::checked(kind.0, items.names().len()))
         .is_some_and(|item| registries.is_tagged(item, SWORDS))
 }
 

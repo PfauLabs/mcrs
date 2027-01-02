@@ -7,8 +7,6 @@ pub enum TestDataError {
     Unavailable(String),
     #[error("{registry}: {message}")]
     Registry { registry: String, message: String },
-    #[error("the data pack ships no {0} files")]
-    Empty(String),
     #[error("{path}: {message}")]
     File { path: String, message: String },
 }

@@ -345,6 +345,11 @@ each step. Section "Migration" and determination 10 give the consequence for ste
 
 ### The builder
 
+Superseded in part (2027-01-02): `RegistriesBuilder::reload` and `previous` no longer exist, and
+`origins` takes no stage. No production code reloads the registries. The design of
+the command `/reload` decides the reload again. Where this RFD describes a reload, it describes
+the deleted code.
+
 The builder is one type and one trait. Both are in `mcrs_minecraft_registries`.
 
 ```rust
@@ -667,9 +672,12 @@ The witness table of section "Fit with RFD 14" has these entry counts after step
 - **`TagEntry` in the load crate.** `mcrs_minecraft_block` would then build the loader and the
   data pack crate.
 - **New import paths for the moved traits in each user.** 87 crates name
-  `mcrs_minecraft_registries` directly. The re-export changes none of them.
+  `mcrs_minecraft_registries` directly. The re-export changes none of them. Superseded: each user
+  now imports `Resolve`, `Resolver`, `ResolveError` and `Namer` from `mcrs_minecraft_resource_id`,
+  and `FromWire` and `WireNames` from `mcrs_minecraft_wire`, because a second path was a shim.
 - **Deletion of `reload`.** It has no production caller. It stays, as `RegistriesBuilder::reload`,
-  because this RFD moves constructors and removes none.
+  because this RFD moves constructors and removes none. Superseded: it is deleted (section "The
+  builder").
 
 ## Settled questions
 

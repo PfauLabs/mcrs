@@ -443,7 +443,7 @@ fn every_sound_set_a_state_names_is_in_the_loaded_registry() {
         .expect("the data pack registries hold minecraft:block_sound_set");
     let resolved = BlockSoundSets::resolve(definitions, |key| {
         let id = registry.by_name(key.location())?;
-        Id::checked(id.number(), registry.len())
+        Id::checked(id.number(), registry.values().len())
     })
     .unwrap_or_else(|e| panic!("{e}"));
     let mut named = 0;

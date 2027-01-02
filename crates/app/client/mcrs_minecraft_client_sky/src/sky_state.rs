@@ -222,6 +222,7 @@ pub(crate) fn test_clock_count() -> usize {
     mcrs_minecraft_registry_fixtures::test_registries()
         .registry::<mcrs_minecraft_environment::WorldClock>()
         .unwrap()
+        .values()
         .len()
 }
 

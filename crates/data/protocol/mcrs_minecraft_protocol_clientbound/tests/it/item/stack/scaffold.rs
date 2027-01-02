@@ -100,7 +100,7 @@ fn a_holder_set_naming_what_the_receiver_lacks_fails_the_packet() {
     let mut unknown_tag = vec![0, 13];
     unknown_tag.extend(b"minecraft:zzz");
     let mut unassigned = vec![2];
-    let blocks = registries().entries::<Block>().unwrap().len();
+    let blocks = registries().entries::<Block>().unwrap().names().len();
     VarInt(i32::try_from(blocks).unwrap())
         .encode(&mut unassigned)
         .unwrap();

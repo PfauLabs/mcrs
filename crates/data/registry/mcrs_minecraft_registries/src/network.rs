@@ -35,8 +35,7 @@ impl NetworkSnapshot {
             if table.key.namespace() != "minecraft" {
                 continue;
             }
-            let tags =
-                (table.tags.resolved().next().is_some()).then_some((&table.key, &*table.tags));
+            let tags = (table.tags.iter().next().is_some()).then_some((&table.key, &*table.tags));
             match &table.kind {
                 Kind::Fixed => static_tags.extend(tags),
                 Kind::Data(codec) if codec.synced() => {
@@ -92,7 +91,7 @@ fn registry_data(
         });
         return None;
     };
-    let origins = registries.origins(table.stage);
+    let origins = registries.origins();
     let mut entries = Vec::with_capacity(table.names.len());
     for (number, name) in table.names.numbered() {
         let mut data = Vec::new();
@@ -132,8 +131,8 @@ fn update_tags(tagged: &[(&ResourceLocationBuf, &TagTable)]) -> Box<[u8]> {
     var_int(&mut out, tagged.len());
     for (registry, table) in tagged {
         string(&mut out, registry.as_str());
-        var_int(&mut out, table.resolved().count());
-        for (_, name, members) in table.resolved() {
+        var_int(&mut out, table.iter().count());
+        for (_, name, members) in table.iter() {
             string(&mut out, name.as_str());
             var_int(&mut out, members.len());
             for &member in members {

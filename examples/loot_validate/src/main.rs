@@ -125,7 +125,6 @@ fn named_pack(diagnostic: &Diagnostic) -> Option<&str> {
             | PackDiagnostic::PackFeaturesDisabled { pack, .. }
             | PackDiagnostic::PackFound { pack }
             | PackDiagnostic::PackNotAppended { pack, .. }
-            | PackDiagnostic::FeaturePackAppended { pack }
             | PackDiagnostic::FilterIgnored { pack, .. }
             | PackDiagnostic::InvalidFileName { pack, .. },
         )

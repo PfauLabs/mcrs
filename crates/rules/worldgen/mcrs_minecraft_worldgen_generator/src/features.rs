@@ -65,7 +65,7 @@ pub(crate) fn biome_set(registries: &Registries, names: &[ResourceLocationBuf]) 
     let Some(biomes) = registries.registry::<BiomeFile>() else {
         return FixedBitSet::new();
     };
-    let mut set = FixedBitSet::with_capacity(biomes.len());
+    let mut set = FixedBitSet::with_capacity(biomes.values().len());
     set.extend(
         names
             .iter()

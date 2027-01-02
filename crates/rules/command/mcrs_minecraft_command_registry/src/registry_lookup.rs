@@ -145,7 +145,7 @@ impl<'a> RegistryLookup<'a> {
 
     pub fn dimension_clock(&self) -> Option<DimensionClock<'a>> {
         let types = self.registries?.registry::<DimensionTypeFile>()?;
-        let id = Id::checked(self.dimension_type?.number(), types.len())?;
+        let id = Id::checked(self.dimension_type?.number(), types.values().len())?;
         Some(DimensionClock {
             dimension_type: types.name(id),
             clock: types.get(id)?.default_clock,

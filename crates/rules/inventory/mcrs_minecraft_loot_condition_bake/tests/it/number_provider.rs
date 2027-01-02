@@ -652,12 +652,12 @@ fn reg_fld_722_the_vanilla_named_entries_bake() {
     assert!(
         registries
             .registry::<IntProviderFile>()
-            .is_some_and(|ints| !ints.is_empty())
+            .is_some_and(|ints| !ints.values().is_empty())
     );
     assert!(
         registries
             .registry::<FloatProviderFile>()
-            .is_some_and(|floats| !floats.is_empty())
+            .is_some_and(|floats| !floats.values().is_empty())
     );
     let issues = bake_named_entries(&test_corpus().0.0, registries, test_item_table())
         .expect("the loot registries are declared")

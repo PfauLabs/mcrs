@@ -124,7 +124,7 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
     include: impl Fn(&str) -> bool,
 ) {
     let presets = test_registries().registry::<WorldPreset>().unwrap();
-    assert!(presets.len() > 1, "the shipped presets are loaded");
+    assert!(presets.values().len() > 1, "the shipped presets are loaded");
 
     let mut ran = false;
     for (_, name, _) in presets.iter() {

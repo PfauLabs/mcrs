@@ -385,6 +385,7 @@ fn a_join_and_a_dimension_change_send_their_packets_as_the_client_needs_them() {
         .resource::<CurrentRegistries>()
         .registry::<WorldClock>()
         .unwrap()
+        .values()
         .len();
     assert!(registered > 0);
 

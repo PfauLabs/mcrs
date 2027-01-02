@@ -95,7 +95,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         seed,
     );
     let biome = self::biome_id(test_registries(), biome_id).unwrap();
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().len());
+    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().values().len());
     mask.insert(biome.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),

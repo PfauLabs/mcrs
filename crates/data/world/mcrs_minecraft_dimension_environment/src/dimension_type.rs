@@ -93,7 +93,7 @@ pub fn dimension_type_of(
     id: Id<DimensionTypeKey>,
 ) -> Option<&DimensionTypeFile> {
     let types = registries.registry::<DimensionTypeFile>()?;
-    types.get(Id::checked(id.number(), types.len())?)
+    types.get(Id::checked(id.number(), types.values().len())?)
 }
 
 impl mcrs_minecraft_resource::RegistryValue for DimensionTypeFile {
