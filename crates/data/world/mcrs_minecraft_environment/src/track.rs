@@ -15,9 +15,9 @@ use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttri
 use mcrs_minecraft_environment_modifier::Operation;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Keyframe {
-    pub ticks: u32,
-    pub argument: Argument,
+struct Keyframe {
+    ticks: u32,
+    argument: Argument,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -49,7 +49,7 @@ struct Segment {
 }
 
 impl Track {
-    pub(crate) fn new(
+    fn new(
         attribute: EnvironmentAttribute,
         modifier: Operation,
         keyframes: Vec<Keyframe>,
@@ -75,16 +75,6 @@ impl Track {
     #[must_use]
     pub fn modifier(&self) -> Operation {
         self.modifier
-    }
-
-    #[must_use]
-    pub fn ease(&self) -> Easing {
-        self.ease
-    }
-
-    #[must_use]
-    pub fn keyframes(&self) -> &[Keyframe] {
-        &self.keyframes
     }
 
     fn build_segments(&self) -> Vec<Segment> {

@@ -78,7 +78,7 @@ pub(crate) struct Table {
 pub struct Registries {
     tables: Arc<Vec<Table>>,
     index: Arc<hashbrown::HashMap<ResourceLocationBuf, usize>>,
-    pub(crate) origins: Arc<[Origin]>,
+    origins: Arc<[Origin]>,
 }
 
 impl Registries {

@@ -1,11 +1,3 @@
-#[cfg(feature = "bevy")]
-use bevy_ecs::prelude::Resource;
-use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_resource_id::Id;
-
-use crate::Timeline;
-use mcrs_minecraft_environment_key::registry_keys::WorldClock;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClockTimeMarker {
     pub ticks: u32,
@@ -37,48 +29,5 @@ impl ClockTimeMarker {
             }
             None => ticks,
         }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-struct Entry {
-    clock: Id<WorldClock>,
-    name: ResourceLocationBuf,
-    marker: ClockTimeMarker,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-#[cfg_attr(feature = "bevy", derive(Resource))]
-pub struct ClockTimeMarkers(Vec<Entry>);
-
-impl ClockTimeMarkers {
-    #[must_use]
-    pub fn new(timelines: &[Timeline]) -> Self {
-        ClockTimeMarkers(
-            timelines
-                .iter()
-                .flat_map(|timeline| {
-                    timeline.time_markers.iter().map(|(name, marker)| Entry {
-                        clock: timeline.clock,
-                        name: name.clone(),
-                        marker: ClockTimeMarker {
-                            ticks: marker.ticks,
-                            period_ticks: timeline.period_ticks,
-                            show_in_commands: marker.show_in_commands,
-                        },
-                    })
-                })
-                .collect(),
-        )
-    }
-
-    pub fn of_clock(
-        &self,
-        clock: Id<WorldClock>,
-    ) -> impl Iterator<Item = (&ResourceLocationBuf, &ClockTimeMarker)> {
-        self.0
-            .iter()
-            .filter(move |entry| entry.clock == clock)
-            .map(|entry| (&entry.name, &entry.marker))
     }
 }

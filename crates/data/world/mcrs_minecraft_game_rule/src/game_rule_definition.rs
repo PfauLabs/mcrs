@@ -17,16 +17,6 @@ pub enum GameRuleValueType {
     Int { default: i32, min: i32, max: i32 },
 }
 
-impl GameRuleValueType {
-    #[must_use]
-    pub const fn accepts(self, value: i32) -> bool {
-        match self {
-            Self::Bool { .. } => value == 0 || value == 1,
-            Self::Int { min, max, .. } => min <= value && value <= max,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameRuleDefinition {
     pub category: GameRuleCategory,

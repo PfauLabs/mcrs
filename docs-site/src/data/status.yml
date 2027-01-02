@@ -191,12 +191,12 @@
 - id: library
   title: { en: Crates as a library, ru: Крейты как библиотека }
   works:
-    en: "{crates} crates. Library examples in examples/, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window. Rule presets are available as a standalone library API."
-    ru: "Крейтов: {crates}. Примеры библиотеки в examples/, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна. Пресеты правил доступны через отдельный библиотечный API."
+    en: "{crates} crates. Library examples in examples/, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window."
+    ru: "Крейтов: {crates}. Примеры библиотеки в examples/, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна."
   missing:
-    en: "Nothing is published on crates.io, the server, lobby and arena examples are not written, and the API is not stable. Rule presets are not wired into gameplay. No automatic check confirms that a crate builds without Bevy, without std or for wasm32."
-    ru: "На crates.io ничего не опубликовано, примеров сервера, лобби и арены нет, API не стабилен. Пресеты правил не подключены к геймплею. Сборку крейта без Bevy, без std и под wasm32 автоматически ничто не подтверждает."
+    en: "Nothing is published on crates.io, the server, lobby and arena examples are not written, and the API is not stable. No automatic check confirms that a crate builds without Bevy, without std or for wasm32."
+    ru: "На crates.io ничего не опубликовано, примеров сервера, лобби и арены нет, API не стабилен. Сборку крейта без Bevy, без std и под wasm32 автоматически ничто не подтверждает."
   state: partial
   issues: [180, 287, 321, 299, 669, 677]
-  evidence: "examples/README.md; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs"
+  evidence: "examples/README.md"
   verified: 2026-12-23

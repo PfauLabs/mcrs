@@ -18,8 +18,7 @@ use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_registries::{
     BlockLoadError, WorldClockPlugin, load_block_definitions, load_item_definitions, load_items,
 };
-use mcrs_minecraft_environment::Timeline;
-use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClocks};
+use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
@@ -133,7 +132,7 @@ impl Plugin for ClientRegistriesPlugin {
                     clear_derived_tables
                         .in_set(SessionSet::Clear)
                         .run_if(session_boundary),
-                    (derive_clock_markers, build_collision_tables)
+                    build_collision_tables
                         .in_set(SessionSet::Derive)
                         .run_if(resource_exists_and_changed::<CurrentRegistries>),
                 ),
@@ -361,7 +360,6 @@ fn clear_derived_tables(
     commands.remove_resource::<CurrentRegistries>();
     commands.remove_resource::<Items>();
     commands.remove_resource::<ItemTable>();
-    commands.remove_resource::<ClockTimeMarkers>();
     commands.remove_resource::<ClientPhysicsTables>();
     if !clocks.is_empty() {
         *clocks = WorldClocks::default();
@@ -369,15 +367,6 @@ fn clear_derived_tables(
     for connection in &connections {
         commands.entity(connection).remove::<PlayPhase>();
     }
-}
-
-fn derive_clock_markers(registries: Res<CurrentRegistries>, mut commands: Commands) {
-    let Some(timelines) = registries.registry::<Timeline>() else {
-        error!("the session registries hold no timelines to read time markers from");
-        commands.remove_resource::<ClockTimeMarkers>();
-        return;
-    };
-    commands.insert_resource(ClockTimeMarkers::new(timelines.values()));
 }
 
 #[cfg(test)]
