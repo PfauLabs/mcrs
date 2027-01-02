@@ -14,7 +14,7 @@ pub enum Mirror {
 impl Mirror {
     pub const ALL: [Mirror; 3] = [Mirror::None, Mirror::LeftRight, Mirror::FrontBack];
 
-    pub const fn legacy_name(self) -> &'static str {
+    pub(crate) const fn legacy_name(self) -> &'static str {
         match self {
             Mirror::None => "NONE",
             Mirror::LeftRight => "LEFT_RIGHT",
@@ -22,7 +22,7 @@ impl Mirror {
         }
     }
 
-    pub const fn axis(self) -> Option<Axis> {
+    pub(crate) const fn axis(self) -> Option<Axis> {
         match self {
             Mirror::None => None,
             Mirror::LeftRight => Some(Axis::Z),

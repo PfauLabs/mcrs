@@ -12305,6 +12305,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_item_table",
+ "mcrs_minecraft_location_predicate",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_protocol",

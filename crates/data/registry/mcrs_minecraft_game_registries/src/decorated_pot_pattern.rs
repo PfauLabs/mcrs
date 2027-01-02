@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DecoratedPotPattern {
+pub(crate) struct DecoratedPotPattern {
     pub asset_id: ResourceLocationBuf,
 }
 

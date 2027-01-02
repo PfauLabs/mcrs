@@ -31,7 +31,7 @@ pub enum RecordCompression {
 
 impl RecordCompression {
     #[must_use]
-    pub fn id(self) -> u8 {
+    pub(crate) fn id(self) -> u8 {
         match self {
             Self::Zlib => 2,
             Self::Uncompressed => 3,

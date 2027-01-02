@@ -1,3 +1,4 @@
+use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
 use mcrs_minecraft_text::{Text, TextTypes};
@@ -21,7 +22,7 @@ impl mcrs_minecraft_resource::RegistryValue for ChatType {
 pub struct ChatDecoration<M: Refs = Resolved> {
     pub translation_key: String,
     pub parameters: Vec<ChatParameter>,
-    #[serde(default, skip_serializing_if = "Style::is_empty")]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub style: Style<M>,
 }
 

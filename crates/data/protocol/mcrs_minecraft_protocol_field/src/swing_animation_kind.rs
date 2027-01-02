@@ -10,7 +10,7 @@ pub enum SwingAnimationKind {
 }
 
 impl SwingAnimationKind {
-    pub const ALL: [Self; 3] = [Self::None, Self::Whack, Self::Stab];
+    const ALL: [Self; 3] = [Self::None, Self::Whack, Self::Stab];
 }
 
 impl Encode for SwingAnimationKind {

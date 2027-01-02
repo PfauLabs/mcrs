@@ -95,8 +95,8 @@ pub struct BlockStateData {
 }
 
 impl BlockStateData {
-    pub const SHADED_OCCLUSION_SHADE: f32 = 0.2;
-    pub const OPEN_OCCLUSION_SHADE: f32 = 1.0;
+    const SHADED_OCCLUSION_SHADE: f32 = 0.2;
+    const OPEN_OCCLUSION_SHADE: f32 = 1.0;
 
     #[must_use]
     pub fn occlusion_shade(&self) -> f32 {
@@ -305,7 +305,7 @@ impl BlockDefinitions {
             .copied()
     }
 
-    pub fn table_bytes(&self) -> usize {
+    fn table_bytes(&self) -> usize {
         let states = self.states.len() * size_of::<BlockStateData>()
             + self.owners.len() * size_of::<Id<Block>>();
         let shapes: usize = self

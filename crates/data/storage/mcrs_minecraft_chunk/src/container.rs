@@ -154,7 +154,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
         self.packed_index_words(bits).collect()
     }
 
-    pub fn packed_index_words(&self, bits: Bits) -> impl Iterator<Item = i64> + '_ {
+    pub(crate) fn packed_index_words(&self, bits: Bits) -> impl Iterator<Item = i64> + '_ {
         debug_assert!(
             bits.get() >= PackedArray::bits_for(self.entries.len()),
             "{} bits do not index a palette of {} entries",

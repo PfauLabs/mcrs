@@ -30,15 +30,18 @@ mod vanilla_files;
 #[cfg(target_family = "wasm")]
 mod web;
 
-pub use asset_object::{AssetObject, INDEX_OBJECTS, OBJECTS};
+pub use asset_object::{AssetObject, OBJECTS};
 #[cfg(not(target_family = "wasm"))]
 pub use data::{ClientJar, english, vanilla_pack};
-pub use fonts::{FontHint, font_files};
+pub use fonts::FontHint;
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use fonts::font_files;
 pub use jar_error::JarError;
 #[cfg(not(target_family = "wasm"))]
 pub use native::*;
 pub use pinned_layer::{ObjectFailure, PinnedGroup, PinnedLayer};
-pub use resource::{is_resource, is_web_resource};
+pub use resource::is_resource;
+pub(crate) use resource::is_web_resource;
 pub use schedule::Stepped;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use test_data_error::TestDataError;

@@ -24,7 +24,7 @@ pub struct DamageSource<E> {
 
 impl<E: PartialEq> DamageSource<E> {
     #[must_use]
-    pub fn is_direct(&self) -> bool {
+    fn is_direct(&self) -> bool {
         self.direct_entity == self.causing_entity
     }
 }

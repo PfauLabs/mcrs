@@ -39,6 +39,7 @@ mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_dev_machine.workspace = true
+mcrs_minecraft_location_predicate.workspace = true
 mcrs_minecraft_registry_load.workspace = true
 mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_resource_id.workspace = true

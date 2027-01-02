@@ -35,7 +35,7 @@ pub struct Profile {
 }
 
 impl Profile {
-    pub fn named(name: &str) -> Result<Self, ProfileError<'_>> {
+    pub(crate) fn named(name: &str) -> Result<Self, ProfileError<'_>> {
         Ok(Profile {
             profile: ProfileIdentity::Partial {
                 name: Some(player_name(name)?),

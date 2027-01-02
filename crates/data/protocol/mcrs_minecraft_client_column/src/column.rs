@@ -62,7 +62,7 @@ impl Column {
     }
 
     #[must_use]
-    pub fn with_signs(mut self, signs: Vec<SignEntity>) -> Column {
+    fn with_signs(mut self, signs: Vec<SignEntity>) -> Column {
         self.signs = signs;
         self
     }

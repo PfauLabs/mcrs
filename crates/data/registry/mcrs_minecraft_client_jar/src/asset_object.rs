@@ -13,18 +13,18 @@ pub struct AssetObject<'a> {
     pub size: u64,
 }
 
-pub const INDEX_OBJECTS: &[AssetObject<'static>] =
+pub(crate) const INDEX_OBJECTS: &[AssetObject<'static>] =
     &include!(concat!(env!("OUT_DIR"), "/index_objects.rs"));
 
 pub(crate) const BEDROCK_OBJECTS: &[AssetObject<'static>] =
     &include!(concat!(env!("OUT_DIR"), "/bedrock_objects.rs"));
 
 impl AssetObject<'_> {
-    pub fn directory(&self) -> &str {
+    pub(crate) fn directory(&self) -> &str {
         self.sha1.get(..2).unwrap_or_default()
     }
 
-    pub fn holds(&self, bytes: &[u8]) -> bool {
+    pub(crate) fn holds(&self, bytes: &[u8]) -> bool {
         bytes.len() as u64 == self.size && sha1_hex(bytes) == self.sha1
     }
 }

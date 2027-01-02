@@ -89,7 +89,7 @@ pub struct ClientboundUpdateTags<'a> {
 pub struct ServerboundClientInformation<'a>(pub ClientInformation<'a>);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
-pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);
+pub struct ServerboundCookieResponse<'a>(pub CookieResponse<'a>);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundCustomPayload<'a>(ServerboundPayload<'a>);
@@ -101,10 +101,10 @@ pub struct ServerboundFinishConfiguration;
 pub struct ServerboundKeepAlive(pub KeepAlive);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
-pub struct ServerboundPong(Pong);
+pub struct ServerboundPong(pub Pong);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
-pub struct ServerboundResourcePack(ResourcePack);
+pub struct ServerboundResourcePack(pub ResourcePack);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundSelectKnownPacks<'a> {

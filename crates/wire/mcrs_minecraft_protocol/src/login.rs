@@ -88,4 +88,4 @@ pub struct ServerboundLoginAcknowledged;
 pub struct ServerboundOptionsApplied;
 
 #[derive(Clone, Debug, Encode, Decode)]
-pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);
+pub struct ServerboundCookieResponse<'a>(pub CookieResponse<'a>);

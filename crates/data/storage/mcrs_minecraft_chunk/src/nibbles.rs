@@ -25,7 +25,7 @@ impl SectionNibbles {
     }
 
     #[inline]
-    pub const fn index(x: usize, y: usize, z: usize) -> usize {
+    pub(crate) const fn index(x: usize, y: usize, z: usize) -> usize {
         debug_assert!(x < SectionPos::SIZE && y < SectionPos::SIZE && z < SectionPos::SIZE);
         (y << (SectionPos::BITS * 2)) | (z << SectionPos::BITS) | x
     }

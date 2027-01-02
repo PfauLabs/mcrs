@@ -73,7 +73,7 @@ impl<M: Refs> Timeline<M> {
     }
 
     #[must_use]
-    pub fn synced(mut self) -> Self {
+    fn synced(mut self) -> Self {
         self.tracks.retain(|attribute, _| info(*attribute).syncable);
         self
     }

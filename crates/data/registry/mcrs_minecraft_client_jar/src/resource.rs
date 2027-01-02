@@ -37,7 +37,7 @@ pub(crate) fn web_rule() -> String {
 }
 
 #[must_use]
-pub fn is_web_resource(path: &str) -> bool {
+pub(crate) fn is_web_resource(path: &str) -> bool {
     is_resource(path)
         && path
             .split_once('/')

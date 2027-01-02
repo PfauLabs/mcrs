@@ -177,7 +177,7 @@ pub struct ModelBox {
 }
 
 impl ModelBox {
-    pub const FULL_CUBE: ModelBox = ModelBox {
+    pub(crate) const FULL_CUBE: ModelBox = ModelBox {
         origin: [-8.0, 0.0, -8.0],
         size: [16.0, 16.0, 16.0],
     };
@@ -266,7 +266,7 @@ pub enum ItemSelector {
 }
 
 impl DestructibleByMining {
-    pub const INDESTRUCTIBLE: f32 = -1.0;
+    const INDESTRUCTIBLE: f32 = -1.0;
 }
 
 impl<'de> Deserialize<'de> for DestructibleByMining {
@@ -477,7 +477,7 @@ pub enum NoteBlockInstrument {
 }
 
 impl NoteBlockInstrument {
-    pub const fn works_above_note_block(self) -> bool {
+    const fn works_above_note_block(self) -> bool {
         matches!(
             self,
             NoteBlockInstrument::Zombie
@@ -490,7 +490,7 @@ impl NoteBlockInstrument {
         )
     }
 
-    pub fn serialized_name(self) -> String {
+    fn serialized_name(self) -> String {
         serde_json::to_value(self)
             .ok()
             .and_then(|value| value.as_str().map(str::to_owned))
@@ -609,7 +609,7 @@ components! {
     "mcrs:opens_menu" => opens_menu: bool,
 }
 
-pub const OPTIONAL_COMPONENTS: &[&str] = &[
+const OPTIONAL_COMPONENTS: &[&str] = &[
     "mcrs:fluid_state",
     "mcrs:experience_drop",
     "minecraft:loot",

@@ -361,7 +361,7 @@ impl Default for VecDelta {
 impl VecDelta {
     const MIN_ENCODED_STEP_LEN: usize = 7;
 
-    pub fn step_count(&self) -> i32 {
+    fn step_count(&self) -> i32 {
         match self {
             Self::Linear(_) => 0,
             Self::Stepped { steps, .. } => steps.len() as i32,

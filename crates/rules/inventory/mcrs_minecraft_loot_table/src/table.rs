@@ -463,12 +463,12 @@ fn choose<R: Random>(candidates: &mut Vec<Candidate>, random: &mut R) -> Option<
 mod tests {
     use super::*;
     use mcrs_minecraft_item_table::ItemTable;
-    use mcrs_minecraft_location_predicate::BlockHost;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
     use mcrs_minecraft_loot_condition::LootContext;
     use mcrs_minecraft_loot_condition_bake::add_loot_conditions;
     use mcrs_minecraft_loot_condition_bake::bake_named_entries;
     use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+    use mcrs_minecraft_registry_fixtures::empty_block_host;
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries_with};
     use mcrs_minecraft_resource_id::Id;
 
@@ -489,7 +489,7 @@ mod tests {
             inputs: LootInputs {
                 named: &named,
                 context: &context,
-                world: &BlockHost::<_, ()>::new(|_| None),
+                world: &empty_block_host(),
             },
             rules: &rules,
         };

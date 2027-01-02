@@ -9,7 +9,7 @@ use serde::de::value;
 use crate::read_error::AttributeReadError;
 
 #[must_use]
-pub fn rgb_hex([red, green, blue]: [f32; 3]) -> String {
+pub(crate) fn rgb_hex([red, green, blue]: [f32; 3]) -> String {
     hex(&[red, green, blue])
 }
 

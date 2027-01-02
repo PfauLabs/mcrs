@@ -12,13 +12,13 @@ use mcrs_minecraft_wire::Sink;
 use mcrs_minecraft_wire::{Bounded, Decode, Encode};
 
 pub const BRAND_CHANNEL: ResourceLocation<'static> = rl!("minecraft:brand");
-pub const MOD_LIST_CHANNEL: ResourceLocation<'static> = rl!("minecraft:mod_list");
+const MOD_LIST_CHANNEL: ResourceLocation<'static> = rl!("minecraft:mod_list");
 
 pub const MAX_CLIENTBOUND_PAYLOAD: usize = 0x100000;
 pub const MAX_SERVERBOUND_PAYLOAD: usize = 32767;
-pub const MAX_MOD_ENTRIES: usize = 8192;
-pub const MAX_PROPERTIES: usize = 32;
-pub const MAX_PROPERTY_CHARS: usize = 128;
+const MAX_MOD_ENTRIES: usize = 8192;
+const MAX_PROPERTIES: usize = 32;
+const MAX_PROPERTY_CHARS: usize = 128;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
 pub struct Brand<'a> {
@@ -211,7 +211,7 @@ pub enum ResourcePackStatus {
     Discarded,
 }
 
-pub const MAX_CLICK_PAYLOAD: usize = 65536;
+const MAX_CLICK_PAYLOAD: usize = 65536;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct CustomClickAction<'a> {
@@ -248,7 +248,7 @@ impl<'a> Decode<'a> for CustomClickAction<'a> {
     }
 }
 
-pub const MAX_COOKIE_PAYLOAD: usize = 5 * 1024;
+const MAX_COOKIE_PAYLOAD: usize = 5 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode, Into)]
 pub struct CookieResponse<'a> {

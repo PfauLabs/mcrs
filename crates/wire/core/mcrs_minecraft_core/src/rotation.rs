@@ -22,7 +22,7 @@ impl Rotation {
         Rotation::Counterclockwise90,
     ];
 
-    pub const fn legacy_name(self) -> &'static str {
+    pub(crate) const fn legacy_name(self) -> &'static str {
         match self {
             Rotation::None => "NONE",
             Rotation::Clockwise90 => "CLOCKWISE_90",

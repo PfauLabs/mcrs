@@ -52,7 +52,7 @@ struct DamageTest {
 
 impl BakedComponentPredicate {
     #[must_use]
-    pub fn present(kind: DataComponentType) -> Self {
+    fn present(kind: DataComponentType) -> Self {
         Self(ComponentTest::Present(kind))
     }
 

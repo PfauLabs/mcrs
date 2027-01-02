@@ -2,12 +2,12 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
-use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table_bake::{LootProblem, LootTableFile};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+use mcrs_minecraft_registry_fixtures::empty_block_host;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::fixture::{context, item, names, roll, state, stream, tool};
@@ -27,13 +27,7 @@ fn fresh(name: &str) -> XoroshiroRandom {
 }
 
 fn roll_in(name: &str, context: &LootContext<'_, ()>) -> (Vec<Option<ItemStack>>, XoroshiroRandom) {
-    roll(
-        &ADDED.1,
-        added_table(name),
-        context,
-        &BlockHost::<_, ()>::new(|_| None),
-        0,
-    )
+    roll(&ADDED.1, added_table(name), context, &empty_block_host(), 0)
 }
 
 fn with_luck(luck: f32) -> LootContext<'static, ()> {

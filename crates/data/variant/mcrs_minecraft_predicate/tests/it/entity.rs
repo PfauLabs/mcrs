@@ -3,7 +3,7 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
-use mcrs_minecraft_location_predicate::{BlockHost, LocationView};
+use mcrs_minecraft_location_predicate::LocationView;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{
@@ -11,6 +11,7 @@ use mcrs_minecraft_predicate::{
     PredicateScratch,
 };
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_registry_fixtures::empty_block_host;
 use mcrs_minecraft_registry_fixtures::{
     RegistryLookup, block_state, corpus, registry_id, sword, test_registries,
 };
@@ -498,16 +499,10 @@ fn a_test_without_its_host_value_fails_pred_gen_004() {
         r#"{"slots": {"contents": {}}}"#,
     ];
     for json in passing {
-        assert!(
-            passes(json, &BlockHost::<_, ()>::new(|_| None), Some(())),
-            "{json}"
-        );
+        assert!(passes(json, &empty_block_host(), Some(())), "{json}");
     }
     for json in failing {
-        assert!(
-            !passes(json, &BlockHost::<_, ()>::new(|_| None), Some(())),
-            "{json}"
-        );
+        assert!(!passes(json, &empty_block_host(), Some(())), "{json}");
     }
 }
 
