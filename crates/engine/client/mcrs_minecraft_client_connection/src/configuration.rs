@@ -5,11 +5,13 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::prelude::{Commands, On, Query, Res};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::world::World;
+use bevy_ecs::world::{EntityWorldMut, World};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, VanillaPack};
+use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, Cookies, VanillaPack};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::configuration::{
+    ServerboundAcceptCodeOfConduct, ServerboundFinishConfiguration,
+};
 use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::table::Row;
@@ -38,13 +40,23 @@ pub fn finish_configuration(mut commands: Commands, connection: Entity) {
     });
 }
 
+pub fn accept_code_of_conduct(mut commands: Commands, connection: Entity) {
+    commands
+        .entity(connection)
+        .queue_silenced(|mut entity: EntityWorldMut| {
+            if let Some(mut client) = entity.get_mut::<ClientConnection>() {
+                client.raw.write_packet(&ServerboundAcceptCodeOfConduct);
+            }
+        });
+}
+
 pub(crate) fn on_configuration_packet<R: Row>(
     event: On<Received<R>>,
-    mut connections: Query<(&mut ClientConnection, &mut Configuration)>,
+    mut connections: Query<(&mut ClientConnection, &mut Configuration, &mut Cookies)>,
     holds_vanilla: Option<Res<HoldsVanillaPack>>,
     mut commands: Commands,
 ) {
-    let Ok((mut connection, mut collected)) = connections.get_mut(event.entity) else {
+    let Ok((mut connection, mut collected, mut cookies)) = connections.get_mut(event.entity) else {
         return;
     };
     match collected.read(
@@ -55,6 +67,7 @@ pub(crate) fn on_configuration_packet<R: Row>(
         } else {
             VanillaPack::Absent
         },
+        &mut cookies,
         &mut *connection.raw,
     ) {
         Ok(ConfigurationStep::Pending) => {}

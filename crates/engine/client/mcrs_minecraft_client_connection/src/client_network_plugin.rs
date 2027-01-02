@@ -87,6 +87,12 @@ pub(crate) fn add_packet_observers(app: &mut App) {
     );
     app.add_observer(on_configuration_packet::<configuration::ClientboundUpdateTags<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundKeepAlive>);
+    app.add_observer(on_configuration_packet::<configuration::ClientboundPing>);
+    app.add_observer(on_configuration_packet::<configuration::ClientboundStoreCookie<'static>>);
+    app.add_observer(on_configuration_packet::<configuration::ClientboundCookieRequest<'static>>);
+    app.add_observer(
+        on_configuration_packet::<configuration::ClientboundResourcePackPush<'static>>,
+    );
     app.add_observer(on_configuration_packet::<configuration::ClientboundDisconnect<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundFinishConfiguration>);
     app.add_observer(on_disconnect);
@@ -98,12 +104,12 @@ pub(crate) fn add_packet_observers(app: &mut App) {
 #[cfg(not(target_family = "wasm"))]
 mod tests {
     use super::*;
-    use crate::configuration::{RegistriesReceived, finish_configuration};
+    use crate::configuration::{RegistriesReceived, accept_code_of_conduct, finish_configuration};
     use crate::connection::ClientConnection;
     use crate::connection_end::ConnectionEnd;
     use crate::join::{ClientSession, PendingJoin};
     use bevy_ecs::entity::Entity;
-    use bevy_ecs::prelude::{Commands, On, Query, ResMut, With};
+    use bevy_ecs::prelude::{Commands, On, Query, ResMut};
     use bevy_ecs::resource::Resource;
     use bytes::Bytes;
     use mcrs_minecraft_client_fixtures::Server;
@@ -112,15 +118,23 @@ mod tests {
     use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_engine_packet_events::Received;
     use mcrs_minecraft_item_stack_fixtures::raw_text;
-    use mcrs_minecraft_network::join::Configuration;
+    use mcrs_minecraft_network::join::{Configuration, Cookies};
     use mcrs_minecraft_network::{Inbound, InboundSender, Instant, ReceivedPacket};
     use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::EndpointProfile;
     use mcrs_minecraft_protocol::Packet;
+    use mcrs_minecraft_protocol::common::{
+        CookieRequest, CookieResponse, Ping, Pong, ResourcePack, ResourcePackStatus,
+    };
     use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
     use mcrs_minecraft_protocol::configuration::Entry;
     use mcrs_minecraft_protocol::configuration::KnownPack;
-    use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
+    use mcrs_minecraft_protocol::configuration::{
+        ClientboundCodeOfConduct, ClientboundCookieRequest, ClientboundPing,
+        ClientboundResourcePackPush, ClientboundStoreCookie, ServerboundAcceptCodeOfConduct,
+        ServerboundCookieResponse, ServerboundFinishConfiguration, ServerboundPong,
+        ServerboundResourcePack,
+    };
     use mcrs_minecraft_protocol::configuration::{
         ClientboundFinishConfiguration, ClientboundRegistryData, ClientboundSelectKnownPacks,
         ClientboundUpdateEnabledFeatures, ClientboundUpdateTags, RegistryTags, TagGroup,
@@ -131,8 +145,10 @@ mod tests {
     use mcrs_minecraft_protocol::game::{
         ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
     };
+    use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation, rl};
     use mcrs_minecraft_text::Text;
+    use mcrs_minecraft_wire::Bounded;
     use mcrs_minecraft_wire::Decode;
     use mcrs_minecraft_wire::Encode;
     use mcrs_minecraft_wire::VarInt;
@@ -226,9 +242,7 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn a_disconnect_packet_in_the_first_configuration_kicks_the_client() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    fn joining(listener: &TcpListener) -> App {
         let mut app = App::new();
         app.add_plugins(ClientNetworkPlugin {
             holds_vanilla_pack: false,
@@ -242,31 +256,172 @@ mod tests {
             view_distance: 8,
         });
         app.update();
-        let session = app
-            .world_mut()
-            .query_filtered::<Entity, With<PendingJoin>>()
-            .single(app.world())
-            .unwrap();
-        let mut server = Server::log_in(&listener).unwrap();
-        server
-            .send(&ConfigurationDisconnect {
-                reason: raw_text(&<Text>::plain("You are banned")).expect("the text encodes"),
-            })
-            .unwrap();
-        let end = app
-            .world_mut()
-            .entity_mut(session)
-            .take::<PendingJoin>()
-            .unwrap()
-            .joined
-            .blocking_recv()
-            .unwrap()
-            .err()
-            .unwrap();
+        app
+    }
+
+    fn served<T: Send>(
+        app: &mut App,
+        listener: &TcpListener,
+        server: impl FnOnce(&mut Server) -> T + Send,
+    ) -> T {
+        std::thread::scope(|scope| {
+            let serving = scope.spawn(|| {
+                let mut connected = Server::log_in(listener).unwrap();
+                for _ in 0..4 {
+                    connected.next_frame().unwrap();
+                }
+                server(&mut connected)
+            });
+            while !serving.is_finished() {
+                app.update();
+                std::thread::yield_now();
+            }
+            serving.join().unwrap()
+        })
+    }
+
+    #[test]
+    fn a_disconnect_packet_in_the_first_configuration_kicks_the_client() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut app = joining(&listener);
+        served(&mut app, &listener, |server| {
+            server
+                .send(&ConfigurationDisconnect {
+                    reason: raw_text(&<Text>::text("You are banned")).expect("the text encodes"),
+                })
+                .unwrap();
+        });
+        let end = loop {
+            app.update();
+            let end = ended(&mut app);
+            if !end.is_empty() {
+                break end;
+            }
+        };
         assert!(
-            matches!(&end, ConnectionEnd::Kicked(reason) if *reason == Text::plain("You are banned")),
+            matches!(&end[..], [ConnectionEnd::Kicked(reason)] if *reason == Text::text("You are banned")),
             "the client shows the reason of the server: {end:?}"
         );
+    }
+
+    #[test]
+    fn the_requests_of_the_configuration_are_answered_in_order() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut app = joining(&listener);
+        let request = || ClientboundCookieRequest(CookieRequest { key: rl!("mcrs:k") });
+        let pack = Uuid::from_u128(7);
+        let answers: Vec<(i32, Bytes)> = served(&mut app, &listener, |server| {
+            server.send(&ClientboundPing(Ping { payload: 41 })).unwrap();
+            server.send(&request()).unwrap();
+            server
+                .send(&ClientboundStoreCookie {
+                    key: rl!("mcrs:k"),
+                    payload: Bounded(b"abc"),
+                })
+                .unwrap();
+            server.send(&request()).unwrap();
+            server
+                .send(&ClientboundResourcePackPush {
+                    id: pack,
+                    url: "https://localhost/pack.zip",
+                    hash: Bounded(""),
+                    required: true,
+                    prompt: None,
+                })
+                .unwrap();
+            (0..4)
+                .map(|_| server.next_frame().unwrap())
+                .map(|frame| (frame.id, frame.body))
+                .collect()
+        });
+        let cookie = |payload: Option<&'static [u8]>| {
+            ServerboundCookieResponse(CookieResponse {
+                key: rl!("mcrs:k"),
+                payload: payload.map(Bounded),
+            })
+        };
+        assert_eq!(
+            answers,
+            [
+                (
+                    ServerboundPong::ID,
+                    body(&ServerboundPong(Pong { payload: 41 }))
+                ),
+                (ServerboundCookieResponse::ID, body(&cookie(None))),
+                (ServerboundCookieResponse::ID, body(&cookie(Some(b"abc")))),
+                (
+                    ServerboundResourcePack::ID,
+                    body(&ServerboundResourcePack(ResourcePack {
+                        id: pack,
+                        status: ResourcePackStatus::Declined,
+                    }))
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_cookie_outlives_the_configuration_that_stored_it() {
+        let runtime = runtime();
+        let mut client = Harness::configuring(&runtime);
+        client.deliver(&ClientboundStoreCookie {
+            key: rl!("mcrs:k"),
+            payload: Bounded(b"abc"),
+        });
+        client.deliver(&ClientboundFinishConfiguration);
+        client.app.update();
+        client.deliver(&ClientboundStartConfiguration);
+        client.app.update();
+        client.sent();
+
+        client.deliver(&ClientboundCookieRequest(CookieRequest {
+            key: rl!("mcrs:k"),
+        }));
+        client.app.update();
+        let sent = client.sent();
+        assert_eq!(
+            CookieResponse::decode(&mut &sent[0].body[..]).unwrap(),
+            CookieResponse {
+                key: rl!("mcrs:k"),
+                payload: Some(Bounded(b"abc")),
+            }
+        );
+    }
+
+    #[test]
+    fn the_host_accepts_the_code_of_conduct_and_the_client_enters_the_game() {
+        #[derive(Resource, Default)]
+        struct Shown(Vec<String>);
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut app = joining(&listener);
+        app.init_resource::<Shown>();
+        app.add_observer(
+            |event: On<Received<ClientboundCodeOfConduct<'static>>>,
+             mut shown: ResMut<Shown>,
+             commands: Commands| {
+                shown.0.push(event.packet().unwrap().text.to_owned());
+                accept_code_of_conduct(commands, event.entity);
+            },
+        );
+        app.add_observer(|event: On<RegistriesReceived>, commands: Commands| {
+            finish_configuration(commands, event.entity);
+        });
+        served(&mut app, &listener, |server| {
+            server
+                .send(&ClientboundCodeOfConduct { text: "Be kind" })
+                .unwrap();
+            assert_eq!(
+                server.next_frame().unwrap().id,
+                ServerboundAcceptCodeOfConduct::ID
+            );
+            server.send(&ClientboundFinishConfiguration).unwrap();
+            assert_eq!(
+                server.next_frame().unwrap().id,
+                ServerboundFinishConfiguration::ID
+            );
+        });
+        assert_eq!(app.world().resource::<Shown>().0, ["Be kind"]);
     }
 
     fn body<P: Encode>(packet: &P) -> Bytes {
@@ -368,9 +523,10 @@ mod tests {
             let entity = app
                 .world_mut()
                 .spawn((
-                    ClientConnection::new(raw, None, PacketDispatcher::clientbound()),
+                    ClientConnection::new(raw, PacketDispatcher::clientbound()),
                     state,
                     Configuration::default(),
+                    Cookies::default(),
                 ))
                 .id();
             Harness {

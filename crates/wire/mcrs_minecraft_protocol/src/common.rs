@@ -248,7 +248,12 @@ impl<'a> Decode<'a> for CustomClickAction<'a> {
     }
 }
 
-const MAX_COOKIE_PAYLOAD: usize = 5 * 1024;
+pub(crate) const MAX_COOKIE_PAYLOAD: usize = 5 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct CookieRequest<'a> {
+    pub key: ResourceLocation<'a>,
+}
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode, Into)]
 pub struct CookieResponse<'a> {

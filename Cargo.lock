@@ -5431,7 +5431,9 @@ dependencies = [
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_client_world_time",
  "mcrs_minecraft_datapack",
+ "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_inventory_predict",
+ "mcrs_minecraft_protocol",
 ]
 
 [[package]]
@@ -9520,6 +9522,7 @@ dependencies = [
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_widget",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_font",
  "mcrs_minecraft_gui_atlas",
  "mcrs_minecraft_gui_fixtures",

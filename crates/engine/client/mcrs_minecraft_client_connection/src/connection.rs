@@ -29,16 +29,12 @@ pub struct ClientConnection {
 }
 
 impl ClientConnection {
-    pub(crate) fn new(
-        raw: RawConnection,
-        ended: Option<ConnectionState>,
-        dispatcher: PacketDispatcher,
-    ) -> Self {
+    pub(crate) fn new(raw: RawConnection, dispatcher: PacketDispatcher) -> Self {
         Self {
             raw: Box::new(raw),
             dispatcher,
             bundle: None,
-            ended,
+            ended: None,
         }
     }
 }

@@ -295,11 +295,13 @@ mod tests {
         use super::super::*;
         use crate::disconnected_screen;
         use crate::session_test_app::{Stacked, session_app, stacked, top};
+        use mcrs_minecraft_engine_packet_events::Received;
         use mcrs_minecraft_gui_fixtures::gui_test_app::{
             advance, caption, click, drained, grab_mode, press, shown_menu,
         };
         use mcrs_minecraft_gui_scene::GuiSize;
         use mcrs_minecraft_gui_screen::WorldShown;
+        use mcrs_minecraft_protocol::configuration::ClientboundCodeOfConduct;
         use mcrs_minecraft_text::Text;
 
         fn join(app: &mut App) -> Entity {
@@ -327,6 +329,23 @@ mod tests {
             }
             app.world_mut().write_message(ConnectionEnded { reason });
             app.update();
+        }
+
+        #[test]
+        fn a_code_of_conduct_ends_the_join_with_its_reason() {
+            let mut app = session_app();
+            let session = app.world_mut().spawn_empty().id();
+            app.world_mut()
+                .trigger(Received::<ClientboundCodeOfConduct>::new(
+                    session,
+                    vec![0].into(),
+                ));
+            app.update();
+            assert_eq!(stacked(&app), [Stacked::Disconnected]);
+            assert_eq!(
+                caption(&app, disconnected_screen::TITLE),
+                "Failed to connect to the server"
+            );
         }
 
         fn assert_disconnect_screens(app: &mut App) {

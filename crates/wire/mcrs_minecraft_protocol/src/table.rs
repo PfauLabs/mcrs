@@ -89,7 +89,7 @@ macro_rules! for_each_packet_table {
                 "login_finished",
                 "setup_compression" => LoginCompression,
                 "custom_query" => CustomQuery<'a>,
-                "cookie_request",
+                "cookie_request" => ClientboundCookieRequest<'a>,
                 "apply_options",
             }
             login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::login) {
@@ -101,18 +101,18 @@ macro_rules! for_each_packet_table {
                 "options_applied",
             }
             configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::configuration) {
-                "cookie_request",
+                "cookie_request" => ClientboundCookieRequest<'a>,
                 "custom_payload" => ClientboundCustomPayload<'a>,
                 "disconnect" => ClientboundDisconnect<'a>,
                 "finish_configuration" => ClientboundFinishConfiguration,
                 "keep_alive" => ClientboundKeepAlive,
-                "ping",
+                "ping" => ClientboundPing,
                 "reset_chat",
                 "registry_data" => ClientboundRegistryData<'a>,
                 "resource_pack_pop",
-                "resource_pack_push",
+                "resource_pack_push" => ClientboundResourcePackPush<'a>,
                 "post_effects",
-                "store_cookie",
+                "store_cookie" => ClientboundStoreCookie<'a>,
                 "transfer",
                 "update_enabled_features" => ClientboundUpdateEnabledFeatures<'a>,
                 "update_tags" => ClientboundUpdateTags<'a>,
@@ -121,7 +121,7 @@ macro_rules! for_each_packet_table {
                 "server_links",
                 "clear_dialog",
                 "show_dialog" => ClientboundShowDialog,
-                "code_of_conduct",
+                "code_of_conduct" => ClientboundCodeOfConduct<'a>,
                 "commands",
             }
             configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::configuration) {
