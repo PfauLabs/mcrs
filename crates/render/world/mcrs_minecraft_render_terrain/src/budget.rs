@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use bevy::platform::time::Instant;
 use bevy::prelude::*;
 
 use mcrs_minecraft_render_sprites::SpriteBudget;
@@ -22,3 +23,26 @@ pub struct Budget {
 
 #[derive(Resource, Deref)]
 pub(crate) struct TerrainBudget(pub(crate) Arc<Budget>);
+
+pub(crate) struct UploadAllowance {
+    pub(crate) bytes: usize,
+    deadline: Option<Instant>,
+}
+
+impl UploadAllowance {
+    pub(crate) fn new(bytes: usize, time: Duration) -> Self {
+        Self {
+            bytes,
+            deadline: Instant::now().checked_add(time),
+        }
+    }
+
+    pub(crate) fn is_late(&self) -> bool {
+        self.deadline
+            .is_some_and(|deadline| Instant::now() >= deadline)
+    }
+
+    pub(crate) const fn spend(&mut self, bytes: usize) {
+        self.bytes = self.bytes.saturating_sub(bytes);
+    }
+}

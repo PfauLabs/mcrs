@@ -85,14 +85,12 @@ struct SlotWrite {
     stack: Option<ItemStack>,
 }
 
-#[expect(
-    clippy::large_enum_variant,
-    reason = "a plan lives on the stack for the one creative click that makes it"
-)]
-enum CreativePlan {
-    Refused,
-    Writes,
-    Request(Request),
+struct CreativePlan {
+    request: Option<Request>,
+}
+
+impl CreativePlan {
+    const WRITES: Self = Self { request: None };
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -105,14 +103,14 @@ pub(crate) fn predict_creative(world: &mut World, viewer: Entity, creative: Crea
     world.try_resource_scope(|world, mut scratch: Mut<CreativeScratch>| {
         let scratch = &mut *scratch;
         let plan = world.run_system_cached_with(plan_creative, (viewer, creative, &mut *scratch));
-        match plan {
-            Ok(CreativePlan::Writes) => write_slots(world, scratch),
-            Ok(CreativePlan::Request(request)) => {
-                if commit(world, viewer, request, scratch) == Committed::Refused {
-                    return;
-                }
-            }
-            Ok(CreativePlan::Refused) | Err(_) => return,
+        let Ok(Some(CreativePlan { request })) = plan else {
+            return;
+        };
+        write_slots(world, scratch);
+        if let Some(request) = request
+            && commit(world, viewer, request, scratch) == Committed::Refused
+        {
+            return;
         }
         let now = fixed_tick(world.get_resource::<Time<Fixed>>());
         if !scratch.drops.is_empty()
@@ -224,23 +222,23 @@ fn plan_creative(
     mut clicks: MenuClicks,
     names: StackNames,
     time: Option<Res<Time<Fixed>>>,
-) -> CreativePlan {
+) -> Option<CreativePlan> {
     scratch.entries.clear();
     scratch.writes.clear();
     scratch.drops.clear();
     scratch.moved.clear();
     let Ok((player_holders, selected, abilities, drops, player_menus)) = players.get(viewer) else {
-        return CreativePlan::Refused;
+        return None;
     };
     let creative_flag = abilities.is_some_and(|abilities| abilities.instant_build);
     if !creative_flag || !shows_inventory_menu(player_menus) {
-        return CreativePlan::Refused;
+        return None;
     }
     let (Some(table), Some(source), Some(menu)) = (table, source, player_menus.open()) else {
-        return CreativePlan::Refused;
+        return None;
     };
     let Ok((layout, parts)) = menus.get(menu) else {
-        return CreativePlan::Refused;
+        return None;
     };
     for entry in 0..ENTRIES {
         let slot = layout.entry(entry).and_then(|entry| parts.slot(entry));
@@ -257,26 +255,26 @@ fn plan_creative(
     let plan = match (creative.area, click.clicked) {
         (CreativeArea::Grid(shown), _) => {
             plan_grid(shown.as_ref(), cursor, click, &table, cursor_slot, scratch);
-            CreativePlan::Writes
+            CreativePlan::WRITES
         }
         (CreativeArea::Hotbar, Clicked::Entry(entry))
             if click.kind == ClickKind::QuickMove && slots::HOTBAR.contains(&entry) =>
         {
             empty_entry(scratch, entry);
-            CreativePlan::Writes
+            CreativePlan::WRITES
         }
         (CreativeArea::Destroy, _) if click.kind == ClickKind::QuickMove => {
             for entry in 0..ENTRIES {
                 empty_entry(scratch, entry);
             }
-            CreativePlan::Writes
+            CreativePlan::WRITES
         }
         (CreativeArea::Destroy, _) => {
             scratch.writes.push(SlotWrite {
                 slot: cursor_slot,
                 stack: None,
             });
-            CreativePlan::Writes
+            CreativePlan::WRITES
         }
         (CreativeArea::Hotbar | CreativeArea::Inventory, _) => {
             let clicker = MenuClicker {
@@ -288,28 +286,28 @@ fn plan_creative(
             };
             let Ok(MenuClick::Operations(operations)) = clicks.plan(viewer, click, clicker, shown)
             else {
-                return CreativePlan::Refused;
+                return None;
             };
             let request = operations.request(RequestId {
                 source: source.0,
                 serial: ClickPurpose::Creative.serial(),
             });
             note_request(&request, &holders, &mut stacks, scratch);
-            CreativePlan::Request(request)
+            CreativePlan {
+                request: Some(request),
+            }
         }
     };
     let now = fixed_tick(time.as_deref());
     let drops_allowed = (drops.copied().unwrap_or_default()).allows(now, CreativeDropLimit::Client);
     if !scratch.drops.is_empty() && !drops_allowed {
-        return CreativePlan::Refused;
+        return None;
     }
-    let Some(names) = names.names() else {
-        return CreativePlan::Refused;
-    };
+    let names = names.names()?;
     if !encodes(scratch, cursor_slot, &names) {
-        return CreativePlan::Refused;
+        return None;
     }
-    plan
+    Some(plan)
 }
 
 fn note_request(

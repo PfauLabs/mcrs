@@ -155,6 +155,64 @@ impl NewWorldForm {
     }
 }
 
+struct Choice {
+    name_key: &'static str,
+    cycle: Option<CycleButton>,
+    value_key: Option<String>,
+    info_key: Option<String>,
+}
+
+impl Choice {
+    fn game_mode(form: &NewWorldForm) -> Self {
+        let index = GAME_MODES
+            .iter()
+            .position(|(mode, _)| *mode == form.game_mode)
+            .unwrap_or(0);
+        let name = GAME_MODES.get(index).map_or("", |(_, name)| name);
+        let value_key = format!("selectWorld.gameMode.{name}");
+        Self {
+            name_key: "selectWorld.gameMode",
+            cycle: CycleButton::new(GAME_MODES.len(), index),
+            info_key: Some(format!("{value_key}.info")),
+            value_key: Some(value_key),
+        }
+    }
+
+    fn world_type(form: &NewWorldForm, types: &[ResourceLocationBuf]) -> Self {
+        let index = form.world_type_index(types);
+        let preset = types.get(index);
+        Self {
+            name_key: "selectWorld.mapType",
+            cycle: CycleButton::new(types.len(), index),
+            value_key: preset
+                .map(|preset| format!("generator.{}.{}", preset.namespace(), preset.path())),
+            info_key: preset
+                .filter(|preset| **preset == AMPLIFIED)
+                .map(|_| "generator.minecraft.amplified.info".to_owned()),
+        }
+    }
+
+    fn tooltip(&self, widget: WidgetId, language: &ClientLanguage) -> Option<WidgetTooltip> {
+        let key = self.info_key.as_deref()?;
+        Some(WidgetTooltip::translated(widget, language, key))
+    }
+
+    fn widget(self, id: WidgetId, rect: GuiRect, language: &ClientLanguage) -> Widget {
+        let value = self
+            .value_key
+            .as_deref()
+            .map_or("", |key| language.get(key));
+        let caption = option_caption(language, "options.generic_value", self.name_key, value);
+        let (kind, active) = self.cycle.map_or((WidgetKind::Button, false), |cycle| {
+            (WidgetKind::CycleButton(cycle), true)
+        });
+        let mut widget = Widget::new(id, rect, caption, kind);
+        widget.active = active;
+        widget.tooltip = Some(TooltipDelay::default());
+        widget
+    }
+}
+
 fn random_seed(elapsed: Duration) -> i64 {
     let mut hasher = RandomState::new().build_hasher();
     hasher.write_u128(elapsed.as_nanos());
@@ -180,10 +238,6 @@ pub(crate) fn edit_text(widgets: &Widgets, id: WidgetId) -> Option<&str> {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one builder lists the nine widgets of the screen with their captions and tooltips"
-)]
 pub(crate) fn create_world_menu(
     screen: GuiExtent,
     input: GuiInput,
@@ -213,17 +267,12 @@ pub(crate) fn create_world_menu(
         create,
         cancel,
     ] = layout(screen, label_size(name_label), label_size(seed_label))?;
-    let mode_index = GAME_MODES
-        .iter()
-        .position(|(mode, _)| *mode == form.game_mode)
-        .unwrap_or(0);
-    let mode_name = GAME_MODES.get(mode_index).map_or("", |(_, name)| name);
-    let mode_key = format!("selectWorld.gameMode.{mode_name}");
-    let type_index = form.world_type_index(types);
-    let preset = types.get(type_index);
-    let type_key =
-        preset.map(|preset| format!("generator.{}.{}", preset.namespace(), preset.path()));
-    let type_value = type_key.as_deref().map_or("", |key| language.get(key));
+    let mode = Choice::game_mode(form);
+    let preset = Choice::world_type(form, types);
+    let tooltips = [(GAME_MODE, &mode), (WORLD_TYPE, &preset)]
+        .into_iter()
+        .filter_map(|(widget, choice)| choice.tooltip(widget, language))
+        .collect();
     let text = |id, rect, caption: &str| {
         let kind = WidgetKind::LABEL;
         Widget::new(id, rect, caption.to_owned(), kind)
@@ -236,16 +285,6 @@ pub(crate) fn create_world_menu(
         }
         Widget::new(id, rect, String::new(), WidgetKind::EditBox(edit))
     };
-    let cycle = |id, rect, name_key, value, cycle: Option<CycleButton>| {
-        let caption = option_caption(language, "options.generic_value", name_key, value);
-        let (kind, active) = cycle.map_or((WidgetKind::Button, false), |cycle| {
-            (WidgetKind::CycleButton(cycle), true)
-        });
-        let mut widget = Widget::new(id, rect, caption, kind);
-        widget.active = active;
-        widget.tooltip = Some(TooltipDelay::default());
-        widget
-    };
     let button =
         |id, rect, key| Widget::new(id, rect, language.get(key).to_owned(), WidgetKind::Button);
     let mut widgets = [
@@ -257,20 +296,8 @@ pub(crate) fn create_world_menu(
         ),
         text(NAME_LABEL, name_label_at, name_label),
         edit_box(NAME, name, Some(language.get("selectWorld.newWorld"))),
-        cycle(
-            GAME_MODE,
-            game_mode,
-            "selectWorld.gameMode",
-            language.get(&mode_key),
-            CycleButton::new(GAME_MODES.len(), mode_index),
-        ),
-        cycle(
-            WORLD_TYPE,
-            world_type,
-            "selectWorld.mapType",
-            type_value,
-            CycleButton::new(types.len(), type_index),
-        ),
+        mode.widget(GAME_MODE, game_mode, language),
+        preset.widget(WORLD_TYPE, world_type, language),
         text(SEED_LABEL, seed_label_at, seed_label),
         edit_box(SEED, seed, None),
         button(CREATE, create, "selectWorld.create"),
@@ -283,14 +310,8 @@ pub(crate) fn create_world_menu(
             widget.tab_group = 1;
         }
     }
-    let amplified = preset.is_some_and(|preset| *preset == AMPLIFIED);
     let mut menu = menu_of(screen, input, widgets)?;
-    let tooltip = |widget, key: &str| WidgetTooltip::translated(widget, language, key);
-    menu.tooltips = vec![tooltip(GAME_MODE, &format!("{mode_key}.info"))];
-    if amplified {
-        menu.tooltips
-            .push(tooltip(WORLD_TYPE, "generator.minecraft.amplified.info"));
-    }
+    menu.tooltips = tooltips;
     menu.hints = vec![WidgetHint {
         widget: SEED,
         text: vec![Span::new(language.get("selectWorld.seedInfo"), HINT_COLOR)],
@@ -630,6 +651,62 @@ pub(crate) mod follow_create_world_tests {
                     "Failed to access world".to_owned()
                 )
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod create_world_menu_tests {
+    mod jar {
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::{GUI, corpus_font, corpus_language};
+        use mcrs_minecraft_gui_geometry::GuiPoint;
+
+        use super::super::*;
+        use crate::worlds_test_app::world_types;
+
+        #[test]
+        fn the_create_world_screen_sits_where_its_rules_place_it() {
+            let create = create_world_menu(
+                GUI,
+                GuiInput::new(GuiPoint::new(0, 0)),
+                corpus_language(),
+                corpus_font(),
+                &world_types(),
+                &NewWorldForm::default(),
+            )
+            .unwrap();
+            let mut placed = Vec::new();
+            for widget in create.widgets.iter() {
+                let rect = widget.rect();
+                match widget.kind() {
+                    WidgetKind::TabBar(bar) => {
+                        placed.extend(bar.tabs().iter().enumerate().map(|(index, tab)| {
+                            (
+                                tab.label.clone(),
+                                bar.tab_frame(rect, index, 0, 0).unwrap().bounds,
+                            )
+                        }));
+                    }
+                    WidgetKind::Text { .. } => {
+                        placed.push((widget.caption.clone(), GuiRect::new(rect.x, rect.y, 0, 0)));
+                    }
+                    _ => placed.push((widget.caption.clone(), rect)),
+                }
+            }
+            let expected = [
+                ("Game", GuiRect::new(28, 0, 186, 24)),
+                ("World", GuiRect::new(214, 0, 186, 24)),
+                ("World Name", GuiRect::new(109, 30, 0, 0)),
+                ("", GuiRect::new(109, 43, 208, 20)),
+                ("Game Mode: Survival", GuiRect::new(108, 71, 210, 20)),
+                ("World Type: Default", GuiRect::new(58, 35, 150, 20)),
+                ("Seed for the world generator", GuiRect::new(58, 63, 0, 0)),
+                ("", GuiRect::new(58, 76, 308, 20)),
+                ("Create New World", GuiRect::new(59, 214, 150, 20)),
+                ("Cancel", GuiRect::new(217, 214, 150, 20)),
+            ]
+            .map(|(caption, rect)| (caption.to_owned(), rect));
+            assert_eq!(placed, expected);
         }
     }
 }

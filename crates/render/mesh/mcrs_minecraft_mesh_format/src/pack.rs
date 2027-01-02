@@ -3,50 +3,111 @@ pub const SECTION_VOLUME: usize = mcrs_voxel::LocalPos::COUNT;
 pub const GROUP_QUADS: usize = 32;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub struct Field {
-    pub word: u32,
-    pub shift: u32,
-    pub bits: u32,
+pub struct Value<const BITS: u32>(u32);
+
+impl<const BITS: u32> Value<BITS> {
+    pub const ZERO: Self = Self(0);
+
+    const MAX: u32 = u32::MAX >> (32 - BITS);
+
+    #[must_use]
+    pub const fn new(value: u32) -> Option<Self> {
+        if value <= Self::MAX {
+            Some(Self(value))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn saturating(value: u32) -> Self {
+        if value <= Self::MAX {
+            Self(value)
+        } else {
+            Self(Self::MAX)
+        }
+    }
+
+    #[must_use]
+    pub const fn low_bits_of(word: u32) -> Self {
+        Self(word & Self::MAX)
+    }
+
+    #[must_use]
+    pub const fn of_corners<const CORNER: u32>(corners: [Value<CORNER>; 4]) -> Self {
+        const { assert!(4 * CORNER == BITS, "four corners do not fill the value") };
+        let [first, second, third, fourth] = corners;
+        Self(first.0 | second.0 << CORNER | third.0 << (2 * CORNER) | fourth.0 << (3 * CORNER))
+    }
+
+    #[must_use]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
 }
 
-impl Field {
-    const fn new(word: u32, shift: u32, bits: u32) -> Self {
-        Self { word, shift, bits }
+impl From<bool> for Value<1> {
+    fn from(value: bool) -> Self {
+        Self(u32::from(value))
+    }
+}
+
+impl From<u8> for Value<8> {
+    fn from(value: u8) -> Self {
+        Self(u32::from(value))
+    }
+}
+
+impl From<u16> for Value<16> {
+    fn from(value: u16) -> Self {
+        Self(u32::from(value))
+    }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Field<const BITS: u32> {
+    pub word: u32,
+    pub shift: u32,
+}
+
+impl<const BITS: u32> Field<BITS> {
+    const fn new(word: u32, shift: u32) -> Self {
+        Self { word, shift }
+    }
+
+    pub const fn bits(self) -> u32 {
+        BITS
     }
 
     pub const fn max(self) -> u64 {
-        (1u64 << self.bits) - 1
+        Value::<BITS>::MAX as u64
     }
 
-    pub const fn pack(self, value: u64) -> u64 {
-        assert!(
-            value <= self.max(),
-            "a value does not fit the field it is packed into"
-        );
-        (value & self.max()) << self.shift
+    pub const fn pack(self, value: Value<BITS>) -> u32 {
+        value.0 << self.shift
     }
 
     pub const fn get(self, word: u64) -> u64 {
         (word >> self.shift) & self.max()
     }
 
-    pub fn set(self, words: &mut [u32], value: u64) {
+    pub fn set(self, words: &mut [u32], value: Value<BITS>) {
         if let Some(word) = words.get_mut(self.word as usize) {
-            *word |= self.pack(value) as u32;
+            *word |= self.pack(value);
         }
     }
 }
 
-pub const QUAD_X: Field = Field::new(0, 0, 5);
-pub const QUAD_Y: Field = Field::new(0, 5, 5);
-pub const QUAD_Z: Field = Field::new(0, 10, 5);
-pub const QUAD_FACE: Field = Field::new(0, 15, 3);
-pub const QUAD_W: Field = Field::new(0, 18, 4);
-pub const QUAD_H: Field = Field::new(0, 22, 4);
-pub const QUAD_DROP: Field = Field::new(0, 26, 5);
-pub const QUAD_FLUID: Field = Field::new(0, 31, 1);
+pub const QUAD_X: Field<5> = Field::new(0, 0);
+pub const QUAD_Y: Field<5> = Field::new(0, 5);
+pub const QUAD_Z: Field<5> = Field::new(0, 10);
+pub const QUAD_FACE: Field<3> = Field::new(0, 15);
+pub const QUAD_W: Field<4> = Field::new(0, 18);
+pub const QUAD_H: Field<4> = Field::new(0, 22);
+pub const QUAD_DROP: Field<5> = Field::new(0, 26);
+pub const QUAD_FLUID: Field<1> = Field::new(0, 31);
 
-pub const QUAD_FACE_BASE: Field = Field::new(1, 0, 16);
+pub const QUAD_FACE_BASE: Field<16> = Field::new(1, 0);
 
 pub const QUAD_WORDS: usize = 2;
 
@@ -55,15 +116,15 @@ const _: () = assert!(
     "a section can hold more faces than a quad can name a place among"
 );
 
-pub const FACE_FLUID_SHADE: Field = Field::new(0, 0, 1);
-pub const FACE_FLUID: Field = Field::new(0, 1, 1);
-pub const FACE_TINT: Field = Field::new(0, 2, 14);
-pub const FACE_SPRITE: Field = Field::new(0, 16, 16);
-pub const FACE_BLOCK_LIGHT: Field = Field::new(1, 0, 4 * FACE_LIGHT_CORNER_BITS);
-pub const FACE_AO: Field = Field::new(1, 24, 8);
-pub const FACE_SKY_LIGHT: Field = Field::new(2, 0, 4 * FACE_LIGHT_CORNER_BITS);
-pub const FACE_AO_HIGH: Field = Field::new(2, 24, 4 * FACE_AO_CORNER_BITS - FACE_AO.bits);
-pub const FACE_UV: Field = Field::new(2, 28, 3);
+pub const FACE_FLUID_SHADE: Field<1> = Field::new(0, 0);
+pub const FACE_FLUID: Field<1> = Field::new(0, 1);
+pub const FACE_TINT: Field<14> = Field::new(0, 2);
+pub const FACE_SPRITE: Field<16> = Field::new(0, 16);
+pub const FACE_BLOCK_LIGHT: Field<{ 4 * FACE_LIGHT_CORNER_BITS }> = Field::new(1, 0);
+pub const FACE_AO: Field<8> = Field::new(1, 24);
+pub const FACE_SKY_LIGHT: Field<{ 4 * FACE_LIGHT_CORNER_BITS }> = Field::new(2, 0);
+pub const FACE_AO_HIGH: Field<{ 4 * FACE_AO_CORNER_BITS - FACE_AO.bits() }> = Field::new(2, 24);
+pub const FACE_UV: Field<3> = Field::new(2, 28);
 
 pub const FACE_AO_CORNER_BITS: u32 = 3;
 
@@ -71,26 +132,26 @@ pub const FACE_LIGHT_CORNER_BITS: u32 = 6;
 
 pub const FACE_WORDS: usize = 3;
 
-pub const MODEL_X: Field = Field::new(0, 0, 10);
-pub const MODEL_Y: Field = Field::new(0, 10, 10);
-pub const MODEL_Z: Field = Field::new(0, 20, 10);
-pub const MODEL_U: Field = Field::new(1, 0, 10);
-pub const MODEL_V: Field = Field::new(1, 10, 10);
-pub const MODEL_BLOCK_LIGHT: Field = Field::new(1, 20, 8);
-pub const MODEL_TINT: Field = Field::new(1, 28, 4);
-pub const MODEL_TINT_HIGH: Field = Field::new(0, 30, 2);
-pub const MODEL_SHADE: Field = Field::new(2, 16, 8);
-pub const MODEL_SKY_LIGHT: Field = Field::new(2, 24, 8);
-pub const MODEL_SPRITE: Field = Field::new(2, 0, FACE_SPRITE.bits);
+pub const MODEL_X: Field<10> = Field::new(0, 0);
+pub const MODEL_Y: Field<10> = Field::new(0, 10);
+pub const MODEL_Z: Field<10> = Field::new(0, 20);
+pub const MODEL_U: Field<10> = Field::new(1, 0);
+pub const MODEL_V: Field<10> = Field::new(1, 10);
+pub const MODEL_BLOCK_LIGHT: Field<8> = Field::new(1, 20);
+pub const MODEL_TINT: Field<4> = Field::new(1, 28);
+pub const MODEL_TINT_HIGH: Field<2> = Field::new(0, 30);
+pub const MODEL_SHADE: Field<8> = Field::new(2, 16);
+pub const MODEL_SKY_LIGHT: Field<8> = Field::new(2, 24);
+pub const MODEL_SPRITE: Field<{ FACE_SPRITE.bits() }> = Field::new(2, 0);
 
 pub const MODEL_OVERHANG: f32 = 2.0;
 
-pub const BOUNDS_LO_X: Field = Field::new(0, 0, 5);
-pub const BOUNDS_LO_Y: Field = Field::new(0, 5, 5);
-pub const BOUNDS_LO_Z: Field = Field::new(0, 10, 5);
-pub const BOUNDS_HI_X: Field = Field::new(0, 15, 5);
-pub const BOUNDS_HI_Y: Field = Field::new(0, 20, 5);
-pub const BOUNDS_HI_Z: Field = Field::new(0, 25, 5);
+pub const BOUNDS_LO_X: Field<5> = Field::new(0, 0);
+pub const BOUNDS_LO_Y: Field<5> = Field::new(0, 5);
+pub const BOUNDS_LO_Z: Field<5> = Field::new(0, 10);
+pub const BOUNDS_HI_X: Field<5> = Field::new(0, 15);
+pub const BOUNDS_HI_Y: Field<5> = Field::new(0, 20);
+pub const BOUNDS_HI_Z: Field<5> = Field::new(0, 25);
 
 pub const MODEL_STEPS: f32 = 32.0;
 
@@ -98,63 +159,81 @@ pub const FLUID_INSET: f32 = 0.001;
 
 pub const FACE_NONE: u32 = 10;
 
-pub const MAX_SPRITES: usize = 1 << FACE_SPRITE.bits;
+pub const MAX_SPRITES: usize = 1 << FACE_SPRITE.bits();
 
 pub const MAX_SPRITE_ARRAYS: usize = 4;
 
 #[cfg(test)]
-const QUAD_FIELDS: &[(&str, Field)] = &[
-    ("QUAD_X", QUAD_X),
-    ("QUAD_Y", QUAD_Y),
-    ("QUAD_Z", QUAD_Z),
-    ("QUAD_FACE", QUAD_FACE),
-    ("QUAD_W", QUAD_W),
-    ("QUAD_H", QUAD_H),
-    ("QUAD_DROP", QUAD_DROP),
-    ("QUAD_FLUID", QUAD_FLUID),
-    ("QUAD_FACE_BASE", QUAD_FACE_BASE),
+struct Layout {
+    word: u32,
+    shift: u32,
+    bits: u32,
+}
+
+#[cfg(test)]
+impl Layout {
+    const fn of<const BITS: u32>(field: Field<BITS>) -> Self {
+        Self {
+            word: field.word,
+            shift: field.shift,
+            bits: BITS,
+        }
+    }
+}
+
+#[cfg(test)]
+const QUAD_FIELDS: &[(&str, Layout)] = &[
+    ("QUAD_X", Layout::of(QUAD_X)),
+    ("QUAD_Y", Layout::of(QUAD_Y)),
+    ("QUAD_Z", Layout::of(QUAD_Z)),
+    ("QUAD_FACE", Layout::of(QUAD_FACE)),
+    ("QUAD_W", Layout::of(QUAD_W)),
+    ("QUAD_H", Layout::of(QUAD_H)),
+    ("QUAD_DROP", Layout::of(QUAD_DROP)),
+    ("QUAD_FLUID", Layout::of(QUAD_FLUID)),
+    ("QUAD_FACE_BASE", Layout::of(QUAD_FACE_BASE)),
 ];
 
 #[cfg(test)]
-const FACE_FIELDS: &[(&str, Field)] = &[
-    ("FACE_TINT", FACE_TINT),
-    ("FACE_BLOCK_LIGHT", FACE_BLOCK_LIGHT),
-    ("FACE_SKY_LIGHT", FACE_SKY_LIGHT),
-    ("FACE_AO", FACE_AO),
-    ("FACE_AO_HIGH", FACE_AO_HIGH),
-    ("FACE_FLUID", FACE_FLUID),
-    ("FACE_FLUID_SHADE", FACE_FLUID_SHADE),
-    ("FACE_SPRITE", FACE_SPRITE),
-    ("FACE_UV", FACE_UV),
+const FACE_FIELDS: &[(&str, Layout)] = &[
+    ("FACE_TINT", Layout::of(FACE_TINT)),
+    ("FACE_BLOCK_LIGHT", Layout::of(FACE_BLOCK_LIGHT)),
+    ("FACE_SKY_LIGHT", Layout::of(FACE_SKY_LIGHT)),
+    ("FACE_AO", Layout::of(FACE_AO)),
+    ("FACE_AO_HIGH", Layout::of(FACE_AO_HIGH)),
+    ("FACE_FLUID", Layout::of(FACE_FLUID)),
+    ("FACE_FLUID_SHADE", Layout::of(FACE_FLUID_SHADE)),
+    ("FACE_SPRITE", Layout::of(FACE_SPRITE)),
+    ("FACE_UV", Layout::of(FACE_UV)),
 ];
 
 #[cfg(test)]
-const MODEL_FIELDS: &[(&str, Field)] = &[
-    ("MODEL_X", MODEL_X),
-    ("MODEL_Y", MODEL_Y),
-    ("MODEL_Z", MODEL_Z),
-    ("MODEL_U", MODEL_U),
-    ("MODEL_V", MODEL_V),
-    ("MODEL_TINT", MODEL_TINT),
-    ("MODEL_TINT_HIGH", MODEL_TINT_HIGH),
-    ("MODEL_BLOCK_LIGHT", MODEL_BLOCK_LIGHT),
-    ("MODEL_SKY_LIGHT", MODEL_SKY_LIGHT),
-    ("MODEL_SHADE", MODEL_SHADE),
-    ("MODEL_SPRITE", MODEL_SPRITE),
+const MODEL_FIELDS: &[(&str, Layout)] = &[
+    ("MODEL_X", Layout::of(MODEL_X)),
+    ("MODEL_Y", Layout::of(MODEL_Y)),
+    ("MODEL_Z", Layout::of(MODEL_Z)),
+    ("MODEL_U", Layout::of(MODEL_U)),
+    ("MODEL_V", Layout::of(MODEL_V)),
+    ("MODEL_TINT", Layout::of(MODEL_TINT)),
+    ("MODEL_TINT_HIGH", Layout::of(MODEL_TINT_HIGH)),
+    ("MODEL_BLOCK_LIGHT", Layout::of(MODEL_BLOCK_LIGHT)),
+    ("MODEL_SKY_LIGHT", Layout::of(MODEL_SKY_LIGHT)),
+    ("MODEL_SHADE", Layout::of(MODEL_SHADE)),
+    ("MODEL_SPRITE", Layout::of(MODEL_SPRITE)),
 ];
 
 #[cfg(test)]
-const BOUNDS_FIELDS: &[(&str, Field)] = &[
-    ("BOUNDS_LO_X", BOUNDS_LO_X),
-    ("BOUNDS_LO_Y", BOUNDS_LO_Y),
-    ("BOUNDS_LO_Z", BOUNDS_LO_Z),
-    ("BOUNDS_HI_X", BOUNDS_HI_X),
-    ("BOUNDS_HI_Y", BOUNDS_HI_Y),
-    ("BOUNDS_HI_Z", BOUNDS_HI_Z),
+const BOUNDS_FIELDS: &[(&str, Layout)] = &[
+    ("BOUNDS_LO_X", Layout::of(BOUNDS_LO_X)),
+    ("BOUNDS_LO_Y", Layout::of(BOUNDS_LO_Y)),
+    ("BOUNDS_LO_Z", Layout::of(BOUNDS_LO_Z)),
+    ("BOUNDS_HI_X", Layout::of(BOUNDS_HI_X)),
+    ("BOUNDS_HI_Y", Layout::of(BOUNDS_HI_Y)),
+    ("BOUNDS_HI_Z", Layout::of(BOUNDS_HI_Z)),
 ];
 
 #[cfg(test)]
-const GROUPS: &[(&str, &[(&str, Field)])] = &[
+const GROUPS: &[(&str, &[(&str, Layout)])] = &[
     ("greedy quad", QUAD_FIELDS),
     ("face attribute", FACE_FIELDS),
     ("model vertex", MODEL_FIELDS),
@@ -290,9 +369,11 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "does not fit")]
-    fn packing_a_value_too_wide_for_its_field_is_caught() {
-        QUAD_FACE.pack(8);
+    fn a_value_too_wide_for_its_field_is_refused() {
+        assert_eq!(
+            [7, 8].map(|face| Value::<3>::new(face).map(|face| QUAD_FACE.pack(face))),
+            [Some(7 << QUAD_FACE.shift), None]
+        );
     }
 
     #[test]
@@ -315,7 +396,7 @@ mod tests {
         for (value, fields) in GROUPS {
             let mut taken = [0u64; 4];
             for (_, field) in *fields {
-                let bits = field.max() << field.shift;
+                let bits = ((1u64 << field.bits) - 1) << field.shift;
                 let word = &mut taken[field.word as usize];
                 assert_eq!(
                     *word & bits,

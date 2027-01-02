@@ -1,19 +1,12 @@
-use mcrs_minecraft_mesh_block::block::{BlockInfo, face_hidden};
+use crate::biome_tint::BlendLayers;
+use crate::cells::{Section, border_index, cell};
+use crate::model_groups::{ModelGroups, UNGROUPED};
 use mcrs_minecraft_mesh_block::smooth_light::{self, LightPath, VertexLight};
-use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
-    FACE_NONE, MODEL_BLOCK_LIGHT, MODEL_OVERHANG, MODEL_SHADE, MODEL_SKY_LIGHT, MODEL_SPRITE,
-    MODEL_STEPS, MODEL_TINT, MODEL_TINT_HIGH, MODEL_U, MODEL_V, MODEL_X, MODEL_Y, MODEL_Z,
+    MODEL_BLOCK_LIGHT, MODEL_OVERHANG, MODEL_SHADE, MODEL_SKY_LIGHT, MODEL_SPRITE, MODEL_STEPS,
+    MODEL_TINT, MODEL_TINT_HIGH, MODEL_U, MODEL_V, MODEL_X, MODEL_Y, MODEL_Z, SECTION_SIZE, Value,
 };
-use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_volume::BiomeVolume;
-
-use super::scratch::{FACE_GROUPS, Scratch, block_info, border_index, cell};
-use crate::biome_tint::BlockColors;
-use crate::quad_sink::Sink;
-use mcrs_minecraft_mesh_format::face_shade::face_normal;
-
-pub(super) const UNGROUPED: usize = FACE_GROUPS - 1;
 
 pub(super) struct Quad {
     pub positions: [[f32; 3]; 4],
@@ -26,7 +19,7 @@ pub(super) struct Quad {
 
 pub(super) fn push(out: &mut Vec<u32>, quad: &Quad) {
     let scale = MODEL_U.max() as f32;
-    let mut tint = u64::from(quad.tint);
+    let mut tint = quad.tint;
     for (((&[x, y, z], &[u, v]), light), shade) in quad
         .positions
         .iter()
@@ -35,124 +28,100 @@ pub(super) fn push(out: &mut Vec<u32>, quad: &Quad) {
         .zip(quad.shade)
     {
         let mut words = [0u32; 3];
-        MODEL_X.set(&mut words, u64::from(fixed(x)));
-        MODEL_Y.set(&mut words, u64::from(fixed(y)));
-        MODEL_Z.set(&mut words, u64::from(fixed(z)));
-        MODEL_U.set(&mut words, (u.clamp(0.0, 1.0) * scale) as u64);
-        MODEL_V.set(&mut words, (v.clamp(0.0, 1.0) * scale) as u64);
-        MODEL_TINT.set(&mut words, tint & MODEL_TINT.max());
-        MODEL_TINT_HIGH.set(&mut words, tint >> MODEL_TINT.bits & MODEL_TINT_HIGH.max());
-        tint >>= MODEL_TINT.bits + MODEL_TINT_HIGH.bits;
-        MODEL_BLOCK_LIGHT.set(&mut words, u64::from(light.block));
-        MODEL_SKY_LIGHT.set(&mut words, u64::from(light.sky));
-        MODEL_SHADE.set(&mut words, u64::from(shade));
-        MODEL_SPRITE.set(&mut words, u64::from(quad.sprite));
+        MODEL_X.set(&mut words, fixed(x));
+        MODEL_Y.set(&mut words, fixed(y));
+        MODEL_Z.set(&mut words, fixed(z));
+        MODEL_U.set(
+            &mut words,
+            Value::saturating((u.clamp(0.0, 1.0) * scale) as u32),
+        );
+        MODEL_V.set(
+            &mut words,
+            Value::saturating((v.clamp(0.0, 1.0) * scale) as u32),
+        );
+        MODEL_TINT.set(&mut words, Value::low_bits_of(tint));
+        MODEL_TINT_HIGH.set(&mut words, Value::low_bits_of(tint >> MODEL_TINT.bits()));
+        tint >>= MODEL_TINT.bits() + MODEL_TINT_HIGH.bits();
+        MODEL_BLOCK_LIGHT.set(&mut words, light.block.into());
+        MODEL_SKY_LIGHT.set(&mut words, light.sky.into());
+        MODEL_SHADE.set(&mut words, shade.into());
+        MODEL_SPRITE.set(&mut words, quad.sprite.into());
         out.extend_from_slice(&words);
     }
 }
 
-impl Scratch {
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "one pass keeps the face, ambient and fluid decisions inline"
-    )]
-    pub(super) fn block_models(
-        &mut self,
-        catalog: &[BlockInfo],
-        colors: &BlockColors<impl BiomeVolume>,
-    ) {
-        self.models_by_pass.clear();
-
-        for y in 0..SECTION_SIZE {
-            for z in 0..SECTION_SIZE {
-                for x in 0..SECTION_SIZE {
-                    let here = border_index(x as i32, y as i32, z as i32);
-                    let info = block_info(catalog, cell(&*self.states, here));
-                    let mut quads = info.quads_of(cell(&*self.choices, here)).peekable();
-                    if quads.peek().is_none() {
-                        continue;
-                    }
-
-                    let path =
-                        LightPath::choose(self.smooth_light, &info.light, info.ambient_occlusion);
-                    for quad in quads {
-                        if let Some(cull) = quad.cull {
-                            let normal = face_normal(cull as usize);
-                            let front = border_index(
-                                x as i32 + normal[0],
-                                y as i32 + normal[1],
-                                z as i32 + normal[2],
-                            );
-                            let across = block_info(catalog, cell(&*self.states, front));
-                            if face_hidden(info, across, cull as usize) {
-                                continue;
-                            }
-                        }
-                        let face_shade = quad.shade.factor(self.shade);
-                        let values = smooth_light::light_quad(
-                            path,
-                            &quad.positions,
-                            quad.facing,
-                            quad.cull,
-                            |offset| {
-                                self.sample(
-                                    x as i32 + offset.x,
-                                    y as i32 + offset.y,
-                                    z as i32 + offset.z,
-                                )
-                            },
-                        );
-                        let shade = values
-                            .occlusion
-                            .map(|occlusion| smooth_light::shade_byte(occlusion, face_shade));
-                        let light = values.light.map(|light| light.with_emission(quad.emission));
-                        let group = quad.face.map_or(UNGROUPED, |group| group as usize);
-                        let Some(out) = self.models_by_pass.of_mut(quad.pass).get_mut(group) else {
-                            continue;
-                        };
-                        let offset = [x as f32, y as f32, z as f32];
-                        push(
-                            out,
-                            &Quad {
-                                positions: quad
-                                    .positions
-                                    .map(|p| [p.x + offset[0], p.y + offset[1], p.z + offset[2]]),
-                                uvs: quad.uvs,
-                                shade,
-                                light,
-                                tint: colors.color(
-                                    &mut self.blend,
-                                    quad.tint,
-                                    [x as i32, y as i32 - info.tint_position.drop(), z as i32],
-                                ),
-                                sprite: quad.sprite,
-                            },
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    pub(super) fn emit_models(&self, sink: &mut Sink) {
-        for pass in Pass::ALL {
-            for (group, verts) in self.models_by_pass.of(pass).iter().enumerate() {
-                let face = if group == UNGROUPED {
-                    u64::from(FACE_NONE)
-                } else {
-                    group as u64
-                };
-                sink.model(pass, face, verts);
+pub(super) fn block_models(
+    section: &Section<impl BiomeVolume>,
+    blend: &mut BlendLayers,
+    models: &mut ModelGroups,
+) {
+    for y in 0..SECTION_SIZE as i32 {
+        for z in 0..SECTION_SIZE as i32 {
+            for x in 0..SECTION_SIZE as i32 {
+                block_model(section, blend, models, [x, y, z]);
             }
         }
     }
 }
 
 #[inline]
-pub(super) fn fixed(value: f32) -> u32 {
-    ((value + MODEL_OVERHANG) * MODEL_STEPS)
-        .round()
-        .clamp(0.0, MODEL_X.max() as f32) as u32
+fn block_model(
+    section: &Section<impl BiomeVolume>,
+    blend: &mut BlendLayers,
+    models: &mut ModelGroups,
+    at: [i32; 3],
+) {
+    let [x, y, z] = at;
+    let here = border_index(x, y, z);
+    let info = section.block(here);
+    let mut quads = info
+        .quads_of(cell(&*section.cells.choices, here))
+        .peekable();
+    if quads.peek().is_none() {
+        return;
+    }
+
+    let path = LightPath::choose(section.smooth_light, &info.light, info.ambient_occlusion);
+    let origin = at.map(|along| along as f32);
+    for quad in quads {
+        if quad
+            .cull
+            .is_some_and(|cull| section.hidden(info, at, cull as usize))
+        {
+            continue;
+        }
+        let face_shade = quad.shade.factor(section.shade);
+        let values =
+            smooth_light::light_quad(path, &quad.positions, quad.facing, quad.cull, |offset| {
+                section.cells.sample(at, offset)
+            });
+        let group = quad.face.map_or(UNGROUPED, |group| group as usize);
+        let Some(out) = models.of_mut(quad.pass).get_mut(group) else {
+            continue;
+        };
+        push(
+            out,
+            &Quad {
+                positions: quad
+                    .positions
+                    .map(|p| [p.x + origin[0], p.y + origin[1], p.z + origin[2]]),
+                uvs: quad.uvs,
+                shade: values
+                    .occlusion
+                    .map(|occlusion| smooth_light::shade_byte(occlusion, face_shade)),
+                light: values.light.map(|light| light.with_emission(quad.emission)),
+                tint: section
+                    .colors
+                    .color(blend, quad.tint, [x, y - info.tint_position.drop(), z]),
+                sprite: quad.sprite,
+            },
+        );
+    }
+}
+
+#[inline]
+pub(super) fn fixed(value: f32) -> Value<10> {
+    Value::saturating(((value + MODEL_OVERHANG) * MODEL_STEPS).round().max(0.0) as u32)
 }
 
 #[cfg(test)]
@@ -198,13 +167,13 @@ mod tests {
 
     #[test]
     fn fixed_point_covers_the_overhang_a_model_can_have() {
-        assert_eq!(fixed(-2.0), 0);
-        assert_eq!(fixed(0.0), 64);
-        assert_eq!(fixed(1.0), 96);
-        assert_eq!(fixed(0.5), 80);
+        assert_eq!(fixed(-2.0).get(), 0);
+        assert_eq!(fixed(0.0).get(), 64);
+        assert_eq!(fixed(1.0).get(), 96);
+        assert_eq!(fixed(0.5).get(), 80);
         let far = SECTION_SIZE as f32 + MODEL_OVERHANG;
         assert_eq!(
-            fixed(far),
+            fixed(far).get(),
             ((far + MODEL_OVERHANG) * MODEL_STEPS) as u32,
             "the overhang past the far face has to survive the encoding"
         );
