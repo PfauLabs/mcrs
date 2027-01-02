@@ -3075,6 +3075,8 @@ mod tests {
         });
     }
 
+    const MORE_THAN_THE_SOCKETS_HOLD: usize = 32 << 20;
+
     #[test]
     fn peer_sending_after_drop_reads_last_packet_then_clean_close() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -3085,16 +3087,15 @@ mod tests {
                 .unwrap();
             connection.flush().unwrap();
             drop(connection);
-            tokio::time::sleep(Duration::from_millis(100)).await;
-
-            peer.write_all(&[0; 64]).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(100)).await;
 
             let mut received = Vec::new();
-            let result =
-                tokio::time::timeout(Duration::from_secs(10), peer.read_to_end(&mut received))
-                    .await
-                    .unwrap();
+            let result = tokio::time::timeout(Duration::from_secs(10), async {
+                peer.readable().await?;
+                peer.write_all(&vec![0; MORE_THAN_THE_SOCKETS_HOLD]).await?;
+                peer.read_to_end(&mut received).await
+            })
+            .await
+            .unwrap();
             assert!(result.is_ok(), "{result:?}");
             assert!(
                 !received.is_empty(),
