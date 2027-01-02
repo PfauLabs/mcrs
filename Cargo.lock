@@ -3429,6 +3429,7 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_dev_machine",
  "mcrs_minecraft_region_file",
+ "mcrs_minecraft_wire",
  "mcrs_voxel",
  "serde",
  "serde_json",
@@ -4403,6 +4404,7 @@ name = "mcrs_command_reader"
 version = "0.6.0"
 dependencies = [
  "mcrs_command_syntax",
+ "mcrs_minecraft_snbt",
 ]
 
 [[package]]
@@ -4671,6 +4673,7 @@ dependencies = [
 name = "mcrs_minecraft_block_entity_oracle"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "glam",
  "mcrs_minecraft_block",
  "mcrs_minecraft_dev_machine",
@@ -4840,7 +4843,7 @@ dependencies = [
 name = "mcrs_minecraft_chat_message"
 version = "0.6.0"
 dependencies = [
- "mcrs_command_reader",
+ "mcrs_minecraft_snbt",
 ]
 
 [[package]]
@@ -12673,6 +12676,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.18",
+ "tracing",
  "uuid",
 ]
 

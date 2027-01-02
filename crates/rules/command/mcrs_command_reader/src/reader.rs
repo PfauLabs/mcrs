@@ -1,9 +1,6 @@
 use alloc::borrow::Cow;
 use mcrs_command_syntax::{LibraryError, Span, StringSpan, SyntaxError};
-
-pub const fn is_whitespace(c: char) -> bool {
-    c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
-}
+use mcrs_minecraft_snbt::is_whitespace;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Reader<'a> {
