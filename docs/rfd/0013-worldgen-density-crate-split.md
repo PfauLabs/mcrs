@@ -199,7 +199,7 @@ no other item of it. `DistanceMetric::compute` runs for each element and keeps i
 
 `mcrs_minecraft_worldgen_density` keeps its name and holds the evaluator in exactly 15 files:
 `lib`, `density_node`, `noise_node`, `gradient`, `spline`, `distance`, `end_island`, `bounds`,
-`branch`, `cell_interpolation`, `window`, `program_shape_error`, `program`, `lattice` and
+`branch`, `cell_interpolation`, `window`, `program_error`, `program`, `lattice` and
 `top_surface_inputs`. `node/` becomes flat, and `node/noise.rs` becomes `noise_node.rs`.
 
 `program.rs` splits by owner in three files. A type is in the file of the code that works on
@@ -320,7 +320,7 @@ the two changes resolves one conflict of one line there.
 | Crate | Public names |
 |-|-|
 | `density_function` | `DensityFunctionHolder`, `ProtoDensityFunction` and its argument structs, `ProtoSpline`, `ValueRange`, `Either`, `Df`, `Functions`, `MAX_REASONABLE_NOISE_VALUE`, `NoiseSettings`, `Tiling`, `DistanceMetric`, `RouterFunctions`, `Aquifers`, `DebugFunction`, `NoiseGeneratorSettings`, the root indices, the key modules |
-| `density` | `Node`, `NodeId`, `Program`, `Workspace`, `EvalCount`, `ProgramShapeError`, `Bounds`, `node_bounds`, the parameter types of the nodes, `SamplerId`, and the 13 items of the section "Items that become public" |
+| `density` | `Node`, `NodeId`, `Program`, `Workspace`, `EvalCount`, `ProgramError`, `ScheduleError`, `Bounds`, `node_bounds`, the parameter types of the nodes, `SamplerId`, and the 13 items of the section "Items that become public" |
 | `density_jit_emit` | the 14 items of the section "Items that become public" |
 | `density_jit` | `CellJit`, `BlockJit`, `JitScratch` |
 | `density_router` | `NoiseRouter`, `RouterBuilder`, `RouterBlocks`, `RouterKey`, `RouterBuild`, `CompileError`, `CellBounds`, `CellLattice`, `ColumnSeeds`, `JitKernels`, `NoiseTerrain`, `AquiferConfig`, `BetaTerrainNoises`, `BetaClimateNoises`, `CELL_BOUNDS_SLACK`, `sampled_range` |
