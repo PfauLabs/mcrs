@@ -473,7 +473,6 @@ pub(crate) fn inbox_holds_messages(inbox: Res<DimInbox>) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use bevy_ecs::entity::Entity;
     use mcrs_engine_cell::CellWorld;
     use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
@@ -485,7 +484,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_engine_column_streams::ColumnStreams;
     use mcrs_minecraft_engine_columns::{ColumnStorePlugin, PendingColumnHeightmaps, SaveRequest};
     use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
-    use mcrs_minecraft_engine_section::{SectionIndex, SectionStage};
+    use mcrs_minecraft_engine_section::SectionStage;
     use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
     use mcrs_minecraft_engine_world::{DimensionBundle, DimensionPlugin};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
@@ -535,7 +534,7 @@ pub(crate) mod tests {
         assert!(!world.contains_resource::<SaveRequest>());
     }
 
-    pub(crate) fn column_sub_app() -> (SubApp, Entity) {
+    pub(crate) fn column_sub_app() -> SubApp {
         let mut sub_app = SubApp::new();
         sub_app.init_resource::<PendingColumnHeightmaps>();
         sub_app.insert_resource(GameTime(0));
@@ -546,14 +545,11 @@ pub(crate) mod tests {
             .world_mut()
             .resource_mut::<ColumnStoreLink>()
             .generate_through_world();
-        let dim = sub_app
-            .world_mut()
-            .spawn(DimensionBundle::new(
-                "minecraft:overworld".parse().expect("a dimension key"),
-                DimensionTypeConfig::new(0, 16),
-            ))
-            .id();
-        (sub_app, dim)
+        sub_app.world_mut().spawn(DimensionBundle::new(
+            "minecraft:overworld".parse().expect("a dimension key"),
+            DimensionTypeConfig::new(0, 16),
+        ));
+        sub_app
     }
 
     #[test]
@@ -568,7 +564,7 @@ pub(crate) mod tests {
             let tick_state = pace.state();
             let column = ColumnPos::new(1, 2);
             let pos = SectionPos::new(column.x, 0, column.z);
-            let (mut sub_app, dim) = column_sub_app();
+            let mut sub_app = column_sub_app();
             sub_app
                 .world_mut()
                 .write_message(ColumnTicket::Raise(column));
@@ -584,19 +580,30 @@ pub(crate) mod tests {
                 None,
             )];
 
-            let mut world = dim_world(sub_app);
+            let mut world = SubAppWorld::new(sub_app, apply_input, |world, since| {
+                let inputs = take_output(world, since).store_inputs;
+                let mut sections = world.query::<(&SectionPos, &SectionStage)>();
+                let loaded: Vec<SectionPos> = sections
+                    .iter(world)
+                    .filter(|(_, stage)| **stage == SectionStage::Loaded)
+                    .map(|(pos, _)| *pos)
+                    .collect();
+                (inputs, loaded)
+            })
+            .with_idle_check(is_idle)
+            .with_opening(land_arrived_columns);
             let held = |save| DimInput {
                 pause,
                 tick_state: Some(tick_state),
                 ..input(save)
             };
-            let asked = world.tick(held(None)).store_inputs;
+            let (asked, _) = world.tick(held(None));
             assert!(
                 asked
                     .iter()
                     .any(|input| matches!(input, StoreInput::Get { key } if *key == column))
             );
-            world.tick(DimInput {
+            let (_, landed) = world.tick(DimInput {
                 store_answers: vec![StoreOutput::Found {
                     key: column,
                     chunk: VersionedChunk {
@@ -606,15 +613,7 @@ pub(crate) mod tests {
                 }],
                 ..held(None)
             });
-            let world = world.sub_app_mut().world();
-            let section = world
-                .get::<SectionIndex>(dim)
-                .and_then(|index| index.get(pos));
-            assert_eq!(
-                section.and_then(|section| world.get::<SectionStage>(section)),
-                Some(&SectionStage::Loaded),
-                "{pause:?} {tick_state:?}"
-            );
+            assert_eq!(landed, [pos], "{pause:?} {tick_state:?}");
         }
     }
 }
