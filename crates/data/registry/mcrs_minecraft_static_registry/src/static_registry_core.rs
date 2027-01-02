@@ -15,9 +15,16 @@ macro_rules! static_registry_core {
                 &[$($crate::__rl!($location),)+];
 
             pub const fn id(self) -> ::mcrs_minecraft_resource_id::Id<$name> {
-                match ::mcrs_minecraft_resource_id::Id::checked(self as u16, Self::ALL.len()) {
-                    Some(id) => id,
-                    None => panic!("an entry's discriminant lies outside its own entry list"),
+                match self {
+                    $($name::$variant => const {
+                        match ::mcrs_minecraft_resource_id::Id::checked(
+                            $name::$variant as u16,
+                            $name::ALL.len(),
+                        ) {
+                            Some(id) => id,
+                            None => panic!("an entry's discriminant lies outside its own entry list"),
+                        }
+                    },)+
                 }
             }
 
