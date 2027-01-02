@@ -31,7 +31,7 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const AT: BlockPos = BlockPos::new(0, 70, 0);

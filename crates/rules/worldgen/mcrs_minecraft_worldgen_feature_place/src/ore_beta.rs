@@ -91,7 +91,8 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_volume::BlockVolume;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses};
+    use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     fn place(config: &OreConfig, origin: BlockPos, world: &mut BoxRegion, rng: &mut LegacyRandom) {
         let states = world.world.clone();

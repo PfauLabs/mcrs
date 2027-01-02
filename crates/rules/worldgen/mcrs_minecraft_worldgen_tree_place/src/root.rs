@@ -184,9 +184,9 @@ mod tests {
     use super::*;
     use crate::trunk::TreeStates;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, TreeBuffers, WorldStates};
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const MUD: VoxelId = VoxelId(1);
     const STONE: VoxelId = VoxelId(2);

@@ -99,7 +99,7 @@ mod tests {
 
     use super::*;
     use crate::speleothem::{FRUSTUM, TIP};
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const WATER: VoxelId = VoxelId(2);

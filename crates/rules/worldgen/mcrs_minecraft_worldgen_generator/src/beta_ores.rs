@@ -155,7 +155,8 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_registry_fixtures::corpus;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses};
+    use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     fn clay_vein(
         origin: BlockPos,

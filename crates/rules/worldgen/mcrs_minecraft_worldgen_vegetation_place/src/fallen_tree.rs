@@ -161,9 +161,9 @@ mod tests {
     use mcrs_minecraft_value_provider::DispatchedIntProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, WorldStates};
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_minecraft_worldgen_tree_place::tree_tables::TreePalette;
     use mcrs_minecraft_worldgen_tree_place::trunk::TreeStates;
 

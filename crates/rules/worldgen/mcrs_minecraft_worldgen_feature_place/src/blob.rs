@@ -187,7 +187,7 @@ mod tests {
     use mcrs_minecraft_value_provider::IntProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::{BoxRegion, with_site};
 
     const NETHERRACK: VoxelId = VoxelId(1);
     const BASALT: VoxelId = VoxelId(2);
