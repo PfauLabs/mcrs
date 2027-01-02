@@ -7,8 +7,6 @@ use std::time::Duration;
 use std::num::NonZeroU32;
 
 use crate::options;
-use bevy::app::App;
-use bevy::ecs::resource::Resource;
 use bevy::math::UVec2;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_client_capture::OFFSCREEN_FRAME;
@@ -83,7 +81,7 @@ const MESH_PER_FRAME: usize = 32;
 
 const MAX_VIEW_DISTANCE: u8 = *VIEW_DISTANCE_RANGE.end();
 
-#[derive(Resource, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Knobs {
     values: Arc<HashMap<String, String>>,
     options: ClientOptions,
@@ -172,13 +170,6 @@ impl Knobs {
             Ok(options) => options,
             Err(error) => reject("OPTIONS", &path.display().to_string(), error).unwrap_or_default(),
         }
-    }
-
-    pub(crate) fn of(app: &App) -> Self {
-        app.world()
-            .get_resource::<Self>()
-            .expect("the app holds its Knobs before the client plugins are added")
-            .clone()
     }
 
     pub(crate) fn knob(&self, name: &str) -> Option<&str> {
@@ -401,10 +392,12 @@ impl Knobs {
         self.options
     }
 
+    #[cfg(not(target_family = "wasm"))]
     pub(crate) fn stored_options(&self) -> ClientOptions {
         self.stored_options
     }
 
+    #[cfg(not(target_family = "wasm"))]
     pub(crate) fn options_file(&self) -> Option<PathBuf> {
         self.options_file.clone()
     }
@@ -571,7 +564,7 @@ impl Knobs {
     }
 
     #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
-    pub fn join_menu_server(&self) -> Option<fn(&mut App)> {
+    pub fn join_menu_server(&self) -> Option<fn(&mut bevy::app::App)> {
         let spec = self.knob("MENU")?;
         MenuType::read(spec.trim())
             .and_then(mcrs_minecraft_client_dev::join_menu_server)

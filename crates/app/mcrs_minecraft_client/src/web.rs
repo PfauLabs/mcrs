@@ -94,7 +94,6 @@ pub fn run() {
     let knobs = query_knobs();
 
     let mut app = App::new();
-    app.insert_resource(knobs.clone());
     register_asset_source(&mut app);
     vanilla::register(&mut app, Vec::new());
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
@@ -123,6 +122,7 @@ pub fn run() {
     );
 
     app.add_plugins(ClientTerrainPlugin {
+        knobs: knobs.clone(),
         limits: TERRAIN_LIMITS,
         cull_keys: CullKeys::Bound,
     });
