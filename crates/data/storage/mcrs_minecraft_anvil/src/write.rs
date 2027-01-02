@@ -4,7 +4,7 @@ use std::hash::Hash;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
+use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, SectionValue, VoxelId};
 use mcrs_minecraft_core::VERSION;
 
 use crate::chunk::{Chunk, PackedData, RawChunk, RawLight, RawPalettedContainer, RawSection};
@@ -14,31 +14,6 @@ use crate::record::NoEntities;
 use crate::structures::Structures;
 use crate::ticks::FluidTicks;
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-
-pub trait PaletteId: Copy {
-    fn from_index(index: usize) -> Option<Self>;
-    fn index(self) -> usize;
-}
-
-impl PaletteId for VoxelId {
-    fn from_index(index: usize) -> Option<Self> {
-        u16::try_from(index).ok().map(VoxelId)
-    }
-
-    fn index(self) -> usize {
-        self.0 as usize
-    }
-}
-
-impl PaletteId for u8 {
-    fn from_index(index: usize) -> Option<Self> {
-        u8::try_from(index).ok()
-    }
-
-    fn index(self) -> usize {
-        self as usize
-    }
-}
 
 pub struct PaletteNames<V> {
     names: Names,
@@ -61,7 +36,7 @@ impl<V> Default for PaletteNames<V> {
     }
 }
 
-impl<V: PaletteId> PaletteNames<V> {
+impl<V: SectionValue> PaletteNames<V> {
     pub fn new() -> Self {
         Self::default()
     }
@@ -81,10 +56,10 @@ impl<V: PaletteId> PaletteNames<V> {
             names.key.extend_from_slice(text.as_bytes());
         }
         if let Some(&index) = names.ids.get(names.key.as_slice()) {
-            return V::from_index(index);
+            return u16::try_from(index).ok().and_then(V::from_registry_id);
         }
         let index = names.entries.len();
-        let id = V::from_index(index)?;
+        let id = u16::try_from(index).ok().and_then(V::from_registry_id)?;
         names.ids.insert(names.key.as_slice().into(), index);
         names.entries.push(name, properties);
         Some(id)
@@ -93,7 +68,7 @@ impl<V: PaletteId> PaletteNames<V> {
     fn list(&self, ids: impl IntoIterator<Item = V>) -> Result<BlockStateList, V> {
         let mut list = BlockStateList::default();
         for id in ids {
-            let Some((name, properties)) = self.names.entries.get(id.index()) else {
+            let Some((name, properties)) = self.names.entries.get(usize::from(id.into())) else {
                 return Err(id);
             };
             list.push(name, properties.iter());
@@ -102,7 +77,7 @@ impl<V: PaletteId> PaletteNames<V> {
     }
 }
 
-impl<V: PaletteId> PaletteLookup<V> for PaletteNames<V> {
+impl<V: SectionValue> PaletteLookup<V> for PaletteNames<V> {
     fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<V> {
         self.intern(name, properties.iter())
     }
@@ -181,7 +156,7 @@ pub fn write_chunk(
     Ok(out)
 }
 
-fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
+fn pack<K: SectionKind, V: SectionValue + Hash + Eq + Default, const DIM: usize>(
     container: &PalettedContainer<V, DIM>,
     names: &PaletteNames<V>,
     y: i8,
@@ -202,7 +177,7 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
     let palette = listed.map_err(|id| ChunkError::UnnamedPaletteId {
         y,
         field,
-        id: id.index() as u16,
+        id: id.into(),
     })?;
     Ok(RawPalettedContainer { palette, data })
 }
