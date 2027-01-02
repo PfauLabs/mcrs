@@ -12,7 +12,6 @@ pub enum WidgetKind {
         icon: GuiExtent,
         form: IconForm,
     },
-    ImageButton,
     CycleButton(CycleButton),
     Slider(Slider),
     Text {

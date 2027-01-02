@@ -15,9 +15,7 @@ pub use centred_line::centred_line;
 pub use cursor_grab::{CursorGrab, grab};
 pub use edit_input::{clipboard_text, copy_text, pastes, screen_key};
 pub use lays_out::{lays_out, spawned_without_menu};
-pub use menu::{
-    Menu, MenuSeparators, RowContent, RowLine, WidgetHint, WidgetIcon, WidgetImage, WidgetTooltip,
-};
+pub use menu::{Menu, MenuSeparators, RowContent, RowLine, WidgetHint, WidgetIcon, WidgetTooltip};
 pub use menu_event::{MenuEvent, MenuEventKind};
 pub use menu_input::{capture_key, gui_key, modifiers, text_width};
 pub use menu_input_systems::MenuInputSystems;

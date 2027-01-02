@@ -16,7 +16,6 @@ pub struct Menu {
     pub hints: Vec<WidgetHint>,
     pub rows: Vec<RowContent>,
     pub icons: Vec<WidgetIcon>,
-    pub images: Vec<WidgetImage>,
 }
 
 impl Menu {
@@ -29,7 +28,6 @@ impl Menu {
             hints: Vec::new(),
             rows: Vec::new(),
             icons: Vec::new(),
-            images: Vec::new(),
         }
     }
 
@@ -93,13 +91,4 @@ pub struct RowLine {
 pub struct WidgetIcon {
     pub widget: WidgetId,
     pub sprite: GuiSpriteId,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WidgetImage {
-    pub widget: WidgetId,
-    pub active: GuiSpriteId,
-    pub active_highlighted: GuiSpriteId,
-    pub inactive: GuiSpriteId,
-    pub inactive_highlighted: GuiSpriteId,
 }

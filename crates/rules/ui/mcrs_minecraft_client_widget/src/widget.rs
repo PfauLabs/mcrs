@@ -107,7 +107,6 @@ impl Widget {
                 form: IconForm::IconOnly,
                 ..
             }
-            | WidgetKind::ImageButton
             | WidgetKind::MultiLineText { .. }
             | WidgetKind::SelectionList(_)
             | WidgetKind::WidgetList(_)

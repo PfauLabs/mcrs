@@ -94,25 +94,6 @@ fn draw_sprites(
                 out,
             );
         }
-        Some(WidgetSprite::Image {
-            active,
-            highlighted,
-        }) => {
-            let Some(image) = menu.images.iter().find(|image| image.widget == widget.id()) else {
-                return;
-            };
-            let id = match (active, highlighted) {
-                (true, false) => image.active,
-                (true, true) => image.active_highlighted,
-                (false, false) => image.inactive,
-                (false, true) => image.inactive_highlighted,
-            };
-            draw_sprite(
-                &atlas.sprite(id),
-                IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
-                out,
-            );
-        }
         _ => {}
     }
     if let WidgetKind::IconButton { icon, .. } = *widget.kind()

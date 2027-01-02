@@ -250,7 +250,7 @@ pub(crate) fn activate(
 ) -> bool {
     let id = widget.id();
     match &mut widget.kind {
-        WidgetKind::Button | WidgetKind::IconButton { .. } | WidgetKind::ImageButton => {
+        WidgetKind::Button | WidgetKind::IconButton { .. } => {
             events.push(WidgetEvent::Activated {
                 widget: id,
                 modifiers,
@@ -424,10 +424,6 @@ impl Widgets {
             WidgetKind::Button | WidgetKind::IconButton { .. } => {
                 Some(WidgetSprite::Button(ButtonSprite::of(active, highlighted)))
             }
-            WidgetKind::ImageButton => Some(WidgetSprite::Image {
-                active,
-                highlighted,
-            }),
             WidgetKind::CycleButton(_) => {
                 Some(WidgetSprite::Button(ButtonSprite::of(active, highlighted)))
             }
