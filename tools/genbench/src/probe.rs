@@ -4,6 +4,8 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::process::Command;
 use std::time::Duration;
 
+use mcrs_minecraft_wire::VarInt;
+
 #[derive(Clone, Copy)]
 pub struct Sample {
     pub cpu_s: f64,
@@ -76,21 +78,13 @@ pub fn peak_rss_kib(pid: u32) -> Option<u64> {
     line.split_whitespace().nth(1)?.parse().ok()
 }
 
-fn varint(mut value: u32, out: &mut Vec<u8>) {
-    loop {
-        let byte = (value & 0x7F) as u8;
-        value >>= 7;
-        if value == 0 {
-            out.push(byte);
-            return;
-        }
-        out.push(byte | 0x80);
-    }
+fn varint(value: i32, out: &mut Vec<u8>) {
+    out.extend_from_slice(VarInt(value).to_bytes().as_slice());
 }
 
 fn frame(payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
-    varint(payload.len() as u32, &mut out);
+    varint(payload.len() as i32, &mut out);
     out.extend_from_slice(payload);
     out
 }

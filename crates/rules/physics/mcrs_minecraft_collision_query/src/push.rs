@@ -121,10 +121,7 @@ pub fn push_entity<B: EntityColliders>(
     scratch: &mut Scratch,
 ) -> PushOutcome {
     let neighbours = &mut scratch.neighbours;
-    neighbours.clear();
-    entities.neighbours(of, neighbours);
-    let bounds = of.bounds();
-    neighbours.retain(|other| other.key != of.key && other.bounds().intersects(&bounds));
+    touching(entities, of, neighbours);
     neighbours.sort_unstable_by_key(|other| (other.key, other.host));
     let mut outcome = PushOutcome {
         candidates: neighbours.iter().filter(|other| pushes(of, other)).count() as u32,
@@ -192,11 +189,15 @@ fn mutual_nearest<B: EntityColliders>(
     if !within_nearest(of, other, neighbours, cap) {
         return false;
     }
-    ranked.clear();
-    entities.neighbours(other, ranked);
-    let bounds = other.bounds();
-    ranked.retain(|row| row.key != other.key && row.bounds().intersects(&bounds));
+    touching(entities, other, ranked);
     within_nearest(other, of, ranked, cap)
+}
+
+fn touching<B: EntityColliders>(entities: &B, of: &PushRow, out: &mut Vec<PushRow>) {
+    out.clear();
+    entities.neighbours(of, out);
+    let bounds = of.bounds();
+    out.retain(|other| other.key != of.key && other.bounds().intersects(&bounds));
 }
 
 fn within_nearest(centre: &PushRow, target: &PushRow, neighbours: &[PushRow], cap: usize) -> bool {

@@ -79,9 +79,7 @@ impl<H: QueryHost> Lowering<'_, H> {
         message: impl Into<String>,
     ) -> Lowered {
         self.diagnostics.push(Diagnostic::new(kind, span, message));
-        let mut zero = self.number(0.0, span);
-        zero.poisoned = true;
-        zero
+        self.poisoned_zero(span)
     }
 
     fn rate_of(&self, op: &Op) -> Rate {

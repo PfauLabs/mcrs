@@ -9,10 +9,23 @@ where
     M: Menu<Slot = S::Slot>,
     S: Slots,
 {
+    at_cursor(menu, slots, index, drag_entry)
+}
+
+fn at_cursor<M, S>(
+    menu: &M,
+    slots: &S,
+    index: u16,
+    entry: impl FnOnce(&View<'_, M, S>, u16, &Seat<S>, Planned<S::Stack>) -> Option<DragEntry>,
+) -> Option<DragEntry>
+where
+    M: Menu<Slot = S::Slot>,
+    S: Slots,
+{
     let view = View { menu, slots };
     let carried = view.cursor().ok()?.stack?;
     let target = view.entry(index).ok()?;
-    drag_entry(&view, index, &target, carried)
+    entry(&view, index, &target, carried)
 }
 
 pub(crate) fn drag_entry<M, S>(
@@ -51,10 +64,7 @@ where
     M: Menu<Slot = S::Slot>,
     S: Slots,
 {
-    let view = View { menu, slots };
-    let carried = view.cursor().ok()?.stack?;
-    let target = view.entry(index).ok()?;
-    joins(&view, index, &target, carried)
+    at_cursor(menu, slots, index, joins)
 }
 
 pub(crate) fn joins<M, S>(

@@ -1,4 +1,5 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::Registries;
 use crate::diagnostics::{Diagnostic, Diagnostics};
@@ -144,16 +145,7 @@ fn update_tags(tagged: &[(&ResourceLocationBuf, &TagTable)]) -> Box<[u8]> {
 }
 
 fn var_int(out: &mut Vec<u8>, value: usize) {
-    let mut value = value as u32;
-    loop {
-        let byte = (value & 0x7F) as u8;
-        value >>= 7;
-        if value == 0 {
-            out.push(byte);
-            return;
-        }
-        out.push(byte | 0x80);
-    }
+    out.extend_from_slice(VarInt(value as i32).to_bytes().as_slice());
 }
 
 fn string(out: &mut Vec<u8>, value: &str) {
