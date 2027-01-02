@@ -68,8 +68,6 @@ use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
-use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
-use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_profile::ProfileProperties;
@@ -674,22 +672,6 @@ impl PlayServer {
     pub fn game_mode(&mut self, anchor: Entity) -> GameMode {
         let player = self.player(anchor);
         self.world().get::<PlayerGameMode>(player).unwrap().0
-    }
-
-    pub fn set_game_mode(&mut self, player: Entity, mode: GameMode) {
-        self.world().get_mut::<PlayerGameMode>(player).unwrap().0 = mode;
-    }
-
-    pub fn push_effect(&mut self, player: Entity, kind: MobEffect, amplifier: u8, duration: u32) {
-        let effect = Effect::new(
-            kind,
-            amplifier,
-            EffectDuration::Ticks(duration),
-            EffectFlags::default(),
-        );
-        let mut effects = ActiveEffects::default();
-        let _ = effects.add(effect, &mut Vec::new());
-        self.world().entity_mut(player).insert(effects);
     }
 }
 
