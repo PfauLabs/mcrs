@@ -2,9 +2,10 @@ use anyhow::Context as _;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
+use bevy::ecs::query::With;
 use bevy::ecs::system::Commands;
 use mcrs_minecraft_client_connection::{
-    ClientNetworkPlugin, JoinRequest, RegistriesReceived, finish_configuration,
+    ClientConnection, ClientNetworkPlugin, JoinRequest, RegistriesReceived, finish_configuration,
 };
 use mcrs_minecraft_client_fixtures::Server;
 use mcrs_minecraft_client_session::{GAME_CLIENTBOUND, JoinedGame};
@@ -44,7 +45,7 @@ pub fn joined(mut app: App) -> anyhow::Result<Joined> {
             app.update();
             thread::sleep(Duration::from_millis(10));
             app.world_mut()
-                .query::<(Entity, &ConnectionState)>()
+                .query_filtered::<(Entity, &ConnectionState), With<ClientConnection>>()
                 .iter(app.world())
                 .find_map(|(entity, state)| (*state == ConnectionState::Game).then_some(entity))
         })
