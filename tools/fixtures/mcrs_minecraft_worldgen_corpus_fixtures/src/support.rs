@@ -4,7 +4,8 @@ use anyhow::Context as _;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
 
-use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Resolve};
+use mcrs_minecraft_registries::{IdSet, KeySet, Registries};
+use mcrs_minecraft_resource_id::Resolve;
 
 use mcrs_minecraft_registry_fixtures::{biome_id, corpus, corpus_biomes, test_registries};
 

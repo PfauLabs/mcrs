@@ -191,38 +191,38 @@ impl<R: Registered, V: Resolve<Named: Clone>> Resolve for Ref<Resolved, R, V> {
 #[macro_export]
 macro_rules! resolve_as_is {
     ($($value:ty),+ $(,)?) => {$(
-        impl $crate::Resolve for $value {
+        impl $crate::__resource_id::Resolve for $value {
             type Named = Self;
 
-            fn resolve<C: $crate::Resolver>(
+            fn resolve<C: $crate::__resource_id::Resolver>(
                 named: Self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(named)
             }
 
-            fn name<C: $crate::Namer + $crate::Resolver>(
+            fn name<C: $crate::__resource_id::Namer + $crate::__resource_id::Resolver>(
                 &self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(::core::clone::Clone::clone(self))
             }
         }
 
-        impl $crate::FromWire for $value {
+        impl $crate::__wire::FromWire for $value {
             type Wire = Self;
 
-            fn from_wire<C: $crate::WireNames>(
+            fn from_wire<C: $crate::__wire::WireNames>(
                 wire: Self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(wire)
             }
 
-            fn to_wire<C: $crate::WireNames>(
+            fn to_wire<C: $crate::__wire::WireNames>(
                 &self,
                 _: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
+            ) -> ::core::result::Result<Self, $crate::__resource_id::ResolveError> {
                 ::core::result::Result::Ok(::core::clone::Clone::clone(self))
             }
         }

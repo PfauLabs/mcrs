@@ -5,10 +5,11 @@ use mcrs_minecraft_client_jar::installed_vanilla;
 use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::Diagnostics;
-use mcrs_minecraft_registries::{Registries, Resolve};
+use mcrs_minecraft_registries::Registries;
 pub use mcrs_minecraft_registry_fixtures::{assets, datapack_report, loaded_names, read_named};
 use mcrs_minecraft_registry_fixtures::{load_registries, test_additions, test_corpus};
 use mcrs_minecraft_registry_load::{RegistryAdditions, RegistryLoadError};
+use mcrs_minecraft_resource_id::Resolve;
 
 pub fn write_named<T: Resolve>(set: &Registries, value: &T) -> T::Named {
     value.name(set).unwrap_or_else(|e| panic!("{e}"))

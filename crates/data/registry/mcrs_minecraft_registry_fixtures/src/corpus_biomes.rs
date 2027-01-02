@@ -3,9 +3,10 @@ use std::sync::{Arc, OnceLock};
 use mcrs_minecraft_biome::TemperatureModifier;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_registries::{Registries, Registry, Resolver, Tags};
+use mcrs_minecraft_registries::{Registries, Registry, Tags};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 use crate::corpus_error::CorpusError;

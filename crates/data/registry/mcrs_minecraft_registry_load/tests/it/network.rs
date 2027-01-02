@@ -1,6 +1,5 @@
-use mcrs_minecraft_registries::{
-    ClientPacks, Declaration, Diagnostic, Namer, NetworkSnapshot, Resolve, ResolveError, Resolver,
-};
+use mcrs_minecraft_registries::{ClientPacks, Declaration, Diagnostic, NetworkSnapshot};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 
 use crate::support::{Damage, Packs, damage, declarations_with, report_errors, rl};
 

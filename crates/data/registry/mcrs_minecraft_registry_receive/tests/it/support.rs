@@ -1,9 +1,8 @@
-use mcrs_minecraft_registries::{
-    Declaration, Diagnostic, Diagnostics, Namer, Registries, Resolver,
-};
+use mcrs_minecraft_registries::{Declaration, Diagnostic, Diagnostics, Registries};
 use mcrs_minecraft_resource::{
     Registered, RegistryKey, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
 };
+use mcrs_minecraft_resource_id::{Namer, Resolver};
 use serde::{Deserialize, Serialize};
 
 pub fn rl(text: &str) -> ResourceLocationBuf {

@@ -4,10 +4,12 @@ use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::WireLookup;
-use mcrs_minecraft_registries::{FromWire, Resolved, Resolver};
+use mcrs_minecraft_registries::Resolved;
 use mcrs_minecraft_registry_fixtures::{Stability, declared_registries, test_registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolver;
+use mcrs_minecraft_wire::FromWire;
 
 use crate::common::loaded_names;
 

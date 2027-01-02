@@ -8,11 +8,12 @@ use mcrs_minecraft_dimension_environment::environment::{
 };
 use mcrs_minecraft_environment::{Timeline, WorldClocks};
 use mcrs_minecraft_environment_attribute::{PlainAttribute, PlainValue};
-use mcrs_minecraft_registries::{Named, Resolve, Resolver};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource::{Registered, ResourceLocation, TagKeyBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_resource_id::TagId;
+use mcrs_minecraft_resource_id::{Resolve, Resolver};
 use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
 
 use mcrs_minecraft_dimension_environment::dimension_type::{
@@ -42,7 +43,7 @@ impl Resolver for ShippedClocks {
     fn id<R: Registered>(
         &self,
         key: &ResourceKeyBuf<R>,
-    ) -> Result<Id<R>, mcrs_minecraft_registries::ResolveError> {
+    ) -> Result<Id<R>, mcrs_minecraft_resource_id::ResolveError> {
         let at = self
             .0
             .iter()
@@ -54,7 +55,7 @@ impl Resolver for ShippedClocks {
     fn tag<R: Registered>(
         &self,
         _: &TagKeyBuf<R>,
-    ) -> Result<TagId<R>, mcrs_minecraft_registries::ResolveError> {
+    ) -> Result<TagId<R>, mcrs_minecraft_resource_id::ResolveError> {
         Ok(TagId::checked(0, 1).unwrap())
     }
 

@@ -9,8 +9,9 @@ use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_table::ItemDefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_registries::{Registries, Resolver};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Resolver;
 
 use crate::registry_names::RegistryNames;
 

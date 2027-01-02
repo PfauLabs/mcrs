@@ -1,5 +1,6 @@
-use mcrs_minecraft_registries::{Diagnostic, Namer};
+use mcrs_minecraft_registries::Diagnostic;
 use mcrs_minecraft_resource::TagKeyBuf;
+use mcrs_minecraft_resource_id::Namer;
 
 use crate::support::{
     Block, Damage, DamageType, Enchant, Item, LootTable, META, Packs, damage, declarations, get,

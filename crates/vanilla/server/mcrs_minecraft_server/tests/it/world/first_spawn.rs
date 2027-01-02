@@ -17,10 +17,11 @@ use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_registries::{Registries, Resolver};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::test_registries_with;
 use mcrs_minecraft_registry_load::{RegistryAdditions, insert_entry};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocation, ResourceLocationBuf, rl};
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_save::{
     RespawnData, WorldGenSettings, read_level_dat, write_world_gen_settings,
 };

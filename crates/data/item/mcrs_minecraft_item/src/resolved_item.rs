@@ -5,9 +5,10 @@ use mcrs_minecraft_item_stack_saved::{read_saved_patch, write_saved};
 use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::{Compound, TagRef};
-use mcrs_minecraft_registries::{Namer, Resolve, ResolveError, Resolver, WireNames};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::FromWire;
+use mcrs_minecraft_wire::WireNames;
 
 use crate::saved_item::SavedItem;
 

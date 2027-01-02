@@ -17,8 +17,9 @@ use mcrs_minecraft_engine_session::{PlayerSessionCounter, Session};
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_environment::{ClockTime, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
-use mcrs_minecraft_registries::{CurrentRegistries, Registries, Resolver};
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolver;
 
 use crate::host_app;
 use mcrs_minecraft_environment::WorldClock;

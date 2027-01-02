@@ -7,10 +7,9 @@ use mcrs_minecraft_entity::variant::{
     CatVariant, ChickenModel, ChickenVariant, CowModel, CowVariant, FrogVariant, PigModel,
     PigVariant, WolfVariant, WolfVariantAssets, ZombieNautilusModel, ZombieNautilusVariant,
 };
-use mcrs_minecraft_registries::{
-    Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
-};
+use mcrs_minecraft_registries::{Named, Refs, Registries, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Resolve, ResolveError};
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_entity::spawn_condition::SpawnSelector;

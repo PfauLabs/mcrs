@@ -10,11 +10,12 @@ use mcrs_minecraft_predicate::{
     ActiveEffect, BakedEntityPredicate, EntityPredicate, EntityView, PredicateIssue,
     PredicateScratch,
 };
-use mcrs_minecraft_registries::{Named, Resolve};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{
     RegistryLookup, block_state, corpus, registry_id, sword, test_registries,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_voxel::BlockPos;
 
 use crate::crowd::{Crowd, Held, Mob, Worn, alternate, nested_mobs, tables};

@@ -173,7 +173,7 @@ fn a_fixed_or_beta_biome_beyond_the_narrow_width_is_refused_once() {
     };
 
     let end = mcrs_minecraft_worldgen_seed_map::EndBiomes::from_lookup(|key| {
-        mcrs_minecraft_registries::Resolver::id(
+        mcrs_minecraft_resource_id::Resolver::id(
             mcrs_minecraft_registry_fixtures::test_registries(),
             &key.into(),
         )

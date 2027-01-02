@@ -12,8 +12,8 @@ use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_registries::WireId;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::WireId;
 
 fn wearing(fields: &[(&str, &str)]) -> ItemTemplate {
     let mut saved = Compound::new();

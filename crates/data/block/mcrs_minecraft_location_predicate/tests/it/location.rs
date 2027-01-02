@@ -8,12 +8,11 @@ use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
 };
 use mcrs_minecraft_nbt::{Compound, CompoundRef};
-use mcrs_minecraft_registries::{
-    Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
-};
+use mcrs_minecraft_registries::{Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput};
 use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_registries};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::grid::{Grid, smoke};

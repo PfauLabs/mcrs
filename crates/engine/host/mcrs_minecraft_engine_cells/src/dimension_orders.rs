@@ -21,8 +21,9 @@ use mcrs_minecraft_engine_dimensions::{
 };
 use mcrs_minecraft_engine_shared::SavedSpawn;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_registries::{CurrentRegistries, Resolver};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Resolver;
 use mcrs_minecraft_save::{
     Autosave, DeletionError, DimensionDeletion, LevelDat, RespawnData, SaveError, StartDimension,
     StartListChange, WorldGenSettings, empty_deleted_dimensions,

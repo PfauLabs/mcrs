@@ -6,8 +6,8 @@ use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_registries::WireId;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::WireId;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EquippableAsset<'a> {

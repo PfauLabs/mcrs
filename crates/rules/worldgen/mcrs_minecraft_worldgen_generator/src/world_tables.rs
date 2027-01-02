@@ -9,8 +9,9 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
 use mcrs_minecraft_entity_data_key::registry_keys::{CatSoundVariant, ChickenSoundVariant};
-use mcrs_minecraft_registries::{Named, Namer, Registries, Registry, Resolve, Tags};
+use mcrs_minecraft_registries::{Named, Registries, Registry, Tags};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Namer, Resolve};
 use mcrs_minecraft_variant_file::variant::{
     CatVariantFile, ChickenVariantFile, SpawnSelectorsError, ZombieNautilusVariantFile,
     spawn_selectors,

@@ -1,8 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
 use mcrs_minecraft_nbt::Compound;
-use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::{block_state, corpus, test_registries};
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_voxel::BlockPos;
 
 use crate::grid::{Grid, smoke};

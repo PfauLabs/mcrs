@@ -6,9 +6,10 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_environment::{ClockTime, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
-use mcrs_minecraft_registries::{CurrentRegistries, Resolve, Resolver};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::{Resolve, Resolver};
 
 use mcrs_minecraft_registry_fixtures::tag_members;
 

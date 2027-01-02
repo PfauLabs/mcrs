@@ -5,14 +5,15 @@ use mcrs_minecraft_datapack::{
     pack_stack,
 };
 use mcrs_minecraft_registries::{
-    Declaration, Diagnostic, Diagnostics, IdSet, KeySet, Named, Namer, Ref, Registries,
-    RegistriesBuilder, Resolve, ResolveError, Resolved, Resolver, Stage,
+    Declaration, Diagnostic, Diagnostics, IdSet, KeySet, Named, Ref, Registries, RegistriesBuilder,
+    Resolved, Stage,
 };
 use mcrs_minecraft_registry_load::load;
 use mcrs_minecraft_resource::{
     Registered, RegistryKey, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer, Serialize};
 

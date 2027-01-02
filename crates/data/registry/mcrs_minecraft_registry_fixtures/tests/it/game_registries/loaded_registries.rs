@@ -18,15 +18,14 @@ use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::ResolvedDialog;
 use mcrs_minecraft_item_shape_codec::{Action, DialogBody, Input};
 use mcrs_minecraft_nbt::{Tag, TagRef};
-use mcrs_minecraft_registries::{
-    ClientPacks, Declaration, Diagnostic, IdSet, Registries, Resolve, Resolver, Stage,
-};
+use mcrs_minecraft_registries::{ClientPacks, Declaration, Diagnostic, IdSet, Registries, Stage};
 use mcrs_minecraft_registry_fixtures::{
     every_registry, key_of, load_registries, sent_by, test_registries,
 };
 use mcrs_minecraft_registry_load::{RegistryAdditions, RegistryLoadError};
 use mcrs_minecraft_resource::{Registered, ResourceLocationBuf, TagKeyBuf, rl};
 use mcrs_minecraft_resource_id::{Id, TagId};
+use mcrs_minecraft_resource_id::{Resolve, Resolver};
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_worldgen_fixtures::vanilla_file;

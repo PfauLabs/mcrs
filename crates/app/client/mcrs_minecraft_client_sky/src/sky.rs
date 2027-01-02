@@ -929,7 +929,7 @@ mod sky_regression {
 
     #[test]
     fn the_drift_follows_the_default_clock_by_id_and_reads_none_without_one() {
-        let overworld_clock = mcrs_minecraft_registries::Resolver::id(
+        let overworld_clock = mcrs_minecraft_resource_id::Resolver::id(
             mcrs_minecraft_registry_fixtures::test_registries(),
             &ResourceKeyBuf::from_location(
                 mcrs_minecraft_environment_key::world_clock_keys::OVERWORLD

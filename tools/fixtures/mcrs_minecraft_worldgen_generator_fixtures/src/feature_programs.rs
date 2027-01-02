@@ -63,7 +63,7 @@ pub fn corpus_features() -> &'static LoadedFeatures {
 }
 
 fn placed_feature_tags() -> BTreeMap<ResourceLocationBuf, Vec<ResourceLocationBuf>> {
-    use mcrs_minecraft_registries::Namer;
+    use mcrs_minecraft_resource_id::Namer;
 
     let registries = test_registries();
     let tags = registries

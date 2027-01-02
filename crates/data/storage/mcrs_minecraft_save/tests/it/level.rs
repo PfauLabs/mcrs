@@ -11,9 +11,10 @@ use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt_serde::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
-use mcrs_minecraft_registries::{Registries, Resolve};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_minecraft_save::{
     GameRules, LevelDat, SaveError, WeatherData, WorldClockStates, WorldGenSettings,
     parse_player_dat, read_birth_clock, read_game_rules, read_level_dat, read_player_dat,

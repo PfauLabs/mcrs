@@ -8,15 +8,14 @@ use mcrs_minecraft_datapack::{
     KnownPack, PackFiles, PackSource, RootPacks, SelectedStack, read_vanilla,
 };
 use mcrs_minecraft_fixtures::workspace_root;
-use mcrs_minecraft_registries::{
-    ClientPacks, Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
-};
+use mcrs_minecraft_registries::{ClientPacks, Diagnostics, Origin, Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{
     ErrorChain, RegistryAdditions, RegistryLoadError, load, load_stacked,
 };
 use mcrs_minecraft_registry_receive::{Received, receive};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::{Id, ResolveError};
+use mcrs_minecraft_resource_id::{Namer, Resolve};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use std::collections::{BTreeMap, BTreeSet};

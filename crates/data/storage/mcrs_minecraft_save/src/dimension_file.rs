@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
-use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
+use mcrs_minecraft_registries::{Named, Refs, Registries, Resolved, registry_value};
+use mcrs_minecraft_resource_id::Resolve;
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
