@@ -60,31 +60,40 @@ pub fn potion_effects_impl(json: &str) -> Result<String, KeysError> {
          match self {\n",
     );
     for (name, definition) in &definitions {
-        let potion = variant(POTION, name)?;
-        let mut effects = String::new();
-        for effect in &definition.effects {
-            let kind = variant(MOB_EFFECT, &effect.id)?;
-            let _ = write!(
-                effects,
-                "PotionEffect {{\n\
-                 effect: MobEffect::{kind},\n\
-                 amplifier: {},\n\
-                 duration: {},\n\
-                 ambient: {},\n\
-                 show_particles: {},\n\
-                 show_icon: {},\n\
-                 }},\n",
-                effect.amplifier,
-                effect.duration,
-                effect.ambient,
-                effect.show_particles,
-                effect.show_icon,
-            );
-        }
-        let _ = writeln!(out, "Self::{potion} => &[{effects}],");
+        push_effects_arm(&mut out, name, definition)?;
     }
     out.push_str("}\n}\n}\n");
     Ok(out)
+}
+
+fn push_effects_arm(
+    out: &mut String,
+    name: &str,
+    definition: &PotionDefinition,
+) -> Result<(), KeysError> {
+    let potion = variant(POTION, name)?;
+    let mut effects = String::new();
+    for effect in &definition.effects {
+        let kind = variant(MOB_EFFECT, &effect.id)?;
+        let _ = write!(
+            effects,
+            "PotionEffect {{\n\
+             effect: MobEffect::{kind},\n\
+             amplifier: {},\n\
+             duration: {},\n\
+             ambient: {},\n\
+             show_particles: {},\n\
+             show_icon: {},\n\
+             }},\n",
+            effect.amplifier,
+            effect.duration,
+            effect.ambient,
+            effect.show_particles,
+            effect.show_icon,
+        );
+    }
+    let _ = writeln!(out, "Self::{potion} => &[{effects}],");
+    Ok(())
 }
 
 pub fn effect_colors_impl(json: &str) -> Result<String, KeysError> {

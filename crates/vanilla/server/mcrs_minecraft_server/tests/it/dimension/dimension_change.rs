@@ -76,7 +76,7 @@ fn the_change_packets_carry_the_player(
         matches!(packet, PacketPayload::Respawn(_))
     });
     let PacketPayload::Respawn(sent) = &packets[respawn] else {
-        unreachable!()
+        panic!()
     };
     assert_eq!(
         sent.player_spawn_info.dimension.as_str(),
@@ -98,7 +98,7 @@ fn the_change_packets_carry_the_player(
         panic!("the arrival sends the level once: {packets:?}");
     };
     let PacketPayload::OpLevelEntityEvent(level) = &packets[event] else {
-        unreachable!()
+        panic!()
     };
     assert_eq!(
         level.entity_id, network_id,
@@ -108,7 +108,7 @@ fn the_change_packets_carry_the_player(
         matches!(packet, PacketPayload::PlayerPosition(_))
     });
     let PacketPayload::PlayerPosition(position) = &packets[moved] else {
-        unreachable!()
+        panic!()
     };
     assert_eq!(position.position, transform.translation);
     assert_eq!(position.look.yaw, 90.0);

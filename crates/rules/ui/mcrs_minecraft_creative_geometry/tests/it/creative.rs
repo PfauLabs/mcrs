@@ -14,15 +14,8 @@ const SAVED_HOTBARS: CreativeTab = tab(5);
 const SEARCH: CreativeTab = tab(6);
 const INVENTORY: CreativeTab = tab(13);
 
-#[expect(
-    clippy::panic,
-    reason = "a constant evaluation fails the build for an index out of the tab table"
-)]
 const fn tab(index: usize) -> CreativeTab {
-    match CreativeTab::new(index) {
-        Some(tab) => tab,
-        None => panic!("the creative tabs hold the index"),
-    }
+    CreativeTab::new(index).expect("the creative tabs hold the index")
 }
 
 fn tab_of(kind: CreativeTabKind) -> CreativeTab {

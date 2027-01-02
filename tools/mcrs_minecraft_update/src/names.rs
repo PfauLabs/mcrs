@@ -48,7 +48,9 @@ pub fn from_jar(jar: &[u8], datapack: &Datapack) -> Result<Names, UpdateError> {
         let path = name
             .strip_prefix(PREFIX)
             .and_then(|path| path.strip_suffix(".json"))
-            .expect("a picked entry is a json file of the data pack");
+            .ok_or_else(|| {
+                UpdateError::Invalid(format!("{name}: not a json file of the data pack"))
+            })?;
         corpus::check(&name, path)?;
         let (tag, path) = match path.strip_prefix(TAGS) {
             Some(path) => (true, path),

@@ -29,10 +29,6 @@
     clippy::indexing_slicing,
     reason = "a developer tool reports a failure by panicking"
 )]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "a developer tool takes the heater size from the environment"
-)]
 
 #[path = "../tests/support/mod.rs"]
 #[expect(dead_code, reason = "the example uses a part of the test support")]

@@ -3,7 +3,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundEntityPositionSync, PositionPath,
 };
 use mcrs_minecraft_wire::VarInt;
-use std::time::Instant;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
@@ -27,23 +26,11 @@ pub enum Layout {
 }
 
 #[derive(Debug)]
-#[expect(
-    dead_code,
-    reason = "the bot_load bench, the only target that includes this module, asserts on the entity, queue and teardown counts and leaves the rest of the run's telemetry unread"
-)]
 pub struct ScaleReport {
-    pub profile_name: String,
     pub dims: usize,
     pub bots_total: usize,
-    pub snapshot_start: BridgeTelemetry,
-    pub snapshot_end: BridgeTelemetry,
     pub entity_count_start: u64,
     pub entity_count_end: u64,
-    pub consumed_start: u64,
-    pub consumed_end: u64,
-    pub tick_min_us: u64,
-    pub tick_max_us: u64,
-    pub tick_mean_us: u64,
     pub tick_count: u64,
     pub packets_injected: u64,
     pub total_queued: u64,
@@ -58,7 +45,6 @@ impl ScaleReport {
 }
 
 pub fn run_profile_ticks(
-    name: &str,
     dims: usize,
     bots_total: usize,
     cross_dim_rate: f32,
@@ -79,15 +65,9 @@ pub fn run_profile_ticks(
     let mut sys_outbound = IntoSystem::into_system(bridge_outbound);
     sys_outbound.initialize(&mut world);
 
-    let snapshot_start = *world.resource::<BridgeTelemetry>();
-    let consumed_start = snapshot_start.outbound_messages_consumed_total;
     let entity_count_start = u64::from(world.entities().len());
 
-    let run_start = Instant::now();
-
     let mut tick_count: u64 = 0;
-    let mut tick_min_us = u64::MAX;
-    let mut tick_max_us = 0u64;
     let mut packets_injected: u64 = 0;
     let mut cross_dim_transfers: u64 = 0;
     let mut cross_dim_triggered = false;
@@ -97,8 +77,6 @@ pub fn run_profile_ticks(
             break;
         }
         let elapsed_frac = tick_count as f32 / ticks as f32;
-
-        let tick_start = Instant::now();
 
         packets_injected +=
             inject_packets(&mut world, &dim_entities, &bot_entities, layout, tick_count);
@@ -113,18 +91,7 @@ pub fn run_profile_ticks(
         let _ = sys_outbound.run((), &mut world);
         sys_outbound.apply_deferred(&mut world);
 
-        let tick_elapsed = tick_start.elapsed().as_micros() as u64;
-        tick_min_us = tick_min_us.min(tick_elapsed);
-        tick_max_us = tick_max_us.max(tick_elapsed);
         tick_count += 1;
-    }
-
-    let total_elapsed = run_start.elapsed();
-    let tick_mean_us = (total_elapsed.as_micros() as u64)
-        .checked_div(tick_count)
-        .unwrap_or(0);
-    if tick_min_us == u64::MAX {
-        tick_min_us = 0;
     }
 
     let total_queued: u64 = bot_entities
@@ -144,23 +111,13 @@ pub fn run_profile_ticks(
         .filter(|(player, _s, _session)| world.get::<Session>(*player).is_some())
         .count() as u64;
 
-    let snapshot_end = *world.resource::<BridgeTelemetry>();
-    let consumed_end = snapshot_end.outbound_messages_consumed_total;
     let entity_count_end = u64::from(world.entities().len());
 
     ScaleReport {
-        profile_name: name.to_string(),
         dims,
         bots_total,
-        snapshot_start,
-        snapshot_end,
         entity_count_start,
         entity_count_end,
-        consumed_start,
-        consumed_end,
-        tick_min_us,
-        tick_max_us,
-        tick_mean_us,
         tick_count,
         packets_injected,
         total_queued,

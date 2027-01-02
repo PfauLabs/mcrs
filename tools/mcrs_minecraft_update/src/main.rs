@@ -1,9 +1,4 @@
 #![expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "an application has no caller to return an error to"
-)]
-#![expect(
     clippy::disallowed_types,
     reason = "the update tool parses the game's JSON reports as they come"
 )]
@@ -149,21 +144,22 @@ fn workspace() -> Result<PathBuf, UpdateError> {
 }
 
 fn command(args: Vec<String>) -> Option<Invocation> {
+    let rest = args.get(1..).unwrap_or_default();
     match args.first().map(String::as_str) {
-        Some("recapture") => recapture_target(&args[1..]).map(Invocation::Recapture),
+        Some("recapture") => recapture_target(rest).map(Invocation::Recapture),
         Some("names") => (args.len() == 1).then_some(Invocation::Names),
         Some("creative-tabs") => (args.len() == 1).then_some(Invocation::CreativeTabs),
-        Some("block-entities") => match &args[1..] {
+        Some("block-entities") => match rest {
             [] => Some(Invocation::BlockEntities { check: false }),
             [flag] if flag == "--check" => Some(Invocation::BlockEntities { check: true }),
             _ => None,
         },
         Some("entity-types") => (args.len() == 1).then_some(Invocation::EntityTypes),
-        Some("bedrock") => match &args[1..] {
+        Some("bedrock") => match rest {
             [tag] if !tag.starts_with('-') => Some(Invocation::Bedrock(tag.clone())),
             _ => None,
         },
-        Some("reports") => match &args[1..] {
+        Some("reports") => match rest {
             [id, flag, out] if flag == "--out" && !id.starts_with('-') => {
                 Some(Invocation::Reports {
                     id: id.clone(),
@@ -172,8 +168,8 @@ fn command(args: Vec<String>) -> Option<Invocation> {
             }
             _ => None,
         },
-        Some("translation") => (args.len() > 1 && args[1..].iter().all(|id| !id.starts_with('-')))
-            .then(|| Invocation::Translation(args[1..].to_vec())),
+        Some("translation") => (!rest.is_empty() && rest.iter().all(|id| !id.starts_with('-')))
+            .then(|| Invocation::Translation(rest.to_vec())),
         _ => parse(args.into_iter()).map(Invocation::Update),
     }
 }

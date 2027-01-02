@@ -7875,6 +7875,7 @@ dependencies = [
 name = "mcrs_minecraft_engine_physics"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "bevy_app",
  "bevy_ecs",
  "bevy_tasks",
@@ -13869,6 +13870,7 @@ dependencies = [
 name = "mcrs_minecraft_vanilla_light"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "bevy_app",
  "bevy_ecs",
  "bevy_tasks",

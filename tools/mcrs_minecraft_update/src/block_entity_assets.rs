@@ -1,9 +1,3 @@
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "the generator reads the game's own files; a malformed one stops the update"
-)]
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -110,7 +104,12 @@ fn model_units(value: f64) -> f64 {
     round(value, 1e-6)
 }
 
-fn box_rect(face: &str, [u, v]: [f64; 2], size: [f64; 3], mirror: bool) -> [f64; 4] {
+fn box_rect(
+    face: &str,
+    [u, v]: [f64; 2],
+    size: [f64; 3],
+    mirror: bool,
+) -> Result<[f64; 4], UpdateError> {
     let [w, h, d] = size;
     let face = match (mirror, face) {
         (true, "east") => "west",
@@ -124,33 +123,37 @@ fn box_rect(face: &str, [u, v]: [f64; 2], size: [f64; 3], mirror: bool) -> [f64;
         "south" => [u + 2.0 * d + w, v + d, u + 2.0 * d + 2.0 * w, v + d + h],
         "up" => [u + d + w, v + d, u + d, v],
         "down" => [u + d + 2.0 * w, v, u + d + w, v + d],
-        other => panic!("{other} is not a face"),
+        other => return Err(not_a_face(other)),
     };
-    if mirror {
+    Ok(if mirror {
         [u2, v1, u1, v2]
     } else {
         [u1, v1, u2, v2]
-    }
+    })
 }
 
-fn face_name(name: &str) -> &'static str {
-    match name {
+fn not_a_face(name: &str) -> UpdateError {
+    UpdateError::Invalid(format!("{name} is not a face"))
+}
+
+fn face_name(name: &str) -> Result<&'static str, UpdateError> {
+    Ok(match name {
         "east" => "east",
         "north" => "north",
         "west" => "west",
         "south" => "south",
         "up" => "up",
         "down" => "down",
-        other => panic!("{other} is not a face"),
-    }
+        other => return Err(not_a_face(other)),
+    })
 }
 
-fn per_face_uv(cube: &Cube) -> BTreeMap<&'static str, FaceUv> {
+fn per_face_uv(cube: &Cube) -> Result<BTreeMap<&'static str, FaceUv>, UpdateError> {
     cube.faces
         .iter()
         .map(|face| {
-            let name = face_name(&face.internal_direction);
-            let [u1, v1, u2, v2] = box_rect(name, cube.uv, cube.size, cube.mirror);
+            let name = face_name(&face.internal_direction)?;
+            let [u1, v1, u2, v2] = box_rect(name, cube.uv, cube.size, cube.mirror)?;
             let uv = match name {
                 "up" | "down" => FaceUv {
                     uv: [u2, v2],
@@ -161,9 +164,15 @@ fn per_face_uv(cube: &Cube) -> BTreeMap<&'static str, FaceUv> {
                     uv_size: [u2 - u1, v2 - v1],
                 },
             };
-            (name, uv)
+            Ok((name, uv))
         })
         .collect()
+}
+
+fn offset(base: [f64; 3], scale: f64, by: [f64; 3]) -> [f64; 3] {
+    let [x, y, z] = base;
+    let [dx, dy, dz] = by;
+    [x + scale * dx, y + scale * dy, z + scale * dz]
 }
 
 struct Frame {
@@ -178,15 +187,14 @@ fn convert_part(
     frame: &Frame,
     pose: Option<&BTreeMap<String, PartTransform>>,
     bones: &mut Vec<Bone>,
-) {
+) -> Result<(), UpdateError> {
     let (position, rotation, scale) = match pose.and_then(|parts| parts.get(path)) {
         Some(posed) => (posed.position, posed.rotation, posed.scale),
         None => (part.pivot, part.rotation, part.scale),
     };
     let [k, ky, kz] = scale;
     assert!(k == ky && k == kz, "{path} has a scale that is not uniform");
-    let pivot: [f64; 3] =
-        std::array::from_fn(|axis| frame.pivot[axis] + frame.scale * position[axis]);
+    let pivot = offset(frame.pivot, frame.scale, position);
     let own_scale = frame.scale * k;
     let cubes = part
         .cubes
@@ -203,14 +211,13 @@ fn convert_part(
                 cube.visible_faces.len(),
                 "{path} lists faces that are not visible"
             );
-            let corner: [f64; 3] =
-                std::array::from_fn(|axis| pivot[axis] + own_scale * cube.corner[axis]);
+            let corner = offset(pivot, own_scale, cube.corner);
             let size = cube.size.map(|extent| own_scale * extent);
             let inflate = own_scale * g;
             let boxed = own_scale == 1.0
                 && cube.faces.len() == 6
                 && cube.size.iter().all(|extent| extent.fract() == 0.0);
-            GeometryCube {
+            Ok(GeometryCube {
                 origin: [
                     corner[0],
                     SHAPE_ORIGIN_HEIGHT - (corner[1] + size[1]),
@@ -223,11 +230,11 @@ fn convert_part(
                 uv: if boxed {
                     CubeUv::Box(cube.uv)
                 } else {
-                    CubeUv::ByFace(per_face_uv(cube))
+                    CubeUv::ByFace(per_face_uv(cube)?)
                 },
-            }
+            })
         })
-        .collect();
+        .collect::<Result<_, UpdateError>>()?;
     bones.push(Bone {
         name: part.name.clone(),
         parent: parent.map(str::to_owned),
@@ -241,15 +248,16 @@ fn convert_part(
     };
     for child in &part.children {
         let child_path = format!("{path}/{}", child.name);
-        convert_part(child, &child_path, Some(&part.name), &frame, pose, bones);
+        convert_part(child, &child_path, Some(&part.name), &frame, pose, bones)?;
     }
+    Ok(())
 }
 
 fn convert(
     entry: &LayerRecord,
     identifier: String,
     pose: Option<&BTreeMap<String, PartTransform>>,
-) -> GeometryFile {
+) -> Result<GeometryFile, UpdateError> {
     let root = &entry.root;
     let root_pose = pose.and_then(|parts| parts.get("root"));
     let identity = |pivot: [f64; 3], rotation: [f64; 3], scale: [f64; 3]| {
@@ -272,9 +280,9 @@ fn convert(
     };
     for child in &root.children {
         let path = format!("{}/{}", root.name, child.name);
-        convert_part(child, &path, None, &frame, pose, &mut bones);
+        convert_part(child, &path, None, &frame, pose, &mut bones)?;
     }
-    GeometryFile {
+    Ok(GeometryFile {
         format_version: "1.12.0",
         geometries: vec![Geometry {
             description: Description {
@@ -284,18 +292,18 @@ fn convert(
             },
             bones,
         }],
-    }
+    })
 }
 
-fn geometry_file(artefacts: &Artefacts, source: &GeometrySource) -> String {
+fn geometry_file(artefacts: &Artefacts, source: &GeometrySource) -> Result<String, UpdateError> {
     let entry = artefacts.layer_entry(source.model, source.layer);
     let pose = source
         .pose
         .map(|case| artefacts.pose(case, source.model, source.layer));
-    to_json(&convert(entry, source.identifier(), pose))
+    to_json(&convert(entry, source.identifier(), pose)?)
 }
 
-fn data_file(block: &BlockShapes) -> String {
+fn data_file(block: &BlockShapes) -> Result<String, UpdateError> {
     let mut layers = Vec::new();
     for case in &block.cases {
         let when = (!case.conditions.is_empty()).then(|| {
@@ -324,43 +332,46 @@ fn data_file(block: &BlockShapes) -> String {
     to_json(&DataFile { layers })
 }
 
-fn to_json<T: Serialize>(value: &T) -> String {
-    let pretty = serde_json::to_string_pretty(value).unwrap();
+fn to_json<T: Serialize>(value: &T) -> Result<String, UpdateError> {
+    let pretty = serde_json::to_string_pretty(value)
+        .map_err(|source| UpdateError::json("a block entity file", source))?;
     let mut text = collapse_number_arrays(&pretty);
     text.push('\n');
-    text
+    Ok(text)
 }
 
 fn collapse_number_arrays(pretty: &str) -> String {
-    let bytes = pretty.as_bytes();
     let mut out = String::with_capacity(pretty.len());
     let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'[' {
+    while let Some((rest, next)) = pretty
+        .get(at..)
+        .and_then(|rest| Some((rest, rest.chars().next()?)))
+    {
+        if next == '[' {
             let mut depth = 0;
-            let mut end = at;
-            for (offset, &byte) in bytes[at..].iter().enumerate() {
+            let mut end = 0;
+            for (offset, byte) in rest.bytes().enumerate() {
                 match byte {
                     b'[' => depth += 1,
                     b']' => {
                         depth -= 1;
                         if depth == 0 {
-                            end = at + offset;
+                            end = offset;
                             break;
                         }
                     }
                     _ => {}
                 }
             }
-            let inner = &pretty[at..=end];
-            if !inner.contains(['{', '"']) {
+            if let Some(inner) = rest.get(..=end)
+                && !inner.contains(['{', '"'])
+            {
                 let compact: String = inner.split_whitespace().collect();
                 out.push_str(&compact.replace(',', ", "));
-                at = end + 1;
+                at += inner.len();
                 continue;
             }
         }
-        let next = pretty[at..].chars().next().unwrap();
         out.push(next);
         at += next.len_utf8();
     }
@@ -375,11 +386,11 @@ fn generate() -> Result<BTreeMap<PathBuf, String>, UpdateError> {
     let mut files = BTreeMap::new();
     for source in &block_entity_shapes::GEOMETRIES {
         let path = Path::new(GEOMETRY_DIRECTORY).join(format!("{}.json", source.identifier));
-        files.insert(path, geometry_file(&artefacts, source));
+        files.insert(path, geometry_file(&artefacts, source)?);
     }
     for block in block_entity_shapes::all() {
         let path = Path::new(DATA_DIRECTORY).join(format!("{}.json", block.path()));
-        files.insert(path, data_file(&block));
+        files.insert(path, data_file(&block)?);
     }
     Ok(files)
 }

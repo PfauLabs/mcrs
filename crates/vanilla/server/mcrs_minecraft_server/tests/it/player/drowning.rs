@@ -134,7 +134,7 @@ fn air_updates(packets: &[PacketPayload]) -> Vec<i32> {
             data.metadata.0.iter().find_map(|entry| {
                 (entry.index == AIR_SUPPLY).then_some(match entry.value {
                     MetaDataValue::VarInt(value) => value.0,
-                    _ => unreachable!("air supply metadata must be VarInt"),
+                    _ => panic!("air supply metadata must be VarInt"),
                 })
             })
         })

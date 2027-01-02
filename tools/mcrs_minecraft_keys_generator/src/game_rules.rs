@@ -50,50 +50,55 @@ pub fn definition_impl(json: &str) -> Result<String, KeysError> {
          match rule {\n",
     );
     for (name, definition) in &definitions {
-        let rule = constant_name::variant(&constant_name::constant(REGISTRY, name)?);
-        let (category, value, features) = match definition {
-            Definition::Bool {
-                category,
-                default,
-                required_features,
-            } => (
-                category,
-                format!("GameRuleValueType::Bool {{ default: {default} }}"),
-                required_features,
-            ),
-            Definition::Int {
-                category,
-                default,
-                min,
-                max,
-                required_features,
-            } => (
-                category,
-                format!("GameRuleValueType::Int {{ default: {default}, min: {min}, max: {max} }}"),
-                required_features,
-            ),
-        };
-        let category = category
-            .strip_prefix("minecraft:")
-            .map(|path| constant_name::variant(&path.to_ascii_uppercase()))
-            .ok_or_else(|| KeysError::RuleCategory {
-                definitions: DEFINITIONS,
-                name: name.clone(),
-                category: category.clone(),
-            })?;
-        let features: String = features
-            .iter()
-            .map(|feature| format!("rl!(\"{feature}\"), "))
-            .collect();
-        let _ = write!(
-            out,
-            "GameRule::{rule} => &GameRuleDefinition {{\n\
-             category: GameRuleCategory::{category},\n\
-             value: {value},\n\
-             required_features: &[{features}],\n\
-             }},\n"
-        );
+        push_arm(&mut out, name, definition)?;
     }
     out.push_str("}\n}\n}\n");
     Ok(out)
+}
+
+fn push_arm(out: &mut String, name: &str, definition: &Definition) -> Result<(), KeysError> {
+    let rule = constant_name::variant(&constant_name::constant(REGISTRY, name)?);
+    let (category, value, features) = match definition {
+        Definition::Bool {
+            category,
+            default,
+            required_features,
+        } => (
+            category,
+            format!("GameRuleValueType::Bool {{ default: {default} }}"),
+            required_features,
+        ),
+        Definition::Int {
+            category,
+            default,
+            min,
+            max,
+            required_features,
+        } => (
+            category,
+            format!("GameRuleValueType::Int {{ default: {default}, min: {min}, max: {max} }}"),
+            required_features,
+        ),
+    };
+    let category = category
+        .strip_prefix("minecraft:")
+        .map(|path| constant_name::variant(&path.to_ascii_uppercase()))
+        .ok_or_else(|| KeysError::RuleCategory {
+            definitions: DEFINITIONS,
+            name: name.to_owned(),
+            category: category.clone(),
+        })?;
+    let features: String = features
+        .iter()
+        .map(|feature| format!("rl!(\"{feature}\"), "))
+        .collect();
+    let _ = write!(
+        out,
+        "GameRule::{rule} => &GameRuleDefinition {{\n\
+         category: GameRuleCategory::{category},\n\
+         value: {value},\n\
+         required_features: &[{features}],\n\
+         }},\n"
+    );
+    Ok(())
 }
