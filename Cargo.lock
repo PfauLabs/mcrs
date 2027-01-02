@@ -6518,6 +6518,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_dimension_job_fixtures"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "flume",
+ "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_resource",
+]
+
+[[package]]
 name = "mcrs_minecraft_dimension_key"
 version = "0.6.0"
 dependencies = [
@@ -12723,6 +12735,7 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dev_machine",
  "mcrs_minecraft_dimension_environment",
+ "mcrs_minecraft_dimension_job_fixtures",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
