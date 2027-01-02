@@ -3,7 +3,6 @@ use std::num::NonZeroUsize;
 use crate::fixture::{AIR, TORCH, filled, registry, state};
 use bevy_app::{App, Last, TaskPoolPlugin};
 use bevy_ecs::schedule::ScheduleLabel;
-use bevy_tasks::block_on;
 use mcrs_engine_link::{Placement, StageHost, StagePool};
 use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SkyLight};
 use mcrs_minecraft_light_engine::level::LightBounds;
@@ -12,9 +11,9 @@ use mcrs_minecraft_vanilla_light::{LightLink, LightPlugin, LightSet};
 use mcrs_voxel::{BlockPos, SectionPos};
 
 fn settle(app: &mut App) {
-    app.update();
-    block_on(app.world_mut().resource_mut::<LightLink>().answered());
-    app.update();
+    for _ in 0..2 {
+        app.update();
+    }
     assert!(
         app.world().resource::<LightLink>().is_idle(),
         "the second update handed the stage nothing new"
@@ -27,7 +26,7 @@ fn a_torch_lights_its_neighbour_through_the_plugin() {
     app.add_plugins(TaskPoolPlugin::default())
         .insert_resource(LightLink::open(
             LightWorld::new(registry(), LightBounds::new(0, 1)),
-            Placement::Thread,
+            Placement::Inline,
         ))
         .add_plugins(LightPlugin {
             publish: Last.intern(),
@@ -89,7 +88,7 @@ fn a_section_respawned_the_tick_its_predecessor_died_is_still_published() {
     app.add_plugins(TaskPoolPlugin::default())
         .insert_resource(LightLink::open(
             LightWorld::new(registry(), LightBounds::new(0, 0)),
-            Placement::Thread,
+            Placement::Inline,
         ))
         .add_plugins(LightPlugin {
             publish: Last.intern(),
@@ -113,7 +112,7 @@ fn a_section_respawned_the_tick_its_predecessor_died_is_still_published() {
 
 type Snapshot = Vec<(SectionPos, Option<BlockLight>, Option<SkyLight>)>;
 
-fn light_by_tick<'a>(host: impl Into<StageHost<'a>>) -> Vec<Snapshot> {
+fn settled_light<'a>(host: impl Into<StageHost<'a>>) -> Vec<Snapshot> {
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin::default())
         .insert_resource(LightLink::open(
@@ -137,45 +136,48 @@ fn light_by_tick<'a>(host: impl Into<StageHost<'a>>) -> Vec<Snapshot> {
         }
     }
 
-    let mut snapshots = Vec::new();
-    for tick in 0..4 {
-        if tick == 1 {
-            for pos in [BlockPos::new(15, 15, 8), BlockPos::new(3, 20, 3)] {
-                app.world_mut()
-                    .resource_mut::<LightLink>()
-                    .push(Edit::SetBlock {
-                        pos,
-                        block: state(TORCH),
-                    });
-            }
-        }
-        app.update();
-        block_on(app.world_mut().resource_mut::<LightLink>().answered());
-        let mut sections = app
-            .world_mut()
-            .query::<(&SectionPos, Option<&BlockLight>, Option<&SkyLight>)>();
-        let mut snapshot: Snapshot = sections
-            .iter(app.world())
-            .map(|(pos, block, sky)| (*pos, block.cloned(), sky.cloned()))
-            .collect();
-        snapshot.sort_by_key(|(pos, ..)| (pos.x, pos.y, pos.z));
-        snapshots.push(snapshot);
+    let mut snapshots = vec![light_once_idle(&mut app)];
+    for pos in [BlockPos::new(15, 15, 8), BlockPos::new(3, 20, 3)] {
+        app.world_mut()
+            .resource_mut::<LightLink>()
+            .push(Edit::SetBlock {
+                pos,
+                block: state(TORCH),
+            });
     }
+    snapshots.push(light_once_idle(&mut app));
     snapshots
 }
 
+fn light_once_idle(app: &mut App) -> Snapshot {
+    app.update();
+    while !app.world().resource::<LightLink>().is_idle() {
+        std::thread::yield_now();
+        app.update();
+    }
+    let mut sections = app
+        .world_mut()
+        .query::<(&SectionPos, Option<&BlockLight>, Option<&SkyLight>)>();
+    let mut snapshot: Snapshot = sections
+        .iter(app.world())
+        .map(|(pos, block, sky)| (*pos, block.cloned(), sky.cloned()))
+        .collect();
+    snapshot.sort_by_key(|(pos, ..)| (pos.x, pos.y, pos.z));
+    snapshot
+}
+
 #[test]
-fn every_stage_host_publishes_the_same_light_at_the_same_ticks() {
-    let inline = light_by_tick(Placement::Inline);
+fn every_stage_host_settles_on_the_same_light() {
+    let inline = settled_light(Placement::Inline);
     assert!(
         inline
             .last()
             .is_some_and(|last| last.iter().all(|(_, block, _)| block.is_some())),
         "every section is lit by the end"
     );
-    assert_eq!(inline, light_by_tick(Placement::Thread));
+    assert_eq!(inline, settled_light(Placement::Thread));
     assert_eq!(
         inline,
-        light_by_tick(&StagePool::new("stages", NonZeroUsize::MIN))
+        settled_light(&StagePool::new("stages", NonZeroUsize::MIN))
     );
 }

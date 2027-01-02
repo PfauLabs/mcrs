@@ -44,10 +44,6 @@ impl LightLink {
         self.edits.is_empty() && self.awaits.is_empty() && self.link.is_answered()
     }
 
-    pub async fn answered(&mut self) {
-        self.link.answered().await;
-    }
-
     pub(crate) fn send(&mut self, input: LightInput) {
         self.link.send(input);
     }
