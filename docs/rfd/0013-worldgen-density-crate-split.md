@@ -5,6 +5,10 @@
 - Labels: worldgen, crate, performance
 - Status: determination 6 is amended on 2026-12-13. Section "Amendment of determination 6"
   holds the change.
+- Superseded in part: `EvalCount`, `Workspace::take_count`, the feature `eval-count` and
+  `RouterBuild` do not exist. Only tests read the count, and the tests now read the slots of the
+  workspace and the answer of the seeded path and of the kernels. Every caller gave the same
+  `RouterBuild`, so the seed of the world is the whole `RouterKey`.
 
 This RFD proposes to split `mcrs_minecraft_worldgen_density` into five crates and to move the
 aquifer into a sixth crate of its own. The cut keeps the evaluator of a density program in one crate. Only one

@@ -7,9 +7,7 @@ use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
-use mcrs_minecraft_worldgen_density_router::{
-    CellLattice, ColumnSeeds, JitBuffers, NoiseRouter, RouterBuild,
-};
+use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds, JitBuffers, NoiseRouter};
 
 fn routers(dimension: &str, seed: u64) -> (NoiseRouter, NoiseRouter, [bool; 2]) {
     let settings = match dimension {
@@ -17,8 +15,8 @@ fn routers(dimension: &str, seed: u64) -> (NoiseRouter, NoiseRouter, [bool; 2]) 
         "end" => rl!("minecraft:end").to_buf(),
         _ => rl!("minecraft:overworld").to_buf(),
     };
-    let plain = dimension_router(&settings, seed, RouterBuild::new(0));
-    let mut jitted = dimension_router(&settings, seed, RouterBuild::new(1));
+    let plain = dimension_router(&settings, seed);
+    let mut jitted = dimension_router(&settings, seed);
     let kernels = jitted.compile_jit();
     (plain, jitted, [kernels.cell_inputs, kernels.final_density])
 }
@@ -67,25 +65,16 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
             let mut jit_seeded = ColumnSeeds::default();
             jitted.final_density_first_air_row(&mut ws, &full, None, &mut jit_seeded);
             let parts = [
-                (size, IVec3::ZERO, true),
-                (
-                    size - IVec3::new(1, size.y / 2, 1),
-                    IVec3::new(1, 0, 1),
-                    false,
-                ),
+                (size, IVec3::ZERO),
+                (size - IVec3::new(1, size.y / 2, 1), IVec3::new(1, 0, 1)),
                 (
                     IVec3::new(1, size.y / 3, size.z),
                     IVec3::new(0, size.y / 2, 0),
-                    false,
                 ),
-                (
-                    IVec3::new(size.x, 1, size.z),
-                    IVec3::new(0, size.y - 1, 0),
-                    false,
-                ),
-                (IVec3::new(1, size.y, 1), IVec3::ZERO, true),
+                (IVec3::new(size.x, 1, size.z), IVec3::new(0, size.y - 1, 0)),
+                (IVec3::new(1, size.y, 1), IVec3::ZERO),
             ];
-            for (part, offset, served) in parts {
+            for (part, offset) in parts {
                 let volume = SampleGrid::new(
                     part,
                     full.min_block() + offset * cell,
@@ -98,15 +87,9 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
                     &mut want_cells,
                     &mut jit,
                 );
-                let interpreted = ws.take_count().evaluated;
                 let want = lattice_values(&want_cells, &volume);
                 for scratch in [&ColumnSeeds::default(), &jit_seeded] {
                     jitted.fill_cell_inputs(&mut ws, &volume, scratch, &mut got_cells, &mut jit);
-                    let evaluated = ws.take_count().evaluated;
-                    assert!(
-                        !(served && FAST_PROFILE) || evaluated < interpreted,
-                        "{dimension}: the kernel serves {part}, the interpreter evaluated {evaluated} of {interpreted}"
-                    );
                     let got = lattice_values(&got_cells, &volume);
                     diffs += differing(&want, &got);
                     total += want.len();
@@ -138,7 +121,6 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
             let scratch = ColumnSeeds::default();
             plain.fill_cell_inputs(&mut pinned, &lattice, &scratch, &mut cells, &mut jit);
             plain.pin_cell_lattice(&mut pinned, &cells);
-            pinned.take_count();
             let mut fresh = Workspace::new();
             let cells = lattice.size() - IVec3::ONE;
             for index in 0..cells.x * cells.y * cells.z {
@@ -150,13 +132,8 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
                 let volume = SampleGrid::dense(cell, lattice.min_block() + at * cell);
                 let mut want = vec![0.0f32; volume.len()];
                 plain.fill_roots(&mut pinned, &volume, &[FINAL_DENSITY], &mut want);
-                let interpreted = pinned.take_count().evaluated;
                 let mut got = vec![f32::NAN; volume.len()];
                 jitted.fill_final_density(&mut pinned, &volume, &mut got);
-                assert!(
-                    !FAST_PROFILE || pinned.take_count().evaluated < interpreted,
-                    "{dimension}: the kernel serves {at}"
-                );
                 diffs += differing(&want, &got);
                 jitted.fill_final_density(&mut fresh, &volume, &mut got);
                 diffs += differing(&want, &got);

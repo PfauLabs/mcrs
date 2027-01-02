@@ -358,7 +358,6 @@ fn term_bound(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::router_key::RouterBuild;
     use mcrs_minecraft_core::Axis;
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::strata::ALL_AXES;
@@ -413,7 +412,7 @@ mod tests {
         let first_air = cells
             .chain_input()
             .and_then(|input| {
-                let key = RouterKey::new(RouterBuild::new(0), 0);
+                let key = RouterKey::new(0);
                 ColumnBound::new(&mut program, key, input, &cells)
             })
             .map_or(top, |bound| {

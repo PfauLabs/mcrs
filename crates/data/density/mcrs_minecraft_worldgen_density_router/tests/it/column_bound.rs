@@ -112,7 +112,6 @@ fn the_cell_inputs_seeded_by_the_column_bound_match_an_unseeded_fill() {
             step,
         );
         for volume in [lattice, inner] {
-            ws.take_count();
             router.fill_cell_inputs(
                 &mut ws,
                 &volume,
@@ -120,12 +119,7 @@ fn the_cell_inputs_seeded_by_the_column_bound_match_an_unseeded_fill() {
                 &mut expected,
                 &mut jit,
             );
-            let unseeded = ws.take_count();
             router.fill_cell_inputs(&mut ws, &volume, &scratch, &mut seeded, &mut jit);
-            assert!(
-                ws.take_count().evaluated < unseeded.evaluated,
-                "chunk ({chunk_x}, {chunk_z}) volume {volume:?} took the unseeded fill"
-            );
             let bits = |values: Vec<f32>| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
             assert_eq!(
                 bits(lattice_values(&seeded, &volume)),

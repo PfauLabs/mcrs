@@ -1222,7 +1222,6 @@ pub(crate) mod tests {
     use super::*;
     use crate::router::RouterBlocks;
     use crate::router_builder::RouterBuilder;
-    use crate::router_key::RouterBuild;
     use glam::IVec3;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z};
@@ -1571,7 +1570,7 @@ pub(crate) mod tests {
             "noise_settings",
             &rl!("minecraft:end").to_buf(),
         );
-        let router = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
+        let router = RouterBuilder::new(&settings, &functions, &noises, 42)
             .unwrap()
             .build(TEST_BLOCKS)
             .unwrap()

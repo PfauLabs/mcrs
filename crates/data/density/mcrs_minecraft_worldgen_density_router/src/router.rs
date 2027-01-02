@@ -2,7 +2,7 @@ use crate::cell::CellBounds;
 use crate::cell_lattice::{CellLattice, JitBuffers};
 use crate::column_bound::ColumnBound;
 use crate::column_seeds::ColumnSeeds;
-use crate::router_key::{RouterBuild, RouterKey};
+use crate::router_key::RouterKey;
 use crate::spawn_targets::{SpawnTargetRoots, SpawnTargets};
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
@@ -50,7 +50,6 @@ pub struct NoiseRouter {
     pub(crate) lava_state: VoxelId,
     cell_bounds: CellBounds,
     column_bound: Option<ColumnBound>,
-    build: RouterBuild,
     climate: Option<Gather>,
     spawn_targets: Option<SpawnTargets>,
     #[cfg(feature = "jit")]
@@ -64,12 +63,11 @@ impl NoiseRouter {
         mut program: Program,
         settings: &NoiseGeneratorSettings,
         world_seed: u64,
-        build: RouterBuild,
         blocks: RouterBlocks,
         spawn_targets: SpawnTargetRoots,
     ) -> Self {
         let cell_bounds = CellBounds::new(&program, program.root_node(FINAL_DENSITY));
-        let key = RouterKey::new(build, world_seed);
+        let key = RouterKey::new(world_seed);
         let column_bound = cell_bounds
             .chain_input()
             .and_then(|input| ColumnBound::new(&mut program, key, input, &cell_bounds));
@@ -86,7 +84,6 @@ impl NoiseRouter {
             lava_state: blocks.lava,
             cell_bounds,
             column_bound,
-            build,
             climate,
             spawn_targets,
             #[cfg(feature = "jit")]
@@ -118,7 +115,7 @@ impl NoiseRouter {
 
     #[must_use]
     pub fn key(&self) -> RouterKey {
-        RouterKey::new(self.build, self.world_seed)
+        RouterKey::new(self.world_seed)
     }
 
     #[must_use]
@@ -329,5 +326,122 @@ impl NoiseRouter {
             *vegetation = read(volume.len() + source);
         }
         (temperature, vegetation)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::compile::tests::TEST_BLOCKS;
+    use crate::router_builder::RouterBuilder;
+    use mcrs_minecraft_worldgen_fixtures as corpus;
+
+    fn dimension_router(dimension: &str, seed: u64) -> NoiseRouter {
+        let settings: NoiseGeneratorSettings =
+            corpus::read("noise_settings", &dimension.parse().unwrap());
+        let functions = corpus::registry("density_function");
+        let noises = corpus::registry("noise");
+        RouterBuilder::new(&settings, &functions, &noises, seed)
+            .and_then(|builder| builder.build(TEST_BLOCKS))
+            .expect("the noise router builds")
+            .router
+    }
+
+    fn lattice(router: &NoiseRouter, chunk_x: i32, chunk_z: i32) -> SampleGrid {
+        let step = router.cell_size().unwrap();
+        let cell = step.to_ivec3();
+        let rows = i32::try_from(router.noise.height.get()).unwrap() / cell.y + 1;
+        let columns = 16 / cell.x + 1;
+        let min = IVec3::new(chunk_x * 16, router.noise.min_y, chunk_z * 16);
+        SampleGrid::new(IVec3::new(columns, rows, columns), min, step)
+    }
+
+    fn part(full: &SampleGrid, size: IVec3, offset: IVec3) -> SampleGrid {
+        let min = full.min_block() + offset * full.step_block();
+        SampleGrid::new(size, min, full.step())
+    }
+
+    #[test]
+    fn the_seeds_of_the_column_bound_serve_the_cell_inputs() {
+        let router = dimension_router("minecraft:overworld", 845);
+        let bound = router.column_bound.as_ref().unwrap();
+        let mut ws = Workspace::new();
+        let mut seeds = ColumnSeeds::default();
+        let mut cells = CellLattice::default();
+        for (chunk_x, chunk_z) in [(0, 0), (-7, 3), (35, 0)] {
+            let full = lattice(&router, chunk_x, chunk_z);
+            let size = full.size();
+            router.final_density_first_air_row(&mut ws, &full, None, &mut seeds);
+            let inner = part(
+                &full,
+                IVec3::new(size.x - 1, size.y / 2, size.z - 1),
+                IVec3::new(1, 3, 1),
+            );
+            for volume in [full, inner] {
+                router.cell_bounds.reset_lattice(&mut cells, &volume);
+                assert!(
+                    bound.fill_inputs(&router.program, &mut ws, &seeds, &mut cells),
+                    "chunk ({chunk_x}, {chunk_z}) volume {volume:?} took the unseeded fill"
+                );
+            }
+        }
+    }
+
+    #[cfg(feature = "jit")]
+    #[test]
+    fn the_kernels_serve_the_whole_lattice_and_each_block_cell() {
+        use mcrs_minecraft_worldgen_density::FAST_PROFILE;
+
+        if !FAST_PROFILE {
+            return;
+        }
+        for (dimension, seed, has_block_kernel) in [
+            ("minecraft:overworld", 845, true),
+            ("minecraft:overworld", 1, true),
+            ("minecraft:nether", 42, true),
+            ("minecraft:end", 845, false),
+        ] {
+            let mut router = dimension_router(dimension, seed);
+            router.compile_jit();
+            let mut ws = Workspace::new();
+            let mut jit = JitBuffers::default();
+            let mut cells = CellLattice::default();
+            for (chunk_x, chunk_z) in [(0, 0), (-3, 7), (-2000, 1500)] {
+                let full = lattice(&router, chunk_x, chunk_z);
+                let size = full.size();
+                let mut seeds = ColumnSeeds::default();
+                router.final_density_first_air_row(&mut ws, &full, None, &mut seeds);
+                let column = part(&full, IVec3::new(1, size.y, 1), IVec3::ZERO);
+                for volume in [column, full] {
+                    for seeds in [&ColumnSeeds::default(), &seeds] {
+                        router.cell_bounds.reset_lattice(&mut cells, &volume);
+                        assert!(
+                            router.fill_cell_inputs_jit(&mut ws, seeds, &mut cells, &mut jit),
+                            "{dimension} seed {seed}: the cell kernel refused {volume:?}"
+                        );
+                    }
+                }
+                assert_eq!(router.block_jit.is_some(), has_block_kernel, "{dimension}");
+                let Some(block) = &router.block_jit else {
+                    continue;
+                };
+                router.pin_cell_lattice(&mut ws, &cells);
+                let cell = full.step_block();
+                let mut out = vec![0.0; cell.element_product() as usize];
+                let blocks = size - IVec3::ONE;
+                for index in 0..blocks.element_product() {
+                    let at = IVec3::new(
+                        index % blocks.x,
+                        index / blocks.x % blocks.y,
+                        index / (blocks.x * blocks.y),
+                    );
+                    let volume = SampleGrid::dense(cell, full.min_block() + at * cell);
+                    assert!(
+                        block.fill(&router.program, &mut ws, &volume, &mut out),
+                        "{dimension} seed {seed}: the block kernel refused {at}"
+                    );
+                }
+            }
+        }
     }
 }

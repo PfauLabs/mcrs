@@ -1751,7 +1751,6 @@ mod tests {
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_value_provider::VerticalAnchor;
-    use mcrs_minecraft_worldgen_density_router::RouterBuild;
     use mcrs_minecraft_worldgen_fixtures::registry;
 
     fn block(name: &str) -> MaterialRuleHolder {
@@ -1796,7 +1795,6 @@ mod tests {
             &registry("density_function"),
             &registry("noise"),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )

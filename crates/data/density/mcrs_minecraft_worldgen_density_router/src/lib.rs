@@ -21,4 +21,4 @@ pub use compile::CompileError;
 pub use router::JitKernels;
 pub use router::{NoiseRouter, RouterBlocks};
 pub use router_builder::{NoiseTerrain, RouterBuilder};
-pub use router_key::{RouterBuild, RouterKey};
+pub use router_key::RouterKey;

@@ -569,7 +569,6 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     use mcrs_minecraft_biome::climate::ParameterRange;
     use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
     use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, RouterFunctions};
-    use mcrs_minecraft_worldgen_density_router::RouterBuild;
 
     let at = |temperature: f64| ClimateParameters {
         temperature: ParameterRange::Point(temperature),
@@ -619,7 +618,6 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         &mcrs_minecraft_worldgen_fixtures::registry("density_function"),
         &mcrs_minecraft_worldgen_fixtures::registry("noise"),
         0,
-        RouterBuild::default(),
     )
     .and_then(|builder| {
         builder.build(

@@ -7,8 +7,6 @@ use mcrs_minecraft_worldgen_fixtures::registry;
 
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
-
 #[test]
 fn every_shipped_noise_settings_compiles_its_material_rules() {
     use std::collections::BTreeMap;
@@ -41,7 +39,6 @@ fn every_shipped_noise_settings_compiles_its_material_rules() {
             &functions,
             &noises,
             42,
-            RouterBuild::default(),
             router_blocks(corpus()).unwrap(),
             &inputs,
         )
