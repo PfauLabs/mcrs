@@ -171,13 +171,10 @@ mcrs_minecraft_region_disk.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true
 mcrs_engine_store.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
-mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_bridge.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
-mcrs_minecraft_engine_cells = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_channel.workspace = true
-mcrs_minecraft_engine_block = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel = { workspace = true, features = ["std"] }
