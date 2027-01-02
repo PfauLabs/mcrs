@@ -25,7 +25,7 @@ use anyhow::Context;
 use anyhow::bail;
 
 use crate::cheat::Module;
-use crate::console::Console;
+use crate::console::start_server;
 use crate::names::Names;
 use crate::proxy::Connection;
 use crate::scenario::Scenario;
@@ -69,7 +69,7 @@ fn main() -> anyhow::Result<()> {
     if cheat.is_some() {
         scenario.properties.push("allow-flight=true".to_owned());
     }
-    let mut console = Console::start(Path::new(server), SERVER_PORT, &scenario.properties)?;
+    let mut console = start_server(Path::new(server), SERVER_PORT, &scenario.properties)?;
     for command in [
         "gamerule spawn_mobs false",
         "difficulty peaceful",
