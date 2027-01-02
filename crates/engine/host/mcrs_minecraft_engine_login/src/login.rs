@@ -81,7 +81,7 @@ fn is_valid_player_name(name: &str) -> bool {
 }
 
 #[derive(Component, Debug)]
-pub struct AwaitingForwarding;
+pub(crate) struct AwaitingForwarding;
 
 fn forwarded_profile(username: String, identity: ForwardedIdentity) -> GameProfile {
     GameProfile {

@@ -223,7 +223,7 @@ impl<C: ReplicationCodec> Muxer<C> {
         self.send_settled(settled);
     }
 
-    pub fn unsubscribe(&mut self, viewer: ViewerId) {
+    pub(crate) fn unsubscribe(&mut self, viewer: ViewerId) {
         let Some(mut state) = self.viewers.remove(&viewer) else {
             return;
         };

@@ -15,7 +15,7 @@ use mcrs_voxel::ColumnPos;
 
 #[derive(Component, Debug, Default)]
 #[component(storage = "SparseSet")]
-pub struct Column;
+struct Column;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ColumnSlot {
@@ -98,7 +98,7 @@ impl ColumnSections {
         *slot = Some(entity);
     }
 
-    pub fn set_unloaded(&mut self, chunk_y: i32) {
+    fn set_unloaded(&mut self, chunk_y: i32) {
         let Some(slot) = self.index(chunk_y).and_then(|i| self.sections.get_mut(i)) else {
             tracing::warn!(
                 chunk_y,
@@ -123,7 +123,7 @@ impl Default for ColumnSections {
 }
 
 #[derive(Bundle)]
-pub struct ColumnBundle {
+struct ColumnBundle {
     pub col_pos: ColumnPosComponent,
     pub dim: InDimension,
     pub sections: ColumnSections,

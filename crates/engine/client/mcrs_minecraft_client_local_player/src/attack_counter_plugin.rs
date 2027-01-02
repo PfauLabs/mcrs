@@ -15,7 +15,7 @@ use mcrs_minecraft_client_world::GuiTick;
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LastMainHandKind(Option<Kind>);
 
-pub struct AttackCounterPlugin;
+pub(crate) struct AttackCounterPlugin;
 
 impl Plugin for AttackCounterPlugin {
     fn build(&self, app: &mut App) {

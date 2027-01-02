@@ -37,7 +37,7 @@ impl OrbTarget {
     }
 
     #[must_use]
-    pub fn step(&mut self, current: DVec3) -> DVec3 {
+    pub(crate) fn step(&mut self, current: DVec3) -> DVec3 {
         if !self.is_active() {
             return current;
         }

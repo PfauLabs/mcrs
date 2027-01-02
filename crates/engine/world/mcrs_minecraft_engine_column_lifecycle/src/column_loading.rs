@@ -156,25 +156,25 @@ impl ColumnLoading {
         self.lit.contains(column)
     }
 
-    pub fn is_loaded(&self, pos: SectionPos) -> bool {
+    pub(crate) fn is_loaded(&self, pos: SectionPos) -> bool {
         is_loaded(&self.covered, &self.section_y, pos)
     }
 
     #[must_use]
-    pub fn section_y(&self) -> &RangeInclusive<i32> {
+    pub(crate) fn section_y(&self) -> &RangeInclusive<i32> {
         &self.section_y
     }
 
-    pub fn requeue(&mut self, pos: SectionPos) {
+    pub(crate) fn requeue(&mut self, pos: SectionPos) {
         self.pending_spawn.insert(pos);
     }
 
     #[must_use]
-    pub fn has_pending_spawns(&self) -> bool {
+    pub(crate) fn has_pending_spawns(&self) -> bool {
         !self.pending_spawn.is_empty()
     }
 
-    pub fn take_nearest(
+    pub(crate) fn take_nearest(
         &mut self,
         centers: &[SectionPos],
         limit: usize,

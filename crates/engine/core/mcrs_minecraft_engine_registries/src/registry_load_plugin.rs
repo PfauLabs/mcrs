@@ -93,7 +93,7 @@ fn install(world: &mut World) -> Result<(), String> {
     Ok(())
 }
 
-pub fn transition_to_playing(mut next: ResMut<NextState<AppState>>) {
+fn transition_to_playing(mut next: ResMut<NextState<AppState>>) {
     next.set(AppState::Playing);
     tracing::info!("entering Playing state");
 }

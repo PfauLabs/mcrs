@@ -1,7 +1,7 @@
 use mcrs_voxel::SectionPos;
 
 #[derive(Clone, Copy)]
-pub struct PendingSpawn {
+pub(crate) struct PendingSpawn {
     distance_sq: i32,
     pos: SectionPos,
 }

@@ -71,7 +71,7 @@ impl MuxerLink {
         });
     }
 
-    pub fn send_backlog(&mut self, session: PlayerSession, backlog: Backlog) {
+    pub(crate) fn send_backlog(&mut self, session: PlayerSession, backlog: Backlog) {
         self.entities.send_backlog(&mut self.link, session, backlog);
     }
 
@@ -100,7 +100,7 @@ impl MuxerLink {
         self.link.send(MuxerCall::Dim { dim, columns });
     }
 
-    pub fn close_dim(&mut self, dim: Entity) {
+    pub(crate) fn close_dim(&mut self, dim: Entity) {
         self.entities.close(&mut self.link, dim);
         self.view_dims.retain(|_, view_dim| *view_dim != dim);
         self.link.send(MuxerCall::CloseDim { dim });

@@ -14,7 +14,7 @@ mod settle_columns;
 mod sign;
 
 pub use arrivals::Arrivals;
-pub use block_prediction::{BlockPredictions, Settled};
+pub use block_prediction::BlockPredictions;
 pub use camera_section_ready::CameraSectionReady;
 pub use client_sections::ClientSectionsPlugin;
 pub use collision_view::{ClientBlocks, ClientSection};
