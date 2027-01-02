@@ -677,25 +677,16 @@ mod tests {
         use super::*;
 
         #[test]
-        #[expect(
-            clippy::excessive_nesting,
-            reason = "checks the region slot against the column mask at every width and origin"
-        )]
         fn a_region_slot_equals_its_columns_mask_at_every_width_and_origin() {
+            let regions = [1, 2, 3, 4, 8].map(|width| [-width, -1, 0].map(|at| (width, at)));
             let mut carved = [0usize; 3];
             for (index, name) in CARVERS.iter().enumerate() {
                 let config = shipped(name);
                 for seed in [12345, 845, 7] {
-                    for width in [1, 2, 3, 4, 8] {
-                        for origin in [-width, -1, 0] {
-                            carved[index] += compare_region_with_columns(
-                                &config,
-                                index,
-                                seed,
-                                width,
-                                (origin, 3 - origin),
-                            );
-                        }
+                    for &(width, origin) in regions.as_flattened() {
+                        let origin = (origin, 3 - origin);
+                        carved[index] +=
+                            compare_region_with_columns(&config, index, seed, width, origin);
                     }
                 }
             }
