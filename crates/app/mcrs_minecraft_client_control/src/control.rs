@@ -56,6 +56,7 @@ pub struct Control {
     listener: UnixListener,
     address: String,
     connection: Option<Connection>,
+    refused: Option<io::ErrorKind>,
     reply: Vec<u8>,
     script: InputScript,
 }
@@ -100,6 +101,7 @@ impl Control {
             listener,
             address: address.to_owned(),
             connection: None,
+            refused: None,
             reply: Vec::new(),
             script: InputScript::default(),
         })
@@ -125,10 +127,13 @@ pub(crate) fn serve(mut control: ResMut<Control>, mut client: ControlledClient) 
             Ok(stream) => stream,
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => return,
             Err(error) => {
-                warn!(%error, "a control connection was not accepted");
+                if control.refused.replace(error.kind()) != Some(error.kind()) {
+                    warn!(%error, "a control connection was not accepted");
+                }
                 return;
             }
         };
+        control.refused = None;
         control.connection = Some(Connection {
             stream,
             received: VecDeque::new(),
