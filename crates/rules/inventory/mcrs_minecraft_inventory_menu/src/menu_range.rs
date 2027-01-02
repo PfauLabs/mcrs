@@ -13,7 +13,7 @@ pub struct MenuRange {
 
 impl MenuRange {
     #[must_use]
-    pub const fn new(start: u16, end: u16, order: MenuOrder) -> Self {
+    pub(crate) const fn new(start: u16, end: u16, order: MenuOrder) -> Self {
         Self { start, end, order }
     }
 

@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_file::PlayerItems;
-use mcrs_minecraft_inventory_menu::MenuEntry;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_player_holders::HandAction;
@@ -138,9 +137,8 @@ fn closing_a_second_menu_moves_the_cursor_and_keeps_the_craft_grid() {
     put(world, holders.craft_grid, 1, DIRT, 2);
 
     let chest = world.spawn(Slots::new(27)).id();
-    let entries = (0..27).map(|index| MenuEntry { part: 1, index }).collect();
-    let layout = MenuLayout::new(MenuType::Generic9x3, entries, vec![]).expect("a valid layout");
-    let parts = MenuParts::new([player, chest]).expect("two parts");
+    let layout = MenuLayout::of(MenuType::Generic9x3).expect("a generic menu type has a layout");
+    let parts = MenuParts::new([chest, player]).expect("two parts");
     world
         .commands()
         .entity(player)

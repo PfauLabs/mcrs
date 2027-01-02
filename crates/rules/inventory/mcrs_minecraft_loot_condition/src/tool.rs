@@ -20,14 +20,6 @@ pub enum Tool<'a> {
 
 impl Tool<'_> {
     #[must_use]
-    pub fn item(&self) -> Option<Kind> {
-        match self {
-            Tool::Empty => None,
-            Tool::Stack(stack) => Some(stack.kind()),
-        }
-    }
-
-    #[must_use]
     pub fn level(&self, enchantment: Id<Enchantment>) -> u32 {
         let Tool::Stack(stack) = *self else {
             return 0;
