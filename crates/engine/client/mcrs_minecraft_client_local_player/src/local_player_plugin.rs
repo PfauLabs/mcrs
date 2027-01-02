@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerInputFlags, ServerboundAcceptTeleportation, ServerboundClientTickEnd,
     ServerboundMovePlayerPos, ServerboundMovePlayerPosRot, ServerboundMovePlayerRot,
-    ServerboundPlayerInput,
+    ServerboundMovePlayerStatusOnly, ServerboundPlayerInput,
 };
 
 use crate::attribute_packets;
@@ -73,7 +73,8 @@ impl Plugin for LocalPlayerPlugin {
                     (
                         send_movement
                             .before(ClientEntityTick)
-                            .run_if(not(local_player_death_ended)),
+                            .run_if(not(local_player_death_ended))
+                            .run_if(not(player_loading::player_loading)),
                         send_tick_end,
                     )
                         .chain()
@@ -90,7 +91,6 @@ fn on_player_position(
         (
             &mut PhysicsTransform,
             &mut Velocity,
-            &mut LastSentMovement,
             &mut Motion,
             Has<Riding>,
         ),
@@ -104,7 +104,7 @@ fn on_player_position(
     let Some(packet) = event.packet() else {
         return;
     };
-    let (mut transform, velocity, mut last_sent, motion, rides) = player.into_inner();
+    let (mut transform, velocity, motion, rides) = player.into_inner();
     if !rides {
         teleport_local_player(&teleport_of(&packet), transform.reborrow(), velocity);
         if packet.flags.is_empty() {
@@ -131,7 +131,6 @@ fn on_player_position(
             look: transform.rotation.into(),
         });
     }
-    last_sent.place(transform.translation, transform.rotation);
 }
 
 fn teleport_of(packet: &ClientboundPlayerPosition) -> Teleport {
@@ -153,7 +152,7 @@ fn send_movement(
             &OnGround,
             &mut LastSentMovement,
             &mut LastSentInput,
-            &PlayerLoad,
+            Has<Riding>,
         ),
         With<LocalPlayer>,
     >,
@@ -163,9 +162,9 @@ fn send_movement(
         return;
     };
 
-    let (transform, motion, on_ground, mut last_sent, mut last_input, load) = player.into_inner();
+    let (transform, motion, on_ground, mut last_sent, mut last_input, rides) = player.into_inner();
     let input = input.or(scripted.movement);
-    if *load == PlayerLoad::Loaded && last_input.set_if_neq(LastSentInput::sent(input)) {
+    if last_input.set_if_neq(LastSentInput::sent(input)) {
         connection.write_packet(&ServerboundPlayerInput {
             input: input_flags(input),
         });
@@ -173,20 +172,28 @@ fn send_movement(
     let flags = MoveFlags::new()
         .with_on_ground(on_ground.0)
         .with_horizontal_collision(motion.horizontal_collision);
-    if let Some(packet) = last_sent.tick(transform.translation, transform.rotation) {
-        let position = transform.translation.into();
-        let look = transform.rotation.into();
-        match packet {
-            MovePacket::PosRot => connection.write_packet(&ServerboundMovePlayerPosRot {
-                position,
-                look,
-                flags,
-            }),
-            MovePacket::Pos => {
-                connection.write_packet(&ServerboundMovePlayerPos { position, flags });
-            }
-            MovePacket::Rot => connection.write_packet(&ServerboundMovePlayerRot { look, flags }),
+    let position = transform.translation.into();
+    let look = transform.rotation.into();
+    if rides {
+        connection.write_packet(&ServerboundMovePlayerRot { look, flags });
+        return;
+    }
+    match last_sent.tick(transform.translation, transform.rotation, flags) {
+        Some(MovePacket::PosRot) => connection.write_packet(&ServerboundMovePlayerPosRot {
+            position,
+            look,
+            flags,
+        }),
+        Some(MovePacket::Pos) => {
+            connection.write_packet(&ServerboundMovePlayerPos { position, flags });
         }
+        Some(MovePacket::Rot) => {
+            connection.write_packet(&ServerboundMovePlayerRot { look, flags });
+        }
+        Some(MovePacket::StatusOnly) => {
+            connection.write_packet(&ServerboundMovePlayerStatusOnly { flags });
+        }
+        None => {}
     }
 }
 
@@ -244,25 +251,19 @@ mod tests {
     use mcrs_minecraft_motion_state::Rotation;
 
     #[test]
-    fn no_move_is_sent_before_the_first_accepted_teleport() {
+    fn mvc_pkt_003_a_still_player_reports_its_position_each_twentieth_tick() {
         let mut last_sent = LastSentMovement::default();
         let rotation = Rotation::new(0.0, 0.0);
-        assert!(
-            last_sent
-                .tick(DVec3::new(0.5, 80.0, 0.5), rotation)
-                .is_none()
-        );
+        let standing = MoveFlags::new().with_on_ground(true);
+        let at = DVec3::new(0.5, -60.0, 5.5);
+        let near = at + DVec3::X * 1.0e-4;
+        let mut sent = vec![last_sent.tick(at, rotation, standing)];
+        sent.extend((0..20).map(|_| last_sent.tick(near, rotation, standing)));
 
-        last_sent.place(DVec3::new(0.5, -60.0, 5.5), rotation);
-        assert!(
-            last_sent
-                .tick(DVec3::new(0.5, -60.0, 5.5), rotation)
-                .is_none()
-        );
-        assert!(matches!(
-            last_sent.tick(DVec3::new(0.5, -60.0, 6.5), rotation),
-            Some(MovePacket::Pos)
-        ));
+        let mut expected = vec![None; 21];
+        expected[0] = Some(MovePacket::Pos);
+        expected[20] = Some(MovePacket::Pos);
+        assert_eq!(sent, expected);
     }
 
     #[test]

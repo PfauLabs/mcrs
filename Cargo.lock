@@ -5668,6 +5668,7 @@ dependencies = [
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_receive",
  "mcrs_minecraft_resource",
