@@ -64,6 +64,7 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+anyhow.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 base64.workspace = true
 bytes.workspace = true
