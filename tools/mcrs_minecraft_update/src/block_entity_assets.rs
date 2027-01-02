@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_captures::capture;
 
 use crate::error::UpdateError;
 use serde::Serialize;
@@ -367,10 +367,10 @@ fn collapse_number_arrays(pretty: &str) -> String {
     out
 }
 
-fn generate() -> BTreeMap<PathBuf, String> {
+fn generate() -> Result<BTreeMap<PathBuf, String>, UpdateError> {
     let artefacts = Artefacts::parse(
-        &fixture("entity_models").text(),
-        &fixture("block_entity_poses").text(),
+        &capture("entity_models")?.text()?,
+        &capture("block_entity_poses")?.text()?,
     );
     let mut files = BTreeMap::new();
     for source in &block_entity_shapes::GEOMETRIES {
@@ -381,7 +381,7 @@ fn generate() -> BTreeMap<PathBuf, String> {
         let path = Path::new(DATA_DIRECTORY).join(format!("{}.json", block.path()));
         files.insert(path, data_file(&block));
     }
-    files
+    Ok(files)
 }
 
 fn checked_in(assets: &Path) -> Result<Vec<PathBuf>, UpdateError> {
@@ -419,7 +419,7 @@ fn differences(
 }
 
 pub fn check(root: &Path) -> Result<(), UpdateError> {
-    let found = differences(&root.join("assets"), &generate())?;
+    let found = differences(&root.join("assets"), &generate()?)?;
     if found.is_empty() {
         Ok(())
     } else {
@@ -429,7 +429,7 @@ pub fn check(root: &Path) -> Result<(), UpdateError> {
 
 pub fn write(root: &Path) -> Result<(), UpdateError> {
     let assets = root.join("assets");
-    let generated = generate();
+    let generated = generate()?;
     for path in checked_in(&assets)? {
         if !generated.contains_key(&path) {
             fs::remove_file(assets.join(&path)).map_err(|error| UpdateError::io(&path, error))?;

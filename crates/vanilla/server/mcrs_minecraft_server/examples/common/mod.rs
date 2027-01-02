@@ -32,7 +32,7 @@ pub const TICK: Duration = Duration::from_millis(50);
 /// A server on a loopback port that the OS picks, where every player joins in creative mode.
 pub fn plugins() -> MinecraftServerPlugins {
     let mut plugins = MinecraftServerPlugins::default();
-    plugins.core.asset_path = mcrs_minecraft_fixtures::workspace_root()
+    plugins.core.asset_path = mcrs_minecraft_dev_machine::workspace_root()
         .map(|root| root.join("assets").display().to_string());
     plugins.network = ServerNetworkPlugin::embedded();
     plugins.network.announce_on_lan = false;

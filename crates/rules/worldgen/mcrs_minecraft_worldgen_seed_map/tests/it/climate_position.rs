@@ -1,5 +1,5 @@
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, SpawnTargetPoint};
 use mcrs_minecraft_worldgen_density_router::{RouterBlocks, RouterBuild, RouterBuilder};

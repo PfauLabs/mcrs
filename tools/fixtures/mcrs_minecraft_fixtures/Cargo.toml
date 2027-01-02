@@ -1,0 +1,25 @@
+[package]
+name = "mcrs_minecraft_fixtures"
+description = "The captures of the vanilla oracle as a test reads them: the bytes, the text or the checked dump of a capture, or a panic that names the cause"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_captures.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_wire.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_numeric = { workspace = true, features = ["std"] }
+mcrs_minecraft_trig.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

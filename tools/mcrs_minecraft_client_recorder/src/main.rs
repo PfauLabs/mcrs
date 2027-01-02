@@ -9,7 +9,7 @@ mod session;
 mod stack_text;
 mod tee;
 
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use std::env;
 use std::fs;
 use std::io;

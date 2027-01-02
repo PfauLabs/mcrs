@@ -101,7 +101,7 @@ fn dimension_schedules(assets: &Path) -> Result<Vec<(String, CapturedSchedule)>>
 
 fn main() -> Result<()> {
     let args = args()?;
-    let root = mcrs_minecraft_fixtures::workspace_root().context("no workspace root")?;
+    let root = mcrs_minecraft_dev_machine::workspace_root().context("no workspace root")?;
     let out = args
         .out
         .clone()

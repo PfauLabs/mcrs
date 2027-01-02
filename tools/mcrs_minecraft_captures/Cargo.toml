@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_captures"
+description = "The captures of the vanilla oracle: the table that names them, the version that each one was captured at, and the text of a capture"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_dev_machine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

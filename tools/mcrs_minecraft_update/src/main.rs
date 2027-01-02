@@ -8,7 +8,7 @@
     reason = "the update tool parses the game's JSON reports as they come"
 )]
 
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -193,22 +193,20 @@ fn recapture(target: &Recapture) -> Result<(), UpdateError> {
 fn recapture_in(root: &Path, target: &Recapture) -> Result<(), UpdateError> {
     match target {
         Recapture::All => {
-            let failed: Vec<&str> = mcrs_minecraft_fixtures::table()
-                .iter()
+            let failed: Vec<String> = mcrs_minecraft_captures::table()?
+                .into_iter()
                 .filter(|fixture| !recapture_one(root, fixture))
-                .map(|fixture| fixture.name.as_str())
+                .map(|fixture| fixture.name)
                 .collect();
             if failed.is_empty() {
                 Ok(())
             } else {
-                Err(UpdateError::RecaptureFailed(
-                    failed.into_iter().map(str::to_owned).collect(),
-                ))
+                Err(UpdateError::RecaptureFailed(failed))
             }
         }
         Recapture::One(name) => {
-            let fixture = mcrs_minecraft_fixtures::entry(name)?;
-            if recapture_one(root, fixture) {
+            let fixture = mcrs_minecraft_captures::entry(name)?;
+            if recapture_one(root, &fixture) {
                 Ok(())
             } else {
                 Err(UpdateError::RecaptureFailed(vec![name.clone()]))
@@ -282,7 +280,7 @@ fn names_report() -> Result<(), UpdateError> {
     write_names(&root, &jar, None)
 }
 
-fn recapture_one(root: &Path, fixture: &mcrs_minecraft_fixtures::Entry) -> bool {
+fn recapture_one(root: &Path, fixture: &mcrs_minecraft_captures::Entry) -> bool {
     match fixtures::recapture(root, fixture) {
         Ok(copied) => {
             let paths: Vec<String> = copied

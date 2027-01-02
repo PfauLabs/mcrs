@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use mcrs_minecraft_pathfind::GroundEvaluator;
 use mcrs_minecraft_pathfind::MobInputs;
 use mcrs_minecraft_pathfind::SearchLimits;

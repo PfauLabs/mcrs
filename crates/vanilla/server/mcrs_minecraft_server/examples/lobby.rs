@@ -60,7 +60,7 @@ fn main() -> anyhow::Result<AppExit> {
     let _entered = runtime.enter();
 
     let mut server = MinecraftServerPlugins::default();
-    server.core.asset_path = mcrs_minecraft_fixtures::workspace_root()
+    server.core.asset_path = mcrs_minecraft_dev_machine::workspace_root()
         .map(|root| root.join("assets").display().to_string());
     server.network.bind_address.set_port(port);
     server.network.login_mode = LoginMode::Offline;

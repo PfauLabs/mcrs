@@ -1,7 +1,7 @@
 use mcrs_minecraft_registry_fixtures::sorted;
 use std::fs;
 
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
 use mcrs_minecraft_snbt::parse_tag;

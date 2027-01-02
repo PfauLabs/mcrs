@@ -329,7 +329,7 @@ A recapture runs the fixture's Gradle task into a temporary directory, copies
 the files it wrote to their fixture directories and records the fixture in
 `tools/captures.json`. The table in `tools/fixtures.json` is the one place that
 states a fixture's name, task and destination; this tool and the tests read it
-through `mcrs_minecraft_fixtures`. With `--all` every fixture is recaptured in
+through `mcrs_minecraft_captures`. With `--all` every fixture is recaptured in
 turn, a failure does not stop the others, and the exit status is non-zero if
 any failed. An unknown name prints the known names. The update command itself
 recaptures nothing.

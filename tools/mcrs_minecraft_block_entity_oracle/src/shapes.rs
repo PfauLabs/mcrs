@@ -1,4 +1,4 @@
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 
 use glam::{DMat3, DMat4, DVec3};
 use mcrs_minecraft_block::block_schema::BlockDefinitionFile;

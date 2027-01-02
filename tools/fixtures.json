@@ -461,7 +461,7 @@
     "outputs": [
       {
         "file": "numeric.json",
-        "to": "crates/wire/core/mcrs_minecraft_fixtures/tests/fixtures/vanilla"
+        "to": "tools/fixtures/mcrs_minecraft_fixtures/tests/fixtures/vanilla"
       }
     ]
   },

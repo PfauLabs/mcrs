@@ -3,7 +3,7 @@
     reason = "test support reports a failure by panicking"
 )]
 
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;

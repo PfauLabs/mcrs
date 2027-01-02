@@ -2,8 +2,8 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use mcrs_minecraft_captures::capture;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_fixtures::fixture;
 use serde::Deserialize;
 
 use crate::error::UpdateError;
@@ -76,7 +76,7 @@ impl Attributes {
 }
 
 pub fn write(root: &Path) -> Result<(), UpdateError> {
-    let table = generate(&fixture(FIXTURE).text(), &fixture(ATTRIBUTES).text())?;
+    let table = generate(&capture(FIXTURE)?.text()?, &capture(ATTRIBUTES)?.text()?)?;
     let target = root.join(TABLE);
     if fs::read_to_string(&target).is_ok_and(|held| held == table) {
         return Ok(());

@@ -188,7 +188,7 @@ impl ResourceSet {
         if !failures.is_empty() {
             return Err(PackLoadError::Corpus(failures));
         }
-        let Some(workspace) = mcrs_minecraft_fixtures::workspace_root() else {
+        let Some(workspace) = mcrs_minecraft_dev_machine::workspace_root() else {
             return Err(PackLoadError::NoSource {
                 source: "workspace".to_owned(),
                 reason: "no ancestor of the working directory holds assets/minecraft/version.json"
