@@ -340,118 +340,137 @@ pub fn paint_ocean_monument<W: WorldGenVolume>(
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one run of canvas calls in the reference's order"
-)]
 fn building<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
-    let (gray, light, black, lamp) = (r.b.gray, r.b.light, r.b.black, r.b.lamp);
     let water_height = r.c.site.volume.extent().sea_level.max(64) - r.c.bounds.min.y;
     r.water_box([0, 0, 0], [58, water_height, 58]);
     wing(r, WingFlip::Straight, 0);
     wing(r, WingFlip::Flipped, 33);
-    if r.chunk_intersects(22, 5, 35, 17) {
-        r.water_box([25, 0, 0], [32, 8, 20]);
-        for i in 0..4 {
-            let z = 5 + i * 4;
-            r.c.solid(&light, [24, 2, z], [24, 4, z]);
-            r.c.solid(&light, [22, 4, z], [23, 4, z]);
-            r.place(&light, 25, 5, z);
-            r.place(&light, 26, 6, z);
-            r.place(&lamp, 26, 5, z);
-            r.c.solid(&light, [33, 2, z], [33, 4, z]);
-            r.c.solid(&light, [34, 4, z], [35, 4, z]);
-            r.place(&light, 32, 5, z);
-            r.place(&light, 31, 6, z);
-            r.place(&lamp, 31, 5, z);
-            r.c.solid(&gray, [27, 6, z], [30, 6, z]);
-        }
-    }
-    if r.chunk_intersects(15, 20, 42, 21) {
-        r.c.solid(&gray, [15, 0, 21], [42, 0, 21]);
-        r.water_box([26, 1, 21], [31, 3, 21]);
-        r.c.solid(&gray, [21, 12, 21], [36, 12, 21]);
-        r.c.solid(&gray, [17, 11, 21], [40, 11, 21]);
-        r.c.solid(&gray, [16, 10, 21], [41, 10, 21]);
-        r.c.solid(&gray, [15, 7, 21], [42, 9, 21]);
-        r.c.solid(&gray, [16, 6, 21], [41, 6, 21]);
-        r.c.solid(&gray, [17, 5, 21], [40, 5, 21]);
-        r.c.solid(&gray, [21, 4, 21], [36, 4, 21]);
-        r.c.solid(&gray, [22, 3, 21], [26, 3, 21]);
-        r.c.solid(&gray, [31, 3, 21], [35, 3, 21]);
-        r.c.solid(&gray, [23, 2, 21], [25, 2, 21]);
-        r.c.solid(&gray, [32, 2, 21], [34, 2, 21]);
-        r.c.solid(&light, [28, 4, 20], [29, 4, 21]);
-        r.place(&light, 27, 3, 21);
-        r.place(&light, 30, 3, 21);
-        r.place(&light, 26, 2, 21);
-        r.place(&light, 31, 2, 21);
-        r.place(&light, 25, 1, 21);
-        r.place(&light, 32, 1, 21);
-        for i in 0..7 {
-            r.place(&black, 28 - i, 6 + i, 21);
-            r.place(&black, 29 + i, 6 + i, 21);
-        }
-        for i in 0..4 {
-            r.place(&black, 28 - i, 9 + i, 21);
-            r.place(&black, 29 + i, 9 + i, 21);
-        }
-        r.place(&black, 28, 12, 21);
-        r.place(&black, 29, 12, 21);
-        for i in 0..3 {
-            r.place(&black, 22 - i * 2, 8, 21);
-            r.place(&black, 22 - i * 2, 9, 21);
-            r.place(&black, 35 + i * 2, 8, 21);
-            r.place(&black, 35 + i * 2, 9, 21);
-        }
-        r.water_box([15, 13, 21], [42, 15, 21]);
-        r.water_box([15, 1, 21], [15, 6, 21]);
-        r.water_box([16, 1, 21], [16, 5, 21]);
-        r.water_box([17, 1, 21], [20, 4, 21]);
-        r.water_box([21, 1, 21], [21, 3, 21]);
-        r.water_box([22, 1, 21], [22, 2, 21]);
-        r.water_box([23, 1, 21], [24, 1, 21]);
-        r.water_box([42, 1, 21], [42, 6, 21]);
-        r.water_box([41, 1, 21], [41, 5, 21]);
-        r.water_box([37, 1, 21], [40, 4, 21]);
-        r.water_box([36, 1, 21], [36, 3, 21]);
-        r.water_box([33, 1, 21], [34, 1, 21]);
-        r.water_box([35, 1, 21], [35, 2, 21]);
-    }
-    if r.chunk_intersects(21, 21, 36, 36) {
-        r.c.solid(&gray, [21, 0, 22], [36, 0, 36]);
-        r.water_box([21, 1, 22], [36, 23, 36]);
-        for i in 0..4 {
-            r.c.solid(&light, [21 + i, 13 + i, 21 + i], [36 - i, 13 + i, 21 + i]);
-            r.c.solid(&light, [21 + i, 13 + i, 36 - i], [36 - i, 13 + i, 36 - i]);
-            r.c.solid(&light, [21 + i, 13 + i, 22 + i], [21 + i, 13 + i, 35 - i]);
-            r.c.solid(&light, [36 - i, 13 + i, 22 + i], [36 - i, 13 + i, 35 - i]);
-        }
-        r.c.solid(&gray, [25, 16, 25], [32, 16, 32]);
-        r.c.solid(&light, [25, 17, 25], [25, 19, 25]);
-        r.c.solid(&light, [32, 17, 25], [32, 19, 25]);
-        r.c.solid(&light, [25, 17, 32], [25, 19, 32]);
-        r.c.solid(&light, [32, 17, 32], [32, 19, 32]);
-        r.place(&light, 26, 20, 26);
-        r.place(&light, 27, 21, 27);
-        r.place(&lamp, 27, 20, 27);
-        r.place(&light, 26, 20, 31);
-        r.place(&light, 27, 21, 30);
-        r.place(&lamp, 27, 20, 30);
-        r.place(&light, 31, 20, 31);
-        r.place(&light, 30, 21, 30);
-        r.place(&lamp, 30, 20, 30);
-        r.place(&light, 31, 20, 26);
-        r.place(&light, 30, 21, 27);
-        r.place(&lamp, 30, 20, 27);
-        r.c.solid(&gray, [28, 21, 27], [29, 21, 27]);
-        r.c.solid(&gray, [27, 21, 28], [27, 21, 29]);
-        r.c.solid(&gray, [28, 21, 30], [29, 21, 30]);
-        r.c.solid(&gray, [30, 21, 28], [30, 21, 29]);
-    }
+    entrance_arches(r);
+    entrance_wall(r);
+    roof(r);
     lower_wall(r);
     middle_wall(r);
     upper_wall(r);
+    foundation_pillars(r);
+    flood_surroundings(r);
+}
+
+fn entrance_arches<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
+    if !r.chunk_intersects(22, 5, 35, 17) {
+        return;
+    }
+    let (gray, light, lamp) = (r.b.gray, r.b.light, r.b.lamp);
+    r.water_box([25, 0, 0], [32, 8, 20]);
+    for i in 0..4 {
+        let z = 5 + i * 4;
+        r.c.solid(&light, [24, 2, z], [24, 4, z]);
+        r.c.solid(&light, [22, 4, z], [23, 4, z]);
+        r.place(&light, 25, 5, z);
+        r.place(&light, 26, 6, z);
+        r.place(&lamp, 26, 5, z);
+        r.c.solid(&light, [33, 2, z], [33, 4, z]);
+        r.c.solid(&light, [34, 4, z], [35, 4, z]);
+        r.place(&light, 32, 5, z);
+        r.place(&light, 31, 6, z);
+        r.place(&lamp, 31, 5, z);
+        r.c.solid(&gray, [27, 6, z], [30, 6, z]);
+    }
+}
+
+fn entrance_wall<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
+    if !r.chunk_intersects(15, 20, 42, 21) {
+        return;
+    }
+    let (gray, light, black) = (r.b.gray, r.b.light, r.b.black);
+    r.c.solid(&gray, [15, 0, 21], [42, 0, 21]);
+    r.water_box([26, 1, 21], [31, 3, 21]);
+    r.c.solid(&gray, [21, 12, 21], [36, 12, 21]);
+    r.c.solid(&gray, [17, 11, 21], [40, 11, 21]);
+    r.c.solid(&gray, [16, 10, 21], [41, 10, 21]);
+    r.c.solid(&gray, [15, 7, 21], [42, 9, 21]);
+    r.c.solid(&gray, [16, 6, 21], [41, 6, 21]);
+    r.c.solid(&gray, [17, 5, 21], [40, 5, 21]);
+    r.c.solid(&gray, [21, 4, 21], [36, 4, 21]);
+    r.c.solid(&gray, [22, 3, 21], [26, 3, 21]);
+    r.c.solid(&gray, [31, 3, 21], [35, 3, 21]);
+    r.c.solid(&gray, [23, 2, 21], [25, 2, 21]);
+    r.c.solid(&gray, [32, 2, 21], [34, 2, 21]);
+    r.c.solid(&light, [28, 4, 20], [29, 4, 21]);
+    r.place(&light, 27, 3, 21);
+    r.place(&light, 30, 3, 21);
+    r.place(&light, 26, 2, 21);
+    r.place(&light, 31, 2, 21);
+    r.place(&light, 25, 1, 21);
+    r.place(&light, 32, 1, 21);
+    for i in 0..7 {
+        r.place(&black, 28 - i, 6 + i, 21);
+        r.place(&black, 29 + i, 6 + i, 21);
+    }
+    for i in 0..4 {
+        r.place(&black, 28 - i, 9 + i, 21);
+        r.place(&black, 29 + i, 9 + i, 21);
+    }
+    r.place(&black, 28, 12, 21);
+    r.place(&black, 29, 12, 21);
+    for i in 0..3 {
+        r.place(&black, 22 - i * 2, 8, 21);
+        r.place(&black, 22 - i * 2, 9, 21);
+        r.place(&black, 35 + i * 2, 8, 21);
+        r.place(&black, 35 + i * 2, 9, 21);
+    }
+    r.water_box([15, 13, 21], [42, 15, 21]);
+    r.water_box([15, 1, 21], [15, 6, 21]);
+    r.water_box([16, 1, 21], [16, 5, 21]);
+    r.water_box([17, 1, 21], [20, 4, 21]);
+    r.water_box([21, 1, 21], [21, 3, 21]);
+    r.water_box([22, 1, 21], [22, 2, 21]);
+    r.water_box([23, 1, 21], [24, 1, 21]);
+    r.water_box([42, 1, 21], [42, 6, 21]);
+    r.water_box([41, 1, 21], [41, 5, 21]);
+    r.water_box([37, 1, 21], [40, 4, 21]);
+    r.water_box([36, 1, 21], [36, 3, 21]);
+    r.water_box([33, 1, 21], [34, 1, 21]);
+    r.water_box([35, 1, 21], [35, 2, 21]);
+}
+
+fn roof<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
+    if !r.chunk_intersects(21, 21, 36, 36) {
+        return;
+    }
+    let (gray, light, lamp) = (r.b.gray, r.b.light, r.b.lamp);
+    r.c.solid(&gray, [21, 0, 22], [36, 0, 36]);
+    r.water_box([21, 1, 22], [36, 23, 36]);
+    for i in 0..4 {
+        r.c.solid(&light, [21 + i, 13 + i, 21 + i], [36 - i, 13 + i, 21 + i]);
+        r.c.solid(&light, [21 + i, 13 + i, 36 - i], [36 - i, 13 + i, 36 - i]);
+        r.c.solid(&light, [21 + i, 13 + i, 22 + i], [21 + i, 13 + i, 35 - i]);
+        r.c.solid(&light, [36 - i, 13 + i, 22 + i], [36 - i, 13 + i, 35 - i]);
+    }
+    r.c.solid(&gray, [25, 16, 25], [32, 16, 32]);
+    r.c.solid(&light, [25, 17, 25], [25, 19, 25]);
+    r.c.solid(&light, [32, 17, 25], [32, 19, 25]);
+    r.c.solid(&light, [25, 17, 32], [25, 19, 32]);
+    r.c.solid(&light, [32, 17, 32], [32, 19, 32]);
+    r.place(&light, 26, 20, 26);
+    r.place(&light, 27, 21, 27);
+    r.place(&lamp, 27, 20, 27);
+    r.place(&light, 26, 20, 31);
+    r.place(&light, 27, 21, 30);
+    r.place(&lamp, 27, 20, 30);
+    r.place(&light, 31, 20, 31);
+    r.place(&light, 30, 21, 30);
+    r.place(&lamp, 30, 20, 30);
+    r.place(&light, 31, 20, 26);
+    r.place(&light, 30, 21, 27);
+    r.place(&lamp, 30, 20, 27);
+    r.c.solid(&gray, [28, 21, 27], [29, 21, 27]);
+    r.c.solid(&gray, [27, 21, 28], [27, 21, 29]);
+    r.c.solid(&gray, [28, 21, 30], [29, 21, 30]);
+    r.c.solid(&gray, [30, 21, 28], [30, 21, 29]);
+}
+
+fn foundation_pillars<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
+    let light = r.b.light;
     for pillar_x in 0..7 {
         let mut pillar_z = 0;
         while pillar_z < 7 {
@@ -479,6 +498,9 @@ fn building<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
             }
         }
     }
+}
+
+fn flood_surroundings<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
     for i in 0..5 {
         r.water_box([-1 - i, i * 2, -1 - i], [-1 - i, 23, 58 + i]);
         r.water_box([58 + i, i * 2, -1 - i], [58 + i, 23, 58 + i]);
@@ -1060,12 +1082,8 @@ fn penthouse<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
     r.spawn_elder(6, 1, 6);
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one case per room design in the reference's order"
-)]
 fn simple_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8, main_design: i32) {
-    let (gray, light, lamp) = (r.b.gray, r.b.light, r.b.lamp);
+    let (gray, light) = (r.b.gray, r.b.light);
     let cell = Cell {
         room,
         at: [0, 0, 0],
@@ -1083,108 +1101,119 @@ fn simple_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8, main_design
         && !r.open(room, DOWN)
         && !r.open(room, UP)
         && openings > 1;
-    if main_design == 0 {
-        r.c.solid(&light, [0, 1, 0], [2, 1, 2]);
-        r.c.solid(&light, [0, 3, 0], [2, 3, 2]);
-        r.c.solid(&gray, [0, 2, 0], [0, 2, 2]);
-        r.c.solid(&gray, [1, 2, 0], [2, 2, 0]);
-        r.place(&lamp, 1, 2, 1);
-        r.c.solid(&light, [5, 1, 0], [7, 1, 2]);
-        r.c.solid(&light, [5, 3, 0], [7, 3, 2]);
-        r.c.solid(&gray, [7, 2, 0], [7, 2, 2]);
-        r.c.solid(&gray, [5, 2, 0], [6, 2, 0]);
-        r.place(&lamp, 6, 2, 1);
-        r.c.solid(&light, [0, 1, 5], [2, 1, 7]);
-        r.c.solid(&light, [0, 3, 5], [2, 3, 7]);
-        r.c.solid(&gray, [0, 2, 5], [0, 2, 7]);
-        r.c.solid(&gray, [1, 2, 7], [2, 2, 7]);
-        r.place(&lamp, 1, 2, 6);
-        r.c.solid(&light, [5, 1, 5], [7, 1, 7]);
-        r.c.solid(&light, [5, 3, 5], [7, 3, 7]);
-        r.c.solid(&gray, [7, 2, 5], [7, 2, 7]);
-        r.c.solid(&gray, [5, 2, 7], [6, 2, 7]);
-        r.place(&lamp, 6, 2, 6);
-        if r.open(room, SOUTH) {
-            r.c.solid(&light, [3, 3, 0], [4, 3, 0]);
-        } else {
-            r.c.solid(&light, [3, 3, 0], [4, 3, 1]);
-            r.c.solid(&gray, [3, 2, 0], [4, 2, 0]);
-            r.c.solid(&light, [3, 1, 0], [4, 1, 1]);
+    match main_design {
+        0 => lamp_corners(r, room),
+        1 => lamp_pillars(r, room),
+        2 => {
+            r.dark_walls(cell, shell.far);
+            r.open_doorways(&shell);
         }
-        if r.open(room, NORTH) {
-            r.c.solid(&light, [3, 3, 7], [4, 3, 7]);
-        } else {
-            r.c.solid(&light, [3, 3, 6], [4, 3, 7]);
-            r.c.solid(&gray, [3, 2, 7], [4, 2, 7]);
-            r.c.solid(&light, [3, 1, 6], [4, 1, 7]);
-        }
-        if r.open(room, WEST) {
-            r.c.solid(&light, [0, 3, 3], [0, 3, 4]);
-        } else {
-            r.c.solid(&light, [0, 3, 3], [1, 3, 4]);
-            r.c.solid(&gray, [0, 2, 3], [0, 2, 4]);
-            r.c.solid(&light, [0, 1, 3], [1, 1, 4]);
-        }
-        if r.open(room, EAST) {
-            r.c.solid(&light, [7, 3, 3], [7, 3, 4]);
-        } else {
-            r.c.solid(&light, [6, 3, 3], [7, 3, 4]);
-            r.c.solid(&gray, [7, 2, 3], [7, 2, 4]);
-            r.c.solid(&light, [6, 1, 3], [7, 1, 4]);
-        }
-    } else if main_design == 1 {
-        r.c.solid(&light, [2, 1, 2], [2, 3, 2]);
-        r.c.solid(&light, [2, 1, 5], [2, 3, 5]);
-        r.c.solid(&light, [5, 1, 5], [5, 3, 5]);
-        r.c.solid(&light, [5, 1, 2], [5, 3, 2]);
-        r.place(&lamp, 2, 2, 2);
-        r.place(&lamp, 2, 2, 5);
-        r.place(&lamp, 5, 2, 5);
-        r.place(&lamp, 5, 2, 2);
-        r.c.solid(&light, [0, 1, 0], [1, 3, 0]);
-        r.c.solid(&light, [0, 1, 1], [0, 3, 1]);
-        r.c.solid(&light, [0, 1, 7], [1, 3, 7]);
-        r.c.solid(&light, [0, 1, 6], [0, 3, 6]);
-        r.c.solid(&light, [6, 1, 7], [7, 3, 7]);
-        r.c.solid(&light, [7, 1, 6], [7, 3, 6]);
-        r.c.solid(&light, [6, 1, 0], [7, 3, 0]);
-        r.c.solid(&light, [7, 1, 1], [7, 3, 1]);
-        r.place(&gray, 1, 2, 0);
-        r.place(&gray, 0, 2, 1);
-        r.place(&gray, 1, 2, 7);
-        r.place(&gray, 0, 2, 6);
-        r.place(&gray, 6, 2, 7);
-        r.place(&gray, 7, 2, 6);
-        r.place(&gray, 6, 2, 0);
-        r.place(&gray, 7, 2, 1);
-        if !r.open(room, SOUTH) {
-            r.c.solid(&light, [1, 3, 0], [6, 3, 0]);
-            r.c.solid(&gray, [1, 2, 0], [6, 2, 0]);
-            r.c.solid(&light, [1, 1, 0], [6, 1, 0]);
-        }
-        if !r.open(room, NORTH) {
-            r.c.solid(&light, [1, 3, 7], [6, 3, 7]);
-            r.c.solid(&gray, [1, 2, 7], [6, 2, 7]);
-            r.c.solid(&light, [1, 1, 7], [6, 1, 7]);
-        }
-        if !r.open(room, WEST) {
-            r.c.solid(&light, [0, 3, 1], [0, 3, 6]);
-            r.c.solid(&gray, [0, 2, 1], [0, 2, 6]);
-            r.c.solid(&light, [0, 1, 1], [0, 1, 6]);
-        }
-        if !r.open(room, EAST) {
-            r.c.solid(&light, [7, 3, 1], [7, 3, 6]);
-            r.c.solid(&gray, [7, 2, 1], [7, 2, 6]);
-            r.c.solid(&light, [7, 1, 1], [7, 1, 6]);
-        }
-    } else if main_design == 2 {
-        r.dark_walls(cell, shell.far);
-        r.open_doorways(&shell);
+        _ => {}
     }
     if centre_pillar {
         r.c.solid(&light, [3, 1, 3], [4, 1, 4]);
         r.c.solid(&gray, [3, 2, 3], [4, 2, 4]);
         r.c.solid(&light, [3, 3, 3], [4, 3, 4]);
+    }
+}
+
+fn lamp_corners<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
+    let (gray, light, lamp) = (r.b.gray, r.b.light, r.b.lamp);
+    r.c.solid(&light, [0, 1, 0], [2, 1, 2]);
+    r.c.solid(&light, [0, 3, 0], [2, 3, 2]);
+    r.c.solid(&gray, [0, 2, 0], [0, 2, 2]);
+    r.c.solid(&gray, [1, 2, 0], [2, 2, 0]);
+    r.place(&lamp, 1, 2, 1);
+    r.c.solid(&light, [5, 1, 0], [7, 1, 2]);
+    r.c.solid(&light, [5, 3, 0], [7, 3, 2]);
+    r.c.solid(&gray, [7, 2, 0], [7, 2, 2]);
+    r.c.solid(&gray, [5, 2, 0], [6, 2, 0]);
+    r.place(&lamp, 6, 2, 1);
+    r.c.solid(&light, [0, 1, 5], [2, 1, 7]);
+    r.c.solid(&light, [0, 3, 5], [2, 3, 7]);
+    r.c.solid(&gray, [0, 2, 5], [0, 2, 7]);
+    r.c.solid(&gray, [1, 2, 7], [2, 2, 7]);
+    r.place(&lamp, 1, 2, 6);
+    r.c.solid(&light, [5, 1, 5], [7, 1, 7]);
+    r.c.solid(&light, [5, 3, 5], [7, 3, 7]);
+    r.c.solid(&gray, [7, 2, 5], [7, 2, 7]);
+    r.c.solid(&gray, [5, 2, 7], [6, 2, 7]);
+    r.place(&lamp, 6, 2, 6);
+    if r.open(room, SOUTH) {
+        r.c.solid(&light, [3, 3, 0], [4, 3, 0]);
+    } else {
+        r.c.solid(&light, [3, 3, 0], [4, 3, 1]);
+        r.c.solid(&gray, [3, 2, 0], [4, 2, 0]);
+        r.c.solid(&light, [3, 1, 0], [4, 1, 1]);
+    }
+    if r.open(room, NORTH) {
+        r.c.solid(&light, [3, 3, 7], [4, 3, 7]);
+    } else {
+        r.c.solid(&light, [3, 3, 6], [4, 3, 7]);
+        r.c.solid(&gray, [3, 2, 7], [4, 2, 7]);
+        r.c.solid(&light, [3, 1, 6], [4, 1, 7]);
+    }
+    if r.open(room, WEST) {
+        r.c.solid(&light, [0, 3, 3], [0, 3, 4]);
+    } else {
+        r.c.solid(&light, [0, 3, 3], [1, 3, 4]);
+        r.c.solid(&gray, [0, 2, 3], [0, 2, 4]);
+        r.c.solid(&light, [0, 1, 3], [1, 1, 4]);
+    }
+    if r.open(room, EAST) {
+        r.c.solid(&light, [7, 3, 3], [7, 3, 4]);
+    } else {
+        r.c.solid(&light, [6, 3, 3], [7, 3, 4]);
+        r.c.solid(&gray, [7, 2, 3], [7, 2, 4]);
+        r.c.solid(&light, [6, 1, 3], [7, 1, 4]);
+    }
+}
+
+fn lamp_pillars<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
+    let (gray, light, lamp) = (r.b.gray, r.b.light, r.b.lamp);
+    r.c.solid(&light, [2, 1, 2], [2, 3, 2]);
+    r.c.solid(&light, [2, 1, 5], [2, 3, 5]);
+    r.c.solid(&light, [5, 1, 5], [5, 3, 5]);
+    r.c.solid(&light, [5, 1, 2], [5, 3, 2]);
+    r.place(&lamp, 2, 2, 2);
+    r.place(&lamp, 2, 2, 5);
+    r.place(&lamp, 5, 2, 5);
+    r.place(&lamp, 5, 2, 2);
+    r.c.solid(&light, [0, 1, 0], [1, 3, 0]);
+    r.c.solid(&light, [0, 1, 1], [0, 3, 1]);
+    r.c.solid(&light, [0, 1, 7], [1, 3, 7]);
+    r.c.solid(&light, [0, 1, 6], [0, 3, 6]);
+    r.c.solid(&light, [6, 1, 7], [7, 3, 7]);
+    r.c.solid(&light, [7, 1, 6], [7, 3, 6]);
+    r.c.solid(&light, [6, 1, 0], [7, 3, 0]);
+    r.c.solid(&light, [7, 1, 1], [7, 3, 1]);
+    r.place(&gray, 1, 2, 0);
+    r.place(&gray, 0, 2, 1);
+    r.place(&gray, 1, 2, 7);
+    r.place(&gray, 0, 2, 6);
+    r.place(&gray, 6, 2, 7);
+    r.place(&gray, 7, 2, 6);
+    r.place(&gray, 6, 2, 0);
+    r.place(&gray, 7, 2, 1);
+    if !r.open(room, SOUTH) {
+        r.c.solid(&light, [1, 3, 0], [6, 3, 0]);
+        r.c.solid(&gray, [1, 2, 0], [6, 2, 0]);
+        r.c.solid(&light, [1, 1, 0], [6, 1, 0]);
+    }
+    if !r.open(room, NORTH) {
+        r.c.solid(&light, [1, 3, 7], [6, 3, 7]);
+        r.c.solid(&gray, [1, 2, 7], [6, 2, 7]);
+        r.c.solid(&light, [1, 1, 7], [6, 1, 7]);
+    }
+    if !r.open(room, WEST) {
+        r.c.solid(&light, [0, 3, 1], [0, 3, 6]);
+        r.c.solid(&gray, [0, 2, 1], [0, 2, 6]);
+        r.c.solid(&light, [0, 1, 1], [0, 1, 6]);
+    }
+    if !r.open(room, EAST) {
+        r.c.solid(&light, [7, 3, 1], [7, 3, 6]);
+        r.c.solid(&gray, [7, 2, 1], [7, 2, 6]);
+        r.c.solid(&light, [7, 1, 1], [7, 1, 6]);
     }
 }
 
