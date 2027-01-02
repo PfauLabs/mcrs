@@ -133,14 +133,6 @@ impl<S: Stage> Link<S> {
     pub fn is_answered(&self) -> bool {
         self.answered == self.sent
     }
-
-    #[must_use]
-    pub fn inline_stage(&self) -> Option<&S> {
-        match &self.far {
-            FarEnd::Inline { stage, .. } => Some(stage),
-            FarEnd::Thread(_) => None,
-        }
-    }
 }
 
 fn hold<O>(held: &mut VecDeque<O>, answered: &mut u64, reply: Reply<O>) {
