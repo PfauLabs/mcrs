@@ -1604,15 +1604,6 @@ impl<T: FrameTransform> RawConnection<T> {
         Ok(())
     }
 
-    pub fn append_records(
-        &mut self,
-        records: Bytes,
-        buffers: &mut FrameBuffers<T>,
-    ) -> Result<usize, SendError> {
-        self.open()?;
-        self.on_queue(|queue| queue.append_records(records, buffers))
-    }
-
     pub fn append_prepared(
         &mut self,
         prepare: impl FnOnce(
@@ -2021,6 +2012,13 @@ mod tests {
             .unwrap()
     }
 
+    fn push_records<T: FrameTransform>(
+        connection: &mut RawConnection<T>,
+        records: Bytes,
+    ) -> Result<bool, SendError> {
+        connection.append_prepared(|_, _| Ok(Some(vec![PreparedPart::Records(records)])))
+    }
+
     #[test]
     fn a_shared_packet_reaches_the_frame_stage_of_a_transform_that_has_one() {
         assert_eq!(
@@ -2399,9 +2397,7 @@ mod tests {
                 if awaits_acknowledgement {
                     connection.finish_login(steve(), Uuid::nil());
                 }
-                connection
-                    .append_records(record_of(MAX_FRAME_BODY + 1), &mut FrameBuffers::default())
-                    .unwrap();
+                push_records(&mut connection, record_of(MAX_FRAME_BODY + 1)).unwrap();
                 connection.flush().unwrap();
 
                 assert!(matches!(
@@ -2603,9 +2599,7 @@ mod tests {
             paused_runtime().block_on(async {
                 let (mut connection, mut peer) = beating(64);
                 for _ in 0..3 {
-                    connection
-                        .append_records(record_of(BATCH), &mut FrameBuffers::default())
-                        .unwrap();
+                    push_records(&mut connection, record_of(BATCH)).unwrap();
                     connection.flush().unwrap();
                 }
                 let mut taken = vec![0; bytes_each_second];
@@ -2625,9 +2619,7 @@ mod tests {
     fn a_dropped_connection_releases_a_socket_that_takes_no_bytes() {
         paused_runtime().block_on(async {
             let (mut connection, mut peer) = beating(64);
-            connection
-                .append_records(record_of(256 * 1024), &mut FrameBuffers::default())
-                .unwrap();
+            push_records(&mut connection, record_of(256 * 1024)).unwrap();
             connection.flush().unwrap();
             tokio::time::sleep(Duration::from_secs(1)).await;
             drop(connection);
@@ -2644,9 +2636,7 @@ mod tests {
         paused_runtime().block_on(async {
             let (mut connection, mut peer) = beating(64);
             for _ in 0..3 * OUTBOUND_CHANNEL_CAPACITY {
-                connection
-                    .append_records(record_of(1024), &mut FrameBuffers::default())
-                    .unwrap();
+                push_records(&mut connection, record_of(1024)).unwrap();
                 connection.flush().unwrap();
             }
             assert!(connection.unsent_bytes() > 0, "the writer has no room");
@@ -2739,12 +2729,7 @@ mod tests {
     fn a_connection_released_during_a_framing_job_still_sends_its_closing_text() {
         paused_runtime().block_on(async {
             let (mut connection, mut peer) = pooled();
-            connection
-                .append_records(
-                    record_of(2 * POOLED_BATCH_BYTES),
-                    &mut FrameBuffers::default(),
-                )
-                .unwrap();
+            push_records(&mut connection, record_of(2 * POOLED_BATCH_BYTES)).unwrap();
             connection.flush().unwrap();
             let job = held().await;
             connection.close(CloseClass::Protocol);
@@ -2969,7 +2954,7 @@ mod tests {
             }
             let packets = 3 * OUTBOUND_CHANNEL_CAPACITY;
             for _ in 0..packets {
-                let _ = connection.append_records(record_of(1024), &mut FrameBuffers::default());
+                let _ = push_records(&mut connection, record_of(1024));
                 let _ = connection.flush();
             }
             if case == TestPeer::Left {

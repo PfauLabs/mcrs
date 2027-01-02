@@ -443,17 +443,6 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.take_inbound_fact()
     }
 
-    pub(crate) fn append_records(
-        &mut self,
-        records: Bytes,
-        buffers: &mut FrameBuffers<T>,
-    ) -> Result<usize, TransformFault> {
-        let records = buffers.translate_records(&mut self.transform, records, Subjects::Any)?;
-        let count = record_packets(&records).count();
-        self.append_translated_records(records);
-        Ok(count)
-    }
-
     pub(crate) fn append_prepared(
         &mut self,
         prepare: impl FnOnce(
@@ -1620,12 +1609,6 @@ mod tests {
         );
         assert_eq!(
             queue
-                .append_records(entity_records(2, 2), &mut FrameBuffers::default())
-                .unwrap(),
-            4
-        );
-        assert_eq!(
-            queue
                 .append_deferred(
                     entity_records(4, 1),
                     &mut SharedBlocks::default(),
@@ -1649,7 +1632,7 @@ mod tests {
         let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
 
         let mut expected = PacketEncoder::new();
-        for payload in [1, 2, 3, 5, 4] {
+        for payload in [1, 5, 4] {
             for _ in 0..4 {
                 expected
                     .append_packet(&keep_alive(payload), CompressionThreshold(-1))
