@@ -13,7 +13,6 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_item_stack_fixtures::enchanted;
-use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
@@ -27,6 +26,7 @@ use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+use mcrs_minecraft_registry_fixtures::empty_block_host;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
@@ -54,7 +54,7 @@ pub fn empty_context<'a>() -> LootContext<'a, ()> {
 
 fn passes(condition: &Condition, context: &LootContext<'_, ()>) -> bool {
     ConditionEvaluation::new(
-        inputs(&VANILLA, context, &BlockHost::<_, ()>::new(|_| None)),
+        inputs(&VANILLA, context, &empty_block_host()),
         &mut XoroshiroRandom::new(42),
         &mut PredicateScratch::default(),
     )
@@ -201,7 +201,7 @@ fn loot_cnd_a_condition_without_its_parameter() {
     for (rule, json, passes, after) in cases {
         let mut random = fresh();
         let result = ConditionEvaluation::new(
-            inputs(&VANILLA, &context, &BlockHost::<_, ()>::new(|_| None)),
+            inputs(&VANILLA, &context, &empty_block_host()),
             &mut random,
             &mut PredicateScratch::default(),
         )
