@@ -14,8 +14,6 @@ use mcrs_minecraft_collision_shape::Collider;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::SUPPORT_DEPTH;
 
-pub const SUPPORT_OFFSET: f32 = 1.0e-5;
-
 pub const EFFECT_OFFSET: f32 = 0.2;
 
 pub const MOVEMENT_OFFSET: f32 = 0.500_001;
