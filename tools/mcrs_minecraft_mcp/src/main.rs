@@ -2,10 +2,10 @@
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_macros,
-    clippy::indexing_slicing,
-    reason = "MCP messages and tool arguments are open JSON objects, and indexing a JSON value yields null instead of a panic"
+    reason = "an MCP message carries open JSON objects"
 )]
 
+mod arguments;
 mod control;
 mod error;
 mod handle;

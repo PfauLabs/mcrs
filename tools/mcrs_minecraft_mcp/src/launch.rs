@@ -8,6 +8,7 @@ use std::process::Command;
 use std::time::Instant;
 
 use mcrs_minecraft_dev_machine::free_port;
+use serde_json::Map;
 use serde_json::Value;
 
 use crate::error::McpError;
@@ -255,17 +256,16 @@ pub enum ClientDisplay<'a> {
     Headless,
 }
 
-pub fn env_of(value: &Value) -> Vec<(String, String)> {
-    value.as_object().map_or_else(Vec::new, |map| {
-        map.iter()
-            .map(|(key, value)| {
-                let text = value
-                    .as_str()
-                    .map_or_else(|| value.to_string(), str::to_owned);
-                (key.clone(), text)
-            })
-            .collect()
-    })
+pub fn env_of(variables: &Map<String, Value>) -> Vec<(String, String)> {
+    variables
+        .iter()
+        .map(|(key, value)| {
+            let text = value
+                .as_str()
+                .map_or_else(|| value.to_string(), str::to_owned);
+            (key.clone(), text)
+        })
+        .collect()
 }
 
 fn asset_root(workdir: &Path) -> (String, String) {
