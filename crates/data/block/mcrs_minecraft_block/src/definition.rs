@@ -6,8 +6,8 @@ use hashbrown::hash_map::EntryRef;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 
 use crate::block_schema::{
-    BlockDefinitionFile, BlockProperties, BlockProperty, Components, LavaFlammable, ModelBox,
-    NoteBlockInstrument, PlacementFilter, PropertyValue, Sticky,
+    BlockDefinitionFile, BlockProperties, BlockProperty, Components, Description, LavaFlammable,
+    ModelBox, NoteBlockInstrument, Permutation, PlacementFilter, PropertyValue, Sticky,
 };
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
@@ -505,8 +505,80 @@ struct Builder {
     ids: hashbrown::HashMap<ResourceLocationBuf, Id<Block>>,
     blocks: Vec<Option<BlockEntry>>,
     permutations: usize,
-    condition_states:
-        hashbrown::HashMap<BlockProperties, FxHashMap<Box<str>, Box<[bool]>>, FxBuildHasher>,
+    condition_states: hashbrown::HashMap<BlockProperties, ConditionStates, FxBuildHasher>,
+}
+
+struct StateRange {
+    base: u16,
+    count: usize,
+    end: usize,
+    base_id: BlockStateId,
+    default_id: BlockStateId,
+}
+
+impl StateRange {
+    fn of(description: &Description) -> Result<Self, BlockError> {
+        let base = description.base_state_id;
+        let count = description.properties.state_count();
+        let end = usize::from(base) + count;
+        let space = || BlockError::StateSpace {
+            base,
+            states: count,
+        };
+        if count == 0 || end > MAX_STATES {
+            return Err(space());
+        }
+        let default = description.default_state_id;
+        let default_id = BlockStateId::checked(default, end)
+            .filter(|_| default >= base)
+            .ok_or(BlockError::DefaultOutOfRange {
+                base,
+                default,
+                states: count,
+            })?;
+        Ok(Self {
+            base,
+            count,
+            end,
+            base_id: BlockStateId::checked(base, end).ok_or_else(space)?,
+            default_id,
+        })
+    }
+
+    fn out_of_space(&self) -> BlockError {
+        BlockError::StateSpace {
+            base: self.base,
+            states: self.count,
+        }
+    }
+}
+
+type ConditionStates = FxHashMap<Box<str>, Box<[bool]>>;
+
+fn matching_conditions<'a>(
+    known: &'a mut hashbrown::HashMap<BlockProperties, ConditionStates, FxBuildHasher>,
+    properties: &BlockProperties,
+    permutations: &[Permutation],
+) -> Result<&'a ConditionStates, BlockError> {
+    let by_condition = match known.entry_ref(properties) {
+        EntryRef::Occupied(entry) => entry.into_mut(),
+        EntryRef::Vacant(entry) => {
+            entry.insert_with_key(properties.clone(), ConditionStates::default())
+        }
+    };
+    for permutation in permutations {
+        let text = permutation.condition.as_str();
+        if by_condition.contains_key(text) {
+            continue;
+        }
+        let matching =
+            matching_states(text, properties).map_err(|source| BlockError::Condition {
+                condition: permutation.condition.clone(),
+                source,
+            })?;
+        by_condition.insert(text.into(), matching);
+    }
+    Ok(by_condition)
 }
 
 impl Builder {
@@ -555,7 +627,6 @@ impl Builder {
         id
     }
 
-    #[expect(clippy::too_many_lines, reason = "each error reads against its check")]
     fn add(&mut self, file: BlockDefinitionFile) -> Result<(), BlockError> {
         let description = file.block.description;
         let id = *self
@@ -572,45 +643,13 @@ impl Builder {
         if self.blocks.get(id.index()).ok_or_else(unknown)?.is_some() {
             return Err(BlockError::DuplicateBlock);
         }
+        let range = StateRange::of(&description)?;
         let properties = description.properties;
-        let base = description.base_state_id;
-        let state_count = properties.state_count();
-        if state_count == 0 || base as usize + state_count > MAX_STATES {
-            return Err(BlockError::StateSpace {
-                base,
-                states: state_count,
-            });
-        }
-        let default = description.default_state_id;
-        if default < base || (default - base) as usize >= state_count {
-            return Err(BlockError::DefaultOutOfRange {
-                base,
-                default,
-                states: state_count,
-            });
-        }
-
         let components = file.block.components;
 
         let mut condition_states = std::mem::take(&mut self.condition_states);
-        let by_condition = match condition_states.entry_ref(&properties) {
-            EntryRef::Occupied(entry) => entry.into_mut(),
-            EntryRef::Vacant(entry) => {
-                entry.insert_with_key(properties.clone(), FxHashMap::default())
-            }
-        };
-        for permutation in &file.block.permutations {
-            let text = permutation.condition.as_str();
-            if by_condition.contains_key(text) {
-                continue;
-            }
-            let matching =
-                matching_states(text, &properties).map_err(|source| BlockError::Condition {
-                    condition: permutation.condition.clone(),
-                    source,
-                })?;
-            by_condition.insert(text.into(), matching);
-        }
+        let by_condition =
+            matching_conditions(&mut condition_states, &properties, &file.block.permutations)?;
         let mut permutations = Vec::with_capacity(file.block.permutations.len());
         for permutation in &file.block.permutations {
             if let Some(matching) = by_condition.get(permutation.condition.as_str()) {
@@ -619,18 +658,8 @@ impl Builder {
         }
         self.permutations += permutations.len();
 
-        let end = base as usize + state_count;
-        let space = || BlockError::StateSpace {
-            base,
-            states: state_count,
-        };
-        let base_state_id = BlockStateId::checked(base, end).ok_or_else(space)?;
-        let default_state_id =
-            BlockStateId::checked(default, end).ok_or(BlockError::DefaultOutOfRange {
-                base,
-                default,
-                states: state_count,
-            })?;
+        let end = range.end;
+        let space = || range.out_of_space();
         if self.states.len() < end {
             self.states.resize(end, UNCLAIMED);
             self.owners.resize(end, None);
@@ -639,7 +668,7 @@ impl Builder {
         let air = [Block::Air, Block::CaveAir, Block::VoidAir]
             .map(Block::id)
             .contains(&id);
-        for index in 0..state_count {
+        for index in 0..range.count {
             let mut resolved = components.clone();
             for (matching, overlay) in &permutations {
                 if matching.get(index) == Some(&true) {
@@ -647,7 +676,7 @@ impl Builder {
                 }
             }
 
-            let state = base as usize + index;
+            let state = usize::from(range.base) + index;
             let owner = self.owners.get_mut(state).ok_or_else(space)?;
             if let Some(owner) = *owner {
                 return Err(BlockError::OverlappingState {
@@ -670,30 +699,16 @@ impl Builder {
             data.flags.set(BlockStateFlags::IS_AIR, air);
             *self.states.get_mut(state).ok_or_else(space)? = data;
             let id = BlockStateId::checked(state as u16, end).ok_or_else(space)?;
-            if let Some(support) = &resolved.support {
-                let shape = self.intern_shape(&support.boxes.0);
-                self.support_of.insert(id, shape);
-            }
-            if let Some(odds) = resolved
-                .flammable
-                .map(|f| f.catch_chance_modifier)
-                .filter(|odds| *odds > 0)
-            {
-                self.ignite_of.insert(id, odds);
-            }
-            if let Some(filter) = &resolved.placement_filter {
-                let filter = intern(&mut self.filters, filter);
-                self.filter_of.insert(id, filter);
-            }
+            self.add_sparse(id, &resolved);
         }
         self.condition_states = condition_states;
 
         let identifier = description.identifier.clone();
         *self.blocks.get_mut(id.index()).ok_or_else(unknown)? = Some(BlockEntry {
             identifier,
-            base_state_id,
-            default_state_id,
-            state_count: state_count as u16,
+            base_state_id: range.base_id,
+            default_state_id: range.default_id,
+            state_count: range.count as u16,
             properties,
             container_slots: components
                 .block_entity
@@ -704,10 +719,24 @@ impl Builder {
         Ok(())
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "resolves one state's components in the reference's declaration order, so each reads against it"
-    )]
+    fn add_sparse(&mut self, id: BlockStateId, resolved: &Components) {
+        if let Some(support) = &resolved.support {
+            let shape = self.intern_shape(&support.boxes.0);
+            self.support_of.insert(id, shape);
+        }
+        if let Some(odds) = resolved
+            .flammable
+            .map(|f| f.catch_chance_modifier)
+            .filter(|odds| *odds > 0)
+        {
+            self.ignite_of.insert(id, odds);
+        }
+        if let Some(filter) = &resolved.placement_filter {
+            let filter = intern(&mut self.filters, filter);
+            self.filter_of.insert(id, filter);
+        }
+    }
+
     fn resolve(&mut self, components: &Components) -> Result<BlockStateData, &'static str> {
         let destructible_by_mining = components
             .destructible_by_mining
@@ -733,80 +762,7 @@ impl Builder {
             .0;
         let movable = components.movable.ok_or("minecraft:movable")?;
 
-        let mut flags = BlockStateFlags::empty();
-        let mut flag = |set: bool, bit: BlockStateFlags| {
-            if set {
-                flags |= bit;
-            }
-        };
-        flag(
-            !destructible_by_mining.harvested_by.is_empty(),
-            BlockStateFlags::REQUIRES_CORRECT_TOOL_FOR_DROPS,
-        );
-        flag(
-            components.replaceable.is_some(),
-            BlockStateFlags::REPLACEABLE,
-        );
-        flag(
-            components
-                .flammable
-                .is_some_and(|f| f.lava_flammable == Some(LavaFlammable::Always)),
-            BlockStateFlags::IGNITED_BY_LAVA,
-        );
-        flag(
-            components
-                .use_shape_for_light_occlusion
-                .ok_or("mcrs:use_shape_for_light_occlusion")?,
-            BlockStateFlags::USE_SHAPE_FOR_LIGHT_OCCLUSION,
-        );
-        flag(
-            light_dampening == 0,
-            BlockStateFlags::PROPAGATES_SKYLIGHT_DOWN,
-        );
-        flag(
-            components
-                .emissive_rendering
-                .ok_or("mcrs:emissive_rendering")?,
-            BlockStateFlags::EMISSIVE_RENDERING,
-        );
-        flag(
-            fills_the_cube(occlusion_shape),
-            BlockStateFlags::IS_SOLID_RENDER,
-        );
-        flag(
-            fills_the_cube(collision_box),
-            BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK,
-        );
-        flag(
-            components
-                .solid
-                .unwrap_or_else(|| legacy_solid(collision_box)),
-            BlockStateFlags::LEGACY_SOLID,
-        );
-        flag(
-            components
-                .occlusion_shade
-                .map_or(fills_the_cube(collision_box), |shade| {
-                    shade < BlockStateData::OPEN_OCCLUSION_SHADE
-                }),
-            BlockStateFlags::SHADES_CORNERS,
-        );
-        flag(
-            components.redstone_producer.is_some(),
-            BlockStateFlags::IS_SIGNAL_SOURCE,
-        );
-        flag(movable.sticky == Sticky::Same, BlockStateFlags::STICKY);
-        flag(
-            components.opens_menu.unwrap_or(false),
-            BlockStateFlags::OPENS_MENU,
-        );
-        flag(
-            components
-                .redstone_conductivity
-                .ok_or("minecraft:redstone_conductivity")?
-                .redstone_conductor,
-            BlockStateFlags::REDSTONE_CONDUCTOR,
-        );
+        let flags = state_flags(components, collision_box, occlusion_shape)?;
 
         let collision_shape = self.intern_shape(collision_box);
         let selection_shape = self.intern_shape(selection_box);
@@ -944,6 +900,96 @@ fn intern(table: &mut Vec<PlacementFilter>, value: &PlacementFilter) -> u16 {
         table.push(value.clone());
         table.len() as u16 - 1
     }
+}
+
+fn state_flags(
+    components: &Components,
+    collision_box: &[ModelBox],
+    occlusion_shape: &[ModelBox],
+) -> Result<BlockStateFlags, &'static str> {
+    let mut flags = BlockStateFlags::empty();
+    let mut flag = |set: bool, bit: BlockStateFlags| {
+        if set {
+            flags |= bit;
+        }
+    };
+    flag(
+        components
+            .destructible_by_mining
+            .as_ref()
+            .is_some_and(|mining| !mining.harvested_by.is_empty()),
+        BlockStateFlags::REQUIRES_CORRECT_TOOL_FOR_DROPS,
+    );
+    flag(
+        components.replaceable.is_some(),
+        BlockStateFlags::REPLACEABLE,
+    );
+    flag(
+        components
+            .flammable
+            .is_some_and(|f| f.lava_flammable == Some(LavaFlammable::Always)),
+        BlockStateFlags::IGNITED_BY_LAVA,
+    );
+    flag(
+        components
+            .use_shape_for_light_occlusion
+            .ok_or("mcrs:use_shape_for_light_occlusion")?,
+        BlockStateFlags::USE_SHAPE_FOR_LIGHT_OCCLUSION,
+    );
+    flag(
+        components.light_dampening == Some(0),
+        BlockStateFlags::PROPAGATES_SKYLIGHT_DOWN,
+    );
+    flag(
+        components
+            .emissive_rendering
+            .ok_or("mcrs:emissive_rendering")?,
+        BlockStateFlags::EMISSIVE_RENDERING,
+    );
+    flag(
+        fills_the_cube(occlusion_shape),
+        BlockStateFlags::IS_SOLID_RENDER,
+    );
+    flag(
+        fills_the_cube(collision_box),
+        BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK,
+    );
+    flag(
+        components
+            .solid
+            .unwrap_or_else(|| legacy_solid(collision_box)),
+        BlockStateFlags::LEGACY_SOLID,
+    );
+    flag(
+        components
+            .occlusion_shade
+            .map_or(fills_the_cube(collision_box), |shade| {
+                shade < BlockStateData::OPEN_OCCLUSION_SHADE
+            }),
+        BlockStateFlags::SHADES_CORNERS,
+    );
+    flag(
+        components.redstone_producer.is_some(),
+        BlockStateFlags::IS_SIGNAL_SOURCE,
+    );
+    flag(
+        components
+            .movable
+            .is_some_and(|movable| movable.sticky == Sticky::Same),
+        BlockStateFlags::STICKY,
+    );
+    flag(
+        components.opens_menu.unwrap_or(false),
+        BlockStateFlags::OPENS_MENU,
+    );
+    flag(
+        components
+            .redstone_conductivity
+            .ok_or("minecraft:redstone_conductivity")?
+            .redstone_conductor,
+        BlockStateFlags::REDSTONE_CONDUCTOR,
+    );
+    Ok(flags)
 }
 
 fn fills_the_cube(boxes: &[ModelBox]) -> bool {
