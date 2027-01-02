@@ -80,43 +80,36 @@ impl<S: Stage> Link<S> {
         self.sent = self.sent.wrapping_add(1);
     }
 
-    fn take_in(&mut self) {
-        match &mut self.far {
-            FarEnd::Inline { stage, end } => {
-                if self.answered == self.sent {
-                    return;
-                }
-                end.run(stage, &mut self.held);
-                if stage.is_idle() {
-                    self.answered = self.sent;
-                }
-            }
-            FarEnd::Thread(link) => {
-                for reply in link.replies.try_iter() {
-                    hold(&mut self.held, &mut self.answered, reply);
-                }
-            }
+    async fn settle_inline(&mut self) {
+        let FarEnd::Inline { stage, end } = &mut self.far else {
+            return;
+        };
+        if self.answered == self.sent {
+            return;
+        }
+        end.run(stage, &mut self.held).await;
+        if stage.is_idle() {
+            self.answered = self.sent;
         }
     }
 
     pub async fn answered(&mut self) {
-        loop {
-            self.take_in();
-            if self.is_answered() {
-                return;
-            }
-            let FarEnd::Thread(link) = &self.far else {
-                return;
-            };
-            let Ok(reply) = link.replies.recv_async().await else {
-                return;
-            };
+        self.settle_inline().await;
+        while !self.is_answered()
+            && let FarEnd::Thread(link) = &self.far
+            && let Ok(reply) = link.replies.recv_async().await
+        {
             hold(&mut self.held, &mut self.answered, reply);
         }
     }
 
     pub fn outputs(&mut self) -> Drain<'_, S::Output> {
-        self.take_in();
+        block_on(self.settle_inline());
+        if let FarEnd::Thread(link) = &self.far {
+            for reply in link.replies.try_iter() {
+                hold(&mut self.held, &mut self.answered, reply);
+            }
+        }
         self.held.drain(..)
     }
 
