@@ -32,7 +32,7 @@ fn components(prototype: &Prototype) -> Vec<(DataComponentType, ComponentType, &
             Some((kind, component, prototype.opaque_value(component)?))
         })
         .collect();
-    assert_eq!(found.len(), prototype.len());
+    assert_eq!(found.len(), prototype.components().len());
     found
 }
 
@@ -228,7 +228,7 @@ fn the_plainest_item_carries_the_common_components() {
     assert!(empty(field(TooltipDisplay, 2)));
 
     let prototype = table.prototype(stick).unwrap();
-    assert!(!prototype.is_empty());
+    assert!(!prototype.components().is_empty());
     let mut restated = ItemTemplate::new(stick, Count::ONE);
     for (_, component, value) in components(prototype) {
         restated.put_entry(PatchEntry::Value(UndecodedWireValue::new(

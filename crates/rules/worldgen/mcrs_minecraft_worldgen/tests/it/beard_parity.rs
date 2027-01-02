@@ -86,7 +86,7 @@ fn read_dump() -> Result<(Vec<f32>, Vec<Case>), String> {
                 min,
                 GridStep::of(step).ok_or_else(|| format!("{name}: bad grid step"))?,
             );
-            let expected = (0..grid.len()).map(|_| r.get_f32_le()).collect();
+            let expected = (0..grid.point_count()).map(|_| r.get_f32_le()).collect();
             Ok(Case {
                 name,
                 beard: Beard {
@@ -134,7 +134,7 @@ mod exhaustive {
         let mut failures = Vec::new();
         for case in &cases {
             let grid = case.grid;
-            let mut filled = vec![0.0f32; grid.len()];
+            let mut filled = vec![0.0f32; grid.point_count()];
             case.beard
                 .fill(&grid, &mut filled, &mut BeardBuffers::default());
 
@@ -175,7 +175,7 @@ mod exhaustive {
                     failures.push(format!(
                         "{} ({label}): {count} of {} points differ; first at ({bx}, {by}, {bz}): ours {ours:e} ({:#010x}), reference {reference:e} ({:#010x})",
                         case.name,
-                        grid.len(),
+                        grid.point_count(),
                         ours.to_bits(),
                         reference.to_bits(),
                     ));

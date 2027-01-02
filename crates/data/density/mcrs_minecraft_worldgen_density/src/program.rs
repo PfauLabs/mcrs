@@ -192,17 +192,13 @@ impl Program {
         }
     }
 
-    pub fn len(&self) -> usize {
-        self.nodes.len()
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
     }
 
     #[must_use]
     pub fn sampler(&self, id: SamplerId) -> Option<&NoiseStack<Octave>> {
         self.samplers.get(id.index())
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.nodes.is_empty()
     }
 
     pub fn with_roots(&self, roots: Vec<NodeId>) -> Program {
@@ -253,7 +249,7 @@ impl Program {
         target: NodeId,
         out: &mut [f32],
     ) {
-        debug_assert_eq!(out.len(), volume.len());
+        debug_assert_eq!(out.len(), volume.point_count());
         if self.run_plan(ws, volume, target) {
             self.copy_node(ws, volume, target, out);
         }
@@ -324,7 +320,7 @@ impl Program {
         seed: &Seed<'_>,
         out: &mut [f32],
     ) -> bool {
-        debug_assert_eq!(out.len(), volume.len());
+        debug_assert_eq!(out.len(), volume.point_count());
         let Some(plan) = self.plans.get(seeded.plan as usize) else {
             return false;
         };
@@ -347,7 +343,7 @@ impl Program {
         gather: &Gather,
         out: &mut [f32],
     ) {
-        let Some(n) = NonZeroUsize::new(volume.len()) else {
+        let Some(n) = NonZeroUsize::new(volume.point_count()) else {
             return;
         };
         debug_assert_eq!(
@@ -476,7 +472,7 @@ impl Program {
                     windows.push(Window::column(volume, x, z, rows));
                 });
             }
-            if kept_rows == window.grid.len() {
+            if kept_rows == window.grid.point_count() {
                 windows.truncate(first);
                 windows.push(window);
             }
@@ -521,7 +517,11 @@ impl Program {
     ) {
         let inner = slice_volume(volume, self.axes_of(input), axis, coordinate);
         let len = extent(self.axes_of(id), volume);
-        debug_assert_eq!(inner.len(), len, "a slice drops exactly the pinned axis");
+        debug_assert_eq!(
+            inner.point_count(),
+            len,
+            "a slice drops exactly the pinned axis"
+        );
 
         let mut nested = ws.nested.take().unwrap_or_default();
         let mut sliced = std::mem::take(&mut ws.sliced);
@@ -1030,8 +1030,8 @@ impl Plan {
     }
 
     fn prepare(&self, program: &Program, ws: &mut Workspace, volume: &SampleGrid) {
-        if ws.offset.len() < program.len() {
-            ws.offset.resize(program.len(), 0);
+        if ws.offset.len() < program.nodes().len() {
+            ws.offset.resize(program.nodes().len(), 0);
         }
 
         let mut base = [0u32; 8];
@@ -1097,7 +1097,7 @@ impl Plan {
         seed: &Seed<'_>,
         origin: IVec3,
     ) {
-        let count = seed.plane.len();
+        let count = seed.plane.point_count();
         for (k, &id) in self.given.iter().enumerate() {
             let axes = program.axes_of(id);
             let strip = stratum(axes, volume);
@@ -1421,7 +1421,7 @@ mod tests {
 
     fn run(program: &Program, volume: &SampleGrid, root: usize) -> Vec<f32> {
         let mut ws = Workspace::new();
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut ws, volume, root, &mut out);
         out
     }
@@ -1670,7 +1670,7 @@ mod tests {
 
     fn run_tracing(program: &Program, volume: &SampleGrid, root: usize) -> (Vec<f32>, Vec<f32>) {
         let mut ws = Workspace::new();
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut ws, volume, root, &mut out);
         (out, ws.values)
     }

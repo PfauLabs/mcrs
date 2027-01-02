@@ -276,7 +276,7 @@ impl CarverBiomeTable {
             IVec3::new(key.x * TILE * 16, 0, key.z * TILE * 16),
             SOURCE_TILE_STEP,
         );
-        let points = volume.len();
+        let points = volume.point_count();
         let mut slots = [0u16; TILE_SLOTS];
         match &self.biomes {
             SourceBiomes::Climate(table) => {

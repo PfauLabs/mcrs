@@ -118,7 +118,7 @@ fn fill(router: &NoiseRouter, root: usize, v: &DumpVolume) -> Vec<f32> {
         IVec3::from_array(v.min),
         GridStep::of(IVec3::from_array(v.step)).unwrap(),
     );
-    let mut out = vec![f32::NAN; volume.len()];
+    let mut out = vec![f32::NAN; volume.point_count()];
     let mut ws = Workspace::new();
     router.fill_roots(&mut ws, &volume, &[root], &mut out);
     out

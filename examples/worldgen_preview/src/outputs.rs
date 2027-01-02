@@ -252,7 +252,7 @@ pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow
         IVec3::new(grid.x0, router.sea_level, grid.z0),
         step,
     );
-    let points = volume.len();
+    let points = volume.point_count();
     let mut values = vec![0.0f32; indices.len() * points];
     router.fill_roots(&mut Workspace::new(), &volume, &indices, &mut values);
     let mut rows = values.chunks(points).map(|row| {

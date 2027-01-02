@@ -139,7 +139,7 @@ impl NoiseRouter {
         roots: &[usize],
         out: &mut [f32],
     ) {
-        let Some(rows) = NonZeroUsize::new(volume.len()) else {
+        let Some(rows) = NonZeroUsize::new(volume.point_count()) else {
             return;
         };
         let mut rest = &mut *out;
@@ -323,7 +323,7 @@ impl NoiseRouter {
         for (column, (temperature, vegetation)) in (0..16i32 * 16).zip(columns) {
             let source = volume.index_unchecked(column / 16, 0, column % 16);
             *temperature = read(source);
-            *vegetation = read(volume.len() + source);
+            *vegetation = read(volume.point_count() + source);
         }
         (temperature, vegetation)
     }

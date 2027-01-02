@@ -357,9 +357,9 @@ mod point_batch {
         };
         let mut coords = Default::default();
         for plane in &planes {
-            let mut batched = vec![0.25f32; plane.len()];
+            let mut batched = vec![0.25f32; plane.point_count()];
             stack.add_to_plane(&mut batched, plane, scale, &mut coords);
-            let mut volume = vec![0.25f32; plane.len()];
+            let mut volume = vec![0.25f32; plane.point_count()];
             stack.add_to_volume(
                 &mut volume,
                 plane,

@@ -33,7 +33,7 @@ fn one_shared_climate_plan_fills_each_root_as_its_own_plan_does() {
         .iter()
         .flat_map(|router| shapes.iter().map(move |volume| (router, volume)))
     {
-        let mut alone = vec![0.0f32; CLIMATE_ROOTS.len() * volume.len()];
+        let mut alone = vec![0.0f32; CLIMATE_ROOTS.len() * volume.point_count()];
         router.fill_roots(&mut ws, volume, &CLIMATE_ROOTS, &mut alone);
         let mut shared = vec![0.0f32; alone.len()];
         router.fill_climate(&mut ws, volume, &mut shared);

@@ -264,7 +264,7 @@ pub fn beta_biome_grid<'b>(
         IVec3::new(block_x - 4, 0, block_z - 4),
         QUART_COLUMN_STEP,
     );
-    let points = volume.len();
+    let points = volume.point_count();
     let BiomeBuffers {
         climate,
         beta_climate,
@@ -318,7 +318,7 @@ pub fn end_biome_grid<'b>(
     ids.clear();
     let mut ring = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (chunk_x + dx, chunk_z + dz)));
     if ring.all(|(x, z)| is_central_end_chunk(x, z)) {
-        ids.resize(volume.len(), end.end);
+        ids.resize(volume.point_count(), end.end);
         return Ok(BiomeWindow::new(volume, volume, 0, 0, ids));
     }
     let centres = SampleGrid::new(
@@ -327,7 +327,7 @@ pub fn end_biome_grid<'b>(
         EROSION_CENTRE_STEP,
     );
     erosion.clear();
-    erosion.resize(centres.len(), 0.0);
+    erosion.resize(centres.point_count(), 0.0);
     noise_router.fill_roots(&mut climate.ws, &centres, &[EROSION], erosion);
 
     let mut rest = erosion.as_slice();

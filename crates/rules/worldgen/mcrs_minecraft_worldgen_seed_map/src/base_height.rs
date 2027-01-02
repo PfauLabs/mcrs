@@ -23,7 +23,7 @@ pub fn volume_barrier<'a>(
             return 0.0;
         };
         if barrier.is_empty() {
-            barrier.resize(volume.len(), 0.0);
+            barrier.resize(volume.point_count(), 0.0);
             terrain.router.fill_roots(ws, volume, &[root], barrier);
         }
         volume
@@ -119,7 +119,7 @@ pub fn base_column(
     }
     let volume = SampleGrid::dense(IVec3::new(1, height, 1), IVec3::new(x, min_y, z));
     density.clear();
-    density.resize(volume.len(), 0.0);
+    density.resize(volume.point_count(), 0.0);
     lattice.pin(router, ws, x, z);
     router.fill_roots(ws, &volume, &[FINAL_DENSITY], density);
     let (min, max) = (

@@ -453,7 +453,8 @@ impl StagingStore {
             .filter_map(|(col, entry)| Some((*col, entry.stage?)))
     }
 
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub fn columns_held(&self) -> usize {
         self.columns.len()
     }
 
@@ -463,10 +464,6 @@ impl StagingStore {
             .values()
             .map(ColumnEntry::bytes_held)
             .fold(0, usize::saturating_add)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.columns.is_empty()
     }
 }
 
@@ -660,7 +657,7 @@ mod tests {
             }
         }
         assert!(store.region(centre, 0).is_none());
-        assert_eq!(store.len(), 1);
+        assert_eq!(store.columns_held(), 1);
     }
 
     #[test]

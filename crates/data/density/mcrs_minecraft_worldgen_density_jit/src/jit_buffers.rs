@@ -44,7 +44,7 @@ impl JitBuffers {
         seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
     ) -> Option<()> {
         let plane = self.plane?;
-        let columns = NonZeroUsize::new(plane.len())?;
+        let columns = NonZeroUsize::new(plane.point_count())?;
         gather.reset_rows(columns.get(), &mut self.xz);
         let mut rest = self.xz.as_mut_slice();
         let rows = core::iter::from_fn(|| rest.split_off_mut(..columns.get()));

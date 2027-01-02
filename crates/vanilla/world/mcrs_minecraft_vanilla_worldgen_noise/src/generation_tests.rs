@@ -1068,9 +1068,9 @@ fn a_bound_on_releasable_columns_evicts_the_oldest_first() {
     let older = dim.centre;
     let newer = ColumnPos::new(older.x + 1_000, older.z);
     generate_one(&mut stage, &mut end, older);
-    let staged_older = stage.store.len();
+    let staged_older = stage.store.columns_held();
     generate_one(&mut stage, &mut end, newer);
-    let staged_newer = stage.store.len() - staged_older;
+    let staged_newer = stage.store.columns_held() - staged_older;
     stage.bound_releasable(staged_newer);
     let _ = end.step(&mut stage).count();
     let reach = stage.fill_reach();
@@ -1083,7 +1083,7 @@ fn a_bound_on_releasable_columns_evicts_the_oldest_first() {
         "the older columns outlived the newer: {kept:?}"
     );
     assert_eq!(
-        stage.store.len(),
+        stage.store.columns_held(),
         staged_newer,
         "the newer columns were evicted"
     );
@@ -1105,16 +1105,20 @@ fn the_staged_columns_near_a_view_outlive_the_bound_until_the_view_leaves() {
     stage.receive(see(vec![view]));
     generate_one(&mut stage, &mut end, near);
     settle(&mut stage, &mut end);
-    let staged = stage.store.len();
+    let staged = stage.store.columns_held();
     assert!(staged > 0, "a step of the player reads the staged columns");
 
     stage.want(far, GenerationPin::Ticket);
     settle(&mut stage, &mut end);
-    assert_eq!(stage.store.len(), staged, "only the far columns go");
+    assert_eq!(
+        stage.store.columns_held(),
+        staged,
+        "only the far columns go"
+    );
 
     stage.receive(see(Vec::new()));
     settle(&mut stage, &mut end);
-    assert_eq!(stage.store.len(), 0);
+    assert_eq!(stage.store.columns_held(), 0);
 }
 
 #[test]
@@ -1126,7 +1130,7 @@ fn a_covered_column_that_is_delivered_holds_no_staged_columns_without_a_view() {
     stage.receive(covered(dim.centre));
     generate_one(&mut stage, &mut end, dim.centre);
     settle(&mut stage, &mut end);
-    assert_eq!(stage.store.len(), 0);
+    assert_eq!(stage.store.columns_held(), 0);
 }
 
 #[test]
@@ -1141,7 +1145,7 @@ fn the_staged_columns_go_when_the_last_covered_column_leaves() {
     stage.receive(covered(last));
     generate_one(&mut stage, &mut end, col);
     settle(&mut stage, &mut end);
-    let staged = stage.store.len();
+    let staged = stage.store.columns_held();
     assert!(staged > 0, "the neighbours of a covered column stay staged");
 
     for (left, kept) in [(col, staged), (last, 0)] {
@@ -1150,7 +1154,7 @@ fn the_staged_columns_go_when_the_last_covered_column_leaves() {
             coverage: vec![ColumnCoverage::Left(left)],
         });
         settle(&mut stage, &mut end);
-        assert_eq!(stage.store.len(), kept, "after {left:?} left");
+        assert_eq!(stage.store.columns_held(), kept, "after {left:?} left");
     }
 }
 

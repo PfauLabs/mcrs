@@ -133,7 +133,7 @@ fn check_root(
                     continue;
                 };
                 let dense = SampleGrid::dense(cell, origin);
-                let mut density = vec![0.0f32; dense.len()];
+                let mut density = vec![0.0f32; dense.point_count()];
                 router.fill_roots(&mut ws, &dense, &[root], &mut density);
                 for (i, &value) in density.iter().enumerate() {
                     assert!(

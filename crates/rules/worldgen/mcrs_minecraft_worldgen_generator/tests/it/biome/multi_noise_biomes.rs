@@ -441,7 +441,7 @@ fn column_quarts_sampled_alone(
         GridStep::of(IVec3::splat(4)).or_fault("the step is positive")?,
     );
     let roots = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
-    let points = volume.len();
+    let points = volume.point_count();
     let mut values = vec![0.0f32; roots.len() * points];
     router.fill_roots(&mut Workspace::new(), &volume, &roots, &mut values);
     let mut cursor = table.cursor();

@@ -269,7 +269,7 @@ where
 
         let preliminary = SampleGrid::dense(IVec3::new(16, 1, 16), IVec3::new(block_x, 0, block_z));
         scratch.preliminary.clear();
-        scratch.preliminary.resize(preliminary.len(), 0.0);
+        scratch.preliminary.resize(preliminary.point_count(), 0.0);
         router.fill_roots(
             &mut scratch.workspace,
             &preliminary,
@@ -1265,7 +1265,7 @@ where
             && let Some(&value) = self
                 .scratch
                 .vein_values
-                .get(vein * self.veins.len() + self.vein_row + dy as usize)
+                .get(vein * self.veins.point_count() + self.vein_row + dy as usize)
         {
             return value;
         }
@@ -1444,7 +1444,7 @@ where
             cell_min,
         );
         self.scratch.cell_density.clear();
-        self.scratch.cell_density.resize(dense.len(), 0.0);
+        self.scratch.cell_density.resize(dense.point_count(), 0.0);
         self.router.fill_roots(
             &mut self.scratch.workspace,
             &dense,
@@ -1452,7 +1452,7 @@ where
             &mut self.scratch.cell_density,
         );
 
-        let points = self.veins.len();
+        let points = self.veins.point_count();
         let min_y = self.veins.min_block().y;
         let row_base = vein * points;
         for dz in 0..layout.grid.cell().z {
@@ -1654,7 +1654,7 @@ fn plan_veins(
     scratch: &mut MaterialBuffers,
     veins: &SampleGrid,
 ) {
-    let points = veins.len();
+    let points = veins.point_count();
     scratch.vein_values.clear();
     scratch
         .vein_values
@@ -1873,7 +1873,7 @@ mod tests {
                     GridStep::of(IVec3::new(2, 1, 2)).unwrap(),
                 );
                 density.clear();
-                density.resize(grid.len(), 0.0);
+                density.resize(grid.point_count(), 0.0);
                 router.fill_roots(&mut workspace, &grid, &[vein.density], &mut density);
                 for point in 0..64 * height {
                     let (column, dy) = (point / height, point % height);

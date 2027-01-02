@@ -20,13 +20,8 @@ impl Prototype {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.opaque.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.opaque.is_empty()
+    pub fn components(&self) -> &[OpaqueComponent] {
+        &self.opaque
     }
 
     #[must_use]

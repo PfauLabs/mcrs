@@ -61,7 +61,7 @@ fn a_surface_level_does_not_depend_on_the_volume_around_it() {
             IVec3::new(chunk_x * 16 - 48, 0, chunk_z * 16 - 16),
             GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
         );
-        let mut together = vec![0.0f32; grid.len()];
+        let mut together = vec![0.0f32; grid.point_count()];
         terrain
             .router
             .fill_roots(&mut ws, &grid, &[root], &mut together);
@@ -238,7 +238,7 @@ fn check_parity(terrain: &NoiseTerrain) {
     let mut settled_cells = 0usize;
     for (chunk_x, chunk_z) in COLUMNS {
         let volume = column_volume(terrain, chunk_x, chunk_z);
-        let mut density = vec![0.0f32; volume.len()];
+        let mut density = vec![0.0f32; volume.point_count()];
         terrain
             .router
             .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);

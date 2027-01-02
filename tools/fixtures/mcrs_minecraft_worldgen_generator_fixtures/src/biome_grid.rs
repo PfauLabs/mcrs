@@ -17,7 +17,7 @@ impl BiomeGrid {
     pub fn from_window(window: BiomeWindow<'_>) -> Self {
         let volume = window.volume();
         let size = volume.size();
-        let mut ids = Vec::with_capacity(volume.len());
+        let mut ids = Vec::with_capacity(volume.point_count());
         for z in 0..size.z {
             for x in 0..size.x {
                 for y in 0..size.y {

@@ -35,7 +35,7 @@ impl ColumnBound {
         target: NodeId,
         cells: &CellBounds,
     ) -> Option<Self> {
-        let len = program.len();
+        let len = program.nodes().len();
         let reached = Self::reached(program, target)?;
         let mut terms = vec![Term::Unused; len];
         let mut fixed = vec![Interval::NAI; len];
@@ -124,7 +124,7 @@ impl ColumnBound {
     }
 
     fn reached(program: &Program, target: NodeId) -> Option<Vec<bool>> {
-        let mut reached = vec![false; program.len()];
+        let mut reached = vec![false; program.nodes().len()];
         *reached.get_mut(target as usize)? = true;
         for id in (0..=target).rev() {
             if reached.get(id as usize) != Some(&true) {

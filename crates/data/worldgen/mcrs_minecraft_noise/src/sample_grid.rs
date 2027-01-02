@@ -118,13 +118,8 @@ impl SampleGrid {
     }
 
     #[inline]
-    pub fn len(&self) -> usize {
+    pub fn point_count(&self) -> usize {
         (self.size.x * self.size.y * self.size.z) as usize
-    }
-
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
     }
 
     pub fn index_of_block(&self, bx: i32, by: i32, bz: i32) -> Option<usize> {
@@ -169,7 +164,7 @@ mod tests {
         assert_eq!(v.index_unchecked(0, 1, 0), 1, "Y is contiguous");
         assert_eq!(v.index_unchecked(1, 0, 0), 3);
         assert_eq!(v.index_unchecked(0, 0, 1), 6);
-        assert_eq!(v.len(), 24);
+        assert_eq!(v.point_count(), 24);
     }
 
     #[test]

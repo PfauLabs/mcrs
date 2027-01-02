@@ -1288,7 +1288,7 @@ pub(crate) mod tests {
             .into_program(vec![root])
             .expect("pruning keeps one axis set and one range per node");
         let volume = SampleGrid::point(at);
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut Workspace::new(), &volume, 0, &mut out);
         out[0]
     }
@@ -1577,7 +1577,7 @@ pub(crate) mod tests {
             .router;
 
         let volume = SampleGrid::dense(IVec3::new(1, 32, 1), IVec3::new(-25, 0, -25));
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         let mut ws = Workspace::new();
         router.fill_roots(&mut ws, &volume, &[EROSION], &mut out);
 
@@ -1590,7 +1590,7 @@ pub(crate) mod tests {
         );
 
         let volume = SampleGrid::dense(IVec3::new(8, 32, 8), IVec3::new(-32, 0, -32));
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         router.fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut out);
         let solid = out.iter().filter(|v| **v > 0.0).count();
         assert!(

@@ -60,7 +60,7 @@ fn cell_elimination_matches_the_block_by_block_fill() {
             IVec3::splat(16),
             IVec3::new(section_x * 16, section_y * 16, section_z * 16),
         );
-        let mut density = vec![0.0f32; volume.len()];
+        let mut density = vec![0.0f32; volume.point_count()];
         terrain
             .router
             .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);
@@ -173,7 +173,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
                 IVec3::splat(16),
                 IVec3::new(col.x * 16, section_y * 16, col.z * 16),
             );
-            let mut density = vec![0.0f32; volume.len()];
+            let mut density = vec![0.0f32; volume.point_count()];
             terrain
                 .router
                 .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);

@@ -115,7 +115,7 @@ mod tests {
     }
 
     fn run(g: &GradientParams, ext: SampleGrid) -> Vec<f32> {
-        let mut out = vec![0.0; ext.len()];
+        let mut out = vec![0.0; ext.point_count()];
         g.eval(&mut out, &ext);
         out
     }

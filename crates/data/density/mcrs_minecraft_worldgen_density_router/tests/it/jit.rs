@@ -130,9 +130,9 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
                     index / (cells.x * cells.y),
                 );
                 let volume = SampleGrid::dense(cell, lattice.min_block() + at * cell);
-                let mut want = vec![0.0f32; volume.len()];
+                let mut want = vec![0.0f32; volume.point_count()];
                 plain.fill_roots(&mut pinned, &volume, &[FINAL_DENSITY], &mut want);
-                let mut got = vec![f32::NAN; volume.len()];
+                let mut got = vec![f32::NAN; volume.point_count()];
                 jitted.fill_final_density(&mut pinned, &volume, &mut got);
                 diffs += differing(&want, &got);
                 jitted.fill_final_density(&mut fresh, &volume, &mut got);
