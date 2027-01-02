@@ -11,7 +11,6 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimensionExecutor;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension, DimensionLabel};
-use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_health::{Died, RespawnRequest, Revived};
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::HolderCommandsExt;
@@ -347,7 +346,6 @@ fn record(executor: DimensionExecutor) -> Record {
     .start();
     let label = label_of(&app, OVERWORLD);
     wait_for_generation(&mut app, label);
-    app.init_resource::<TileDeltaLog>();
     let stage = Stage {
         stone: block_state(&app, "minecraft:stone"),
         torch: block_state(&app, "minecraft:torch"),
@@ -384,14 +382,6 @@ fn record(executor: DimensionExecutor) -> Record {
             for data in sent_to(session, packets.clone()) {
                 life.extend(LifePacket::of(&data));
                 lines.push(format!("tick {at} {name}: {data:?}"));
-            }
-        }
-        let logged = std::mem::take(&mut server.app.world_mut().resource_mut::<TileDeltaLog>().0);
-        for entry in logged.iter().filter(|entry| entry.dimension == label) {
-            for delta in &entry.deltas.tiles {
-                for event in &delta.events {
-                    lines.push(format!("tick {at} tile {:?}: {event:?}", delta.tile));
-                }
             }
         }
         for world in cell_worlds(&mut server.app, label) {

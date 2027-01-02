@@ -2,7 +2,9 @@ use crate::mock_connection::placed_at;
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{
+    ColumnRequest, OutboundPlayerPacket, PacketPayload, PacketTarget, SubscriptionId,
+};
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
@@ -42,6 +44,7 @@ use mcrs_minecraft_engine_bridge::{
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
+use mcrs_minecraft_engine_column_streams::ColumnRequests as StreamRequests;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_dimension::LevelEntropy;
 use mcrs_minecraft_engine_dimensions::{
@@ -255,6 +258,16 @@ fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
         .and_then(|index| index.get(&column))
         .map(|slot| slot.entity);
     slot.is_some_and(|entity| world.get::<SurfaceHeightmap>(entity).is_some())
+}
+
+pub fn want_column(world: &mut World, column: ColumnPos) {
+    world
+        .resource_mut::<StreamRequests>()
+        .0
+        .push(ColumnRequest::Want {
+            column,
+            subscription: SubscriptionId::default(),
+        });
 }
 
 pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {

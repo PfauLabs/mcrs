@@ -7,7 +7,6 @@ use mcrs_minecraft_block_support::SupportAndConnections;
 use mcrs_minecraft_core::{Baked, Direction, Look};
 use mcrs_minecraft_engine_block::BlockRules;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
@@ -89,9 +88,8 @@ pub(super) fn placer_in(
     let world = server.world();
     let dimension = world.get::<InDimension>(player).unwrap().0;
     let ground = ground(world.get(dimension).unwrap());
-    world
-        .entity_mut(dimension)
-        .insert(ColumnStreams::subscribed_to([ColumnPos::from(ground)]));
+    host_app::want_column(world, ColumnPos::from(ground));
+    ticks(&mut server, 1);
     add_section(&mut server, dimension, ground);
     let state = stone(&mut server);
     write_block(server.world(), ground, state, BlockUpdateFlags::all());

@@ -79,4 +79,4 @@ mcrs_minecraft_heightmap.workspace = true
 mcrs_minecraft_player_file_fixtures.workspace = true
 
 [features]
-world-access = ["mcrs_minecraft_engine_column_streams/world-access", "mcrs_minecraft_engine_block/world-access"]
+world-access = ["mcrs_minecraft_engine_block/world-access"]

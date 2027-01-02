@@ -1,19 +1,25 @@
+use std::num::NonZeroU32;
+
 use bevy_app::{App, Last};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Entity, ResMut, Resource, World};
 use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SkyLight};
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, ColumnHeights, SkyLight};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
-use mcrs_minecraft_engine_column_streams::ColumnStreams;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTicket;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
 };
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_heightmap::{
+    MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
+};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
@@ -81,7 +87,12 @@ fn spawn_loaded_section(
     blocks: ChunkBlocks,
 ) -> Entity {
     let section = world
-        .spawn((pos, InDimension(dimension), SectionStage::Loaded))
+        .spawn((
+            pos,
+            InDimension(dimension),
+            SectionStage::Loaded,
+            BiomePalette::homogeneous(0),
+        ))
         .id();
     let mut index = world
         .get_mut::<SectionIndex>(dimension)
@@ -231,6 +242,24 @@ fn nibble(
     (chunk.0[idx >> 1] >> ((idx & 1) * 4)) & 0x0F
 }
 
+fn put_heightmaps(world: &mut World, column: ColumnPos) {
+    let (index, config) = world
+        .query::<(&ColumnIndex, &DimensionTypeConfig)>()
+        .single(world)
+        .expect("the dimension indexes its columns");
+    let heights = ColumnHeights::new(
+        NonZeroU32::new(config.height).expect("the dimension has a height"),
+        config.min_y,
+    );
+    let entity = index.get(&column).expect("the column is loaded").entity;
+    world.entity_mut(entity).insert((
+        SurfaceHeightmap(heights.clone()),
+        SolidHeightmap(heights.clone()),
+        MotionHeightmap(heights.clone()),
+        NoLeavesHeightmap(heights),
+    ));
+}
+
 fn torch_delta(subscribed: bool) -> Vec<ColumnChange> {
     let (mut app, label) = spawn_dimension("minecraft:overworld", "minecraft:overworld");
     let sub_app = host_app::sub_app(&mut app, label);
@@ -242,17 +271,20 @@ fn torch_delta(subscribed: bool) -> Vec<ColumnChange> {
     let column = ColumnPos::new(0, 0);
     let sub_app = host_app::sub_app(&mut app, label);
     let world = sub_app.world_mut();
-    let dimension = world
-        .query_filtered::<Entity, bevy_ecs::prelude::With<ColumnIndex>>()
-        .iter(world)
-        .next()
-        .expect("the dimension entity");
+    put_heightmaps(world, column);
+    world.write_message(ColumnTicket::Raise(column));
     if subscribed {
-        world
-            .entity_mut(dimension)
-            .insert(ColumnStreams::subscribed_to([column]));
+        host_app::want_column(world, column);
     }
-    world.resource_mut::<CapturedLightUpdates>().0.clear();
+    for _ in 0..8 {
+        app.update();
+    }
+    settle(&mut app, label);
+    host_app::sub_app(&mut app, label)
+        .world_mut()
+        .resource_mut::<CapturedLightUpdates>()
+        .0
+        .clear();
 
     place_torch(&mut app, label, torch_at());
 

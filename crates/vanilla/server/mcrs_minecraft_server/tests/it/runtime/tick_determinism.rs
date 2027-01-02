@@ -10,26 +10,24 @@ use bevy_math::DVec3;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
 use mcrs_minecraft_engine_cells::DimensionExecutor;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{BlockEntity, ColumnPosComponent, SectionIndex, SectionStage};
-use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SurfaceHeightmap};
 use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
-use crate::host_app::label_of;
+use crate::host_app::{Arrival, admit, label_of, replicated, sent_to, session_of};
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, cell_worlds, lockstep_tick, spawn_viewer,
-    wait_for_generation,
+    OVERWORLD, WorldServer, block_state, cell_worlds, lockstep_tick, wait_for_generation,
 };
 
 const SHORT_TICKS: usize = 46;
 
 struct Scenario {
-    player: Entity,
     glowstone: BlockStateId,
     stone: BlockStateId,
 }
@@ -54,10 +52,10 @@ impl Scenario {
                 );
             }
             34 => {
-                let mut transform = world
-                    .get_mut::<Transform>(self.player)
-                    .expect("the player stands somewhere");
-                transform.translation.x += 48.0;
+                let mut players = world.query_filtered::<&mut Transform, With<Player>>();
+                for mut transform in players.iter_mut(world) {
+                    transform.translation.x += 48.0;
+                }
             }
             45 => {
                 write_block(
@@ -181,27 +179,31 @@ fn run(worlds: WorldPlacement, executor: DimensionExecutor, ticks: usize) -> Vec
     wait_for_generation(&mut app, label);
     let glowstone = block_state(&app, "minecraft:glowstone");
     let stone = block_state(&app, "minecraft:stone");
-    let world = first_cell(&mut app, label);
-    let scenario = Scenario {
-        player: spawn_viewer(world, PlayerSession(1), DVec3::new(8.5, 100.0, 8.5), 2),
-        glowstone,
-        stone,
-    };
+    let scenario = Scenario { glowstone, stone };
+    let sessions = [(1, "first", 8.5), (2, "second", 10.5)].map(|(uuid, name, x)| {
+        let arrival = Arrival {
+            uuid: Uuid::from_u128(uuid),
+            name,
+            position: DVec3::new(x, 100.0, 8.5),
+            view_distance: 2,
+        };
+        let anchor = admit(&mut app, label, &arrival);
+        session_of(&app, anchor).expect("the player has a session")
+    });
 
-    app.init_resource::<TileDeltaLog>();
-    let mut published_tiles = 0;
+    let mut replicated_packets = 0;
     let mut hashes = Vec::with_capacity(ticks + 1);
     for at in 0..ticks {
         scenario.script(first_cell(&mut app, label), at);
-        lockstep_tick(&mut app, label);
+        let packets = lockstep_tick(&mut app, label);
         let mut hasher = DefaultHasher::new();
         for world in cell_worlds(&mut app, label) {
             world_hash(world, Hashed::WithoutBlocks).hash(&mut hasher);
         }
-        let logged = std::mem::take(&mut app.world_mut().resource_mut::<TileDeltaLog>().0);
-        for entry in logged.iter().filter(|entry| entry.dimension == label) {
-            hash_debug(&mut hasher, &entry.deltas);
-            published_tiles += entry.deltas.tiles.len();
+        for session in sessions {
+            let received = replicated(&sent_to(session, packets.clone()));
+            replicated_packets += received.len();
+            received.hash(&mut hasher);
         }
         hashes.push(hasher.finish());
     }
@@ -223,8 +225,8 @@ fn run(worlds: WorldPlacement, executor: DimensionExecutor, ticks: usize) -> Vec
         "a cell generated nothing, so it compares nothing: {loaded:?}"
     );
     assert!(
-        published_tiles > 0,
-        "the player published no tile delta, so the deltas compare nothing"
+        replicated_packets > 0,
+        "no client saw the other player, so the packets compare nothing"
     );
     hashes
 }

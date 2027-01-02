@@ -14,7 +14,6 @@ use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{BlockBreak, BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
@@ -161,10 +160,8 @@ pub(super) fn breaker_at(
 ) -> Breaker {
     let breaker = join(server, mode);
     add_section(server, breaker.dimension, pos);
-    server
-        .world()
-        .entity_mut(breaker.dimension)
-        .insert(ColumnStreams::subscribed_to([ColumnPos::from(pos)]));
+    host_app::want_column(server.world(), ColumnPos::from(pos));
+    ticks(server, 1);
     if state != BlockStateId::AIR {
         place(server, &breaker, pos, state);
     }

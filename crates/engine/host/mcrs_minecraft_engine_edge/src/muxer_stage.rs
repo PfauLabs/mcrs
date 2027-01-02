@@ -107,12 +107,6 @@ impl MuxerStage {
         }
     }
 
-    #[cfg(feature = "world-access")]
-    #[must_use]
-    pub fn views(&self) -> &ColumnViews {
-        &self.views
-    }
-
     fn apply(&mut self, call: MuxerCall, step: &mut Step<'_, Self>) {
         match call {
             MuxerCall::Dim { dim, columns } => {
