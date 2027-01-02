@@ -1,13 +1,6 @@
 //! Measures what a bulk world load costs the light engine, batch by batch.
-#![expect(
-    clippy::expect_used,
-    reason = "an example has no caller to return an error to"
-)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the example takes its batch size and priority from the environment"
-)]
 
+use anyhow::Context;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -23,9 +16,9 @@ use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_minecraft_vanilla_light::{COLUMNS_PER_ROUND, LightBudget, LightLink, LightPlugin};
 use mcrs_voxel::{BlockStateId, ColumnPos, SectionPos};
 
-fn filled(block: VoxelId) -> SectionStates {
-    let state = BlockStateId::checked(block.0, 2).expect("a block of the example table");
-    PalettedContainer::Homogeneous(state)
+fn filled(block: VoxelId) -> anyhow::Result<SectionStates> {
+    let state = BlockStateId::checked(block.0, 2).context("no such block in the example table")?;
+    Ok(PalettedContainer::Homogeneous(state))
 }
 use rayon::prelude::*;
 
@@ -50,7 +43,7 @@ fn arg<T: std::str::FromStr>(n: usize) -> Option<T> {
     clippy::too_many_lines,
     reason = "an example that reads top to bottom: build the world, queue every column, run the budgeted epochs and print the report"
 )]
-fn main() {
+fn main() -> anyhow::Result<()> {
     let radius: i32 = arg(1).unwrap_or(16);
     let defaults = LightBudget::default();
     let budget: u64 = arg(2).unwrap_or(defaults.cells_per_epoch);
@@ -61,8 +54,8 @@ fn main() {
     let mut world = LightWorld::new(registry(), bounds);
     let mut queue = LightQueue::default();
 
-    let air = ChunkBlocks::new(filled(AIR));
-    let stone = ChunkBlocks::new(filled(STONE));
+    let air = ChunkBlocks::new(filled(AIR)?);
+    let stone = ChunkBlocks::new(filled(STONE)?);
 
     let mut edits = Vec::new();
     let mut columns = 0usize;
@@ -132,7 +125,7 @@ fn main() {
              (update {worst_at})",
             started.elapsed()
         );
-        return;
+        return Ok(());
     }
 
     let per_tick: usize = std::env::var("LIGHT_INTAKE")
@@ -318,4 +311,5 @@ fn main() {
         ),
         None => println!("the player's own column (0,0) was never lit"),
     }
+    Ok(())
 }
