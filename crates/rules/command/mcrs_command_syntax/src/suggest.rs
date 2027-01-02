@@ -1,6 +1,7 @@
 use crate::span::Span;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
+use core::mem::swap;
 
 #[derive(Clone, Copy, Debug)]
 pub struct SuggestionText<'t>([&'t str; 3]);
@@ -143,24 +144,24 @@ impl<'b, 't, T> SuggestionList<'b, 't, T> {
         suggestions.sort_unstable_by(|a, b| compare(input, start, a, b));
         let mut kept = 0;
         for index in 0..suggestions.len() {
-            let duplicate = {
-                let Some(current) = suggestions.get(index) else {
-                    break;
-                };
-                suggestions
-                    .get(..kept)
-                    .unwrap_or_default()
-                    .iter()
-                    .rev()
-                    .take_while(|earlier| {
-                        compare(input, start, earlier, current) == Ordering::Equal
-                    })
-                    .any(|earlier| earlier.tooltip == current.tooltip)
+            let Some((seen, [current, ..])) = suggestions.split_at_mut_checked(index) else {
+                break;
             };
-            if !duplicate {
-                suggestions.swap(kept, index);
-                kept += 1;
+            let Some((unique, free)) = seen.split_at_mut_checked(kept) else {
+                break;
+            };
+            let duplicate = unique
+                .iter()
+                .rev()
+                .take_while(|earlier| compare(input, start, earlier, current) == Ordering::Equal)
+                .any(|earlier| earlier.tooltip == current.tooltip);
+            if duplicate {
+                continue;
             }
+            if let Some(slot) = free.first_mut() {
+                swap(slot, current);
+            }
+            kept += 1;
         }
         suggestions.truncate(kept);
         Self {

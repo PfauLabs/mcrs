@@ -1,27 +1,30 @@
 use alloc::string::String;
-use mcrs_command_reader::is_whitespace;
+use core::iter::repeat_n;
+use mcrs_minecraft_snbt::is_whitespace;
 
 pub fn normalize(input: &str, out: &mut String) {
     out.clear();
     let trimmed = input.trim_matches(|c: char| c <= '\u{20}');
-    let mut pending_space = false;
+    let mut free = MAX_INPUT;
+    let mut spaces = 0_usize;
+    let mut in_whitespace = false;
     for c in trimmed.chars() {
         if is_whitespace(c) {
-            pending_space = !out.is_empty();
+            spaces = spaces.saturating_add(usize::from(!in_whitespace));
+            in_whitespace = true;
             continue;
         }
-        if pending_space {
-            out.push(' ');
-            pending_space = false;
+        in_whitespace = false;
+        if c == '\u{a0}' {
+            spaces = spaces.saturating_add(1);
+            continue;
         }
-        out.push(if c == '\u{a0}' { ' ' } else { c });
-    }
-    let end = out.trim_end_matches(' ').len();
-    out.truncate(end);
-    let start = out.len() - out.trim_start_matches(' ').len();
-    out.drain(..start);
-    if let Some((kept, _)) = out.char_indices().nth(MAX_INPUT) {
-        out.truncate(kept);
+        if out.is_empty() {
+            spaces = 0;
+        }
+        out.extend(repeat_n(' ', spaces).chain([c]).take(free));
+        free = free.saturating_sub(spaces).saturating_sub(1);
+        spaces = 0;
     }
 }
 
