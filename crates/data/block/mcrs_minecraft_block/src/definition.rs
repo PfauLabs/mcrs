@@ -141,11 +141,20 @@ impl BlockEntry {
         property: &str,
         value: &PropertyValue,
     ) -> Option<BlockStateId> {
+        self.with_matching(id, property, |v| v == value)
+    }
+
+    fn with_matching(
+        &self,
+        id: BlockStateId,
+        property: &str,
+        chosen: impl FnMut(&PropertyValue) -> bool,
+    ) -> Option<BlockStateId> {
         if !self.owns(id) {
             return None;
         }
         let (property, stride) = self.digit(property)?;
-        let target = property.values.iter().position(|v| v == value)? as u16;
+        let target = property.values.iter().position(chosen)? as u16;
         let offset = id.number() - self.base_state_id.number();
         let current = offset / stride % property.values.len() as u16;
         self.state_at(offset - current * stride + target * stride)
@@ -175,16 +184,7 @@ impl BlockEntry {
     }
 
     pub fn with_text(&self, id: BlockStateId, property: &str, text: &str) -> Option<BlockStateId> {
-        let value = self
-            .properties
-            .0
-            .iter()
-            .find(|p| &*p.name == property)?
-            .values
-            .iter()
-            .find(|value| value.renders_to(text))?
-            .clone();
-        self.with(id, property, &value)
+        self.with_matching(id, property, |value| value.renders_to(text))
     }
 
     fn digit(&self, property: &str) -> Option<(&BlockProperty, u16)> {
@@ -194,6 +194,9 @@ impl BlockEntry {
         Some((property, stride))
     }
 }
+
+const IDS_OF_ABSENT_BLOCKS: usize = 2;
+const MAX_STATES: usize = u16::MAX as usize + 1 - IDS_OF_ABSENT_BLOCKS;
 
 #[derive(Debug)]
 pub struct BlockDefinitions {
@@ -425,8 +428,8 @@ pub enum BlockError {
     MissingComponent { state: u16, component: &'static str },
 }
 
-pub fn build_block_definitions<S: AsRef<str>>(
-    blocks: &[S],
+pub fn build_block_definitions(
+    blocks: &[&str],
     files: impl IntoIterator<Item = (String, Vec<u8>)>,
 ) -> Result<(BlockDefinitions, LoadReport), LoadError> {
     let mut builder = Builder::new(blocks)?;
@@ -497,14 +500,13 @@ struct Builder {
 }
 
 impl Builder {
-    fn new<S: AsRef<str>>(names: &[S]) -> Result<Self, LoadError> {
+    fn new(names: &[&str]) -> Result<Self, LoadError> {
         let mut ids = hashbrown::HashMap::with_capacity(names.len());
         let mut read = Vec::with_capacity(names.len());
         for (number, name) in (0..=u16::MAX).zip(names) {
-            let name =
-                ResourceLocationBuf::read(name.as_ref()).map_err(|_| LoadError::InvalidName {
-                    name: name.as_ref().to_owned(),
-                })?;
+            let name = ResourceLocationBuf::read(name).map_err(|_| LoadError::InvalidName {
+                name: (*name).to_owned(),
+            })?;
             if let Some(id) = Id::checked(number, names.len()) {
                 ids.insert(name.clone(), id);
             }
@@ -563,7 +565,7 @@ impl Builder {
         let properties = description.properties;
         let base = description.base_state_id;
         let state_count = properties.state_count();
-        if state_count == 0 || base as usize + state_count > u16::MAX as usize + 1 {
+        if state_count == 0 || base as usize + state_count > MAX_STATES {
             return Err(BlockError::StateSpace {
                 base,
                 states: state_count,

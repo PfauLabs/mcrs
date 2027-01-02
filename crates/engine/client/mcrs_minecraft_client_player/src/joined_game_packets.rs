@@ -181,7 +181,7 @@ mod tests {
                 .add_message::<HealthRequest>()
                 .add_observer(health_packets::on_set_entity_data)
                 .add_observer(local_motion::on_set_entity_data);
-            let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
+            let (definitions, _) = build_block_definitions(&[], Vec::new()).unwrap();
             app.insert_resource(Blocks(Arc::new(definitions)));
             if let Some(registries) = registries {
                 app.insert_resource(registries);
