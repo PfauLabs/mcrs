@@ -43,7 +43,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-pub enum CompiledElement {
+pub(crate) enum CompiledElement {
     Single {
         template: Arc<FrozenTemplate>,
         manifest: Arc<TemplateManifest>,
@@ -56,7 +56,7 @@ pub enum CompiledElement {
 }
 
 #[derive(Clone)]
-pub enum CompiledStructure {
+pub(crate) enum CompiledStructure {
     DesertPyramid(Box<DesertPyramidBlocks>),
     JungleTemple(Box<JungleTempleBlocks>),
     SwampHut(Box<SwampHutBlocks>),
@@ -74,7 +74,7 @@ pub enum CompiledStructure {
     WoodlandMansion(Box<WoodlandMansionBlocks>),
 }
 
-pub fn biome_climates(
+pub(crate) fn biome_climates(
     climate: &BTreeMap<ResourceLocationBuf, BiomeClimate>,
     registries: &Registries,
 ) -> Result<Arc<[BiomeClimate]>, FeatureCompileError> {
@@ -256,11 +256,11 @@ impl FeatureProgram {
         })
     }
 
-    pub fn element(&self, id: ElementId) -> Option<&CompiledElement> {
+    pub(crate) fn element(&self, id: ElementId) -> Option<&CompiledElement> {
         self.elements.get(id.0 as usize).and_then(Option::as_ref)
     }
 
-    pub fn structure(&self, id: StructureId) -> Option<&CompiledStructure> {
+    pub(crate) fn structure(&self, id: StructureId) -> Option<&CompiledStructure> {
         self.structures
             .get(usize::from(id.0))
             .and_then(Option::as_ref)
@@ -282,12 +282,12 @@ impl FeatureProgram {
     }
 
     #[must_use]
-    pub fn rung_steps(&self, rung: usize) -> Option<Range<usize>> {
+    pub(crate) fn rung_steps(&self, rung: usize) -> Option<Range<usize>> {
         self.rungs.get(rung).cloned()
     }
 
     #[must_use]
-    pub fn rung_count(&self) -> usize {
+    pub(crate) fn rung_count(&self) -> usize {
         self.rungs.len()
     }
 

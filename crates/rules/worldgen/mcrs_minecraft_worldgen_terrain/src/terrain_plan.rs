@@ -221,7 +221,7 @@ impl TerrainContext {
         }
     }
 
-    pub fn height_context(&self) -> HeightContext {
+    fn height_context(&self) -> HeightContext {
         extent(&self.terrain.router)
     }
 
@@ -339,7 +339,7 @@ fn carver_table(
     }
 }
 
-pub fn build_router(
+fn build_router(
     registries: &Registries,
     settings: &NoiseGeneratorSettings,
     seed: u64,
@@ -349,7 +349,7 @@ pub fn build_router(
     build_dimension_router(registries, settings, seed, &block)
 }
 
-pub fn refuse_misplaced_beardifier(
+fn refuse_misplaced_beardifier(
     registries: &Registries,
     dimension: &ResourceLocationBuf,
     settings_name: &ResourceLocationBuf,

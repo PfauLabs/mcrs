@@ -126,7 +126,7 @@ pub struct ItemStack {
 }
 
 impl ItemStack {
-    pub fn one(id: Item) -> Self {
+    pub(crate) fn one(id: Item) -> Self {
         ItemStack { id, count: 1 }
     }
 }
@@ -167,7 +167,7 @@ impl GeneratedEntity {
         )
     }
 
-    pub fn from_template(
+    pub(crate) fn from_template(
         entity: &FrozenEntity,
         mirror: Mirror,
         rotation: Rotation,

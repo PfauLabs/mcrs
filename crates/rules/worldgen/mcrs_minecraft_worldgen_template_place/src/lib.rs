@@ -11,6 +11,6 @@ pub use positional::{PieceTarget, PosedTemplate, place_positional};
 pub use reorient::reorient;
 pub use template::{
     AppendLoot, BlockAgeTables, ChainKind, CompiledChain, CompiledProcessor, CompiledRule,
-    EntitySpawning, Placement, PosRule, Processed, SettingsRandom, block_mask, compile_chain,
-    ignore_blocks, place_template, put_loot_table, state,
+    EntitySpawning, Placement, PosRule, SettingsRandom, block_mask, compile_chain, ignore_blocks,
+    place_template, put_loot_table, state,
 };

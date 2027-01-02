@@ -87,7 +87,7 @@ impl SourceTileKey {
         }
     }
 
-    pub fn covering(span: ColumnSpan) -> impl Iterator<Item = SourceTileKey> {
+    pub(crate) fn covering(span: ColumnSpan) -> impl Iterator<Item = SourceTileKey> {
         let low = Self::containing(span.min_x, span.min_z);
         let high = Self::containing(span.max_x, span.max_z);
         (low.x..=high.x).flat_map(move |x| (low.z..=high.z).map(move |z| SourceTileKey { x, z }))
@@ -114,7 +114,7 @@ impl ColumnSpan {
     }
 
     #[must_use]
-    pub fn widened(self, reach: i32) -> Self {
+    fn widened(self, reach: i32) -> Self {
         ColumnSpan {
             min_x: self.min_x.saturating_sub(reach),
             min_z: self.min_z.saturating_sub(reach),
@@ -124,13 +124,13 @@ impl ColumnSpan {
     }
 
     #[must_use]
-    pub fn sources(self) -> Self {
+    pub(crate) fn sources(self) -> Self {
         self.widened(SOURCE_RADIUS)
     }
 }
 
 #[derive(Clone)]
-pub struct SourceTile([u16; TILE_SLOTS]);
+pub(crate) struct SourceTile([u16; TILE_SLOTS]);
 
 impl SourceTile {
     pub(crate) fn empty() -> Self {
@@ -144,7 +144,7 @@ pub struct SourceWindow {
 }
 
 impl SourceWindow {
-    pub fn push(&mut self, key: SourceTileKey, tile: SourceTile) {
+    pub(crate) fn push(&mut self, key: SourceTileKey, tile: SourceTile) {
         self.tiles.push((key, tile));
     }
 
@@ -199,11 +199,11 @@ impl CarverRegionPos {
 }
 
 impl CarverBiomeTable {
-    pub fn entry_count(&self) -> usize {
+    pub(crate) fn entry_count(&self) -> usize {
         self.biomes.lists().count()
     }
 
-    pub fn runs(&self, kind: impl Fn(&CarverConfig) -> bool) -> bool {
+    pub(crate) fn runs(&self, kind: impl Fn(&CarverConfig) -> bool) -> bool {
         self.biomes.lists().any(|carvers| carvers.iter().any(&kind))
     }
 }
@@ -265,7 +265,7 @@ impl CarverBiomeTable {
             .map_or(&[], |slot| self.biomes.carvers(slot))
     }
 
-    pub fn source_tile(
+    pub(crate) fn source_tile(
         &self,
         router: &NoiseRouter,
         ws: &mut Workspace,
@@ -492,17 +492,23 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
     }
 
     #[inline]
-    pub fn is_carved(&self, x: i32, y: i32, z: i32) -> bool {
+    pub(crate) fn is_carved(&self, x: i32, y: i32, z: i32) -> bool {
         self.mask.contains(x, y, z)
     }
 
     #[inline]
     #[must_use]
-    pub fn highest_carved(&self, x: i32, z: i32, bottom: i32, top: i32) -> Option<i32> {
+    pub(crate) fn highest_carved(&self, x: i32, z: i32, bottom: i32, top: i32) -> Option<i32> {
         self.mask.highest_carved(x, z, bottom, top)
     }
 
-    pub fn substance(&mut self, x: i32, y: i32, z: i32, block: Option<VoxelId>) -> Option<VoxelId> {
+    pub(crate) fn substance(
+        &mut self,
+        x: i32,
+        y: i32,
+        z: i32,
+        block: Option<VoxelId>,
+    ) -> Option<VoxelId> {
         if !self.is_carved(x, y, z) || block.is_some_and(|block| self.ids.is_uncarvable(block)) {
             return None;
         }
@@ -553,7 +559,7 @@ pub fn apply_modern_carvers(
     );
 }
 
-pub fn carve_unsurfaced(column: &mut ColumnBlocks, carving: &mut TerrainCarving<'_, '_>) {
+pub(crate) fn carve_unsurfaced(column: &mut ColumnBlocks, carving: &mut TerrainCarving<'_, '_>) {
     let router = &carving.terrain.router;
     let open = [
         VoxelId::default(),

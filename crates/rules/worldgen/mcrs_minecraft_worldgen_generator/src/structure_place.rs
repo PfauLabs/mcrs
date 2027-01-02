@@ -79,7 +79,7 @@ pub fn column_clip(col: ColumnPos, layout: ColumnLayout) -> BoundingBox {
     }
 }
 
-pub fn place_structures<W: WorldGenVolume>(
+pub(crate) fn place_structures<W: WorldGenVolume>(
     frozen: &FrozenStructures,
     program: &FeatureProgram,
     run: &mut Run,

@@ -32,7 +32,7 @@ impl SurfaceIds {
         Self::from_lookup(|key| require_id(registries, key, diagnostics))
     }
 
-    pub fn from_lookup(
+    pub(crate) fn from_lookup(
         mut biome: impl FnMut(ResourceKey<'static, Biome>) -> Option<Id<Biome>>,
     ) -> Option<Self> {
         let eroded_badlands = biome(mcrs_minecraft_worldgen_key::biome_keys::ERODED_BADLANDS);

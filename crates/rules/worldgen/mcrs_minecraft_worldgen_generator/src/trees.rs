@@ -40,7 +40,7 @@ use crate::resolver::{
 
 type Compiled<T> = Result<T, FeatureCompileError>;
 
-pub fn build_tree_tables(resolver: &Resolver<'_>) -> Compiled<TreeTables> {
+pub(crate) fn build_tree_tables(resolver: &Resolver<'_>) -> Compiled<TreeTables> {
     let blocks = resolver.blocks();
     let air = block_mask(resolver, &[Block::Air])?;
     let logs = resolver.tag_mask(block_tag_keys::LOGS)?;
@@ -168,7 +168,7 @@ fn leaf_distances(blocks: &BlockDefinitions, resolver: &Resolver<'_>) -> Compile
     Ok(table)
 }
 
-pub fn compile_tree(
+pub(crate) fn compile_tree(
     config: &TreeConfig,
     tables: &Arc<TreeTables>,
     r: &Resolver<'_>,
