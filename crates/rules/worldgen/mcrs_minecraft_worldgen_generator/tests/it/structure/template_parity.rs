@@ -55,7 +55,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::structures::freeze;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::resolve;
-use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement};
+use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement, LoadedTemplate};
 
 const MAGIC: &[u8; 8] = b"MCTMPLP2";
 const BIOME: &str = "minecraft:plains";
@@ -500,13 +500,11 @@ fn compare(label: &str, expected: &DumpPlacement, got: &Outcome) -> Vec<String> 
 fn element_key(
     frozen: &mcrs_minecraft_worldgen_structure::frozen::FrozenStructures,
 ) -> Checked<Vec<(CaseKey, ElementId)>> {
-    let template_named: BTreeMap<u32, &ResourceLocationBuf> = frozen
-        .template_ids
-        .iter()
-        .map(|(id, template)| (template.0, id))
+    let template_named: BTreeMap<u32, &ResourceLocationBuf> = (0..)
+        .zip(frozen.templates().iter().map(|loaded| &loaded.name))
         .collect();
     let mut keys = Vec::new();
-    for (index, element) in frozen.elements.iter().enumerate() {
+    for (index, element) in frozen.elements().iter().enumerate() {
         let FrozenElement::Single {
             template,
             legacy,
@@ -782,7 +780,7 @@ mod exhaustive {
 
         let frozen = frozen_shared();
         let mut checked = 0;
-        for template in &frozen.templates {
+        for LoadedTemplate { template, .. } in frozen.templates() {
             for (block, nbt) in template.palettes.iter().flat_map(FrozenPalette::iter) {
                 let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;

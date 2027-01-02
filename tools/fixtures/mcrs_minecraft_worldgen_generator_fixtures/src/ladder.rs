@@ -112,7 +112,9 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         ColumnLayout::new(-4, 24).expect("a column extent"),
     )
     .expect("the corpus places no set at the origin");
-    let wanted = frozen.structure_ids[&ResourceLocationBuf::read(structure).unwrap()];
+    let wanted = frozen
+        .structure_id(&ResourceLocationBuf::read(structure).unwrap())
+        .unwrap();
     let (pos, _) = index
         .locate(IVec3::ZERO, &[wanted])
         .unwrap_or_else(|| panic!("no {structure} within the search radius"));

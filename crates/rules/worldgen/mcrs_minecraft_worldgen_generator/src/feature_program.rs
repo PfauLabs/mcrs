@@ -248,7 +248,7 @@ impl FeatureProgram {
         Ok(FeatureProgram {
             rungs: rungs_of(
                 &steps,
-                structures.map_or(&[][..], |(frozen, _)| frozen.structures.as_slice()),
+                structures.map_or(&[][..], |(frozen, _)| frozen.structures()),
             ),
             features: steps,
             token: tables.features.token.clone(),
@@ -369,8 +369,8 @@ pub(crate) fn reachable_elements(frozen: &FrozenStructures, placed: &[StructureI
             push_alias_targets(frozen, &config.pool_aliases, &mut pools);
         }
     }
-    let mut seen = FixedBitSet::with_capacity(frozen.pools.len());
-    let mut reached = FixedBitSet::with_capacity(frozen.elements.len());
+    let mut seen = FixedBitSet::with_capacity(frozen.pools().len());
+    let mut reached = FixedBitSet::with_capacity(frozen.elements().len());
     let mut elements = Vec::new();
     loop {
         while let Some(element) = elements.pop() {
@@ -384,9 +384,7 @@ pub(crate) fn reachable_elements(frozen: &FrozenStructures, placed: &[StructureI
                         .manifest(*template)
                         .into_iter()
                         .flat_map(|manifest| manifest.jigsaws.iter().flatten());
-                    pools.extend(
-                        jigsaws.filter_map(|jigsaw| frozen.pool_ids.get(&jigsaw.pool).copied()),
-                    );
+                    pools.extend(jigsaws.filter_map(|jigsaw| frozen.pool_id(&jigsaw.pool)));
                 }
                 Some(FrozenElement::List { elements: list, .. }) => {
                     elements.extend_from_slice(list);
@@ -410,13 +408,13 @@ fn push_alias_targets(frozen: &FrozenStructures, aliases: &[PoolAlias], pools: &
     for alias in aliases {
         match alias {
             PoolAlias::Direct { target, .. } => {
-                pools.extend(frozen.pool_ids.get(target).copied());
+                pools.extend(frozen.pool_id(target));
             }
             PoolAlias::Random { targets, .. } => pools.extend(
                 targets
                     .0
                     .iter()
-                    .filter_map(|target| frozen.pool_ids.get(&target.data).copied()),
+                    .filter_map(|target| frozen.pool_id(&target.data)),
             ),
             PoolAlias::RandomGroup { groups } => {
                 for group in &groups.0 {
@@ -438,7 +436,7 @@ fn compile_elements(
     type ChainEntry<'a> = ((&'a Holder<ProcessorList>, ChainKind), Arc<CompiledChain>);
     let mut chains: Vec<ChainEntry<'_>> = Vec::new();
     frozen
-        .elements
+        .elements()
         .iter()
         .enumerate()
         .map(|(index, element)| {
@@ -493,9 +491,12 @@ fn compile_elements(
                             Err(error) => return Err(within(error)),
                         }
                     };
+                    let loaded = frozen.template(*template).ok_or_else(|| {
+                        within(FeatureCompileError::UnknownTemplateNumber(template.0))
+                    })?;
                     CompiledElement::Single {
-                        template: Arc::clone(&frozen.templates[template.0 as usize]),
-                        manifest: Arc::clone(&frozen.manifests[template.0 as usize]),
+                        template: Arc::clone(&loaded.template),
+                        manifest: Arc::clone(&loaded.manifest),
                         chain,
                         liquid: *liquid_settings,
                     }
@@ -517,7 +518,7 @@ fn compile_structures(
     world: &WorldStates,
 ) -> Compiled<Vec<Option<CompiledStructure>>> {
     frozen
-        .structures
+        .structures()
         .iter()
         .zip(0..=u16::MAX)
         .map(|(structure, number)| {

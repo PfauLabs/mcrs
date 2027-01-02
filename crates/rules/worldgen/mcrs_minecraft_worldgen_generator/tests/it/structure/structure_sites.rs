@@ -278,7 +278,9 @@ mod exhaustive {
             .expect("the structure index");
             assert_eq!(entry.rings.len(), 1);
             for (set_id, positions) in &entry.rings {
-                let set = frozen.set_ids[&ResourceLocationBuf::read(set_id).unwrap()];
+                let set = frozen
+                    .set_id(&ResourceLocationBuf::read(set_id).unwrap())
+                    .unwrap();
                 let ours = index.rings(set).unwrap();
                 assert_eq!(ours.len(), positions.len(), "seed {}: {set_id}", entry.seed);
                 for (i, (&ColumnPos { x, z }, &(ox, oz))) in ours.iter().zip(positions).enumerate()
@@ -328,10 +330,11 @@ mod exhaustive {
                 let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
                     .expect("the structure index");
                 for structure in structures {
-                    let id =
-                        frozen.structure_ids[&ResourceLocationBuf::read(&structure.id).unwrap()];
+                    let id = frozen
+                        .structure_id(&ResourceLocationBuf::read(&structure.id).unwrap())
+                        .unwrap();
                     assert!(!matches!(
-                        frozen.structures[id.0 as usize].kind,
+                        frozen.structures()[id.0 as usize].kind,
                         StructureKind::Jigsaw { .. } | StructureKind::Mineshaft { .. }
                     ));
                     assert_eq!(structure.cases.len(), 16, "{}: cases", structure.id);
@@ -364,14 +367,16 @@ mod exhaustive {
                 let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
                     .expect("the structure index");
                 for dumped in sets {
-                    let set = frozen.set_ids[&ResourceLocationBuf::read(&dumped.set).unwrap()];
+                    let set = frozen
+                        .set_id(&ResourceLocationBuf::read(&dumped.set).unwrap())
+                        .unwrap();
                     assert_eq!(dumped.cases.len(), 16, "{}: cases", dumped.set);
                     for (chunk, expected) in &dumped.cases {
                         let ColumnPos { x, z } = *chunk;
                         let label = format!("seed {seed} {} at chunk ({x}, {z})", dumped.set);
                         let ours = index
                             .selected(set, *chunk)
-                            .map(|id| frozen.structures[id.0 as usize].id.to_string());
+                            .map(|id| frozen.structures()[id.0 as usize].id.to_string());
                         assert_eq!(ours, *expected, "{label}");
                         cases += 1;
                         selected += u32::from(ours.is_some());
@@ -400,9 +405,10 @@ mod exhaustive {
                     .map(|(_, structures)| structures.as_slice())
                     .unwrap_or_default();
                 for structure in structures.iter().chain(hardcoded) {
-                    let id =
-                        frozen.structure_ids[&ResourceLocationBuf::read(&structure.id).unwrap()];
-                    let reads_a_height = match &frozen.structures[id.0 as usize].kind {
+                    let id = frozen
+                        .structure_id(&ResourceLocationBuf::read(&structure.id).unwrap())
+                        .unwrap();
+                    let reads_a_height = match &frozen.structures()[id.0 as usize].kind {
                         StructureKind::Jigsaw { config, .. } => {
                             config.project_start_to_heightmap.is_some()
                         }

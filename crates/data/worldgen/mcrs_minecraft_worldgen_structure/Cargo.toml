@@ -35,6 +35,7 @@ mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_key.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_registry_fixtures.workspace = true

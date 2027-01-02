@@ -12,11 +12,11 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_structure_piece::piece::{Junction, SavedPiece, SmallDoor};
-use mcrs_minecraft_worldgen_feature::template::Projection;
+use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, Projection, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::frozen::{
-    ElementId, FrozenElement, FrozenStructure, FrozenStructures, PoolId, StructureId,
-    StructureKind, TemplateId,
+    ElementId, FrozenElement, FrozenStructure, FrozenStructures, FrozenStructuresBuilder,
+    StructureId, StructureKind, TemplateId,
 };
 use mcrs_minecraft_worldgen_structure::orient::Orientation;
 use mcrs_minecraft_worldgen_structure::piece::{
@@ -25,18 +25,19 @@ use mcrs_minecraft_worldgen_structure::piece::{
     MonumentRoomKind, OceanMonumentPiece, Piece, StrongholdKind, StrongholdPiece,
 };
 use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
+use mcrs_minecraft_worldgen_structure::spawn_condition::VariantTables;
 use mcrs_minecraft_worldgen_structure::{MineshaftType, Structure, TerrainAdaptation};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 fn frozen(liquid_settings: LiquidSettings) -> FrozenStructures {
-    let mut frozen = FrozenStructures::default();
+    let mut frozen = FrozenStructuresBuilder::default();
     let house = ResourceLocationBuf::read("minecraft:village/plains/houses/house_1").unwrap();
     let empty = ResourceLocationBuf::read("minecraft:empty").unwrap();
-    frozen.template_ids.insert(house, TemplateId(0));
-    frozen.template_ids.insert(
-        rl!("minecraft:end_city/second_floor_1").to_buf(),
-        TemplateId(1),
-    );
+    for name in [house, rl!("minecraft:end_city/second_floor_1").to_buf()] {
+        frozen
+            .add_template(name, FrozenTemplate::empty(), TemplateManifest::empty())
+            .unwrap();
+    }
     let single = |legacy: bool| FrozenElement::Single {
         template: TemplateId(0),
         legacy,
@@ -44,19 +45,26 @@ fn frozen(liquid_settings: LiquidSettings) -> FrozenStructures {
         projection: Projection::Rigid,
         liquid_settings: None,
     };
-    frozen.elements.push(single(false));
-    frozen.elements.push(single(true));
-    frozen.elements.push(FrozenElement::List {
-        elements: vec![ElementId(1)],
-        projection: Projection::Rigid,
-    });
-    frozen.elements.push(FrozenElement::Single {
-        template: TemplateId(0),
-        legacy: false,
-        processors: Holder::Reference(empty),
-        projection: Projection::TerrainMatching,
-        liquid_settings: Some(LiquidSettings::IgnoreWaterlogging),
-    });
+    frozen.add_element(single(false)).unwrap();
+    frozen.add_element(single(true)).unwrap();
+    frozen
+        .add_element(FrozenElement::List {
+            elements: vec![ElementId(1)],
+            projection: Projection::Rigid,
+        })
+        .unwrap();
+    frozen
+        .add_element(FrozenElement::Single {
+            template: TemplateId(0),
+            legacy: false,
+            processors: Holder::Reference(empty),
+            projection: Projection::TerrainMatching,
+            liquid_settings: Some(LiquidSettings::IgnoreWaterlogging),
+        })
+        .unwrap();
+    let start_pool = frozen
+        .declare_pool(&ResourceLocationBuf::read("minecraft:p").unwrap())
+        .unwrap();
     let json = format!(
         r##"{{"type":"minecraft:jigsaw","biomes":"#minecraft:is_overworld","spawn_overrides":{{}},"step":"surface_structures","start_pool":"minecraft:p","size":1,"start_height":{{"absolute":0}},"use_expansion_hack":true,"max_distance_from_center":80,"liquid_settings":"{}"}}"##,
         serde_json::to_value(liquid_settings)
@@ -67,29 +75,33 @@ fn frozen(liquid_settings: LiquidSettings) -> FrozenStructures {
     let Structure::Jigsaw { jigsaw, .. } = serde_json::from_str(&json).unwrap() else {
         panic!("the structure is a jigsaw")
     };
-    frozen.structures.push(FrozenStructure {
-        id: ResourceLocationBuf::read("minecraft:village_plains").unwrap(),
-        step: DecorationStep::SurfaceStructures,
-        step_index: 0,
-        adaptation: TerrainAdaptation::BeardThin,
-        biomes: Arc::default(),
-        kind: StructureKind::Jigsaw {
-            start_pool: PoolId(0),
-            config: jigsaw,
-        },
-    });
-    frozen.structures.push(FrozenStructure {
-        id: ResourceLocationBuf::read("minecraft:mineshaft_mesa").unwrap(),
-        step: DecorationStep::UndergroundStructures,
-        step_index: 0,
-        adaptation: TerrainAdaptation::None,
-        biomes: Arc::default(),
-        kind: StructureKind::Mineshaft {
-            mineshaft_type: MineshaftType::Mesa,
-            blocking: Arc::default(),
-        },
-    });
     frozen
+        .add_structure(FrozenStructure {
+            id: ResourceLocationBuf::read("minecraft:village_plains").unwrap(),
+            step: DecorationStep::SurfaceStructures,
+            step_index: 0,
+            adaptation: TerrainAdaptation::BeardThin,
+            biomes: Arc::default(),
+            kind: StructureKind::Jigsaw {
+                start_pool,
+                config: jigsaw,
+            },
+        })
+        .unwrap();
+    frozen
+        .add_structure(FrozenStructure {
+            id: ResourceLocationBuf::read("minecraft:mineshaft_mesa").unwrap(),
+            step: DecorationStep::UndergroundStructures,
+            step_index: 0,
+            adaptation: TerrainAdaptation::None,
+            biomes: Arc::default(),
+            kind: StructureKind::Mineshaft {
+                mineshaft_type: MineshaftType::Mesa,
+                blocking: Arc::default(),
+            },
+        })
+        .unwrap();
+    frozen.build(VariantTables::default())
 }
 
 fn piece(element: u32, projection: Projection) -> Piece {

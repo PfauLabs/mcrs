@@ -42,7 +42,7 @@ use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_structure_piece::piece::Junction;
 use mcrs_minecraft_worldgen_structure::frozen::{
-    DimensionStructureTables, FrozenSet, FrozenStructure, FrozenStructures, SetId, StructureId,
+    DimensionStructureTables, FrozenStructure, SetId, StructureId,
 };
 use mcrs_minecraft_worldgen_structure::locate::{LocatePlacement, MAX_SEARCH_RADIUS, locate};
 use mcrs_minecraft_worldgen_structure::piece::{Piece, Start};
@@ -144,7 +144,7 @@ pub fn origin_needs_spawn(
     let origin = tables
         .live
         .iter()
-        .filter_map(|(set, _)| frozen_set(&tables.frozen, *set))
+        .filter_map(|(set, _)| tables.frozen.set(*set))
         .find(|set| matches!(set.placement, FrozenPlacement::DimensionOrigin));
     match origin {
         Some(set) => Err(OriginNeedsSpawn {
@@ -159,10 +159,6 @@ fn first_free_kind(name: HeightmapName) -> HeightmapKinds {
         HeightmapName::WorldSurfaceWg | HeightmapName::WorldSurface => HeightmapKinds::SURFACE,
         _ => HeightmapKinds::SOLID,
     }
-}
-
-fn frozen_set(frozen: &FrozenStructures, set: SetId) -> Option<&FrozenSet> {
-    frozen.sets.get(usize::from(set.0))
 }
 
 pub struct StructureIndex {
@@ -219,7 +215,7 @@ impl StructureIndex {
 
     #[must_use]
     pub fn structure_named(&self, name: &ResourceLocationBuf) -> Option<StructureId> {
-        self.tables.frozen.structure_ids.get(name).copied()
+        self.tables.frozen.structure_id(name)
     }
 
     #[must_use]
@@ -238,7 +234,7 @@ impl StructureIndex {
     }
 
     pub fn gate(&self, set: SetId, pos: ColumnPos) -> bool {
-        let Some(frozen_set) = frozen_set(&self.tables.frozen, set) else {
+        let Some(frozen_set) = self.tables.frozen.set(set) else {
             return false;
         };
         let excluding = frozen_set.exclusion.map(|(other, _)| other);
@@ -326,7 +322,7 @@ impl StructureIndex {
         let mut candidates = Vec::new();
         for (order, (set, _)) in self.tables.live.iter().enumerate() {
             candidates.clear();
-            let Some(frozen_set) = frozen_set(frozen, *set) else {
+            let Some(frozen_set) = frozen.set(*set) else {
                 continue;
             };
             let placement = &frozen_set.placement;
@@ -571,17 +567,13 @@ impl StructureIndex {
     ) -> Option<(StructureId, Site)> {
         let frozen = &self.tables.frozen;
         let mut accepted = None;
-        let structure = select_with_removal(
-            self.seed,
-            chunk,
-            &frozen_set(frozen, set)?.entries,
-            |structure| {
+        let structure =
+            select_with_removal(self.seed, chunk, &frozen.set(set)?.entries, |structure| {
                 accepted = self
                     .site_in(view, chunk, structure)
                     .filter(|site| site.biome_ok);
                 accepted.is_some()
-            },
-        )?;
+            })?;
         Some((structure, accepted?))
     }
 
@@ -609,13 +601,13 @@ impl StructureIndex {
                         }
                     }
                     None => {
-                        placements.extend(frozen_set(&self.tables.frozen, *set).map(
-                            |frozen_set| LocatePlacement {
+                        placements.extend(self.tables.frozen.set(*set).map(|frozen_set| {
+                            LocatePlacement {
                                 set: *set,
                                 placement: &frozen_set.placement,
                                 structures: vec![structure],
-                            },
-                        ));
+                            }
+                        }));
                     }
                 }
             }
@@ -649,7 +641,7 @@ fn ring_sets(
         .live
         .iter()
         .filter_map(|(set, _)| {
-            let frozen_set = frozen_set(frozen, *set)?;
+            let frozen_set = frozen.set(*set)?;
             let FrozenPlacement::ConcentricRings {
                 distance,
                 spread,

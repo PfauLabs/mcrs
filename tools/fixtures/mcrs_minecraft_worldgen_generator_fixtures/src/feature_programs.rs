@@ -123,7 +123,7 @@ pub fn try_build_program(
 ) -> Result<FeatureProgram, mcrs_minecraft_worldgen_feature::compile::FeatureCompileError> {
     let placed: Vec<StructureId> = structures.map_or_else(Vec::new, |frozen| {
         (0..=u16::MAX)
-            .take(frozen.structures.len())
+            .take(frozen.structures().len())
             .map(StructureId)
             .collect()
     });

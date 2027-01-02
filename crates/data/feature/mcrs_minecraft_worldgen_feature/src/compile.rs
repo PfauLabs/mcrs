@@ -35,6 +35,8 @@ pub enum FeatureCompileError {
     UnknownPlacedFeatureTag(ResourceLocationBuf),
     #[error("unknown template: {0}")]
     UnknownTemplate(ResourceLocationBuf),
+    #[error("template number {0} is not in the frozen tables")]
+    UnknownTemplateNumber(u32),
     #[error("unknown processor list: {0}")]
     UnknownProcessorList(ResourceLocationBuf),
     #[error("unknown block state provider: {0}")]
