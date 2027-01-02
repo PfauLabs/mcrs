@@ -90,9 +90,11 @@ fn sha256_hex(table: &[f32]) -> String {
 #[test]
 fn sine_tables_match_the_artefact() {
     let artefact = &ARTEFACT.sine_table;
-    let current = trig::sine_table();
-    assert_eq!(current.len(), artefact.entries);
-    assert_eq!(sha256_hex(current), artefact.sha256_of_le_bits);
+    let step = std::f64::consts::TAU / artefact.entries as f64;
+    let current: Vec<f32> = (0..artefact.entries)
+        .map(|index| Sine::Nearest.sin(index as f64 * step))
+        .collect();
+    assert_eq!(sha256_hex(&current), artefact.sha256_of_le_bits);
     for (index, bits) in &artefact.probes {
         assert!(same_f32(current[*index], bits), "sine_table probe {index}");
     }

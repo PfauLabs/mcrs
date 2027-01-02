@@ -55,11 +55,6 @@ impl VoxelShape {
     }
 
     #[inline]
-    pub fn is_empty(&self) -> bool {
-        matches!(self.repr, ShapeRepr::Empty)
-    }
-
-    #[inline]
     pub fn occludes_full_block(&self) -> bool {
         self.occludes_full_block
     }

@@ -21,7 +21,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::{ChunkData, LightData};
 use mcrs_minecraft_protocol_field::ByteAngle;
-use mcrs_minecraft_text::{Color, RgbColor};
+use mcrs_minecraft_text::{Color, NamedColor, RgbColor};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 const BLOCK_STATE_COUNT: usize = 40_000;
@@ -276,7 +276,7 @@ fn bench_codec(c: &mut Criterion) {
         b.iter(|| BlockPos::from(black_box(position)));
     });
     for (name, color) in [
-        ("named_color_encode", Color::GOLD),
+        ("named_color_encode", Color::Named(NamedColor::Gold)),
         ("rgb_color_encode", rgb),
     ] {
         group.bench_function(name, |b| {

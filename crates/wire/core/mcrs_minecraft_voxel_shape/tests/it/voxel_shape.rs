@@ -82,7 +82,7 @@ fn stacked_slabs_occlude_only_where_a_solid_face_meets_the_seam() {
 #[test]
 fn from_boxes_canonicalises_the_two_singleton_cases() {
     let empty = VoxelShape::from_boxes(&[]);
-    assert!(empty.is_empty());
+    assert!(matches!(empty.repr, ShapeRepr::Empty));
     assert!(!empty.occludes_full_block());
 
     let cube = VoxelShape::from_boxes(&[aabb([0.0, 0.0, 0.0], [1.0, 1.0, 1.0])]);
@@ -115,7 +115,7 @@ fn a_box_reaching_outside_the_unit_cube_is_clipped() {
 #[test]
 fn a_degenerate_box_contributes_nothing() {
     let flat = VoxelShape::from_boxes(&[aabb([0.0, 0.0, 0.0], [1.0, 0.0, 1.0])]);
-    assert!(flat.is_empty());
+    assert!(matches!(flat.repr, ShapeRepr::Empty));
 }
 
 #[test]

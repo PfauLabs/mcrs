@@ -21,6 +21,7 @@ use mcrs_minecraft_item_tooltip::append_tooltip_parts;
 use mcrs_minecraft_registry_fixtures::registry_id;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::Color;
+use mcrs_minecraft_text::NamedColor;
 use mcrs_minecraft_text::Style;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text::TranslateArg;
@@ -255,7 +256,9 @@ fn plain_cases() -> Vec<Case> {
                 .child(Text::text("first")),
             Text::default()
                 .styled(Style::new().color(Color::DARK_PURPLE).italic())
-                .child(Text::text("second").styled(Style::new().color(Color::GOLD))),
+                .child(
+                    Text::text("second").styled(Style::new().color(Color::Named(NamedColor::Gold))),
+                ),
         ],
     );
     with_lore.stack = stone_with(LORE);

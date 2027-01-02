@@ -179,11 +179,6 @@ impl DirectionSet {
     }
 
     #[inline]
-    pub fn extend(&mut self, other: DirectionSet) {
-        self.0 |= other.0;
-    }
-
-    #[inline]
     pub fn remove(&mut self, direction: Direction) {
         self.0 &= !(1 << direction as u8);
     }
@@ -191,11 +186,6 @@ impl DirectionSet {
     #[inline]
     pub fn contains(&self, direction: Direction) -> bool {
         self.0 & (1 << direction as u8) != 0
-    }
-
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.0 == 0
     }
 }
 

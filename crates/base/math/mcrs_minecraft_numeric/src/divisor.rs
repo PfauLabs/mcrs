@@ -92,12 +92,6 @@ impl Divisor<NonZeroUsize> {
 
     #[inline]
     #[must_use]
-    pub const fn get(self) -> NonZeroUsize {
-        self.0
-    }
-
-    #[inline]
-    #[must_use]
     pub fn div_ceil(self, value: usize) -> usize {
         value / self.0 + usize::from(value % self.0 != 0)
     }
