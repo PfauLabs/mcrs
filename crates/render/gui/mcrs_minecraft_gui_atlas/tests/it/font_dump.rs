@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use crate::corpus::font_of_one_provider;
 use mcrs_minecraft_font::{Font, FontOptions, ImageSource, Span, Toggle, Weight};
 use mcrs_minecraft_gui_atlas::inflate_zip;
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use mcrs_minecraft_resource_fixtures::resource_set;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -80,7 +80,7 @@ static DUMP: LazyLock<Option<Dump>> =
 static FONTS: LazyLock<Option<[Font; 3]>> = LazyLock::new(|| {
     let load = |uniform, jp| {
         Font::load(
-            ResourceSet::corpus().ok()?.files(),
+            resource_set().files(),
             FontOptions { uniform, jp },
             inflate_zip,
         )

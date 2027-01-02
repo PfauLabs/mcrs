@@ -6,6 +6,7 @@ use mcrs_minecraft_entity_library::{
     TickRecord, f16_up,
 };
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
+use mcrs_minecraft_resource_fixtures::entity_pack;
 use wgpu::CommandEncoderDescriptor;
 use wgpu::SamplerDescriptor;
 use wgpu::TextureViewDescriptor;
@@ -23,7 +24,7 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
         eprintln!("skipped: no adapter, the figure view test needs a GPU");
         return;
     };
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let steve = TextureImage {
         identifier: "minecraft:entity/player/wide/steve".into(),
         width: std::num::NonZero::new(SIDE).unwrap(),

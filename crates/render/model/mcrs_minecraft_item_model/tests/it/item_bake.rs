@@ -1,6 +1,7 @@
 use mcrs_minecraft_item_model::item_model_bake::{BakedItems, BakedNode, ItemModels, bake_all};
 use mcrs_minecraft_item_model::item_model_error::ItemProblemCause;
 use mcrs_minecraft_model_file::content_error::{ContentError, ContentErrorKind};
+use mcrs_minecraft_resource_fixtures::resource_set;
 use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_resource_set::sprite_atlas::MISSING_SPRITE;
@@ -47,7 +48,7 @@ fn drawn_by(models: &ItemModels, id_of: &mut impl FnMut(&str) -> u16, id: &str) 
 
 #[test]
 fn each_item_bakes_on_its_own() {
-    let corpus = ResourceSet::corpus().unwrap();
+    let corpus = resource_set();
     let copied = [
         "minecraft/textures/item/stick.png",
         "minecraft/textures/item/apple.png",

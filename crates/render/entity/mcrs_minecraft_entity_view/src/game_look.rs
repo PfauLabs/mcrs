@@ -64,8 +64,8 @@ mod tests {
         Coverage, Declaration, Entry, Registries, RegistriesBuilder, RegistryInput, Source,
     };
     use mcrs_minecraft_resource::ResourceLocationBuf;
+    use mcrs_minecraft_resource_fixtures::resource_set;
     use mcrs_minecraft_resource_id::Id;
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use mcrs_minecraft_variant_file::variant::PigVariantFile;
 
     use super::*;
@@ -111,7 +111,7 @@ mod tests {
 
     fn app(registries: &Registries) -> App {
         let properties = host_properties().unwrap();
-        let resources = ResourceSet::corpus().unwrap();
+        let resources = resource_set();
         let assets = EntityAssets::build(resources, registries, &properties, 2048, 1);
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, EntityViewPlugin))

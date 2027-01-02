@@ -7,7 +7,7 @@ use mcrs_minecraft_entity_animation::{
 use mcrs_minecraft_entity_library::{
     EntityLibrary, EntityPack, InputFrame, StateRecord, input_record,
 };
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use mcrs_minecraft_resource_fixtures::resource_set;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
 
@@ -158,10 +158,7 @@ fn benches(c: &mut Criterion) {
         "test:mob",
         WeightInputs::Held,
     );
-    let Ok(resources) = ResourceSet::corpus() else {
-        return;
-    };
-    let shipped = EntityPack::read(resources.files(), &PropertyDeclarations::default());
+    let shipped = EntityPack::read(resource_set().files(), &PropertyDeclarations::default());
     let player = "minecraft:player";
     bench_rig(c, "player", &shipped, player, WeightInputs::Held);
     bench_rig(

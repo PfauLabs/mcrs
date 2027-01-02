@@ -62,7 +62,7 @@ use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_motion_state::{Age, Rotation, Transform};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_render_format::FrameView;
-use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use mcrs_minecraft_resource_fixtures::resource_set;
 use wgpu::CommandEncoderDescriptor;
 use wgpu::PipelineCompilationOptions;
 use wgpu::TextureViewDescriptor;
@@ -99,7 +99,7 @@ fn random(state: &mut u64) -> f32 {
 /// The app of the main world with the entity assets of the corpus.
 fn view_app(array_layers: u32) -> App {
     let assets = EntityAssets::build(
-        ResourceSet::corpus().unwrap(),
+        resource_set(),
         test_registries(),
         &host_properties().unwrap(),
         array_layers,

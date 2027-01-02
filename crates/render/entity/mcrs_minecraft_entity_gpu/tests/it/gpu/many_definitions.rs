@@ -5,9 +5,10 @@ use mcrs_minecraft_entity_gpu::{
     EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer, tables_fit,
 };
 use mcrs_minecraft_entity_library::{
-    CULL_FULL_RIG_ONLY, Capacities, DefinitionSource, EntityLibrary, EntityPack, StateRecord,
+    CULL_FULL_RIG_ONLY, Capacities, DefinitionSource, EntityLibrary, StateRecord,
 };
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
+use mcrs_minecraft_resource_fixtures::entity_pack;
 
 const DEFINITIONS: usize = 20;
 const OVERFLOW: usize = 5;
@@ -62,7 +63,7 @@ fn more_than_sixteen_definitions_cull_bucket_pose_and_expand() {
         eprintln!("skipped: no adapter, the many definitions test needs a GPU");
         return;
     };
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let base = pack.sources();
     let (pig_index, _) = pack.entity("minecraft:pig").unwrap();
     let (frog_index, _) = pack.entity("minecraft:frog").unwrap();
@@ -144,7 +145,7 @@ fn a_rig_without_room_for_its_bones_is_not_in_the_visible_list() {
         eprintln!("skipped: no adapter, the bone overflow test needs a GPU");
         return;
     };
-    let pack = EntityPack::corpus().unwrap();
+    let pack = entity_pack();
     let library = EntityLibrary::build(&pack.sources(), &[support::white_texture()], 2048);
     let (pig_index, _) = pack.entity("minecraft:pig").unwrap();
     let pig_model = library.definitions[pig_index]
@@ -184,7 +185,7 @@ fn a_library_with_more_bones_than_a_uniform_table_poses_its_last_definition() {
         eprintln!("skipped: no adapter, the bone table test needs a GPU");
         return;
     };
-    let base = EntityPack::corpus().unwrap().sources();
+    let base = entity_pack().sources();
     let (source, alone) = base
         .iter()
         .map(|source| {

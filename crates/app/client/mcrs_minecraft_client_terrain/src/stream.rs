@@ -380,7 +380,7 @@ mod tests {
     use mcrs_minecraft_registry_receive::Received;
     use mcrs_minecraft_render_sprites::SpriteBudget;
     use mcrs_minecraft_render_terrain::{Placement, Upload};
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+    use mcrs_minecraft_resource_fixtures::shared_resource_set;
     use mcrs_minecraft_volume::ColumnLayout;
 
     fn session(edit: impl FnOnce(&mut Received)) -> CurrentRegistries {
@@ -440,7 +440,7 @@ mod tests {
                 "the colormaps are read from the pack, which is not in yet"
             );
 
-            app.insert_resource(ActiveResourceSet(ResourceSet::shared_corpus().unwrap()));
+            app.insert_resource(ActiveResourceSet(shared_resource_set()));
             app.update();
             let tints = app.world().resource::<BiomeTints>().clone();
             fn biomes(set: &CurrentRegistries) -> &mcrs_minecraft_registries::Registry<BiomeFile> {
