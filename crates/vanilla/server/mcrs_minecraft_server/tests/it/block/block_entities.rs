@@ -397,11 +397,11 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
     const CHEST: &str = "minecraft:chest";
     let pos = generated_nest().position();
     let mut server = server();
-    let mut spawner = |state| part_state(&mut server, SPAWNER, &[("trial_spawner_state", state)]);
-    let [waiting, active] = ["waiting_for_players", "active"].map(&mut spawner);
-    let chest = default_state(&mut server, CHEST);
-    let turned = part_state(&mut server, CHEST, &[("facing", "south")]);
-    let stone = default_state(&mut server, "minecraft:stone");
+    let spawner = |state| part_state(SPAWNER, &[("trial_spawner_state", state)]);
+    let [waiting, active] = ["waiting_for_players", "active"].map(spawner);
+    let chest = default_state(CHEST);
+    let turned = part_state(CHEST, &[("facing", "south")]);
+    let stone = default_state("minecraft:stone");
     breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
 
     let mut spawns = Compound::new();
@@ -432,15 +432,17 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
         (CHEST, chest, turned, clients, everyone, None),
     ];
     for (id, from, to, flags, audience, data) in cases {
-        write_block(server.world(), pos, from, clients);
+        server.at_tick_start(move |world| write_block(world, pos, from, clients));
         ticks(&mut server, 2);
         let saved = saved_block_entities(&saved_column(vec![positioned(id)])).unwrap();
-        for entry in saved {
-            place_block_entity(server.world(), entry);
-        }
+        server.at_tick_start(move |world| {
+            for entry in saved {
+                place_block_entity(world, entry);
+            }
+        });
         ticks(&mut server, 2);
 
-        write_block(server.world(), pos, to, flags);
+        server.at_tick_start(move |world| write_block(world, pos, to, flags));
         let sent: Vec<(ColumnAudience, Sent)> = ticks(&mut server, 2)
             .into_iter()
             .filter_map(|out| match out {
@@ -463,7 +465,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
             .map(|sent| (audience, sent))
             .collect();
         assert_eq!(sent, expected, "{id} {from:?} -> {to:?} {flags:?}");
-        write_block(server.world(), pos, BlockStateId::AIR, clients);
+        server.at_tick_start(move |world| write_block(world, pos, BlockStateId::AIR, clients));
         ticks(&mut server, 2);
     }
 }
