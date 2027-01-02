@@ -1,4 +1,5 @@
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
 use bevy::input::InputPlugin;
@@ -18,10 +19,11 @@ use crate::local_world::LocalWorld;
 
 const FRAME: Duration = Duration::from_millis(30);
 const TICK: Duration = Duration::from_millis(50);
-const SERVER_TICKS: u64 = 10;
+const SERVER_TICKS: u32 = 10;
 
 static GAME_TIME: AtomicI64 = AtomicI64::new(0);
-static SERVER_TICK_COUNT: AtomicU64 = AtomicU64::new(0);
+static SERVER_TICK_COUNT: Mutex<u32> = Mutex::new(0);
+static SERVER_TICKED: Condvar = Condvar::new();
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ClientSide {
@@ -61,7 +63,8 @@ fn mirror_game_time(time: Option<Res<GameTime>>) {
 }
 
 fn count_server_tick() {
-    SERVER_TICK_COUNT.fetch_add(1, Ordering::SeqCst);
+    *SERVER_TICK_COUNT.lock().unwrap() += 1;
+    SERVER_TICKED.notify_all();
 }
 
 fn add_screens(app: &mut App) {
@@ -70,30 +73,36 @@ fn add_screens(app: &mut App) {
         .insert_resource(Time::<Fixed>::from_duration(TICK));
 }
 
-fn pass_server_ticks(app: &mut App) -> u32 {
-    let target = SERVER_TICK_COUNT.load(Ordering::SeqCst) + SERVER_TICKS;
-    let mut frames = 0;
-    while SERVER_TICK_COUNT.load(Ordering::SeqCst) < target {
-        std::thread::sleep(Duration::from_millis(5));
+fn wait_for_server_tick(tick: u32) {
+    let count = SERVER_TICK_COUNT.lock().unwrap();
+    drop(
+        SERVER_TICKED
+            .wait_while(count, |count| *count < tick)
+            .unwrap(),
+    );
+}
+
+fn pass_server_ticks(app: &mut App) {
+    let start = *SERVER_TICK_COUNT.lock().unwrap();
+    for tick in 1..=SERVER_TICKS {
+        wait_for_server_tick(start + tick);
         app.update();
-        frames += 1;
     }
-    frames
 }
 
 fn assert_both_tick(app: &mut App, phase: &str) {
     let before = Sides::read(app);
-    let frames = pass_server_ticks(app);
+    pass_server_ticks(app);
     let after = Sides::read(app);
     assert!(
-        after.game_time - before.game_time >= i64::try_from(SERVER_TICKS / 2).unwrap(),
+        after.game_time - before.game_time >= i64::from(SERVER_TICKS / 2),
         "{phase}: the server runs game ticks, from {before:?} to {after:?}"
     );
-    let most = (FRAME * frames).as_millis() / TICK.as_millis() + 1;
+    let most = (FRAME * SERVER_TICKS).as_millis() / TICK.as_millis() + 1;
     let ticks = after.client.gui_tick - before.client.gui_tick;
     assert!(
         ticks > 0 && u128::from(ticks) <= most,
-        "{phase}: the client runs {ticks} world ticks in {frames} frames, at most {most}"
+        "{phase}: the client runs {ticks} world ticks in {SERVER_TICKS} frames, at most {most}"
     );
 }
 
