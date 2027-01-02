@@ -11,7 +11,6 @@ use mcrs_minecraft_environment_attribute::{ModifierText, ValueText};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_text_flatten::NoHost;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
 
 pub(crate) fn add(app: &mut App) {
@@ -62,7 +61,7 @@ fn lines(attribute: EnvironmentAttribute, trace: &AttributeTrace) -> impl Iterat
     let first = format!(
         "{} = {}",
         attribute.as_static_str(),
-        ValueText::new(&trace.value, &NoHost)
+        ValueText::new(&trace.value)
     );
     std::iter::once(first).chain(trace.rows.iter().map(row_line))
 }
@@ -76,9 +75,9 @@ fn row_line(row: &TraceRow) -> String {
     if let Some(modifier) = &row.modifier {
         line.push_str(&format!(
             " {}",
-            ModifierText::new(modifier.operation, &modifier.argument, &NoHost)
+            ModifierText::new(modifier.operation, &modifier.argument)
         ));
     }
-    line.push_str(&format!(" -> {}", ValueText::new(&row.value, &NoHost)));
+    line.push_str(&format!(" -> {}", ValueText::new(&row.value)));
     line
 }

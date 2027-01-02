@@ -325,12 +325,7 @@ fn joined(first: VarInt, second: VarInt) -> Joined {
 }
 
 fn insert_before_packet(buf: &mut Vec<u8>, start: usize, (prefix, width): Joined) {
-    let end = buf.len();
-    buf.resize(end + width, 0);
-    buf.copy_within(start..end, start + width);
-    if let (Some(slot), Some(prefix)) = (buf.get_mut(start..start + width), prefix.get(..width)) {
-        slot.copy_from_slice(prefix);
-    }
+    buf.splice(start..start, prefix.into_iter().take(width));
 }
 
 pub fn split_frame(buf: &mut BytesMut) -> Result<Bytes, FrameError> {

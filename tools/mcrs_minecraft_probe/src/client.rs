@@ -647,7 +647,7 @@ async fn send_click(
         .context("the state id offset overflows")?;
     let clicked = Clicked::from(click.slot);
     anyhow::ensure!(
-        i16::try_from(clicked).ok() == Some(click.slot),
+        clicked.index() == Some(click.slot),
         "the slot {} has no click on the wire",
         click.slot
     );

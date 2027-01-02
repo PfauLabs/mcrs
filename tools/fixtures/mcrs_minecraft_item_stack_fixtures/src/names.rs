@@ -76,12 +76,14 @@ fn tag_paths(table: NameTable) -> &'static [&'static str] {
 }
 
 pub(crate) fn tag_id_of(table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+    index_of(tag_paths(table), name)
+}
+
+pub(crate) fn index_of(paths: &[&str], name: ResourceLocation<'_>) -> Option<u16> {
     if name.namespace() != "minecraft" {
         return None;
     }
-    let index = tag_paths(table)
-        .iter()
-        .position(|path| *path == name.path())?;
+    let index = paths.iter().position(|path| *path == name.path())?;
     u16::try_from(index).ok()
 }
 

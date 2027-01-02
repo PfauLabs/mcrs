@@ -42,7 +42,7 @@ impl RecordedStats {
             Some(InstanceModifier::transient(&AttributeModifier {
                 id: ResourceLocation::read(&modifier.id).ok()?,
                 amount: modifier.amount,
-                operation: ModifierOperation::try_from(modifier.operation).ok()?,
+                operation: ModifierOperation::from_id(modifier.operation)?,
             }))
         });
         let edits = std::iter::once(InstanceEdit::SetBase(recorded.base))

@@ -4,7 +4,8 @@ use std::time::Instant;
 use glam::DVec3;
 use serde::Serialize;
 
-use crate::{TickMetric, TickWindow, mean, nearest_rank, round};
+use crate::{TickMetric, TickWindow, mean, nearest_rank};
+use mcrs_process_usage::round;
 
 use crate::bench::adapter::Target;
 use crate::bench::phase::Phase;

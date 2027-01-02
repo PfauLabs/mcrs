@@ -669,11 +669,19 @@ impl Backoff {
     }
 
     fn wait(&mut self) {
-        if self.due {
-            std::thread::sleep(self.next);
-            self.next = (self.next * 2).min(MAX_BACKOFF);
-            self.due = false;
+        if let Some(delay) = self.take_delay() {
+            std::thread::sleep(delay);
         }
+    }
+
+    fn take_delay(&mut self) -> Option<Duration> {
+        if !self.due {
+            return None;
+        }
+        let delay = self.next;
+        self.next = (delay * 2).min(MAX_BACKOFF);
+        self.due = false;
+        Some(delay)
     }
 
     fn reset(&mut self) {
@@ -745,7 +753,6 @@ mod tests {
     use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::time::Instant;
 
     use crate::fonts::{FontHint, is_texture};
     use crate::schedule::{ASSETS, DIRECTORY, FONTS, HINTED_FONTS, REST, TEXTURES};
@@ -1215,16 +1222,14 @@ mod tests {
     }
 
     #[test]
-    fn a_backoff_waits_the_delay_it_was_given_and_doubles_it() {
+    fn a_backoff_waits_once_per_failure_and_doubles_the_delay() {
         let mut backoff = Backoff::new(Duration::from_millis(7));
 
         let first = backoff.failed("unreachable");
-        let started = Instant::now();
-        backoff.wait();
-        let waited = started.elapsed();
+        let delays = [backoff.take_delay(), backoff.take_delay()];
         let second = backoff.failed("unreachable");
 
-        assert!(waited >= Duration::from_millis(7), "{waited:?}");
+        assert_eq!(delays, [Some(Duration::from_millis(7)), None]);
         assert_eq!(
             [first, second],
             [

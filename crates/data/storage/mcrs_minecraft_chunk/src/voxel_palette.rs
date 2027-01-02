@@ -29,6 +29,11 @@ impl ChunkBlocks {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Hash, Debug)]
 pub struct VoxelId(pub u16);
 
+impl VoxelId {
+    pub const UNLOADED: Self = Self(u16::MAX);
+    pub const OUTSIDE: Self = Self(u16::MAX - 1);
+}
+
 impl From<u16> for VoxelId {
     #[inline]
     fn from(id: u16) -> Self {

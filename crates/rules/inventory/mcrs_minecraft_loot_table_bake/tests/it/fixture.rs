@@ -210,7 +210,7 @@ impl ClockView for Around<'_> {
     }
 }
 
-pub fn roll<W: LootWorld<()>>(
+pub fn roll<W: LootWorld<Entity = ()>>(
     loot: &BakedLoot,
     table: Id<LootTable>,
     context: &LootContext<'_, ()>,

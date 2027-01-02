@@ -289,8 +289,7 @@ impl Clients {
             Action::Console { lines } => self.console(lines, host).await,
             Action::Wait { ms } => {
                 time::sleep(Duration::from_millis(*ms)).await;
-                let events = self.settle(self.sink.quiet).await?;
-                collect_sent(&[], &events, Vec::new())
+                self.finish_checkpoint().await
             }
             Action::AwaitPacket { client, packet } => {
                 self.await_packet(client, packet).await?;

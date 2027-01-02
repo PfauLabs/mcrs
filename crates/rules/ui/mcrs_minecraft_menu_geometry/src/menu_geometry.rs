@@ -154,12 +154,7 @@ const fn generic_rows(rows: u16) -> MenuGeometry {
         TITLE,
     );
     geometry.background = [
-        Some(BackgroundPart::new(
-            texture,
-            TextureRect::new(0, 0, WINDOW_WIDTH, split),
-            GuiPoint::new(0, 0),
-            SheetSize::CONTAINER,
-        )),
+        Some(whole_texture(texture, split)),
         Some(BackgroundPart::new(
             texture,
             TextureRect::new(0, 126, WINDOW_WIDTH, 96),

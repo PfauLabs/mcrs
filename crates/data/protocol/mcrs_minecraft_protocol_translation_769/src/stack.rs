@@ -558,11 +558,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| {
             for _ in 0..*e.length()?.value() {
                 let name = e.read::<&str>()?;
-                let value = e.read::<&str>()?;
-                if let Some(heart) = property(direction, name.value(), value.value()) {
-                    e.replace(&name, &heart.name)?;
-                    e.replace(&value, &heart.value)?;
-                }
+                heart_state(direction, e, &name)?;
             }
             Ok(())
         })
@@ -612,9 +608,17 @@ fn state_matcher(direction: Direction, e: &mut Editor<'_, '_>) -> Result<(), Tra
     if !*e.read::<bool>()?.value() {
         return e.read::<(Option<&str>, Option<&str>)>().map(drop);
     }
+    heart_state(direction, e, &name)
+}
+
+fn heart_state<'a>(
+    direction: Direction,
+    e: &mut Editor<'a, '_>,
+    name: &Part<'a, &'a str>,
+) -> Result<(), TranslateError> {
     let value = e.read::<&str>()?;
     if let Some(heart) = property(direction, name.value(), value.value()) {
-        e.replace(&name, &heart.name)?;
+        e.replace(name, &heart.name)?;
         e.replace(&value, &heart.value)?;
     }
     Ok(())

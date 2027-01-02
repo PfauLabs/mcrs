@@ -20,6 +20,7 @@ use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec as shape_codec;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entries {
@@ -253,12 +254,8 @@ fn write_prefixed_value<L: NameIds + IdNames>(
     let start = output.len();
     write_value(value, names, output)?;
     let length = output.len().saturating_sub(start);
-    let before = output.len();
-    put_length(output, length)?;
-    let size = output.len().saturating_sub(before);
-    if let Some(tail) = output.get_mut(start..) {
-        tail.rotate_right(size);
-    }
+    let length = VarInt(i32::try_from(length).map_err(|_| WireError::TooLong)?).to_bytes();
+    output.splice(start..start, length.as_slice().iter().copied());
     Ok(())
 }
 

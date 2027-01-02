@@ -7,6 +7,7 @@ use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use crate::editor::Editor;
 use crate::editor::Edits;
 use crate::frame::Frame;
+use crate::translate_error::MALFORMED;
 use crate::translate_error::Malformed;
 use crate::translate_error::TranslateError;
 
@@ -129,6 +130,15 @@ pub(crate) fn seal(record: &mut [u8]) -> Result<(), TranslateError> {
     let packet = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
     *length = packet.to_be_bytes();
     Ok(())
+}
+
+pub fn read_length(input: &mut &[u8]) -> Result<usize, TranslateError> {
+    let raw = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
+    usize::try_from(raw).map_err(|_| MALFORMED)
+}
+
+pub fn put_value(out: &mut Vec<u8>, value: &impl Encode) -> Result<(), TranslateError> {
+    value.encode(out).map_err(|_| TranslateError::Internal)
 }
 
 pub fn put_raw(buf: &mut impl BufMut, packet: &[u8]) -> Result<(), TranslateError> {

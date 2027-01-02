@@ -3,7 +3,7 @@ use std::sync::{Arc, OnceLock};
 use glam::Vec3;
 use mcrs_minecraft_chunk::{ChunkBlocks, LightLayer, PalettedContainer, SectionStates, VoxelId};
 use mcrs_minecraft_core::{Direction, LightLevel};
-use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry};
 use mcrs_minecraft_light_engine::epoch::EpochStats;
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
@@ -74,24 +74,18 @@ fn shaped(shape: &'static VoxelShape) -> LightProperties {
 }
 
 pub fn registry() -> Arc<LightRegistry> {
-    Arc::new(LightRegistry::new(
-        vec![
-            LightProperties::AIR,
-            LightProperties::SOLID,
-            LightProperties::AIR,
-            transparent(1),
-            transparent(1),
-            transparent(15),
-            emitter(14),
-            emitter(15),
-            shaped(bottom_slab_shape()),
-            shaped(top_slab_shape()),
-        ],
-        SpecialBlocks {
-            unloaded: STONE,
-            outside: AIR,
-        },
-    ))
+    Arc::new(LightRegistry::new(vec![
+        LightProperties::AIR,
+        LightProperties::SOLID,
+        LightProperties::AIR,
+        transparent(1),
+        transparent(1),
+        transparent(15),
+        emitter(14),
+        emitter(15),
+        shaped(bottom_slab_shape()),
+        shaped(top_slab_shape()),
+    ]))
 }
 
 pub fn offset(pos: BlockPos, dir: Direction) -> BlockPos {
@@ -137,11 +131,11 @@ impl LightWorldExt for LightWorld {
 
     fn block_at(&self, pos: BlockPos) -> VoxelId {
         if self.bounds().is_outside(pos.y) {
-            return self.registry().outside();
+            return VoxelId::OUTSIDE;
         }
         match self.section(SectionPos::from(pos)) {
             Some(section) => section.blocks.get_local(LocalPos::from(pos)).into(),
-            None => self.registry().unloaded(),
+            None => VoxelId::UNLOADED,
         }
     }
 }

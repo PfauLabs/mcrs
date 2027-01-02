@@ -1,3 +1,4 @@
+use anyhow::Context;
 use mcrs_minecraft_dev_machine::workspace_root;
 
 use glam::{DMat3, DMat4, DVec3};
@@ -22,7 +23,62 @@ pub(crate) const DYES: [&str; 16] = [
     "black",
 ];
 
-const HORIZONTAL: [&str; 4] = ["north", "south", "west", "east"];
+const HORIZONTAL: [Facing; 4] = [Facing::North, Facing::South, Facing::West, Facing::East];
+
+#[derive(Clone, Copy)]
+enum Facing {
+    North,
+    South,
+    West,
+    East,
+}
+
+impl Facing {
+    fn name(self) -> &'static str {
+        match self {
+            Self::North => "north",
+            Self::South => "south",
+            Self::West => "west",
+            Self::East => "east",
+        }
+    }
+
+    fn yaw(self) -> f64 {
+        match self {
+            Self::South => 0.0,
+            Self::West => 90.0,
+            Self::North => 180.0,
+            Self::East => 270.0,
+        }
+    }
+
+    fn step(self) -> (f64, f64) {
+        match self {
+            Self::North => (0.0, -1.0),
+            Self::South => (0.0, 1.0),
+            Self::East => (1.0, 0.0),
+            Self::West => (-1.0, 0.0),
+        }
+    }
+
+    fn opposite(self) -> Self {
+        match self {
+            Self::North => Self::South,
+            Self::South => Self::North,
+            Self::East => Self::West,
+            Self::West => Self::East,
+        }
+    }
+
+    fn clockwise(self) -> Self {
+        match self {
+            Self::North => Self::East,
+            Self::East => Self::South,
+            Self::South => Self::West,
+            Self::West => Self::North,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Literal {
@@ -49,65 +105,90 @@ pub struct GeometrySource {
     pub pose: Option<&'static str>,
 }
 
+const CHEST: GeometrySource = rest("chest", "minecraft:chest", "main");
+const DOUBLE_CHEST_LEFT: GeometrySource =
+    rest("double_chest_left", "minecraft:double_chest_left", "main");
+const DOUBLE_CHEST_RIGHT: GeometrySource =
+    rest("double_chest_right", "minecraft:double_chest_right", "main");
+const SHULKER_BOX: GeometrySource = rest("shulker_box", "minecraft:shulker_box", "main");
+const STANDING_BANNER: GeometrySource =
+    rest("standing_banner", "minecraft:standing_banner", "main");
+const STANDING_BANNER_FLAG: GeometrySource = posed(
+    "standing_banner.flag",
+    "minecraft:standing_banner",
+    "flag",
+    "banner_flag",
+);
+const WALL_BANNER: GeometrySource = rest("wall_banner", "minecraft:wall_banner", "main");
+const WALL_BANNER_FLAG: GeometrySource = posed(
+    "wall_banner.flag",
+    "minecraft:wall_banner",
+    "flag",
+    "banner_flag",
+);
+const SKELETON_SKULL: GeometrySource = rest("skeleton_skull", "minecraft:skeleton_skull", "main");
+const WITHER_SKELETON_SKULL: GeometrySource = rest(
+    "wither_skeleton_skull",
+    "minecraft:wither_skeleton_skull",
+    "main",
+);
+const ZOMBIE_HEAD: GeometrySource = rest("zombie_head", "minecraft:zombie_head", "main");
+const CREEPER_HEAD: GeometrySource = rest("creeper_head", "minecraft:creeper_head", "main");
+const PIGLIN_HEAD: GeometrySource = posed(
+    "piglin_head",
+    "minecraft:piglin_head",
+    "main",
+    "piglin_head",
+);
+const DRAGON_SKULL: GeometrySource = posed(
+    "dragon_skull",
+    "minecraft:dragon_skull",
+    "main",
+    "dragon_head",
+);
+const PLAYER_HEAD: GeometrySource = rest("player_head", "minecraft:player_head", "main");
+const DECORATED_POT_BASE: GeometrySource =
+    rest("decorated_pot_base", "minecraft:decorated_pot_base", "main");
+const DECORATED_POT_SIDES: GeometrySource = rest(
+    "decorated_pot_sides",
+    "minecraft:decorated_pot_sides",
+    "main",
+);
+const ENCHANTING_TABLE_BOOK: GeometrySource = posed(
+    "book.enchanting_table_book",
+    "minecraft:book",
+    "main",
+    "enchanting_table_book",
+);
+const LECTERN_BOOK: GeometrySource = posed(
+    "book.lectern_book",
+    "minecraft:book",
+    "main",
+    "lectern_book",
+);
+const BELL: GeometrySource = rest("bell", "minecraft:bell", "main");
+
 pub const GEOMETRIES: [GeometrySource; 20] = [
-    rest("chest", "minecraft:chest", "main"),
-    rest("double_chest_left", "minecraft:double_chest_left", "main"),
-    rest("double_chest_right", "minecraft:double_chest_right", "main"),
-    rest("shulker_box", "minecraft:shulker_box", "main"),
-    rest("standing_banner", "minecraft:standing_banner", "main"),
-    posed(
-        "standing_banner.flag",
-        "minecraft:standing_banner",
-        "flag",
-        "banner_flag",
-    ),
-    rest("wall_banner", "minecraft:wall_banner", "main"),
-    posed(
-        "wall_banner.flag",
-        "minecraft:wall_banner",
-        "flag",
-        "banner_flag",
-    ),
-    rest("skeleton_skull", "minecraft:skeleton_skull", "main"),
-    rest(
-        "wither_skeleton_skull",
-        "minecraft:wither_skeleton_skull",
-        "main",
-    ),
-    rest("zombie_head", "minecraft:zombie_head", "main"),
-    rest("creeper_head", "minecraft:creeper_head", "main"),
-    posed(
-        "piglin_head",
-        "minecraft:piglin_head",
-        "main",
-        "piglin_head",
-    ),
-    posed(
-        "dragon_skull",
-        "minecraft:dragon_skull",
-        "main",
-        "dragon_head",
-    ),
-    rest("player_head", "minecraft:player_head", "main"),
-    rest("decorated_pot_base", "minecraft:decorated_pot_base", "main"),
-    rest(
-        "decorated_pot_sides",
-        "minecraft:decorated_pot_sides",
-        "main",
-    ),
-    posed(
-        "book.enchanting_table_book",
-        "minecraft:book",
-        "main",
-        "enchanting_table_book",
-    ),
-    posed(
-        "book.lectern_book",
-        "minecraft:book",
-        "main",
-        "lectern_book",
-    ),
-    rest("bell", "minecraft:bell", "main"),
+    CHEST,
+    DOUBLE_CHEST_LEFT,
+    DOUBLE_CHEST_RIGHT,
+    SHULKER_BOX,
+    STANDING_BANNER,
+    STANDING_BANNER_FLAG,
+    WALL_BANNER,
+    WALL_BANNER_FLAG,
+    SKELETON_SKULL,
+    WITHER_SKELETON_SKULL,
+    ZOMBIE_HEAD,
+    CREEPER_HEAD,
+    PIGLIN_HEAD,
+    DRAGON_SKULL,
+    PLAYER_HEAD,
+    DECORATED_POT_BASE,
+    DECORATED_POT_SIDES,
+    ENCHANTING_TABLE_BOOK,
+    LECTERN_BOOK,
+    BELL,
 ];
 
 const fn rest(name: &'static str, model: &'static str, layer: &'static str) -> GeometrySource {
@@ -136,13 +217,6 @@ const fn posed(
 impl GeometrySource {
     pub fn identifier(&self) -> String {
         format!("geometry.mcrs.block.{}", self.identifier)
-    }
-
-    fn named(name: &str) -> GeometrySource {
-        *GEOMETRIES
-            .iter()
-            .find(|source| source.identifier == name)
-            .unwrap_or_else(|| panic!("no geometry {name}"))
     }
 }
 
@@ -179,14 +253,15 @@ impl BlockShapes {
     }
 }
 
-pub fn block_properties(path: &str) -> Vec<(String, Vec<String>)> {
+pub fn block_properties(path: &str) -> anyhow::Result<Vec<(String, Vec<String>)>> {
     let file = workspace_root()
-        .unwrap_or_else(|| panic!("the working directory lies outside the workspace"))
+        .context("the working directory lies outside the workspace")?
         .join("assets/mcrs/block_definition")
         .join(format!("{path}.json"));
-    let bytes = std::fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
-    let definition: BlockDefinitionFile = serde_json::from_slice(&bytes).unwrap();
-    definition
+    let bytes = std::fs::read(&file).with_context(|| file.display().to_string())?;
+    let definition: BlockDefinitionFile =
+        serde_json::from_slice(&bytes).with_context(|| file.display().to_string())?;
+    Ok(definition
         .block
         .description
         .properties
@@ -200,47 +275,7 @@ pub fn block_properties(path: &str) -> Vec<(String, Vec<String>)> {
                 .collect();
             (property.name.to_string(), values)
         })
-        .collect()
-}
-
-fn yaw(direction: &str) -> f64 {
-    match direction {
-        "south" => 0.0,
-        "west" => 90.0,
-        "north" => 180.0,
-        "east" => 270.0,
-        _ => panic!("{direction} has no yaw"),
-    }
-}
-
-fn step(direction: &str) -> (f64, f64) {
-    match direction {
-        "north" => (0.0, -1.0),
-        "south" => (0.0, 1.0),
-        "east" => (1.0, 0.0),
-        "west" => (-1.0, 0.0),
-        _ => panic!("{direction} has no step"),
-    }
-}
-
-fn opposite(direction: &str) -> &'static str {
-    match direction {
-        "north" => "south",
-        "south" => "north",
-        "east" => "west",
-        "west" => "east",
-        _ => panic!("{direction} has no opposite"),
-    }
-}
-
-fn clockwise(direction: &str) -> &'static str {
-    match direction {
-        "north" => "east",
-        "east" => "south",
-        "south" => "west",
-        "west" => "north",
-        _ => panic!("{direction} has no clockwise direction"),
-    }
+        .collect())
 }
 
 fn translation(x: f64, y: f64, z: f64) -> DMat4 {
@@ -266,14 +301,14 @@ enum Faces {
 }
 
 fn shape(
-    geometry: &str,
+    geometry: GeometrySource,
     texture: String,
     surface: &'static str,
     faces: Faces,
     placement: DMat4,
 ) -> Shape {
     Shape {
-        geometry: GeometrySource::named(geometry),
+        geometry,
         texture,
         tint: None,
         surface,
@@ -291,7 +326,7 @@ fn from_artefact(mut shape: Shape, name: &'static str, state: &str) -> Shape {
     shape
 }
 
-fn chests(blocks: &mut Vec<BlockShapes>) {
+fn chests(blocks: &mut Vec<BlockShapes>) -> anyhow::Result<()> {
     let materials = [
         ("chest", "normal"),
         ("trapped_chest", "trapped"),
@@ -306,26 +341,26 @@ fn chests(blocks: &mut Vec<BlockShapes>) {
         ("waxed_oxidized_copper_chest", "copper_oxidized"),
     ];
     for (block, material) in materials {
-        let has_type = block_properties(block)
+        let has_type = block_properties(block)?
             .iter()
             .any(|(name, _)| name == "type");
-        let types: &[(&str, &str, &str)] = if has_type {
+        let types: &[(&str, GeometrySource, &str)] = if has_type {
             &[
-                ("single", "chest", ""),
-                ("left", "double_chest_left", "_left"),
-                ("right", "double_chest_right", "_right"),
+                ("single", CHEST, ""),
+                ("left", DOUBLE_CHEST_LEFT, "_left"),
+                ("right", DOUBLE_CHEST_RIGHT, "_right"),
             ]
         } else {
-            &[("single", "chest", "")]
+            &[("single", CHEST, "")]
         };
         let mut cases = Vec::new();
         for facing in HORIZONTAL {
             for &(kind, geometry, suffix) in types {
                 let placement = translation(0.5, 0.0, 0.5)
-                    * turn_y(-yaw(facing))
+                    * turn_y(-facing.yaw())
                     * translation(-0.5, 0.0, -0.5);
                 let texture = format!("minecraft:entity/chest/{material}{suffix}");
-                let mut conditions = vec![("facing", Literal::Text(facing))];
+                let mut conditions = vec![("facing", Literal::Text(facing.name()))];
                 if has_type {
                     conditions.push(("type", Literal::Text(kind)));
                 }
@@ -334,7 +369,7 @@ fn chests(blocks: &mut Vec<BlockShapes>) {
                     shapes: vec![from_artefact(
                         shape(geometry, texture, "cutout", Faces::FrontOnly, placement),
                         "chest",
-                        facing,
+                        facing.name(),
                     )],
                 });
             }
@@ -344,6 +379,7 @@ fn chests(blocks: &mut Vec<BlockShapes>) {
             cases,
         });
     }
+    Ok(())
 }
 
 fn shulker_boxes(blocks: &mut Vec<BlockShapes>) {
@@ -400,7 +436,7 @@ fn shulker_boxes(blocks: &mut Vec<BlockShapes>) {
                     conditions: vec![("facing", Literal::Text(facing))],
                     shapes: vec![from_artefact(
                         shape(
-                            "shulker_box",
+                            SHULKER_BOX,
                             texture.clone(),
                             "cutout",
                             Faces::BothSides,
@@ -420,7 +456,7 @@ fn shulker_boxes(blocks: &mut Vec<BlockShapes>) {
 }
 
 fn banner_shapes(
-    geometry: &str,
+    [pole, flag]: [GeometrySource; 2],
     dye: u8,
     angle: f64,
     artefact: &'static str,
@@ -429,14 +465,14 @@ fn banner_shapes(
     let placement =
         translation(0.5, 0.0, 0.5) * turn_y(-angle) * scale(2.0 / 3.0, -2.0 / 3.0, -2.0 / 3.0);
     let pole = shape(
-        geometry,
+        pole,
         "minecraft:entity/banner/banner_base".to_owned(),
         "opaque",
         Faces::FrontOnly,
         placement,
     );
     let mut flag = shape(
-        &format!("{geometry}.flag"),
+        flag,
         "minecraft:entity/banner/base".to_owned(),
         "opaque",
         Faces::FrontOnly,
@@ -455,7 +491,7 @@ fn banners(blocks: &mut Vec<BlockShapes>) {
             .map(|rotation| Case {
                 conditions: vec![("rotation", Literal::Number(rotation))],
                 shapes: banner_shapes(
-                    "standing_banner",
+                    [STANDING_BANNER, STANDING_BANNER_FLAG],
                     dye,
                     22.5 * f64::from(rotation),
                     "standing_banner",
@@ -468,10 +504,16 @@ fn banners(blocks: &mut Vec<BlockShapes>) {
             cases: standing,
         });
         let wall = HORIZONTAL
-            .iter()
+            .into_iter()
             .map(|facing| Case {
-                conditions: vec![("facing", Literal::Text(facing))],
-                shapes: banner_shapes("wall_banner", dye, yaw(facing), "wall_banner", facing),
+                conditions: vec![("facing", Literal::Text(facing.name()))],
+                shapes: banner_shapes(
+                    [WALL_BANNER, WALL_BANNER_FLAG],
+                    dye,
+                    facing.yaw(),
+                    "wall_banner",
+                    facing.name(),
+                ),
             })
             .collect();
         blocks.push(BlockShapes {
@@ -486,43 +528,43 @@ fn heads(blocks: &mut Vec<BlockShapes>) {
         (
             "skeleton_skull",
             "skeleton_wall_skull",
-            "skeleton_skull",
+            SKELETON_SKULL,
             "skeleton/skeleton",
         ),
         (
             "wither_skeleton_skull",
             "wither_skeleton_wall_skull",
-            "wither_skeleton_skull",
+            WITHER_SKELETON_SKULL,
             "skeleton/wither_skeleton",
         ),
         (
             "zombie_head",
             "zombie_wall_head",
-            "zombie_head",
+            ZOMBIE_HEAD,
             "zombie/zombie",
         ),
         (
             "creeper_head",
             "creeper_wall_head",
-            "creeper_head",
+            CREEPER_HEAD,
             "creeper/creeper",
         ),
         (
             "piglin_head",
             "piglin_wall_head",
-            "piglin_head",
+            PIGLIN_HEAD,
             "piglin/piglin",
         ),
         (
             "dragon_head",
             "dragon_wall_head",
-            "dragon_skull",
+            DRAGON_SKULL,
             "enderdragon/dragon",
         ),
         (
             "player_head",
             "player_wall_head",
-            "player_head",
+            PLAYER_HEAD,
             "player/wide/steve",
         ),
     ];
@@ -557,15 +599,15 @@ fn heads(blocks: &mut Vec<BlockShapes>) {
             cases: standing_cases,
         });
         let wall_cases = HORIZONTAL
-            .iter()
+            .into_iter()
             .map(|facing| {
-                let (sx, sz) = step(facing);
+                let (sx, sz) = facing.step();
                 let placement = translation(0.5 - 0.25 * sx, 0.25, 0.5 - 0.25 * sz)
-                    * turn_y(-yaw(opposite(facing)))
+                    * turn_y(-facing.opposite().yaw())
                     * scale(-1.0, -1.0, 1.0);
                 Case {
-                    conditions: vec![("facing", Literal::Text(facing))],
-                    shapes: vec![from_artefact(head(placement), "wall_head", facing)],
+                    conditions: vec![("facing", Literal::Text(facing.name()))],
+                    shapes: vec![from_artefact(head(placement), "wall_head", facing.name())],
                 }
             })
             .collect();
@@ -578,12 +620,12 @@ fn heads(blocks: &mut Vec<BlockShapes>) {
 
 fn decorated_pot(blocks: &mut Vec<BlockShapes>) {
     let cases = HORIZONTAL
-        .iter()
+        .into_iter()
         .map(|facing| {
             let placement = translation(0.5, 0.5, 0.5)
-                * turn_y(180.0 - yaw(facing))
+                * turn_y(180.0 - facing.yaw())
                 * translation(-0.5, -0.5, -0.5);
-            let layer = |geometry: &str, texture: &str| {
+            let layer = |geometry: GeometrySource, texture: &str| {
                 from_artefact(
                     shape(
                         geometry,
@@ -593,14 +635,14 @@ fn decorated_pot(blocks: &mut Vec<BlockShapes>) {
                         placement,
                     ),
                     "decorated_pot",
-                    facing,
+                    facing.name(),
                 )
             };
             Case {
-                conditions: vec![("facing", Literal::Text(facing))],
+                conditions: vec![("facing", Literal::Text(facing.name()))],
                 shapes: vec![
-                    layer("decorated_pot_base", "decorated_pot_base"),
-                    layer("decorated_pot_sides", "decorated_pot_side"),
+                    layer(DECORATED_POT_BASE, "decorated_pot_base"),
+                    layer(DECORATED_POT_SIDES, "decorated_pot_side"),
                 ],
             }
         })
@@ -618,7 +660,7 @@ fn books_and_bell(blocks: &mut Vec<BlockShapes>) {
         cases: vec![Case {
             conditions: Vec::new(),
             shapes: vec![shape(
-                "book.enchanting_table_book",
+                ENCHANTING_TABLE_BOOK,
                 book_texture.to_owned(),
                 "opaque",
                 Faces::FrontOnly,
@@ -627,19 +669,19 @@ fn books_and_bell(blocks: &mut Vec<BlockShapes>) {
         }],
     });
     let lectern = HORIZONTAL
-        .iter()
+        .into_iter()
         .map(|facing| Case {
             conditions: vec![
-                ("facing", Literal::Text(facing)),
+                ("facing", Literal::Text(facing.name())),
                 ("has_book", Literal::Boolean(true)),
             ],
             shapes: vec![shape(
-                "book.lectern_book",
+                LECTERN_BOOK,
                 book_texture.to_owned(),
                 "opaque",
                 Faces::FrontOnly,
                 translation(0.5, 1.0625, 0.5)
-                    * turn_y(-yaw(clockwise(facing)))
+                    * turn_y(-facing.clockwise().yaw())
                     * turn_z(67.5)
                     * translation(0.0, -0.125, 0.0),
             )],
@@ -654,7 +696,7 @@ fn books_and_bell(blocks: &mut Vec<BlockShapes>) {
         cases: vec![Case {
             conditions: Vec::new(),
             shapes: vec![shape(
-                "bell",
+                BELL,
                 "minecraft:entity/bell/bell_body".to_owned(),
                 "opaque",
                 Faces::FrontOnly,
@@ -664,13 +706,13 @@ fn books_and_bell(blocks: &mut Vec<BlockShapes>) {
     });
 }
 
-pub fn all() -> Vec<BlockShapes> {
+pub fn all() -> anyhow::Result<Vec<BlockShapes>> {
     let mut blocks = Vec::new();
-    chests(&mut blocks);
+    chests(&mut blocks)?;
     shulker_boxes(&mut blocks);
     banners(&mut blocks);
     heads(&mut blocks);
     decorated_pot(&mut blocks);
     books_and_bell(&mut blocks);
-    blocks
+    Ok(blocks)
 }

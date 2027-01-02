@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 use anyhow::Context;
 use glam::DVec3;
 
-use crate::{ServerProcess, TickMetric, mcrs_tick_millis, round, tick_windows};
+use crate::{ServerProcess, TickMetric, mcrs_tick_millis, tick_windows};
+use mcrs_process_usage::round;
 use mcrs_process_usage::unix_now;
 
 use crate::bench::adapter::LaunchOptions;
@@ -538,8 +539,8 @@ impl Bench<'_> {
         } else {
             PEN_WATCH
         };
-        if let Some(player) = self.player.clone() {
-            self.server.send_or_log(&scene::teleport(&player, watch));
+        if let Some(player) = &self.player {
+            self.server.send_or_log(&scene::teleport(player, watch));
         }
         let pigs_before = self.count_pigs();
         let setup_seconds = round(setup_start.elapsed().as_secs_f64());

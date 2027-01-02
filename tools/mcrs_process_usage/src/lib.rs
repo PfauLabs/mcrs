@@ -18,5 +18,5 @@ use unmeasured as platform;
 
 pub use platform::{load_average, open_files, process, threads};
 pub use process_usage::{ProcessUsage, ThreadUsage};
-pub use snapshot::{CpuReport, OtherProcess, Snapshot, cpu_between, snapshot};
+pub use snapshot::{CpuReport, OtherProcess, Snapshot, cpu_between, round, snapshot};
 pub use unix_now::unix_now;

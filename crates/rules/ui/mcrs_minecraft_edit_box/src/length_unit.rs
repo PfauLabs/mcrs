@@ -17,14 +17,14 @@ impl LengthUnit {
         text.chars().map(|c| self.of(c)).sum()
     }
 
-    pub(crate) fn head(self, text: &str, room: usize) -> usize {
+    pub(crate) fn head(self, text: &str, room: usize) -> &str {
         let mut used = 0_usize;
         for (index, c) in text.char_indices() {
             used = used.saturating_add(self.of(c));
             if used > room {
-                return index;
+                return text.get(..index).unwrap_or(text);
             }
         }
-        text.len()
+        text
     }
 }

@@ -13,7 +13,7 @@ use bevy::render::render_resource::binding_types::{
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use mcrs_minecraft_light_color::layout::{
-    JOB_WORDS, Lane, REGION_CELLS, SLOT_ABOVE, SLOT_UNLOADED, job_words, lane_words, neighbours,
+    JOB_WORDS, Lanes, REGION_CELLS, SLOT_ABOVE, SLOT_UNLOADED, job_words, lane_words, neighbours,
 };
 use mcrs_minecraft_render_frame::{Brightness, CameraOrigin, WorldLight, uniform_buffer};
 use mcrs_voxel::{LocalPos, SectionPos};
@@ -49,7 +49,7 @@ pub enum VolumeCommand {
     Reset { min_section_y: i32, sections: u32 },
     Brick { section: IVec3, words: Box<[u32]> },
     Evict { section: IVec3 },
-    Dirty { section: IVec3, lanes: Vec<Lane> },
+    Dirty { section: IVec3, lanes: Lanes },
 }
 
 #[derive(Resource, Clone, Default)]
@@ -236,7 +236,7 @@ pub(crate) struct VolumeBook {
     atlas: HashMap<IVec3, u32>,
     free_atlas: Vec<u32>,
     atlas_next: u32,
-    pending: HashMap<IVec3, Vec<Lane>>,
+    pending: HashMap<IVec3, Lanes>,
     refused: HashSet<IVec3>,
     touched: HashSet<IVec3>,
     texels: Vec<(UVec3, [u32; 2])>,
@@ -299,7 +299,7 @@ impl VolumeBook {
         Some(slot)
     }
 
-    fn dirty(&mut self, section: IVec3, lanes: Vec<Lane>) {
+    fn dirty(&mut self, section: IVec3, lanes: Lanes) {
         if self.pending.insert(section, lanes).is_none() {
             self.touched.insert(section);
         }
@@ -472,7 +472,7 @@ impl VolumeBook {
             }
             let refused = !refused_set.is_empty()
                 && neighbours(SectionPos(section)).any(|n| refused_set.contains(&n.0));
-            if lanes.is_empty() || refused {
+            if lanes.as_slice().is_empty() || refused {
                 if let Some(slot) = atlas.remove(&section) {
                     free_atlas.push(slot);
                 }
@@ -489,7 +489,7 @@ impl VolumeBook {
             let Some(lanes) = self.pending.get(&section) else {
                 continue;
             };
-            let words = lane_words(lanes.len());
+            let words = lane_words(lanes.as_slice().len());
             let full = jobs.records.len() == n
                 || (!jobs.records.is_empty() && jobs.lane_words + words > lane_budget);
             if full {
@@ -1003,6 +1003,7 @@ pub(crate) fn write_volume_terms(
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_light_color::colors::LightType;
+    use mcrs_minecraft_light_color::layout::Lane;
 
     use super::*;
 
@@ -1019,13 +1020,14 @@ mod tests {
         }
     }
 
-    fn lanes_of(types: u8) -> Vec<Lane> {
-        (1..=types)
+    fn lanes_of(types: u8) -> Lanes {
+        let lanes: Vec<Lane> = (1..=types)
             .map(|t| Lane {
                 light_type: LightType(t),
                 colour: Some([t, 0, 0]),
             })
-            .collect()
+            .collect();
+        Lanes::new(lanes).expect("a job holds every lane")
     }
 
     fn book(radius: u8) -> VolumeBook {
@@ -1225,7 +1227,7 @@ mod tests {
         assert_eq!(book.take_jobs(section, 4, 8, 64).records.len(), 1);
         book.take_touched();
 
-        book.dirty(section, Vec::new());
+        book.dirty(section, lanes_of(0));
         assert!(book.take_jobs(section, 4, 8, 64).records.is_empty());
         assert_eq!(
             book.entry(section),

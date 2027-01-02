@@ -12,6 +12,7 @@ use crate::data::SCHEMA_COUNT;
 use crate::data::SCHEMA_ROWS;
 use crate::data::SOURCE_ONLY_SOUNDS;
 use crate::data::SchemaRow;
+use crate::data::SourceOnlySound;
 use crate::data::{EMPTY_SOUND, FALLING_BLOCK};
 
 #[derive(Clone, Copy)]
@@ -99,18 +100,19 @@ impl Schema {
 
     #[must_use]
     pub(crate) fn source_only_sound(self, id: u32) -> Option<&'static str> {
-        let at = SOURCE_ONLY_SOUNDS
-            .binary_search_by_key(&(self.index(), id), |sound| (sound.from, sound.id))
-            .ok()?;
-        SOURCE_ONLY_SOUNDS.get(at).map(|sound| sound.key)
+        self.sound_key(&SOURCE_ONLY_SOUNDS, id)
     }
 
     #[must_use]
     pub(crate) fn older_only_sound(self, id: u32) -> Option<&'static str> {
-        let at = OLDER_ONLY_SOUNDS
+        self.sound_key(&OLDER_ONLY_SOUNDS, id)
+    }
+
+    fn sound_key(self, sounds: &'static [SourceOnlySound], id: u32) -> Option<&'static str> {
+        let at = sounds
             .binary_search_by_key(&(self.index(), id), |sound| (sound.from, sound.id))
             .ok()?;
-        OLDER_ONLY_SOUNDS.get(at).map(|sound| sound.key)
+        sounds.get(at).map(|sound| sound.key)
     }
 
     pub(crate) fn index(self) -> usize {

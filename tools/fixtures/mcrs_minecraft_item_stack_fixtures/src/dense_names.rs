@@ -2,6 +2,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_resource::ResourceLocation;
 
+use crate::names::index_of;
 use crate::names::tag_id_of;
 use crate::names::tag_name_of;
 
@@ -65,13 +66,7 @@ impl DenseNames {
 
 impl NameIds for DenseNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        if name.namespace() != "minecraft" {
-            return None;
-        }
-        let index = Self::paths(table)
-            .iter()
-            .position(|path| *path == name.path())?;
-        u16::try_from(index).ok()
+        index_of(Self::paths(table), name)
     }
 
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {

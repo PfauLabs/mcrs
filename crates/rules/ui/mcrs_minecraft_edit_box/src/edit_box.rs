@@ -93,7 +93,7 @@ fn next_word(text: &str, at: usize) -> usize {
 fn push_allowed(value: &mut String, text: &str, unit: LengthUnit, mut room: usize) -> usize {
     let before = value.len();
     for piece in text.split(|c| !is_allowed(c)) {
-        let kept = piece.get(..unit.head(piece, room)).unwrap_or_default();
+        let kept = unit.head(piece, room);
         value.push_str(kept);
         room = room.saturating_sub(unit.length(kept));
         if kept.len() < piece.len() {
@@ -207,19 +207,19 @@ impl EditBox {
         self.max_length = max;
         self.unit = unit;
         let kept = unit.head(&self.text, max);
-        if kept == self.text.len() {
+        if kept.len() == self.text.len() {
             return false;
         }
-        self.text.truncate(kept);
-        self.caret = self.caret.min(kept);
-        self.anchor = self.anchor.min(kept);
+        self.caret = self.caret.min(kept.len());
+        self.anchor = self.anchor.min(kept.len());
+        self.text = String::from(kept);
         true
     }
 
     pub fn set(&mut self, text: &str) {
         let kept = self.unit.head(text, self.max_length);
         self.text.clear();
-        self.text.push_str(text.get(..kept).unwrap_or_default());
+        self.text.push_str(kept);
         self.caret = self.text.len();
         self.anchor = self.caret;
     }
@@ -250,20 +250,15 @@ impl EditBox {
         if free == 0 {
             return None;
         }
-        if !self.text.is_char_boundary(start) || !self.text.is_char_boundary(end) {
-            return None;
-        }
-        let old_len = self.text.len();
-        self.text.extend_from_within(..start);
-        let inserted = push_allowed(&mut self.text, text, self.unit, free);
+        let (before, after) = (self.text.get(..start)?, self.text.get(end..)?);
+        let mut value = String::from(before);
+        let inserted = push_allowed(&mut value, text, self.unit, free);
         if inserted == 0 && start == end {
-            self.text.truncate(old_len);
             return None;
         }
-        self.text.extend_from_within(end..old_len);
-        let (old, value) = self.text.split_at_checked(old_len).unwrap_or_default();
-        let changed = old != value;
-        self.text.replace_range(..old_len, "");
+        value.push_str(after);
+        let changed = value != self.text;
+        self.text = value;
         self.caret = start + inserted;
         self.anchor = self.caret;
         Some(changed)

@@ -119,7 +119,7 @@ impl<'a> AttributeModifier<'a> {
             attribute: Id::checked(u16::try_from(attribute).ok()?, Attribute::ALL.len())?,
             id: ResourceLocation::read(name).ok()?,
             amount,
-            operation: ModifierOperation::try_from(u8::try_from(operation.id).ok()?).ok()?,
+            operation: ModifierOperation::from_id(u8::try_from(operation.id).ok()?)?,
             slot: SlotGroup::read(record.field(SLOT).ok()?)?,
             display: ModifierDisplay::read(record.field(DISPLAY).ok()?)?,
         })

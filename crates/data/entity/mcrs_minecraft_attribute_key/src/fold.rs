@@ -124,7 +124,7 @@ mod tests {
                 let other: u8 = other.parse().unwrap();
                 sequence.push(Entry {
                     id: ResourceLocation::read(id).unwrap(),
-                    operation: ModifierOperation::try_from(other).unwrap(),
+                    operation: ModifierOperation::from_id(other).unwrap(),
                 });
             } else {
                 sequence.push(Entry {
@@ -142,7 +142,7 @@ mod tests {
         let fixture: Fixture = serde_json::from_str(&text).unwrap();
         assert_eq!(fixture.order_cases.len(), 37, "the fixture holds 37 orders");
         for (operation, steps, expected) in &fixture.order_cases {
-            let operation = ModifierOperation::try_from(*operation).unwrap();
+            let operation = ModifierOperation::from_id(*operation).unwrap();
             let sequence = sequence(steps, operation);
             assert_eq!(
                 &order(&sequence, operation),

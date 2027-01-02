@@ -1,7 +1,6 @@
 use alloc::vec::Vec;
 use core::fmt;
 use core::marker::PhantomData;
-use core::str::FromStr;
 
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -113,7 +112,7 @@ impl Tolerant for ResourceLocationBuf {
 
 impl Tolerant for ModifierOperation {
     fn from_text(text: &str) -> Option<Self> {
-        ModifierOperation::from_str(text).ok()
+        ModifierOperation::from_name(text)
     }
 }
 

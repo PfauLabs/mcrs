@@ -46,8 +46,7 @@ impl<K: Kinds> Chain<K> {
     pub(crate) fn reset(&mut self) {
         self.stack.clear();
         self.added.clear();
-        self.count = 0;
-        self.running = false;
+        self.end();
     }
 
     pub(crate) fn enter(&mut self) -> bool {

@@ -1,6 +1,3 @@
-use core::fmt;
-use core::str::FromStr;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
     feature = "serde",
@@ -13,17 +10,6 @@ pub enum ModifierOperation {
     AddMultipliedTotal = 2,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UnknownOperation;
-
-impl fmt::Display for UnknownOperation {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("unknown attribute modifier operation")
-    }
-}
-
-impl core::error::Error for UnknownOperation {}
-
 impl ModifierOperation {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -33,37 +19,31 @@ impl ModifierOperation {
             Self::AddMultipliedTotal => "add_multiplied_total",
         }
     }
+
+    #[must_use]
+    pub const fn from_id(id: u8) -> Option<Self> {
+        match id {
+            0 => Some(Self::AddValue),
+            1 => Some(Self::AddMultipliedBase),
+            2 => Some(Self::AddMultipliedTotal),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "add_value" => Some(Self::AddValue),
+            "add_multiplied_base" => Some(Self::AddMultipliedBase),
+            "add_multiplied_total" => Some(Self::AddMultipliedTotal),
+            _ => None,
+        }
+    }
 }
 
 impl From<ModifierOperation> for u8 {
     fn from(operation: ModifierOperation) -> Self {
         operation as u8
-    }
-}
-
-impl TryFrom<u8> for ModifierOperation {
-    type Error = UnknownOperation;
-
-    fn try_from(id: u8) -> Result<Self, Self::Error> {
-        match id {
-            0 => Ok(Self::AddValue),
-            1 => Ok(Self::AddMultipliedBase),
-            2 => Ok(Self::AddMultipliedTotal),
-            _ => Err(UnknownOperation),
-        }
-    }
-}
-
-impl FromStr for ModifierOperation {
-    type Err = UnknownOperation;
-
-    fn from_str(name: &str) -> Result<Self, Self::Err> {
-        match name {
-            "add_value" => Ok(Self::AddValue),
-            "add_multiplied_base" => Ok(Self::AddMultipliedBase),
-            "add_multiplied_total" => Ok(Self::AddMultipliedTotal),
-            _ => Err(UnknownOperation),
-        }
     }
 }
 
@@ -90,7 +70,7 @@ impl mcrs_minecraft_wire::Decode<'_> for ModifierOperation {
             .0;
         u8::try_from(tag)
             .ok()
-            .and_then(|id| Self::try_from(id).ok())
+            .and_then(Self::from_id)
             .ok_or_else(|| {
                 ErrorKind::UnknownTag {
                     ty: "ModifierOperation",

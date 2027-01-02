@@ -71,10 +71,10 @@ impl LootTables {
         Ok(keyed_seed::stream(seed, baked.name_key))
     }
 
-    pub fn roll<E: Copy, W: LootWorld<E>, R: Random>(
+    pub fn roll<W: LootWorld, R: Random>(
         &self,
         table: Id<LootTable>,
-        inputs: LootInputs<'_, '_, E, W>,
+        inputs: LootInputs<'_, '_, W::Entity, W>,
         random: &mut R,
         scratch: &mut LootScratch,
         stacks: &mut Vec<Option<ItemStack>>,

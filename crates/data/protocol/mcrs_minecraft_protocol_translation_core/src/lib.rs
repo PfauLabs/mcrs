@@ -54,6 +54,8 @@ pub use plan::renumber;
 pub use records::Records;
 pub use records::put_raw;
 pub use records::put_record;
+pub use records::put_value;
+pub use records::read_length;
 pub use records::record_frames;
 pub use records::split_id;
 pub use remap::PlanError;

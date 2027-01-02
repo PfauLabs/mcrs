@@ -129,10 +129,10 @@ impl ModifierOp {
 }
 
 impl CountIncrease {
-    pub(crate) fn apply<E: Copy, W: LootWorld<E>, R: Random>(
+    pub(crate) fn apply<W: LootWorld, R: Random>(
         &self,
         stack: &mut WorkStack,
-        inputs: LootInputs<'_, '_, E, W>,
+        inputs: LootInputs<'_, '_, W::Entity, W>,
         random: &mut R,
         scratch: &mut PredicateScratch,
     ) {
@@ -200,11 +200,11 @@ pub(crate) fn apply_bonus<R: Random>(
     }
 }
 
-pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
+pub(crate) fn set_damage<W: LootWorld, R: Random>(
     stack: &mut WorkStack,
     damage: &FloatProvider,
     add: bool,
-    inputs: LootInputs<'_, '_, E, W>,
+    inputs: LootInputs<'_, '_, W::Entity, W>,
     items: &ItemTable,
     random: &mut R,
     scratch: &mut PredicateScratch,
@@ -327,11 +327,11 @@ fn raise(stack: &mut WorkStack, enchantment: Id<Enchantment>, level: i32, rules:
     write_enchantments(stack, enchantments, rules);
 }
 
-pub(crate) fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
+pub(crate) fn set_enchantments<W: LootWorld, R: Random>(
     stack: &mut WorkStack,
     levels: &[SetLevel],
     add: bool,
-    inputs: LootInputs<'_, '_, E, W>,
+    inputs: LootInputs<'_, '_, W::Entity, W>,
     rules: &ItemRules,
     random: &mut R,
     scratch: &mut PredicateScratch,

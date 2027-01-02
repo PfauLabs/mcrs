@@ -55,6 +55,16 @@ pub enum KeySet<R> {
     List(Box<[ResourceKeyBuf<R>]>),
 }
 
+impl<R> KeySet<R> {
+    #[must_use]
+    pub fn listed(&self) -> Option<&[ResourceKeyBuf<R>]> {
+        match self {
+            Self::Tag(_) => None,
+            Self::List(keys) => Some(keys),
+        }
+    }
+}
+
 impl<R> fmt::Debug for KeySet<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -274,6 +284,16 @@ impl Refs for Wire {
 pub enum WireSet<R> {
     Tag(TagKeyBuf<R>),
     List(Box<[WireId<R>]>),
+}
+
+impl<R> WireSet<R> {
+    #[must_use]
+    pub fn listed(&self) -> Option<&[WireId<R>]> {
+        match self {
+            Self::Tag(_) => None,
+            Self::List(ids) => Some(ids),
+        }
+    }
 }
 
 impl<R: Registered> FromWire for IdSet<R> {

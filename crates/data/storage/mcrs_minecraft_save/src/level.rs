@@ -744,6 +744,12 @@ fn parse_world_gen_settings(
 ) -> Result<WorldGenSettings, SaveError> {
     let file: SavedDataFile<WorldGenSettings<Named>> = decode(bytes, path)?;
     check_data_version(file.data_version, path)?;
+    if file.data.legacy_custom_options.is_some() {
+        tracing::warn!(
+            "{} has the generator options of a very old world: new chunks do not follow them",
+            path.display()
+        );
+    }
     WorldGenSettings::resolve(file.data, registries).map_err(|source| SaveError::Resolve {
         path: path.to_path_buf(),
         source,

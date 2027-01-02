@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -7,6 +6,10 @@ use regex::Regex;
 use serde_json::Value;
 use serde_json::json;
 
+use crate::arguments;
+use crate::arguments::Commands;
+use crate::arguments::Level;
+use crate::arguments::read;
 use crate::control;
 use crate::control::Session;
 use crate::error::McpError;
@@ -115,54 +118,35 @@ fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> 
             "inputSchema": { "type": "object", "properties": properties, "required": required } })
 }
 
-fn client_display(args: &Value) -> ClientDisplay<'_> {
-    if args["headless"] == true {
+fn client_display(arguments: &arguments::ClientStart) -> ClientDisplay<'_> {
+    if arguments.headless {
         ClientDisplay::Headless
-    } else if args["window"] == true {
+    } else if arguments.window {
         ClientDisplay::Window
     } else {
-        ClientDisplay::Offscreen(args["offscreen"].as_str().unwrap_or(DEFAULT_OFFSCREEN))
+        ClientDisplay::Offscreen(arguments.offscreen.as_deref().unwrap_or(DEFAULT_OFFSCREEN))
     }
 }
 
 pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Output, McpError> {
-    let text = |key: &str| args[key].as_str();
-    let number = |key: &str, default: u64| args[key].as_u64().unwrap_or(default);
-    let workdir = text("workdir").map_or_else(|| supervisor.workdir.clone(), PathBuf::from);
-    let handle = || Handle::load(text("id").unwrap_or_default());
     match name {
         "build" => {
-            let targets: Vec<&str> = args["targets"]
-                .as_array()
-                .map_or(vec!["server", "client"], |list| {
-                    list.iter().filter_map(Value::as_str).collect()
-                });
-            launch::build(&workdir, &targets).map(Output::Text)
+            let arguments::Build { workdir, targets } = read(args)?;
+            let targets: Vec<&str> = targets.iter().map(String::as_str).collect();
+            launch::build(&workdir_of(supervisor, workdir), &targets).map(Output::Text)
         }
-        "server_start" => {
-            let options = ServerOptions {
-                world: text("world"),
-                seed: text("seed"),
-                gamemode: text("gamemode"),
-                ops: args["ops"]
-                    .as_array()
-                    .map(|list| list.iter().filter_map(Value::as_str).collect())
-                    .unwrap_or_default(),
-                env: launch::env_of(&args["env"]),
-            };
-            let kind = text("kind").unwrap_or("mcrs");
-            start_server(supervisor, &workdir, kind, options)
-        }
-        "client_start" => start_client(supervisor, &workdir, args),
+        "server_start" => start_server(supervisor, read(args)?),
+        "client_start" => start_client(supervisor, read(args)?),
         "stop" => {
-            let handles = if let Some("all") = text("id") {
+            let arguments::Stop { id, force } = read(args)?;
+            let handles = if id == "all" {
                 Handle::all()
                     .into_iter()
                     .filter(|handle| supervisor.owns(handle) && handle.alive())
                     .collect()
             } else {
-                let handle = handle()?;
-                if !supervisor.owns(&handle) && args["force"] != true {
+                let handle = Handle::load(&id)?;
+                if !supervisor.owns(&handle) && !force {
                     return Err(McpError::ForeignSession {
                         id: handle.id,
                         session: handle.session,
@@ -172,46 +156,80 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
             };
             stop_all(&handles)
         }
-        "list" => listed(supervisor, args["everyone"] == true),
+        "list" => listed(supervisor, read::<arguments::List>(args)?.everyone),
         "logs" => {
-            let run = RunDir::open(text("id").unwrap_or_default())?;
-            let pattern = match (text("level"), text("grep")) {
-                (Some("error"), _) => Some("ERROR|panicked"),
-                (Some("warn"), _) => Some("ERROR|WARN|panicked"),
-                (_, grep) => grep,
+            let arguments::Logs {
+                id,
+                grep,
+                level,
+                limit,
+            } = read(args)?;
+            let run = RunDir::open(&id)?;
+            let pattern = match level {
+                Some(Level::Error) => Some("ERROR|panicked"),
+                Some(Level::Warn) => Some("ERROR|WARN|panicked"),
+                None => grep.as_deref(),
             };
             let filter = pattern.map(regex).transpose()?;
-            let limit = usize::try_from(number("limit", 50).min(200)).unwrap_or(50);
+            let limit = usize::try_from(limit.unwrap_or(50).min(200)).unwrap_or(50);
             let lines = log_file::lines(&run.log(), 0);
             Ok(Output::Text(
                 log_file::tail(&lines, filter.as_ref(), limit).join("\n"),
             ))
         }
         "wait" => {
-            let timeout = Duration::from_secs(number("timeout_s", WAIT_TIMEOUT_S));
-            wait(&handle()?, text("until").unwrap_or_default(), timeout)
+            let arguments::Wait {
+                id,
+                until,
+                timeout_s,
+            } = read(args)?;
+            let timeout = Duration::from_secs(timeout_s.unwrap_or(WAIT_TIMEOUT_S));
+            wait(&Handle::load(&id)?, &until, timeout)
         }
         "command" => {
-            let window = Duration::from_millis(number("window_ms", 2000));
-            run_commands(&handle()?, &args["commands"], window)
+            let arguments::Command {
+                id,
+                commands,
+                window_ms,
+            } = read(args)?;
+            let commands = match commands {
+                Commands::One(command) => vec![command],
+                Commands::Many(commands) => commands,
+            };
+            let window = Duration::from_millis(window_ms.unwrap_or(2000));
+            run_commands(&Handle::load(&id)?, &commands, window)
         }
         "screenshot" => {
-            let max_px = u32::try_from(number("max_px", 1024)).unwrap_or(1024);
-            ready_shot(&handle()?, args["wait"] != false, max_px)
+            let arguments::Screenshot { id, max_px, wait } = read(args)?;
+            ready_shot(
+                &Handle::load(&id)?,
+                wait.unwrap_or(true),
+                max_px.unwrap_or(1024),
+            )
         }
         "client_state" => {
-            let query = text("query").unwrap_or("player");
-            let handle = handle()?;
+            let arguments::ClientState { id, query } = read(args)?;
+            let handle = Handle::load(&id)?;
             let mut session = Session::open(&handle)?;
             session
-                .ask(query, Duration::from_secs(10))
+                .ask(
+                    query.as_deref().unwrap_or("player"),
+                    Duration::from_secs(10),
+                )
                 .map(Output::Text)
         }
-        "client_input" => run_actions(&handle()?, &args["actions"]),
+        "client_input" => {
+            let arguments::ClientInput { id, actions } = read(args)?;
+            run_actions(&Handle::load(&id)?, &actions)
+        }
         other => Err(McpError::UnknownTool {
             name: other.to_owned(),
         }),
     }
+}
+
+fn workdir_of(supervisor: &Supervisor, workdir: Option<PathBuf>) -> PathBuf {
+    workdir.unwrap_or_else(|| supervisor.workdir.clone())
 }
 
 fn stop_all(handles: &[Handle]) -> Result<Output, McpError> {
@@ -247,37 +265,44 @@ fn stop_all(handles: &[Handle]) -> Result<Output, McpError> {
 
 fn start_server(
     supervisor: &mut Supervisor,
-    workdir: &Path,
-    kind: &str,
-    options: ServerOptions<'_>,
+    arguments: arguments::ServerStart,
 ) -> Result<Output, McpError> {
+    let workdir = workdir_of(supervisor, arguments.workdir);
+    let kind = arguments.kind.as_deref().unwrap_or("mcrs");
     if !launch::SERVER_KINDS.contains(&kind) {
         return Err(McpError::UnknownServerKind {
             kind: kind.to_owned(),
         });
     }
+    let options = ServerOptions {
+        world: arguments.world.as_deref(),
+        seed: arguments.seed.as_deref(),
+        gamemode: arguments.gamemode.as_deref(),
+        ops: arguments.ops.iter().map(String::as_str).collect(),
+        env: launch::env_of(&arguments.env),
+    };
     let started = if kind == "vanilla" {
-        launch::vanilla(supervisor, workdir, &options)?
+        launch::vanilla(supervisor, &workdir, &options)?
     } else {
-        launch::build(workdir, &["server"])?;
-        launch::server(supervisor, workdir, options)?
+        launch::build(&workdir, &["server"])?;
+        launch::server(supervisor, &workdir, options)?
     };
     Ok(started_text(&started))
 }
 
 fn start_client(
     supervisor: &mut Supervisor,
-    workdir: &Path,
-    args: &Value,
+    mut arguments: arguments::ClientStart,
 ) -> Result<Output, McpError> {
-    let server = Handle::load(args["server"].as_str().unwrap_or_default())?;
+    let workdir = workdir_of(supervisor, arguments.workdir.take());
+    let server = Handle::load(&arguments.server)?;
     let options = ClientOptions {
-        username: args["username"].as_str(),
-        display: client_display(args),
-        env: launch::env_of(&args["env"]),
+        username: arguments.username.as_deref(),
+        display: client_display(&arguments),
+        env: launch::env_of(&arguments.env),
     };
-    launch::build(workdir, &["client"])?;
-    let started = launch::client(supervisor, workdir, &server, options)?;
+    launch::build(&workdir, &["client"])?;
+    let started = launch::client(supervisor, &workdir, &server, options)?;
     Ok(started_text(&started))
 }
 
@@ -330,14 +355,11 @@ fn wait_line(
     }
 }
 
-fn run_commands(handle: &Handle, commands: &Value, window: Duration) -> Result<Output, McpError> {
-    let commands: Vec<&str> = match commands {
-        Value::String(one) => vec![one.as_str()],
-        list => list
-            .as_array()
-            .map(|list| list.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default(),
-    };
+fn run_commands(
+    handle: &Handle,
+    commands: &[String],
+    window: Duration,
+) -> Result<Output, McpError> {
     if let Some(ready) = condition(handle.kind, "server_ready") {
         wait_line(handle, ready, 0, Duration::from_secs(WAIT_TIMEOUT_S))?;
     }
@@ -368,15 +390,10 @@ fn ready_shot(handle: &Handle, wait: bool, max_px: u32) -> Result<Output, McpErr
     screenshot::capture(handle, max_px)
 }
 
-fn run_actions(handle: &Handle, actions: &Value) -> Result<Output, McpError> {
+fn run_actions(handle: &Handle, actions: &[String]) -> Result<Output, McpError> {
     let mut session = Session::open(handle)?;
     let mut report = Vec::new();
-    for action in actions
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-    {
+    for action in actions {
         let reply = session.ask(action, control::timeout_of(action)?)?;
         let failed = matches!(serde_json::from_str(&reply), Ok(Reply::Error(_)));
         report.push(format!("{action} -> {reply}"));

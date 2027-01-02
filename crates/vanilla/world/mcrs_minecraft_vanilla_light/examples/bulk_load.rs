@@ -8,7 +8,7 @@ use bevy_app::{App, Last, TaskPoolPlugin};
 use bevy_ecs::schedule::ScheduleLabel;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, SectionStates, VoxelId};
-use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry};
 use mcrs_minecraft_light_engine::epoch::LightUpdate;
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::queue::{LightQueue, Priority};
@@ -26,13 +26,10 @@ const AIR: VoxelId = VoxelId(0);
 const STONE: VoxelId = VoxelId(1);
 
 fn registry() -> Arc<LightRegistry> {
-    Arc::new(LightRegistry::new(
-        vec![LightProperties::AIR, LightProperties::SOLID],
-        SpecialBlocks {
-            unloaded: STONE,
-            outside: AIR,
-        },
-    ))
+    Arc::new(LightRegistry::new(vec![
+        LightProperties::AIR,
+        LightProperties::SOLID,
+    ]))
 }
 
 fn arg<T: std::str::FromStr>(n: usize) -> Option<T> {

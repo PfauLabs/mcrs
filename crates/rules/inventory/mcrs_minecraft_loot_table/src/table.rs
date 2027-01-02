@@ -68,9 +68,9 @@ impl Span {
     }
 }
 
-pub(crate) struct Evaluation<'e, 'c, E, W> {
+pub(crate) struct Evaluation<'e, 'c, W: LootWorld> {
     pub(crate) tables: &'e [Table],
-    pub(crate) inputs: LootInputs<'e, 'c, E, W>,
+    pub(crate) inputs: LootInputs<'e, 'c, W::Entity, W>,
     pub(crate) rules: &'e ItemRules,
 }
 
@@ -99,7 +99,7 @@ impl Table {
     }
 }
 
-impl<E: Copy, W: LootWorld<E>> Evaluation<'_, '_, E, W> {
+impl<W: LootWorld> Evaluation<'_, '_, W> {
     pub(crate) fn table<R: Random>(
         &self,
         table: &Table,

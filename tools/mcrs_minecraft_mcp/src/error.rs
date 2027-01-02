@@ -6,6 +6,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum McpError {
+    #[error("the arguments do not read: {0}")]
+    Arguments(serde_json::Error),
     #[error("{id} has no control socket")]
     NoControlSocket { id: String },
     #[error("{id} has no control socket: {line}")]

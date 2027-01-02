@@ -1,6 +1,3 @@
-use core::error::Error;
-use core::fmt;
-
 const OUTSIDE: i16 = -999;
 const NOWHERE: i16 = -1;
 
@@ -21,32 +18,13 @@ impl From<i16> for Clicked {
     }
 }
 
-impl TryFrom<Clicked> for i16 {
-    type Error = EntryOutOfRange;
-
-    fn try_from(clicked: Clicked) -> Result<Self, Self::Error> {
-        match clicked {
-            Clicked::Entry(entry) => Self::try_from(entry).map_err(|_| EntryOutOfRange),
-            Clicked::Outside => Ok(OUTSIDE),
-            Clicked::Nowhere => Ok(NOWHERE),
+impl Clicked {
+    #[must_use]
+    pub fn index(self) -> Option<i16> {
+        match self {
+            Self::Entry(entry) => i16::try_from(entry).ok(),
+            Self::Outside => Some(OUTSIDE),
+            Self::Nowhere => Some(NOWHERE),
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct EntryOutOfRange;
-
-impl fmt::Display for EntryOutOfRange {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("the clicked entry is past the largest slot index")
-    }
-}
-
-impl Error for EntryOutOfRange {}
-
-#[cfg(feature = "wire")]
-impl From<EntryOutOfRange> for mcrs_minecraft_wire::Error {
-    fn from(_: EntryOutOfRange) -> Self {
-        Self::invalid("the clicked entry is past the largest slot index")
     }
 }

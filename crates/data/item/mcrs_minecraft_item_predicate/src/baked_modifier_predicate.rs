@@ -59,7 +59,7 @@ impl BakedModifierPredicate {
             operation: optional(&record, ATTRIBUTE_MODIFIER_PREDICATE_OPERATION)?
                 .map(|operation| {
                     let id = u8::try_from(word(operation)?).map_err(|_| UNREADABLE)?;
-                    ModifierOperation::try_from(id).map_err(|_| UNREADABLE)
+                    ModifierOperation::from_id(id).ok_or(UNREADABLE)
                 })
                 .transpose()?,
             slot: optional(&record, ATTRIBUTE_MODIFIER_PREDICATE_SLOT)?

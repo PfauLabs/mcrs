@@ -59,8 +59,3 @@ pub(crate) fn mean(values: &[f64]) -> f64 {
     }
     values.iter().sum::<f64>() / values.len() as f64
 }
-
-#[must_use]
-pub(crate) fn round(value: f64) -> f64 {
-    (value * 100.0).round() / 100.0
-}
