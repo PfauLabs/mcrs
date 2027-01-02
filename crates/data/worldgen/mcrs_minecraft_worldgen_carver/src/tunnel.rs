@@ -1,5 +1,4 @@
-use crate::CarveShape;
-use crate::target::CarveTarget;
+use crate::target::{CarveShape, CarveTarget};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig::Sine;
