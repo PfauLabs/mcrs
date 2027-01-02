@@ -115,7 +115,7 @@ impl ColumnRange {
 }
 
 fn chunk_text(column: ColumnPos) -> TranslateArg {
-    TranslateArg::Text(Text::text(format!("[{}, {}]", column.x, column.z)))
+    TranslateArg::Text(Text::plain(format!("[{}, {}]", column.x, column.z)))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -193,7 +193,7 @@ struct Site {
 
 fn site(context: &VanillaContext, invocation: &Invocation) -> Result<Site, CommandFailure> {
     let source = context.source(&invocation.source)?;
-    let dimension = TranslateArg::Text(Text::text(
+    let dimension = TranslateArg::Text(Text::plain(
         context
             .targets()
             .dimensions
@@ -300,14 +300,14 @@ fn list_message(forced: &ForcedColumns, dimension: TranslateArg) -> (Text, i32) 
         0 => Text::translate_args("commands.forceload.added.none", vec![dimension]),
         1 => Text::translate_args(
             "commands.forceload.list.single",
-            vec![dimension, TranslateArg::Text(Text::text(list))],
+            vec![dimension, TranslateArg::Text(Text::plain(list))],
         ),
         _ => Text::translate_args(
             "commands.forceload.list.multiple",
             vec![
                 count.into(),
                 dimension,
-                TranslateArg::Text(Text::text(list)),
+                TranslateArg::Text(Text::plain(list)),
             ],
         ),
     };

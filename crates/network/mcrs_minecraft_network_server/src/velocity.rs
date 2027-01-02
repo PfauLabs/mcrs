@@ -222,10 +222,10 @@ mod tests {
             "multiplayer.disconnect.unexpected_query_response",
             Vec::new(),
         );
-        let velocity = Text::text("This server requires you to connect with Velocity.");
-        let unverified = Text::text("Unable to verify player details");
-        let unsupported = Text::text("Unsupported forwarding version");
-        let malformed = Text::text("Malformed player details");
+        let velocity = Text::plain("This server requires you to connect with Velocity.");
+        let unverified = Text::plain("Unable to verify player details");
+        let unsupported = Text::plain("Unsupported forwarding version");
+        let malformed = Text::plain("Malformed player details");
         let id = FORWARDING_QUERY_ID;
         let signed_data = |data: &[u8]| Some(signed(KEY, data));
         let cases = [

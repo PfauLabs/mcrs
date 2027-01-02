@@ -202,7 +202,7 @@ mod tests {
         let runtime = runtime();
         let mut client = Harness::playing(&runtime);
         client.deliver(&ClientboundDisconnect {
-            reason: raw_text(&<Text>::text("the server is restarting")).expect("the text encodes"),
+            reason: raw_text(&<Text>::plain("the server is restarting")).expect("the text encodes"),
         });
         client.app.update();
         assert!(matches!(
@@ -217,7 +217,7 @@ mod tests {
         let runtime = runtime();
         let mut client = Harness::configuring(&runtime);
         client.deliver(&ConfigurationDisconnect {
-            reason: raw_text(&<Text>::text("the server is restarting")).expect("the text encodes"),
+            reason: raw_text(&<Text>::plain("the server is restarting")).expect("the text encodes"),
         });
         client.app.update();
         assert!(matches!(
@@ -250,7 +250,7 @@ mod tests {
         let mut server = Server::log_in(&listener).unwrap();
         server
             .send(&ConfigurationDisconnect {
-                reason: raw_text(&<Text>::text("You are banned")).expect("the text encodes"),
+                reason: raw_text(&<Text>::plain("You are banned")).expect("the text encodes"),
             })
             .unwrap();
         let end = app
@@ -264,7 +264,7 @@ mod tests {
             .err()
             .unwrap();
         assert!(
-            matches!(&end, ConnectionEnd::Kicked(reason) if *reason == Text::text("You are banned")),
+            matches!(&end, ConnectionEnd::Kicked(reason) if *reason == Text::plain("You are banned")),
             "the client shows the reason of the server: {end:?}"
         );
     }

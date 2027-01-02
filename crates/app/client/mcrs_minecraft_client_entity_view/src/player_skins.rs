@@ -77,7 +77,7 @@ fn on_player_info_update(
         let uuid = entry.player_uuid.as_u128();
         skins
             .names
-            .insert(uuid, Text::text(entry.username.to_owned()));
+            .insert(uuid, Text::plain(entry.username.to_owned()));
         match SkinTextures::of(&entry.properties) {
             Some(textures) => skins.by_player.insert(uuid, textures),
             None => skins.by_player.remove(&uuid),

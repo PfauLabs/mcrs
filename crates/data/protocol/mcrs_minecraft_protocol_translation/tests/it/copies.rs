@@ -841,11 +841,11 @@ fn encoded(value: &impl Encode) -> Vec<u8> {
 }
 
 fn plain(value: &str) -> RawText<'static> {
-    raw_text(&Text::<ItemHover>::text(value.to_owned()))
+    raw_text(&Text::<ItemHover>::plain(value.to_owned()))
 }
 
 fn hovered(entity: &str) -> RawText<'static> {
-    let mut text = Text::<ItemHover>::text("x");
+    let mut text = Text::<ItemHover>::plain("x");
     text.style.hover_event = Some(HoverEvent::ShowEntity {
         id: entity.parse().unwrap(),
         uuid: Uuid::from_u128(0x00000001_00000002_00000003_00000004),

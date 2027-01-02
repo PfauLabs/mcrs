@@ -225,7 +225,7 @@ fn a_console_run_reaches_each_operator_with_the_server_name(
         [Text::translate(
             "chat.type.admin",
             vec![
-                Text::text("Server"),
+                Text::plain("Server"),
                 difficulty_text("commands.difficulty.success", Difficulty::Hard),
             ],
         )

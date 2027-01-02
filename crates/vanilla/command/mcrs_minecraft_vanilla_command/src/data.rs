@@ -202,7 +202,7 @@ fn report(
 
 impl Holder {
     fn query(self, data: TagRef<'_>) -> Text {
-        let data = Text::text(text_form(data));
+        let data = Text::plain(text_form(data));
         match self {
             Self::Entity(name) => Text::translate("commands.data.entity.query", vec![name, data]),
             Self::Block([x, y, z]) => Text::translate_args(

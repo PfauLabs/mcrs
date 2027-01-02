@@ -136,7 +136,7 @@ fn head_name(view: StackWithTable<'_, ItemTable>) -> Option<Text> {
     let player = optional_string(record.field(name_field(index)).ok()?)?;
     Some(Text::translate(
         "block.minecraft.player_head.named",
-        vec![Text::text(String::from(player))],
+        vec![Text::plain(String::from(player))],
     ))
 }
 

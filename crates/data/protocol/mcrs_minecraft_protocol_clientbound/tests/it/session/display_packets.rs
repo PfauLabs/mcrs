@@ -126,7 +126,7 @@ enum Expected {
 }
 
 fn text(value: &str) -> RawText<'static> {
-    raw_text(&Text::<ItemHover>::text(value.to_owned())).expect("the text encodes")
+    raw_text(&Text::<ItemHover>::plain(value.to_owned())).expect("the text encodes")
 }
 
 fn team_update(prefix: &str, color: NamedColor) -> ClientboundGamePacket<'static> {

@@ -34,7 +34,7 @@ pub(crate) fn on_player_combat_kill(
             RespawnScreen::default()
         }
     };
-    let message = server_text(&packet.message).unwrap_or_else(|| Text::text(""));
+    let message = server_text(&packet.message).unwrap_or_else(|| Text::plain(""));
     killed.write(PlayerKilled {
         message,
         respawn_screen,
@@ -101,7 +101,7 @@ mod tests {
             connection,
             &ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: raw_text(&<mcrs_minecraft_text::Text>::text("fell"))
+                message: raw_text(&<mcrs_minecraft_text::Text>::plain("fell"))
                     .expect("the text encodes"),
             },
         )
@@ -130,7 +130,7 @@ mod tests {
         session
             .receive(ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: raw_text(&<mcrs_minecraft_text::Text>::text("fell"))
+                message: raw_text(&<mcrs_minecraft_text::Text>::plain("fell"))
                     .expect("the text encodes"),
             })
             .unwrap();

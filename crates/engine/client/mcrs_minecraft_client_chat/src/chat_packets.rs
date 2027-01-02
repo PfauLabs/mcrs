@@ -177,7 +177,7 @@ pub(crate) fn on_player_chat(
             };
             unsigned
         }
-        (_, None) => Text::text(packet.body.content.0.to_owned()),
+        (_, None) => Text::plain(packet.body.content.0.to_owned()),
     };
     messages.write(ChatMessage {
         text: decorate(content),
@@ -187,7 +187,7 @@ pub(crate) fn on_player_chat(
 }
 
 fn filtered(body: &str, mask: &FilterMask) -> Text<Named> {
-    let mut text = Text::text("");
+    let mut text = Text::plain("");
     let mut run = String::new();
     let mut hidden_run = false;
     let mut index = 0;
@@ -195,7 +195,7 @@ fn filtered(body: &str, mask: &FilterMask) -> Text<Named> {
         if run.is_empty() {
             return;
         }
-        let part = Text::text(std::mem::take(run));
+        let part = Text::plain(std::mem::take(run));
         let part = if hidden {
             part.styled(
                 Style::new()

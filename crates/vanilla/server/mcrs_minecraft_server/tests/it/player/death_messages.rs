@@ -46,7 +46,7 @@ fn death_packets(packets: &[PacketPayload]) -> Vec<Sent> {
 
 #[test]
 fn a_killed_player_gets_the_kill_packet_then_the_death_message_when_the_rule_is_on() {
-    let message = Text::translate("death.attack.genericKill", vec![Text::text("dying")]);
+    let message = Text::translate("death.attack.genericKill", vec![Text::plain("dying")]);
     for show in [true, false] {
         let mut app = host_app::make_host_app();
         app.add_plugins((

@@ -307,7 +307,7 @@ fn inv_syn_007_a_close_hands_the_shared_client_views_to_the_inventory_menu() {
 fn inv_mnu_009_010_open_screen_carries_the_title_of_the_opener_or_the_empty_text() {
     let cases: [(Option<MenuTitle>, &[u8]); 2] = [
         (
-            Some(MenuTitle(Text::text("Shop"))),
+            Some(MenuTitle(Text::plain("Shop"))),
             &[0x08, 0x00, 0x04, b'S', b'h', b'o', b'p'],
         ),
         (None, &[0x08, 0x00, 0x00]),

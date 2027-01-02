@@ -80,7 +80,7 @@ fn attribute(key: &'static str, number: &str, attribute: &str) -> Text {
     Text::translate_args(
         key,
         vec![
-            TranslateArg::Text(Text::text(number.to_owned())),
+            TranslateArg::Text(Text::plain(number.to_owned())),
             TranslateArg::Text(Text::translate(
                 format!("attribute.name.{attribute}"),
                 Vec::new(),
@@ -91,7 +91,7 @@ fn attribute(key: &'static str, number: &str, attribute: &str) -> Text {
 
 fn sword_lines(damage: &str) -> Vec<Text> {
     let base = |number: &str, name: &str| {
-        Text::text(" ")
+        Text::plain(" ")
             .styled(Style::new().color(Color::DARK_GREEN))
             .child(attribute("attribute.modifier.equals.0", number, name))
     };
@@ -185,7 +185,7 @@ fn modifier_cases() -> Vec<Case> {
                 "add_value",
                 r#"{type:"override",value:"Sturdy"}"#,
             ),
-            vec![Text::text("Sturdy")],
+            vec![Text::plain("Sturdy")],
         ),
     ]
 }
@@ -215,7 +215,7 @@ fn plain_cases() -> Vec<Case> {
         "minecraft:stone",
         vec![
             stone_name(),
-            Text::text("minecraft:stone").styled(Style::new().color(Color::DARK_GRAY)),
+            Text::plain("minecraft:stone").styled(Style::new().color(Color::DARK_GRAY)),
             args("item.components", vec![TranslateArg::from(14_i64)])
                 .styled(Style::new().color(Color::DARK_GRAY)),
         ],
@@ -243,7 +243,7 @@ fn plain_cases() -> Vec<Case> {
     let mut renamed = case(
         "custom name",
         "minecraft:stone",
-        vec![named(Color::WHITE, Text::text("Rock")).styled(Style::new().italic())],
+        vec![named(Color::WHITE, Text::plain("Rock")).styled(Style::new().italic())],
     );
     renamed.stack = stone_with(r#""minecraft:custom_name":"Rock""#);
     let mut with_lore = case(
@@ -253,11 +253,12 @@ fn plain_cases() -> Vec<Case> {
             stone_name(),
             Text::default()
                 .styled(Style::new().color(Color::DARK_PURPLE).italic())
-                .child(Text::text("first")),
+                .child(Text::plain("first")),
             Text::default()
                 .styled(Style::new().color(Color::DARK_PURPLE).italic())
                 .child(
-                    Text::text("second").styled(Style::new().color(Color::Named(NamedColor::Gold))),
+                    Text::plain("second")
+                        .styled(Style::new().color(Color::Named(NamedColor::Gold))),
                 ),
         ],
     );
@@ -288,7 +289,7 @@ fn tool_cases() -> Vec<Case> {
                 key("enchantment.minecraft.vanishing_curse").styled(Style::new().color(Color::RED)),
                 key("enchantment.minecraft.sharpness")
                     .styled(Style::new().color(Color::GRAY))
-                    .child(Text::text(" "))
+                    .child(Text::plain(" "))
                     .child(key("enchantment.level.5")),
                 key("enchantment.minecraft.mending").styled(Style::new().color(Color::GRAY)),
             ],
@@ -324,7 +325,7 @@ fn tool_cases() -> Vec<Case> {
                     "item.durability",
                     vec![TranslateArg::from(200), TranslateArg::from(250)],
                 ),
-                Text::text("minecraft:iron_sword").styled(Style::new().color(Color::DARK_GRAY)),
+                Text::plain("minecraft:iron_sword").styled(Style::new().color(Color::DARK_GRAY)),
                 args("item.components", vec![TranslateArg::from(20_i64)])
                     .styled(Style::new().color(Color::DARK_GRAY)),
             ],
@@ -402,7 +403,7 @@ fn other_cases() -> Vec<Case> {
                 vec![TranslateArg::from(2), TranslateArg::from(4)],
             )
             .styled(Style::new().color(Color::GRAY)),
-            Text::text("minecraft:filled_map").styled(Style::new().color(Color::DARK_GRAY)),
+            Text::plain("minecraft:filled_map").styled(Style::new().color(Color::DARK_GRAY)),
             args("item.components", vec![TranslateArg::from(16_i64)])
                 .styled(Style::new().color(Color::DARK_GRAY)),
         ],
@@ -426,7 +427,7 @@ fn other_cases() -> Vec<Case> {
                 Color::YELLOW,
                 Text::translate(
                     "block.minecraft.player_head.named",
-                    vec![Text::text("Steve")],
+                    vec![Text::plain("Steve")],
                 ),
             ),
             key("component.profile.dynamic").styled(Style::new().color(Color::GRAY)),
@@ -462,9 +463,9 @@ fn the_parts_of_a_tooltip_follow_the_groups_of_the_stack() {
         inputs.view = case.view;
         inputs.availability = case.availability;
         inputs.maps = &[MAP];
-        let mut parts = vec![Text::text("kept")];
+        let mut parts = vec![Text::plain("kept")];
         append_tooltip_parts(&case.stack, &CORPUS.items, &inputs, &mut parts);
-        let expected = [vec![Text::text("kept")], case.expected].concat();
+        let expected = [vec![Text::plain("kept")], case.expected].concat();
         assert_eq!(parts, expected, "{}", case.name);
     }
 }

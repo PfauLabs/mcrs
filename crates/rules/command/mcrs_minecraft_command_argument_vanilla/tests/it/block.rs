@@ -125,7 +125,7 @@ fn key(key: &'static str, with: &[&str]) -> Text {
     Text::translate(
         key,
         with.iter()
-            .map(|&text| Text::text(text.to_owned()))
+            .map(|&text| Text::plain(text.to_owned()))
             .collect::<Vec<Text>>(),
     )
 }

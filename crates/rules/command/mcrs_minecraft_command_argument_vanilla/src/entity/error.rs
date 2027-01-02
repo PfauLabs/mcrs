@@ -81,7 +81,7 @@ impl ErrorText for EntityError {
             SelectorMissing => Text::translate("argument.entity.selector.missing", vec![]),
             SelectorUnknown(kind) => Text::translate(
                 "argument.entity.selector.unknown",
-                vec![Text::text(format!("@{kind}"))],
+                vec![Text::plain(format!("@{kind}"))],
             ),
             EntityInvalid => Text::translate("argument.entity.invalid", vec![]),
             OptionsUnknown(name) => Text::translate(

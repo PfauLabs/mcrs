@@ -1057,7 +1057,7 @@ fn describe_deaths(
         if described.contains(death.target) {
             messages.write(DeathMessage {
                 player: death.target,
-                text: WireText::text(DESCRIBED),
+                text: WireText::plain(DESCRIBED),
             });
         }
     }
@@ -1248,7 +1248,7 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
             Vec::new(),
             vec![Kill {
                 id: watcher_id,
-                message: WireText::text(DESCRIBED)
+                message: WireText::plain(DESCRIBED)
             }]
         ],
         "a dead player gets no second kill packet; a described death carries its text"

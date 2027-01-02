@@ -98,9 +98,9 @@ fn found(
         vec![Text::translate(
             "chat.coordinates",
             vec![
-                Text::text(at.x.to_string()),
-                Text::text(y.clone()),
-                Text::text(at.z.to_string()),
+                Text::plain(at.x.to_string()),
+                Text::plain(y.clone()),
+                Text::plain(at.z.to_string()),
             ],
         )],
     )
@@ -117,9 +117,9 @@ fn found(
     let message = Text::translate(
         key,
         vec![
-            Text::text(name),
+            Text::plain(name),
             coordinates,
-            Text::text(length.to_string()),
+            Text::plain(length.to_string()),
         ],
     );
     (message, length)

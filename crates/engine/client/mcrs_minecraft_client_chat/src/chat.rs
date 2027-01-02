@@ -44,12 +44,12 @@ pub struct ChatLogSystems;
 impl DebugFeedback {
     #[must_use]
     pub(crate) fn text(self) -> Text<Named> {
-        Text::text("")
+        Text::plain("")
             .child(
                 Text::translate("debug.prefix", vec![])
                     .styled(Style::new().color(Color::YELLOW).bold()),
             )
-            .child(Text::text(" "))
+            .child(Text::plain(" "))
             .child(Text::translate(self.0, vec![]))
     }
 }

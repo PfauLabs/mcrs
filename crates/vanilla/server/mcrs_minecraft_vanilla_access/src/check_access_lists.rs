@@ -92,7 +92,7 @@ fn banned_reason(entry: &BanEntry) -> Text {
     if let Some(expiration) = entry.expiration_text() {
         text.extra.push(Text::translate(
             "multiplayer.disconnect.banned.expiration",
-            vec![Text::text(expiration)],
+            vec![Text::plain(expiration)],
         ));
     }
     text

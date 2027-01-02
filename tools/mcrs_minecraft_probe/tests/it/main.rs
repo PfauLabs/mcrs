@@ -19,10 +19,10 @@ fn a_decode_error_disconnect_names_no_class() {
         ("Timed out: see the log.", "Timed out: see the log."),
     ];
     for (received, recorded) in cases {
-        let reason = Text::translate("disconnect.genericReason", [Text::text(received)]);
+        let reason = Text::translate("disconnect.genericReason", [Text::plain(received)]);
         assert_eq!(
             redact_decode_error(reason),
-            Text::translate("disconnect.genericReason", [Text::text(recorded)]),
+            Text::translate("disconnect.genericReason", [Text::plain(recorded)]),
             "{received}"
         );
     }

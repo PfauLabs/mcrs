@@ -249,7 +249,7 @@ impl TabTexts {
         let id = match prefix {
             None => self.add(name, names),
             Some(prefix) => {
-                let joined = Text::text("").child(prefix.clone()).child(name.clone());
+                let joined = Text::plain("").child(prefix.clone()).child(name.clone());
                 self.add(&joined, names)
             }
         };

@@ -529,7 +529,7 @@ mod tests {
         let open = Some(chat_view::per_page(ChatFocus::Focused));
         for tick in 0..30 {
             log.push(
-                Text::text(format!("m{tick}")).styled(Style::new().hover(HoverEvent::ShowText {
+                Text::plain(format!("m{tick}")).styled(Style::new().hover(HoverEvent::ShowText {
                     value: "tip".into(),
                 })),
                 tick,
@@ -544,7 +544,7 @@ mod tests {
         assert_eq!(scroll, 5);
         for tick in 30..330 {
             log.push(
-                Text::text(format!("m{tick}")).styled(Style::new().hover(HoverEvent::ShowText {
+                Text::plain(format!("m{tick}")).styled(Style::new().hover(HoverEvent::ShowText {
                     value: "tip".into(),
                 })),
                 tick,
@@ -676,7 +676,7 @@ mod tests {
         assert_eq!(projected(&mut app), first);
         app.world_mut()
             .resource_mut::<ChatLog<Text<Named>>>()
-            .push(Text::text("hi"), 0, None);
+            .push(Text::plain("hi"), 0, None);
         assert_ne!(projected(&mut app), first);
     }
 

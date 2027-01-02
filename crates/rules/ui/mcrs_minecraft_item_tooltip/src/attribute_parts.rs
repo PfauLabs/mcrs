@@ -62,7 +62,7 @@ fn default_part(modifier: &AttributeModifier<'_>, attack: AttackBases) -> Option
     if base.is_some() {
         let equals = line("equals", operation, shown, name);
         return Some(
-            Text::text(" ")
+            Text::plain(" ")
                 .styled(Style::new().color(Color::DARK_GREEN))
                 .child(equals),
         );
@@ -84,7 +84,7 @@ fn line(kind: &str, operation: u8, number: f64, name: Text) -> Text {
     Text::translate_args(
         format!("attribute.modifier.{kind}.{operation}"),
         vec![
-            TranslateArg::Text(Text::text(decimal(number))),
+            TranslateArg::Text(Text::plain(decimal(number))),
             TranslateArg::Text(name),
         ],
     )

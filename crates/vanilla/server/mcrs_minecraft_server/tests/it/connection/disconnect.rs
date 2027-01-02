@@ -140,7 +140,7 @@ fn a_closed_dimension_disconnects_its_players_and_announces_each_leave_once_the_
         assert!(world.get_entity(connection).is_err(), "{place:?}");
         assert_eq!(
             mock_connection::play_disconnect_reason(&outgoing.frames().unwrap()),
-            Text::text("The dimension closed."),
+            Text::plain("The dimension closed."),
             "{place:?}"
         );
         assert_eq!(despawn_count(&mut app, dim), 1, "{place:?}");

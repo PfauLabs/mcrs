@@ -92,7 +92,7 @@ fn open_death_screen_for_dead_player(
         respawn.write(RequestRespawn);
         return;
     }
-    commands.spawn(DeathScreen::new(Text::text("")));
+    commands.spawn(DeathScreen::new(Text::plain("")));
     if let Some(mut cursor) = cursor {
         grab(&mut cursor, CursorGrab::Free);
     }
@@ -198,7 +198,7 @@ mod tests {
             .unwrap();
         give_health(&mut app, player, 0.0);
         app.world_mut().write_message(PlayerKilled {
-            message: Text::text("Steve fell from a high place"),
+            message: Text::plain("Steve fell from a high place"),
             respawn_screen: RespawnScreen::Shown,
         });
         app.update();
@@ -251,7 +251,7 @@ mod tests {
             .single(app.world())
             .unwrap();
         app.world_mut().write_message(PlayerKilled {
-            message: Text::text("Steve fell from a high place"),
+            message: Text::plain("Steve fell from a high place"),
             respawn_screen: RespawnScreen::Shown,
         });
         give_health(&mut app, player, 20.0);
@@ -272,7 +272,7 @@ mod tests {
                 |_: On<Add<PauseScreen>>, mut opened: ResMut<PausesOpened>| opened.0 += 1,
             );
         app.world_mut().write_message(PlayerKilled {
-            message: Text::text("Steve fell from a high place"),
+            message: Text::plain("Steve fell from a high place"),
             respawn_screen: RespawnScreen::Shown,
         });
         tap_escape(&mut app);
@@ -354,7 +354,7 @@ mod tests {
         assert_eq!(caption(&app, death_screen::MESSAGE), "");
 
         app.world_mut().write_message(PlayerKilled {
-            message: Text::text("Steve fell from a high place"),
+            message: Text::plain("Steve fell from a high place"),
             respawn_screen: RespawnScreen::Shown,
         });
         app.update();

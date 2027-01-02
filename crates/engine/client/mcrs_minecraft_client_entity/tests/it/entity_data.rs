@@ -97,7 +97,7 @@ fn byte(index: u8, flags: u8) -> Entry {
 fn name(text: Option<&str>) -> Entry {
     let raw = text.map(|text| {
         let mut scratch = Vec::new();
-        write_text(&Text::text(text.to_owned()), &NoNames, &mut scratch)
+        write_text(&Text::plain(text.to_owned()), &NoNames, &mut scratch)
             .expect("the name encodes")
             .into_owned()
     });
@@ -142,7 +142,7 @@ fn each_kind_holds_the_values_of_its_own_entries_that_differ_from_the_default() 
             EntityType::Pig,
             name(Some("Pig")),
             Held {
-                custom_name: Some(CustomName(Some(Text::text("Pig")))),
+                custom_name: Some(CustomName(Some(Text::plain("Pig")))),
                 ..Held::default()
             },
         ),

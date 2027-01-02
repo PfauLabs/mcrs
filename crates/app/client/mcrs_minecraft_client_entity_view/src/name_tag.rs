@@ -604,7 +604,7 @@ mod tests {
             EntityType::Pig,
             PhysicsTransform::default(),
             Motion::new(PhysicsTransform::default(), DVec3::ZERO),
-            CustomName(Some(Text::text("Pig"))),
+            CustomName(Some(Text::plain("Pig"))),
             NameVisible(true),
         ));
         let drawn = |app: &mut App| {

@@ -27,8 +27,8 @@ fn name_and_uuid(player: &PlayerEntry) -> Text {
     Text::translate(
         "commands.list.nameAndId",
         vec![
-            Text::text(player.name.clone()),
-            Text::text(player.uuid.hyphenated().to_string()),
+            Text::plain(player.name.clone()),
+            Text::plain(player.uuid.hyphenated().to_string()),
         ],
     )
 }

@@ -31,7 +31,7 @@ fn enchantment_part(
     let entry = inputs.enchantments.entry(level.0)?;
     let mut part = entry.description.clone();
     if level.1.get() != 1 || entry.max_level != 1 {
-        part.extra.push(Text::text(" "));
+        part.extra.push(Text::plain(" "));
         part.extra.push(Text::translate(
             format!("enchantment.level.{}", level.1),
             Vec::new(),

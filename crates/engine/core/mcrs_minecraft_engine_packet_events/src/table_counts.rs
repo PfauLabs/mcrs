@@ -207,7 +207,7 @@ impl Malformed {
     pub fn reason(&self) -> Text {
         Text::translate(
             "disconnect.genericReason",
-            [Text::text(format!("Internal Exception: {}", self.cause))],
+            [Text::plain(format!("Internal Exception: {}", self.cause))],
         )
     }
 }

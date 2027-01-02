@@ -31,12 +31,12 @@ mod tests {
     #[test]
     fn the_plain_text_of_the_custom_name_turns_an_entity_upside_down() {
         let cases = [
-            (Text::text("Grumm"), true),
-            (Text::text("Dinner") + "bone", true),
-            (Text::text("") + "Dinnerbone", true),
-            (Text::text("dinnerbone"), false),
-            (Text::text("Dinner"), false),
-            (Text::text("Dinnerbone") + "s", false),
+            (Text::plain("Grumm"), true),
+            (Text::plain("Dinner") + "bone", true),
+            (Text::plain("") + "Dinnerbone", true),
+            (Text::plain("dinnerbone"), false),
+            (Text::plain("Dinner"), false),
+            (Text::plain("Dinnerbone") + "s", false),
         ];
         for (name, expected) in cases {
             let name = CustomName(Some(name));

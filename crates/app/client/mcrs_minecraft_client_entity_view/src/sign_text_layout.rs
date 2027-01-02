@@ -179,12 +179,12 @@ pub fn packed_light(block: u8, sky: u8) -> u32 {
 
 fn component(stored: &StoredText) -> Text<Named> {
     match stored {
-        StoredText::Plain(text) => Text::text(text.clone()),
+        StoredText::Plain(text) => Text::plain(text.clone()),
         StoredText::Rich(tag) => match mcrs_minecraft_nbt_serde::from_tag(tag) {
             Ok(text) => text,
             Err(error) => {
                 warn!("a sign line is not a text component: {error}");
-                Text::text("")
+                Text::plain("")
             }
         },
     }

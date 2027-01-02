@@ -146,7 +146,7 @@ const fn limited(progress: f32) -> BossBarProgress {
 }
 
 fn bar_name(name: &RawText) -> BossBarName {
-    let name: Text<Named> = server_text(name).unwrap_or_else(|| Text::text(""));
+    let name: Text<Named> = server_text(name).unwrap_or_else(|| Text::plain(""));
     BossBarName(name)
 }
 
@@ -231,7 +231,7 @@ mod tests {
 
     fn add(progress: f32, flags: BossBarFlags) -> BossBarOperation<'static> {
         BossBarOperation::Add {
-            name: raw_text(&<mcrs_minecraft_text::Text>::text("bar")).expect("the text encodes"),
+            name: raw_text(&<mcrs_minecraft_text::Text>::plain("bar")).expect("the text encodes"),
             progress,
             look: BossBarLook {
                 color: BossBarColor::Red,

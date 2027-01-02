@@ -36,13 +36,13 @@ impl ForwardingRefusal {
                 "multiplayer.disconnect.unexpected_query_response",
                 Vec::new(),
             ),
-            Self::NoPayload => Text::text("This server requires you to connect with Velocity."),
+            Self::NoPayload => Text::plain("This server requires you to connect with Velocity."),
             Self::NoForwardedData => {
-                Text::text("This server requires you to connect with BungeeCord.")
+                Text::plain("This server requires you to connect with BungeeCord.")
             }
-            Self::Unverified => Text::text("Unable to verify player details"),
-            Self::UnsupportedVersion => Text::text("Unsupported forwarding version"),
-            Self::Malformed => Text::text("Malformed player details"),
+            Self::Unverified => Text::plain("Unable to verify player details"),
+            Self::UnsupportedVersion => Text::plain("Unsupported forwarding version"),
+            Self::Malformed => Text::plain("Malformed player details"),
         }
     }
 }

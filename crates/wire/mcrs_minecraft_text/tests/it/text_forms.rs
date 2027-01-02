@@ -4,7 +4,7 @@ use mcrs_minecraft_text::{Color, NamedColor, RgbColor, ScoreboardValueContent, T
 use mcrs_minecraft_wire::Decode;
 
 fn coloured(text: &'static str, color: Color) -> Text {
-    let mut value = Text::text(text);
+    let mut value = Text::plain(text);
     value.style.color = Some(color);
     value
 }
@@ -28,8 +28,8 @@ fn a_string_parses_as_json_and_the_empty_string_as_the_empty_text() {
     for (input, expected) in [
         ("", Text::default()),
         (r#""""#, Text::default()),
-        (r#""a""#, Text::text("a")),
-        (r#"{"text":"a"}"#, Text::text("a")),
+        (r#""a""#, Text::plain("a")),
+        (r#"{"text":"a"}"#, Text::plain("a")),
         (
             r#"{"text":"a","color":"red"}"#,
             coloured("a", NamedColor::Red.into()),
@@ -46,7 +46,7 @@ fn a_string_parses_as_json_and_the_empty_string_as_the_empty_text() {
 fn a_text_prints_as_compact_json_and_pretty_in_the_alternate_form() {
     for (text, compact, pretty) in [
         (Text::default(), r#""""#, r#""""#),
-        (Text::text("a"), r#""a""#, r#""a""#),
+        (Text::plain("a"), r#""a""#, r#""a""#),
         (
             coloured("a", Color::Rgb(RgbColor { r: 1, g: 2, b: 3 })),
             r##"{"text":"a","color":"#010203"}"##,
@@ -82,11 +82,11 @@ fn a_colour_is_a_string_in_the_nbt_form() {
 #[test]
 fn every_way_to_add_a_child_appends_it_after_the_others() {
     let children = |names: &[&'static str]| {
-        let mut text = Text::text("root");
-        text.extra = names.iter().map(|&name| Text::text(name)).collect();
+        let mut text = Text::plain("root");
+        text.extra = names.iter().map(|&name| Text::plain(name)).collect();
         text
     };
-    let added: Text = Text::text("root") + "a" + Text::text("b");
+    let added: Text = Text::plain("root") + "a" + Text::plain("b");
     assert_eq!(added, children(&["a", "b"]));
 
     let mut assigned = added.clone();
@@ -96,7 +96,7 @@ fn every_way_to_add_a_child_appends_it_after_the_others() {
     let chained: Text = assigned.child("d");
     assert_eq!(chained, children(&["a", "b", "c", "d"]));
 
-    let from_str: Text = Text::from("root").child(Text::text("a"));
+    let from_str: Text = Text::from("root").child(Text::plain("a"));
     assert_eq!(from_str, children(&["a"]));
 }
 

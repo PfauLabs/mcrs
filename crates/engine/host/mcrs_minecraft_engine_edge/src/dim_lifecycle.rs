@@ -51,7 +51,7 @@ pub fn disconnect_players(world: &mut World, closing: &[Entity]) {
             PacketTarget::AllInDim(dim),
             PacketPayload::Disconnect {
                 cause: DisconnectCause::DimensionClosed,
-                reason: Text::text("The dimension closed."),
+                reason: Text::plain("The dimension closed."),
             },
         )
     }));

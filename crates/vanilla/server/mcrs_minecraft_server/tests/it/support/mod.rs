@@ -506,7 +506,7 @@ pub fn temp_file(prefix: &str, test: &str) -> PathBuf {
 }
 
 pub fn named(key: &'static str, name: &str) -> Text<Named> {
-    Text::translate(key, vec![Text::text(name.to_owned())])
+    Text::translate(key, vec![Text::plain(name.to_owned())])
 }
 
 pub fn unwrapped(reply: &Text<Named>) -> &Text<Named> {
@@ -582,7 +582,7 @@ pub fn block_definitions() -> &'static BlockDefinitions {
 
 pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
     use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style};
-    let mut text = Text::text(player.to_owned()).styled(
+    let mut text = Text::plain(player.to_owned()).styled(
         Style::new()
             .click(ClickEvent::SuggestCommand {
                 command: format!("/tell {player} ").into(),
@@ -592,7 +592,7 @@ pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
     text.style.hover_event = Some(HoverEvent::ShowEntity {
         id: ResourceKeyBuf::from_location(ResourceLocationBuf::new("minecraft", "player").unwrap()),
         uuid,
-        name: Some(Text::text(player.to_owned())),
+        name: Some(Text::plain(player.to_owned())),
     });
     text
 }

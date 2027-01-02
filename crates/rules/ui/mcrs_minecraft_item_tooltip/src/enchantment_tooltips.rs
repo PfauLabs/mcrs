@@ -46,7 +46,7 @@ impl EnchantmentTooltips {
                     .and_then(|text| text.map(&ItemHoverMap))
                     .unwrap_or_else(|error| {
                         unresolved(name, error);
-                        Text::text(name.to_string())
+                        Text::plain(name.to_string())
                     });
                 description.style.color.get_or_insert(if is_curse(id) {
                     Color::RED

@@ -54,11 +54,11 @@ impl Default for DisconnectTexts {
         Self {
             protocol: Text::translate(
                 "disconnect.genericReason",
-                vec![Text::text("Malformed packet")],
+                vec![Text::plain("Malformed packet")],
             ),
             internal: Text::translate(
                 "disconnect.genericReason",
-                vec![Text::text("Internal server error")],
+                vec![Text::plain("Internal server error")],
             ),
             timeout: Text::translate("disconnect.timeout", []),
         }
@@ -111,7 +111,7 @@ fn unsupported_version_reason(selector: &impl TransformSelector, protocol_versio
     } else {
         format!("{} to {}", oldest.first_release(), native.last_release())
     };
-    Text::translate(key, vec![Text::text(range)])
+    Text::translate(key, vec![Text::plain(range)])
 }
 
 const REFUSAL_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);

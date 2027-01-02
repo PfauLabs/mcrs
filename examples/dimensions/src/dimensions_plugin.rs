@@ -68,7 +68,7 @@ impl Plugin for DimensionsPlugin {
 struct Visitor(PlayerSession);
 
 fn failure(text: &str) -> CommandFailure {
-    CommandFailure(Text::text(text.to_owned()))
+    CommandFailure(Text::plain(text.to_owned()))
 }
 
 fn visit_island(
@@ -283,7 +283,7 @@ fn tell_answer(answer: On<DimensionAnswer>, asked: Query<&AskedBy>, mut reply: C
     };
     match &answer.result {
         Ok(outcome) => {
-            let message = Text::text(format!("{}: {outcome:?}", answer.key));
+            let message = Text::plain(format!("{}: {outcome:?}", answer.key));
             reply.success(invocation, message, Feedback::Source);
         }
         Err(error) => reply.fail(invocation, failure(&format!("{}: {error}", answer.key))),

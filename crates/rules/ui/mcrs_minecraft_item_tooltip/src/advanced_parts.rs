@@ -24,7 +24,7 @@ pub(crate) fn advanced_parts(visible: &Visible<'_>, parts: &mut Vec<Text>) {
     }
     let view = visible.view;
     if let Some(item) = view.table().name(view.kind().0) {
-        parts.push(Text::text(item.to_string()).styled(Style::new().color(Color::DARK_GRAY)));
+        parts.push(Text::plain(item.to_string()).styled(Style::new().color(Color::DARK_GRAY)));
     }
     let components = effective_components(view);
     if components > 0 {

@@ -60,7 +60,7 @@ fn an_error_shows_the_ten_characters_before_it() {
             position,
         );
         let (_, context) = error_feedback(input, &error);
-        let mut expected = Text::text("");
+        let mut expected = Text::plain("");
         for part in parts {
             expected = expected.child(*part);
         }
@@ -87,7 +87,7 @@ fn an_error_shows_the_ten_characters_before_it() {
 }
 
 fn red_line(text: Text) -> Text {
-    Text::text("")
+    Text::plain("")
         .child(text)
         .styled(Style::new().color(Color::RED))
 }

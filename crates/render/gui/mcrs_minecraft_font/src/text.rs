@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn drawn_spans_stop_at_the_unit_bound() {
         let language = ClientLanguage::from_json(br#"{"grow":"%1$s%1$s%1$s%1$s"}"#);
-        let mut text = Text::text("a".repeat(30_000));
+        let mut text = Text::plain("a".repeat(30_000));
         for _ in 0..3 {
             text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
         }
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn many_runs_under_one_event_store_its_payload_once() {
         let text =
-            Text::text("§lX".repeat(1000)).styled(Style::new().hover(HoverEvent::ShowText {
+            Text::plain("§lX".repeat(1000)).styled(Style::new().hover(HoverEvent::ShowText {
                 value: "tip".into(),
             }));
         let mut events = SpanEvents::default();
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn click_event_and_insertion_pass_to_children_and_survive_wrapping() {
-        let mut text = Text::text("ab").styled(
+        let mut text = Text::plain("ab").styled(
             Style::new()
                 .click(ClickEvent::SuggestCommand {
                     command: "/help".into(),
@@ -235,7 +235,7 @@ mod tests {
                 .insertion("ins"),
         );
         text.extra
-            .push(Text::text("cd").styled(Style::new().insertion("own")));
+            .push(Text::plain("cd").styled(Style::new().insertion("own")));
         let mut events = SpanEvents::default();
         let spans =
             text_spans_with_events(&text, &ClientLanguage::default(), 0xFFFF_FFFF, &mut events);
@@ -255,9 +255,9 @@ mod tests {
 
     #[test]
     fn italic_style_propagates_from_text_and_prevents_span_merging() {
-        let mut text = Text::text("a").styled(Style::new().italic());
-        text.extra.push(Text::text("b"));
-        let mut upright = Text::text("c");
+        let mut text = Text::plain("a").styled(Style::new().italic());
+        text.extra.push(Text::plain("b"));
+        let mut upright = Text::plain("c");
         upright.style.italic = Some(false);
         text.extra.push(upright);
         let spans = text_spans(&text, &ClientLanguage::default(), 0xFFFF_FFFF);

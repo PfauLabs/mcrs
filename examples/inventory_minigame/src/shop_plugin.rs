@@ -134,7 +134,7 @@ fn open_shop(open: On<OpenShop>, shop: Res<Shop>, mut commands: Commands) {
         shop.layout.clone(),
         parts,
         buttons,
-        MenuTitle(Text::text("Shop")),
+        MenuTitle(Text::plain("Shop")),
     );
 }
 

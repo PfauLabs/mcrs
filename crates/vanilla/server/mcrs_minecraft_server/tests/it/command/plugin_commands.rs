@@ -212,7 +212,7 @@ fn ask(server: &mut PlayServer, player: Entity, text: &str) -> Shown {
 }
 
 fn away(blocks: i32) -> Option<Text<Named>> {
-    Some(Text::text(format!("{blocks} blocks away")))
+    Some(Text::plain(format!("{blocks} blocks away")))
 }
 
 #[test]
@@ -312,7 +312,7 @@ fn a_plugin_command_suggests_from_live_data_and_runs() {
         ),
     ];
     for (line, expected) in ran {
-        let expected: Vec<Text<Named>> = expected.iter().map(|&text| Text::text(text)).collect();
+        let expected: Vec<Text<Named>> = expected.iter().map(|&text| Text::plain(text)).collect();
         assert_eq!(replies(&mut server, op, line), expected, "{line}");
     }
 }
@@ -347,7 +347,7 @@ fn a_dimension_makes_the_system_of_a_command_on_its_first_run() {
     for run in ["first", "second"] {
         assert_eq!(
             replies(&mut server, op, "shop item bread"),
-            [Text::text("bread None None")],
+            [Text::plain("bread None None")],
             "{run} run"
         );
         assert_eq!(command_systems(&mut server), [1, 0], "{run} run");
@@ -718,22 +718,22 @@ fn a_plugin_type_reads_live_data_and_refuses() {
         ]
     };
     let ran = [
-        ("arena spire", vec![Text::text("Some(\"spire\") None")]),
+        ("arena spire", vec![Text::plain("Some(\"spire\") None")]),
         (
             "arena \"old pit\" for 1h5m",
-            vec![Text::text("Some(\"old pit\") Some(3900)")],
+            vec![Text::plain("Some(\"old pit\") Some(3900)")],
         ),
         (
             "arena \"old pit\" and spire and last",
-            vec![Text::text("Some(\"spire\") None")],
+            vec![Text::plain("Some(\"spire\") None")],
         ),
         (
             "arena pit",
-            refused(Text::text("no arena 'pit'"), "arena ", "pit"),
+            refused(Text::plain("no arena 'pit'"), "arena ", "pit"),
         ),
         (
             "arena \"pit\"",
-            refused(Text::text("no arena 'pit'"), "arena \"", "pit\""),
+            refused(Text::plain("no arena 'pit'"), "arena \"", "pit\""),
         ),
         (
             "arena \"pit",
@@ -745,7 +745,7 @@ fn a_plugin_type_reads_live_data_and_refuses() {
         ),
         (
             "wait 5m3x",
-            refused(Text::text("no unit 'x'"), "wait 5m", "3x"),
+            refused(Text::plain("no unit 'x'"), "wait 5m", "3x"),
         ),
         (
             "wait 5m-",
@@ -753,16 +753,16 @@ fn a_plugin_type_reads_live_data_and_refuses() {
         ),
         (
             "call Bo",
-            refused(Text::text("Bo has no home"), "call ", "Bo"),
+            refused(Text::plain("Bo has no home"), "call ", "Bo"),
         ),
-        ("call Ada", vec![Text::text("walked 8")]),
+        ("call Ada", vec![Text::plain("walked 8")]),
         (
             "evict Ada run call Ada",
-            vec![red(Text::text("Ada has no home"))],
+            vec![red(Text::plain("Ada has no home"))],
         ),
         (
             "call Ada",
-            refused(Text::text("Ada has no home"), "call ", "Ada"),
+            refused(Text::plain("Ada has no home"), "call ", "Ada"),
         ),
     ];
     for (line, expected) in ran {
@@ -927,7 +927,7 @@ fn ticks_until(
 }
 
 fn texts<const N: usize>(lines: [&str; N]) -> Vec<Text<Named>> {
-    lines.map(|line| Text::text(line.to_owned())).to_vec()
+    lines.map(|line| Text::plain(line.to_owned())).to_vec()
 }
 
 #[test]
@@ -1015,6 +1015,6 @@ fn a_load_that_never_ends_stops_the_wait_at_its_limit() {
 
     let packets = reach(&mut server, 32);
     let failed = red(translated("command.failed", &[]));
-    assert_eq!(chats(&packets), [failed, Text::text("later")]);
+    assert_eq!(chats(&packets), [failed, Text::plain("later")]);
     assert_eq!(suggested(&packets), Vec::<Vec<String>>::new());
 }

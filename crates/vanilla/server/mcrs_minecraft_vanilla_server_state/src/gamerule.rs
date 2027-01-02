@@ -88,8 +88,8 @@ fn query(call: Call<Queried>, rules: Res<GameRules>, mut output: CommandOutput) 
         Text::translate(
             "commands.gamerule.query",
             vec![
-                Text::text(short_name(rule)),
-                Text::text(value_text(rule, value)),
+                Text::plain(short_name(rule)),
+                Text::plain(value_text(rule, value)),
             ],
         ),
         Feedback::Source,
@@ -105,8 +105,8 @@ fn set(
 ) -> CommandResult {
     let Assigned { rule, value } = call.input;
     let args = vec![
-        TranslateArg::Text(Text::text(short_name(rule))),
-        TranslateArg::Text(Text::text(value_text(rule, value))),
+        TranslateArg::Text(Text::plain(short_name(rule))),
+        TranslateArg::Text(Text::plain(value_text(rule, value))),
     ];
     if rules.get(rule) == value {
         return Err(CommandFailure::translate("commands.gamerule.not_set", args));

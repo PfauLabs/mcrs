@@ -27,20 +27,23 @@ fn default_reason() -> Text<Named> {
 fn banned(name: &str, reason: Text<Named>) -> Text<Named> {
     Text::translate(
         "commands.ban.success",
-        vec![Text::text(name.to_owned()), reason],
+        vec![Text::plain(name.to_owned()), reason],
     )
 }
 
 fn unbanned(name: &str) -> Text<Named> {
-    Text::translate("commands.pardon.success", vec![Text::text(name.to_owned())])
+    Text::translate(
+        "commands.pardon.success",
+        vec![Text::plain(name.to_owned())],
+    )
 }
 
 fn line(target: &str, source: &str, reason: Text<Named>) -> Text<Named> {
     Text::translate(
         "commands.banlist.entry",
         vec![
-            Text::text(target.to_owned()),
-            Text::text(source.to_owned()),
+            Text::plain(target.to_owned()),
+            Text::plain(source.to_owned()),
             reason,
         ],
     )
@@ -159,7 +162,7 @@ fn a_ban_with_a_reason_is_written(server: &mut PlayServer, admin: Entity, path: 
         replies(server, admin, "ban blreason griefing the spawn"),
         [banned(
             "blreason",
-            Text::text("griefing the spawn".to_owned())
+            Text::plain("griefing the spawn".to_owned())
         )]
     );
     server.ticks(admin, 1);
@@ -270,7 +273,7 @@ fn an_expired_ban_is_pardoned_and_replaced_in_the_list_and_the_file() {
 
     assert_eq!(
         replies(&mut server, admin, "ban blexpired fresh"),
-        [banned("blexpired", Text::text("fresh".to_owned()))]
+        [banned("blexpired", Text::plain("fresh".to_owned()))]
     );
     server.ticks(admin, 1);
     let id = offline_player_uuid("blexpired");
