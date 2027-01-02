@@ -292,3 +292,24 @@ fn ccs_mnu_001_002_generic_menus_hold_the_container_then_the_player_inventory() 
     }
     assert_eq!(MenuLayout::of(MenuType::Crafting), None);
 }
+
+#[test]
+fn ccs_mnu_001_002_double_chest_addresses_two_independent_holders() {
+    let generic = MenuLayout::of(MenuType::Generic9x6).unwrap();
+    let layout = MenuLayout::double_chest();
+    assert_eq!(layout.kind(), Some(MenuType::Generic9x6));
+    assert_eq!(layout.len(), 90);
+    assert_eq!([0, 1, 2].map(|part| layout.part_len(part)), [27, 36, 27]);
+    for slot in 0..90 {
+        let expected = match slot {
+            0..=26 => entry(0, slot),
+            27..=53 => entry(2, slot - 27),
+            _ => generic.entry(slot).unwrap(),
+        };
+        assert_eq!(layout.entry(slot), Some(expected));
+        assert_eq!(layout.index_of(expected), Some(slot));
+        assert!(layout.routes(slot).eq(generic.routes(slot)));
+    }
+    assert_eq!(layout.entry(90), None);
+    assert_eq!(layout.index_of(entry(2, 27)), None);
+}

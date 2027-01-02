@@ -106,3 +106,41 @@ fn a_despawned_part_holder_closes_the_open_menu_in_the_same_update() {
     assert_eq!(menus(&app, viewer), [first]);
     assert!(app.world().get_entity(above).is_err());
 }
+
+#[test]
+fn ccs_mnu_001_002_two_viewers_share_both_chest_holders_but_not_player_slots() {
+    use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
+    use mcrs_minecraft_engine_slots::SlotRef;
+    use mcrs_minecraft_inventory_menu::MenuLayout;
+
+    let mut app = app();
+    let world = app.world_mut();
+    let right = world.spawn(Slots::new(27)).id();
+    let left = world.spawn(Slots::new(27)).id();
+    for _ in 0..2 {
+        let viewer = world.spawn(Slots::new(36)).id();
+        let layout = MenuLayout::double_chest();
+        let parts = MenuParts::new([right, viewer, left]).unwrap();
+        world
+            .commands()
+            .entity(viewer)
+            .open_menu(layout, parts, MenuButtons::default());
+        world.flush();
+        let menu = world.get::<Menus>(viewer).unwrap().open().unwrap();
+        let layout = world.get::<MenuLayout>(menu).unwrap();
+        let parts = world.get::<MenuParts>(menu).unwrap();
+        for (slot, holder, index) in [
+            (0, right, 0),
+            (26, right, 26),
+            (27, left, 0),
+            (53, left, 26),
+            (54, viewer, 9),
+            (89, viewer, 8),
+        ] {
+            assert_eq!(
+                layout.entry(slot).and_then(|entry| parts.slot(entry)),
+                Some(SlotRef { holder, index })
+            );
+        }
+    }
+}

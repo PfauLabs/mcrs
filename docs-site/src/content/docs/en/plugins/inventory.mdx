@@ -159,7 +159,7 @@ The plugin allocates its source in `build`, keeps it in the resource `ArenaRules
 
 ## Open a menu of your own
 
-A menu is data. `MenuLayout` in `mcrs_minecraft_inventory_menu`, a crate without Bevy, lists the entries of a menu, and each entry points to a slot of one part. `MenuType` comes from `mcrs_minecraft_menu_key::menu_keys`. `MenuLayout::of(MenuType::Generic9x3)` returns `Some(layout)` for a chest with three rows: 27 entries of part 0 (`GENERIC_CONTAINER`), then the 36 player slots as part 1 (`GENERIC_PLAYER`). `MenuLayout::new(kind, entries, routes)` builds any other layout, where a route says where a shift-click moves a stack. It returns `None` above 128 entries or for a route outside the menu.[^pr977]
+A menu is data. `MenuLayout` in `mcrs_minecraft_inventory_menu`, a crate without Bevy, lists the entries of a menu, and each entry points to a slot of one part. `MenuType` comes from `mcrs_minecraft_menu_key::menu_keys`. `MenuLayout::of(MenuType::Generic9x3)` returns `Some(layout)` for a chest with three rows: 27 entries of part 0 (`GENERIC_CONTAINER`), then the 36 player slots as part 1 (`GENERIC_PLAYER`). `MenuLayout::new(kind, entries, routes)` builds any other layout, where a route says where a shift-click moves a stack. It returns `None` above 128 entries or for a route outside the menu.[^pr977] For a double chest, open `MenuLayout::double_chest()` with the holders in the order right half, player, left half.
 
 The shop of the example looks like a chest with three rows but has routes of its own. A shift-click moves a stack between the main inventory and the hotbar of the player.
 
