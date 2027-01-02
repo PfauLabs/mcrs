@@ -169,12 +169,12 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         Self { wake, ..self }
     }
 
-    pub fn switch_cipher_inbound(&mut self, key: &StreamKey) {
+    fn switch_cipher_inbound(&mut self, key: &StreamKey) {
         self.inbound_cipher
             .get_or_insert_with(|| StreamDecryptor::new(key));
     }
 
-    pub fn switch_cipher_outbound(&mut self, key: &StreamKey) {
+    fn switch_cipher_outbound(&mut self, key: &StreamKey) {
         self.outbound_cipher
             .get_or_insert_with(|| StreamEncryptor::new(key));
     }
@@ -185,7 +185,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     }
 
     #[must_use]
-    pub fn cipher_inbound_is_on(&self) -> bool {
+    pub(crate) fn cipher_inbound_is_on(&self) -> bool {
         self.inbound_cipher.is_some()
     }
 
@@ -208,7 +208,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             .await
     }
 
-    pub async fn apply_options<P>(
+    pub(crate) async fn apply_options<P>(
         &mut self,
         options: OptionFlags,
         acknowledgement: &P,
