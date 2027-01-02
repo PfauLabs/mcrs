@@ -73,11 +73,6 @@ impl Track {
     }
 
     #[must_use]
-    pub fn attribute(&self) -> EnvironmentAttribute {
-        self.attribute
-    }
-
-    #[must_use]
     pub fn modifier(&self) -> Operation {
         self.modifier
     }

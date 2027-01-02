@@ -250,8 +250,8 @@ mod tests {
         DimensionAttributes, DimensionEnvironment, EnvironmentContext,
     };
     use mcrs_minecraft_environment::Timeline;
-    use mcrs_minecraft_environment::{ClockTime, WorldClocks};
-    use mcrs_minecraft_environment_attribute::AttributeValue;
+    use mcrs_minecraft_environment::WorldClocks;
+    use mcrs_minecraft_environment_attribute::{PlainAttribute, PlainValue, argb_hex};
     use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
     use super::*;
@@ -310,18 +310,9 @@ mod tests {
     }
 
     fn ticks_at(attributes: &DimensionAttributes, total_ticks: i64) -> Vec<i64> {
-        let mut clocks = WorldClocks::default();
-        for clock in attributes.clocks() {
-            clocks.insert(
-                *clock,
-                ClockTime {
-                    total_ticks,
-                    ..ClockTime::default()
-                },
-            );
-        }
         let mut ticks = Vec::new();
-        attributes.clock_ticks(&clocks, &mut ticks);
+        attributes.clock_ticks(&WorldClocks::default(), &mut ticks);
+        ticks.fill(total_ticks);
         ticks
     }
 
@@ -329,15 +320,27 @@ mod tests {
         EnvironmentContext { ticks }
     }
 
+    fn sampled(
+        attributes: &DimensionAttributes,
+        attribute: EnvironmentAttribute,
+        ctx: &EnvironmentContext,
+    ) -> PlainValue {
+        attributes
+            .plain_stack(PlainAttribute::try_from(attribute).unwrap())
+            .evaluate(ctx)
+    }
+
     fn color(
         attributes: &DimensionAttributes,
         attribute: EnvironmentAttribute,
         ctx: &EnvironmentContext,
     ) -> u32 {
-        let value = attributes.value(attribute, ctx);
-        value
-            .packed_argb()
-            .unwrap_or_else(|| panic!("{attribute:?} is not a colour: {value:?}"))
+        let hex = match sampled(attributes, attribute, ctx) {
+            PlainValue::Rgb([red, green, blue]) => argb_hex([red, green, blue, 1.0]),
+            PlainValue::Argb(channels) => argb_hex(channels),
+            value => panic!("{attribute:?} is not a colour: {value:?}"),
+        };
+        u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap()
     }
 
     fn float(
@@ -345,8 +348,8 @@ mod tests {
         attribute: EnvironmentAttribute,
         ctx: &EnvironmentContext,
     ) -> f32 {
-        match attributes.value(attribute, ctx) {
-            AttributeValue::Plain(PlainValue::Float(value)) => value,
+        match sampled(attributes, attribute, ctx) {
+            PlainValue::Float(value) => value,
             other => panic!("{attribute:?} is not a float: {other:?}"),
         }
     }

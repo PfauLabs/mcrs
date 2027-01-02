@@ -102,10 +102,6 @@ impl MobSpawnSettings {
             },
         );
     }
-
-    pub fn is_empty(&self) -> bool {
-        self.spawn_costs.is_empty() && self.spawns_by_category.is_empty()
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

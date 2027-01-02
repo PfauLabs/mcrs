@@ -94,15 +94,6 @@ struct AttributeStack {
 }
 
 impl AttributeStack {
-    fn evaluate(&self, ctx: &EnvironmentContext) -> AttributeValue {
-        self.tracks
-            .iter()
-            .fold(self.base.clone(), |value, layer| {
-                layer.track.apply(value, layer.ticks(ctx))
-            })
-            .sanitized(self.attribute.into())
-    }
-
     fn trace(&self, ctx: &EnvironmentContext) -> AttributeTrace {
         trace(
             self.attribute.into(),
@@ -367,11 +358,6 @@ impl DimensionAttributes {
         self.can_have_weather
     }
 
-    #[must_use]
-    pub fn clocks(&self) -> &[Id<WorldClockKey>] {
-        &self.clocks
-    }
-
     pub fn clock_ticks(&self, clocks: &WorldClocks, out: &mut Vec<i64>) {
         out.clear();
         out.extend(
@@ -379,18 +365,6 @@ impl DimensionAttributes {
                 .iter()
                 .map(|id| clocks.get(*id).map_or(0, |state| state.total_ticks)),
         );
-    }
-
-    #[must_use]
-    pub fn value(
-        &self,
-        attribute: EnvironmentAttribute,
-        ctx: &EnvironmentContext,
-    ) -> AttributeValue {
-        match PlainAttribute::try_from(attribute) {
-            Ok(attribute) => self.plain_stack(attribute).evaluate(ctx).into(),
-            Err(attribute) => self.heap_stack(attribute).evaluate(ctx),
-        }
     }
 
     #[must_use]

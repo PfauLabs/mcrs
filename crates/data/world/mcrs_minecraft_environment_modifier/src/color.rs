@@ -35,11 +35,6 @@ pub fn pack_rgb([red, green, blue]: [f32; 3]) -> u32 {
 }
 
 #[must_use]
-pub fn pack_argb([red, green, blue, alpha]: [f32; 4]) -> u32 {
-    u32::from_be_bytes([byte(alpha), byte(red), byte(green), byte(blue)])
-}
-
-#[must_use]
 pub fn hex_rgb(text: &str) -> Option<[f32; 3]> {
     packed(text, RGB_DIGITS).map(rgb)
 }

@@ -163,30 +163,6 @@ impl DimensionTypeFile {
         };
         (dimension_type, environment)
     }
-
-    pub fn join(
-        (dimension_type, environment): (&DimensionType, &DimensionTypeEnvironment),
-    ) -> Self {
-        DimensionTypeFile {
-            has_skylight: dimension_type.has_skylight,
-            has_ceiling: dimension_type.has_ceiling,
-            has_ender_dragon_fight: dimension_type.has_ender_dragon_fight,
-            coordinate_scale: dimension_type.coordinate_scale,
-            min_y: dimension_type.min_y,
-            height: dimension_type.height,
-            logical_height: dimension_type.logical_height,
-            infiniburn: dimension_type.infiniburn.clone(),
-            ambient_light: dimension_type.ambient_light,
-            monster_spawn_block_light_limit: dimension_type.monster_spawn_block_light_limit,
-            monster_spawn_light_level: dimension_type.monster_spawn_light_level.clone(),
-            skybox: dimension_type.skybox,
-            cardinal_light: dimension_type.cardinal_light,
-            has_fixed_time: dimension_type.has_fixed_time,
-            attributes: environment.attributes.clone(),
-            timelines: environment.timelines.clone(),
-            default_clock: environment.default_clock,
-        }
-    }
 }
 
 impl<M: Refs> DimensionTypeFile<M> {

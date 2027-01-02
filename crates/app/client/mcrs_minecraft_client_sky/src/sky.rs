@@ -819,18 +819,9 @@ mod sky_regression {
     }
 
     fn ticks_at(attributes: &DimensionAttributes, ticks: i64) -> Vec<i64> {
-        let mut clocks = WorldClocks::default();
-        for clock in attributes.clocks() {
-            clocks.insert(
-                *clock,
-                ClockTime {
-                    total_ticks: ticks,
-                    ..default()
-                },
-            );
-        }
         let mut resolved = Vec::new();
-        attributes.clock_ticks(&clocks, &mut resolved);
+        attributes.clock_ticks(&WorldClocks::default(), &mut resolved);
+        resolved.fill(ticks);
         resolved
     }
 
