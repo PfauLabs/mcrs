@@ -213,7 +213,7 @@ impl CellBounds {
         Some(bound)
     }
 
-    pub fn eval(
+    pub(crate) fn eval(
         &self,
         program: &Program,
         corners: &[Interval],

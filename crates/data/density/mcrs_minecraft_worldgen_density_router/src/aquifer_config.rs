@@ -13,7 +13,7 @@ pub struct AquiferConfig {
 }
 
 impl AquiferConfig {
-    pub fn margins(barrier_max: f32) -> (i32, i32) {
+    pub(crate) fn margins(barrier_max: f32) -> (i32, i32) {
         let n = f64::from(barrier_max);
         let above = (2.5 * n - 0.5).ceil().clamp(0.0, 5.0);
         let below = (10.0 * n + 3.5).ceil().clamp(1.0, 24.0);

@@ -8,7 +8,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 const ISLAND_THRESHOLD: f32 = -0.9;
 
 #[inline]
-pub fn range() -> mcrs_minecraft_noise::interval::Interval {
+pub(crate) fn range() -> mcrs_minecraft_noise::interval::Interval {
     mcrs_minecraft_noise::interval::Interval::of(-0.84375, 0.5625)
 }
 
@@ -28,7 +28,7 @@ impl EndIslandParams {
         }
     }
 
-    pub fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
+    pub(crate) fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
         mcrs_minecraft_noise::kernel::each_column(out, ext, |run, ix, iz| {
             let bx = ext.block_x(ix as i32);
             let bz = ext.block_z(iz as i32);

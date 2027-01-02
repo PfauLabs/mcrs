@@ -57,7 +57,7 @@ pub enum BinaryOp {
 
 impl BinaryOp {
     #[inline]
-    pub fn apply(self, a: f32, b: f32) -> f32 {
+    pub(crate) fn apply(self, a: f32, b: f32) -> f32 {
         match self {
             BinaryOp::Add => a + b,
             BinaryOp::Sub => a - b,

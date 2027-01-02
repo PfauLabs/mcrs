@@ -12,7 +12,7 @@ use mcrs_minecraft_numeric::Divisor;
 const SHIFT_B_VALUE_FACTOR: f32 = 4.0;
 
 #[derive(Default)]
-pub struct ShiftedBuffers {
+pub(crate) struct ShiftedBuffers {
     coords: [Vec<f64>; 3],
     column: ColumnBuffers,
 }
@@ -63,11 +63,11 @@ impl NoiseFunctionParams {
     }
 
     #[inline]
-    pub fn range(&self) -> Interval {
+    pub(crate) fn range(&self) -> Interval {
         self.range
     }
 
-    pub fn axes(&self) -> Axes {
+    pub(crate) fn axes(&self) -> Axes {
         let mut axes = ALL_AXES;
         if self.y_scale == 0.0 {
             axes &= !AXIS_Y;
@@ -82,7 +82,7 @@ impl NoiseFunctionParams {
         Self::new(sampler, range, 0.25, 0.25)
     }
 
-    pub fn eval_plain(
+    pub(crate) fn eval_plain(
         &self,
         noise: &NoiseStack<Octave>,
         out: &mut [f32],
@@ -105,7 +105,12 @@ impl NoiseFunctionParams {
         noise.add_to_volume(out, ext, self.xz_scale, self.y_scale, 1.0);
     }
 
-    pub fn eval_shift_b(&self, noise: &NoiseStack<Octave>, out: &mut [f32], ext: &SampleGrid) {
+    pub(crate) fn eval_shift_b(
+        &self,
+        noise: &NoiseStack<Octave>,
+        out: &mut [f32],
+        ext: &SampleGrid,
+    ) {
         let (size, min, step) = (ext.size(), ext.min_block(), ext.step());
         debug_assert_eq!(size.y, 1, "shift_b does not vary along Y");
         let transposed = SampleGrid::new(
@@ -127,7 +132,7 @@ impl NoiseFunctionParams {
         );
     }
 
-    pub fn eval_shifted(
+    pub(crate) fn eval_shifted(
         &self,
         noise: &NoiseStack<Octave>,
         out: &mut [f32],

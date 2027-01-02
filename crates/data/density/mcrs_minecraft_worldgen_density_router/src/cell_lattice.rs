@@ -183,7 +183,7 @@ impl CellLattice {
     }
 }
 
-pub fn sampled_range(cell: IVec3, corner: impl Fn(i32, i32, i32) -> f32) -> Interval {
+fn sampled_range(cell: IVec3, corner: impl Fn(i32, i32, i32) -> f32) -> Interval {
     let inv_xz = 1.0 / cell.x as f32;
     let inv_y = 1.0 / cell.y as f32;
     let (c000, c001) = (corner(0, 0, 0), corner(0, 0, 1));

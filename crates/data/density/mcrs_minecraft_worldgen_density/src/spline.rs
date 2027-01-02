@@ -24,7 +24,12 @@ pub struct CompiledSpline {
 }
 
 impl CompiledSpline {
-    pub fn eval<'a>(&self, out: &mut [f32], coords: &impl Fn(usize) -> Runs<'a>, ext: &SampleGrid) {
+    pub(crate) fn eval<'a>(
+        &self,
+        out: &mut [f32],
+        coords: &impl Fn(usize) -> Runs<'a>,
+        ext: &SampleGrid,
+    ) {
         each_column(out, ext, |run, ix, iz| {
             let read = |k: usize| coords(k).col(ix, iz);
             for (i, slot) in run.iter_mut().enumerate() {
@@ -34,7 +39,7 @@ impl CompiledSpline {
     }
 
     #[inline]
-    pub fn range(&self, coord_ranges: &[Interval]) -> Interval {
+    pub(crate) fn range(&self, coord_ranges: &[Interval]) -> Interval {
         value_range(&self.root, coord_ranges)
     }
 }

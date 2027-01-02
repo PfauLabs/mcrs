@@ -42,7 +42,7 @@ impl mcrs_minecraft_resource::RegistryValue for DensityFunctionHolder {
 mcrs_minecraft_registries::resolve_as_is!(DensityFunctionHolder);
 
 impl DensityFunctionHolder {
-    pub fn as_constant(&self) -> Option<f32> {
+    fn as_constant(&self) -> Option<f32> {
         match self {
             Self::Value(c) => Some(c.value.0),
             Self::Owned(f) => match &**f {
@@ -792,7 +792,7 @@ impl DensityFunctionHolder {
         })
     }
 
-    pub fn blend_alpha() -> Self {
+    pub(crate) fn blend_alpha() -> Self {
         Self::from(ProtoDensityFunction::BlendAlpha)
     }
 
@@ -883,7 +883,11 @@ impl DensityFunctionHolder {
         }))
     }
 
-    pub fn lerp(alpha: impl Into<Self>, first: impl Into<Self>, second: impl Into<Self>) -> Self {
+    pub(crate) fn lerp(
+        alpha: impl Into<Self>,
+        first: impl Into<Self>,
+        second: impl Into<Self>,
+    ) -> Self {
         Self::from(ProtoDensityFunction::Lerp {
             alpha: alpha.into(),
             first: first.into(),
