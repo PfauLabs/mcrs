@@ -15,13 +15,22 @@ use mcrs_minecraft_registries::Registries;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_worldgen_feature::compile::CompiledPlacedFeature;
 
+use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureSteps, LoadedFeatures};
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
+use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_fixtures::registry;
+use mcrs_minecraft_worldgen_generator::feature_program::CompiledElement;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
-use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, StructureId};
+use mcrs_minecraft_worldgen_generator::generator::Generator;
+use mcrs_minecraft_worldgen_structure::frozen::{
+    ElementId, FrozenElement, FrozenStructure, FrozenStructures, FrozenStructuresBuilder,
+    StructureId, StructureKind,
+};
+use mcrs_minecraft_worldgen_structure::spawn_condition::VariantTables;
+use mcrs_minecraft_worldgen_structure::{Structure, TerrainAdaptation};
 
 pub fn for_each_feature(feature: &Feature, f: &mut dyn FnMut(&Feature)) {
     f(feature);
@@ -140,6 +149,66 @@ pub fn try_build_program(
         structures.map(|frozen| (frozen, placed.as_slice())),
         world_states(),
     )
+}
+
+pub fn build_element_program(
+    features: Vec<Holder<Feature>>,
+    registries: &Registries,
+    seed: i64,
+) -> (FeatureProgram, Vec<ElementId>) {
+    let structures: BTreeMap<ResourceLocationBuf, Structure> = registry("structure");
+    let id = ResourceLocationBuf::read("minecraft:village_plains").unwrap();
+    let Some(Structure::Jigsaw { jigsaw, .. }) = structures.get(&id) else {
+        panic!("{id} is not a jigsaw structure");
+    };
+    let mut frozen = FrozenStructuresBuilder::default();
+    let elements: Vec<ElementId> = features
+        .into_iter()
+        .map(|feature| {
+            let placed = PlacedFeature {
+                feature,
+                placement: Vec::new(),
+            };
+            frozen
+                .add_element(FrozenElement::Feature {
+                    feature: Holder::Inline(Box::new(placed)),
+                    projection: Projection::Rigid,
+                })
+                .unwrap()
+        })
+        .collect();
+    let start_pool = frozen.declare_pool(&jigsaw.start_pool).unwrap();
+    frozen.fill_pool(start_pool, start_pool, elements.clone(), 0);
+    frozen
+        .add_structure(FrozenStructure {
+            id,
+            step: DecorationStep::SurfaceStructures,
+            step_index: 0,
+            adaptation: TerrainAdaptation::None,
+            biomes: Arc::default(),
+            kind: StructureKind::Jigsaw {
+                start_pool,
+                config: jigsaw.clone(),
+            },
+        })
+        .unwrap();
+    let biomes = biomes_of(registries).unwrap();
+    let (_, biome, _) = biomes.iter().next().unwrap();
+    let program = build_program_with(
+        &one_step(Vec::new(), biome.as_str()),
+        corpus_features(),
+        registries,
+        seed,
+        Some(&frozen.build(VariantTables::default())),
+    );
+    (program, elements)
+}
+
+pub fn element_generator(program: &FeatureProgram, id: ElementId) -> Option<&Generator> {
+    match program.element(id)? {
+        CompiledElement::Feature(nested) => nested.generator.as_ref(),
+        _ => None,
+    }
 }
 
 pub fn possible_biome_mask(source: &mcrs_minecraft_biome::source::BiomeSource) -> FixedBitSet {

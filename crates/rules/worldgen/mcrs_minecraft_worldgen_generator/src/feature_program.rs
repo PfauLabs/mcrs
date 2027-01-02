@@ -43,7 +43,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-pub(crate) enum CompiledElement {
+pub enum CompiledElement {
     Single {
         template: Arc<FrozenTemplate>,
         manifest: Arc<TemplateManifest>,
@@ -260,7 +260,7 @@ impl FeatureProgram {
         })
     }
 
-    pub(crate) fn element(&self, id: ElementId) -> Option<&CompiledElement> {
+    pub fn element(&self, id: ElementId) -> Option<&CompiledElement> {
         self.elements.get(id.0 as usize).and_then(Option::as_ref)
     }
 
@@ -341,15 +341,6 @@ impl FeatureProgram {
             ore,
             tree,
         }
-    }
-
-    pub fn generator_at(&self, step: usize, index: usize) -> Option<&Generator> {
-        self.features
-            .get(step)?
-            .get(index)?
-            .nested
-            .generator
-            .as_ref()
     }
 }
 
