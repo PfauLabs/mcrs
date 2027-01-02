@@ -55,7 +55,7 @@ pub enum LookAnchor {
 }
 
 bitflags::bitflags! {
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
     pub struct RelativeFlags: i32 {
         const X = 1 << 0;
         const Y = 1 << 1;
