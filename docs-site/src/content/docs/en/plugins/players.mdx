@@ -119,7 +119,7 @@ In a plugin you write the query as a system parameter, for example `Query<(&Game
 
 The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a client use the same component. Its `bevy` feature adds the `Component` derive:
 
-<Example file="crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs" from="#[derive(" to="impl Default" title="PlayerGameMode" />
+<Example file="crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs" from="#[derive(" to="pub struct PlayerGameMode" title="PlayerGameMode" />
 
 The flight state and the operator level are in the engine:
 
