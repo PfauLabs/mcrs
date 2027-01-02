@@ -101,6 +101,7 @@ pub fn cpu_between(
     }
 }
 
-fn round(value: f64) -> f64 {
+#[must_use]
+pub fn round(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
