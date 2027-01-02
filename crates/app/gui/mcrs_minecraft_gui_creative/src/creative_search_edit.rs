@@ -149,11 +149,17 @@ mod tests {
         }
     }
 
+    const CONTROL: KeyModifiers = {
+        let mut modifiers = KeyModifiers::NONE;
+        modifiers.control = true;
+        modifiers
+    };
+
     const fn shortcut(code: KeyCode) -> SearchKey {
         SearchKey {
             code,
             text: None,
-            modifiers: KeyModifiers::CONTROL,
+            modifiers: CONTROL,
         }
     }
 

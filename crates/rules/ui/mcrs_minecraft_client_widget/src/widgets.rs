@@ -72,13 +72,6 @@ impl Widgets {
         Ok(())
     }
 
-    pub fn clear(&mut self) {
-        self.widgets.clear();
-        self.focused = None;
-        self.drag = Drag::None;
-        self.change_mode = false;
-    }
-
     #[must_use]
     pub fn get(&self, id: WidgetId) -> Option<&Widget> {
         self.widgets.iter().find(|widget| widget.id() == id)

@@ -1,3 +1,4 @@
+use crate::modifiers::SHIFT;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind, WidgetPushError, Widgets};
 use mcrs_minecraft_gui_geometry::GuiRect;
@@ -53,7 +54,7 @@ fn focus_sequence(
 fn tab_walks_the_focusable_widgets_by_group_then_addition_and_wraps() {
     let cases = [
         (KeyModifiers::NONE, vec![1, 3, 2, 1, 3]),
-        (KeyModifiers::SHIFT, vec![2, 3, 1, 2, 3]),
+        (SHIFT, vec![2, 3, 1, 2, 3]),
     ];
     for (modifiers, expected) in cases {
         let mut screen = tab_screen();
@@ -181,7 +182,7 @@ fn the_initial_focus_takes_the_named_widget_else_the_first_for_tab_after_a_key()
 }
 
 #[test]
-fn a_screen_refuses_a_taken_id_and_a_clear_drops_the_widgets_and_the_focus() {
+fn a_screen_refuses_a_taken_id() {
     let mut screen = screen_of([button(1, 0, 0, 100, 20)]);
     screen.focus_initial(Some(WidgetId(1)), 0, &mut Vec::new());
     assert_eq!(
@@ -189,7 +190,4 @@ fn a_screen_refuses_a_taken_id_and_a_clear_drops_the_widgets_and_the_focus() {
         Err(WidgetPushError::IdTaken(WidgetId(1)))
     );
     assert_eq!(screen.iter().count(), 1);
-    screen.clear();
-    assert_eq!((screen.iter().count(), screen.focused()), (0, None));
-    assert_eq!(screen.push(button(1, 0, 30, 100, 20)), Ok(()));
 }

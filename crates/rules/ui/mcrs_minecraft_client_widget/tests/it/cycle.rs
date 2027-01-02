@@ -1,3 +1,4 @@
+use crate::modifiers::SHIFT;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{PointerButton, PointerPress, WidgetKind, Widgets};
 use mcrs_minecraft_gui_geometry::GuiRect;
@@ -25,7 +26,7 @@ fn index(screen: &Widgets) -> Option<usize> {
 #[test]
 fn activation_selects_next_value_and_shift_or_wheel_up_the_previous() {
     use Input::{Key, Press, Wheel};
-    let (none, shift) = (KeyModifiers::NONE, KeyModifiers::SHIFT);
+    let (none, shift) = (KeyModifiers::NONE, SHIFT);
     let steps = [
         (Press(PointerButton::Left, none), 1, true),
         (Press(PointerButton::Left, none), 2, true),

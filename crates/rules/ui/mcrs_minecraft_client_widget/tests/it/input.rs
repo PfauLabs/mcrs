@@ -1,3 +1,4 @@
+use crate::modifiers::SHIFT;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{
     ButtonSprite, GuiInput, InputDevice, PointerButton, PointerShape, WidgetKind, WidgetSprite,
@@ -160,10 +161,10 @@ fn an_activation_key_runs_the_focused_button_with_its_modifiers() {
     let mut screen = screen_of([button(1, 0, 0, 100, 20)]);
     key(&mut screen, GuiKey::Tab, KeyModifiers::NONE);
     assert_eq!(
-        key(&mut screen, GuiKey::NumpadEnter, KeyModifiers::SHIFT),
+        key(&mut screen, GuiKey::NumpadEnter, SHIFT),
         [WidgetEvent::Activated {
             widget: WidgetId(1),
-            modifiers: KeyModifiers::SHIFT,
+            modifiers: SHIFT,
         }]
     );
     assert!(key(&mut screen, GuiKey::Left, KeyModifiers::NONE).is_empty());

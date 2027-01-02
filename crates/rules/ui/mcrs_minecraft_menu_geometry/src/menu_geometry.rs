@@ -89,21 +89,11 @@ impl MenuGeometry {
     }
 
     #[must_use]
-    pub const fn height(&self) -> i32 {
-        self.height
-    }
-
-    #[must_use]
     pub const fn window(&self, screen_width: i32, screen_height: i32) -> GuiPoint {
         GuiPoint::new(
             screen_width.saturating_sub(self.width) >> 1,
             screen_height.saturating_sub(self.height) >> 1,
         )
-    }
-
-    #[must_use]
-    pub fn entry(&self, index: u16) -> Option<GuiPoint> {
-        self.entries.corner(index)
     }
 
     #[must_use]

@@ -4,6 +4,7 @@ mod edit_box;
 mod focus;
 mod input;
 mod list;
+mod modifiers;
 mod screen;
 mod scroll;
 mod slider;

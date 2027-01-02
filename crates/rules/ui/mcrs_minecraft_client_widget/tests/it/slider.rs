@@ -1,3 +1,4 @@
+use crate::modifiers::SHIFT;
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{
     PointerButton, PointerPress, PointerShape, WidgetKind, WidgetSprite, Widgets,
@@ -195,7 +196,7 @@ fn deferred_slider_stores_value_600_ms_after_the_last_change() {
 
 #[test]
 fn change_mode_starts_after_tab_or_mouse_until_activation_key() {
-    let (none, shift) = (KeyModifiers::NONE, KeyModifiers::SHIFT);
+    let (none, shift) = (KeyModifiers::NONE, SHIFT);
     let steps = [
         (GuiKey::Tab, none, 1, 5, false, false),
         (GuiKey::Tab, none, 2, 5, false, true),

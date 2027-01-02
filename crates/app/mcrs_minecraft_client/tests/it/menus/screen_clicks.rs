@@ -625,7 +625,7 @@ const ROWS: &[Row] = &[
 fn gui_point(pointer: Pointer) -> IVec2 {
     let entry_centre = |geometry: MenuGeometry, entry| {
         let window = geometry.window(640, 360);
-        let corner = geometry.entry(entry).unwrap();
+        let corner = geometry.entry_area(entry).unwrap();
         IVec2::new(window.x + corner.x, window.y + corner.y) + 8
     };
     match pointer {

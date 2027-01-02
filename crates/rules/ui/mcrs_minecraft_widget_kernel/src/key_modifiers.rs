@@ -14,16 +14,6 @@ impl KeyModifiers {
         control: false,
         alt: false,
     };
-    pub const SHIFT: Self = Self {
-        shift: true,
-        control: false,
-        alt: false,
-    };
-    pub const CONTROL: Self = Self {
-        shift: false,
-        control: true,
-        alt: false,
-    };
 
     #[must_use]
     pub const fn is_shortcut(self) -> bool {

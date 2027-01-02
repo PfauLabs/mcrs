@@ -102,7 +102,8 @@ fn each_group_has_one_span_in_each_list_that_the_specification_gives_it() {
         }
     }
     let books = STORED
-        .tab(location("minecraft:ingredients"))
+        .tabs()
+        .find(|tab| tab.id() == location("minecraft:ingredients"))
         .expect("the report has the ingredients tab");
     let length = |list: ListKind| -> usize {
         books
@@ -150,7 +151,8 @@ fn a_valid_report_locates_a_group_and_gives_the_listed_flags_or_vanilla() {
     let valid = CreativeReport::read(report_json(&ITEMS_TABS, None, &joined).as_bytes())
         .expect("a report with one span for each group is valid");
     let combat = valid
-        .tab(location("minecraft:combat"))
+        .tabs()
+        .find(|tab| tab.id() == location("minecraft:combat"))
         .expect("the report has the combat tab");
     let spans = combat.list(ListKind::TabList).spans();
     assert_eq!(spans.len(), 1, "the two arrows are one group");

@@ -1,3 +1,4 @@
+use crate::modifiers::{CONTROL, SHIFT};
 use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{PointerButton, PointerPress, WidgetKind, Widgets};
 use mcrs_minecraft_edit_box::{
@@ -175,7 +176,7 @@ fn an_edit_key_moves_or_deletes_by_a_word_with_ctrl_and_reports_a_new_value() {
     for (name, value, caret, pressed, expected, expected_caret, changed) in cases {
         let mut screen = editing(EditBox::default());
         set(&mut screen, value, caret, Anchor::Move);
-        let events = key(&mut screen, pressed, KeyModifiers::CONTROL);
+        let events = key(&mut screen, pressed, CONTROL);
         let edit = edit_of(&screen);
         assert_eq!(
             (edit.text(), edit.caret()),
@@ -271,7 +272,7 @@ fn a_click_puts_the_cursor_before_the_character_under_the_mouse() {
 
 #[test]
 fn shift_click_keeps_the_anchor_and_a_double_click_selects_a_word() {
-    let shift = KeyModifiers::SHIFT;
+    let shift = SHIFT;
     let none = KeyModifiers::NONE;
     let cases: [(&str, &[(f64, KeyModifiers, u64)], _); 7] = [
         ("click", &[(26.0, none, 0)], 2..2),
