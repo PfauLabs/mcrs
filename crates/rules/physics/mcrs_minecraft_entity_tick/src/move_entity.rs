@@ -21,7 +21,6 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::EFFECT_OFFSET;
 use mcrs_minecraft_collision_world::MOVEMENT_OFFSET;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
@@ -129,7 +128,6 @@ fn find_support<W: CollisionWorld, B: EntityColliders>(
     let context = ShapeContext {
         entity: &entity,
         feet: body.position.y,
-        variant: QueryVariant::Collision,
     };
     let found = mcrs_minecraft_collision_world::find_support(
         view.world,

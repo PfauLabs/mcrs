@@ -363,7 +363,6 @@ impl Server {
                 }
                 tick.reported = Move {
                     position: step.position.map(DVec3::from_array),
-                    look: None,
                     on_ground: step.on_ground,
                     horizontal_collision: step.horizontal_collision,
                 };

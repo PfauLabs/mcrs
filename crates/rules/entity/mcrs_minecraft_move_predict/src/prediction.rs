@@ -16,8 +16,6 @@ use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_player_tick::Observation;
 use mcrs_minecraft_player_tick::observed_velocity;
 use mcrs_minecraft_player_tick::tick_player;
-use mcrs_voxel::BlockPos;
-use mcrs_voxel::BlockStateId;
 
 use crate::Change;
 use crate::ClientTick;
@@ -33,10 +31,7 @@ use crate::candidates::Scored;
 use crate::candidates::Search;
 use crate::candidates::Stop;
 use crate::candidates::Work;
-use crate::candidates::world_view;
 use crate::kept_changes::KeptChanges;
-use crate::rollback::Edit;
-use crate::rollback::Rollback;
 
 const KEPT_FROM_CLIENT: RelativeFlags = RelativeFlags::POSITION.union(RelativeFlags::VELOCITY);
 
@@ -53,7 +48,6 @@ pub struct Prediction {
     pending: Option<Teleport>,
     resync: bool,
     after_accept: bool,
-    rollback: Option<Rollback>,
     work: Work,
     spare: Vec<Candidate>,
 }
@@ -73,7 +67,6 @@ impl Prediction {
             pending: None,
             resync: false,
             after_accept: false,
-            rollback: None,
             work: Work::default(),
             spare: Vec::new(),
         }
@@ -85,28 +78,7 @@ impl Prediction {
     }
 
     pub fn change(&mut self, change: Change) {
-        let number = self.kept.push(change);
-        if change == Change::BlockAck
-            && let Some(rollback) = &mut self.rollback
-        {
-            rollback.ack.get_or_insert(number);
-        }
-    }
-
-    pub fn block_requested(&mut self, at: BlockPos, state: Option<BlockStateId>) {
-        let position = self.first.state.body.position;
-        let rollback = match &mut self.rollback {
-            Some(rollback) if rollback.ack.is_none() => rollback,
-            _ => self.rollback.insert(Rollback::default()),
-        };
-        match rollback.edits.iter_mut().find(|edit| edit.block == at) {
-            Some(edit) => edit.state = state,
-            None => rollback.edits.push(Edit {
-                block: at,
-                position,
-                state,
-            }),
-        }
+        self.kept.push(change);
     }
 
     pub fn teleport(&mut self, teleport: Teleport) {
@@ -140,7 +112,6 @@ impl Prediction {
         self.rotation = rotation;
         self.reference = moved.state.body.position;
         self.pending = None;
-        self.rollback = None;
         self.after_accept = true;
         Outcome::default()
     }
@@ -157,13 +128,6 @@ impl Prediction {
                 self.follow(view, pushers, tick);
             }
             return Outcome::from(Mode::Exempt);
-        }
-        if self
-            .rollback
-            .as_ref()
-            .is_some_and(|rollback| rollback.acked(tick.changes.applied))
-        {
-            self.rollback = None;
         }
         let outcome = if self.resync {
             self.resync(view, tick)
@@ -192,7 +156,6 @@ impl Prediction {
             start,
             tick: tick.clone(),
             reference: self.reference,
-            rollback: self.rollback.clone(),
             explored: false,
         }
     }
@@ -374,12 +337,7 @@ impl Prediction {
         let mut start = self.first;
         let applied = start.applied.max(tick.changes.seen);
         self.kept.apply(&mut start.state, start.applied, applied);
-        world_view(
-            &self.kept,
-            self.rollback.as_ref(),
-            applied,
-            &mut self.work.undone,
-        );
+        self.kept.undo_from(applied, &mut self.work.undone);
         let world = BlockOverlay {
             base: view.world,
             blocks: &self.work.undone,

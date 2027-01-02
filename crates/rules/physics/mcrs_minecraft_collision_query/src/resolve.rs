@@ -13,7 +13,6 @@ use mcrs_minecraft_collision_shape::Collider;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::scan;
 
@@ -64,7 +63,7 @@ pub fn resolve<W: CollisionWorld, B: EntityColliders>(
         scratch
             .entities
             .iter()
-            .map(|found| Collider::Entity(found.bounds)),
+            .map(|&found| Collider::Entity(found)),
     );
     let entity_count = scratch.colliders.len();
     gather_static(view.world, table, entity, &query, &mut scratch.colliders);
@@ -133,9 +132,8 @@ fn gather_static<W: CollisionWorld>(
     let context = ShapeContext {
         entity,
         feet: entity.position.y,
-        variant: QueryVariant::Collision,
     };
-    let _ = scan(world, table, &context, query, |collider, _| {
+    let _ = scan(world, table, &context, query, |collider| {
         out.push(collider);
         ControlFlow::Continue(())
     });

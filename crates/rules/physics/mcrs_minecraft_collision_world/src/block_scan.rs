@@ -10,7 +10,6 @@ use mcrs_voxel::SectionPos;
 use crate::CollisionSection;
 use crate::CollisionWorld;
 use crate::QueryEntity;
-use crate::QueryVariant;
 use crate::SectionLookup;
 use crate::SectionMasks;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -27,7 +26,6 @@ use mcrs_minecraft_collision_shape::StateCollision;
 pub struct ShapeContext<'a> {
     pub entity: &'a QueryEntity,
     pub feet: f64,
-    pub variant: QueryVariant,
 }
 
 pub fn scan<W: CollisionWorld>(
@@ -35,7 +33,7 @@ pub fn scan<W: CollisionWorld>(
     table: &CollisionTable,
     context: &ShapeContext<'_>,
     query: &Aabb,
-    mut visit: impl FnMut(Collider, BlockStateId) -> ControlFlow<()>,
+    mut visit: impl FnMut(Collider) -> ControlFlow<()>,
 ) -> ControlFlow<()> {
     let [x0, y0, z0] = query
         .min
@@ -115,7 +113,7 @@ fn scan_run<S: CollisionSection>(
     query: &Aabb,
     section: &S,
     run: &Run,
-    visit: &mut impl FnMut(Collider, BlockStateId) -> ControlFlow<()>,
+    visit: &mut impl FnMut(Collider) -> ControlFlow<()>,
 ) -> ControlFlow<()> {
     let [first, last] = run.xs;
     let [x0, x1] = run.ends;
@@ -129,8 +127,8 @@ fn scan_run<S: CollisionSection>(
     for x in first..=last {
         let faces = run.yz_faces + u8::from(x == x0 || x == x1);
         let at = BlockPos::new(x, run.y, run.z);
-        if let Some((collider, state)) = collider_at(table, context, query, section, at, faces) {
-            visit(collider, state)?;
+        if let Some(collider) = collider_at(table, context, query, section, at, faces) {
+            visit(collider)?;
         }
     }
     ControlFlow::Continue(())
@@ -143,7 +141,7 @@ fn collider_at<S: CollisionSection>(
     section: &S,
     at: BlockPos,
     faces: u8,
-) -> Option<(Collider, BlockStateId)> {
+) -> Option<Collider> {
     if faces >= 3 {
         return None;
     }
@@ -153,8 +151,7 @@ fn collider_at<S: CollisionSection>(
     {
         return None;
     }
-    let state = section.state(local);
-    let data = table.state(state);
+    let data = table.state(section.state(local));
     let counts = match faces {
         0 => true,
         1 => data.flags.contains(BlockFlags::LARGE),
@@ -165,9 +162,7 @@ fn collider_at<S: CollisionSection>(
     }
     let shape = entity_shape(table, data, at, context)?;
     let collider = Collider::Block { shape, at };
-    collider
-        .intersects(table, query)
-        .then_some((collider, state))
+    collider.intersects(table, query).then_some(collider)
 }
 
 pub fn entity_shape(
@@ -178,13 +173,11 @@ pub fn entity_shape(
 ) -> Option<ShapeId> {
     let entity = context.entity;
     let feet = context.feet;
-    let placement = context.variant == QueryVariant::Placement;
     let above = feet > f64::from(at.y) + 1.0 - CLIP;
     match data.class {
         ShapeClass::Empty => None,
         ShapeClass::FullCube => Some(table.full_cube()),
         ShapeClass::OneBox(shape) | ShapeClass::Compound(shape) => Some(shape),
-        ShapeClass::Scaffolding { .. } if placement => None,
         ShapeClass::Scaffolding { bottom } => {
             if above && !entity.shift {
                 Some(table.scaffolding_top())
@@ -194,7 +187,6 @@ pub fn entity_shape(
                 None
             }
         }
-        ShapeClass::PowderSnow if placement => None,
         ShapeClass::PowderSnow => {
             if entity.fall_distance > 2.5 {
                 Some(table.powder_snow_deep())

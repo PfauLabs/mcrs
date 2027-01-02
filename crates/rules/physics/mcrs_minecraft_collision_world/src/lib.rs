@@ -20,7 +20,6 @@ pub use collision_world::CollisionSection;
 pub use collision_world::CollisionWorld;
 pub use collision_world::SectionLookup;
 pub use query_entity::QueryEntity;
-pub use query_entity::QueryVariant;
 pub use section_masks::SectionMasks;
 pub use sight_ray::{sight_clear, sign};
 pub use support::EFFECT_OFFSET;

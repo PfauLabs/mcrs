@@ -1,13 +1,12 @@
+use core::ops::ControlFlow;
+
 use glam::DVec3;
-use mcrs_minecraft_collision_query::ColliderSource;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Probe;
 use mcrs_minecraft_collision_query::Scratch;
-use mcrs_minecraft_collision_query::SourcedCollider;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::collide;
-use mcrs_minecraft_collision_query::query_colliders;
 use mcrs_minecraft_collision_query::resolve;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::Axis;
@@ -20,8 +19,9 @@ use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::Shape;
 use mcrs_minecraft_collision_shape::StateSpec;
-use mcrs_minecraft_collision_world::QueryVariant;
+use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::WorldBorder;
+use mcrs_minecraft_collision_world::scan;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
@@ -146,7 +146,7 @@ fn scan_visits_x_fastest_then_y_then_z() {
     let mut world = TestWorld::new();
     world.fill(BlockPos::new(0, 0, 0), BlockPos::new(1, 1, 1), blocks.stone);
     let query = unit_box([0.1; 3], [1.9; 3]);
-    let found = colliders_of(&world, &tables, query, QueryVariant::Collision);
+    let found = colliders_of(&world, &tables, query, query.min.y);
     let order: Vec<BlockPos> = found.iter().filter_map(block_pos).collect();
     let expected: Vec<BlockPos> = [
         (0, 0, 0),
@@ -185,7 +185,7 @@ fn scan_reads_large_shapes_on_faces_only() {
     let found_at = |at: BlockPos| {
         let mut world = TestWorld::new();
         world.set(at, big);
-        !colliders_of(&world, &tables, query, QueryVariant::Collision).is_empty()
+        !colliders_of(&world, &tables, query, query.min.y).is_empty()
     };
     assert!(
         found_at(BlockPos::new(-1, 0, 0)),
@@ -211,53 +211,13 @@ fn feet_of_the_old_position_select_the_scaffolding_shape() {
     let tables = Tables::new(blocks.table.clone());
     let mut world = TestWorld::new();
     world.set(BlockPos::new(0, 0, 0), blocks.scaffolding);
-    world.set_border(Some(WorldBorder {
-        min_x: -1.5,
-        max_x: 1.5,
-        min_z: -1.5,
-        max_z: 1.5,
-    }));
     let query = unit_box([0.2, 0.5, 0.2], [0.8, 1.5, 0.8]);
-    let view = View::new(&world, &NoEntities, &tables);
-    let inside = TestFixture::query_entity(DVec3::new(0.5, 0.5, 0.5));
-    let mut found = Vec::new();
-    query_colliders(
-        view,
-        &inside,
-        query,
-        None,
-        QueryVariant::Collision,
-        &mut found,
-    );
-    assert!(
-        found
-            .iter()
-            .all(|found| found.source == ColliderSource::Border)
-    );
-    found.clear();
-    query_colliders(
-        view,
-        &inside,
-        query,
-        Some(1.0),
-        QueryVariant::Collision,
-        &mut found,
-    );
-    let top = tables.collision.scaffolding_top();
-    assert!(found.iter().any(|found| matches!(
-        found.collider,
-        Collider::Block { shape, .. } if shape == top
-    )));
-    found.clear();
-    query_colliders(
-        view,
-        &inside,
-        query,
-        Some(1.0),
-        QueryVariant::Placement,
-        &mut found,
-    );
-    assert!(found.is_empty());
+    assert_eq!(colliders_of(&world, &tables, query, 0.5), []);
+    let top = Collider::Block {
+        shape: tables.collision.scaffolding_top(),
+        at: BlockPos::new(0, 0, 0),
+    };
+    assert_eq!(colliders_of(&world, &tables, query, 1.0), [top]);
 }
 
 #[test]
@@ -298,22 +258,23 @@ fn border_stops_a_box_at_the_rounded_edge() {
     assert_eq!(resolved.displacement.x, 5.0 - bounds.max.x);
 }
 
-fn colliders_of(
-    world: &TestWorld,
-    tables: &Tables,
-    query: Aabb,
-    variant: QueryVariant,
-) -> Vec<SourcedCollider> {
-    let view = View::new(world, &NoEntities, tables);
-    let mut found = Vec::new();
+fn colliders_of(world: &TestWorld, tables: &Tables, query: Aabb, feet: f64) -> Vec<Collider> {
     let entity = TestFixture::query_entity(query.min);
-    query_colliders(view, &entity, query, None, variant, &mut found);
+    let context = ShapeContext {
+        entity: &entity,
+        feet,
+    };
+    let mut found = Vec::new();
+    let _ = scan(world, &tables.collision, &context, &query, |collider| {
+        found.push(collider);
+        ControlFlow::Continue(())
+    });
     found
 }
 
-fn block_pos(found: &SourcedCollider) -> Option<BlockPos> {
-    match found.source {
-        ColliderSource::Block { pos, .. } => Some(pos),
+fn block_pos(found: &Collider) -> Option<BlockPos> {
+    match *found {
+        Collider::Block { at, .. } => Some(at),
         _ => None,
     }
 }

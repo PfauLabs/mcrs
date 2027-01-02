@@ -676,6 +676,9 @@ A packet that is reordered or dropped on its way to the wire breaks the brackets
 
 ### 8.6 The server copy of a player
 
+**Superseded**: no code implements this section, and the functions `server_part` and `server_jump`
+no longer exist. The knockback of a player starts from zero velocity. PHY-CMP-023 states the rule.
+
 The server copy is the state in `PlayerRows`. Its velocity changes in the order of PHY-CMP-023:
 
 1. In `predict`, when an accepted move goes up from the ground, the copy jumps (PHY-INP-005).
@@ -707,7 +710,7 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 | `mcrs_minecraft_collision_table` (new) | no | builds `CollisionTable` from the block definitions of `mcrs_minecraft_block` |
 | `mcrs_minecraft_entity_key` | no | `EntityUuid`, `WriterKey`, `YzxPos` (planned: `WriterKey` and `YzxPos` move here) |
 | `mcrs_minecraft_move_validate` (new) | no | L0, L1 |
-| `mcrs_minecraft_move_predict` (new) | no | L2, `KeptChanges`, `Pusher`, `server_part` |
+| `mcrs_minecraft_move_predict` (new) | no | L2, `KeptChanges`, `Pusher` |
 | `mcrs_minecraft_engine_physics` (new) | yes | the resources of §6.2, `entity_tick`, the grid update, the apply step of the queues and claims, the life cycle, brick projection, tile events |
 | `mcrs_minecraft_mob_ai` (new) | no | the kernel of the decision run |
 | `mcrs_minecraft_engine` (extended) | yes | L0/L1 hooks on the network threads, L2 systems, crossing, `PlayerRows` consumers |
@@ -738,7 +741,7 @@ pub struct BlockOverlay<'a, W> { base: &'a W, blocks: &'a FxHashMap<BlockPos, Bl
 
 /// The driver picks `BodyGrid` plus `ColliderEnds`.
 pub trait EntityColliders {
-    fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<EntityCollider>); // PHY-SHP-009
+    fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<Aabb>); // PHY-SHP-009
     fn neighbours(&self, of: &PushRow, out: &mut Vec<PushRow>);                     // PHY-RCH-006
     fn position(&self, entity: EntityId) -> Option<PositionRow>;
 }
@@ -796,11 +799,6 @@ pub fn tick_player<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, side: Side, start: &PlayerState, input: &PlayerInput,
     out: &mut PlayerState, actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
 );                                          // derives the box from the pose on read
-/// PHY-CMP-023 step 3, on the server copy; step 1 is `server_jump`. Both live in `mcrs_minecraft_move_predict`.
-pub fn server_part<B: EntityColliders, W: CollisionWorld>(
-    view: View<'_, W, B>, state: &mut PlayerState, copy: &ServerCopy<'_>,
-    actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
-) -> PushOutcome;
 
 /// `moving` borrows the body, the living state (`None` for items, orbs, TNT and falling blocks),
 /// the age, the phase offset and the rest state from the owned components. `wake` is true when the read zone or the entity
@@ -824,16 +822,6 @@ pub fn tick_in_air(lanes: [Moving<'_>; 4]) -> [TickOutcome; 4];
 
 pub fn tick_mount_tree<W: CollisionWorld, B: EntityColliders>(/* a root and its passengers, root first */);
 
-/// PHY-SHP-012: each collider with its source.
-pub enum QueryVariant { Collision, Placement }      // placement: empty scaffolding and powder
-                                                    // snow, no border source
-pub enum ColliderSource { Block { pos: BlockPos, state: BlockStateId }, Entity(EntityId), Border }
-pub struct SourcedCollider { pub collider: Collider, pub source: ColliderSource }
-pub fn query_colliders<W: CollisionWorld, B: EntityColliders>(
-    view: View<'_, W, B>, entity: &QueryEntity, query: Aabb,
-    feet: Option<f64>, variant: QueryVariant, out: &mut Vec<SourcedCollider>,
-);
-
 /// PHY-SRV-008: the velocity at the end of an observed player tick. With one horizontal collision
 /// flag, the candidates are `x` clipped, `z` clipped and both clipped.
 pub fn observed_velocity<W: CollisionWorld, B: EntityColliders>(
@@ -843,8 +831,7 @@ pub fn observed_velocity<W: CollisionWorld, B: EntityColliders>(
 /// PHY-SRV-010: apply a `player_position` packet; rotation values are f32.
 pub fn apply_teleport(state: &mut PlayerState, rotation: &mut PlayerRotation, packet: &Teleport);
 
-/// PHY-MOV-001. A `piston` move first passes `limit_piston` (PHY-BLK-002), which the block
-/// domain calls with the sums of the entity for the game tick.
+/// PHY-MOV-001. No code applies the limit of a `piston` move (PHY-BLK-002) yet.
 pub fn move_entity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, mover: &Mover, body: &mut BodyState, kind: MoverKind, displacement: DVec3,
     scratch: &mut Scratch,
@@ -856,7 +843,7 @@ pub fn move_entity<W: CollisionWorld, B: EntityColliders>(
 /// True when a block shape, an entity collider or the border overlaps the box (PHY-BOX-006,
 /// PHY-INP-010, PHY-INP-012); the caller shrinks the box as its rule states.
 #[must_use] pub fn intersects<W: CollisionWorld, B: EntityColliders>(
-    view: View<'_, W, B>, entity: &QueryEntity, bounds: Aabb, entities: &mut Vec<EntityCollider>,
+    view: View<'_, W, B>, entity: &QueryEntity, bounds: Aabb, entities: &mut Vec<Aabb>,
 ) -> bool;
 impl Aabb {
     #[must_use] pub fn read_zone(self, displacement: DVec3, step_height: f32) -> Self;

@@ -13,6 +13,4 @@ pub use tick_player::Keys;
 pub use tick_player::PlayerFacts;
 pub use tick_player::PlayerInput;
 pub use tick_player::PlayerTicked;
-pub use tick_player::player_mover;
 pub use tick_player::tick_player;
-pub use tick_player::zero_small_speeds;

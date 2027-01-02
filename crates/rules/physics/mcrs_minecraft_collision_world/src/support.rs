@@ -84,7 +84,7 @@ fn nearest_block<W: CollisionWorld>(
     position: DVec3,
 ) -> Option<BlockPos> {
     let mut best: Option<(f64, BlockPos)> = None;
-    let _ = block_scan::scan(world, table, context, area, |collider, _| {
+    let _ = block_scan::scan(world, table, context, area, |collider| {
         if let Collider::Block { at, .. } = collider {
             let centre = at.as_dvec3() + DVec3::splat(0.5);
             let distance = centre.distance_squared(position);

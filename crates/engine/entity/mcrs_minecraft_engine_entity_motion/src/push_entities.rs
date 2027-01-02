@@ -14,7 +14,6 @@ use bevy_ecs::system::StaticSystemParam;
 use bevy_ecs::system::SystemParam;
 use bevy_utils::Parallel;
 use glam::DVec3;
-use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::PushRules;
@@ -163,7 +162,7 @@ impl<W: CollisionWorld> PushSides<'_, '_, '_, '_, W> {
 }
 
 impl<W: CollisionWorld> EntityColliders for PushSides<'_, '_, '_, '_, W> {
-    fn colliders(&self, _query: Aabb, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
+    fn colliders(&self, _query: Aabb, _mover: EntityUuid, _out: &mut Vec<Aabb>) {}
 
     fn neighbours(&self, of: &PushRow, out: &mut Vec<PushRow>) {
         let neighbours = self.neighbours;

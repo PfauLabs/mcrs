@@ -1,7 +1,7 @@
 use crate::PathScratch;
 use crate::open_set::OpenSet;
 use crate::targets::Targets;
-use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::NodeId;
 use mcrs_voxel::BlockPos;
@@ -13,7 +13,7 @@ pub struct SearchScratch {
     pub(crate) positions: FxHashMap<BlockPos, NodeId>,
     pub(crate) paths: PathScratch,
     pub(crate) collisions: FxHashMap<[u64; 6], bool>,
-    pub(crate) entities: Vec<EntityCollider>,
+    pub(crate) entities: Vec<Aabb>,
     pub(crate) open: OpenSet,
     pub(crate) targets: Targets,
     pub(crate) start: Option<NodeId>,
