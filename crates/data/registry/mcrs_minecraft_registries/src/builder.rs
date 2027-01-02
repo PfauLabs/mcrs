@@ -65,11 +65,6 @@ impl EntryTable<'_> {
     pub fn number(&self, name: ResourceLocation<'_>) -> Option<u16> {
         self.0.number_of(name)
     }
-
-    #[must_use]
-    pub fn name(&self, number: u16) -> Option<&ResourceLocationBuf> {
-        self.0.get(usize::from(number))
-    }
 }
 
 #[derive(Debug, Default)]

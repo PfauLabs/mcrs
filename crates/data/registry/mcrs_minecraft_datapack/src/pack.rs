@@ -143,7 +143,6 @@ pub struct StackedPack {
     pub(crate) id: String,
     pub(crate) kind: PackKind,
     pub(crate) known_pack: Option<KnownPack>,
-    pub(crate) features: Vec<ResourceLocationBuf>,
     pub(crate) overlays: Vec<String>,
     pub(crate) filter: Option<Filter>,
 }
@@ -159,10 +158,6 @@ impl StackedPack {
 
     pub fn known_pack(&self) -> Option<&KnownPack> {
         self.known_pack.as_ref()
-    }
-
-    pub fn features(&self) -> &[ResourceLocationBuf] {
-        &self.features
     }
 }
 

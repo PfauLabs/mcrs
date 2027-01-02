@@ -109,7 +109,7 @@ fn crafting_shapeless_entry() -> RecipeBookEntry {
         group: Some(5),
         category: RecipeBookCategory::CraftingMisc,
         crafting_requirements: Some(vec![Ingredient(one("stone")), Ingredient(planks())]),
-        flags: RecipeBookEntry::FLAG_NOTIFICATION | RecipeBookEntry::FLAG_HIGHLIGHT,
+        flags: 3,
     }
 }
 
@@ -154,7 +154,7 @@ fn furnace_entry() -> RecipeBookEntry {
         group: Some(0),
         category: RecipeBookCategory::FurnaceFood,
         crafting_requirements: Some(vec![]),
-        flags: RecipeBookEntry::FLAG_NOTIFICATION,
+        flags: 1,
     }
 }
 
@@ -176,7 +176,7 @@ fn stonecutter_entry() -> RecipeBookEntry {
         group: None,
         category: RecipeBookCategory::Stonecutter,
         crafting_requirements: None,
-        flags: RecipeBookEntry::FLAG_HIGHLIGHT,
+        flags: 2,
     }
 }
 

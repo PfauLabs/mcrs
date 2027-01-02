@@ -20,7 +20,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v778::{
     configuration_serverbound, login_serverbound, play_serverbound,
 };
 
-const DEFAULT_ENTITY_CAP: usize = 4096;
+const ENTITY_CAP: usize = 4096;
 
 const NATIVE_LOGIN_FINISHED: i32 = login_clientbound::LOGIN_FINISHED;
 const NATIVE_FINISH_CONFIGURATION: i32 = configuration_clientbound::FINISH_CONFIGURATION;
@@ -34,10 +34,9 @@ const NATIVE_FINISH_CONFIGURATION_ACKNOWLEDGED: i32 =
     configuration_serverbound::FINISH_CONFIGURATION;
 const NATIVE_CONFIGURATION_ACKNOWLEDGED: i32 = play_serverbound::CONFIGURATION_ACKNOWLEDGED;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     pub hashed_seed: Option<i64>,
-    pub(crate) entity_cap: usize,
     pub core_pack: CorePack,
 }
 
@@ -48,16 +47,6 @@ pub enum CorePack {
     OfClient,
 }
 
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            hashed_seed: None,
-            entity_cap: DEFAULT_ENTITY_CAP,
-            core_pack: CorePack::default(),
-        }
-    }
-}
-
 impl Settings {
     #[must_use]
     pub fn with_hashed_seed(self, hashed_seed: i64) -> Self {
@@ -65,11 +54,6 @@ impl Settings {
             hashed_seed: Some(hashed_seed),
             ..self
         }
-    }
-
-    #[must_use]
-    pub fn with_entity_cap(self, entity_cap: usize) -> Self {
-        Self { entity_cap, ..self }
     }
 
     #[must_use]
@@ -426,7 +410,7 @@ impl SessionState {
 
     pub fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let EntityHead { entity, kind, .. } = EntityHead::read(body)?;
-        if self.entities.contains(entity) || self.entities.len() < self.settings.entity_cap {
+        if self.entities.contains(entity) || self.entities.len() < ENTITY_CAP {
             self.entities.insert(entity, kind);
         } else {
             self.counters.entity_cap_reached = self.counters.entity_cap_reached.saturating_add(1);

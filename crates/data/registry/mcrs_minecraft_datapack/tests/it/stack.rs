@@ -284,7 +284,6 @@ fn enabled_features_are_the_union_of_the_stack_and_the_world() {
             &features(world),
             StackMode::Normal,
         );
-        assert_eq!(stack.packs()[1].features(), [rl("t:extra")]);
         let expected = expected.iter().map(|f| rl(f)).collect();
         assert_eq!(stack.enabled_features(), &expected, "{world:?}");
     }

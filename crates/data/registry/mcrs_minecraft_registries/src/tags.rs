@@ -120,10 +120,6 @@ impl<R> Tags<R> {
         self.table.id(key.into().location())
     }
 
-    pub fn name(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf> {
-        self.table.tag(tag.index()).map(|tag| &tag.name)
-    }
-
     pub fn contains(&self, tag: TagId<R>, id: Id<R>) -> bool {
         self.table.contains(tag.index(), id.index())
     }

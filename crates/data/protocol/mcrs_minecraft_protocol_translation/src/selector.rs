@@ -42,12 +42,6 @@ impl Selector {
     }
 
     #[must_use]
-    pub fn with_entity_cap(mut self, entity_cap: usize) -> Self {
-        self.template.settings = self.template.settings.with_entity_cap(entity_cap);
-        self
-    }
-
-    #[must_use]
     pub fn with_client_core_pack(mut self) -> Self {
         self.template.settings = self.template.settings.with_core_pack(CorePack::OfClient);
         self

@@ -191,7 +191,11 @@ fn the_typed_cases_resolve_to_the_ids_the_corpus_states() {
 
     for (name, saved, typed) in cases {
         let block = definitions.block(name).unwrap();
-        let expected = block.state_id(&typed).unwrap();
+        let expected = typed
+            .iter()
+            .fold(block.default_state_id, |id, (property, value)| {
+                block.with(id, property, value).unwrap()
+            });
         let properties: Vec<(&str, String)> =
             saved.iter().map(|(k, v)| (*k, v.to_string())).collect();
         let ids = resolve(vec![(0, vec![entry(name, &properties)])]).unwrap();

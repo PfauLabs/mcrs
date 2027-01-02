@@ -1,4 +1,4 @@
-use mcrs_minecraft_registries::Diagnostic;
+use mcrs_minecraft_registries::{Diagnostic, Namer};
 use mcrs_minecraft_resource::TagKeyBuf;
 
 use crate::support::{
@@ -103,7 +103,7 @@ fn a_reload_rereads_reloadable_entries_and_every_tag_but_keeps_the_world_stage()
 
     let newer = item_tags.id(&TagKeyBuf::from_location(rl("t:j"))).unwrap();
     assert_eq!(before_items.members(newer).count(), 0);
-    assert_eq!(before_items.name(newer), None);
+    assert_eq!(Namer::tag_name(&before, newer), None);
     assert!(!before_items.contains(newer, get::<Item>(&before, "dirt")));
 
     let (restored, _) = startup().reload(&after).unwrap();

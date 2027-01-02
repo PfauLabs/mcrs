@@ -361,11 +361,6 @@ pub struct RecipeBookEntry<M: Refs = Resolved> {
     pub flags: u8,
 }
 
-impl RecipeBookEntry {
-    pub const FLAG_NOTIFICATION: u8 = 1;
-    pub const FLAG_HIGHLIGHT: u8 = 2;
-}
-
 impl mcrs_minecraft_protocol::Encode for RecipeBookEntry<Wire> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         self.id.encode(out)?;

@@ -198,19 +198,6 @@ impl BlockEntry {
         self.with(id, property, &value)
     }
 
-    pub fn state_id(&self, values: &[(&str, PropertyValue)]) -> Option<BlockStateId> {
-        if values.len() != self.properties.0.len() {
-            return None;
-        }
-        let mut offset = 0u16;
-        for property in &self.properties.0 {
-            let (_, value) = values.iter().find(|(name, _)| *name == &*property.name)?;
-            let index = property.values.iter().position(|v| v == value)?;
-            offset = offset * property.values.len() as u16 + index as u16;
-        }
-        self.state_at(offset)
-    }
-
     fn digit(&self, property: &str) -> Option<(&BlockProperty, u16)> {
         let index = self.properties.index_of(property)?;
         let (property, later) = self.properties.0.get(index..)?.split_first()?;

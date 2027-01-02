@@ -196,7 +196,6 @@ fn stacked(chosen: Vec<&Candidate<'_>>, diagnostics: &mut Vec<PackDiagnostic>) -
             id: pack.id.clone(),
             kind: pack.kind,
             known_pack: known_pack(pack),
-            features: candidate.metadata.features.clone(),
             overlays: candidate.metadata.overlays.clone(),
             filter,
         });

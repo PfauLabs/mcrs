@@ -5,7 +5,7 @@ use bevy_asset::{AssetPlugin, AssetServer};
 use glam::Vec3;
 use mcrs_minecraft_block::block_schema::{NoteBlockInstrument, PropertyValue};
 use mcrs_minecraft_block::definition::{
-    BlockDefinitions, BlockSoundSets, BlockStateData, BlockStateFlags, LoadReport,
+    BlockDefinitions, BlockEntry, BlockSoundSets, BlockStateData, BlockStateFlags, LoadReport,
 };
 use mcrs_minecraft_block::material::PushReaction;
 use mcrs_minecraft_block::material::map::MapColor;
@@ -100,31 +100,45 @@ fn every_default_state_lies_in_its_block_and_named_defaults_reconstruct() {
     }
 
     let stairs = definitions.block("minecraft:oak_stairs").unwrap();
-    assert_eq!(
-        stairs.state_id(&[
-            ("facing", string("north")),
-            ("half", string("bottom")),
-            ("shape", string("straight")),
-            ("waterlogged", PropertyValue::Bool(false)),
-        ]),
-        Some(stairs.default_state_id)
-    );
+    for (property, value) in [
+        ("facing", string("north")),
+        ("half", string("bottom")),
+        ("shape", string("straight")),
+        ("waterlogged", PropertyValue::Bool(false)),
+    ] {
+        assert_eq!(
+            stairs.value_of(stairs.default_state_id, property),
+            Some(&value),
+            "{property}"
+        );
+    }
 
     let note_block = definitions.block("minecraft:note_block").unwrap();
-    assert_eq!(
-        note_block.state_id(&[
-            ("instrument", string("harp")),
-            ("note", PropertyValue::Int(0)),
-            ("powered", PropertyValue::Bool(false)),
-        ]),
-        Some(note_block.default_state_id)
-    );
+    for (property, value) in [
+        ("instrument", string("harp")),
+        ("note", PropertyValue::Int(0)),
+        ("powered", PropertyValue::Bool(false)),
+    ] {
+        assert_eq!(
+            note_block.value_of(note_block.default_state_id, property),
+            Some(&value),
+            "{property}"
+        );
+    }
 
     let water = definitions.block("minecraft:water").unwrap();
     assert_eq!(
-        water.state_id(&[("level", PropertyValue::Int(0))]),
-        Some(water.default_state_id)
+        water.value_of(water.default_state_id, "level"),
+        Some(&PropertyValue::Int(0))
     );
+}
+
+fn state_of(block: &BlockEntry, values: &[(&str, PropertyValue)]) -> BlockStateId {
+    values
+        .iter()
+        .fold(block.default_state_id, |id, (property, value)| {
+            block.with(id, property, value).unwrap()
+        })
 }
 
 fn stone_has_one_state_and_a_full_cube() {
@@ -186,7 +200,11 @@ fn water_carries_its_fluid_state_per_level() {
     assert!(source.source);
 
     let flowing = definitions
-        .state(water.state_id(&[("level", PropertyValue::Int(1))]).unwrap())
+        .state(
+            water
+                .with(water.default_state_id, "level", &PropertyValue::Int(1))
+                .unwrap(),
+        )
         .fluid
         .unwrap();
     assert_eq!(
@@ -209,14 +227,15 @@ fn oak_stairs_collision_follows_facing_and_half_but_not_waterlogging() {
     assert_eq!(stairs.state_count, 80);
 
     let shape_of = |facing: &str, half: &str, waterlogged: bool| {
-        let id = stairs
-            .state_id(&[
+        let id = state_of(
+            stairs,
+            &[
                 ("facing", string(facing)),
                 ("half", string(half)),
                 ("shape", string("straight")),
                 ("waterlogged", PropertyValue::Bool(waterlogged)),
-            ])
-            .unwrap();
+            ],
+        );
         definitions.state(id).collision_shape
     };
 
@@ -240,22 +259,24 @@ fn oak_stairs_collision_follows_facing_and_half_but_not_waterlogging() {
         shape_of("north", "bottom", false)
     );
 
-    let dry = stairs
-        .state_id(&[
+    let dry = state_of(
+        stairs,
+        &[
             ("facing", string("north")),
             ("half", string("bottom")),
             ("shape", string("straight")),
             ("waterlogged", PropertyValue::Bool(false)),
-        ])
-        .unwrap();
-    let wet = stairs
-        .state_id(&[
+        ],
+    );
+    let wet = state_of(
+        stairs,
+        &[
             ("facing", string("north")),
             ("half", string("bottom")),
             ("shape", string("straight")),
             ("waterlogged", PropertyValue::Bool(true)),
-        ])
-        .unwrap();
+        ],
+    );
     assert_eq!(definitions.state(dry).fluid, None);
     assert_eq!(definitions.state(wet).fluid.unwrap().level, 8);
     assert_eq!(definitions.state(dry).light_dampening, 0);
@@ -271,13 +292,14 @@ fn note_block_carries_a_large_integer_property() {
     assert_eq!(note.values.first(), Some(&PropertyValue::Int(0)));
     assert_eq!(note.values.last(), Some(&PropertyValue::Int(24)));
 
-    let last = note_block
-        .state_id(&[
+    let last = state_of(
+        note_block,
+        &[
             ("instrument", string("custom_head")),
             ("note", PropertyValue::Int(24)),
             ("powered", PropertyValue::Bool(false)),
-        ])
-        .unwrap();
+        ],
+    );
     assert_eq!(Some(last), note_block.state_at(note_block.state_count - 1));
     assert_eq!(definitions.state(last).hardness, 0.8);
 }
@@ -329,13 +351,14 @@ fn a_button_selection_box_varies_with_every_property() {
     let (definitions, _) = corpus();
     let button = definitions.block("minecraft:acacia_button").unwrap();
     let shape_of = |face: &str, facing: &str, powered: bool| {
-        let id = button
-            .state_id(&[
+        let id = state_of(
+            button,
+            &[
                 ("face", string(face)),
                 ("facing", string(facing)),
                 ("powered", PropertyValue::Bool(powered)),
-            ])
-            .unwrap();
+            ],
+        );
         definitions.state(id).selection_shape
     };
     assert_ne!(
@@ -352,23 +375,19 @@ fn one_property_at_a_time_walks_the_same_states_as_naming_them_all() {
     let (definitions, _) = corpus();
     let note_block = definitions.block("minecraft:note_block").unwrap();
 
-    let named = note_block
-        .state_id(&[
-            ("instrument", string("bass")),
-            ("note", PropertyValue::Int(24)),
-            ("powered", PropertyValue::Bool(true)),
-        ])
-        .unwrap();
-    let walked = [
+    let values = [
         ("instrument", string("bass")),
         ("note", PropertyValue::Int(24)),
         ("powered", PropertyValue::Bool(true)),
-    ]
-    .iter()
-    .fold(note_block.default_state_id, |id, (property, value)| {
-        note_block.with(id, property, value).unwrap()
-    });
-    assert_eq!(walked, named);
+    ];
+    let walked = state_of(note_block, &values);
+    for (property, value) in &values {
+        assert_eq!(
+            note_block.value_of(walked, property),
+            Some(value),
+            "{property}"
+        );
+    }
 
     assert_eq!(
         note_block.with_text(note_block.default_state_id, "note", "24"),
