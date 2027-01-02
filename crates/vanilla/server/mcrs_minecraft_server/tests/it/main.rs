@@ -85,6 +85,7 @@ mod player {
     mod drowning;
     mod flight;
     mod inventory;
+    mod move_check;
     mod own_attributes;
     mod player_attack;
     mod player_list;

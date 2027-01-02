@@ -62,6 +62,19 @@ The vanilla server sends no `ping`, and it ignores each `pong`.
 
    **Amended by RFD 88.** A server without such a check has no ping after the join of a player. It still
    has no record.
+
+   **Amended: an observer of the movement needs no ping.** `MoveCheckPlugin` predicts each client tick
+   and only writes to the log. It never corrects, moves, cancels or disconnects. It is off by default,
+   and `MCRS_MOVE_CHECK` adds the plugin. A server without the plugin has no observer and no cost.
+
+   Without a ping, the server does not know when a client applies a change. The observer assumes that
+   a client applies a change in at most 40 client ticks. In this window it accepts the movement with
+   the change and without it. It skips a client tick when a block near the player changed in the last
+   40 ticks, when a living entity is near, or when the model does not cover the place.
+
+   The reason is the result of a mistake. A wrong assumption in an observer costs one false log line.
+   A wrong assumption in a check that answers costs a player a setback. Thus a check that sends a
+   setback still needs the pings, and the other determinations of this RFD apply to it.
 4. **`MoveGuard` is mandatory for each connection.** It holds the rules for the packets of one client
    tick (`docs/lag-compensation.md`). The reader of the connection owns it, because it needs only the
    packets of that connection. Each reader of a server connection has it from the start, so no

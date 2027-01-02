@@ -1,0 +1,49 @@
+[package]
+name = "mcrs_minecraft_vanilla_move_check"
+description = "The movement observer: the removable plugin that predicts the client ticks of each player and writes the mismatches to the log"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+glam.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_collision_table.workspace = true
+mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_engine_block_update.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_health.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_move_predict.workspace = true
+mcrs_minecraft_move_report.workspace = true
+mcrs_minecraft_player_motion_state = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
+tracing.workspace = true
