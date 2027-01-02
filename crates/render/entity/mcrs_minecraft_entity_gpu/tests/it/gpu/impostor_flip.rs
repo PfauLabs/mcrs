@@ -421,9 +421,9 @@ fn render(
     }
     gpu.queue.submit([encoder.finish()]);
     Rendered {
-        albedo: gpu.read(&frame.readback),
-        light: bytemuck::cast_slice(&gpu.read(&frame.light_readback)).to_vec(),
-        depth: bytemuck::cast_slice(&gpu.read(&frame.depth_readback)).to_vec(),
+        albedo: gpu.read(&frame.readback).unwrap(),
+        light: bytemuck::cast_slice(&gpu.read(&frame.light_readback).unwrap()).to_vec(),
+        depth: bytemuck::cast_slice(&gpu.read(&frame.depth_readback).unwrap()).to_vec(),
     }
 }
 
@@ -544,7 +544,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
                     let rig = draw(0.0);
                     let impostor = draw(f32::MAX);
                     let counts = EntityFrameCounts::of(bytemuck::cast_slice(
-                        &gpu.read_rig(&entity_gpu, RigBuffer::Counters),
+                        &gpu.read_rig(&entity_gpu, RigBuffer::Counters).unwrap(),
                     ));
                     assert_eq!(
                         counts.impostors, 1,

@@ -8571,6 +8571,7 @@ dependencies = [
 name = "mcrs_minecraft_entity_gpu"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "bevy",
  "bytemuck",
  "criterion",
@@ -12482,6 +12483,7 @@ dependencies = [
 name = "mcrs_minecraft_render_probe"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "bevy",
  "bytemuck",
  "mcrs_minecraft_mesh_format",

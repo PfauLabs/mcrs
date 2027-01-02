@@ -235,7 +235,7 @@ fn read_texture(
         target.size(),
     );
     gpu.queue.submit([encoder.finish()]);
-    gpu.read(&readback)
+    gpu.read(&readback).unwrap()
 }
 
 fn texture(

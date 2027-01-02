@@ -57,7 +57,7 @@ fn a_record_written_in_the_frame_of_a_grow_survives_the_copy_of_the_old_buffer()
     gpu.queue.submit([encoder.finish()]);
     assert!(entity_gpu.slot_capacity() >= 4096);
 
-    let bytes = gpu.read(entity_gpu.slot_states());
+    let bytes = gpu.read(entity_gpu.slot_states()).unwrap();
     let first: &[StateRecord] = bytemuck::cast_slice(&bytes[..size_of::<StateRecord>()]);
     assert_eq!(first[0].flags, 2);
 }

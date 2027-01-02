@@ -60,12 +60,12 @@ impl Scene<'_> {
             );
         }
         let frame = support::open_frame(EntityViews::WORLD);
-        self.gpu.run_compute(entity_gpu, &mut arena, &frame);
+        support::run_compute(self.gpu, entity_gpu, &mut arena, &frame);
 
-        let counters = self.gpu.read_rig(entity_gpu, RigBuffer::Counters);
-        let visible = self.gpu.read_rig(entity_gpu, RigBuffer::Visible);
-        let faces = self.gpu.read_rig(entity_gpu, RigBuffer::Faces);
-        let indirect = self.gpu.read_rig(entity_gpu, RigBuffer::Indirect);
+        let counters = self.gpu.read_rig(entity_gpu, RigBuffer::Counters).unwrap();
+        let visible = self.gpu.read_rig(entity_gpu, RigBuffer::Visible).unwrap();
+        let faces = self.gpu.read_rig(entity_gpu, RigBuffer::Faces).unwrap();
+        let indirect = self.gpu.read_rig(entity_gpu, RigBuffer::Indirect).unwrap();
         let visible: &[[u32; 2]] = bytemuck::cast_slice(&visible);
         let faces: &[[u32; 2]] = bytemuck::cast_slice(&faces);
         let indirect: &[u32] = bytemuck::cast_slice(&indirect);
