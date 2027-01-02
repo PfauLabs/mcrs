@@ -443,6 +443,14 @@ impl PlayServer {
         self.send_job(dim, JobPoint::TickStart, job)
     }
 
+    pub fn at_tick_end_in<R: Send + 'static>(
+        &self,
+        dim: Entity,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        self.send_job(dim, JobPoint::TickEnd, job)
+    }
+
     pub fn join_to<R: Send + 'static>(
         &mut self,
         uuid: Uuid,
