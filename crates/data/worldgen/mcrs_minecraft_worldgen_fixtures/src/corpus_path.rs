@@ -1,5 +1,5 @@
 use mcrs_minecraft_client_jar as client_jar;
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use std::path::PathBuf;
 
 pub fn vanilla_file(path: &str) -> Vec<u8> {

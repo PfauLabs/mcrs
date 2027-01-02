@@ -85,7 +85,7 @@ fn inv_slt_001_002_003_a_new_player_holds_four_holders_and_the_slot_policy_gates
         holders.craft_grid,
         holders.craft_result,
     ]
-    .map(|holder| world.get::<Slots>(holder).map(Slots::len));
+    .map(|holder| world.get::<Slots>(holder).map(|slots| slots.iter().count()));
     assert_eq!(
         sizes,
         [Some(41), Some(1), Some(4), Some(1)],

@@ -142,7 +142,12 @@ mod tests {
             })
             .collect();
         columns.sort_by_key(|(pos, _)| *pos);
-        let (sections, config) = (sections.len(), *config);
+        let sections = ColumnPos::new(0, 0)
+            .square(2)
+            .flat_map(|pos| (-4..=4).map(move |y| SectionPos::new(pos.x, y, pos.z)))
+            .filter(|&pos| sections.get(pos).is_some())
+            .count();
+        let config = *config;
         let stander = world
             .get::<InSection>(stander)
             .and_then(|&InSection(section)| world.get::<SectionPos>(section))

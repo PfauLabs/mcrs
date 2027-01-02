@@ -1,6 +1,6 @@
 use std::fs;
 
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 
 use crate::error::TranslationError;
 

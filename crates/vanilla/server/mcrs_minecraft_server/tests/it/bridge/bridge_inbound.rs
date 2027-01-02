@@ -18,8 +18,7 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
-use mcrs_minecraft_engine_packet_events::PacketDispatcher;
-use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received, RefusedPackets};
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
 use mcrs_minecraft_nbt::Budget;
@@ -275,11 +274,8 @@ fn row_without_structure() -> i32 {
         .expect("a serverbound game row without a structure") as i32
 }
 
-fn game_counts(world: &World) -> &mcrs_minecraft_engine_packet_events::TableCounts {
-    world
-        .resource::<PacketDispatcher>()
-        .counts(ConnectionState::Game)
-        .unwrap()
+fn refused(world: &World) -> Vec<RefusedPackets> {
+    world.resource::<PacketDispatcher>().refused().collect()
 }
 
 #[derive(Resource, Default)]
@@ -301,10 +297,13 @@ fn a_failed_decode_is_counted_under_its_packet() {
 
     run_inbound(&mut world);
 
-    let counts = game_counts(&world);
-    assert_eq!(counts.failures(keep_alive_row() as usize), 2);
-    assert_eq!(counts.failures_total(), 2);
-    assert_eq!(counts.unknown(), 0);
+    let keep_alive = RefusedPackets {
+        state: ConnectionState::Game,
+        login_profile: None,
+        packet: game::ServerboundKeepAlive::NAME,
+        count: 2,
+    };
+    assert_eq!(refused(&world), [keep_alive]);
 }
 
 #[test]
@@ -318,8 +317,7 @@ fn a_row_without_a_structure_counts_nothing() {
 
     run_inbound(&mut world);
 
-    assert_eq!(game_counts(&world).failures_total(), 0);
-    assert_eq!(game_counts(&world).unknown(), 0);
+    assert_eq!(refused(&world), []);
     assert!(world.entity(socket).contains::<ServerSideConnection>());
 }
 
@@ -337,25 +335,21 @@ fn each_loop_counts_only_its_own_connections() {
     login_tx.try_send(frame(unknown_everywhere, &[])).unwrap();
 
     run_inbound(&mut world);
-    assert_eq!(game_counts(&world).unknown(), 1);
-    let login = |world: &World| {
-        world
-            .resource::<PacketDispatcher>()
-            .counts_for(EndpointProfile::NATIVE, ConnectionState::Login)
-            .unwrap()
-            .unknown()
+    let unknown_in_game = RefusedPackets {
+        state: ConnectionState::Game,
+        login_profile: None,
+        packet: "unknown",
+        count: 1,
     };
-    assert_eq!(login(&world), 0);
+    assert_eq!(refused(&world), [unknown_in_game]);
 
     mock_connection::run_system(&mut world, run_event_loop);
-    assert_eq!(login(&world), 1);
-    assert_eq!(game_counts(&world).unknown(), 1);
-    let configuration = world
-        .resource::<PacketDispatcher>()
-        .counts(ConnectionState::Configuration)
-        .unwrap()
-        .unknown();
-    assert_eq!(configuration, 0);
+    let unknown_in_login = RefusedPackets {
+        state: ConnectionState::Login,
+        login_profile: Some(EndpointProfile::NATIVE),
+        ..unknown_in_game
+    };
+    assert_eq!(refused(&world), [unknown_in_game, unknown_in_login]);
 }
 
 fn disconnect_reason(state: ConnectionState, body: &[u8]) -> serde_json::Value {
@@ -495,7 +489,7 @@ fn frames_after_configuration_ack_use_the_configuration_table() {
 
     assert!(world.entity(socket).contains::<ServerSideConnection>());
     assert_eq!(world.resource::<DeliveredIds>().0, [7]);
-    assert_eq!(game_counts(&world).failures_total(), 0);
+    assert_eq!(refused(&world), []);
 }
 
 fn var_int(value: usize) -> Vec<u8> {
@@ -770,7 +764,7 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
     let ends = world.resource::<BridgeTelemetry>().disconnects.iter();
     InboundPass {
         ends: ends.filter(|&(_, count)| count > 0).collect(),
-        malformed: game_counts(&world).failures_total(),
+        malformed: refused(&world).iter().map(|refused| refused.count).sum(),
         routed: routed_serverbound(&mut world, dim)
             .into_iter()
             .map(|packet| format!("{packet:?}"))

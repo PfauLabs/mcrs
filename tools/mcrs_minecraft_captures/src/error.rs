@@ -1,5 +1,5 @@
 #[derive(Debug, thiserror::Error)]
-pub enum FixtureError {
+pub enum CaptureError {
     #[error("no ancestor of the working directory holds assets/minecraft/version.json")]
     NoWorkspace,
     #[error("unknown fixture {name}; known fixtures: {}", .known.join(", "))]
@@ -26,40 +26,8 @@ pub enum FixtureError {
     NotText { path: String },
     #[error("fixture {name} is not a single file; its outputs are {}", .outputs.join(", "))]
     NotOneFile { name: String, outputs: Vec<String> },
-    #[error("fixture {name} has no output {file}; its outputs are {}", .outputs.join(", "))]
-    NoSuchFile {
-        name: String,
-        file: String,
-        outputs: Vec<String>,
-    },
     #[error("fixture {name}: an output must name exactly one of file and pattern")]
     OutputFiles { name: String },
-    #[error("fixture {name} has no output that matches a pattern")]
-    NoPattern { name: String },
-    #[error("{path}: expected a {expected} dump, found {found}")]
-    WrongMagic {
-        path: String,
-        expected: String,
-        found: String,
-    },
-    #[error("{path}: oracle format version {found}, this reader takes {expected}")]
-    WrongFormat {
-        path: String,
-        expected: u32,
-        found: u32,
-    },
-    #[error("{path}: dumped at world version {found}, the corpus is at {expected}")]
-    WrongWorldVersion {
-        path: String,
-        expected: i32,
-        found: i32,
-    },
-    #[error("{path}: {len} bytes cannot hold the {header}-byte dump header")]
-    ShortHeader {
-        path: String,
-        len: usize,
-        header: usize,
-    },
     #[error("{path}: {message}")]
     Malformed { path: String, message: String },
 }

@@ -3,7 +3,7 @@ mod vanilla_server;
 
 use anyhow::Context;
 use anyhow::bail;
-use mcrs_minecraft_fixtures::free_port;
+use mcrs_minecraft_dev_machine::free_port;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};

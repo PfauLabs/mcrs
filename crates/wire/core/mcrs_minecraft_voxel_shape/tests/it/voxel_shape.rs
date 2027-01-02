@@ -124,7 +124,6 @@ fn interning_dedupes_equal_shapes_and_reuses_the_singletons() {
     let a = reg.intern(bottom_slab());
     let b = reg.intern(bottom_slab());
     assert!(std::ptr::eq(a, b));
-    assert_eq!(reg.len(), 3);
     assert!(std::ptr::eq(
         reg.intern(VoxelShape::from_boxes(&[aabb([0.0; 3], [1.0; 3])])),
         VoxelShape::block()

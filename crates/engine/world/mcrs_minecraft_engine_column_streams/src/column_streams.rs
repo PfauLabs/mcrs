@@ -857,10 +857,25 @@ mod tests {
         }
     }
 
+    fn loading_around(column: ColumnPos) -> ColumnLoading {
+        let mut app = App::new();
+        app.add_plugins(TicketPlugin);
+        let dim = app
+            .world_mut()
+            .spawn((ColumnLoading::bounded(0..=0), SectionIndex::new()))
+            .id();
+        app.world_mut().write_message(ColumnTicket::Raise(column));
+        app.world_mut().run_schedule(FixedUpdate);
+        app.world_mut()
+            .entity_mut(dim)
+            .take()
+            .expect("the dimension keeps its column loading")
+    }
+
     fn spawn_waiting_dimension(app: &mut App, waiting: ColumnPos, column: Entity) -> Entity {
         let mut index = ColumnIndex::default();
         index.insert(waiting, ColumnSlot { entity: column });
-        let loading = ColumnLoading::bounded(0..=0).with_tickets([ColumnPos::new(0, 0)]);
+        let loading = loading_around(ColumnPos::new(0, 0));
         let mut streams = ColumnStreams::default();
         streams
             .subscribed

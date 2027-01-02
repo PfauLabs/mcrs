@@ -37,13 +37,8 @@ impl Slots {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
+    pub fn has_slot(&self, index: usize) -> bool {
+        index < self.len
     }
 
     #[must_use]
@@ -73,7 +68,7 @@ impl Slots {
                 set_bits(!bits).next().map(|bit| word * WORD.get() + bit)
             })?
         };
-        if index >= self.len() {
+        if !self.has_slot(index) {
             return None;
         }
         u16::try_from(index).ok()
@@ -81,7 +76,7 @@ impl Slots {
 
     pub(crate) fn replace(&mut self, index: u16, stack: Option<Entity>) -> Option<Option<Entity>> {
         let index = usize::from(index);
-        if index >= self.len {
+        if !self.has_slot(index) {
             return None;
         }
         if self.stacks.is_empty() {
@@ -181,9 +176,9 @@ mod tests {
         ];
         for (index, occupied) in writes {
             slots.replace(index, occupied.then_some(stack));
-            for index in 0..slots.len() {
+            for (index, stack) in slots.iter().enumerate() {
                 let bit = (slots.occupied[index / WORD] >> (index % WORD)) & 1 == 1;
-                assert_eq!(bit, slots.get(index).is_some(), "slot {index}");
+                assert_eq!(bit, stack.is_some(), "slot {index}");
             }
         }
     }

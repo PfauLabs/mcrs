@@ -16,7 +16,6 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::{InboundSender, Instant, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
@@ -97,26 +96,11 @@ fn raw_frame(id: i32) -> ReceivedPacket {
 }
 
 fn counted_faults(world: &World) -> Vec<String> {
-    let counts = world.resource::<PacketDispatcher>();
-    let mut faults = Vec::new();
-    for (state, names) in [
-        (ConnectionState::Login, login_serverbound::NAMES),
-        (
-            ConnectionState::Configuration,
-            configuration_serverbound::NAMES,
-        ),
-    ] {
-        let table = counts.counts_for(EndpointProfile::NATIVE, state).unwrap();
-        for (row, name) in names.iter().enumerate() {
-            if table.failures(row) > 0 {
-                faults.push(format!("{state:?} {name}: {}", table.failures(row)));
-            }
-        }
-        if table.unknown() > 0 {
-            faults.push(format!("{state:?} unknown id: {}", table.unknown()));
-        }
-    }
-    faults
+    world
+        .resource::<PacketDispatcher>()
+        .refused()
+        .map(|refused| format!("{:?} {}: {}", refused.state, refused.packet, refused.count))
+        .collect()
 }
 
 #[derive(Resource, Default)]
@@ -391,7 +375,7 @@ fn a_fault_behind_an_acknowledgement_nobody_accepts_is_counted_in_its_state() {
     run(&mut world);
     run(&mut world);
 
-    assert_eq!(counted_faults(&world), ["Login unknown id: 1"]);
+    assert_eq!(counted_faults(&world), ["Login unknown: 1"]);
 }
 
 #[test]
@@ -412,7 +396,7 @@ fn unknown_id_before_game_state_is_counted_and_ends_connection() {
 
     assert_eq!(
         counted_faults(&world),
-        ["Login unknown id: 1", "Configuration unknown id: 1"],
+        ["Configuration unknown: 1", "Login unknown: 1"],
         "the frame behind the first fault is never read"
     );
     for connection in [login, configuration] {

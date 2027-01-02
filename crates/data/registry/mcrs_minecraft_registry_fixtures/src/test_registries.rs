@@ -7,7 +7,7 @@
 use mcrs_minecraft_datapack::{
     KnownPack, PackFiles, PackSource, RootPacks, SelectedStack, read_vanilla,
 };
-use mcrs_minecraft_fixtures::workspace_root;
+use mcrs_minecraft_dev_machine::workspace_root;
 use mcrs_minecraft_registries::{
     ClientPacks, Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
 };

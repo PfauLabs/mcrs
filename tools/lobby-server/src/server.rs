@@ -90,7 +90,7 @@ pub fn serve(args: &ServerArgs) -> anyhow::Result<()> {
 fn build(args: &ServerArgs) -> App {
     let setup = &args.setup;
     let mut plugins = MinecraftServerPlugins::default();
-    plugins.core.asset_path = mcrs_minecraft_fixtures::workspace_root()
+    plugins.core.asset_path = mcrs_minecraft_dev_machine::workspace_root()
         .map(|root| root.join("assets").display().to_string());
     plugins.core.compute_threads = setup.compute_threads.and_then(NonZeroUsize::new);
     plugins.worlds.world = setup.world.clone().map(WorldFolder::Save);

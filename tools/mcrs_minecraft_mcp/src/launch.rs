@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Instant;
 
-use mcrs_minecraft_fixtures::free_port;
+use mcrs_minecraft_dev_machine::free_port;
 use serde_json::Value;
 
 use crate::error::McpError;

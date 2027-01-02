@@ -10,7 +10,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_wire.workspace = true
-mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_dev_machine.workspace = true
 anyhow.workspace = true
 bytes.workspace = true
 flate2.workspace = true

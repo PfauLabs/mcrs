@@ -157,7 +157,9 @@ fn serve() -> AppExit {
     app.add_plugins((
         server,
         AccessPlugin {
-            whitelist: Whitelist::read(Path::new(WHITELIST_FILE)),
+            whitelist: Whitelist::read(Path::new(WHITELIST_FILE))
+                .enabled(settings.white_list)
+                .enforced(settings.enforce_whitelist),
             banlist: BanList::read(Path::new(BANLIST_FILE)),
         },
         AccessCommandsPlugin,

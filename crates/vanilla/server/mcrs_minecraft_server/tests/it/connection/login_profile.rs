@@ -978,15 +978,8 @@ fn configuration_frames_sent_with_the_login_acknowledgement_count_no_decode_faul
         .get_mut::<ServerSideConnection>(connection)
         .unwrap();
     assert!(matches!(socket.raw.try_recv(), Ok(None)));
-    let counts = app.world().resource::<PacketDispatcher>();
-    for state in [ConnectionState::Login, ConnectionState::Configuration] {
-        let counts = counts.counts_for(EndpointProfile::NATIVE, state).unwrap();
-        assert_eq!(
-            (counts.failures_total(), counts.unknown()),
-            (0, 0),
-            "{state:?}"
-        );
-    }
+    let packets = app.world().resource::<PacketDispatcher>();
+    assert_eq!(packets.refused().collect::<Vec<_>>(), []);
 }
 
 fn bans(test: &str, file: &str) -> BanList {

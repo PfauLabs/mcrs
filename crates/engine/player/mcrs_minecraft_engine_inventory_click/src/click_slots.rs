@@ -112,7 +112,7 @@ impl<'w> ClickSlots<'w> {
             return;
         };
         let index = usize::from(slot.index);
-        if index >= content.len() {
+        if !content.has_slot(index) {
             return;
         }
         let known = self.slots.get(..self.len).unwrap_or_default();

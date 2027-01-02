@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use mcrs_minecraft_captures::{Entry, Files, MANIFEST, Output};
 use mcrs_minecraft_core::Version;
-use mcrs_minecraft_fixtures::{Entry, Files, MANIFEST, Output};
 
 use crate::error::UpdateError;
 use crate::release;

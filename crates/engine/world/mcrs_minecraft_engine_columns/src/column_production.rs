@@ -539,7 +539,7 @@ impl Wanted {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::stored_columns_landing::tests::empty_chunk;
+    use crate::stored_columns_landing::tests::{empty_chunk, loading_around};
 
     fn view(x: i32, z: i32, distance: u8) -> ChunkTrackingView {
         ChunkTrackingView::new(ColumnPos::new(x, z), distance, 1)
@@ -612,7 +612,7 @@ mod tests {
                 "an unlit generated column with its ring waits for light, {while_unlit:?}"
             );
             if let WhileUnlit::Loads | WhileUnlit::LoadsAndChanges = while_unlit {
-                loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
+                loading = loading_around(column);
             }
             if let WhileUnlit::LoadsAndChanges = while_unlit {
                 production.note_block_changes(

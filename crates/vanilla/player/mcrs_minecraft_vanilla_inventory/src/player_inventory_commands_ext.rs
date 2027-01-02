@@ -203,7 +203,7 @@ fn clear_items(
         if let Ok(slots) = holder_slots.get(holder) {
             commands
                 .entity(holder)
-                .load_inventory(vec![None; slots.len()]);
+                .load_inventory(slots.iter().map(|_| None).collect());
         }
     }
 }
