@@ -119,7 +119,7 @@ fn check_reach_palette(parts: WorldParts) -> Result<(), TestCaseError> {
         .collect();
     let reach = reaching_types(CENTRE, |s| packed.get(&s).map(|b| b.emitters.as_slice()));
     let (min, size) = section_output(CENTRE);
-    let region = reached_region(min, size, world.bounds, &registry, &world);
+    let region = reached_region(min, size, world.bounds, &world);
     let present: BTreeSet<LightType> = region
         .blocks
         .iter()

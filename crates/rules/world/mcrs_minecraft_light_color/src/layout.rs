@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::LightLevel;
 use mcrs_voxel::SectionPos;
 
 use crate::colors::{LightColors, LightType};
@@ -53,7 +54,7 @@ pub fn pack(bricks: &SectionBricks) -> PackedBrick {
         .zip(&bricks.seeds)
         .enumerate()
         .map(|(local, ((&entry, &veto), &seed))| {
-            assert!(entry <= 15, "entering a cell costs {entry}, past four bits");
+            let entry = entry.min(LightLevel::MAX.get());
             if seed.emission > 0 {
                 match emitters
                     .iter_mut()
@@ -110,19 +111,29 @@ pub struct Lane {
     pub colour: Option<[u8; 3]>,
 }
 
-pub fn lanes(types: &[LightType], colours: &LightColors) -> Vec<Lane> {
-    assert!(
-        types.len() <= MAX_LANES,
-        "{} light types exceed {MAX_LANES} lanes",
-        types.len()
-    );
-    types
-        .iter()
-        .map(|&light_type| Lane {
-            light_type,
-            colour: colours.rgb(light_type),
-        })
-        .collect()
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lanes(Box<[Lane]>);
+
+impl Lanes {
+    pub fn new(lanes: impl Into<Box<[Lane]>>) -> Option<Self> {
+        let lanes = lanes.into();
+        (lanes.len() <= MAX_LANES).then_some(Self(lanes))
+    }
+
+    pub fn of(types: &[LightType], colours: &LightColors) -> Option<Self> {
+        let lanes: Box<[Lane]> = types
+            .iter()
+            .map(|&light_type| Lane {
+                light_type,
+                colour: colours.rgb(light_type),
+            })
+            .collect();
+        Self::new(lanes)
+    }
+
+    pub fn as_slice(&self) -> &[Lane] {
+        &self.0
+    }
 }
 
 pub fn lane_words(lanes: usize) -> u32 {
@@ -130,16 +141,12 @@ pub fn lane_words(lanes: usize) -> u32 {
 }
 
 pub fn job_words(
-    lanes: &[Lane],
+    lanes: &Lanes,
     slots: [u32; 27],
     lane_base: u32,
     atlas_origin: [u32; 3],
 ) -> [u32; JOB_WORDS] {
-    assert!(
-        lanes.len() <= MAX_LANES,
-        "{} lanes exceed {MAX_LANES}",
-        lanes.len()
-    );
+    let lanes = lanes.as_slice();
     let mut words = [0u32; JOB_WORDS];
     words[LANE_WORDS] = lane_words(lanes.len());
     words[LANE_BASE] = lane_base;

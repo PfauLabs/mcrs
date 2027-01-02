@@ -9,7 +9,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_options::VIEW_DISTANCE_RANGE;
 use mcrs_minecraft_light_color::colors::LightColors;
 use mcrs_minecraft_light_color::layout::{
-    Emitter, PackedBrick, lanes, neighbours, pack, reaching_types,
+    Emitter, Lanes, PackedBrick, neighbours, pack, reaching_types,
 };
 use mcrs_minecraft_light_color::region::section_bricks;
 use mcrs_minecraft_light_engine::block::LightRegistry;
@@ -551,10 +551,14 @@ impl LightVolumeFeed {
             let types = reaching_types(SectionPos(section), |n| {
                 self.built.get(&n.0).map(Vec::as_slice)
             });
-            queue.push(VolumeCommand::Dirty {
-                section,
-                lanes: lanes(&types, colours),
-            });
+            let Some(lanes) = Lanes::of(&types, colours) else {
+                bevy::log::warn!(
+                    "{} light types reach section {section}: its light is not updated",
+                    types.len()
+                );
+                continue;
+            };
+            queue.push(VolumeCommand::Dirty { section, lanes });
         }
     }
 }
@@ -915,7 +919,7 @@ mod tests {
         let lamp = glowstone().index();
         let mut types = vec![LightType::DEFAULT; lamp + 1];
         types[lamp] = LightType(1);
-        LightColors::new(vec![rgb], types)
+        LightColors::new(vec![rgb], types).expect("one colour and the types of its table")
     }
 
     fn column_in(extent: ColumnLayout, lit: &[i32]) -> Column {
@@ -1053,7 +1057,7 @@ mod tests {
                 VolumeCommand::Dirty { section, lanes } if *section == target => Some(lanes),
                 _ => None,
             });
-            assert_eq!(dirty.map(Vec::as_slice), Some(&[][..]), "{target:?}");
+            assert_eq!(dirty.map(Lanes::as_slice), Some(&[][..]), "{target:?}");
         }
 
         app.world().resource::<VolumeQueue>().restart(3);
@@ -1266,14 +1270,18 @@ mod tests {
         );
         for command in &commands {
             if let VolumeCommand::Dirty { lanes, .. } = command {
-                for lane in lanes.iter().filter(|lane| lane.light_type == LightType(1)) {
+                for lane in lanes
+                    .as_slice()
+                    .iter()
+                    .filter(|lane| lane.light_type == LightType(1))
+                {
                     assert_eq!(lane.colour, Some(blue));
                 }
             }
         }
         assert!(
             commands.iter().any(
-                |command| matches!(command, VolumeCommand::Dirty { lanes, .. } if !lanes.is_empty())
+                |command| matches!(command, VolumeCommand::Dirty { lanes, .. } if !lanes.as_slice().is_empty())
             ),
             "some section is coloured by the lamp"
         );

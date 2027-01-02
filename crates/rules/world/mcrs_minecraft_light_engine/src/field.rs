@@ -169,13 +169,13 @@ impl BlockSnapshot {
         Self { sections }
     }
 
-    pub(crate) fn of(layout: &FieldLayout, blocks: &Snapshot, registry: &LightRegistry) -> Self {
+    pub(crate) fn of(layout: &FieldLayout, blocks: &Snapshot) -> Self {
         let sections = layout
             .sections()
             .map(|(_, at)| match blocks.shared(at) {
                 Ok(section) => SectionSource::Loaded(section.clone()),
-                Err(Unavailable::Outside) => SectionSource::Open(registry.outside()),
-                Err(_) => SectionSource::Absent(registry.unloaded()),
+                Err(Unavailable::Outside) => SectionSource::Open(VoxelId::OUTSIDE),
+                Err(_) => SectionSource::Absent(VoxelId::UNLOADED),
             })
             .collect();
         Self::new(layout, sections)

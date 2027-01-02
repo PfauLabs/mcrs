@@ -1,12 +1,11 @@
 use std::sync::{Arc, OnceLock};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, ShapeId};
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_voxel_shape::{ShapeRegistry, VoxelShape};
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;
 
-use crate::block::{LightProperties, LightRegistry, SpecialBlocks};
+use crate::block::{LightProperties, LightRegistry};
 use mcrs_minecraft_core::LightLevel;
 
 #[cfg(feature = "bevy")]
@@ -20,14 +19,9 @@ pub fn block_light_registry(blocks: &BlockDefinitions) -> Arc<LightRegistry> {
 
 fn build(blocks: &BlockDefinitions) -> LightRegistry {
     let state_count = blocks.state_count();
-    assert!(
-        state_count + 2 <= u16::MAX as usize,
-        "the corpus leaves no room for the two filler ids"
-    );
-
     let mut shapes = ShapeRegistry::new();
     let mut interned: FxHashMap<ShapeId, &'static VoxelShape> = FxHashMap::default();
-    let mut properties = Vec::with_capacity(state_count + 2);
+    let mut properties = Vec::with_capacity(state_count);
 
     for id in (0..state_count).filter_map(|n| BlockStateId::checked(n as u16, state_count)) {
         let state = blocks.state(id);
@@ -46,28 +40,20 @@ fn build(blocks: &BlockDefinitions) -> LightRegistry {
         });
     }
 
-    properties.push(LightProperties::SOLID);
-    properties.push(LightProperties::AIR);
-
     tracing::info!(
         states = state_count,
         shapes = interned.len(),
         "built block light registry"
     );
 
-    LightRegistry::new(
-        properties,
-        SpecialBlocks {
-            unloaded: VoxelId(state_count as u16),
-            outside: VoxelId(state_count as u16 + 1),
-        },
-    )
+    LightRegistry::new(properties)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use mcrs_minecraft_block::definition::Blocks;
+    use mcrs_minecraft_chunk::VoxelId;
 
     fn corpus() -> &'static Blocks {
         &mcrs_minecraft_registry_fixtures::test_corpus().0
@@ -136,10 +122,9 @@ mod tests {
     }
 
     fn the_filler_ids_sit_past_the_corpus(blocks: &Blocks, registry: &LightRegistry) {
-        assert_eq!(registry.unloaded(), VoxelId(blocks.state_count() as u16));
-        assert_eq!(registry.outside(), VoxelId(blocks.state_count() as u16 + 1));
-        assert_eq!(registry.get(registry.unloaded()).dampening, 15);
-        assert_eq!(registry.get(registry.outside()).dampening, 0);
+        assert!(blocks.state_count() <= usize::from(VoxelId::OUTSIDE.0));
+        assert_eq!(registry.get(VoxelId::UNLOADED).dampening, 15);
+        assert_eq!(registry.get(VoxelId::OUTSIDE).dampening, 0);
     }
 
     #[test]

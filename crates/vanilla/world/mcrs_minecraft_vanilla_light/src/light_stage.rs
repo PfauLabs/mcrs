@@ -340,7 +340,7 @@ mod tests {
 
     use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer, VoxelId};
     use mcrs_minecraft_core::LightLevel;
-    use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+    use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry};
     use mcrs_minecraft_light_engine::level::LightBounds;
     use mcrs_minecraft_light_engine::world::Edit;
     use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
@@ -353,20 +353,14 @@ mod tests {
     }
 
     fn light_stage() -> LightStage {
-        let registry = Arc::new(LightRegistry::new(
-            vec![
-                LightProperties::AIR,
-                LightProperties::SOLID,
-                LightProperties {
-                    emission: LightLevel::new(14),
-                    ..LightProperties::AIR
-                },
-            ],
-            SpecialBlocks {
-                unloaded: VoxelId(1),
-                outside: AIR,
+        let registry = Arc::new(LightRegistry::new(vec![
+            LightProperties::AIR,
+            LightProperties::SOLID,
+            LightProperties {
+                emission: LightLevel::new(14),
+                ..LightProperties::AIR
             },
-        ));
+        ]));
         LightStage::new(LightWorld::new(registry, LightBounds::new(0, 1)))
     }
 

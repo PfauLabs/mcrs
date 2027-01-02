@@ -22,18 +22,20 @@ pub struct LightColors {
 }
 
 impl LightColors {
-    pub fn new(colours: impl Into<Arc<[[u8; 3]]>>, types: impl Into<Arc<[LightType]>>) -> Self {
+    pub fn new(
+        colours: impl Into<Arc<[[u8; 3]]>>,
+        types: impl Into<Arc<[LightType]>>,
+    ) -> Result<Self, LightColorError> {
         let colours = colours.into();
         let types = types.into();
-        assert!(
-            colours.len() <= u8::MAX as usize,
-            "more than 255 light colours"
-        );
-        assert!(
-            types.iter().all(|t| t.0 as usize <= colours.len()),
-            "a state names a light type past the colour table"
-        );
-        LightColors { colours, types }
+        let count = colours.len();
+        if count > u8::MAX as usize {
+            return Err(LightColorError::TooManyColours { count });
+        }
+        if let Some(&light_type) = types.iter().find(|t| t.0 as usize > count) {
+            return Err(LightColorError::UnknownType { light_type, count });
+        }
+        Ok(LightColors { colours, types })
     }
 
     pub fn light_type(&self, state: VoxelId) -> LightType {
@@ -61,6 +63,8 @@ pub const CORPUS_DIRECTORY: &str = "mcrs/light_color";
 pub enum LightColorError {
     #[error("{count} light colour files, but at most 255 fit a light type")]
     TooManyColours { count: usize },
+    #[error("a state names light type {}, but the table has {count} colours", light_type.0)]
+    UnknownType { light_type: LightType, count: usize },
     #[error("`{path}` read as zero bytes")]
     Empty { path: String },
     #[error("failed to parse `{path}`: {source}")]
@@ -138,7 +142,7 @@ impl LightColors {
                 claims.claimants.push(name);
             }
         }
-        Ok(LightColors::new(colours, claims.types))
+        LightColors::new(colours, claims.types)
     }
 }
 

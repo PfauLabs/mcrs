@@ -36,7 +36,6 @@ impl Region {
         min: BlockPos,
         size: i32,
         bounds: LightBounds,
-        registry: &LightRegistry,
         blocks: &impl BlockVolume,
     ) -> Region {
         let max = BlockPos::new(min.x + size - 1, min.y + size - 1, min.z + size - 1);
@@ -53,9 +52,9 @@ impl Region {
                 for sx in low.x..=high.x {
                     let section = SectionPos::new(sx, sy, sz);
                     let source = if sy < bounds.min_section_y || sy > bounds.max_section_y {
-                        Err(registry.outside())
+                        Err(VoxelId::OUTSIDE)
                     } else {
-                        blocks.section(section).map_err(|_| registry.unloaded())
+                        blocks.section(section).map_err(|_| VoxelId::UNLOADED)
                     };
                     let base = BlockPos::new(sx * width, sy * width, sz * width);
                     region.fill_section(base, max, source);
@@ -222,7 +221,7 @@ pub fn section_bricks(
     blocks: &impl BlockVolume,
 ) -> SectionBricks {
     let (min, size) = section_output(section);
-    let region = Region::covering(min, size, bounds, registry, blocks);
+    let region = Region::covering(min, size, bounds, blocks);
     let costs = EdgeCosts::new(&region, registry);
     let mut bricks = SectionBricks {
         entry: vec![0; LocalPos::COUNT].into_boxed_slice(),

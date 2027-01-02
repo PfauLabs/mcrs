@@ -61,7 +61,7 @@ impl SpreadTable {
                 Some(SectionSource::Open(block) | SectionSource::Absent(block)) => {
                     SectionCells::Uniform(registry.packed(*block))
                 }
-                None => SectionCells::Uniform(registry.packed(registry.unloaded())),
+                None => SectionCells::Uniform(registry.packed(VoxelId::UNLOADED)),
             };
             let neighbours = [
                 if y > 0 { index - stride_y } else { NO_SECTION },
@@ -142,7 +142,7 @@ impl SpreadTable {
 mod tests {
     use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
-    use crate::block::{LightProperties, SpecialBlocks};
+    use crate::block::LightProperties;
     use crate::field::block_in;
     use crate::field_area::FieldArea;
 
@@ -153,13 +153,7 @@ mod tests {
             min: BlockPos::new(0, 0, 0),
             max: BlockPos::new(47, 47, 47),
         }));
-        let registry = LightRegistry::new(
-            vec![LightProperties::AIR, LightProperties::SOLID],
-            SpecialBlocks {
-                unloaded: VoxelId(1),
-                outside: VoxelId(0),
-            },
-        );
+        let registry = LightRegistry::new(vec![LightProperties::AIR, LightProperties::SOLID]);
         let sections = (0..layout.section_count())
             .map(|_| SectionSource::Open(VoxelId(0)))
             .collect();
