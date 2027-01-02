@@ -565,6 +565,16 @@ fn inv_cls_003_players_that_leave_in_one_tick_save_the_files_of_single_leaves() 
     assert_eq!(together, leave_in_batches(&leavers, 1));
 }
 
+fn travel_to_the_end(server: &mut PlayServer, anchor: Entity) {
+    let session = server.session_of(anchor).expect("the anchor has a session");
+    server.at_tick_start(move |world| {
+        let player = host_app::player_of(world, session).expect("the player is in the dimension");
+        let transform = *world.get::<Transform>(player).unwrap();
+        host_app::travel(world, player, THE_END.0, transform);
+    });
+    server.ticks_all(1);
+}
+
 #[test]
 fn inv_cls_003_a_dimension_change_throws_the_cursor_that_finds_no_room() {
     let mut server = start(&[OVERWORLD, THE_END]);
@@ -582,13 +592,9 @@ fn inv_cls_003_a_dimension_change_throws_the_cursor_that_finds_no_room() {
             count: 10,
         },
     );
-    let (_, held) = server.ticks_to_player(anchor, 2, |world, player| {
-        let held = cursor(world, player);
-        let transform = *world.get::<Transform>(player).unwrap();
-        host_app::travel(world, player, THE_END.0, transform);
-        held
-    });
+    let (_, held) = server.ticks_to_player(anchor, 2, |world, player| cursor(world, player));
     assert_eq!(held, [at(0, Item::Dirt, 64)]);
+    travel_to_the_end(&mut server, anchor);
     let (_, thrown) = server.ticks_all_to(1, dropped);
     server.ticks_all(1);
 
@@ -657,14 +663,10 @@ fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
         let mut server = start_with(app, &[OVERWORLD, THE_END]);
         let anchor = join(&mut server, uuid, &file(&[at(0, Item::Stone, 5)]));
         send(&mut server, anchor, pick_up(36, 0));
-        let (_, held) = server.ticks_to_player(anchor, 2, move |world, player| {
-            let held = cursor(world, player);
-            if let AtClose::Arriving = at_close {
-                let transform = *world.get::<Transform>(player).unwrap();
-                host_app::travel(world, player, THE_END.0, transform);
-            }
-            held
-        });
+        let (_, held) = server.ticks_to_player(anchor, 2, |world, player| cursor(world, player));
+        if let AtClose::Arriving = at_close {
+            travel_to_the_end(&mut server, anchor);
+        }
         server.connect(anchor);
         assert_eq!(held, [at(0, Item::Stone, 5)]);
 
