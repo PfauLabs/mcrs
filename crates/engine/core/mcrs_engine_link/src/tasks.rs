@@ -59,11 +59,11 @@ impl<T> Tasks<T> {
         Some(outcome)
     }
 
-    pub(crate) fn wait(&mut self) -> Option<TaskOutcome<T>> {
+    pub(crate) async fn wait(&mut self) -> Option<TaskOutcome<T>> {
         if self.open == 0 {
             return None;
         }
-        let outcome = self.receiver.recv().ok()?;
+        let outcome = self.receiver.recv_async().await.ok()?;
         self.taken();
         Some(outcome)
     }

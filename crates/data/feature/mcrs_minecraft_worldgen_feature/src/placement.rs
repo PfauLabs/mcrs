@@ -108,7 +108,7 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
     },
 }
 
-impl<P> PlacementModifier<P> {
+impl PlacementModifier {
     pub(crate) fn xz_domain(&self, domain: RangeInclusive<i32>) -> RangeInclusive<i32> {
         use PlacementModifier::{
             Biome, BlockPredicateFilter, Count, CountOnEveryLayer, Cuboid, EnvironmentScan,
@@ -156,109 +156,6 @@ impl<P> PlacementModifier<P> {
             | Heightmap { .. }
             | HeightRange { .. } => min..=max,
         }
-    }
-
-    pub(crate) fn try_map<Q, E>(
-        &self,
-        f: &mut impl FnMut(&P) -> Result<Q, E>,
-    ) -> Result<PlacementModifier<Q>, E> {
-        use PlacementModifier::{
-            Biome, BlockPredicateFilter, Count, CountOnEveryLayer, Cuboid, EnvironmentScan,
-            FixedPlacement, HeightRange, Heightmap, InSquare, NoiseBasedCount, NoiseThresholdCount,
-            Offset, RandomChance, RandomlySelected, RarityFilter, SurfaceRelativeThresholdFilter,
-            SurfaceWaterDepthFilter,
-        };
-        Ok(match self {
-            BlockPredicateFilter { predicate } => BlockPredicateFilter {
-                predicate: f(predicate)?,
-            },
-            RarityFilter { chance } => RarityFilter { chance: *chance },
-            RandomChance { chance } => RandomChance { chance: *chance },
-            SurfaceRelativeThresholdFilter {
-                heightmap,
-                min_inclusive,
-                max_inclusive,
-            } => SurfaceRelativeThresholdFilter {
-                heightmap: *heightmap,
-                min_inclusive: *min_inclusive,
-                max_inclusive: *max_inclusive,
-            },
-            SurfaceWaterDepthFilter { max_water_depth } => SurfaceWaterDepthFilter {
-                max_water_depth: *max_water_depth,
-            },
-            Biome {} => Biome {},
-            Count { count } => Count {
-                count: count.clone(),
-            },
-            NoiseBasedCount {
-                noise_to_count_ratio,
-                noise_factor,
-                noise_offset,
-            } => NoiseBasedCount {
-                noise_to_count_ratio: *noise_to_count_ratio,
-                noise_factor: *noise_factor,
-                noise_offset: *noise_offset,
-            },
-            NoiseThresholdCount {
-                noise_level,
-                below_noise,
-                above_noise,
-            } => NoiseThresholdCount {
-                noise_level: *noise_level,
-                below_noise: *below_noise,
-                above_noise: *above_noise,
-            },
-            CountOnEveryLayer { count } => CountOnEveryLayer {
-                count: count.clone(),
-            },
-            Cuboid {
-                xz_size,
-                y_size,
-                include_edges,
-                include_interior,
-            } => Cuboid {
-                xz_size: xz_size.clone(),
-                y_size: y_size.clone(),
-                include_edges: *include_edges,
-                include_interior: *include_interior,
-            },
-            EnvironmentScan {
-                direction_of_search,
-                target_condition,
-                allowed_search_condition,
-                max_steps,
-            } => EnvironmentScan {
-                direction_of_search: *direction_of_search,
-                target_condition: f(target_condition)?,
-                allowed_search_condition: allowed_search_condition
-                    .as_ref()
-                    .map(&mut *f)
-                    .transpose()?,
-                max_steps: *max_steps,
-            },
-            Heightmap { heightmap } => Heightmap {
-                heightmap: *heightmap,
-            },
-            HeightRange { height } => HeightRange { height: *height },
-            InSquare {} => InSquare {},
-            Offset { x, y, z } => Offset {
-                x: x.clone(),
-                y: y.clone(),
-                z: z.clone(),
-            },
-            RandomlySelected { placements } => RandomlySelected {
-                placements: NonEmpty(
-                    placements
-                        .0
-                        .iter()
-                        .map(|m| m.try_map(f))
-                        .collect::<Result<_, E>>()?,
-                ),
-            },
-            FixedPlacement { positions } => FixedPlacement {
-                positions: positions.clone(),
-            },
-        })
     }
 }
 

@@ -14,9 +14,6 @@ mod diggers;
 mod take_turn;
 mod use_item_on_request;
 
-#[cfg(feature = "world-access")]
-pub use cell_volume::CellVolume;
-
 pub use block_break::{block_or_void, block_state, in_reach, reach};
 pub use block_break_plugin::BlockBreakPlugin;
 pub use block_commands_ext::BlockCommandsExt;

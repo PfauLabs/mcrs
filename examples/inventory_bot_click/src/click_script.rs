@@ -1,4 +1,5 @@
 use bevy_ecs::resource::Resource;
+use mcrs_minecraft_container_click::Click;
 
 use crate::ClickStep;
 
@@ -51,12 +52,17 @@ impl ClickScript {
         self.button
     }
 
-    pub(crate) fn press(&mut self, button: ButtonState) {
-        self.button = button;
-    }
-
-    pub(crate) fn release(&mut self) {
-        self.button = ButtonState::Up;
-        self.next = self.next.saturating_add(1);
+    /// Moves the mouse button after the gesture of this frame, which sent `click`. A press
+    /// keeps the step for its release; a release ends the step.
+    pub(crate) fn finish_gesture(&mut self, click: Option<Click>) {
+        self.button = match (self.button, click) {
+            (ButtonState::Up, Some(_)) => ButtonState::DownAfterClick,
+            // A press with a stack on the cursor clicks nothing; the release places the stack.
+            (ButtonState::Up, None) => ButtonState::DownWithoutClick,
+            (ButtonState::DownAfterClick | ButtonState::DownWithoutClick, _) => {
+                self.next = self.next.saturating_add(1);
+                ButtonState::Up
+            }
+        };
     }
 }

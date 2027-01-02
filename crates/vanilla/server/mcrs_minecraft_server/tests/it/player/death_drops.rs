@@ -267,7 +267,7 @@ fn pick_up(server: &mut PlayServer, anchor: Entity, slot: i16) {
     server.ticks(anchor, 2);
 }
 
-fn leave_death(server: &mut PlayServer, anchor: Entity, exit: Exit) {
+fn leave_death(server: &mut PlayServer, anchor: Entity, exit: Exit) -> Vec<StackValue> {
     match exit {
         Exit::Respawn => server.queue(
             anchor,
@@ -281,7 +281,7 @@ fn leave_death(server: &mut PlayServer, anchor: Entity, exit: Exit) {
             server.submit_to(dim, ToDim::Despawn(InboundPlayerDespawn { session }));
         }
     }
-    server.ticks(anchor, 2);
+    server.ticks_to(anchor, 2, dropped).1
 }
 
 fn start(case: &Case) -> (PlayServer, Entity, Entity) {
@@ -321,6 +321,13 @@ fn start(case: &Case) -> (PlayServer, Entity, Entity) {
         view_distance: 2,
     };
     let anchor = host_app::admit_with_file(&mut server.app, server.dim, &arrival, &snapshot);
+    let bystander = Arrival {
+        uuid: Uuid::new_v4(),
+        name: "bystander",
+        position: DVec3::new(13.5, 64.0, 13.5),
+        view_distance: 2,
+    };
+    host_app::admit(&mut server.app, server.dim, &bystander);
     let (_, (player, slots)) =
         server.ticks_to_player(anchor, 3, |world, player| (player, held(world, player)));
     assert_eq!(slots, START, "{}: the file fills the slots", case.name);
@@ -357,17 +364,16 @@ fn a_dying_player_drops_what_the_rules_select() {
             case.name
         );
         if let Some(exit) = case.before_removal {
-            leave_death(&mut server, anchor, exit);
             assert_eq!(
-                dropped(server.world()),
+                leave_death(&mut server, anchor, exit),
                 sorted(case.dropped_at_removal),
                 "{}: before the removal",
                 case.name
             );
         }
-        server.ticks(anchor, 22);
+        let (_, drops) = server.ticks_to(anchor, 22, dropped);
         assert_eq!(
-            dropped(server.world()),
+            drops,
             sorted(case.dropped_at_removal),
             "{}: after the removal",
             case.name

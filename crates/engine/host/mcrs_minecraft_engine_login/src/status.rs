@@ -86,8 +86,10 @@ fn on_join_handle(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_network::RawConnection;
+    use mcrs_minecraft_connection_fixtures::PlayedConnection;
+    use mcrs_minecraft_network::Inbound;
     use mcrs_minecraft_profile::ProfileProperties;
+    use mcrs_minecraft_protocol::EndpointProfile;
 
     fn profile(number: u128) -> GameProfile {
         GameProfile {
@@ -98,7 +100,9 @@ mod tests {
     }
 
     fn connect(app: &mut App, number: u128) -> Entity {
-        let (raw, _outgoing, _inbound) = RawConnection::new_for_test_full(16);
+        let raw = PlayedConnection::new(Inbound::FromClient, EndpointProfile::NATIVE)
+            .unwrap()
+            .raw;
         let entity = app
             .world_mut()
             .spawn((ServerSideConnection { raw: Box::new(raw) }, profile(number)))

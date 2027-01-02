@@ -154,26 +154,34 @@ fn trim_space(row: &mut Vec<Span>) {
 }
 
 fn take_last_word(row: &mut Vec<Span>) -> Vec<Span> {
-    let Some((index, kept, tail)) = row
-        .iter()
-        .enumerate()
-        .rev()
-        .find_map(|(index, span)| {
-            let (head, tail) = span.text.rsplit_once(' ')?;
-            Some((index, head.len() + 1, tail.to_owned()))
-        })
-        .filter(|&(index, kept, _)| index > 0 || kept > 1)
-    else {
-        return Vec::new();
-    };
-    let tail = row.get_mut(index).filter(|_| !tail.is_empty()).map(|span| {
-        span.text.truncate(kept);
-        Span {
-            text: tail,
-            ..span.clone()
+    let mut carried = Vec::new();
+    while let Some(span) = row.pop() {
+        let Some((head, tail)) = span.text.rsplit_once(' ') else {
+            carried.push(span);
+            continue;
+        };
+        if row.is_empty() && head.is_empty() {
+            carried.push(span);
+            break;
         }
-    });
-    tail.into_iter().chain(row.drain(index + 1..)).collect()
+        if tail.is_empty() {
+            row.push(span);
+        } else {
+            carried.push(Span {
+                text: tail.to_owned(),
+                ..span.clone()
+            });
+            row.push(Span {
+                text: format!("{head} "),
+                ..span
+            });
+        }
+        carried.reverse();
+        return carried;
+    }
+    carried.reverse();
+    *row = carried;
+    Vec::new()
 }
 
 #[must_use]

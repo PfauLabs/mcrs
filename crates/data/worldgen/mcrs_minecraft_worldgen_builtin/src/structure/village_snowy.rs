@@ -106,11 +106,7 @@ fn stoop(c: &mut Canvas, [x, y, z]: [i32; 3]) {
 fn corner_01(c: &mut Canvas, v: Village) {
     c.void([0, 1, 1], [12, 1, 15]);
     street_ends(c, v, &[[3, 0], [0, 8]]);
-    path(c, Z, 3, [0, 6]);
-    for step in 0..3 {
-        c.solid(&S.path, [0, 0, 7 + step], [4 - step, 0, 7 + step]);
-    }
-    houses(c, v, East, 4, [6, 6]);
+    village_plains_streets::bend_west(c, v, 4, [0, 6]);
     decorations(c, v, GRASS, &[[1, 1], [6, 3], [1, 6], [9, 9], [4, 12]]);
     c.spot([1, 0, 10], CATS, GRASS);
 }

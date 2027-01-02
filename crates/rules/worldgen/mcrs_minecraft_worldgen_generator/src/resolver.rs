@@ -99,7 +99,7 @@ fn mossy_carpet_states(resolver: &Resolver<'_>) -> Compiled<Option<MossyCarpetSt
     let entry = missing(resolver.blocks.entry(BLOCK.id()), BLOCK.as_static_str())?;
     let mut by_shape = [VoxelId::default(); SHAPE_COUNT];
     let mut by_state = FxHashMap::default();
-    for index in 0..SHAPE_COUNT {
+    for (index, slot) in by_shape.iter_mut().enumerate() {
         let side =
             |place: u32| SideHeight::from_digit(index / 3usize.pow(place) % 3).unwrap_or_default();
         let base = index >= SHAPE_COUNT / 2;
@@ -115,7 +115,7 @@ fn mossy_carpet_states(resolver: &Resolver<'_>) -> Compiled<Option<MossyCarpetSt
             id.map(|id| VoxelId::from(id.number())),
             BLOCK.as_static_str(),
         )?;
-        by_shape[shape.index()] = state;
+        *slot = state;
         by_state.insert(state.0, shape);
     }
 
@@ -770,11 +770,14 @@ pub(crate) fn state_of(
 fn covers_center(mask: &FaceMask) -> bool {
     const LO: usize = FACE_RESOLUTION * 7 / 16;
     const HI: usize = FACE_RESOLUTION * 9 / 16;
-    (LO..HI).all(|v| {
-        (LO..HI).all(|u| {
-            let bit = v * FACE_RESOLUTION + u;
-            mask[bit >> 6] >> (bit & 63) & 1 == 1
-        })
+    let center = LO..HI;
+    mask.iter().enumerate().all(|(index, word)| {
+        (0..u64::BITS as usize)
+            .filter(|bit| {
+                let at = index * u64::BITS as usize + bit;
+                center.contains(&(at / FACE_RESOLUTION)) && center.contains(&(at % FACE_RESOLUTION))
+            })
+            .all(|bit| word >> bit & 1 == 1)
     })
 }
 

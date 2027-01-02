@@ -312,7 +312,7 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
             world = Fixture::start();
             link = world.server.connect(world.dead);
         }
-        while link.1.try_recv().is_ok() {}
+        link.1.by_ref().for_each(drop);
         let before = world.server.at_tick_start(world.seen());
         let runner = match case.runner {
             Runner::Dead => world.dead,

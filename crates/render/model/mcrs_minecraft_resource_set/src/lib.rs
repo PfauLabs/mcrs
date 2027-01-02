@@ -7,6 +7,7 @@ pub mod bake_error;
 pub mod block_entity_error;
 pub mod block_entity_model;
 pub mod colormap;
+pub mod light_factor;
 pub mod resource_set;
 pub mod sprite_atlas;
 pub mod sprite_error;

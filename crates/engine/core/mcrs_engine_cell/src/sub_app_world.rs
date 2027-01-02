@@ -52,10 +52,6 @@ impl<I, O> SubAppWorld<I, O> {
         self.open = Some(open);
         self
     }
-
-    pub fn sub_app_mut(&mut self) -> &mut SubApp {
-        &mut self.sub_app
-    }
 }
 
 impl<I: Send + 'static, O: Send + 'static> CellWorld for SubAppWorld<I, O> {
@@ -168,8 +164,7 @@ mod tests {
 
         let mut last = Vec::new();
         for tick in 1..=5 {
-            let outputs = block_on(cells.tick(&BTreeSet::from([cell]), |_| tick * 100))
-                .expect("no world is lent");
+            let outputs = block_on(cells.tick(&BTreeSet::from([cell]), |_| tick * 100));
             last = outputs
                 .into_iter()
                 .flat_map(|output| output.output)
@@ -197,10 +192,9 @@ mod tests {
 
         let mut outputs = Vec::new();
         for tick in 1..=2 {
-            outputs.extend(
-                block_on(cells.tick(&BTreeSet::from([cell]), |_| tick * 100 + 7))
-                    .expect("no world is lent"),
-            );
+            outputs.extend(block_on(
+                cells.tick(&BTreeSet::from([cell]), |_| tick * 100 + 7),
+            ));
         }
 
         assert_eq!(

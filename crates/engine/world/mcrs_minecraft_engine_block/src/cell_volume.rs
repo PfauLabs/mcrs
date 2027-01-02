@@ -8,9 +8,9 @@ use mcrs_minecraft_volume::{
 use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BoundingBox, SectionPos};
 
-pub struct CellVolume<'v, 'a> {
-    pub view: DimensionViewMut<'a>,
-    pub simulation: Option<&'v SectionSimulation>,
+pub(crate) struct CellVolume<'v, 'a> {
+    pub(crate) view: DimensionViewMut<'a>,
+    pub(crate) simulation: Option<&'v SectionSimulation>,
 }
 
 impl Volume for CellVolume<'_, '_> {

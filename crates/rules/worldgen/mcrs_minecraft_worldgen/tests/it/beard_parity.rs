@@ -142,7 +142,7 @@ mod exhaustive {
                 (
                     "point",
                     &(|x, y, z| {
-                        let mut out = [0.0];
+                        let mut out = vec![0.0];
                         let point = SampleGrid::point(IVec3::new(x, y, z));
                         case.beard
                             .fill(&point, &mut out, &mut BeardBuffers::default());

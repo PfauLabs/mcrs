@@ -65,6 +65,3 @@ mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_world.workspace = true
-
-[features]
-world-access = []

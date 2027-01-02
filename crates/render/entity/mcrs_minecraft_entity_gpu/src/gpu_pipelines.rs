@@ -167,8 +167,7 @@ fn pose_source(
     program: &PoseProgram,
 ) -> String {
     format!(
-        "{header}{}{}const PALETTE: u32 = {}u;\nconst DEFINITION: u32 = {index}u;\nconst INPUT_VALUES: u32 = {}u;\n{POSE}",
-        mcrs_molang_gpu::LIBRARY,
+        "{header}{}const PALETTE: u32 = {}u;\nconst DEFINITION: u32 = {index}u;\nconst INPUT_VALUES: u32 = {}u;\n{POSE}",
         program.wgsl,
         definition.palette.len().max(1),
         library.input_values(),

@@ -80,8 +80,9 @@ fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
     }
     let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
-    let dim = server.dim;
-    server.world_in(dim).add_observer(cancel);
+    server.at_tick_start(move |world| {
+        world.add_observer(cancel);
+    });
     server.queue(sender, &line("hello"));
 
     let sent = server.ticks_all(2);
@@ -96,8 +97,9 @@ struct Quiet;
 fn a_chat_line_of_an_unlisted_player_names_no_profile() {
     let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
-    let player = server.player(sender);
-    server.world().entity_mut(player).insert(Unlisted(Quiet));
+    server.on_player(sender, |world, player| {
+        world.entity_mut(player).insert(Unlisted(Quiet));
+    });
     server.queue(sender, &line("hello"));
 
     let sent = server.ticks_all(2);
@@ -125,10 +127,12 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
     }
     let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
-    server.world().add_observer(censor);
+    server.at_tick_start(|world| {
+        world.add_observer(censor);
+    });
     server.queue(sender, &line("hello"));
 
-    let sent = server.ticks_all(2);
+    let (sent, speaker) = server.ticks_all_to(2, |world| world.resource::<Speaker>().0);
 
     let heard: Vec<(&str, Option<Text<Named>>)> = broadcasts(&sent)
         .into_iter()
@@ -141,8 +145,7 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
         })
         .collect();
     assert_eq!(heard, [("hello", Some(Text::text("***".to_owned())))]);
-    let player = server.player(sender);
-    assert_eq!(server.world().resource::<Speaker>().0, Some(player));
+    assert_eq!(speaker, Some(server.seen(sender).entity));
 }
 
 #[test]
@@ -295,7 +298,7 @@ fn check_session_updates(
     for (sent_before, update) in updates.iter().enumerate() {
         if sent_before > 0 {
             let others = ServicesKeys::from_der([&update.public_key.0]).unwrap();
-            server.world().insert_resource(others);
+            server.at_tick_start(move |world| world.insert_resource(others));
         }
         server.queue(
             sender,

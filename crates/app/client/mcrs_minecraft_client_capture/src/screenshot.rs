@@ -253,7 +253,8 @@ fn copy_to_clipboard(captured: On<ScreenshotCaptured>, mut clipboard: ResMut<Cli
 fn opaque_rgba8(image: &Image) -> Result<Image, bevy::image::IntoDynamicImageError> {
     let mut rgba = image.clone().try_into_dynamic()?.into_rgba8();
     for pixel in rgba.pixels_mut() {
-        pixel[3] = u8::MAX;
+        let [.., alpha] = &mut pixel.0;
+        *alpha = u8::MAX;
     }
     let (width, height) = rgba.dimensions();
     Ok(Image::new(

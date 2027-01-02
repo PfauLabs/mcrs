@@ -37,9 +37,9 @@ impl Plugin for LoadedClientPlugin {
 pub struct UnloadedClient(u8);
 
 impl UnloadedClient {
-    pub const FALLBACK_TICKS: u8 = 60;
+    const FALLBACK_TICKS: u8 = 60;
 
-    pub fn tick(&mut self) -> bool {
+    fn tick(&mut self) -> bool {
         self.0 = self.0.saturating_add(1);
         self.0 >= Self::FALLBACK_TICKS
     }

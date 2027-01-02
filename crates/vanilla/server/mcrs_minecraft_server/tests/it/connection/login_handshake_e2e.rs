@@ -84,7 +84,7 @@ fn e2e_join_releases_joining_world() {
         Some(&ConfigurationStep::Finishing),
         "the dimension answers and the host ends the configuration"
     );
-    while rx.try_recv().is_ok() {}
+    rx.by_ref().for_each(drop);
     crate::host_app::acknowledge_configuration(&mut app, connection_entity);
 
     for _ in 0..3 {
@@ -102,7 +102,7 @@ fn e2e_join_releases_joining_world() {
         "the session must be attached to its dim after the full handoff round-trip, got {place:?}",
     );
 
-    let blob = rx.try_recv().expect(
+    let blob = rx.next().expect(
         "dispatch_encode must have sent at least one blob to the mock socket; \
                  play-login not delivered — 'Joining world' would hang",
     );

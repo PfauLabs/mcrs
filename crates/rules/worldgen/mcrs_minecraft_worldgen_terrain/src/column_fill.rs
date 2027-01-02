@@ -246,7 +246,7 @@ fn record_tops(tops: &mut [i32; 256], base: IVec3, cell: IVec3, top: i32) {
     }
 }
 
-fn raise_top(tops: &mut [i32; 256], x: i32, z: i32, top: i32) {
+pub(crate) fn raise_top(tops: &mut [i32; 256], x: i32, z: i32, top: i32) {
     if let Some(slot) = tops.get_mut((z * 16 + x) as usize) {
         *slot = (*slot).max(top);
     }

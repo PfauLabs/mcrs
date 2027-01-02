@@ -42,7 +42,7 @@ use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, own_decoded};
 use crate::support::{give_effect, set_game_mode};
 
@@ -73,7 +73,7 @@ impl Arena {
         app.add_dimension_plugin(fall_distance_plugin);
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut server = PlayServer::start(app, &[], 2);
-        load_stone_column(&mut server);
+        queue_stone_column(&server, 0, 0);
         let (conn, _) = server.join(Uuid::new_v4(), "diver");
         server.load(conn);
         let (_, player) = server.ticks_to_player(conn, 2, |world, player| {

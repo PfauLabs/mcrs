@@ -1,7 +1,6 @@
-use crate::CarveShape;
 use crate::canyon::carve_canyon_into;
 use crate::config::{CarverConfig, RANGE};
-use crate::target::CarveTarget;
+use crate::target::{CarveShape, CarveTarget, Region, SingleColumn};
 use crate::tunnel::{SplitSeeding, TunnelKind, TunnelShape, walk_tunnel_into};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -18,7 +17,35 @@ fn is_start_chunk<R: Random>(config: &CarverConfig, rng: &mut R) -> bool {
         .is_none_or(|probability| rng.next_f32() <= probability)
 }
 
-pub fn carve_source_into<T: CarveTarget>(
+pub fn carve_column_source(
+    column: &mut SingleColumn<'_>,
+    config: &CarverConfig,
+    index: usize,
+    world_seed: i64,
+    context: HeightContext,
+    source_x: i32,
+    source_z: i32,
+) -> bool {
+    carve_source_into(
+        config, index, world_seed, context, column, source_x, source_z,
+    )
+}
+
+pub fn carve_region_source(
+    region: &mut Region<'_>,
+    config: &CarverConfig,
+    index: usize,
+    world_seed: i64,
+    context: HeightContext,
+    source_x: i32,
+    source_z: i32,
+) -> bool {
+    carve_source_into(
+        config, index, world_seed, context, region, source_x, source_z,
+    )
+}
+
+pub(crate) fn carve_source_into<T: CarveTarget>(
     config: &CarverConfig,
     index: usize,
     world_seed: i64,
@@ -159,7 +186,6 @@ fn create_room_into<T: CarveTarget>(
 mod tests {
     use super::*;
     use crate::mask::CarvingMask;
-    use crate::target::SingleColumn;
     use crate::water::WaterMask;
     use mcrs_minecraft_value_provider::{HeightProvider, IntProvider, VerticalAnchor};
 

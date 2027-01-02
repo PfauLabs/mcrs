@@ -6,13 +6,17 @@ fn path_fan(c: &mut Canvas) {
     }
 }
 
+pub(super) fn bend_west(c: &mut Canvas, v: Village, east: i32, run: [i32; 2]) {
+    path(c, Z, east - 1, run);
+    for step in 0..3 {
+        c.solid(&S.path, [0, 0, 7 + step], [east - step, 0, 7 + step]);
+    }
+    houses(c, v, East, east, [6, 6]);
+}
+
 pub(super) fn corner_01_of(c: &mut Canvas, v: Village) {
     street(c, v, &[[7, 0], [0, 8]]);
-    path(c, Z, 7, [0, 7]);
-    for step in 0..3 {
-        c.solid(&S.path, [0, 0, 7 + step], [8 - step, 0, 7 + step]);
-    }
-    houses(c, v, East, 8, [6, 6]);
+    bend_west(c, v, 8, [0, 7]);
     decorations(c, v, GRASS, &[[10, 3], [3, 4], [13, 9], [8, 12], [3, 13]]);
 }
 

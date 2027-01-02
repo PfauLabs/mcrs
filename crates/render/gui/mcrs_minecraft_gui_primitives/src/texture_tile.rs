@@ -6,6 +6,8 @@ use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
 
+use crate::tile_corners::tile_corners;
+
 pub fn tile_texture(
     atlas: &GuiAtlasLayout,
     texture: GuiTextureId,
@@ -24,17 +26,14 @@ fn tile(texels: Rect, rect: IRect, start: IVec2, size: IVec2, out: &mut impl Qua
     }
     let first = start + (rect.min - start).div_euclid(size) * size;
     let scale = texels.size() / size.as_vec2();
-    for y in (first.y..rect.max.y).step_by(size.y as usize) {
-        for x in (first.x..rect.max.x).step_by(size.x as usize) {
-            let at = IVec2::new(x, y);
-            let cut = IRect::from_corners(at, at + size).intersect(rect);
-            let texel = |corner: IVec2| texels.min + (corner - at).as_vec2() * scale;
-            out.push(GuiQuad::Texels {
-                rect: cut,
-                texels: Rect::from_corners(texel(cut.min), texel(cut.max)),
-                color: WHITE,
-            });
-        }
+    for at in tile_corners(first, rect.max, size) {
+        let cut = IRect::from_corners(at, at + size).intersect(rect);
+        let texel = |corner: IVec2| texels.min + (corner - at).as_vec2() * scale;
+        out.push(GuiQuad::Texels {
+            rect: cut,
+            texels: Rect::from_corners(texel(cut.min), texel(cut.max)),
+            color: WHITE,
+        });
     }
 }
 

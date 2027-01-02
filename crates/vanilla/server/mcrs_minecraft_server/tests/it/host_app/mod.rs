@@ -1,6 +1,6 @@
+use crate::mock_connection::Outgoing;
 use crate::mock_connection::placed_at;
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
-use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
 use mcrs_minecraft_engine_bus::{
     ColumnRequest, OutboundPlayerPacket, PacketPayload, PacketTarget, SubscriptionId,
@@ -12,20 +12,23 @@ use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
     OpList, OpListEntry, PersistedSnapshot, PlayerOpLevel,
 };
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant as WallInstant};
 
-use bevy_app::{App, Last, PluginsState, SubApp, TaskPoolPlugin};
+use bevy_app::{App, Last, Plugin, PluginsState, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::message::Messages;
+use bevy_ecs::observer::On;
 use bevy_ecs::prelude::With;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::Schedule;
-use bevy_ecs::system::Command;
+use bevy_ecs::system::{Command, Query, Res};
 use bevy_ecs::world::World;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::app::{AppExtStates, StatesPlugin};
@@ -42,11 +45,11 @@ use mcrs_minecraft_engine_bridge::{
     OutboundFlush, OutboundQueue, PendingConnections, SessionBundle, SessionConnection,
     run_pending_flush,
 };
-use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
+use mcrs_minecraft_engine_cells::{DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_column_streams::ColumnRequests as StreamRequests;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
-use mcrs_minecraft_engine_dimension::LevelEntropy;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, LevelEntropy};
 use mcrs_minecraft_engine_dimensions::{
     DimensionAction, DimensionOrder, DimensionOrders, StartList,
 };
@@ -65,6 +68,7 @@ use mcrs_minecraft_engine_session::{
     Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_motion_state::{Rotation, Transform};
@@ -235,28 +239,6 @@ pub fn spawn_enqueued(app: &mut App) {
     carry_out_orders_until(app, orders_are_answered);
 }
 
-pub fn sub_app(app: &mut App, label: Entity) -> &mut SubApp {
-    app.world_mut()
-        .resource_mut::<DimCells>()
-        .into_inner()
-        .cell_sub_apps_mut(label)
-        .expect("the dimension is running")
-}
-
-pub fn world(app: &mut App, label: Entity) -> &mut World {
-    sub_app(app, label).world_mut()
-}
-
-fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
-    let slot = world
-        .query::<&ColumnIndex>()
-        .single(world)
-        .ok()
-        .and_then(|index| index.get(&column))
-        .map(|slot| slot.entity);
-    slot.is_some_and(|entity| world.get::<SurfaceHeightmap>(entity).is_some())
-}
-
 pub fn want_column(world: &mut World, column: ColumnPos) {
     world
         .resource_mut::<StreamRequests>()
@@ -269,14 +251,6 @@ pub fn want_column(world: &mut World, column: ColumnPos) {
 
 pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
     app.world_mut().entity_mut(label).remove::<ColumnRequests>();
-}
-
-pub fn sub_apps(app: &mut App) -> Vec<&mut SubApp> {
-    app.world_mut()
-        .resource_mut::<DimCells>()
-        .into_inner()
-        .sub_apps_mut()
-        .collect()
 }
 
 pub fn label_of(app: &App, dimension: &str) -> Entity {
@@ -342,6 +316,74 @@ pub fn join(
 pub struct PlayServer {
     pub app: App,
     pub dim: Entity,
+    dimensions: Vec<ResourceKeyBuf<Dimension>>,
+    report: mpsc::Sender<Report>,
+    reports: mpsc::Receiver<Report>,
+    seen: HashMap<ResourceKeyBuf<Dimension>, Seen>,
+}
+
+#[derive(Default)]
+struct Seen {
+    players: Vec<SeenPlayer>,
+    landed: Vec<ColumnPos>,
+}
+
+#[derive(Clone, Copy)]
+pub struct SeenPlayer {
+    session: PlayerSession,
+    pub entity: Entity,
+    pub transform: Transform,
+    pub game_mode: Option<GameMode>,
+}
+
+enum Report {
+    Held(ResourceKeyBuf<Dimension>, Seen),
+    Left(ResourceKeyBuf<Dimension>, PlayerSession),
+}
+
+#[derive(Resource, Clone)]
+struct ReportDepartures {
+    dimension: ResourceKeyBuf<Dimension>,
+    reports: mpsc::Sender<Report>,
+}
+
+impl Plugin for ReportDepartures {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.clone());
+        app.add_observer(report_departure);
+    }
+}
+
+fn report_departure(left: On<Remove<Player>>, owners: Query<&Owner>, to: Res<ReportDepartures>) {
+    if let Ok(owner) = owners.get(left.entity) {
+        let report = Report::Left(to.dimension.clone(), owner.0);
+        let _ = to.reports.send(report);
+    }
+}
+
+fn report_seen(
+    world: &mut World,
+    dimension: ResourceKeyBuf<Dimension>,
+    reports: &mpsc::Sender<Report>,
+) {
+    let players = world
+        .query_filtered::<(Entity, &Owner, &Transform, Option<&PlayerGameMode>), With<Player>>()
+        .iter(world)
+        .map(|(entity, owner, transform, mode)| SeenPlayer {
+            session: owner.0,
+            entity,
+            transform: *transform,
+            game_mode: mode.map(|mode| mode.0),
+        })
+        .collect();
+    let landed = world
+        .query::<&ColumnIndex>()
+        .iter(world)
+        .flat_map(|index| &index.0)
+        .filter(|(_, slot)| world.get::<SurfaceHeightmap>(slot.entity).is_some())
+        .map(|(column, _)| *column)
+        .collect();
+    let _ = reports.send(Report::Held(dimension, Seen { players, landed }));
 }
 
 impl PlayServer {
@@ -373,16 +415,43 @@ impl PlayServer {
             bypasses_player_limit: false,
         })));
         app.insert_resource(DefaultOpLevel(PlayerOpLevel(default_level)));
+        let (report, reports) = mpsc::channel();
+        let mut reporting = Vec::new();
         for (id, _) in dimensions {
-            let key = id
+            let key: ResourceKeyBuf<Dimension> = id
                 .parse()
                 .expect("a test dimension id is a valid identifier");
+            reporting.push(key.clone());
+            app.add_dimension_plugin_to(
+                key.clone(),
+                ReportDepartures {
+                    dimension: key.clone(),
+                    reports: report.clone(),
+                },
+            );
             DimensionJobs::add_to(&mut app, key);
         }
         drive_to_playing(&mut app);
         materialise_sub_apps(&mut app, dimensions);
         let dim = label_of(&app, dimensions[0].0);
-        Self { app, dim }
+        Self {
+            dimensions: reporting,
+            report,
+            reports,
+            ..Self::over(app, dim)
+        }
+    }
+
+    pub fn over(app: App, dim: Entity) -> Self {
+        let (report, reports) = mpsc::channel();
+        Self {
+            app,
+            dim,
+            dimensions: Vec::new(),
+            report,
+            reports,
+            seen: HashMap::new(),
+        }
     }
 
     pub fn leave_missing_columns_unanswered(&mut self, dim: Entity) {
@@ -391,16 +460,28 @@ impl PlayServer {
 
     pub fn land_stored_columns(&mut self, columns: impl IntoIterator<Item = ColumnPos>) {
         for column in columns {
-            tick_until(
-                &mut self.app,
-                self.dim,
-                "the landing of a column",
-                |world| has_heightmaps(world, column),
-            );
+            let deadline = WallInstant::now() + Duration::from_secs(120);
+            while !self.has_landed(column) {
+                assert!(
+                    WallInstant::now() < deadline,
+                    "the landing of a column never happened"
+                );
+                self.ticks_all(1);
+            }
         }
     }
 
-    pub fn connect(&mut self, anchor: Entity) -> (Entity, OutboundReceiver) {
+    fn has_landed(&self, column: ColumnPos) -> bool {
+        let key = self.key_of(self.dim);
+        let seen = self.seen.get(key);
+        seen.is_some_and(|seen| seen.landed.contains(&column))
+    }
+
+    fn key_of(&self, dim: Entity) -> &ResourceKeyBuf<Dimension> {
+        key_of(&self.app, dim)
+    }
+
+    pub fn connect(&mut self, anchor: Entity) -> (Entity, Outgoing) {
         let (mut raw, mut outgoing) = make_mock_raw_connection();
         bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
         let world = self.app.world_mut();
@@ -409,14 +490,6 @@ impl PlayServer {
             .entity_mut(connection)
             .insert(ServerSideConnection { raw: Box::new(raw) });
         (connection, outgoing)
-    }
-
-    pub fn world(&mut self) -> &mut World {
-        self.world_in(self.dim)
-    }
-
-    pub fn world_in(&mut self, dim: Entity) -> &mut World {
-        world(&mut self.app, dim)
     }
 
     pub fn ticks(&mut self, anchor: Entity, n: usize) -> Vec<PacketPayload> {
@@ -552,21 +625,44 @@ impl PlayServer {
         point: JobPoint,
         job: impl FnOnce(&mut World) -> R + Send + 'static,
     ) -> JobAnswer<R> {
-        let host = self.app.world();
-        let key = host
-            .get::<ResourceKeyBuf<Dimension>>(dim)
-            .expect("the dimension has a key");
-        host.resource::<DimensionJobs>()
-            .send(key, point, job)
-            .expect("the dimension runs the jobs of the test")
+        send_job(&self.app, dim, point, job)
     }
 
     pub fn ticks_all(&mut self, n: usize) -> Vec<OutboundPlayerPacket> {
         let mut packets = Vec::new();
         for _ in 0..n {
+            self.ask_for_reports();
             packets.extend(tick(&mut self.app));
+            self.take_reports();
         }
         packets
+    }
+
+    fn ask_for_reports(&self) {
+        let Some(jobs) = self.app.world().get_resource::<DimensionJobs>() else {
+            return;
+        };
+        for dimension in &self.dimensions {
+            let (key, reports) = (dimension.clone(), self.report.clone());
+            jobs.send(dimension, JobPoint::TickEnd, move |world| {
+                report_seen(world, key, &reports);
+            });
+        }
+    }
+
+    fn take_reports(&mut self) {
+        for report in self.reports.try_iter() {
+            match report {
+                Report::Held(dimension, seen) => {
+                    self.seen.insert(dimension, seen);
+                }
+                Report::Left(dimension, session) => {
+                    if let Some(seen) = self.seen.get_mut(&dimension) {
+                        seen.players.retain(|player| player.session != session);
+                    }
+                }
+            }
+        }
     }
 
     pub fn submit_to(&mut self, dim: Entity, message: ToDim) {
@@ -664,19 +760,63 @@ impl PlayServer {
         self.ticks_to(anchor, 2, job)
     }
 
-    pub fn player(&mut self, anchor: Entity) -> Entity {
-        self.player_in(self.dim, anchor)
+    pub fn seen(&self, anchor: Entity) -> SeenPlayer {
+        self.seen_in(self.dim, anchor)
             .expect("the player is in the dimension")
     }
 
-    pub fn player_in(&mut self, dim: Entity, anchor: Entity) -> Option<Entity> {
+    pub fn seen_in(&self, dim: Entity, anchor: Entity) -> Option<SeenPlayer> {
         let session = self.session_of(anchor)?;
-        player_of(self.world_in(dim), session)
+        let key = self.key_of(dim);
+        let seen = self.seen.get(key)?;
+        seen.players
+            .iter()
+            .find(|player| player.session == session)
+            .copied()
     }
 
     pub fn session_of(&self, anchor: Entity) -> Option<PlayerSession> {
         session_of(&self.app, anchor)
     }
+}
+
+fn key_of(app: &App, dim: Entity) -> &ResourceKeyBuf<Dimension> {
+    app.world().get(dim).expect("the dimension has a key")
+}
+
+pub fn send_job<R: Send + 'static>(
+    app: &App,
+    dim: Entity,
+    point: JobPoint,
+    job: impl FnOnce(&mut World) -> R + Send + 'static,
+) -> JobAnswer<R> {
+    app.world()
+        .resource::<DimensionJobs>()
+        .send(key_of(app, dim), point, job)
+        .expect("the dimension runs the jobs of the test")
+}
+
+#[derive(Clone)]
+struct LooksWhenBuilt<R> {
+    look: fn(&mut World) -> R,
+    seen: mpsc::Sender<R>,
+}
+
+impl<R: Send + 'static> Plugin for LooksWhenBuilt<R> {
+    fn build(&self, _: &mut App) {}
+
+    fn cleanup(&self, app: &mut App) {
+        let _ = self.seen.send((self.look)(app.world_mut()));
+    }
+}
+
+pub fn look_when_built<R: Clone + Send + 'static>(
+    app: &mut App,
+    look: fn(&mut World) -> R,
+) -> mpsc::Receiver<R> {
+    let (seen, looks) = mpsc::channel();
+    app.add_dimension_plugin(LooksWhenBuilt { look, seen });
+    looks
 }
 
 pub fn player_of(world: &mut World, session: PlayerSession) -> Option<Entity> {

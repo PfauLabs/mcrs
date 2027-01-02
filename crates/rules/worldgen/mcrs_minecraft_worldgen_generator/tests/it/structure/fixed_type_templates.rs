@@ -34,9 +34,9 @@ fn no_jigsaw_block_stays_in_a_template_of_a_fixed_type() -> Checked {
         .iter()
         .flat_map(|chain| names.iter().map(move |name| (chain, name)))
     {
-        let id = *frozen().template_ids.get(name).or_fault(name)?;
-        let template = frozen().templates.get(id.0 as usize).or_fault(name)?;
-        let manifest = frozen().manifest(id).or_fault(name)?;
+        let id = frozen().template_id(name.into()).or_fault(name)?;
+        let loaded = frozen().template(id).or_fault(name)?;
+        let (template, manifest) = (&loaded.template, &loaded.manifest);
         let min = BlockPos::new(-64, 0, -64);
         let max = BlockPos::new(63, 127, 63);
         let mut region = region(min, max, 0)?;

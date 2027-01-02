@@ -111,6 +111,18 @@ fn add(pieces: &mut Vec<EndCityPiece>, piece: EndCityPiece) -> EndCityPiece {
     piece
 }
 
+struct Storey {
+    name: ResourceLocation<'static>,
+    y: i32,
+    overwrite: Overwrite,
+}
+
+impl Storey {
+    fn new(name: ResourceLocation<'static>, y: i32, overwrite: Overwrite) -> Self {
+        Storey { name, y, overwrite }
+    }
+}
+
 impl City<'_> {
     fn start(
         &mut self,
@@ -118,41 +130,42 @@ impl City<'_> {
         rotation: Rotation,
         pieces: &mut Vec<EndCityPiece>,
     ) -> Option<bool> {
-        let mut last = add(
+        let base = add(
             pieces,
             self.piece(BASE_FLOOR, position, rotation, Overwrite::Replace)?,
         );
-        last = add(
+        self.storeys(
+            0,
+            base,
+            &[
+                Storey::new(SECOND_FLOOR_1, 0, Overwrite::Keep),
+                Storey::new(THIRD_FLOOR_1, 4, Overwrite::Keep),
+                Storey::new(THIRD_ROOF, 8, Overwrite::Replace),
+            ],
             pieces,
-            self.add_piece(
+        )
+    }
+
+    fn storeys(
+        &mut self,
+        depth: i32,
+        base: EndCityPiece,
+        storeys: &[Storey],
+        pieces: &mut Vec<EndCityPiece>,
+    ) -> Option<bool> {
+        let rotation = base.rotation;
+        let mut last = base;
+        for storey in storeys {
+            let storey = self.add_piece(
                 &last,
-                IVec3::new(-1, 0, -1),
-                SECOND_FLOOR_1,
+                IVec3::new(-1, storey.y, -1),
+                storey.name,
                 rotation,
-                Overwrite::Keep,
-            )?,
-        );
-        last = add(
-            pieces,
-            self.add_piece(
-                &last,
-                IVec3::new(-1, 4, -1),
-                THIRD_FLOOR_1,
-                rotation,
-                Overwrite::Keep,
-            )?,
-        );
-        last = add(
-            pieces,
-            self.add_piece(
-                &last,
-                IVec3::new(-1, 8, -1),
-                THIRD_ROOF,
-                rotation,
-                Overwrite::Replace,
-            )?,
-        );
-        self.recursive_children(Section::Tower, 1, &last, IVec3::ZERO, pieces)
+                storey.overwrite,
+            )?;
+            last = add(pieces, storey);
+        }
+        self.recursive_children(Section::Tower, depth + 1, &last, IVec3::ZERO, pieces)
     }
 
     fn piece(
@@ -256,7 +269,7 @@ impl City<'_> {
             return Some(false);
         }
         let rotation = parent.rotation;
-        let mut last = add(
+        let base = add(
             pieces,
             self.add_piece(parent, offset, BASE_FLOOR, rotation, Overwrite::Replace)?,
         );
@@ -265,7 +278,7 @@ impl City<'_> {
                 add(
                     pieces,
                     self.add_piece(
-                        &last,
+                        &base,
                         IVec3::new(-1, 4, -1),
                         BASE_ROOF,
                         rotation,
@@ -274,60 +287,27 @@ impl City<'_> {
                 );
             }
             1 => {
-                last = add(
+                self.storeys(
+                    depth,
+                    base,
+                    &[
+                        Storey::new(SECOND_FLOOR_2, 0, Overwrite::Keep),
+                        Storey::new(SECOND_ROOF, 8, Overwrite::Keep),
+                    ],
                     pieces,
-                    self.add_piece(
-                        &last,
-                        IVec3::new(-1, 0, -1),
-                        SECOND_FLOOR_2,
-                        rotation,
-                        Overwrite::Keep,
-                    )?,
-                );
-                last = add(
-                    pieces,
-                    self.add_piece(
-                        &last,
-                        IVec3::new(-1, 8, -1),
-                        SECOND_ROOF,
-                        rotation,
-                        Overwrite::Keep,
-                    )?,
-                );
-                self.recursive_children(Section::Tower, depth + 1, &last, IVec3::ZERO, pieces)?;
+                )?;
             }
             _ => {
-                last = add(
+                self.storeys(
+                    depth,
+                    base,
+                    &[
+                        Storey::new(SECOND_FLOOR_2, 0, Overwrite::Keep),
+                        Storey::new(THIRD_FLOOR_2, 4, Overwrite::Keep),
+                        Storey::new(THIRD_ROOF, 8, Overwrite::Replace),
+                    ],
                     pieces,
-                    self.add_piece(
-                        &last,
-                        IVec3::new(-1, 0, -1),
-                        SECOND_FLOOR_2,
-                        rotation,
-                        Overwrite::Keep,
-                    )?,
-                );
-                last = add(
-                    pieces,
-                    self.add_piece(
-                        &last,
-                        IVec3::new(-1, 4, -1),
-                        THIRD_FLOOR_2,
-                        rotation,
-                        Overwrite::Keep,
-                    )?,
-                );
-                last = add(
-                    pieces,
-                    self.add_piece(
-                        &last,
-                        IVec3::new(-1, 8, -1),
-                        THIRD_ROOF,
-                        rotation,
-                        Overwrite::Replace,
-                    )?,
-                );
-                self.recursive_children(Section::Tower, depth + 1, &last, IVec3::ZERO, pieces)?;
+                )?;
             }
         }
         Some(true)

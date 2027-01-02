@@ -82,7 +82,11 @@ impl Lattice {
                     .index_of_block(bx, ext.min_block().y, bz)
                     .and_then(|base| values.get(base..base + run.len()));
                 match source {
-                    Some(source) => run.copy_from_slice(source),
+                    Some(source) => {
+                        for (value, &corner) in run.iter_mut().zip(source) {
+                            *value = corner;
+                        }
+                    }
                     None => run.fill(0.0),
                 }
             });

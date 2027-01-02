@@ -82,11 +82,10 @@ impl Parameter {
         Self::span(value, value)
     }
 
-    pub fn span(min: f32, max: f32) -> Self {
-        assert!(min <= max, "climate span min > max: {min} > {max}");
+    pub fn span(from: f32, to: f32) -> Self {
         Parameter {
-            min: quantize_coord(min),
-            max: quantize_coord(max),
+            min: quantize_coord(from.min(to)),
+            max: quantize_coord(from.max(to)),
         }
     }
 
@@ -494,9 +493,10 @@ fn children<'t, V>(
     let start = *tree.children_start.get(at)? as usize;
     let range = start..start + *tree.children_count.get(at)? as usize;
     let mut distances = [0i64; CHILDREN_PER_NODE];
-    distances
-        .get_mut(..range.len())?
-        .copy_from_slice(tree.offset.get(range.clone())?);
+    let offsets = tree.offset.get(range.clone())?;
+    for (distance, &offset) in distances.get_mut(..range.len())?.iter_mut().zip(offsets) {
+        *distance = offset;
+    }
     for ((min, max), &target) in tree.min.iter().zip(&tree.max).zip(target) {
         let (min, max) = (min.get(range.clone())?, max.get(range.clone())?);
         for ((total, &min), &max) in distances.iter_mut().zip(min).zip(max) {

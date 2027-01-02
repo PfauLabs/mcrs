@@ -1,15 +1,18 @@
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 
-use bevy_app::{App, FixedUpdate, PluginGroup};
+use bevy_app::{App, FixedUpdate, Plugin, PluginGroup};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::{Schedules, SingleThreadedExecutor};
-use bevy_ecs::system::ResMut;
+use bevy_ecs::system::Res;
+use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use bytes::Bytes;
 use mcrs_minecraft_client_ticks::{Event, Move, Recording, Teleport};
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player::VelocitySent;
 use mcrs_minecraft_game_mode::GameMode;
@@ -28,7 +31,7 @@ use mcrs_minecraft_vanilla_move_check::{
 use mcrs_minecraft_wire::VarInt;
 use mcrs_test_alloc::{CountingAllocator, allocations};
 
-use crate::command::commands::land_stone_column;
+use crate::command::commands::queue_stone_column;
 use crate::host_app::{self, Arrival, PlayServer, pending_teleport};
 
 #[global_allocator]
@@ -39,8 +42,17 @@ const RECORDED_FLOOR: &str = "minecraft:stone";
 const RECORDED_FLOOR_TOP: f64 = 100.0;
 const FLOOR_TOP: f64 = 64.0;
 
-#[derive(Resource, Default)]
-struct Seen(Vec<MovementMismatch>);
+#[derive(Resource, Clone)]
+struct Mismatches(mpsc::Sender<MovementMismatch>);
+
+impl Plugin for Mismatches {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.clone());
+        app.add_observer(|mismatch: On<MovementMismatch>, seen: Res<Mismatches>| {
+            let _ = seen.0.send(*mismatch);
+        });
+    }
+}
 
 struct Client {
     server: PlayServer,
@@ -48,10 +60,11 @@ struct Client {
     player: Entity,
     shift: DVec3,
     sent: Vec<PacketPayload>,
+    mismatches: mpsc::Receiver<MovementMismatch>,
 }
 
 impl Client {
-    fn join(app: App, recording: &Recording) -> Self {
+    fn join(mut app: App, recording: &Recording) -> Self {
         let start = recording
             .events
             .iter()
@@ -60,18 +73,14 @@ impl Client {
                 _ => None,
             })
             .expect("a recording starts with a teleport");
+        let (seen, mismatches) = mpsc::channel();
+        app.add_dimension_plugin(Mismatches(seen));
         let mut server = PlayServer::start(app, &[], 0);
         for column_x in -3..=3 {
             for column_z in -3..=3 {
-                land_stone_column(server.world(), column_x, column_z);
+                queue_stone_column(&server, column_x, column_z);
             }
         }
-        server.world().init_resource::<Seen>();
-        server
-            .world()
-            .add_observer(|mismatch: On<MovementMismatch>, mut seen: ResMut<Seen>| {
-                seen.0.push(*mismatch);
-            });
         let shift = DVec3::Y * (FLOOR_TOP - RECORDED_FLOOR_TOP);
         let dim = server.dim;
         let arrival = Arrival {
@@ -82,8 +91,8 @@ impl Client {
         };
         let anchor = host_app::admit(&mut server.app, dim, &arrival);
         server.ticks(anchor, 3);
-        let player = server.player(anchor);
-        server.set_game_mode(player, GameMode::Survival);
+        let player = server.seen(anchor).entity;
+        crate::support::set_game_mode(&server, player, GameMode::Survival);
         server.load(anchor);
         let mut client = Self {
             server,
@@ -91,17 +100,16 @@ impl Client {
             player,
             shift,
             sent: Vec::new(),
+            mismatches,
         };
-        client.tick();
-        client.sent.clear();
-        client.accept(&start);
+        let (_, pending) = client
+            .server
+            .ticks_to_player(anchor, 1, |world, player| pending_teleport(world, player));
+        client.accept(&start, pending.expect("the join sends a teleport"));
         client
     }
 
-    fn accept(&mut self, teleport: &Teleport) {
-        let player = self.player;
-        let (id, position) =
-            pending_teleport(self.server.world(), player).expect("the join sends a teleport");
+    fn accept(&mut self, teleport: &Teleport, (id, position): (i32, DVec3)) {
         self.server.queue(
             self.anchor,
             &ServerboundAcceptTeleportation {
@@ -160,7 +168,7 @@ impl Client {
                     entity: self.player,
                     velocity: DVec3::from_array(*velocity),
                 };
-                self.server.world().trigger(sent);
+                self.server.at_tick_start(move |world| world.trigger(sent));
             }
             _ => {}
         }
@@ -196,9 +204,11 @@ impl Client {
         self.sent.extend(packets);
     }
 
-    fn phases(&mut self) -> Vec<RunPhase> {
-        let seen = std::mem::take(&mut self.server.world().resource_mut::<Seen>().0);
-        seen.into_iter().map(|mismatch| mismatch.phase).collect()
+    fn phases(&self) -> Vec<RunPhase> {
+        self.mismatches
+            .try_iter()
+            .map(|mismatch| mismatch.phase)
+            .collect()
     }
 }
 
@@ -304,6 +314,20 @@ fn a_cheat_reports_a_run() {
 }
 
 #[test]
+fn a_client_that_hides_a_change_of_its_flags_reports_a_run() {
+    let mut recording = recorded("conformance/c1_walk.txt");
+    recording.events.retain(|event| match event {
+        Event::Move(step) => step.position.is_some() || step.rotation.is_some(),
+        _ => true,
+    });
+    let phases = phases_of(observed_app(), &recording);
+    let Some(RunPhase::Started(first)) = phases.first() else {
+        panic!("the run has a start: {phases:?}");
+    };
+    assert_eq!(first.check, Check::OnGround, "{first:?}");
+}
+
+#[test]
 fn a_server_has_no_observer_by_default() {
     let plugins = MinecraftServerPlugins::default().build();
     assert!(!plugins.contains::<MoveCheckPlugin>());
@@ -319,8 +343,13 @@ fn steady_allocations(app: App) -> usize {
     let recording = recorded("conformance/c1_walk.txt");
     let mut client = Client::join(app, &recording);
     client.play(&recording);
-    let player = client.player;
-    let world = client.server.world();
+    let (_, allocated) = client
+        .server
+        .ticks_to_player(client.anchor, 1, least_allocations);
+    allocated
+}
+
+fn least_allocations(world: &mut World, player: Entity) -> usize {
     for (_, schedule) in world.resource_mut::<Schedules>().iter_mut() {
         schedule.set_executor(SingleThreadedExecutor::default());
     }

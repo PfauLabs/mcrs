@@ -75,7 +75,7 @@ impl<'a> RouterBuilder<'a> {
             .transpose()?;
         let spawn_targets = self.compile_spawn_targets(&settings.spawn_target)?;
         let program = self.compiler.into_program(self.roots)?;
-        let router = NoiseRouter::new(program, settings, self.seed, blocks, spawn_targets);
+        let router = NoiseRouter::new(program, settings, self.seed, blocks, spawn_targets)?;
         let beta = settings
             .legacy_random_source
             .then(|| BetaTerrainNoises::new(self.seed));

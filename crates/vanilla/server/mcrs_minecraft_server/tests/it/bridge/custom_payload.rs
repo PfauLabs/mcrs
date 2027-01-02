@@ -1,3 +1,4 @@
+use crate::mock_connection::Outgoing;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bytes::{Bytes, BytesMut};
@@ -5,7 +6,6 @@ use mcrs_minecraft_engine_bridge::{OutboundQueue, bridge_outbound, dispatch_enco
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, ServerSideConnection};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::common::{BRAND_CHANNEL, ClientboundPayload, MAX_CLIENTBOUND_PAYLOAD};
 use mcrs_minecraft_protocol::{CompressionThreshold, Packet, PacketDecoder};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCustomPayload;
@@ -19,7 +19,7 @@ use crate::mock_connection::{
 fn spawn_mock_player(
     world: &mut bevy_ecs::world::World,
     dim: Entity,
-) -> (Entity, PlayerSession, OutboundReceiver) {
+) -> (Entity, PlayerSession, Outgoing) {
     let (raw, rx) = make_mock_raw_connection();
     let socket = world
         .spawn((
@@ -77,12 +77,12 @@ fn single_player_receives_exact_custom_payload_bytes() {
     assert_eq!(queued.kind(), PacketKind::Other);
 
     run_system(&mut world, dispatch_encode);
-    let blob = rx.try_recv().expect("one wire blob");
+    let blob = rx.next().expect("one wire blob");
     assert_eq!(
         decode_custom_payloads(&blob),
         vec![(channel, data.to_vec())]
     );
-    assert!(rx.try_recv().is_err());
+    assert!(rx.next().is_none());
 }
 
 #[test]
@@ -112,10 +112,10 @@ fn broadcast_shares_encoded_custom_payload_across_players() {
     assert_eq!(after - before, 1);
 
     let expected = vec![(channel, data.to_vec())];
-    assert_eq!(decode_custom_payloads(&rx_a.try_recv().unwrap()), expected);
-    assert_eq!(decode_custom_payloads(&rx_b.try_recv().unwrap()), expected);
-    assert!(rx_a.try_recv().is_err());
-    assert!(rx_b.try_recv().is_err());
+    assert_eq!(decode_custom_payloads(&rx_a.next().unwrap()), expected);
+    assert_eq!(decode_custom_payloads(&rx_b.next().unwrap()), expected);
+    assert!(rx_a.next().is_none());
+    assert!(rx_b.next().is_none());
 }
 
 #[test]
@@ -157,10 +157,10 @@ fn oversized_and_brand_custom_payloads_fail_without_corrupting_session() {
     run_system(&mut world, dispatch_encode);
 
     assert!(world.get::<ServerSideConnection>(socket).is_some());
-    let blob = rx.try_recv().expect("valid payload must arrive");
+    let blob = rx.next().expect("valid payload must arrive");
     assert_eq!(
         decode_custom_payloads(&blob),
         vec![(valid_channel, valid_data.to_vec())]
     );
-    assert!(rx.try_recv().is_err());
+    assert!(rx.next().is_none());
 }

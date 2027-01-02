@@ -42,6 +42,7 @@ impl Decode<'_> for Position {
 }
 
 #[bitfield(u8)]
+#[derive(PartialEq, Eq)]
 pub struct MoveFlags {
     pub on_ground: bool,
     pub horizontal_collision: bool,

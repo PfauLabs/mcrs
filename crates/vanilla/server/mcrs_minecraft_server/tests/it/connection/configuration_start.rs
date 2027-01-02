@@ -84,7 +84,7 @@ fn the_first_configuration_frame_is_the_brand() {
         .get_mut::<ServerSideConnection>(connection)
         .unwrap();
     con.raw.flush().unwrap();
-    let frames = crate::mock_connection::received_frames(&mut outgoing);
+    let frames = outgoing.frames().unwrap();
 
     let ids: Vec<i32> = frames.iter().map(|frame| frame.id).collect();
     assert_eq!(

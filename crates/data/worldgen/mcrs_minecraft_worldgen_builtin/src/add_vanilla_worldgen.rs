@@ -84,7 +84,7 @@ fn insert_built_ins(files: &mut PackFiles) -> Result<(), BuiltinError> {
     insert_all::<NoiseParam>(files, VANILLA_PACK, crate::vanilla_noises());
     insert_all::<NoiseParam>(files, BETA_PACK, crate::beta_noises());
     insert_all::<DensityFunctionHolder>(files, VANILLA_PACK, crate::vanilla_density_functions()?);
-    insert_all::<DensityFunctionHolder>(files, BETA_PACK, crate::beta_density_functions());
+    insert_all::<DensityFunctionHolder>(files, BETA_PACK, crate::beta_density_functions()?);
     insert_all::<NoiseGeneratorSettings>(files, VANILLA_PACK, crate::vanilla_noise_settings());
     insert_all::<NoiseGeneratorSettings>(files, BETA_PACK, crate::beta_noise_settings());
     Ok(())

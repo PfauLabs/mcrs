@@ -2,7 +2,7 @@ use mcrs_minecraft_mesh_block::block::face_axes;
 use mcrs_minecraft_mesh_format::pack::{
     BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, Field,
     GROUP_QUADS, MODEL_OVERHANG, MODEL_STEPS, MODEL_X, MODEL_Y, MODEL_Z, QUAD_DROP, QUAD_FACE,
-    QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS, QUAD_X, QUAD_Y, QUAD_Z,
+    QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS, QUAD_X, QUAD_Y, QUAD_Z, Value,
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::{DrawKind, Group, QuadFormat};
@@ -102,14 +102,14 @@ impl Bounds {
         let corner = [QUAD_X, QUAD_Y, QUAD_Z].map(|field| field.get(word) as f32);
         let [normal, _, u_axis, u_positive, v_axis, v_positive] =
             face_axes(QUAD_FACE.get(word) as usize);
-        let along = |axis: u8, positive: u8, size: Field| {
-            let size = (size.get(word) + 1) as f32;
+        let along = |axis: u8, positive: u8, last: u64| {
+            let size = (last + 1) as f32;
             let mut step = [0.0; 3];
             *axis_mut(&mut step, axis) = if positive == 1 { size } else { -size };
             step
         };
-        let u = along(u_axis, u_positive, QUAD_W);
-        let v = along(v_axis, v_positive, QUAD_H);
+        let u = along(u_axis, u_positive, QUAD_W.get(word));
+        let v = along(v_axis, v_positive, QUAD_H.get(word));
         let mut far = corner;
         for ((at, u), v) in far.iter_mut().zip(u).zip(v) {
             *at = *at + u + v;
@@ -134,8 +134,8 @@ impl Bounds {
     }
 
     fn pack(&self) -> u32 {
-        let field = |field: Field, value: f32| {
-            field.pack((value + MODEL_OVERHANG).clamp(0.0, field.max() as f32) as u64) as u32
+        let field = |field: Field<5>, value: f32| {
+            field.pack(Value::saturating((value + MODEL_OVERHANG).max(0.0) as u32))
         };
         field(BOUNDS_LO_X, self.lo[0].floor())
             | field(BOUNDS_LO_Y, self.lo[1].floor())

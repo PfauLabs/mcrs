@@ -1,4 +1,5 @@
 use crate::density_node::{BinaryOp, Node, NodeId};
+use crate::program_error::ScheduleError;
 use core::ops::Range;
 use mcrs_minecraft_noise::interval::Interval;
 
@@ -90,7 +91,7 @@ pub(crate) fn build(
     ranges: &[Interval],
     target: NodeId,
     column_order: &[NodeId],
-) -> (Vec<NodeId>, Vec<Step>) {
+) -> Result<(Vec<NodeId>, Vec<Step>), ScheduleError> {
     let mut cones: Vec<Cone> = Vec::new();
     for &site in column_order {
         let Some(descriptor) = nodes
@@ -137,13 +138,11 @@ pub(crate) fn build(
             if !x.nodes.iter().any(|&n| is(&y.member, n)) {
                 continue;
             }
-            assert!(
-                x.nodes.iter().all(|&n| is(&y.member, n))
-                    || y.nodes.iter().all(|&n| is(&x.member, n)),
-                "guard cones overlap without nesting at nodes {} and {}",
-                x.site,
-                y.site
-            );
+            let nested = x.nodes.iter().all(|&n| is(&y.member, n))
+                || y.nodes.iter().all(|&n| is(&x.member, n));
+            if !nested {
+                return Err(ScheduleError::OverlappingCones(x.site, y.site));
+            }
         }
     }
 
@@ -187,8 +186,8 @@ pub(crate) fn build(
     };
     emit.region(column_order, None);
     emit.flush();
-    verify(nodes, column_order, &emit.order, &emit.reads);
-    (emit.order, emit.steps)
+    verify(nodes, column_order, &emit.order, &emit.reads)?;
+    Ok((emit.order, emit.steps))
 }
 
 struct Emit<'a> {
@@ -271,39 +270,50 @@ impl Emit<'_> {
     }
 }
 
-fn verify(nodes: &[Node], column_order: &[NodeId], order: &[NodeId], reads: &[(NodeId, usize)]) {
+fn verify(
+    nodes: &[Node],
+    column_order: &[NodeId],
+    order: &[NodeId],
+    reads: &[(NodeId, usize)],
+) -> Result<(), ScheduleError> {
     let mut position = vec![usize::MAX; nodes.len()];
     for (p, &n) in order.iter().enumerate() {
         if let Some(at) = position.get_mut(n as usize) {
-            assert_eq!(*at, usize::MAX, "node {n} scheduled twice");
+            if *at != usize::MAX {
+                return Err(ScheduleError::ScheduledTwice(n));
+            }
             *at = p;
         }
     }
     let position_of = |id: NodeId| position.get(id as usize).copied().unwrap_or(usize::MAX);
-    assert_eq!(
-        order.len(),
-        column_order.len(),
-        "the schedule dropped nodes from the column order"
-    );
+    if order.len() != column_order.len() {
+        return Err(ScheduleError::DroppedNodes {
+            scheduled: order.len(),
+            ordered: column_order.len(),
+        });
+    }
     for (p, &n) in order.iter().enumerate() {
         let Some(node) = nodes.get(n as usize) else {
             continue;
         };
-        node.visit_local_inputs(&mut |j| {
-            let at = position_of(j);
-            assert!(
-                at == usize::MAX || at < p,
-                "the schedule evaluates node {n} before its input {j}"
-            );
+        let mut late = None;
+        node.visit_local_inputs(&mut |input| {
+            let at = position_of(input);
+            if at != usize::MAX && at >= p {
+                late = Some(input);
+            }
         });
+        if let Some(input) = late {
+            return Err(ScheduleError::InputAfterNode { node: n, input });
+        }
     }
     for &(selector, at) in reads {
         let p = position_of(selector);
-        assert!(
-            p == usize::MAX || p < at,
-            "a guard reads node {selector} before it is evaluated"
-        );
+        if p != usize::MAX && p >= at {
+            return Err(ScheduleError::SelectorAfterGuard(selector));
+        }
     }
+    Ok(())
 }
 
 fn site_of(node: &Node, ranges: &[Interval], site: NodeId) -> Option<Site> {

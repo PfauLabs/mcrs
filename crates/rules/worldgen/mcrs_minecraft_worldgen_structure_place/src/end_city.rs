@@ -36,10 +36,7 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
     piece: &EndCityPiece,
     target: &mut PieceTarget<'_, W>,
 ) {
-    let (Some(template), Some(manifest)) = (
-        frozen.templates.get(piece.template.0 as usize),
-        frozen.manifest(piece.template),
-    ) else {
+    let Some(loaded) = frozen.template(piece.template) else {
         return;
     };
     let chain = if piece.overwrite {
@@ -48,8 +45,8 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
         &chains.keep_air
     };
     let posed = PosedTemplate {
-        template,
-        jigsaws: &manifest.jigsaws,
+        template: &loaded.template,
+        jigsaws: &loaded.manifest.jigsaws,
         position: piece.position,
         rotation: piece.rotation,
         mirror: Mirror::None,
@@ -67,7 +64,11 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
     let PieceTarget {
         site, spawns, clip, ..
     } = target;
-    let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
+    let markers = loaded
+        .manifest
+        .markers
+        .get(palette)
+        .map_or(&[][..], Vec::as_slice);
     for (pos, metadata) in posed.markers(markers, None) {
         if metadata.starts_with("Chest") {
             let chest = BlockPos::from(pos - IVec3::Y);

@@ -154,8 +154,8 @@ impl<W: SiteWorld> Assembly<'_, W> {
     fn pool(&self, name: &ResourceLocationBuf) -> Option<PoolId> {
         self.aliases
             .get(name)
-            .or_else(|| self.frozen.pool_ids.get(name))
             .copied()
+            .or_else(|| self.frozen.pool_id(name))
     }
 
     fn expansion_of(
@@ -518,13 +518,13 @@ fn resolve_aliases(
     for binding in bindings {
         match binding {
             PoolAlias::Direct { alias, target } => {
-                if let Some(&pool) = frozen.pool_ids.get(target) {
+                if let Some(pool) = frozen.pool_id(target) {
                     out.insert(alias.clone(), pool);
                 }
             }
             PoolAlias::Random { alias, targets } => {
                 if let Some(target) = pick_weighted_by(&targets.0, |w| w.weight.0, rng)
-                    && let Some(&pool) = frozen.pool_ids.get(&target.data)
+                    && let Some(pool) = frozen.pool_id(&target.data)
                 {
                     out.insert(alias.clone(), pool);
                 }
@@ -626,6 +626,8 @@ fn element_bounds(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frozen::FrozenStructuresBuilder;
+    use crate::spawn_condition::VariantTables;
 
     fn cube(min: [i32; 3], max: [i32; 3]) -> BoundingBox {
         BoundingBox {
@@ -683,19 +685,19 @@ mod tests {
 
     #[test]
     fn a_list_element_with_no_elements_has_no_jigsaws() {
-        let frozen = FrozenStructures {
-            elements: vec![FrozenElement::List {
+        let mut frozen = FrozenStructuresBuilder::default();
+        let list = frozen
+            .add_element(FrozenElement::List {
                 elements: Vec::new(),
                 projection: Projection::Rigid,
-            }],
-            ..FrozenStructures::default()
-        };
+            })
+            .unwrap();
+        let frozen = frozen.build(VariantTables::default());
         let mut rng = LegacyRandom::new(0);
-        let jigsaws =
-            shuffled_jigsaws(&frozen, ElementId(0), IVec3::ZERO, Rotation::None, &mut rng);
+        let jigsaws = shuffled_jigsaws(&frozen, list, IVec3::ZERO, Rotation::None, &mut rng);
         assert!(jigsaws.is_empty());
         assert_eq!(
-            element_bounds(&frozen, ElementId(0), IVec3::ZERO, Rotation::None),
+            element_bounds(&frozen, list, IVec3::ZERO, Rotation::None),
             None
         );
     }

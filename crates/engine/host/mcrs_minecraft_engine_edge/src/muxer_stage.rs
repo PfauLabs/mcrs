@@ -722,7 +722,7 @@ mod tests {
         }
 
         fn end_packs(&mut self) -> Vec<MuxerOutput> {
-            while self.end.wait(&mut self.stage) {}
+            while block_on(self.end.wait(&mut self.stage)) {}
             self.apply([])
         }
     }

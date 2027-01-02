@@ -17,6 +17,7 @@ use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_blueprint::BlueprintError;
+use mcrs_minecraft_worldgen_density_function::DefinedTwice;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::Functions;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
@@ -40,10 +41,11 @@ pub fn vanilla_density_functions()
     Ok(functions.0)
 }
 
-pub(crate) fn beta_density_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
+pub(crate) fn beta_density_functions()
+-> Result<BTreeMap<ResourceLocationBuf, DensityFunctionHolder>, BuiltinError> {
     let mut functions = Functions::default();
-    beta::define(&mut functions);
-    functions.0
+    beta::define(&mut functions)?;
+    Ok(functions.0)
 }
 
 pub fn vanilla_noise_settings() -> BTreeMap<ResourceLocationBuf, NoiseGeneratorSettings> {
@@ -76,6 +78,8 @@ pub enum BuiltinError {
     },
     #[error("a built-in density function: {0}")]
     Spline(#[from] SplineError),
+    #[error("a built-in density function: {0}")]
+    DefinedTwice(#[from] DefinedTwice),
 }
 
 pub fn biomes() -> Result<BTreeMap<ResourceLocationBuf, BiomeFile<Named>>, BuiltinError> {
@@ -90,7 +94,7 @@ pub fn biomes() -> Result<BTreeMap<ResourceLocationBuf, BiomeFile<Named>>, Built
 pub fn density_functions()
 -> Result<BTreeMap<ResourceLocationBuf, DensityFunctionHolder>, BuiltinError> {
     let mut functions = vanilla_density_functions()?;
-    functions.extend(beta_density_functions());
+    functions.extend(beta_density_functions()?);
     Ok(functions)
 }
 

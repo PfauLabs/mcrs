@@ -2,9 +2,7 @@ use std::f32::consts::PI;
 
 use glam::{EulerRot, Mat3, Vec3};
 use mcrs_minecraft_model_file::model_file::GuiLight;
-
-const LIGHT_0: Vec3 = Vec3::new(0.2, 1.0, -0.7);
-const LIGHT_1: Vec3 = Vec3::new(-0.2, 1.0, 0.7);
+use mcrs_minecraft_resource_set::light_factor::LEVEL_LIGHTS;
 
 #[must_use]
 pub(crate) fn light_directions(gui_light: GuiLight) -> [Vec3; 2] {
@@ -17,12 +15,5 @@ pub(crate) fn light_directions(gui_light: GuiLight) -> [Vec3; 2] {
                 * base
         }
     };
-    [pose * LIGHT_0.normalize(), pose * LIGHT_1.normalize()]
-}
-
-#[must_use]
-pub fn light_factor(normal: Vec3, lights: [Vec3; 2]) -> f32 {
-    let [first, second] = lights;
-    let diffuse = normal.dot(first).max(0.0) + normal.dot(second).max(0.0);
-    (diffuse * 0.6 + 0.4).min(1.0)
+    LEVEL_LIGHTS.map(|light| pose * light.normalize())
 }

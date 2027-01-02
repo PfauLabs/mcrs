@@ -35,15 +35,15 @@ impl<S: Stage> InlineEnd<S> {
         self.outputs.drain(..)
     }
 
-    pub fn wait(&mut self, stage: &mut S) -> bool {
-        let Some(outcome) = self.tasks.wait() else {
+    pub async fn wait(&mut self, stage: &mut S) -> bool {
+        let Some(outcome) = self.tasks.wait().await else {
             return false;
         };
         stage.finish(outcome);
         true
     }
 
-    pub(crate) fn run(&mut self, stage: &mut S, held: &mut VecDeque<S::Output>) {
+    pub(crate) async fn run(&mut self, stage: &mut S, held: &mut VecDeque<S::Output>) {
         loop {
             held.extend(self.step(stage));
             if stage.has_work() {
@@ -52,7 +52,7 @@ impl<S: Stage> InlineEnd<S> {
             if stage.is_idle() {
                 return;
             }
-            if !self.wait(stage) {
+            if !self.wait(stage).await {
                 return;
             }
         }

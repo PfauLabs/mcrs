@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
@@ -36,7 +36,7 @@ pub struct GpuTimings(Arc<Shared>);
 
 impl GpuTimings {
     pub fn median(&self, slot: usize) -> Option<f32> {
-        self.0.samples.lock().ok()?.median(slot)
+        locked(&self.0.samples).median(slot)
     }
 
     pub fn median_and_p95(&self, slot: usize, last: usize) -> Option<[f32; 2]> {
@@ -79,11 +79,13 @@ struct Shared {
     period_ns: AtomicU32,
 }
 
+fn locked<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl Shared {
     fn push(&self, ms: [Option<f32>; SLOTS]) {
-        let Ok(mut samples) = self.samples.lock() else {
-            return;
-        };
+        let mut samples = locked(&self.samples);
         for (pass, value) in ms.iter().enumerate() {
             if let Some(value) = value {
                 samples.push(pass, *value);
@@ -267,7 +269,7 @@ pub struct Spread {
 
 impl CpuTimings {
     pub fn median(&self, slot: usize, now: Instant) -> Option<f32> {
-        let recent = self.0.starts.lock().ok()?.recent(now);
+        let recent = locked(&self.0.starts).recent(now);
         self.0
             .samples
             .lock()
@@ -285,8 +287,8 @@ impl CpuTimings {
     }
 
     pub fn spread(&self, slot: usize, now: Instant) -> Option<Spread> {
-        let recent = self.0.starts.lock().ok()?.recent(now);
-        let samples = self.0.samples.lock().ok()?;
+        let recent = locked(&self.0.starts).recent(now);
+        let samples = locked(&self.0.samples);
         let [median, p99, max] = samples.percentiles(slot, recent, &[0.5, 0.99, 1.0])?;
         Some(Spread {
             median,
@@ -297,22 +299,16 @@ impl CpuTimings {
     }
 
     fn mark(&self, at: usize, when: Option<Instant>) {
-        if let Ok(mut marks) = self.0.marks.lock()
-            && let Some(mark) = marks.get_mut(at)
-        {
+        if let Some(mark) = locked(&self.0.marks).get_mut(at) {
             *mark = when;
         }
     }
 
     fn lap(&self, from: usize, to: usize, slot: usize) {
         let now = Instant::now();
-        let Ok(mut marks) = self.0.marks.lock() else {
-            return;
-        };
-        if let Some(&Some(from)) = marks.get(from)
-            && let Ok(mut samples) = self.0.samples.lock()
-        {
-            samples.push(
+        let mut marks = locked(&self.0.marks);
+        if let Some(&Some(from)) = marks.get(from) {
+            locked(&self.0.samples).push(
                 slot,
                 now.saturating_duration_since(from).as_secs_f32() * 1e3,
             );
@@ -325,10 +321,8 @@ impl CpuTimings {
 
 pub(crate) fn frame_started(time: Res<Time<Real>>, cpu: Res<CpuTimings>) {
     cpu.mark(FRAME_START, time.last_update());
-    if let Some(at) = time.last_update()
-        && let Ok(mut starts) = cpu.0.starts.lock()
-    {
-        starts.push(at);
+    if let Some(at) = time.last_update() {
+        locked(&cpu.0.starts).push(at);
     }
 }
 
@@ -361,14 +355,13 @@ mod phases {
 
     pub(crate) fn cleaned(cpu: Res<CpuTimings>) {
         cpu.lap(RENDER_LAST, RENDER_LAST, CLEANUP);
-        if let Ok(mut samples) = cpu.0.samples.lock() {
-            let engine = [MAIN, EXTRACT, PREPARE, RENDER, CLEANUP]
-                .iter()
-                .map(|&slot| samples.last(slot))
-                .sum::<f32>()
-                - samples.last(ACQUIRE);
-            samples.push(ENGINE, engine);
-        }
+        let mut samples = locked(&cpu.0.samples);
+        let engine = [MAIN, EXTRACT, PREPARE, RENDER, CLEANUP]
+            .iter()
+            .map(|&slot| samples.last(slot))
+            .sum::<f32>()
+            - samples.last(ACQUIRE);
+        samples.push(ENGINE, engine);
     }
 }
 

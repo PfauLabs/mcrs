@@ -61,10 +61,6 @@ impl<D: DiskStore> SharedStore<D> {
         }
     }
 
-    pub async fn answered(&mut self) {
-        self.link.answered().await;
-    }
-
     pub fn request_flush(&mut self) -> FlushTicket {
         self.send(StoreInput::Flush);
         self.requested
@@ -151,7 +147,8 @@ mod tests {
             });
             store.send(StoreInput::Get { key: 2 });
             store.send(StoreInput::Get { key: 1 });
-            block_on(store.answered());
+            let flush = store.request_flush();
+            assert!(block_on(store.flushed(flush)), "{placement:?}");
 
             let answers: Vec<StoreOutput<u32, &'static str>> = store.answers().collect();
             assert_eq!(

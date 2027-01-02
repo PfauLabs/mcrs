@@ -183,7 +183,6 @@ mod wire {
     use mcrs_minecraft_client_session_fixtures::{Joined, joined, take_column};
     use mcrs_minecraft_core::{Look, RelativeFlags};
     use mcrs_minecraft_entity_visual::Living;
-    use mcrs_minecraft_motion_state::Rotation;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -192,10 +191,10 @@ mod wire {
     use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
-        ServerboundMovePlayerPosRot, ServerboundPlayerAbilities, ServerboundPlayerInput,
-        ServerboundPlayerLoaded,
+        ServerboundMovePlayerPosRot, ServerboundMovePlayerStatusOnly, ServerboundPlayerAbilities,
+        ServerboundPlayerInput, ServerboundPlayerLoaded,
     };
-    use mcrs_voxel::ColumnPos;
+    use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
     const LEVEL_CHUNKS_LOAD_START: ClientboundGameEvent = ClientboundGameEvent {
         game_event: GameEventKind::LevelChunksLoadStart,
@@ -275,9 +274,8 @@ mod wire {
             ) = playing(above, GameMode::Survival).unwrap();
             app.world_mut().run_schedule(FixedUpdate);
             app.world_mut()
-                .get_mut::<LastSentMovement>(player)
-                .unwrap()
-                .place(DVec3::ZERO, Rotation::default());
+                .entity_mut(player)
+                .insert(LastSentMovement::default());
             app.world_mut().spawn((
                 LocalPlayerAvatar,
                 Living {
@@ -483,7 +481,11 @@ mod wire {
             frames_before_tick_ends(
                 &mut server,
                 3,
-                &[ServerboundPlayerLoaded::ID, ServerboundPlayerInput::ID],
+                &[
+                    ServerboundPlayerLoaded::ID,
+                    ServerboundPlayerInput::ID,
+                    ServerboundMovePlayerPos::ID,
+                ],
             )
             .unwrap(),
             vec![
@@ -497,8 +499,56 @@ mod wire {
                     id: ServerboundPlayerInput::ID,
                     body: vec![0x20],
                 },
+                SentFrame {
+                    tick_end: 2,
+                    id: ServerboundMovePlayerPos::ID,
+                    body: [8.5, FLOOR_TOP, 2.5]
+                        .into_iter()
+                        .flat_map(f64::to_be_bytes)
+                        .chain([0x00])
+                        .collect(),
+                },
             ],
             "the load ends in the tick in which the spawn column arrives"
+        );
+    }
+
+    #[test]
+    fn mvc_pkt_002_a_change_of_the_flags_alone_goes_to_the_server() {
+        let (
+            Joined {
+                mut app,
+                mut server,
+                ..
+            },
+            _,
+        ) = playing(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival).unwrap();
+        let mut columns = app.world_mut().resource_mut::<ColumnStore>();
+        let stone = columns
+            .set_block(BlockPos::new(0, 15, 0), BlockStateId::AIR)
+            .unwrap();
+        for y in [16, 17] {
+            columns.set_block(BlockPos::new(8, y, 4), stone).unwrap();
+        }
+        let inputs = [MovementInput::EMPTY; 2]
+            .into_iter()
+            .chain(std::iter::repeat_n(FORWARD, 15))
+            .chain([MovementInput::EMPTY; 2]);
+        for input in inputs {
+            app.insert_resource(input);
+            app.world_mut().run_schedule(FixedUpdate);
+        }
+        app.update();
+
+        assert_eq!(
+            frames_before_tick_ends(&mut server, 19, &[ServerboundMovePlayerStatusOnly::ID])
+                .unwrap(),
+            [1, 17].map(|tick_end| SentFrame {
+                tick_end,
+                id: ServerboundMovePlayerStatusOnly::ID,
+                body: vec![0x01],
+            }),
+            "the player stands on the ground, and releases the key while it touches the wall"
         );
     }
 

@@ -67,14 +67,13 @@ impl DrawList {
             return;
         }
         self.dirty = false;
-        let Some(last) = self.params.len().checked_sub(1) else {
+        if self.params.is_empty() {
             return;
-        };
-        let mut bytes = vec![0u8; last * PARAMS_STRIDE as usize + PARAMS_SIZE as usize];
-        for (chunk, entry) in bytes.chunks_mut(PARAMS_STRIDE as usize).zip(&self.params) {
-            if let Some(at) = chunk.get_mut(..PARAMS_SIZE as usize) {
-                at.copy_from_slice(bytemuck::bytes_of(entry));
-            }
+        }
+        let mut bytes = Vec::with_capacity(self.params.len() * PARAMS_STRIDE as usize);
+        for (slot, entry) in self.params.iter().enumerate() {
+            bytes.resize(slot * PARAMS_STRIDE as usize, 0);
+            bytes.extend_from_slice(bytemuck::bytes_of(entry));
         }
         queue.write_buffer(params, 0, &bytes);
     }

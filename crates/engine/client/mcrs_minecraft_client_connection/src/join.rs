@@ -86,18 +86,16 @@ pub(crate) fn start_joins(
     pending: Query<Entity, With<PendingJoin>>,
     mut commands: Commands,
 ) {
-    if let Some(request) = requests.read().last() {
+    if let Some(request) = requests.read().last().cloned() {
         for earlier in &pending {
             commands.entity(earlier).despawn();
         }
-        #[cfg_attr(
-            not(target_family = "wasm"),
-            expect(
-                clippy::clone_on_copy,
-                reason = "ServerAddress is Copy only on native; the browser's WebTransportTarget is not"
-            )
-        )]
-        let server = request.server.clone();
+        let JoinRequest {
+            server,
+            username,
+            profile_id,
+            view_distance,
+        } = request;
         #[cfg(not(target_family = "wasm"))]
         let (server_address, server_port, remote_addr) =
             (server.ip().to_string(), server.port(), server);
@@ -108,13 +106,12 @@ pub(crate) fn start_joins(
             server_address,
             server_port,
             remote_addr,
-            username: request.username.clone(),
-            profile_id: request
-                .profile_id
+            profile_id: profile_id
                 .or_else(|| account.as_ref().map(|account| account.profile_id))
-                .unwrap_or_else(|| offline_player_uuid(&request.username)),
+                .unwrap_or_else(|| offline_player_uuid(&username)),
+            username,
             protocol_version: VERSION.protocol_version,
-            view_distance: request.view_distance,
+            view_distance,
             holds_vanilla_pack: holds_vanilla.is_some(),
             online: OnlineLogin {
                 access_token: account.map(|account| account.access_token.clone()),
@@ -144,7 +141,7 @@ pub(crate) fn start_joins(
             ClientSession,
             PendingJoin {
                 joined,
-                view_distance: request.view_distance,
+                view_distance,
             },
         ));
     }

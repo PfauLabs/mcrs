@@ -172,6 +172,96 @@ const INVERT: BlendState = BlendState {
     alpha: BlendComponent::REPLACE,
 };
 
+impl GuiPass {
+    fn pipeline(
+        &self,
+        kind: GuiDrawKind,
+        view: &ExtractedView,
+        path: RenderPath,
+    ) -> RenderPipelineDescriptor {
+        let item = kind == GuiDrawKind::Item;
+        let (label, blend, write_mask) = match kind {
+            GuiDrawKind::Flat | GuiDrawKind::Figure { .. } => (
+                "gui flat",
+                Some(BlendState::ALPHA_BLENDING),
+                ColorWrites::ALL,
+            ),
+            GuiDrawKind::Item => (
+                "gui items",
+                Some(BlendState::ALPHA_BLENDING),
+                ColorWrites::ALL,
+            ),
+            GuiDrawKind::InvertRedGreen => (
+                "gui invert",
+                Some(INVERT),
+                ColorWrites::RED | ColorWrites::GREEN,
+            ),
+            GuiDrawKind::Invert => ("gui invert sprite", Some(INVERT_SPRITE), ColorWrites::COLOR),
+            GuiDrawKind::FullBlue => ("gui blue", None, ColorWrites::BLUE),
+        };
+        let mut descriptor = pipeline_descriptor(
+            label.into(),
+            vec![self.layout.clone()],
+            &self.shader,
+            "vs_gui".into(),
+            "fs_gui".into(),
+            view,
+            blend,
+        );
+        descriptor.vertex.shader_defs = world_shader_defs(path);
+        if let Some(fragment) = descriptor.fragment.as_mut() {
+            fragment.shader_defs = world_shader_defs(path);
+            for target in fragment.targets.iter_mut().flatten() {
+                target.write_mask = write_mask;
+            }
+        }
+        descriptor.vertex.buffers = vec![VertexBufferLayout::from_vertex_formats(
+            VertexStepMode::Vertex,
+            [
+                VertexFormat::Float32x3,
+                VertexFormat::Float32x2,
+                VertexFormat::Unorm8x4,
+                VertexFormat::Uint32,
+            ],
+        )];
+        descriptor.primitive = PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            front_face: FrontFace::Ccw,
+            cull_mode: item.then_some(Face::Back),
+            ..default()
+        };
+        descriptor.depth_stencil = Some(DepthStencilState {
+            format: CORE_3D_DEPTH_FORMAT,
+            depth_write_enabled: Some(item),
+            depth_compare: Some(if item {
+                DEPTH_COMPARE
+            } else {
+                CompareFunction::Always
+            }),
+            stencil: default(),
+            bias: default(),
+        });
+        descriptor
+    }
+
+    fn queue_pipelines(
+        &self,
+        view: &ExtractedView,
+        path: RenderPath,
+        pipeline_cache: &PipelineCache,
+    ) -> GuiPipelines {
+        let queue = |kind| pipeline_cache.queue_render_pipeline(self.pipeline(kind, view, path));
+        GuiPipelines {
+            format: view.target_format,
+            flat: queue(GuiDrawKind::Flat),
+            item: queue(GuiDrawKind::Item),
+            invert_red_green: queue(GuiDrawKind::InvertRedGreen),
+            invert: queue(GuiDrawKind::Invert),
+            full_blue: queue(GuiDrawKind::FullBlue),
+        }
+    }
+}
+
 pub(super) fn init_gui_pass(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -228,10 +318,6 @@ fn gui_pass_stale(
     pass.key != Some(GuiPassKey::of(view, &sprites, atlas, glint))
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "a render prepare step creates each target in dependency order"
-)]
 pub(super) fn prepare_gui_pass(
     mut commands: Commands,
     pass: Option<ResMut<GuiPass>>,
@@ -259,87 +345,13 @@ pub(super) fn prepare_gui_pass(
         .as_ref()
         .is_none_or(|pipelines| pipelines.format != view.target_format)
     {
-        let queue_pipeline = |kind: GuiDrawKind| {
-            let item = kind == GuiDrawKind::Item;
-            let (label, blend, write_mask) = match kind {
-                GuiDrawKind::Flat | GuiDrawKind::Figure { .. } => (
-                    "gui flat",
-                    Some(BlendState::ALPHA_BLENDING),
-                    ColorWrites::ALL,
-                ),
-                GuiDrawKind::Item => (
-                    "gui items",
-                    Some(BlendState::ALPHA_BLENDING),
-                    ColorWrites::ALL,
-                ),
-                GuiDrawKind::InvertRedGreen => (
-                    "gui invert",
-                    Some(INVERT),
-                    ColorWrites::RED | ColorWrites::GREEN,
-                ),
-                GuiDrawKind::Invert => {
-                    ("gui invert sprite", Some(INVERT_SPRITE), ColorWrites::COLOR)
-                }
-                GuiDrawKind::FullBlue => ("gui blue", None, ColorWrites::BLUE),
-            };
-            let mut descriptor = pipeline_descriptor(
-                label.into(),
-                vec![pass.layout.clone()],
-                &pass.shader,
-                "vs_gui".into(),
-                "fs_gui".into(),
-                view,
-                blend,
-            );
-            descriptor.vertex.shader_defs = world_shader_defs(*path);
-            if let Some(fragment) = descriptor.fragment.as_mut() {
-                fragment.shader_defs = world_shader_defs(*path);
-                for target in fragment.targets.iter_mut().flatten() {
-                    target.write_mask = write_mask;
-                }
-            }
-            descriptor.vertex.buffers = vec![VertexBufferLayout::from_vertex_formats(
-                VertexStepMode::Vertex,
-                [
-                    VertexFormat::Float32x3,
-                    VertexFormat::Float32x2,
-                    VertexFormat::Unorm8x4,
-                    VertexFormat::Uint32,
-                ],
-            )];
-            descriptor.primitive = PrimitiveState {
-                topology: PrimitiveTopology::TriangleList,
-                front_face: FrontFace::Ccw,
-                cull_mode: item.then_some(Face::Back),
-                ..default()
-            };
-            descriptor.depth_stencil = Some(DepthStencilState {
-                format: CORE_3D_DEPTH_FORMAT,
-                depth_write_enabled: Some(item),
-                depth_compare: Some(if item {
-                    DEPTH_COMPARE
-                } else {
-                    CompareFunction::Always
-                }),
-                stencil: default(),
-                bias: default(),
-            });
-            pipeline_cache.queue_render_pipeline(descriptor)
-        };
         commands.insert_resource(FigureSurface(FigureTargets {
             color: view.target_format,
             depth: CORE_3D_DEPTH_FORMAT,
             depth_compare: DEPTH_COMPARE,
             sample_count: 1,
         }));
-        pass.pipelines = Some(GuiPipelines {
-            format: view.target_format,
-            flat: queue_pipeline(GuiDrawKind::Flat),
-            item: queue_pipeline(GuiDrawKind::Item),
-            invert_red_green: queue_pipeline(GuiDrawKind::InvertRedGreen),
-            invert: queue_pipeline(GuiDrawKind::Invert),
-            full_blue: queue_pipeline(GuiDrawKind::FullBlue),
-        });
+        pass.pipelines = Some(pass.queue_pipelines(view, *path, &pipeline_cache));
     }
     pass.bind_group = Some(device.create_bind_group(
         "gui items",

@@ -22,8 +22,8 @@ use crate::saved_transform;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
 
 pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
-pub const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
-pub const MAX_Y: f64 = 20_000_000.0;
+pub(crate) const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
+pub(crate) const MAX_Y: f64 = 20_000_000.0;
 
 #[must_use]
 pub fn within_world_bounds(position: DVec3) -> bool {
@@ -292,7 +292,7 @@ pub struct PendingTeleport {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum AcceptOutcome {
+pub(crate) enum AcceptOutcome {
     Confirmed,
     Ignored,
     Invalid,
@@ -327,7 +327,7 @@ impl TeleportSync {
         id
     }
 
-    pub fn resend_due(&self, now: GameTime) -> Option<Transform> {
+    pub(crate) fn resend_due(&self, now: GameTime) -> Option<Transform> {
         self.pending
             .filter(|pending| now.0.saturating_sub(pending.sent_at.0) > RESEND_INTERVAL)
             .map(|pending| pending.destination)
@@ -356,7 +356,7 @@ impl TeleportSync {
         }
     }
 
-    pub fn diverged_from(&self, transform: Transform) -> Option<Transform> {
+    pub(crate) fn diverged_from(&self, transform: Transform) -> Option<Transform> {
         (self.synced_transform != transform).then_some(self.synced_transform)
     }
 
@@ -366,7 +366,7 @@ impl TeleportSync {
 }
 
 #[must_use]
-pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
+pub(crate) fn teleport_to(known: Transform, destination: Transform) -> Teleport {
     let mut relative = RelativeFlags::VELOCITY;
     let look = if destination.rotation == known.rotation {
         relative |= RelativeFlags::ROTATION;

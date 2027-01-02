@@ -5,6 +5,7 @@ use bevy_app::{App, AppExit};
 use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_datapack::VANILLA_PACK;
 use mcrs_minecraft_dev_machine::workspace_root;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
 use mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD as OVERWORLD_TYPE;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -38,11 +39,11 @@ use mcrs_voxel::{BlockStateId, ColumnPos};
 use serde::{Deserialize, Serialize};
 
 use crate::dimension::dimension_list::{booted_with, scratch_world};
-use crate::host_app;
+use crate::host_app::{self, player_of};
 use crate::support::{dimension_type, preset, test_registries, update_until_open};
 use crate::world::persistence::save;
 use crate::world::read_only::{self, folder};
-use crate::world::world_server::tick_host_until;
+use crate::world::world_server::{in_dimension, tick_host_until};
 
 #[derive(Serialize, Deserialize)]
 struct Pillars {
@@ -118,6 +119,7 @@ fn of_preset(name: &str, dimension: ResourceKey<'static, Dimension>) -> Dimensio
 
 fn booted(worlds: DimensionWorldsPlugin) -> App {
     booted_with(worlds, |app| {
+        DimensionJobs::add_to(app, OVERWORLD.into());
         app.add_generator::<Pillars>();
         add_spawn_targets(&mut app.world_mut().get_resource_or_init::<RegistryAdditions>());
     })
@@ -207,9 +209,10 @@ fn a_join_in_a_world_with_a_ceiling_lands_below_the_roof() {
             properties: ProfileProperties::default(),
         };
         let joined = read_only::join(app, label, &profile);
-        let player = read_only::player(app, label, joined.session).unwrap();
-        let world = host_app::world(app, label);
-        world.get::<Transform>(player).unwrap().translation
+        in_dimension(app, label, JobPoint::TickEnd, move |world| {
+            let player = player_of(world, joined.session).unwrap();
+            world.get::<Transform>(player).unwrap().translation
+        })
     });
     assert_eq!(joined, DVec3::new(23.5, 38.0, 0.5));
 }
@@ -392,11 +395,13 @@ fn a_stop_during_the_search_leaves_a_folder_that_chooses_the_same_spawn() {
 
     let mut stopped = started(90);
     tick_host_until(&mut stopped, "the search", searches);
+    let label = host_app::label_of(&stopped, "minecraft:overworld");
+    let pause = host_app::send_job(&stopped, label, JobPoint::TickEnd, |world| {
+        *world.resource::<GamePause>()
+    });
     host_app::tick(&mut stopped);
     assert!(searches(&mut stopped));
-    let label = host_app::label_of(&stopped, "minecraft:overworld");
-    let pause = host_app::world(&mut stopped, label).resource::<GamePause>();
-    assert_eq!(*pause, GamePause::Paused);
+    assert_eq!(pause.take(), Some(GamePause::Paused));
     save(&mut stopped, AppExit::Success);
     drop(stopped);
     let files: Vec<PathBuf> = folder(&world)

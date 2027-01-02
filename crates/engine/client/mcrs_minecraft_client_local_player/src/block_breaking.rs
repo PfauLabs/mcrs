@@ -293,7 +293,10 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                     None => 0,
                     Some(entity) => match self.targets.get(entity) {
                         Ok((_, target, ..)) => target.network_id.saturating_add(1),
-                        Err(_) => return,
+                        Err(error) => {
+                            debug!(%error, "the entity to spectate left before the click");
+                            return;
+                        }
                     },
                 };
                 self.connection.write_packet(&ServerboundSpectatorAction {

@@ -28,10 +28,9 @@ fn placed_in(
     let mut placed = BTreeSet::new();
     for entry in corpus.sets.values().flat_map(|set| &set.structures) {
         let id = every
-            .structure_ids
-            .get(&entry.structure)
+            .structure_id(&entry.structure)
             .or_fault(&entry.structure)?;
-        let biomes = &every.structure(*id).or_fault(&entry.structure)?.biomes;
+        let biomes = &every.structure(id).or_fault(&entry.structure)?.biomes;
         if dimensions
             .iter()
             .any(|dimension| !biomes.is_disjoint(dimension))
@@ -51,8 +50,12 @@ struct Tables {
 impl Tables {
     fn of(frozen: &FrozenStructures) -> Self {
         Self {
-            pools: frozen.pool_ids.keys().cloned().collect(),
-            templates: frozen.template_ids.keys().cloned().collect(),
+            pools: frozen.pools().iter().map(|pool| pool.id.clone()).collect(),
+            templates: frozen
+                .templates()
+                .iter()
+                .map(|loaded| loaded.name.clone())
+                .collect(),
         }
     }
 
@@ -84,13 +87,9 @@ impl Tables {
                 match element {
                     PoolElement::Single(single) | PoolElement::LegacySingle(single) => {
                         let id = every
-                            .template_ids
-                            .get(&single.location)
+                            .template_id((&single.location).into())
                             .or_fault(&single.location)?;
-                        let manifest = every
-                            .manifests
-                            .get(usize::try_from(id.0)?)
-                            .or_fault(&single.location)?;
+                        let manifest = every.manifest(id).or_fault(&single.location)?;
                         pending.extend(
                             manifest
                                 .jigsaws

@@ -3,7 +3,7 @@ use crate::command::commands::{
 };
 use crate::host_app::{self, PlayServer, label_of};
 use crate::support::{chats, replies};
-use bevy_app::App;
+use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemIdMarker;
 use bevy_ecs::system::lifetimeless::SQuery;
@@ -21,6 +21,7 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
@@ -228,10 +229,12 @@ fn a_plugin_command_suggests_from_live_data_and_runs() {
         ("Op", "base", 1),
     ];
     for (owner, name, distance) in homes {
-        server.world().spawn(HomeOf {
-            owner,
-            name,
-            distance,
+        server.at_tick_start(move |world| {
+            world.spawn(HomeOf {
+                owner,
+                name,
+                distance,
+            });
         });
     }
 
@@ -280,10 +283,12 @@ fn a_plugin_command_suggests_from_live_data_and_runs() {
             "{text}"
         );
     }
-    server.world().spawn(HomeOf {
-        owner: "Op",
-        name: "beach",
-        distance: 3,
+    server.at_tick_start(move |world| {
+        world.spawn(HomeOf {
+            owner: "Op",
+            name: "beach",
+            distance: 3,
+        });
     });
     let bases = [("base", 1), ("beach", 3)].map(|(name, blocks)| (name.to_owned(), away(blocks)));
     assert_eq!(ask(&mut server, op, "/home Op b"), (9, bases.to_vec()));
@@ -315,12 +320,14 @@ fn a_plugin_command_suggests_from_live_data_and_runs() {
 fn command_systems(server: &mut PlayServer) -> [usize; 2] {
     ["minecraft:overworld", "minecraft:the_nether"].map(|key| {
         let dim = label_of(&server.app, key);
-        let world = server.world_in(dim);
-        let mut systems = world.query::<&SystemIdMarker>();
-        let systems = systems.iter(world).map(|system| format!("{system:?}"));
-        systems
-            .filter(|system| system.contains("command_effects::ask::"))
-            .count()
+        let (_, count) = server.ticks_all_to_in(dim, 1, |world| {
+            let mut systems = world.query::<&SystemIdMarker>();
+            let systems = systems.iter(world).map(|system| format!("{system:?}"));
+            systems
+                .filter(|system| system.contains("command_effects::ask::"))
+                .count()
+        });
+        count
     })
 }
 
@@ -333,8 +340,10 @@ fn a_dimension_makes_the_system_of_a_command_on_its_first_run() {
         ("minecraft:the_nether", "minecraft:the_nether"),
     ];
     let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
-    assert_eq!(command_systems(&mut server), [0, 0]);
     let (op, _) = server.join(OPERATOR, "Op");
+    let nether = label_of(&server.app, "minecraft:the_nether");
+    server.join_in(nether, GUEST, "Guest");
+    assert_eq!(command_systems(&mut server), [0, 0]);
     for run in ["first", "second"] {
         assert_eq!(
             replies(&mut server, op, "shop item bread"),
@@ -645,10 +654,12 @@ fn typed_server() -> (PlayServer, Entity, Vec<PacketPayload>) {
     let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
     let (op, joined) = server.join(OPERATOR, "Op");
     server.join(GUEST, "Ada");
-    server.world().spawn(HomeOf {
-        owner: "Ada",
-        name: "mine",
-        distance: 7,
+    server.at_tick_start(move |world| {
+        world.spawn(HomeOf {
+            owner: "Ada",
+            name: "mine",
+            distance: 7,
+        });
     });
     (server, op, joined)
 }
@@ -798,6 +809,12 @@ fn a_wrong_plugin_type_is_an_error_of_the_tree() {
 #[derive(Resource, Clone)]
 struct Library(watch::Receiver<bool>);
 
+impl Plugin for Library {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Library(self.0.clone()));
+    }
+}
+
 struct Book(String);
 
 impl Load for Book {
@@ -859,13 +876,9 @@ fn library() -> (PlayServer, Entity, watch::Sender<bool>) {
     });
     let overworld = "minecraft:overworld";
     let dimensions = [(overworld, overworld), (NETHER, NETHER)];
-    let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
     let (open, library) = watch::channel(false);
-    let nether = host_app::label_of(&server.app, NETHER);
-    for dimension in [server.dim, nether] {
-        let library = Library(library.clone());
-        server.world_in(dimension).insert_resource(library);
-    }
+    app.add_dimension_plugin(Library(library));
+    let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
     let (op, _) = server.join(OPERATOR, "Op");
     (server, op, open)
 }
@@ -954,9 +967,10 @@ fn a_player_who_changes_dimension_ends_what_waits() {
     assert_eq!(suggested(&waiting), Vec::<Vec<String>>::new());
     assert_eq!(chats(&waiting), []);
 
-    let player = server.player(op);
-    let transform = *server.world().get::<Transform>(player).unwrap();
-    host_app::travel(server.world(), player, NETHER, transform);
+    server.on_player(op, |world, player| {
+        let transform = *world.get::<Transform>(player).unwrap();
+        host_app::travel(world, player, NETHER, transform);
+    });
     let packets = server.ticks(op, 6);
     let failed = red(translated("command.failed", &[]));
     assert_eq!(suggested(&packets), [Vec::<String>::new()]);

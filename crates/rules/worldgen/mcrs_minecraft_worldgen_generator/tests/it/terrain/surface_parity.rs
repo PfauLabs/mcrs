@@ -88,15 +88,8 @@ fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) -> Checked {
         let (router, material) = overworld_material_router(dump.seed, &ids);
         let layout = ColumnLayout::new(dump.min_y / 16, (dump.height / 16) as u32)
             .or_fault("a dump spans sections")?;
-        let surfaced = surfaced_column(
-            &router,
-            &material,
-            &ids,
-            dump.chunk_x,
-            dump.chunk_z,
-            layout,
-            false,
-        )?;
+        let surfaced =
+            surfaced_column(&router, &material, &ids, dump.chunk_x, dump.chunk_z, layout)?;
 
         for z in 0..16 {
             for x in 0..16 {

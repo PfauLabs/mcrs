@@ -55,10 +55,8 @@ impl PieceContext<'_> {
 
     fn template_name(&self, template: TemplateId) -> Option<ResourceLocationBuf> {
         self.frozen
-            .template_ids
-            .iter()
-            .find(|(_, id)| **id == template)
-            .map(|(location, _)| location.clone())
+            .template(template)
+            .map(|loaded| loaded.name.clone())
     }
 
     fn template_name_or(

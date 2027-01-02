@@ -40,7 +40,7 @@ pub fn load_stacked(
     load_packs(source, builder, additions)
 }
 
-pub fn load_packs(
+fn load_packs(
     source: &dyn PackSource,
     builder: RegistriesBuilder,
     additions: RegistryAdditions,

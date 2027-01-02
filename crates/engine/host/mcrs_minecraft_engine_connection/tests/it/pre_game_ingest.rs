@@ -4,6 +4,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, IntoSystem, Query, ResMut, System};
 use bevy_ecs::world::World;
 use bytes::Bytes;
+use mcrs_minecraft_connection_fixtures::PlayedConnection;
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
@@ -14,8 +15,9 @@ use mcrs_minecraft_engine_connection::{
 };
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::{InboundSender, Instant, RawConnection, ReceivedPacket};
+use mcrs_minecraft_network::{Inbound, InboundSender, Instant, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
@@ -32,19 +34,10 @@ use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serve
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_wire::Bounded;
 use mcrs_minecraft_wire::Encode;
-use std::sync::OnceLock;
 
 fn spawn_connection(world: &mut World, state: ConnectionState) -> (Entity, InboundSender) {
-    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    let runtime = RUNTIME.get_or_init(|| {
-        tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(1)
-            .enable_all()
-            .build()
-            .unwrap()
-    });
-    let (raw, _outgoing, inbound) =
-        runtime.block_on(async { RawConnection::new_for_test_full(16) });
+    let PlayedConnection { raw, inbound, .. } =
+        PlayedConnection::new(Inbound::FromClient, EndpointProfile::NATIVE).unwrap();
     let entity = world
         .spawn((ServerSideConnection { raw: Box::new(raw) }, state))
         .id();

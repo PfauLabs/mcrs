@@ -4,6 +4,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::QueryData;
 use bevy_ecs::system::{Commands, In, Query, Res};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block::is_operator_block;
@@ -62,19 +63,54 @@ const OPERATOR_LEVEL: u8 = 2;
 const LOWEST_CURSOR: f32 = -0.5;
 const HIGHEST_CURSOR: f32 = 1.5;
 
-type PlacerItem<'a> = (
-    &'a Owner,
-    &'a EntityUuid,
-    &'a PlayerGameMode,
-    PlayerShape,
-    &'a InDimension,
-    &'a Transform,
-    Option<&'a ShiftKey>,
-    Option<&'a PlayerOpLevel>,
-    Option<&'a TeleportSync>,
-    Option<&'a Slots>,
-    Option<&'a Selected>,
-);
+#[derive(QueryData)]
+struct Placer {
+    owner: &'static Owner,
+    uuid: &'static EntityUuid,
+    mode: &'static PlayerGameMode,
+    shape: PlayerShape,
+    dimension: &'static InDimension,
+    transform: &'static Transform,
+    shift: Option<&'static ShiftKey>,
+    op_level: Option<&'static PlayerOpLevel>,
+    teleport: Option<&'static TeleportSync>,
+    slots: Option<&'static Slots>,
+    selected: Option<&'static Selected>,
+}
+
+impl PlacerItem<'_, '_> {
+    fn reaches(&self, pos: BlockPos) -> bool {
+        let eye = self.shape.dimensions().eye(self.transform.translation);
+        reach(self.shape.attributes.map(Attributes::instances))
+            .is_some_and(|limit| in_reach(eye, pos, limit))
+    }
+
+    fn held(&self, hand: Hand) -> Option<Entity> {
+        let slot = match hand {
+            Hand::Main => u16::from(self.selected?.0),
+            Hand::Off => OFF_HAND,
+        };
+        self.slots?.get(usize::from(slot))
+    }
+
+    fn is_teleporting(&self) -> bool {
+        self.teleport
+            .is_some_and(|teleport| teleport.pending().is_some())
+    }
+
+    fn allows(&self, block: Id<Block>) -> bool {
+        match self.mode.0 {
+            GameMode::Spectator => false,
+            GameMode::Creative => {
+                !is_operator_block(block)
+                    || self
+                        .op_level
+                        .is_some_and(|level| level.clamped() >= OPERATOR_LEVEL)
+            }
+            GameMode::Survival | GameMode::Adventure => !is_operator_block(block),
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Requested {
@@ -84,13 +120,9 @@ struct Requested {
     refresh: Refresh,
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the checks of PLC-ORD-001 that need no target run in their order over one request"
-)]
 fn request_placement(
     used: On<UseItemOnRequest>,
-    placers: Query<PlacerItem>,
+    placers: Query<Placer>,
     stacks: Stacks,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
@@ -103,33 +135,15 @@ fn request_placement(
         return;
     };
     let request = used.event();
-    let Ok((
-        owner,
-        uuid,
-        mode,
-        shape,
-        dimension,
-        transform,
-        shift,
-        op_level,
-        teleport,
-        slots,
-        selected,
-    )) = placers.get(request.entity)
-    else {
+    let Ok(placer) = placers.get(request.entity) else {
         return;
     };
-    let session = owner.0;
+    let session = placer.owner.0;
     let clicked = request.block_pos;
-    let dimensions = shape.dimensions();
-    let eye = dimensions.eye(transform.translation);
-    let limit = reach(shape.attributes.map(Attributes::instances));
-    if !limit.is_some_and(|limit| in_reach(eye, clicked, limit))
-        || !cursor_in_range(request.cursor.to_array())
-    {
+    if !placer.reaches(clicked) || !cursor_in_range(request.cursor.to_array()) {
         return;
     }
-    let Some(view) = world.get(dimension.0) else {
+    let Some(view) = world.get(placer.dimension.0) else {
         return;
     };
     let heights = view.block_ys();
@@ -142,11 +156,7 @@ fn request_placement(
         packets.write(height_message(session, side, &heights));
         return;
     }
-    let slot = match request.hand {
-        Hand::Main => selected.map(|selected| u16::from(selected.0)),
-        Hand::Off => Some(OFF_HAND),
-    };
-    let held_stack = slot.and_then(|slot| slots?.get(usize::from(slot)));
+    let held_stack = placer.held(request.hand);
     let ignites = held_stack
         .and_then(|stack| stacks.kind(stack))
         .is_some_and(|kind| {
@@ -157,28 +167,24 @@ fn request_placement(
         Some((stack, item))
     });
     let holds_block = held.is_some();
-    let teleporting = teleport.is_some_and(|teleport| teleport.pending().is_some());
-    let placer = Placer {
-        mode: mode.0,
-        op_level: op_level.map_or(0, |level| level.clamped()),
-    };
-    let passes = |stack: Entity, block: Id<Block>| {
-        let can_place_on = mode.0 != GameMode::Adventure
+    let can_place_on = |stack: Entity| {
+        placer.mode.0 != GameMode::Adventure
             || view.block(clicked).is_ok_and(|state| {
                 adventure.allows(
                     &stacks,
                     stack,
                     &definitions,
                     Clicked {
-                        dimension: dimension.0,
+                        dimension: placer.dimension.0,
                         pos: clicked,
                         state,
                     },
                 )
-            });
-        can_place_on && placer.allows(block)
+            })
     };
-    let accepted = held.filter(|&(stack, ref item)| !teleporting && passes(stack, item.block));
+    let accepted = held.filter(|&(stack, ref item)| {
+        !placer.is_teleporting() && can_place_on(stack) && placer.allows(item.block)
+    });
     let refresh = Refresh {
         session,
         face: request.face,
@@ -191,8 +197,8 @@ fn request_placement(
         return;
     };
     let requested = Requested {
-        dimension: dimension.0,
-        spends: (mode.0 != GameMode::Creative).then_some(stack),
+        dimension: placer.dimension.0,
+        spends: (placer.mode.0 != GameMode::Creative).then_some(stack),
         swing: SwingPlayer::animated(
             request.entity,
             SwingSource::Interaction,
@@ -206,13 +212,13 @@ fn request_placement(
             clicked,
             face: request.face,
             cursor: request.cursor.to_array(),
-            yaw: transform.rotation.yaw(),
-            pitch: transform.rotation.pitch(),
-            sneaking: shift.is_some_and(|shift| shift.0),
+            yaw: placer.transform.rotation.yaw(),
+            pitch: placer.transform.rotation.pitch(),
+            sneaking: placer.shift.is_some_and(|shift| shift.0),
             held: item.state,
         },
-        placer: *uuid,
-        bounds: shape.bounds(transform.translation),
+        placer: *placer.uuid,
+        bounds: placer.shape.bounds(placer.transform.translation),
     };
     commands.apply_blocks_then(BlockTurn::Place(place), answer_placement, requested);
 }
@@ -266,21 +272,6 @@ impl Refresh {
                 packets.write(to(self.session, block_state(pos, state)));
             }
         }
-    }
-}
-
-struct Placer {
-    mode: GameMode,
-    op_level: u8,
-}
-
-impl Placer {
-    fn allows(&self, block: Id<Block>) -> bool {
-        if self.mode == GameMode::Spectator {
-            return false;
-        }
-        !is_operator_block(block)
-            || (self.mode == GameMode::Creative && self.op_level >= OPERATOR_LEVEL)
     }
 }
 

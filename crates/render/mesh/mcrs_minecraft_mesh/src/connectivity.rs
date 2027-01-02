@@ -1,7 +1,7 @@
 use crate::quad_sink::axis_mut;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
-use super::scratch::{BORDER_VOLUME, border_index, cell};
+use super::cells::{BORDER_VOLUME, border_index, cell};
 
 pub const CONNECT_ALL: u64 = (1 << 36) - 1;
 
@@ -144,50 +144,41 @@ mod tests {
         Box::new([true; BORDER_VOLUME])
     }
 
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "floods the section's border one axis and one neighbour at a time"
-    )]
     fn undirected(occludes: &[bool; BORDER_VOLUME]) -> u64 {
-        let mut seen = [false; BORDER_VOLUME];
+        let mut seen = *occludes;
         let mut mask = 0u64;
-        let mut stack: Vec<[i32; 3]> = Vec::new();
         for y in 0..N {
             for z in 0..N {
                 for x in 0..N {
-                    if occludes[border_index(x, y, z)] || seen[border_index(x, y, z)] {
-                        continue;
-                    }
-                    seen[border_index(x, y, z)] = true;
-                    stack.push([x, y, z]);
-                    let mut touched = 0u64;
-                    while let Some(here) = stack.pop() {
-                        for (axis, &coord) in here.iter().enumerate() {
-                            touched |= u64::from(coord == 0) << (axis_face(axis) * 2);
-                            touched |= u64::from(coord == N - 1) << (axis_face(axis) * 2 + 1);
-                        }
-                        for step in NEIGHBOUR {
-                            let next = [here[0] + step[0], here[1] + step[1], here[2] + step[2]];
-                            if next.iter().any(|coord| !(0..N).contains(coord)) {
-                                continue;
-                            }
-                            let at = border_index(next[0], next[1], next[2]);
-                            if occludes[at] || seen[at] {
-                                continue;
-                            }
-                            seen[at] = true;
-                            stack.push(next);
-                        }
-                    }
-                    for entry in 0..6 {
-                        if touched >> entry & 1 == 1 {
-                            mask |= touched << (entry * 6);
-                        }
+                    let touched = flood([x, y, z], &mut seen);
+                    for entry in (0..6).filter(|entry| touched >> entry & 1 == 1) {
+                        mask |= touched << (entry * 6);
                     }
                 }
             }
         }
         mask
+    }
+
+    fn flood(start: [i32; 3], seen: &mut [bool; BORDER_VOLUME]) -> u64 {
+        let mut touched = 0u64;
+        let mut stack = vec![start];
+        while let Some(here) = stack.pop() {
+            if std::mem::replace(&mut seen[border_index(here[0], here[1], here[2])], true) {
+                continue;
+            }
+            for (axis, &coord) in here.iter().enumerate() {
+                touched |= u64::from(coord == 0) << (axis_face(axis) * 2);
+                touched |= u64::from(coord == N - 1) << (axis_face(axis) * 2 + 1);
+            }
+            for step in NEIGHBOUR {
+                let next: [i32; 3] = std::array::from_fn(|axis| here[axis] + step[axis]);
+                if next.iter().all(|coord| (0..N).contains(coord)) {
+                    stack.push(next);
+                }
+            }
+        }
+        touched
     }
 
     fn axis_face(axis: usize) -> usize {

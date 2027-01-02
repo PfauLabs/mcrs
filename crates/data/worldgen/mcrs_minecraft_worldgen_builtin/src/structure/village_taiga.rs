@@ -1384,9 +1384,7 @@ fn crossroad_04_of(c: &mut Canvas, v: Village) {
 }
 
 fn straight_with_houses(c: &mut Canvas, v: Village, length: i32, sockets: [i32; 2], decor: &[i32]) {
-    street(c, v, &[[1, 0], [1, length - 1]]);
-    path(c, Z, 1, [0, length - 1]);
-    houses(c, v, East, 2, sockets);
+    village_plains_streets::straight_with_houses(c, v, length, sockets);
     for z in decor {
         decorations(c, v, GRASS, &[[1, *z]]);
     }

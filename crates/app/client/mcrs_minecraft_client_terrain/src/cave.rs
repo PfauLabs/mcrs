@@ -110,7 +110,7 @@ fn local_of(cell: usize) -> [usize; 3] {
 }
 
 fn section_of(camera: Vec3) -> [i32; 3] {
-    std::array::from_fn(|axis| (camera[axis] / SECTION_SIZE as f32).floor() as i32)
+    (camera / SECTION_SIZE as f32).floor().as_ivec3().to_array()
 }
 
 fn corner_for(camera: Vec3) -> [i32; 3] {

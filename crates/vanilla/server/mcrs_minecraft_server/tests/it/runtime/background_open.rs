@@ -3,7 +3,7 @@ use crate::support::found;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, First};
+use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_state::prelude::NextState;
 use bevy_tasks::IoTaskPool;
@@ -12,6 +12,7 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{ChunkBlocks, PalettedContainer};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
 use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::{ClosedDoor, DimCells, DimSubAppHandle};
@@ -78,12 +79,14 @@ impl Visible {
     }
 }
 
-#[derive(Resource, Default)]
-struct Ticks(u32);
+fn nether_key() -> ResourceKeyBuf<Dimension> {
+    NETHER.parse().expect("a valid dimension id")
+}
 
 fn running_server() -> App {
     let mut app = host_app::make_host_app();
     app.insert_resource(WorldPlacement::Thread);
+    DimensionJobs::add_to(&mut app, nether_key());
     host_app::materialise_sub_apps(&mut app, &[("minecraft:overworld", "minecraft:overworld")]);
     assert_eq!(
         Visible::now(&mut app),
@@ -151,13 +154,14 @@ fn a_dimension_that_opens_on_a_running_server_is_absent_until_it_lands_and_then_
         Visible::of(&["minecraft:overworld", NETHER])
     );
 
-    let label = host_app::label_of(&app, NETHER);
-    let sub_app = host_app::sub_app(&mut app, label);
-    sub_app.init_resource::<Ticks>();
-    sub_app.add_systems(First, |mut ticks: ResMut<Ticks>| ticks.0 += 1);
+    let ran = app
+        .world()
+        .resource::<DimensionJobs>()
+        .send(&nether_key(), JobPoint::TickEnd, |_| ())
+        .expect("the dimension runs the jobs of the test");
     tick(&mut app);
     tick(&mut app);
-    assert!(host_app::world(&mut app, label).resource::<Ticks>().0 > 0);
+    assert!(ran.take().is_some(), "the dimension ticks");
 }
 
 #[test]

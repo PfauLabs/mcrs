@@ -1,11 +1,10 @@
-use core::fmt;
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 use std::hash::{Hash, Hasher};
 
 pub const MAX_REASONABLE_NOISE_VALUE: f32 = 1_000_000.0;
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-#[serde(try_from = "f64")]
+#[derive(Clone, Copy, Debug, Serialize)]
 pub struct NoiseValue(pub f32);
 
 impl PartialEq for NoiseValue {
@@ -22,32 +21,23 @@ impl Hash for NoiseValue {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NoiseValueOutOfRange {
-    pub value: f64,
-}
-
-impl fmt::Display for NoiseValueOutOfRange {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "Value must be within range [-{MAX_REASONABLE_NOISE_VALUE};{MAX_REASONABLE_NOISE_VALUE}]: {}",
-            self.value
-        )
+impl NoiseValue {
+    fn new(value: f64) -> Option<Self> {
+        let narrowed = value as f32;
+        (-MAX_REASONABLE_NOISE_VALUE..=MAX_REASONABLE_NOISE_VALUE)
+            .contains(&narrowed)
+            .then_some(NoiseValue(narrowed))
     }
 }
 
-impl core::error::Error for NoiseValueOutOfRange {}
-
-impl TryFrom<f64> for NoiseValue {
-    type Error = NoiseValueOutOfRange;
-
-    fn try_from(value: f64) -> Result<Self, Self::Error> {
-        let narrowed = value as f32;
-        if !(-MAX_REASONABLE_NOISE_VALUE..=MAX_REASONABLE_NOISE_VALUE).contains(&narrowed) {
-            return Err(NoiseValueOutOfRange { value });
-        }
-        Ok(NoiseValue(narrowed))
+impl<'de> Deserialize<'de> for NoiseValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = f64::deserialize(deserializer)?;
+        Self::new(value).ok_or_else(|| {
+            D::Error::custom(format_args!(
+                "Value must be within range [-{MAX_REASONABLE_NOISE_VALUE};{MAX_REASONABLE_NOISE_VALUE}]: {value}"
+            ))
+        })
     }
 }
 

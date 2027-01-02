@@ -144,7 +144,7 @@ fn feature_templates(
         }
         let frozen = &dimension.structures.frozen;
         for element in reachable_elements(frozen, &placed_of(&dimension.structures)).ones() {
-            if let Some(FrozenElement::Feature { feature, .. }) = frozen.elements.get(element) {
+            if let Some(FrozenElement::Feature { feature, .. }) = frozen.elements().get(element) {
                 reached.reach(feature);
             }
         }
@@ -295,10 +295,10 @@ where
     })
     .map_err(WorldTablesError::StructureFreeze)?;
     tracing::info!(
-        sets = frozen.sets.len(),
-        structures = frozen.structures.len(),
-        pools = frozen.pools.len(),
-        templates = frozen.templates.len(),
+        sets = frozen.sets().len(),
+        structures = frozen.structures().len(),
+        pools = frozen.pools().len(),
+        templates = frozen.templates().len(),
         "froze the structure registries"
     );
     Ok(frozen)

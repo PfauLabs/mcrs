@@ -253,6 +253,9 @@ pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow
         step,
     );
     let points = volume.point_count();
+    if points == 0 {
+        bail!("the climate grid {}x{} has no point", grid.nx, grid.nz);
+    }
     let mut values = vec![0.0f32; indices.len() * points];
     router.fill_roots(&mut Workspace::new(), &volume, &indices, &mut values);
     let mut rows = values.chunks(points).map(|row| {

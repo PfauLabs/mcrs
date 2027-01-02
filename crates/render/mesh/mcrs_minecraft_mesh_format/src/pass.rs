@@ -30,15 +30,6 @@ impl Pass {
         !self.translucent()
     }
 
-    pub fn of_mut<T>(self, table: &mut [T; Pass::COUNT]) -> &mut T {
-        let [solid, cutout, translucent] = table;
-        match self {
-            Pass::Solid => solid,
-            Pass::Cutout => cutout,
-            Pass::Translucent => translucent,
-        }
-    }
-
     #[must_use]
     pub(crate) const fn from_index(index: usize) -> Option<Pass> {
         match index {

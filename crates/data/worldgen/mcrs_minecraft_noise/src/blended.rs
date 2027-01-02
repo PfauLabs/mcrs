@@ -209,14 +209,7 @@ impl BlendedNoise {
             column.fill_where_read(&inner.fbm.max_limit, 0.0, run, max, read);
 
             for ((slot, &min), &max) in run.iter_mut().zip(&*min).zip(&*max) {
-                let alpha = *slot;
-                *slot = if alpha == 0.0 {
-                    min
-                } else if alpha == 1.0 {
-                    max
-                } else {
-                    jmath::lerp(alpha, min, max)
-                };
+                *slot = jmath::sampler_lerp(*slot, min, max);
             }
         });
     }

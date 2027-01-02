@@ -63,14 +63,23 @@ impl<'a> StageHosts<'a> {
                 stores: StageHost::Pool(&pools.stores),
             };
         }
-        let cells = match host.get_resource::<WorldPlacement>() {
-            None | Some(WorldPlacement::Inline) => Placement::Inline,
-            Some(WorldPlacement::Thread | WorldPlacement::Pool) => Placement::Thread,
-        };
-        Self {
-            cells: StageHost::Placed(cells),
-            lights: thread,
-            stores: thread,
+        let inline = StageHost::Placed(Placement::Inline);
+        match host.get_resource::<WorldPlacement>() {
+            Some(WorldPlacement::Inline) => Self {
+                cells: inline,
+                lights: inline,
+                stores: inline,
+            },
+            None => Self {
+                cells: inline,
+                lights: thread,
+                stores: thread,
+            },
+            Some(WorldPlacement::Thread | WorldPlacement::Pool) => Self {
+                cells: thread,
+                lights: thread,
+                stores: thread,
+            },
         }
     }
 }

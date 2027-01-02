@@ -28,8 +28,6 @@ pub use crate::frame_output::{CompressedFrame, FrameBody, FrameHook};
 pub use crate::inbound::{InboundSender, Refused};
 pub use crate::join_error::JoinError;
 pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;
-#[cfg(not(target_family = "wasm"))]
-pub use crate::outbound::OutboundReceiver;
 pub use crate::outbound::{FrameBuffers, Framing, FramingJob, StartFraming, TransformLoan};
 pub use crate::packet_io::{ConnectionWriter, Inbound, Peer, RawConnection};
 pub use crate::packet_io_error::PacketIoError;

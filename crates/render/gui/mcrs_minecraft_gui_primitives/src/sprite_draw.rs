@@ -6,6 +6,8 @@ use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
 
+use crate::tile_corners::tile_corners;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PartFill {
     Stretch,
@@ -86,17 +88,14 @@ fn fill_part(
         out.push(part_quad(sprite, size, area, part));
         return;
     }
-    for y in (area.min.y..area.max.y).step_by(part.height() as usize) {
-        for x in (area.min.x..area.max.x).step_by(part.width() as usize) {
-            let at = IVec2::new(x, y);
-            let tile = (area.max - at).min(part.size());
-            out.push(part_quad(
-                sprite,
-                size,
-                IRect::from_corners(at, at + tile),
-                IRect::from_corners(part.min, part.min + tile),
-            ));
-        }
+    for at in tile_corners(area.min, area.max, part.size()) {
+        let tile = (area.max - at).min(part.size());
+        out.push(part_quad(
+            sprite,
+            size,
+            IRect::from_corners(at, at + tile),
+            IRect::from_corners(part.min, part.min + tile),
+        ));
     }
 }
 

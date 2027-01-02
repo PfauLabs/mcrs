@@ -17,12 +17,6 @@ pub struct WorldGeneration {
     link: Link<GenerationStage>,
 }
 
-impl WorldGeneration {
-    pub async fn answered(&mut self) {
-        self.link.answered().await;
-    }
-}
-
 #[derive(Resource, Clone, Copy)]
 pub(crate) struct ReleasableColumns(pub(crate) usize);
 

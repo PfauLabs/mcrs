@@ -447,7 +447,7 @@ impl EntityCodec {
             if self.holds.remove(viewer, subject) {
                 chunks.extend(self.last_signals(subject));
             }
-            self.mobs.lose(viewer, subject);
+            self.mobs.clear_missed(viewer, subject);
             self.debug.lose(viewer, subject);
         }
         let entity_ids: Vec<VarInt> = subjects.iter().copied().map(wire_id).collect();

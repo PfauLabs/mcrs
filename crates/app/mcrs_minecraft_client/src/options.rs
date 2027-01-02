@@ -1,4 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(not(target_family = "wasm"))]
+use std::path::PathBuf;
 
 use bevy::prelude::*;
 use mcrs_minecraft_client_camera::FovOptions;
@@ -14,11 +16,13 @@ use mcrs_minecraft_render_frame::{Brightness, ImprovedFog, ImprovedTransparency}
 use mcrs_minecraft_client_sky::Clouds;
 use mcrs_minecraft_client_terrain::stream::{BiomeBlend, LightOptions};
 
-pub struct ClientOptionsPlugin {
-    pub options: ClientOptions,
-    pub stored: ClientOptions,
-    pub file: Option<PathBuf>,
-    pub gui_scale: Option<u32>,
+pub(crate) struct ClientOptionsPlugin {
+    pub(crate) options: ClientOptions,
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) stored: ClientOptions,
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) file: Option<PathBuf>,
+    pub(crate) gui_scale: Option<u32>,
 }
 
 #[derive(Resource)]

@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use bevy_app::App;
 use mcrs_minecraft_dimension_key::dimension_type_keys;
-use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_schedule_fixtures::ambiguous_schedules;
 
@@ -23,18 +22,19 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
         crate::support::flat_template(dimension_type_keys::OVERWORLD),
     )]));
     app.add_plugins(plugins);
+    let dimensions =
+        crate::host_app::look_when_built(&mut app, |world| ambiguous_schedules("dimension", world));
     app.finish();
     app.cleanup();
     let mut reports = ambiguous_schedules("server", app.world_mut());
 
     crate::support::open_start_list(&mut app);
-    let dimension = app
-        .world_mut()
-        .query_filtered::<bevy_ecs::entity::Entity, bevy_ecs::query::With<DimSubAppHandle>>()
-        .single(app.world())
-        .expect("one dimension is spawned");
-    let dimension_world = crate::host_app::world(&mut app, dimension);
-    reports.extend(ambiguous_schedules("dimension", dimension_world));
+    let [dimension] = dimensions
+        .try_iter()
+        .collect::<Vec<_>>()
+        .try_into()
+        .expect("one dimension is built");
+    reports.extend(dimension);
 
     assert!(
         reports.is_empty(),

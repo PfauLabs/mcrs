@@ -1,5 +1,7 @@
+use std::collections::VecDeque;
 use std::fs;
 use std::io;
+use std::io::BufRead;
 use std::io::Read;
 use std::io::Write;
 #[cfg(unix)]
@@ -18,6 +20,7 @@ use std::os::windows::net::UnixStream;
 use bevy_ecs::prelude::*;
 use bevy_log::error;
 use bevy_log::info;
+use bevy_log::warn;
 use mcrs_minecraft_client_player::MovementInput;
 #[cfg(windows)]
 use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_TAG_INFO;
@@ -59,7 +62,7 @@ pub struct Control {
 
 struct Connection {
     stream: UnixStream,
-    received: Vec<u8>,
+    received: VecDeque<u8>,
     pending: Option<Pending>,
 }
 
@@ -82,9 +85,9 @@ enum Peer {
     Closed,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Line {
-    Complete(usize),
+    Complete(Vec<u8>),
     Partial,
     TooLong,
 }
@@ -114,15 +117,21 @@ impl Drop for Control {
 pub(crate) fn serve(mut control: ResMut<Control>, mut client: ControlledClient) {
     let control = &mut *control;
     if control.connection.is_none() {
-        let Ok((stream, _)) = control.listener.accept() else {
-            return;
+        let accepted = control.listener.accept().and_then(|(stream, _)| {
+            stream.set_nonblocking(true)?;
+            Ok(stream)
+        });
+        let stream = match accepted {
+            Ok(stream) => stream,
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => return,
+            Err(error) => {
+                warn!(%error, "a control connection was not accepted");
+                return;
+            }
         };
-        if stream.set_nonblocking(true).is_err() {
-            return;
-        }
         control.connection = Some(Connection {
             stream,
-            received: Vec::new(),
+            received: VecDeque::new(),
             pending: None,
         });
     }
@@ -184,17 +193,12 @@ fn step(
         connection.pending = advance(pending, client, script, &mut output)?;
         return Ok(Peer::Open);
     }
-    match next_line(&connection.received) {
-        Line::Complete(end) => {
-            match connection
-                .received
-                .get(..end)
-                .map_or(Ok(""), core::str::from_utf8)
-            {
+    match take_line(&mut connection.received)? {
+        Line::Complete(line) => {
+            match core::str::from_utf8(&line) {
                 Ok(line) => connection.pending = handle(line, client, script, &mut output)?,
                 Err(_) => output.fail("the request is not UTF-8")?,
             }
-            connection.received.drain(..=end);
             Ok(Peer::Open)
         }
         Line::TooLong => {
@@ -205,13 +209,18 @@ fn step(
     }
 }
 
-fn next_line(received: &[u8]) -> Line {
-    match received.iter().position(|byte| *byte == b'\n') {
-        Some(end) if end <= MAX_LINE => Line::Complete(end),
+fn take_line(received: &mut VecDeque<u8>) -> io::Result<Line> {
+    Ok(match received.iter().position(|byte| *byte == b'\n') {
+        Some(end) if end <= MAX_LINE => {
+            let mut line = Vec::with_capacity(end.saturating_add(1));
+            received.read_until(b'\n', &mut line)?;
+            line.pop_if(|last| *last == b'\n');
+            Line::Complete(line)
+        }
         Some(_) => Line::TooLong,
         None if received.len() > MAX_LINE => Line::TooLong,
         None => Line::Partial,
-    }
+    })
 }
 
 fn advance(
@@ -279,12 +288,12 @@ fn advance(
     Ok(next)
 }
 
-fn read_available(stream: &mut UnixStream, into: &mut Vec<u8>) -> io::Result<Peer> {
+fn read_available(stream: &mut UnixStream, into: &mut VecDeque<u8>) -> io::Result<Peer> {
     let mut chunk = [0; READ_CHUNK];
     while into.len() <= MAX_LINE * 4 {
         match stream.read(&mut chunk) {
             Ok(0) => return Ok(Peer::Closed),
-            Ok(read) => into.extend_from_slice(chunk.get(..read).unwrap_or_default()),
+            Ok(read) => into.extend(chunk.iter().take(read)),
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(Peer::Open),
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
@@ -453,12 +462,12 @@ mod tests {
         let pipelined = "player\n".repeat(MAX_LINE);
         let oversized = "x".repeat(MAX_LINE + 1);
         let cases: [(&str, &str, Line); 5] = [
-            ("one line", "ready\n", Line::Complete(5)),
+            ("one line", "ready\n", Line::Complete(b"ready".to_vec())),
             ("a partial line", "rea", Line::Partial),
             (
                 "a pipelined batch over the limit",
                 &pipelined,
-                Line::Complete(6),
+                Line::Complete(b"player".to_vec()),
             ),
             (
                 "an oversized line without its end",
@@ -472,7 +481,8 @@ mod tests {
             ),
         ];
         for (name, received, expected) in cases {
-            assert_eq!(next_line(received.as_bytes()), expected, "{name}");
+            let mut received = VecDeque::from(received.as_bytes().to_vec());
+            assert_eq!(take_line(&mut received).unwrap(), expected, "{name}");
         }
     }
 
