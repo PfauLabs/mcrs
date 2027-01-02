@@ -69,7 +69,7 @@ impl EndIslandParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::GridStep;
 
     fn value_at(params: &EndIslandParams, bx: i32, bz: i32) -> f32 {
@@ -123,7 +123,7 @@ mod tests {
     fn the_extent_holds_one_value_per_column_in_layout_order() {
         let params = EndIslandParams::new(42);
         let ext = SampleGrid::new(
-            IVec3::new(2, 1, 2),
+            UVec3::new(2, 1, 2),
             IVec3::new(-4000, 0, -13),
             GridStep::of(IVec3::new(64, 1, 64)).unwrap(),
         );

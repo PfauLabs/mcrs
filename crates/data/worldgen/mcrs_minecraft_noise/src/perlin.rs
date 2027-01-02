@@ -288,7 +288,7 @@ mod point_batch {
     use crate::sample_grid::GridStep;
     use crate::sample_grid::SampleGrid;
     use crate::stack::PlaneScale;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_random::{RandomAlgorithm, RandomSource};
 
     #[test]
@@ -335,17 +335,17 @@ mod point_batch {
         );
         let planes = [
             SampleGrid::new(
-                IVec3::new(5, 1, 3),
+                UVec3::new(5, 1, 3),
                 IVec3::new(-37, 9, 1_204),
                 GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
             ),
             SampleGrid::new(
-                IVec3::ONE,
+                UVec3::ONE,
                 IVec3::new(1 << 26, -64, -(1 << 25)),
                 GridStep::ONE,
             ),
             SampleGrid::new(
-                IVec3::new(9, 1, 2),
+                UVec3::new(9, 1, 2),
                 IVec3::new(30_000_000, 0, -7),
                 GridStep::of(IVec3::new(16, 1, 16)).unwrap(),
             ),

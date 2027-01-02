@@ -168,7 +168,7 @@ fn lattice_volume(
         cell_xz.floor_div(min.z + (size.z - 1) * step.z),
     );
     SampleGrid::new(
-        last - first + IVec3::splat(2),
+        (last - first + IVec3::splat(2)).as_uvec3(),
         first * cell.to_ivec3(),
         cell,
     )

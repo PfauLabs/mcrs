@@ -270,14 +270,6 @@ pub fn beta_surface_rng(chunk_x: i32, chunk_z: i32) -> LegacyRandom {
     LegacyRandom::large_feature_with_salt(0, chunk_x, chunk_z, 0)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass keeps the draws on one random stream in order"
-)]
-#[expect(
-    clippy::excessive_nesting,
-    reason = "the depth cases share one random stream in one pass"
-)]
 pub fn apply_beta_surface(
     column: &mut ColumnBlocks,
     col: ColumnPos,
@@ -293,14 +285,17 @@ pub fn apply_beta_surface(
     let (block_x, block_z) = (col.x * 16, col.z * 16);
     let noise_router = &terrain.router;
 
-    let sea_level = noise_router.sea_level;
-    let default_fluid = noise_router.default_fluid_state;
-    let stone = noise_router.default_block_state;
-    let bedrock = VoxelId::from(blocks.default_state_of(Block::Bedrock.id()).number());
-    let sandstone = VoxelId::from(blocks.default_state_of(Block::Sandstone.id()).number());
-    let gravel = VoxelId::from(blocks.default_state_of(Block::Gravel.id()).number());
-    let ice = VoxelId::from(blocks.default_state_of(Block::Ice.id()).number());
-    let sand = VoxelId::from(blocks.default_state_of(Block::Sand.id()).number());
+    let voxel = |block: Block| VoxelId::from(blocks.default_state_of(block.id()).number());
+    let strata = BetaStrata {
+        sea_level: noise_router.sea_level,
+        fluid: noise_router.default_fluid_state,
+        stone: noise_router.default_block_state,
+        bedrock: voxel(Block::Bedrock),
+        sandstone: voxel(Block::Sandstone),
+        gravel: voxel(Block::Gravel),
+        ice: voxel(Block::Ice),
+        sand: voxel(Block::Sand),
+    };
 
     const D0: f64 = 0.03125;
 
@@ -327,83 +322,107 @@ pub fn apply_beta_surface(
         for x_local in 0..16i32 {
             let idx = (x_local * 16 + z_local) as usize;
 
-            let flag = f64::from(grid_at(&r, idx)) + rng.next_f64() * 0.2 > 0.0;
-            let flag1 = f64::from(grid_at(&s, idx)) + rng.next_f64() * 0.2 > 3.0;
-            let i1 = (f64::from(grid_at(&t, idx)) / 3.0 + 3.0 + rng.next_f64() * 0.25) as i32;
+            let sandy = f64::from(grid_at(&r, idx)) + rng.next_f64() * 0.2 > 0.0;
+            let gravelly = f64::from(grid_at(&s, idx)) + rng.next_f64() * 0.2 > 3.0;
+            let depth = (f64::from(grid_at(&t, idx)) / 3.0 + 3.0 + rng.next_f64() * 0.25) as i32;
 
             let (temp, humidity) = (grid_at(&temperatures, idx), grid_at(&humidities, idx));
             let biome_land: BetaLandBiome = beta_biome_from_climate(land, temp, humidity);
-            let (top_block, filler_block) = beta_surface_blocks(biome_land, blocks);
-            let (top_block, filler_block) = (
-                VoxelId::from(top_block.number()),
-                VoxelId::from(filler_block.number()),
-            );
+            let (top, filler) = beta_surface_blocks(biome_land, blocks);
+            let cover = BetaCover {
+                sandy,
+                gravelly,
+                depth,
+                top: VoxelId::from(top.number()),
+                filler: VoxelId::from(filler.number()),
+            };
+            strata.lay(column, x_local, z_local, &cover, rng);
 
-            let mut j1: i32 = -1;
-            let mut b1 = top_block;
-            let mut b2 = filler_block;
-            let air = VoxelId(0);
+            let ice_y = strata.sea_level - 1;
+            if temp < 0.5 && column.get(x_local, ice_y, z_local) == Some(strata.fluid) {
+                column.set(x_local, ice_y, z_local, strata.ice);
+            }
+        }
+    }
+}
 
-            for k1 in (0i32..=127).rev() {
-                if k1 <= rng.next_i32_bound(5) {
-                    column.set(x_local, k1, z_local, bedrock);
-                } else {
-                    let current_id = column.get(x_local, k1, z_local);
+struct BetaCover {
+    sandy: bool,
+    gravelly: bool,
+    depth: i32,
+    top: VoxelId,
+    filler: VoxelId,
+}
 
-                    let current_id = match current_id {
-                        Some(id) => id,
-                        None => continue,
-                    };
+struct BetaStrata {
+    sea_level: i32,
+    fluid: VoxelId,
+    stone: VoxelId,
+    bedrock: VoxelId,
+    sandstone: VoxelId,
+    gravel: VoxelId,
+    ice: VoxelId,
+    sand: VoxelId,
+}
 
-                    if current_id == air {
-                        j1 = -1;
-                    } else if current_id == stone {
-                        if j1 == -1 {
-                            if i1 <= 0 {
-                                b1 = air;
-                                b2 = stone;
-                            } else if k1 >= sea_level - 4 && k1 <= sea_level + 1 {
-                                b1 = top_block;
-                                b2 = filler_block;
-                                if flag1 {
-                                    b1 = air;
-                                }
-                                if flag1 {
-                                    b2 = gravel;
-                                }
-                                if flag {
-                                    b1 = sand;
-                                }
-                                if flag {
-                                    b2 = sand;
-                                }
-                            }
-
-                            if k1 < sea_level && b1 == air {
-                                b1 = default_fluid;
-                            }
-
-                            j1 = i1;
-                            let place = if k1 >= sea_level - 1 { b1 } else { b2 };
-                            column.set(x_local, k1, z_local, place);
-                        } else if j1 > 0 {
-                            j1 -= 1;
-                            column.set(x_local, k1, z_local, b2);
-                            if j1 == 0 && b2 == sand {
-                                j1 = rng.next_i32_bound(4);
-                                b2 = sandstone;
-                            }
-                        }
+impl BetaStrata {
+    fn lay(
+        &self,
+        column: &mut ColumnBlocks,
+        x: i32,
+        z: i32,
+        cover: &BetaCover,
+        rng: &mut LegacyRandom,
+    ) {
+        const AIR: VoxelId = VoxelId(0);
+        let mut left = None;
+        let (mut top, mut filler) = (cover.top, cover.filler);
+        for y in (0i32..=127).rev() {
+            if y <= rng.next_i32_bound(5) {
+                column.set(x, y, z, self.bedrock);
+                continue;
+            }
+            let Some(current) = column.get(x, y, z) else {
+                continue;
+            };
+            if current == AIR {
+                left = None;
+            }
+            if current != self.stone {
+                continue;
+            }
+            match &mut left {
+                None => {
+                    if cover.depth <= 0 {
+                        (top, filler) = (AIR, self.stone);
+                    } else if (self.sea_level - 4..=self.sea_level + 1).contains(&y) {
+                        (top, filler) = self.shore(cover);
+                    }
+                    if y < self.sea_level && top == AIR {
+                        top = self.fluid;
+                    }
+                    left = (cover.depth != -1).then_some(cover.depth);
+                    let place = if y >= self.sea_level - 1 { top } else { filler };
+                    column.set(x, y, z, place);
+                }
+                Some(left) if *left > 0 => {
+                    *left -= 1;
+                    column.set(x, y, z, filler);
+                    if *left == 0 && filler == self.sand {
+                        *left = rng.next_i32_bound(4);
+                        filler = self.sandstone;
                     }
                 }
+                Some(_) => {}
             }
+        }
+    }
 
-            if temp < 0.5 {
-                let ice_y = sea_level - 1;
-                if column.get(x_local, ice_y, z_local) == Some(default_fluid) {
-                    column.set(x_local, ice_y, z_local, ice);
-                }
-            }
+    fn shore(&self, cover: &BetaCover) -> (VoxelId, VoxelId) {
+        match (cover.sandy, cover.gravelly) {
+            (true, _) => (self.sand, self.sand),
+            (false, true) => (VoxelId(0), self.gravel),
+            (false, false) => (cover.top, cover.filler),
         }
     }
 }

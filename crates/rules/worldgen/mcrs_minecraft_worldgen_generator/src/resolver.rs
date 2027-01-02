@@ -196,9 +196,9 @@ pub(crate) fn horizontal_facings(
 ) -> Option<[VoxelId; 4]> {
     let entry = blocks.entry(block)?;
     let mut states = [VoxelId(0); 4];
-    for (index, direction) in Direction::HORIZONTAL.into_iter().enumerate() {
+    for (state, direction) in states.iter_mut().zip(Direction::HORIZONTAL) {
         let id = entry.with_text(entry.default_state_id, "facing", direction.name())?;
-        states[index] = VoxelId::from(id.number());
+        *state = VoxelId::from(id.number());
     }
     Some(states)
 }
@@ -206,9 +206,9 @@ pub(crate) fn horizontal_facings(
 fn vine_states(blocks: &BlockDefinitions) -> Option<[VoxelId; 6]> {
     let default = state_of(blocks, Block::Vine.id(), &[])?;
     let mut states = [default; 6];
-    for (index, direction) in Direction::ALL.into_iter().enumerate() {
+    for (state, direction) in states.iter_mut().zip(Direction::ALL) {
         if direction != Direction::Down {
-            states[index] = state_of(blocks, Block::Vine.id(), &[(direction.name(), "true")])?;
+            *state = state_of(blocks, Block::Vine.id(), &[(direction.name(), "true")])?;
         }
     }
     Some(states)
@@ -295,8 +295,9 @@ fn block_layout(entry: &BlockEntry) -> BlockLayout {
                         }
                     })
                     .collect();
-                let stride = properties[index + 1..]
+                let stride = properties
                     .iter()
+                    .skip(index + 1)
                     .map(|p| p.values.len() as u16)
                     .product();
                 PropertyLayout {
@@ -394,9 +395,10 @@ impl ShapeMasks {
             let collision = fact(state.collision_shape);
             let support_faces = blocks.full_faces(state_id);
             full_outline.set(id, fact(state.selection_shape).full_block);
-            for face in Direction::ALL {
-                sturdy_face[face as usize].set(id, support_faces.contains(face));
-                full_collision_face[face as usize].set(id, collision.full_faces.contains(face));
+            let masks = sturdy_face.iter_mut().zip(&mut full_collision_face);
+            for (face, (sturdy, full)) in Direction::ALL.into_iter().zip(masks) {
+                sturdy.set(id, support_faces.contains(face));
+                full.set(id, collision.full_faces.contains(face));
             }
             center_down.set(id, fact(blocks.support_shape(state_id)).center_down);
         }
@@ -546,6 +548,7 @@ impl<'a> Resolver<'a> {
             .states()
             .filter(|&state| water_source.contains(state))
             .collect();
+        let [_, support_up, ..] = &self.shape_masks.sturdy_face;
         Ok(WorldStates {
             state_count: StateCount(self.blocks.state_count()),
             air: self.default_state_of(Block::Air.id()),
@@ -567,7 +570,7 @@ impl<'a> Resolver<'a> {
             solid: self.shape_masks.solid.clone(),
             solid_render: self.flag_mask(BlockStateFlags::IS_SOLID_RENDER),
             sturdy_up: self.flag_mask(BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK),
-            support_up: self.shape_masks.sturdy_face[Direction::Up as usize].clone(),
+            support_up: support_up.clone(),
             center_down: self.shape_masks.center_down.clone(),
             empty_collision: self
                 .state_mask(|state| self.blocks.shape(state.collision_shape).is_empty()),
@@ -624,8 +627,10 @@ impl<'a> Resolver<'a> {
     }
 
     pub(crate) fn freezing_biomes(&self) -> BiomeMask {
-        let mut mask: FixedBitSet = (0..self.climate.len())
-            .filter(|&slot| self.climate[slot].base_temperature < 0.15)
+        let mut mask: FixedBitSet = (0..)
+            .zip(self.climate)
+            .filter(|(_, climate)| climate.base_temperature < 0.15)
+            .map(|(slot, _)| slot)
             .collect();
         mask.grow(self.climate.len());
         Arc::new(mask)
@@ -712,10 +717,12 @@ impl BlockResolver for Resolver<'_> {
             StateQuery::Replaceable => return Some(self.shape_masks.replaceable.clone()),
             StateQuery::FullOutline => return Some(self.shape_masks.full_outline.clone()),
             StateQuery::SturdyFace(direction) => {
-                return Some(self.shape_masks.sturdy_face[direction as usize].clone());
+                let masks = &self.shape_masks.sturdy_face;
+                return masks.get(direction as usize).cloned();
             }
             StateQuery::FullCollisionFace(direction) => {
-                return Some(self.shape_masks.full_collision_face[direction as usize].clone());
+                let masks = &self.shape_masks.full_collision_face;
+                return masks.get(direction as usize).cloned();
             }
         }
         Some(mask.into())

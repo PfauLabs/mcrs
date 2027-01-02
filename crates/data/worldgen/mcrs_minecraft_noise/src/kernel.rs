@@ -182,6 +182,7 @@ pub fn at(s: &[f32], i: usize) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::UVec3;
 
     #[test]
     fn a_scalar_input_broadcasts_over_the_run() {
@@ -220,9 +221,9 @@ mod tests {
     #[test]
     fn a_dropped_axis_broadcasts_across_every_column_that_shares_it() {
         use crate::strata::{AXIS_X, AXIS_Y, AXIS_Z};
-        use glam::IVec3;
+        use glam::{IVec3, UVec3};
 
-        let volume = SampleGrid::dense(IVec3::new(2, 3, 2), IVec3::ZERO);
+        let volume = SampleGrid::dense(UVec3::new(2, 3, 2), IVec3::ZERO);
         let data: Vec<f32> = (0..4).map(|i| i as f32).collect();
         let xz = Runs::new(&data, AXIS_X | AXIS_Z, &volume);
         assert_eq!(xz.col(0, 0), &[0.0]);
@@ -241,7 +242,7 @@ mod tests {
         use crate::strata::{AXIS_X, AXIS_Z, stratum};
         use glam::IVec3;
 
-        let volume = SampleGrid::dense(IVec3::new(2, 3, 2), IVec3::ZERO);
+        let volume = SampleGrid::dense(UVec3::new(2, 3, 2), IVec3::ZERO);
         let ext = stratum(AXIS_X | AXIS_Z, &volume);
         let mut out = vec![0.0; 4];
         let mut seen = Vec::new();

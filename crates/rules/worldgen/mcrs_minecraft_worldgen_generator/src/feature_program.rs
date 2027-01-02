@@ -199,8 +199,9 @@ impl FeatureProgram {
         for (id, per_step) in tables.biome_order.iter().zip(&tables.features.per_biome) {
             if let Some(id) = biomes.by_name(id)
                 && let Ok(byte) = id.narrow()
+                && let Some(slot) = biome_slot.get_mut(usize::from(byte))
             {
-                biome_slot[usize::from(byte)] = Some(slots.len() as u16);
+                *slot = Some(slots.len() as u16);
             }
             let mut carried = FixedBitSet::with_capacity(tokens);
             for (row, present) in tables.features.token.iter().zip(per_step) {
@@ -296,7 +297,8 @@ impl FeatureProgram {
     }
 
     pub fn slot_of(&self, palette_biome: u8) -> Option<usize> {
-        self.biome_slot[usize::from(palette_biome)].map(usize::from)
+        let slot = self.biome_slot.get(usize::from(palette_biome))?;
+        slot.map(usize::from)
     }
 
     pub fn carries(&self, palette_biome: u8, step: usize, index: usize) -> bool {

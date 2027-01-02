@@ -251,6 +251,7 @@ pub(crate) fn interpolation_hull(corners: Interval, cell_y: i32) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::UVec3;
     use mcrs_minecraft_core::Axis;
     use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
     use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, Axes};
@@ -311,14 +312,14 @@ mod tests {
                 for base_y in [-64, -8, 0, 24, 56] {
                     let origin = IVec3::new(base_x, base_y, base_z);
 
-                    let lattice = SampleGrid::new(IVec3::splat(2), origin, STEP);
+                    let lattice = SampleGrid::new(UVec3::splat(2), origin, STEP);
                     let mut corners = vec![0.0f32; lattice.point_count()];
                     program.fill(&mut ws, &lattice, 0, &mut corners);
                     let bound = sampled_range(CELL, |dx, dy, dz| {
                         corners[lattice.index_unchecked(dx, dy, dz)]
                     });
 
-                    let blocks = SampleGrid::dense(CELL, origin);
+                    let blocks = SampleGrid::dense(CELL.as_uvec3(), origin);
                     let mut values = vec![0.0f32; blocks.point_count()];
                     program.fill(&mut ws, &blocks, 0, &mut values);
 
@@ -381,7 +382,7 @@ mod tests {
         .expect("one axis set and one range per node");
         let mut ws = Workspace::new();
 
-        let lattice = SampleGrid::new(IVec3::splat(2), IVec3::ZERO, STEP);
+        let lattice = SampleGrid::new(UVec3::splat(2), IVec3::ZERO, STEP);
         let mut corners = vec![0.0f32; lattice.point_count()];
         program.fill(&mut ws, &lattice, 0, &mut corners);
         let mut hull = Vec::new();
@@ -392,7 +393,7 @@ mod tests {
         }
         .corner_bounds(IVec3::ZERO, &mut hull);
 
-        let blocks = SampleGrid::dense(CELL, IVec3::ZERO);
+        let blocks = SampleGrid::dense(CELL.as_uvec3(), IVec3::ZERO);
         let mut values = vec![0.0f32; blocks.point_count()];
         program.fill(&mut ws, &blocks, 0, &mut values);
         for (at, &value) in values.iter().enumerate() {

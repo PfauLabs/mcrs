@@ -3,7 +3,7 @@ use crate::climate_box::{BiomeBuffers, ClimateBox, ClimateSampleError, QUART_STE
 use crate::end_biomes::{EndBiomes, is_central_end_chunk};
 use crate::multi_noise_biomes::{BiomeTableError, MultiNoiseBiomeTable, climate_target_at};
 use core::num::NonZeroUsize;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::source::{
     BetaLandBiome, BiomeSource, MultiNoiseBiomeSource, beta_biome_from_climate,
 };
@@ -126,7 +126,7 @@ impl ColumnBiomes {
             Self::Fixed(biome) => *biome,
             Self::Beta(beta) => {
                 let volume = SampleGrid::new(
-                    IVec3::ONE,
+                    UVec3::ONE,
                     IVec3::new(quart.x << 2, 0, quart.z << 2),
                     GridStep::ONE,
                 );
@@ -259,7 +259,7 @@ pub fn beta_biome_grid<'b>(
     buffers: &'b mut BiomeBuffers,
 ) -> BiomeWindow<'b> {
     let volume = SampleGrid::new(
-        IVec3::new(6, 1, 6),
+        UVec3::new(6, 1, 6),
         IVec3::new(block_x - 4, 0, block_z - 4),
         QUART_COLUMN_STEP,
     );
@@ -296,15 +296,12 @@ pub fn end_biome_grid<'b>(
 ) -> Result<BiomeWindow<'b>, ClimateSampleError> {
     use ClimateSampleError::OutOfRange;
     let (first, last) = (layout.min_section_y(), layout.max_section_y());
-    let rows = || last.checked_sub(first)?.checked_add(1)?.checked_mul(4);
+    let rows = || u32::try_from(last.checked_sub(first)?.checked_add(1)?.checked_mul(4)?).ok();
     let rows = rows().ok_or(OutOfRange)?;
-    let row_count = usize::try_from(rows)
-        .ok()
-        .and_then(NonZeroUsize::new)
-        .ok_or(OutOfRange)?;
+    let row_count = NonZeroUsize::new(rows as usize).ok_or(OutOfRange)?;
     let (chunk_x, chunk_z) = (col.x, col.z);
     let volume = SampleGrid::new(
-        IVec3::new(6, rows, 6),
+        UVec3::new(6, rows, 6),
         IVec3::new(chunk_x * 16 - 4, first * 16, chunk_z * 16 - 4),
         QUART_STEP,
     );
@@ -321,7 +318,7 @@ pub fn end_biome_grid<'b>(
         return Ok(BiomeWindow::new(volume, volume, 0, 0, ids));
     }
     let centres = SampleGrid::new(
-        IVec3::new(3, rows, 3),
+        UVec3::new(3, rows, 3),
         IVec3::new(chunk_x * 16 - 8, first * 16, chunk_z * 16 - 8),
         EROSION_CENTRE_STEP,
     );

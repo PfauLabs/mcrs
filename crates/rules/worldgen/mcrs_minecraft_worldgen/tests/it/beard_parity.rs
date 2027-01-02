@@ -82,7 +82,7 @@ fn read_dump() -> Result<(Vec<f32>, Vec<Case>), String> {
             let size = read_ivec3(&mut r);
             let step = read_ivec3(&mut r);
             let grid = SampleGrid::new(
-                size,
+                size.as_uvec3(),
                 min,
                 GridStep::of(step).ok_or_else(|| format!("{name}: bad grid step"))?,
             );

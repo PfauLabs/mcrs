@@ -114,7 +114,7 @@ pub(crate) fn dimension_router(settings: &ResourceLocationBuf, seed: u64) -> Noi
 
 fn fill(router: &NoiseRouter, root: usize, v: &DumpVolume) -> Vec<f32> {
     let volume = SampleGrid::new(
-        IVec3::from_array(v.size),
+        IVec3::from_array(v.size).as_uvec3(),
         IVec3::from_array(v.min),
         GridStep::of(IVec3::from_array(v.step)).unwrap(),
     );

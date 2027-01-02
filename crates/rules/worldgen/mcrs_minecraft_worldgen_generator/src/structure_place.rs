@@ -54,18 +54,12 @@ fn frozen_structure(
 fn frozen_template(
     frozen: &FrozenStructures,
     id: TemplateId,
-) -> Result<&FrozenTemplate, PlaceError> {
+) -> Result<(&FrozenTemplate, &TemplateManifest), PlaceError> {
     frozen
         .template(id)
         .map(|loaded| loaded.template.as_ref())
+        .zip(frozen.manifest(id))
         .ok_or(PlaceError::UnknownTemplate(id))
-}
-
-fn frozen_manifest(
-    frozen: &FrozenStructures,
-    id: TemplateId,
-) -> Result<&TemplateManifest, PlaceError> {
-    frozen.manifest(id).ok_or(PlaceError::UnknownTemplate(id))
 }
 
 pub fn column_clip(col: ColumnPos, layout: ColumnLayout) -> BoundingBox {
@@ -130,6 +124,10 @@ fn desert_pyramid_sink(
     WorldgenRandom::new(seed as u64).next_i32_bound(3)
 }
 
+fn raised_bounds(bounds: PieceBox, height_position: i32) -> PieceBox {
+    bounds.moved(IVec3::new(0, height_position - bounds.min.y, 0))
+}
+
 fn sunk_bounds(piece: &DesertPyramidPiece, sink: i32) -> PieceBox {
     piece.bounds.moved(IVec3::new(
         0,
@@ -138,10 +136,6 @@ fn sunk_bounds(piece: &DesertPyramidPiece, sink: i32) -> PieceBox {
     ))
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "pieces place in piece order, then the after-place hook runs"
-)]
 pub fn place_start<W: WorldGenVolume>(
     frozen: &FrozenStructures,
     program: &FeatureProgram,
@@ -157,297 +151,41 @@ pub fn place_start<W: WorldGenVolume>(
     };
     let centre = first.block_box().center();
     let reference = IVec3::new(centre.x, first.min.y, centre.z);
+    let compiled = program.structure(start.structure);
     for piece in &start.pieces {
         if !piece.bounds().block_box().intersects(clip) {
             continue;
         }
-        match piece {
-            Piece::Jigsaw(jigsaw) => {
-                place_element(
-                    program,
-                    run,
-                    site,
-                    jigsaw.element,
-                    jigsaw.position,
-                    reference,
-                    jigsaw.rotation,
-                    Some(clip),
-                    liquid,
-                );
-            }
-            Piece::DesertPyramid(piece) => {
-                let Some(CompiledStructure::DesertPyramid(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let sink = desert_pyramid_sink(blocks.world_seed, piece, structure);
-                let mut canvas = PieceCanvas {
-                    site: site.reborrow(),
-                    spawns: &mut run.spawns,
-                    bounds: sunk_bounds(piece, sink),
-                    orientation: Some(piece.orientation),
-                    clip,
-                    keep: None,
-                };
-                paint_desert_pyramid(blocks, &mut canvas);
-            }
-            Piece::JungleTemple(piece) => {
-                let Some(CompiledStructure::JungleTemple(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let raised = piece.bounds.moved(IVec3::new(
-                    0,
-                    piece.height_position - piece.bounds.min.y,
-                    0,
-                ));
-                let mut canvas = PieceCanvas {
-                    site: site.reborrow(),
-                    spawns: &mut run.spawns,
-                    bounds: raised,
-                    orientation: Some(piece.orientation),
-                    clip,
-                    keep: None,
-                };
-                paint_jungle_temple(blocks, &mut canvas);
-            }
-            Piece::SwampHut(piece) => {
-                let Some(CompiledStructure::SwampHut(blocks)) = program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let mut canvas = PieceCanvas {
-                    site: site.reborrow(),
-                    spawns: &mut run.spawns,
-                    bounds: piece.bounds.moved(IVec3::new(
-                        0,
-                        piece.height_position - piece.bounds.min.y,
-                        0,
-                    )),
-                    orientation: Some(piece.orientation),
-                    clip,
-                    keep: None,
-                };
-                paint_swamp_hut(blocks, &mut canvas, start.structure.0, frozen.variants());
-            }
-            Piece::BuriedTreasure(piece) => {
-                let Some(CompiledStructure::BuriedTreasure(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let mut canvas = PieceCanvas {
-                    site: site.reborrow(),
-                    spawns: &mut run.spawns,
-                    bounds: piece.bounds,
-                    orientation: None,
-                    clip,
-                    keep: None,
-                };
-                paint_buried_treasure(blocks, &mut canvas);
-            }
-            Piece::Fortress(piece) => {
-                let Some(CompiledStructure::Fortress(blocks)) = program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let mut canvas = PieceCanvas {
-                    site: site.reborrow(),
-                    spawns: &mut run.spawns,
-                    bounds: piece.bounds,
-                    orientation: Some(piece.orientation),
-                    clip,
-                    keep: None,
-                };
-                paint_fortress(blocks, piece.kind, &mut canvas);
-            }
-            Piece::Shipwreck(piece) => {
-                let Some(CompiledStructure::Shipwreck(chain)) = program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let template = frozen_template(frozen, piece.template)?;
-                let manifest = frozen_manifest(frozen, piece.template)?;
-                paint_shipwreck(
-                    chain,
-                    template,
-                    manifest,
-                    piece,
-                    &mut PieceTarget {
-                        site: site.reborrow(),
-                        spawns: &mut run.spawns,
-                        clip,
-                        reference,
-                    },
-                );
-            }
-            Piece::OceanRuin(piece) => {
-                let (Some(CompiledStructure::OceanRuin(blocks)), StructureKind::OceanRuin(config)) =
-                    (program.structure(start.structure), &structure.kind)
-                else {
-                    continue;
-                };
-                place_ocean_ruin(
-                    blocks,
-                    frozen,
-                    config,
-                    start.structure,
-                    piece,
-                    &mut PieceTarget {
-                        site: site.reborrow(),
-                        spawns: &mut run.spawns,
-                        clip,
-                        reference,
-                    },
-                );
-            }
-            Piece::RuinedPortal(piece) => {
-                let Some(CompiledStructure::RuinedPortal(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let template = frozen_template(frozen, piece.template)?;
-                let manifest = frozen_manifest(frozen, piece.template)?;
-                place_ruined_portal(
-                    blocks,
-                    piece,
-                    template,
-                    manifest,
-                    &mut PieceTarget {
-                        site: site.reborrow(),
-                        spawns: &mut run.spawns,
-                        clip,
-                        reference,
-                    },
-                );
-            }
-            Piece::OceanMonument(piece) => {
-                let Some(CompiledStructure::OceanMonument(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let mut canvas = PieceCanvas {
-                    site: site.reborrow(),
-                    spawns: &mut run.spawns,
-                    bounds: piece.bounds,
-                    orientation: Some(piece.orientation),
-                    clip,
-                    keep: None,
-                };
-                paint_ocean_monument(blocks, piece, &mut canvas);
-            }
-            Piece::Mineshaft(piece) => {
-                let Some(CompiledStructure::Mineshaft(blocks)) = program.structure(start.structure)
-                else {
-                    continue;
-                };
-                paint_mineshaft(blocks, piece, site, &mut run.spawns, clip);
-            }
-            Piece::Igloo(piece) => {
-                let Some(CompiledStructure::Igloo(blocks)) = program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let Some(template) = piece.template.id(frozen) else {
-                    continue;
-                };
-                let manifest = frozen_manifest(frozen, template)?;
-                let template = frozen_template(frozen, template)?;
-                paint_igloo(
-                    blocks,
-                    template,
-                    manifest,
-                    piece,
-                    &mut PieceTarget {
-                        site: site.reborrow(),
-                        spawns: &mut run.spawns,
-                        clip,
-                        reference,
-                    },
-                );
-            }
-            Piece::NetherFossil(piece) => {
-                let Some(CompiledStructure::NetherFossil(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let template = frozen_template(frozen, piece.template)?;
-                let manifest = frozen_manifest(frozen, piece.template)?;
-                paint_nether_fossil(
-                    blocks,
-                    template,
-                    manifest,
-                    piece,
-                    &mut PieceTarget {
-                        site: site.reborrow(),
-                        spawns: &mut run.spawns,
-                        clip,
-                        reference,
-                    },
-                );
-            }
-            Piece::Stronghold(piece) => {
-                let Some(CompiledStructure::Stronghold(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let mut canvas = PieceCanvas {
-                    site: site.reborrow(),
-                    spawns: &mut run.spawns,
-                    bounds: piece.bounds,
-                    orientation: Some(piece.orientation),
-                    clip,
-                    keep: None,
-                };
-                paint_stronghold(blocks, piece.kind, piece.entry_door, &mut canvas);
-            }
-            Piece::EndCity(piece) => {
-                let Some(CompiledStructure::EndCity(chains)) = program.structure(start.structure)
-                else {
-                    continue;
-                };
-                place_end_city_piece(
-                    chains,
-                    frozen,
-                    piece,
-                    &mut PieceTarget {
-                        site: site.reborrow(),
-                        spawns: &mut run.spawns,
-                        clip,
-                        reference,
-                    },
-                );
-            }
-            Piece::WoodlandMansion(piece) => {
-                let Some(CompiledStructure::WoodlandMansion(blocks)) =
-                    program.structure(start.structure)
-                else {
-                    continue;
-                };
-                let template = frozen_template(frozen, piece.template)?;
-                let manifest = frozen_manifest(frozen, piece.template)?;
-                place_woodland_mansion_piece(
-                    blocks,
-                    template,
-                    manifest,
-                    piece,
-                    &mut PieceTarget {
-                        site: site.reborrow(),
-                        spawns: &mut run.spawns,
-                        clip,
-                        reference,
-                    },
-                );
-            }
+        if let Piece::Jigsaw(jigsaw) = piece {
+            place_element(
+                program,
+                run,
+                site,
+                jigsaw.element,
+                jigsaw.position,
+                reference,
+                jigsaw.rotation,
+                Some(clip),
+                liquid,
+            );
+        } else if let Some(compiled) = compiled {
+            let mut target = PieceTarget {
+                site: site.reborrow(),
+                spawns: &mut run.spawns,
+                clip,
+                reference,
+            };
+            paint_piece(
+                frozen,
+                structure,
+                compiled,
+                start.structure,
+                piece,
+                &mut target,
+            )?;
         }
     }
-    match program.structure(start.structure) {
+    match compiled {
         Some(CompiledStructure::DesertPyramid(blocks)) => {
             for piece in &start.pieces {
                 let Piece::DesertPyramid(piece) = piece else {
@@ -460,6 +198,88 @@ pub fn place_start<W: WorldGenVolume>(
         Some(CompiledStructure::WoodlandMansion(blocks)) => {
             let piece_bounds: Vec<PieceBox> = start.pieces.iter().map(Piece::bounds).collect();
             blocks.after_place(site, clip, &piece_bounds);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn paint_piece<W: WorldGenVolume>(
+    frozen: &FrozenStructures,
+    structure: &FrozenStructure,
+    compiled: &CompiledStructure,
+    id: StructureId,
+    piece: &Piece,
+    target: &mut PieceTarget<'_, W>,
+) -> Result<(), PlaceError> {
+    match (compiled, piece) {
+        (CompiledStructure::DesertPyramid(blocks), Piece::DesertPyramid(piece)) => {
+            let sink = desert_pyramid_sink(blocks.world_seed, piece, structure);
+            let bounds = sunk_bounds(piece, sink);
+            paint_desert_pyramid(
+                blocks,
+                &mut PieceCanvas::over(target, bounds, Some(piece.orientation)),
+            );
+        }
+        (CompiledStructure::JungleTemple(blocks), Piece::JungleTemple(piece)) => {
+            let bounds = raised_bounds(piece.bounds, piece.height_position);
+            paint_jungle_temple(
+                blocks,
+                &mut PieceCanvas::over(target, bounds, Some(piece.orientation)),
+            );
+        }
+        (CompiledStructure::SwampHut(blocks), Piece::SwampHut(piece)) => {
+            let bounds = raised_bounds(piece.bounds, piece.height_position);
+            let mut canvas = PieceCanvas::over(target, bounds, Some(piece.orientation));
+            paint_swamp_hut(blocks, &mut canvas, id.0, frozen.variants());
+        }
+        (CompiledStructure::BuriedTreasure(blocks), Piece::BuriedTreasure(piece)) => {
+            paint_buried_treasure(blocks, &mut PieceCanvas::over(target, piece.bounds, None));
+        }
+        (CompiledStructure::Fortress(blocks), Piece::Fortress(piece)) => {
+            let mut canvas = PieceCanvas::over(target, piece.bounds, Some(piece.orientation));
+            paint_fortress(blocks, piece.kind, &mut canvas);
+        }
+        (CompiledStructure::OceanMonument(blocks), Piece::OceanMonument(piece)) => {
+            let mut canvas = PieceCanvas::over(target, piece.bounds, Some(piece.orientation));
+            paint_ocean_monument(blocks, piece, &mut canvas);
+        }
+        (CompiledStructure::Stronghold(blocks), Piece::Stronghold(piece)) => {
+            let mut canvas = PieceCanvas::over(target, piece.bounds, Some(piece.orientation));
+            paint_stronghold(blocks, piece.kind, piece.entry_door, &mut canvas);
+        }
+        (CompiledStructure::Mineshaft(blocks), Piece::Mineshaft(piece)) => {
+            paint_mineshaft(blocks, piece, &mut target.site, target.spawns, target.clip);
+        }
+        (CompiledStructure::OceanRuin(blocks), Piece::OceanRuin(piece)) => {
+            if let StructureKind::OceanRuin(config) = &structure.kind {
+                place_ocean_ruin(blocks, frozen, config, id, piece, target);
+            }
+        }
+        (CompiledStructure::EndCity(chains), Piece::EndCity(piece)) => {
+            place_end_city_piece(chains, frozen, piece, target);
+        }
+        (CompiledStructure::Shipwreck(chain), Piece::Shipwreck(piece)) => {
+            let (template, manifest) = frozen_template(frozen, piece.template)?;
+            paint_shipwreck(chain, template, manifest, piece, target);
+        }
+        (CompiledStructure::RuinedPortal(blocks), Piece::RuinedPortal(piece)) => {
+            let (template, manifest) = frozen_template(frozen, piece.template)?;
+            place_ruined_portal(blocks, piece, template, manifest, target);
+        }
+        (CompiledStructure::Igloo(blocks), Piece::Igloo(piece)) => {
+            if let Some(template) = piece.template.id(frozen) {
+                let (template, manifest) = frozen_template(frozen, template)?;
+                paint_igloo(blocks, template, manifest, piece, target);
+            }
+        }
+        (CompiledStructure::NetherFossil(blocks), Piece::NetherFossil(piece)) => {
+            let (template, manifest) = frozen_template(frozen, piece.template)?;
+            paint_nether_fossil(blocks, template, manifest, piece, target);
+        }
+        (CompiledStructure::WoodlandMansion(blocks), Piece::WoodlandMansion(piece)) => {
+            let (template, manifest) = frozen_template(frozen, piece.template)?;
+            place_woodland_mansion_piece(blocks, template, manifest, piece, target);
         }
         _ => {}
     }

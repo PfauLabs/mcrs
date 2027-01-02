@@ -1,5 +1,5 @@
 use crate::sample_grid::SampleGrid;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_core::Axis;
 
 pub type Axes = u8;
@@ -36,10 +36,10 @@ pub fn stratum(axes: Axes, volume: &SampleGrid) -> SampleGrid {
     let (size, min) = (volume.size(), volume.min_block());
     let keep = |bit: Axes, n: i32| if axes & bit != 0 { n } else { 1 };
     SampleGrid::new(
-        IVec3::new(
-            keep(AXIS_X, size.x),
-            keep(AXIS_Y, size.y),
-            keep(AXIS_Z, size.z),
+        UVec3::new(
+            keep(AXIS_X, size.x) as u32,
+            keep(AXIS_Y, size.y) as u32,
+            keep(AXIS_Z, size.z) as u32,
         ),
         IVec3::new(
             if axes & AXIS_X != 0 { min.x } else { 0 },
@@ -56,7 +56,7 @@ mod tests {
     use crate::sample_grid::GridStep;
 
     fn cell() -> SampleGrid {
-        SampleGrid::dense(IVec3::new(4, 8, 4), IVec3::ZERO)
+        SampleGrid::dense(UVec3::new(4, 8, 4), IVec3::ZERO)
     }
 
     #[test]
@@ -71,7 +71,7 @@ mod tests {
     #[test]
     fn a_full_stratum_indexes_exactly_like_the_volume() {
         let v = SampleGrid::new(
-            IVec3::new(4, 8, 4),
+            UVec3::new(4, 8, 4),
             IVec3::new(3, -64, -7),
             GridStep::of(IVec3::new(2, 4, 2)).unwrap(),
         );
@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn a_dropped_axis_collapses_to_one_sample_at_a_fixed_coordinate() {
         let v = SampleGrid::new(
-            IVec3::new(4, 8, 4),
+            UVec3::new(4, 8, 4),
             IVec3::new(3, -64, -7),
             GridStep::of(IVec3::new(2, 4, 2)).unwrap(),
         );

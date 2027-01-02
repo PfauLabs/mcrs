@@ -443,23 +443,15 @@ where
                 }
             }
             MaterialRule::Bandlands => self.tape.push(Op::Bandlands),
-            MaterialRule::OreVein {
-                ore_block,
-                raw_ore_block,
-                filler_block,
-                raw_ore_chance,
-                density,
-                richness,
-                filler_gap,
-            } => {
+            MaterialRule::OreVein(rule) => {
                 let vein = OreVein {
-                    ore: self.block(ore_block)?,
-                    raw_ore: self.block(raw_ore_block)?,
-                    filler: self.block(filler_block)?,
-                    raw_ore_chance: raw_ore_chance.0 as f32,
-                    density: self.router.add_root(density)?,
-                    richness: self.router.add_root(richness)?,
-                    filler_gap: self.router.add_root(filler_gap)?,
+                    ore: self.block(&rule.ore_block)?,
+                    raw_ore: self.block(&rule.raw_ore_block)?,
+                    filler: self.block(&rule.filler_block)?,
+                    raw_ore_chance: rule.raw_ore_chance.0 as f32,
+                    density: self.router.add_root(&rule.density)?,
+                    richness: self.router.add_root(&rule.richness)?,
+                    filler_gap: self.router.add_root(&rule.filler_gap)?,
                     random: self.random(&rl!("minecraft:ore").to_buf()),
                 };
                 let id = self.veins.len() as VeinId;

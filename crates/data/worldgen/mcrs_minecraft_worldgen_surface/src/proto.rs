@@ -37,10 +37,6 @@ impl mcrs_minecraft_resource::RegistryValue for MaterialConditionHolder {
 
 #[data_value(registry = crate::material_rule_type_keys::MaterialRuleType)]
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "boxing the vein would add a pointer to every block rule"
-)]
 pub enum MaterialRule {
     Block {
         result_state: BlockState,
@@ -53,15 +49,18 @@ pub enum MaterialRule {
         then_run: MaterialRuleHolder,
     },
     Bandlands,
-    OreVein {
-        ore_block: BlockState,
-        raw_ore_block: BlockState,
-        filler_block: BlockState,
-        raw_ore_chance: HashableF64,
-        density: DensityFunctionHolder,
-        richness: DensityFunctionHolder,
-        filler_gap: DensityFunctionHolder,
-    },
+    OreVein(Box<OreVeinRule>),
+}
+
+#[derive(Hash, Eq, PartialEq, Debug, Clone, Serialize, Deserialize)]
+pub struct OreVeinRule {
+    pub ore_block: BlockState,
+    pub raw_ore_block: BlockState,
+    pub filler_block: BlockState,
+    pub raw_ore_chance: HashableF64,
+    pub density: DensityFunctionHolder,
+    pub richness: DensityFunctionHolder,
+    pub filler_gap: DensityFunctionHolder,
 }
 
 #[data_value(registry = crate::material_condition_type_keys::MaterialConditionType)]

@@ -4,7 +4,7 @@ use crate::column_bound::ColumnBound;
 use crate::column_seeds::ColumnSeeds;
 use crate::router_key::RouterKey;
 use crate::spawn_targets::{SpawnTargetRoots, SpawnTargets};
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::GridStep;
@@ -313,7 +313,7 @@ impl NoiseRouter {
         block_z: i32,
     ) -> ([f32; 256], [f32; 256]) {
         let volume = SampleGrid::new(
-            IVec3::new(16, 1, 16),
+            UVec3::new(16, 1, 16),
             IVec3::new(block_x, 0, block_z),
             GridStep::ONE,
         );
@@ -356,12 +356,16 @@ mod tests {
         let rows = i32::try_from(router.noise.height.get()).unwrap() / cell.y + 1;
         let columns = 16 / cell.x + 1;
         let min = IVec3::new(chunk_x * 16, router.noise.min_y, chunk_z * 16);
-        SampleGrid::new(IVec3::new(columns, rows, columns), min, step)
+        SampleGrid::new(
+            UVec3::new(columns as u32, rows as u32, columns as u32),
+            min,
+            step,
+        )
     }
 
     fn part(full: &SampleGrid, size: IVec3, offset: IVec3) -> SampleGrid {
         let min = full.min_block() + offset * full.step_block();
-        SampleGrid::new(size, min, full.step())
+        SampleGrid::new(size.as_uvec3(), min, full.step())
     }
 
     #[test]
@@ -438,7 +442,7 @@ mod tests {
                         index / blocks.x % blocks.y,
                         index / (blocks.x * blocks.y),
                     );
-                    let volume = SampleGrid::dense(cell, full.min_block() + at * cell);
+                    let volume = SampleGrid::dense(cell.as_uvec3(), full.min_block() + at * cell);
                     assert!(
                         block.fill(&router.program, &mut ws, &volume, &mut out),
                         "{dimension} seed {seed}: the block kernel refused {at}"

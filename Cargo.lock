@@ -14251,6 +14251,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_generator",
  "mcrs_minecraft_worldgen_generator_fixtures",
+ "mcrs_minecraft_worldgen_seed_map",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "tracing",

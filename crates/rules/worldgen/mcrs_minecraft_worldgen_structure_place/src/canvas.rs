@@ -11,7 +11,9 @@ use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileErro
 use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
-use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, block_mask, reorient, state};
+use mcrs_minecraft_worldgen_template_place::{
+    GeneratedEntity, PieceTarget, block_mask, reorient, state,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -83,6 +85,23 @@ pub struct PieceCanvas<'a, W: WorldGenVolume, R = WorldgenRandom> {
     pub orientation: Option<Orientation>,
     pub clip: BoundingBox,
     pub keep: Option<&'a StateMask>,
+}
+
+impl<'a, W: WorldGenVolume> PieceCanvas<'a, W> {
+    pub fn over(
+        target: &'a mut PieceTarget<'_, W>,
+        bounds: PieceBox,
+        orientation: Option<Orientation>,
+    ) -> Self {
+        PieceCanvas {
+            site: target.site.reborrow(),
+            spawns: target.spawns,
+            bounds,
+            orientation,
+            clip: target.clip,
+            keep: None,
+        }
+    }
 }
 
 impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {

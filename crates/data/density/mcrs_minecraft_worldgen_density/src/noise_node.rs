@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::kernel::{Runs, at, each_column};
 use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
@@ -114,7 +114,7 @@ impl NoiseFunctionParams {
         let (size, min, step) = (ext.size(), ext.min_block(), ext.step());
         debug_assert_eq!(size.y, 1, "shift_b does not vary along Y");
         let transposed = SampleGrid::new(
-            IVec3::new(size.z, size.x, 1),
+            UVec3::new(size.z as u32, size.x as u32, 1),
             IVec3::new(min.z, min.x, 0),
             GridStep {
                 x: step.z,
@@ -228,7 +228,7 @@ mod tests {
 
     fn column(bx: i32, bz: i32, min_y: i32, step_y: i32, sy: usize) -> SampleGrid {
         SampleGrid::new(
-            IVec3::new(1, sy as i32, 1),
+            UVec3::new(1, sy as u32, 1),
             IVec3::new(bx, min_y, bz),
             GridStep::of(IVec3::new(1, step_y, 1)).unwrap(),
         )
@@ -281,7 +281,7 @@ mod tests {
         let n = noise(23);
         let p = NoiseFunctionParams::new(SamplerId::default(), n.range(), 0.37, 0.11);
         let ext = SampleGrid::new(
-            IVec3::new(3, 5, 2),
+            UVec3::new(3, 5, 2),
             IVec3::new(-9, -8, 13),
             GridStep::of(IVec3::new(2, 4, 3)).unwrap(),
         );
@@ -328,7 +328,7 @@ mod tests {
         let n = noise(19);
         let p = NoiseFunctionParams::new(SamplerId::default(), n.range(), 0.25, 0.0);
         let ext = SampleGrid::new(
-            IVec3::new(4, 1, 3),
+            UVec3::new(4, 1, 3),
             IVec3::new(-36, 64, 120),
             GridStep::of(IVec3::splat(4)).unwrap(),
         );
@@ -449,7 +449,7 @@ mod tests {
         let n = noise(3);
         let p = NoiseFunctionParams::shift_b(SamplerId::default(), n.range());
         let ext = SampleGrid::new(
-            IVec3::new(3, 1, 2),
+            UVec3::new(3, 1, 2),
             IVec3::new(11, -64, -4),
             GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
         );

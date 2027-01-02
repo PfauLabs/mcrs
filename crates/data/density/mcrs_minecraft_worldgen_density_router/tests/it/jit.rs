@@ -1,6 +1,6 @@
 use crate::lattice_values::lattice_values;
 use crate::vanilla_parity::dimension_router;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
@@ -27,7 +27,11 @@ fn lattice(router: &NoiseRouter, chunk_x: i32, chunk_z: i32) -> SampleGrid {
     let rows = i32::try_from(router.noise.height.get()).unwrap() / cell.y + 1;
     let columns = 16 / cell.x + 1;
     let min = IVec3::new(chunk_x * 16, router.noise.min_y, chunk_z * 16);
-    SampleGrid::new(IVec3::new(columns, rows, columns), min, step)
+    SampleGrid::new(
+        UVec3::new(columns as u32, rows as u32, columns as u32),
+        min,
+        step,
+    )
 }
 
 fn differing(want: &[f32], got: &[f32]) -> usize {
@@ -76,7 +80,7 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
             ];
             for (part, offset) in parts {
                 let volume = SampleGrid::new(
-                    part,
+                    part.as_uvec3(),
                     full.min_block() + offset * cell,
                     GridStep::of(cell).unwrap(),
                 );
@@ -129,7 +133,7 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
                     index / cells.x % cells.y,
                     index / (cells.x * cells.y),
                 );
-                let volume = SampleGrid::dense(cell, lattice.min_block() + at * cell);
+                let volume = SampleGrid::dense(cell.as_uvec3(), lattice.min_block() + at * cell);
                 let mut want = vec![0.0f32; volume.point_count()];
                 plain.fill_roots(&mut pinned, &volume, &[FINAL_DENSITY], &mut want);
                 let mut got = vec![f32::NAN; volume.point_count()];

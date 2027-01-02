@@ -172,18 +172,17 @@ fn the_nearest_village_cell_yields_a_start(index: &StructureIndex) -> Checked {
         .map(|(structure, _)| *structure)
         .collect();
 
-    let (chunk, structure) = outward()
+    let mut buffers = StartBuffers::default();
+    let mut reader = index.reader(&mut buffers);
+    let (chunk, (structure, site)) = outward()
         .map(ColumnPos::from)
         .filter(|&chunk| index.gate(villages, chunk))
-        .find_map(|chunk| Some((chunk, index.selected(villages, chunk)?)))
+        .find_map(|chunk| Some((chunk, reader.selected(villages, chunk)?)))
         .or_fault("a village within 128 chunks of the origin")?;
     assert!(entries.contains(&structure));
-    assert_eq!(index.selected(villages, chunk), Some(structure));
-
-    let site = index.site(chunk, structure).or_fault("the village site")?;
     assert!(site.biome_ok);
     assert_eq!(
-        index.site(chunk, structure).or_fault("the village site")?,
+        reader.site(chunk, structure).or_fault("the village site")?,
         site
     );
     let corner = chunk.min_block(0);
@@ -211,12 +210,14 @@ fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) -
         let centre = chunk.middle_block(32).as_ivec3();
         centre.as_dvec3().distance_squared(origin.as_dvec3())
     };
+    let mut buffers = StartBuffers::default();
+    let mut reader = index.reader(&mut buffers);
     let expected = index
         .rings(strongholds)
         .or_fault("the stronghold rings")?
         .iter()
         .filter(|&&chunk| {
-            index
+            reader
                 .site(chunk, stronghold)
                 .is_some_and(|site| site.biome_ok)
         })
@@ -230,14 +231,11 @@ fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) -
         .placement;
     assert_eq!(found, locate_pos(placement, expected));
     assert!(index.gate(strongholds, expected));
-    assert_eq!(index.selected(strongholds, expected), Some(stronghold));
-    assert_eq!(
-        index
-            .site(expected, stronghold)
-            .or_fault("the stronghold site")?
-            .position,
-        expected.min_block(0).as_ivec3()
-    );
+    let (selected, site) = reader
+        .selected(strongholds, expected)
+        .or_fault("the stronghold site")?;
+    assert_eq!(selected, stronghold);
+    assert_eq!(site.position, expected.min_block(0).as_ivec3());
     Ok(())
 }
 
@@ -289,13 +287,14 @@ fn assert_tiles_agree(index: &StructureIndex, centre: ColumnPos) -> (usize, usiz
     let columns: Vec<ColumnPos> = centre.square(MAX_STRUCTURE_DISTANCE).collect();
     let mut tiles: HashMap<StartTile, Vec<(ColumnPos, Start)>> = HashMap::new();
     let mut buffers = StartBuffers::default();
+    let mut reader = index.reader(&mut buffers);
     for tile in columns
         .iter()
         .flat_map(|&column| StartTile::reaching(column))
     {
         tiles
             .entry(tile)
-            .or_insert_with(|| index.tile_starts(tile, &mut buffers));
+            .or_insert_with(|| reader.tile_starts(tile));
     }
     let (mut crowded, mut crossing, mut found) = (0, 0, 0);
     let expected = index.starts_reaching_each(&columns);
@@ -328,9 +327,11 @@ fn reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order(
     let village = structure_dimension("minecraft:village_plains", "minecraft:plains");
     let fixed = assert_tiles_agree(&village.ctx.structures, village.centre);
     let villages = set("minecraft:villages")?;
+    let mut buffers = StartBuffers::default();
+    let mut reader = index.reader(&mut buffers);
     let centre = outward()
         .map(ColumnPos::from)
-        .find(|&chunk| index.gate(villages, chunk) && index.selected(villages, chunk).is_some())
+        .find(|&chunk| index.gate(villages, chunk) && reader.selected(villages, chunk).is_some())
         .or_fault("a village within 128 chunks of the origin")?;
     let noise = assert_tiles_agree(index, centre);
     assert!(

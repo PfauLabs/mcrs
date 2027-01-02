@@ -8,7 +8,7 @@ use std::num::NonZeroU32;
 use std::ops::Range;
 use std::sync::Arc;
 
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_biome::climate::TargetPoint;
 use mcrs_minecraft_chunk::VoxelId;
@@ -260,60 +260,15 @@ impl StructureIndex {
         }
     }
 
-    fn view<'a>(&'a self, buffers: &'a mut StartBuffers, aquifer: AquiferMemory) -> View<'a> {
+    pub fn reader<'a>(&'a self, buffers: &'a mut StartBuffers) -> StructureReader<'a> {
         buffers.probe.lattice.clear();
-        buffers.probe.aquifer = aquifer;
+        buffers.probe.aquifer = AquiferMemory::default();
         buffers.columns.clear();
-        View {
+        StructureReader {
             index: self,
             probe: &mut buffers.probe,
             columns: &mut buffers.columns,
         }
-    }
-
-    fn context<'a, 'v>(
-        &'a self,
-        view: &'a mut View<'v>,
-        chunk: ColumnPos,
-        structure: StructureId,
-    ) -> Option<Context<'a, View<'v>>> {
-        Some(Context {
-            frozen: &self.tables.frozen,
-            structure: self.tables.frozen.structure(structure)?,
-            chunk,
-            seed: self.seed,
-            height: self.height_context(),
-            accessor_min_y: self.accessor_min_y,
-            accessor_height: self.accessor_height,
-            world: view,
-        })
-    }
-
-    pub fn site(&self, chunk: ColumnPos, structure: StructureId) -> Option<Site> {
-        self.site_in(
-            &mut self.view(&mut StartBuffers::default(), AquiferMemory::default()),
-            chunk,
-            structure,
-        )
-    }
-
-    fn site_in(
-        &self,
-        view: &mut View<'_>,
-        chunk: ColumnPos,
-        structure: StructureId,
-    ) -> Option<Site> {
-        site(&mut self.context(view, chunk, structure)?)
-    }
-
-    pub fn start_of(&self, chunk: ColumnPos, structure: StructureId) -> Option<Start> {
-        let mut buffers = StartBuffers::default();
-        let mut view = self.view(&mut buffers, AquiferMemory::default());
-        let site = self
-            .site_in(&mut view, chunk, structure)
-            .filter(|site| site.biome_ok)?;
-        let pieces = layout(&mut self.context(&mut view, chunk, structure)?, site);
-        Start::new(&self.tables.frozen, structure, pieces)
     }
 
     fn gated_chunks(&self, min: ColumnPos, max: ColumnPos) -> Vec<GatedChunk> {
@@ -364,32 +319,6 @@ impl StructureIndex {
         gated
     }
 
-    fn start_in(&self, view: &mut View<'_>, set: SetId, chunk: ColumnPos) -> Option<Start> {
-        let frozen = &self.tables.frozen;
-        let (structure, site) = self.selected_site(view, set, chunk)?;
-        let pieces = layout(&mut self.context(view, chunk, structure)?, site);
-        Start::new(frozen, structure, pieces)
-    }
-
-    pub fn tile_starts(
-        &self,
-        tile: StartTile,
-        buffers: &mut StartBuffers,
-    ) -> Vec<(ColumnPos, Start)> {
-        let mut view = self.view(buffers, AquiferMemory::default());
-        let mut starts = Vec::new();
-        for chunk in tile.chunks() {
-            for (set, _) in &self.tables.live {
-                if self.gate(*set, chunk)
-                    && let Some(start) = self.start_in(&mut view, *set, chunk)
-                {
-                    starts.push((chunk, start));
-                }
-            }
-        }
-        starts
-    }
-
     pub fn reaching_where<'a>(
         &self,
         column: ColumnPos,
@@ -433,7 +362,7 @@ impl StructureIndex {
             return Vec::new();
         };
         let mut buffers = StartBuffers::default();
-        let mut view = self.view(&mut buffers, AquiferMemory::default());
+        let mut reader = self.reader(&mut buffers);
         let window: Vec<(ColumnPos, Start)> = self
             .gated_chunks(
                 ColumnPos::new(min.x.saturating_sub(radius), min.z.saturating_sub(radius)),
@@ -441,7 +370,7 @@ impl StructureIndex {
             )
             .into_iter()
             .filter_map(|gated| {
-                let start = self.start_in(&mut view, gated.set, gated.chunk)?;
+                let start = reader.selected_start(gated.set, gated.chunk)?;
                 Some((gated.chunk, start))
             })
             .collect();
@@ -550,41 +479,9 @@ impl StructureIndex {
         }
     }
 
-    pub fn selected(&self, set: SetId, chunk: ColumnPos) -> Option<StructureId> {
-        self.selected_site(
-            &mut self.view(&mut StartBuffers::default(), AquiferMemory::default()),
-            set,
-            chunk,
-        )
-        .map(|(structure, _)| structure)
-    }
-
-    fn selected_site(
-        &self,
-        view: &mut View<'_>,
-        set: SetId,
-        chunk: ColumnPos,
-    ) -> Option<(StructureId, Site)> {
-        let frozen = &self.tables.frozen;
-        let mut accepted = None;
-        let structure =
-            select_with_removal(self.seed, chunk, &frozen.set(set)?.entries, |structure| {
-                accepted = self
-                    .site_in(view, chunk, structure)
-                    .filter(|site| site.biome_ok);
-                accepted.is_some()
-            })?;
-        Some((structure, accepted?))
-    }
-
     pub fn noise_biomes(&self) -> impl FnMut(IVec3) -> u16 + '_ {
         let mut buffers = StartBuffers::default();
-        move |block| {
-            u16::from(
-                self.view(&mut buffers, AquiferMemory::default())
-                    .biome_at(block),
-            )
-        }
+        move |block| u16::from(self.reader(&mut buffers).biome_at(block))
     }
 
     pub fn locate(&self, origin: IVec3, wanted: &[StructureId]) -> Option<(IVec3, StructureId)> {
@@ -613,7 +510,7 @@ impl StructureIndex {
             }
         }
         let mut buffers = StartBuffers::default();
-        let mut view = self.view(&mut buffers, AquiferMemory::default());
+        let mut reader = self.reader(&mut buffers);
         locate(
             self.seed,
             origin,
@@ -622,8 +519,8 @@ impl StructureIndex {
             |set| self.rings(set),
             |set, chunk, structure| {
                 self.gate(set, chunk)
-                    && self
-                        .selected_site(&mut view, set, chunk)
+                    && reader
+                        .selected(set, chunk)
                         .is_some_and(|(selected, _)| selected == structure)
             },
         )
@@ -697,7 +594,7 @@ fn plane_admits(
 ) -> Vec<bool> {
     let cells = (side * side) as usize;
     let volume = SampleGrid::new(
-        IVec3::new(side, 1, side),
+        UVec3::new(side as u32, 1, side as u32),
         IVec3::new(quart_x * 4, 0, quart_z * 4),
         QUART_STEP,
     );
@@ -739,13 +636,69 @@ pub struct StartBuffers {
     columns: HashMap<(i32, i32), Vec<VoxelId>>,
 }
 
-struct View<'a> {
+pub struct StructureReader<'a> {
     index: &'a StructureIndex,
     probe: &'a mut HeightProbe,
     columns: &'a mut HashMap<(i32, i32), Vec<VoxelId>>,
 }
 
-impl SiteWorld for View<'_> {
+impl StructureReader<'_> {
+    fn context(&mut self, chunk: ColumnPos, structure: StructureId) -> Option<Context<'_, Self>> {
+        let index = self.index;
+        Some(Context {
+            frozen: &index.tables.frozen,
+            structure: index.structure(structure)?,
+            chunk,
+            seed: index.seed,
+            height: index.height_context(),
+            accessor_min_y: index.accessor_min_y,
+            accessor_height: index.accessor_height,
+            world: self,
+        })
+    }
+
+    pub fn site(&mut self, chunk: ColumnPos, structure: StructureId) -> Option<Site> {
+        site(&mut self.context(chunk, structure)?)
+    }
+
+    pub fn selected(&mut self, set: SetId, chunk: ColumnPos) -> Option<(StructureId, Site)> {
+        let index = self.index;
+        let entries = &index.tables.frozen.set(set)?.entries;
+        let mut accepted = None;
+        let structure = select_with_removal(index.seed, chunk, entries, |structure| {
+            accepted = self.site(chunk, structure).filter(|site| site.biome_ok);
+            accepted.is_some()
+        })?;
+        Some((structure, accepted?))
+    }
+
+    pub fn start(&mut self, chunk: ColumnPos, structure: StructureId, site: Site) -> Option<Start> {
+        let pieces = layout(&mut self.context(chunk, structure)?, site);
+        Start::new(&self.index.tables.frozen, structure, pieces)
+    }
+
+    fn selected_start(&mut self, set: SetId, chunk: ColumnPos) -> Option<Start> {
+        let (structure, site) = self.selected(set, chunk)?;
+        self.start(chunk, structure, site)
+    }
+
+    pub fn tile_starts(&mut self, tile: StartTile) -> Vec<(ColumnPos, Start)> {
+        let index = self.index;
+        let mut starts = Vec::new();
+        for chunk in tile.chunks() {
+            for (set, _) in &index.tables.live {
+                if index.gate(*set, chunk)
+                    && let Some(start) = self.selected_start(*set, chunk)
+                {
+                    starts.push((chunk, start));
+                }
+            }
+        }
+        starts
+    }
+}
+
+impl SiteWorld for StructureReader<'_> {
     fn biome_at(&mut self, block: IVec3) -> u8 {
         let index = self.index;
         let quart = QuartPos::new(block.x >> 2, block.y >> 2, block.z >> 2);
@@ -779,7 +732,7 @@ impl SiteWorld for View<'_> {
         };
         let cells = (max_quart_y - min_quart_y + 1) as usize;
         let volume = SampleGrid::new(
-            IVec3::new(1, cells as i32, 1),
+            UVec3::new(1, cells as u32, 1),
             IVec3::new((x >> 2) * 4, min_quart_y * 4, (z >> 2) * 4),
             QUART_STEP,
         );
@@ -817,7 +770,7 @@ impl SiteWorld for View<'_> {
         };
         let size = hi - lo + IVec3::ONE;
         let cells = (size.x * size.y * size.z) as usize;
-        let volume = SampleGrid::new(size, lo * 4, QUART_STEP);
+        let volume = SampleGrid::new(size.as_uvec3(), lo * 4, QUART_STEP);
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
             .terrain

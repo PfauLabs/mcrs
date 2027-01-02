@@ -135,7 +135,7 @@ impl PlanJob {
             PlanWork::StartTile(tile) => {
                 let tile_starts = inputs
                     .structures
-                    .map(|index| index.tile_starts(tile, starts))
+                    .map(|index| index.reader(starts).tile_starts(tile))
                     .unwrap_or_default();
                 Planned::StartTile(tile, tile_starts.into_boxed_slice())
             }

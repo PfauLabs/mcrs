@@ -12,7 +12,11 @@ use mcrs_voxel::BlockPos;
 type Container = PalettedContainer<u8, 16>;
 
 fn grid_of(size: IVec3, min_block: IVec3, id: impl Fn(i32, i32, i32) -> u8) -> BiomeGrid {
-    let volume = SampleGrid::new(size, min_block, GridStep::of(IVec3::splat(4)).unwrap());
+    let volume = SampleGrid::new(
+        size.as_uvec3(),
+        min_block,
+        GridStep::of(IVec3::splat(4)).unwrap(),
+    );
     let mut ids = vec![0u8; volume.point_count()];
     for x in 0..size.x {
         for y in 0..size.y {

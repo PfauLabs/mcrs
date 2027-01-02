@@ -276,12 +276,12 @@ impl fmt::Debug for BlendedNoise {
 mod tests {
     use super::*;
     use crate::sample_grid::GridStep;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_random::RandomAlgorithm;
 
     fn column() -> SampleGrid {
         SampleGrid::new(
-            IVec3::new(1, 6, 1),
+            UVec3::new(1, 6, 1),
             IVec3::new(7, -32, -13),
             GridStep::of(IVec3::new(1, 4, 1)).unwrap(),
         )
@@ -311,7 +311,7 @@ mod tests {
     fn a_box_agrees_with_the_columns_it_covers() {
         let params = overworld();
         let ext = SampleGrid::new(
-            IVec3::new(2, 6, 2),
+            UVec3::new(2, 6, 2),
             IVec3::new(7, -32, -13),
             GridStep::of(IVec3::new(3, 4, 5)).unwrap(),
         );
@@ -321,7 +321,7 @@ mod tests {
         for iz in 0..2 {
             for ix in 0..2 {
                 let single = SampleGrid::new(
-                    IVec3::new(1, 6, 1),
+                    UVec3::new(1, 6, 1),
                     IVec3::new(ext.block_x(ix), -32, ext.block_z(iz)),
                     GridStep::of(IVec3::new(1, 4, 1)).unwrap(),
                 );
@@ -373,7 +373,7 @@ mod tests {
     fn the_output_stays_inside_the_declared_limit_range() {
         let params = overworld();
         let ext = SampleGrid::new(
-            IVec3::new(4, 8, 4),
+            UVec3::new(4, 8, 4),
             IVec3::new(-74, -64, -82),
             GridStep::of(IVec3::new(37, 8, 41)).unwrap(),
         );
@@ -389,7 +389,7 @@ mod tests {
         let params = overworld();
         let inner = &params.inner;
         let ext = SampleGrid::new(
-            IVec3::new(1, 49, 1),
+            UVec3::new(1, 49, 1),
             IVec3::new(0, -64, 0),
             GridStep::of(IVec3::new(1, 8, 1)).unwrap(),
         );

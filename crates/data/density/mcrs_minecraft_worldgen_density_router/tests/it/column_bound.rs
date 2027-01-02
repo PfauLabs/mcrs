@@ -1,6 +1,6 @@
 use crate::lattice_values::lattice_values;
 use crate::vanilla_parity::overworld_router;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{
@@ -21,10 +21,10 @@ fn assert_rows_above_first_air_are_air(chunks: impl Iterator<Item = (i32, i32)>)
     let mut skipped = 0;
     for (chunk_x, chunk_z) in chunks {
         let lattice = SampleGrid::new(
-            IVec3::new(
-                16 / cell.x + 1,
-                noise.height.get() as i32 / cell.y + 1,
-                16 / cell.z + 1,
+            UVec3::new(
+                (16 / cell.x + 1) as u32,
+                (noise.height.get() as i32 / cell.y + 1) as u32,
+                (16 / cell.z + 1) as u32,
             ),
             IVec3::new(chunk_x * 16, noise.min_y, chunk_z * 16),
             step,
@@ -48,7 +48,7 @@ fn assert_rows_above_first_air_are_air(chunks: impl Iterator<Item = (i32, i32)>)
             );
         }
         let buried = SampleGrid::new(
-            IVec3::new(lattice.size().x, 3, lattice.size().z),
+            UVec3::new(lattice.size().x as u32, 3, lattice.size().z as u32),
             lattice.min_block(),
             step,
         );
@@ -104,10 +104,14 @@ fn the_cell_inputs_seeded_by_the_column_bound_match_an_unseeded_fill() {
             noise.height.get() as i32 / cell.y + 1,
             16 / cell.z + 1,
         );
-        let lattice = SampleGrid::new(size, min, step);
+        let lattice = SampleGrid::new(size.as_uvec3(), min, step);
         router.final_density_first_air_row(&mut ws, &lattice, None, &mut scratch);
         let inner = SampleGrid::new(
-            IVec3::new(size.x - 1, size.y / 2, size.z - 1),
+            UVec3::new(
+                (size.x - 1) as u32,
+                (size.y / 2) as u32,
+                (size.z - 1) as u32,
+            ),
             min + IVec3::new(cell.x, cell.y * 3, cell.z),
             step,
         );
@@ -138,10 +142,10 @@ fn a_seed_prepared_by_another_router_is_not_used() {
     let cell = step.to_ivec3();
     let noise = router.noise;
     let lattice = SampleGrid::new(
-        IVec3::new(
-            16 / cell.x + 1,
-            noise.height.get() as i32 / cell.y + 1,
-            16 / cell.z + 1,
+        UVec3::new(
+            (16 / cell.x + 1) as u32,
+            (noise.height.get() as i32 / cell.y + 1) as u32,
+            (16 / cell.z + 1) as u32,
         ),
         IVec3::new(0, noise.min_y, 0),
         step,
@@ -176,10 +180,10 @@ fn one_column_seeds_serves_two_routers_like_a_fresh_one_each() {
     let cell = step.to_ivec3();
     let noise = second.noise;
     let lattice = SampleGrid::new(
-        IVec3::new(
-            16 / cell.x + 1,
-            noise.height.get() as i32 / cell.y + 1,
-            16 / cell.z + 1,
+        UVec3::new(
+            (16 / cell.x + 1) as u32,
+            (noise.height.get() as i32 / cell.y + 1) as u32,
+            (16 / cell.z + 1) as u32,
         ),
         IVec3::new(0, noise.min_y, 0),
         step,

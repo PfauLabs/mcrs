@@ -1,5 +1,5 @@
 use crate::chunk_lattice::{CellFill, DensityBuffers, KEPT_COLUMNS, LatticePlanes, chunk_cells};
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -149,7 +149,7 @@ impl FillCache {
                         continue;
                     };
                     let base = IVec3::new(cell_x * cell.x, world.y & 15, cell_z * cell.z);
-                    let grid = SampleGrid::dense(cell, world);
+                    let grid = SampleGrid::dense(cell.as_uvec3(), world);
                     let verdict = if beard.is_some_and(|beard| beard.reaches(&grid)) {
                         CellFill::Mixed
                     } else {
@@ -221,7 +221,7 @@ fn fill_column_dense(
             continue;
         }
         let volume = SampleGrid::dense(
-            IVec3::splat(16),
+            UVec3::splat(16),
             IVec3::new(block_x, section_min_y, block_z),
         );
         fill_blocks(

@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_resource_id::Id;
@@ -39,7 +39,7 @@ impl<T: Copy> EndBiomes<T> {
         let chunk_z = block.z >> 4;
         self.pick(chunk_x, chunk_z, || {
             let volume = SampleGrid::new(
-                IVec3::ONE,
+                UVec3::ONE,
                 IVec3::new((chunk_x * 2 + 1) * 8, block.y, (chunk_z * 2 + 1) * 8),
                 GridStep::ONE,
             );

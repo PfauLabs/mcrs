@@ -28,5 +28,5 @@ pub use nearest_biome::nearest_biome;
 pub use seed_map::SeedMap;
 pub use structure_index::{
     MAX_STRUCTURE_DISTANCE, OriginNeedsSpawn, StartBuffers, StartTile, StructureIndex,
-    origin_needs_spawn,
+    StructureReader, origin_needs_spawn,
 };

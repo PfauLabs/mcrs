@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::climate::{
     ClimateCursor, EmptyParameterList, ParameterList, ParameterPoint, TargetPoint,
 };
@@ -108,7 +108,7 @@ pub fn climate_target_at(
     quart_z: i32,
 ) -> TargetPoint {
     let volume = SampleGrid::new(
-        IVec3::ONE,
+        UVec3::ONE,
         IVec3::new(quart_x * 4, quart_y * 4, quart_z * 4),
         GridStep::ONE,
     );
