@@ -9,9 +9,9 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_client_column::{Column, Columns};
 use mcrs_minecraft_client_column_cache::{ColumnStore, Neighbourhood};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
-use mcrs_minecraft_volume::{BlockVolume, LightVolume};
+use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::ColumnPos;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::dev_knobs::Guard;
 
@@ -230,18 +230,20 @@ impl Grid<'_> {
             .map_or(0, mcrs_voxel::BlockStateId::number)
     }
 
-    fn sky(&self, at: IVec3) -> u8 {
-        self.world
-            .light(BlockPos::new(at.x, at.y, at.z))
-            .unwrap_or(0x0f)
-            & 0x0f
+    fn sky(&self, at: IVec3) -> Option<u8> {
+        let pos = BlockPos::from(at);
+        let section = SectionPos::from(pos);
+        let column = self.world.column(section.x, section.z)?;
+        Some(column.light(section.y, LocalPos::from(pos).index()) & 0x0f)
     }
 
     fn scan(&self, at: IVec3, faults: &mut Vec<Fault>) -> ControlFlow<()> {
         if !self.is_air(at) {
             return ControlFlow::Continue(());
         }
-        let here = self.sky(at);
+        let Some(here) = self.sky(at) else {
+            return ControlFlow::Continue(());
+        };
         for step in STEPS {
             if faults.len() >= FAULT_LIMIT {
                 return ControlFlow::Break(());
@@ -250,7 +252,9 @@ impl Grid<'_> {
             if toward.y < self.bottom || toward.y > self.top || !self.is_air(toward) {
                 continue;
             }
-            let neighbour_sky = self.sky(toward);
+            let Some(neighbour_sky) = self.sky(toward) else {
+                continue;
+            };
             if here.abs_diff(neighbour_sky) > 1 {
                 faults.push(Fault {
                     at,

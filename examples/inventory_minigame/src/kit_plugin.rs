@@ -1,7 +1,7 @@
 use bevy_app::App;
 use bevy_app::Plugin;
 use bevy_ecs::observer::On;
-use bevy_ecs::query::Has;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
@@ -41,13 +41,13 @@ struct Kit(PlayerItems);
 
 fn hand_out_kit(
     enter: On<EnterGame>,
-    in_game: Query<Has<KitSnapshot>>,
+    in_game: Query<(), With<KitSnapshot>>,
     mut inventories: PlayerInventories,
     kit: Res<Kit>,
     mut commands: Commands,
 ) {
     let player = enter.entity;
-    if in_game.get(player).unwrap_or(true) {
+    if in_game.contains(player) {
         return;
     }
     let Some(items) = inventories.capture(player) else {

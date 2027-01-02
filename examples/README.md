@@ -14,6 +14,8 @@ client view crates. The engine still links the network crates today.
 [Loot validate](loot_validate/) checks the loot tables of a data pack without the engine.
 [Chunk prune](chunk_prune/) removes the chunks with the lowest inhabited time from a world without Bevy
 or the engine.
+[Demo server](demo_server/) is the library that starts the server of the examples below that add
+one plugin: it reads the port and runs the flat preset with no account check.
 [Dimensions](dimensions/) is a server with one plugin that asks for dimensions at run time and generates
 their terrain with a generator type of its own.
 [Hologram](hologram/) is a server with one plugin that owns still entities: displays, an item

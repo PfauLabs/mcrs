@@ -30,7 +30,7 @@ pub use pack_storage::PackStorage;
 pub use pattern_error::PatternError;
 pub use root::{
     DirectoryPacks, PACKS_ROOT, PackSource, ReadError, RootPacks, VANILLA_ROOT, below_vanilla_root,
-    read_vanilla,
+    read_json_files, read_vanilla,
 };
 pub use stack::{SelectedStack, StackMode, pack_stack};
 pub use typed::Typed;

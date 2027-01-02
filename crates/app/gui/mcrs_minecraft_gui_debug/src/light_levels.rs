@@ -6,8 +6,7 @@ use bevy::transform::TransformSystems;
 use bevy::ui::{ComputedNode, UiSystems};
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_gui_scene::DEBUG_MODIFIER;
-use mcrs_minecraft_volume::LightVolume;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 use std::marker::PhantomData;
 
@@ -201,9 +200,11 @@ fn render<C: Component>(
         for dz in -RADIUS..=RADIUS {
             for dx in -RADIUS..=RADIUS {
                 let block = origin + IVec3::new(dx, dy, dz);
-                let light = store
-                    .light(BlockPos::new(block.x, block.y, block.z))
-                    .unwrap_or(0x0f);
+                let pos = BlockPos::from(block);
+                let Some(column) = store.get(ColumnPos::from(pos)) else {
+                    continue;
+                };
+                let light = column.light(SectionPos::from(pos).y, LocalPos::from(pos).index());
                 let centre = block.as_vec3() + Vec3::splat(0.5);
                 let block_level = light >> 4;
                 if levels.block() && block_level != 0 {

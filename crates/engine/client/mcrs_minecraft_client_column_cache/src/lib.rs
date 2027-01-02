@@ -17,7 +17,7 @@ pub use arrivals::Arrivals;
 pub use block_prediction::BlockPredictions;
 pub use camera_section_ready::CameraSectionReady;
 pub use client_sections::ClientSectionsPlugin;
-pub use collision_view::{ClientBlocks, ClientSection};
+pub use collision_view::ClientBlocks;
 pub use column_cache_plugin::{ClientTerrainSet, ColumnCachePlugin};
 pub use column_change::ColumnChange;
 pub use column_store::{ColumnStore, DimensionSwitch};

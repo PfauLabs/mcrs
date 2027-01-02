@@ -1,5 +1,6 @@
 use crate::biome_tint::{BlendLayers, BlockColors};
 use crate::cube::set_corners;
+use crate::model_groups::ModelGroups;
 use crate::quad_sink::{Sink, axis_mut};
 use crate::sweep::{FLUID_KEY, PASS_KEY, PASS_KEY_BITS, pack_quad};
 use crate::tint_palette::TintPalette;
@@ -18,7 +19,7 @@ use mcrs_minecraft_mesh_format::pack::{
 use mcrs_minecraft_mesh_format::pack::{SECTION_SIZE, SECTION_VOLUME};
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
-use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume, SectionBlocks};
+use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume, SectionBlocks, Unavailable};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 pub(super) const BORDER: usize = SECTION_SIZE + 2;
@@ -37,6 +38,8 @@ pub(super) const FLUID_AMOUNT: u8 = 0x0f;
 pub(super) const FLUID_LAVA: u8 = 0x10;
 
 pub(super) const COVER_SEE_THROUGH: u8 = 1 << 6;
+
+const OPEN_SKY: u8 = 0x0f;
 
 const GRID: usize = SECTION_SIZE * SECTION_SIZE;
 
@@ -69,7 +72,7 @@ pub struct Scratch {
     pub(super) section_faces: Vec<[u32; FACE_WORDS]>,
     pub(super) palette: TintPalette,
     pub(super) blend: BlendLayers,
-    pub(super) models_by_pass: [[Vec<u32>; FACE_GROUPS]; Pass::COUNT],
+    pub(super) models_by_pass: ModelGroups,
     pub(super) smooth_light: SmoothLight,
     pub(super) shade: CardinalLight,
     pub(super) output: OutputSizes,
@@ -127,7 +130,7 @@ impl Scratch {
             section_faces: Vec::new(),
             palette: TintPalette::new(),
             blend: BlendLayers::new(),
-            models_by_pass: Default::default(),
+            models_by_pass: ModelGroups::default(),
             smooth_light: SmoothLight::default(),
             shade: CardinalLight::default(),
             output: OutputSizes::default(),
@@ -212,7 +215,7 @@ impl Scratch {
                     let (cube, drop) = info.cube_of(choice);
                     put(&mut *self.occludes, index, info.occludes);
                     put(&mut *self.light_states, apron_index(x, y, z), info.light);
-                    let light = world.light(pos).unwrap_or(0x0f);
+                    let light = light_or_open_sky(world, pos);
                     put(&mut *self.light, index, light);
                     let fluid = info.fluid.map_or(0, |fluid| {
                         fluid.amount | if fluid.lava { FLUID_LAVA } else { 0 }
@@ -337,13 +340,7 @@ impl Scratch {
         if drop != 0 && face >= 2 {
             return None;
         }
-        let normal = face_normal(face);
-        let front = [
-            local[0] + normal[0],
-            local[1] + normal[1],
-            local[2] + normal[2],
-        ];
-        let front_index = border_index(front[0], front[1], front[2]);
+        let front_index = front_index(local, face);
         let front_state = cell(&*self.states, front_index);
         if !lowered_top && face_hidden(info, block_info(catalog, front_state), face) {
             return None;
@@ -577,6 +574,20 @@ fn apron_index(x: i32, y: i32, z: i32) -> usize {
 #[inline]
 pub(super) fn border_index(x: i32, y: i32, z: i32) -> usize {
     ((y + 1) as usize) * BORDER * BORDER + ((z + 1) as usize) * BORDER + (x + 1) as usize
+}
+
+#[inline]
+fn light_or_open_sky(world: &impl LightVolume, pos: BlockPos) -> u8 {
+    match world.light(pos) {
+        Ok(light) => light,
+        Err(Unavailable::Outside | Unavailable::Unloaded | Unavailable::Foreign) => OPEN_SKY,
+    }
+}
+
+#[inline]
+pub(super) fn front_index([x, y, z]: [i32; 3], face: usize) -> usize {
+    let [nx, ny, nz] = face_normal(face);
+    border_index(x + nx, y + ny, z + nz)
 }
 
 #[inline]

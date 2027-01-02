@@ -153,18 +153,21 @@ fn cut(font: &Font, spans: Vec<Span>) -> Vec<Span> {
     let mut width = 0.0;
     let mut kept = Vec::new();
     for mut span in spans {
-        let end = span.text.char_indices().find_map(|(index, ch)| {
-            width += font.advance(ch, span.style.weight);
-            (width > room).then_some(index)
-        });
+        let fitting: String = span
+            .text
+            .chars()
+            .take_while(|ch| {
+                width += font.advance(*ch, span.style.weight);
+                width <= room
+            })
+            .collect();
+        let is_cut = fitting.len() < span.text.len();
         let color = span.color;
-        if let Some(end) = end {
-            span.text.truncate(end);
-        }
+        span.text = fitting;
         if !span.text.is_empty() {
             kept.push(span);
         }
-        if end.is_some() {
+        if is_cut {
             kept.push(Span::new(ELLIPSIS, color));
             break;
         }

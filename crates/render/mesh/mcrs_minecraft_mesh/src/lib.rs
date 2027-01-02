@@ -4,6 +4,7 @@ mod connectivity;
 mod cube;
 mod fluid;
 mod model;
+mod model_groups;
 mod quad_sink;
 mod scratch;
 mod section_mesh;

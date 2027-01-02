@@ -120,15 +120,19 @@ fn alphas(texels: &mut [u8], [x, y, width, height]: [usize; 4]) -> impl Iterator
         .map(|[_, _, _, alpha]| alpha)
 }
 
-fn mirror_limb(texels: &mut [u8], from: [usize; 2], to: [usize; 2]) {
+fn mirror_limb(image: &mut [u8], from: [usize; 2], to: [usize; 2]) {
+    const SIDE: usize = SKIN_SIDE as usize;
+    let (texels, _) = image.as_chunks_mut::<4>();
     for ([x, y, width, height], [target_x, target_y]) in LIMB_FACES {
         for row in 0..height {
             for column in 0..width {
-                let source = (from[1] + y + row) * ROW + (from[0] + x + column) * 4;
+                let source = (from[1] + y + row) * SIDE + from[0] + x + column;
                 let target =
-                    (to[1] + target_y + row) * ROW + (to[0] + target_x + width - 1 - column) * 4;
-                if source + 4 <= texels.len() && target + 4 <= texels.len() {
-                    texels.copy_within(source..source + 4, target);
+                    (to[1] + target_y + row) * SIDE + to[0] + target_x + width - 1 - column;
+                if let Some(&texel) = texels.get(source)
+                    && let Some(mirrored) = texels.get_mut(target)
+                {
+                    *mirrored = texel;
                 }
             }
         }

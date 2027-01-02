@@ -6,6 +6,6 @@ mod registry_additions;
 mod tag_file;
 
 pub use error_chain::ErrorChain;
-pub use load::{Loaded, load, load_packs, load_stacked};
+pub use load::{Loaded, load, load_stacked};
 pub use load_error::RegistryLoadError;
 pub use registry_additions::{RegistryAdditions, insert_entry};

@@ -147,7 +147,6 @@ pub fn run() -> AppExit {
     task_pool_options.async_compute.percent = 1.0;
     task_pool_options.io.max_threads = config::IO_THREADS;
     let mut app = App::new();
-    app.insert_resource(knobs.clone());
     app.register_asset_source(
         AssetSourceId::Default,
         asset_source(&PackRoots {
@@ -356,6 +355,7 @@ pub fn run() -> AppExit {
     ));
 
     app.add_plugins(ClientTerrainPlugin {
+        knobs: knobs.clone(),
         limits: TerrainLimits::NATIVE,
         cull_keys: CullKeys::Bound,
     });

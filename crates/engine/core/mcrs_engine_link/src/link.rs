@@ -72,7 +72,7 @@ impl<S: Stage> Link<S> {
         match &mut self.far {
             FarEnd::Inline { stage, .. } => stage.receive(input),
             FarEnd::Thread(link) => {
-                if link.inputs.send(input).is_err() {
+                if link.inputs.try_send(input).is_err() {
                     return;
                 }
             }

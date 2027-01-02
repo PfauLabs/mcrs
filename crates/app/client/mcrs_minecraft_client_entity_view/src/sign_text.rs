@@ -10,7 +10,6 @@ use mcrs_minecraft_client_column::SignEntity;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore, SignBlock, sign_block};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
-use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 use crate::glyph_page::{
@@ -125,12 +124,11 @@ fn build_column(
     column
         .signs()
         .filter_map(|sign| {
-            let state = column.block_state(
-                SectionPos::from(sign.pos).y,
-                LocalPos::from(sign.pos).index(),
-            )?;
+            let section_y = SectionPos::from(sign.pos).y;
+            let cell = LocalPos::from(sign.pos).index();
+            let state = column.block_state(section_y, cell)?;
             let block = sign_block(blocks, state)?;
-            let light = store.light(sign.pos).unwrap_or(0);
+            let light = column.light(section_y, cell);
             Some(build_sign(sign, block, light, camera, text, page))
         })
         .collect()

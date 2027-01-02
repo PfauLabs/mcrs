@@ -555,9 +555,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             }
         }
         for &tile in judged.get(first_dropped..).unwrap_or_default() {
-            if self.tiles.get(&tile).is_some_and(TileStream::is_empty) {
-                self.tiles.remove(&tile);
-            }
+            self.forget_if_empty(tile);
         }
         self.scratch_tiles = judged;
     }

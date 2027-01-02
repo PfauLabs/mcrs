@@ -18,8 +18,8 @@ pub struct BlockWorld<'a, V> {
 }
 
 pub struct BlockSection<S> {
-    blocks: S,
-    masks: SectionMasks,
+    pub blocks: S,
+    pub masks: SectionMasks,
 }
 
 impl<V: BlockVolume> CollisionWorld for BlockWorld<'_, V> {

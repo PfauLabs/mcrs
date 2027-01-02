@@ -41,7 +41,6 @@ fn main() -> AppExit {
     let knobs = Knobs::default();
 
     let mut app = App::new();
-    app.insert_resource(knobs.clone());
     // Both asset sources must exist before `DefaultPlugins` builds the asset server.
     app.register_asset_source(
         AssetSourceId::Default,
@@ -72,6 +71,7 @@ fn main() -> AppExit {
             }),
         )
         .add_plugins(ClientTerrainPlugin {
+            knobs: knobs.clone(),
             limits: TerrainLimits::NATIVE,
             cull_keys: CullKeys::Unbound,
         })

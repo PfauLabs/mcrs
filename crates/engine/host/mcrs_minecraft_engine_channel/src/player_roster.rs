@@ -22,9 +22,3 @@ pub struct RosterRow {
 
 #[derive(Resource, Default)]
 pub struct ForeignPlayers(pub Vec<RosterRow>);
-
-impl ForeignPlayers {
-    pub fn rows(&self) -> &[RosterRow] {
-        &self.0
-    }
-}

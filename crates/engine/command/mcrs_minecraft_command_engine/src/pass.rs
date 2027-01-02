@@ -470,7 +470,7 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
         });
     }
     if let Some(foreign) = world.get_resource::<ForeignPlayers>() {
-        for row in foreign.rows() {
+        for row in &foreign.0 {
             let Some(dimension) = index_of(row.dim) else {
                 continue;
             };

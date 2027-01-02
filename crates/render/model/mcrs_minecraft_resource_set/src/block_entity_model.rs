@@ -14,6 +14,7 @@ use mcrs_minecraft_entity_model::BakedGeometry;
 
 use crate::bake_error::BakeError;
 use crate::block_entity_error::{BlockEntityError, BlockEntityErrorKind, LayerError};
+use crate::light_factor::{LEVEL_LIGHTS, light_factor};
 
 pub const DATA_DIRECTORY: &str = "mcrs/block_entity_model";
 pub const GEOMETRY_DIRECTORY: &str = "mcrs/entity/geometry";
@@ -458,7 +459,7 @@ fn quad<'a>(
         uvs: picked.map(|(_, uv)| uv),
         texture: &layer.texture,
         facing: nearest(normal),
-        shade: entity_shade(normal),
+        shade: light_factor(normal, LEVEL_LIGHTS.map(Vec3::normalize)),
         dye: layer.dye,
         surface: layer.surface,
     }
@@ -475,13 +476,6 @@ fn nearest(normal: Vec3) -> Direction {
         }
     }
     best
-}
-
-fn entity_shade(normal: Vec3) -> f32 {
-    let first = Vec3::new(0.2, 1.0, -0.7).normalize();
-    let second = Vec3::new(-0.2, 1.0, 0.7).normalize();
-    let light = normal.dot(first).max(0.0) + normal.dot(second).max(0.0);
-    (light * 0.6 + 0.4).min(1.0)
 }
 
 #[cfg(test)]

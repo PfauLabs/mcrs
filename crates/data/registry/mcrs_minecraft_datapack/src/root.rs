@@ -163,6 +163,19 @@ fn list(source: &dyn PackSource, directory: &str) -> Result<Vec<DirectoryEntry>,
     Ok(entries)
 }
 
+pub fn read_json_files(
+    source: &dyn PackSource,
+    directory: &str,
+) -> Result<Vec<(String, Vec<u8>)>, ReadError> {
+    walk(source, directory, ".json")?
+        .into_iter()
+        .map(|(path, _)| {
+            let bytes = source.read(&path)?;
+            Ok((path, bytes))
+        })
+        .collect()
+}
+
 fn walk(
     source: &dyn PackSource,
     root: &str,

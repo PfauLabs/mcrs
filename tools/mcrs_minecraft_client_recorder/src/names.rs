@@ -3,8 +3,7 @@ use std::path::Path;
 
 use anyhow::Context;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block::definition::build_block_definitions;
-use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block::definition::build_vanilla_block_definitions;
 use mcrs_voxel::BlockStateId;
 
 pub(crate) struct Names {
@@ -22,11 +21,7 @@ impl Names {
             }
             files.push((path.display().to_string(), fs::read(&path)?));
         }
-        let names: Vec<&str> = Block::ALL
-            .iter()
-            .map(|block| block.as_static_str())
-            .collect();
-        let (blocks, _) = build_block_definitions(&names, files)?;
+        let (blocks, _) = build_vanilla_block_definitions(files)?;
         Ok(Self { blocks })
     }
 

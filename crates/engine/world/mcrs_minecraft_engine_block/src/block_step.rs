@@ -178,11 +178,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
 
     pub(crate) fn phase(&mut self, at: StepAt) {
         let done = env(self.rules, &self.config).step(
-            StepState {
-                shard: self.shard,
-                block_ticks: &mut self.scheduled.block_ticks,
-                fluid_ticks: &mut self.scheduled.fluid_ticks,
-            },
+            step_state(self.shard, self.scheduled),
             at,
             &mut self.volume,
             &[],
@@ -193,11 +189,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
 
     pub(crate) fn write(&mut self, now: GameTick, cells: &[CellWrite]) {
         let done = env(self.rules, &self.config).write_cells(
-            StepState {
-                shard: self.shard,
-                block_ticks: &mut self.scheduled.block_ticks,
-                fluid_ticks: &mut self.scheduled.fluid_ticks,
-            },
+            step_state(self.shard, self.scheduled),
             now,
             &mut self.volume,
             cells,
@@ -208,11 +200,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
 
     pub(crate) fn place(&mut self, now: GameTick, write: &PlaceWrite, entities: &NearbyEntities) {
         let done = env(self.rules, &self.config).place(
-            StepState {
-                shard: self.shard,
-                block_ticks: &mut self.scheduled.block_ticks,
-                fluid_ticks: &mut self.scheduled.fluid_ticks,
-            },
+            step_state(self.shard, self.scheduled),
             now,
             &mut self.volume,
             PlaceInput { write, entities },
@@ -223,11 +211,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
 
     pub(crate) fn break_block(&mut self, now: GameTick, hit: &BlockBreak) {
         let done = env(self.rules, &self.config).break_block(
-            StepState {
-                shard: self.shard,
-                block_ticks: &mut self.scheduled.block_ticks,
-                fluid_ticks: &mut self.scheduled.fluid_ticks,
-            },
+            step_state(self.shard, self.scheduled),
             now,
             &mut self.volume,
             BreakInput {
@@ -253,11 +237,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         run: TileRun<WorldKinds, S>,
     ) {
         env(self.rules, &self.config).random_step(
-            StepState {
-                shard: self.shard,
-                block_ticks: &mut self.scheduled.block_ticks,
-                fluid_ticks: &mut self.scheduled.fluid_ticks,
-            },
+            step_state(self.shard, self.scheduled),
             now,
             &mut self.volume,
             picks,
@@ -338,6 +318,17 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             }
         }
         report
+    }
+}
+
+fn step_state<'a>(
+    shard: &'a mut BlockShard<WorldKinds>,
+    scheduled: &'a mut ScheduledTicks,
+) -> StepState<'a, WorldKinds> {
+    StepState {
+        shard,
+        block_ticks: &mut scheduled.block_ticks,
+        fluid_ticks: &mut scheduled.fluid_ticks,
     }
 }
 

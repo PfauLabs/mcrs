@@ -425,6 +425,16 @@ pub enum BlockError {
     MissingComponent { state: u16, component: &'static str },
 }
 
+pub fn build_vanilla_block_definitions(
+    files: impl IntoIterator<Item = (String, Vec<u8>)>,
+) -> Result<(BlockDefinitions, LoadReport), LoadError> {
+    let names: Vec<&str> = Block::ALL
+        .iter()
+        .map(|block| block.as_static_str())
+        .collect();
+    build_block_definitions(&names, files)
+}
+
 pub fn build_block_definitions<S: AsRef<str>>(
     blocks: &[S],
     files: impl IntoIterator<Item = (String, Vec<u8>)>,

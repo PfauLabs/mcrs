@@ -70,7 +70,7 @@ fn click_next_step(
         // A GUI drops the release after a press that clicked, as the player saw the click
         // already happen.
         ButtonState::DownAfterClick => {
-            script.release();
+            script.finish_gesture(None);
             return;
         }
         ButtonState::DownWithoutClick => step.release(),
@@ -106,14 +106,8 @@ fn click_next_step(
             action: MenuAction::Click(click),
         });
     }
-    match (script.button(), click) {
-        (ButtonState::Up, Some(_)) => script.press(ButtonState::DownAfterClick),
-        // A press with a stack on the cursor clicks nothing; the release places the stack.
-        (ButtonState::Up, None) => script.press(ButtonState::DownWithoutClick),
-        (_, None) => {
-            warn!(?step, "the step clicks nothing");
-            script.release();
-        }
-        (_, Some(_)) => script.release(),
+    if script.button() == ButtonState::DownWithoutClick && click.is_none() {
+        warn!(?step, "the step clicks nothing");
     }
+    script.finish_gesture(click);
 }
