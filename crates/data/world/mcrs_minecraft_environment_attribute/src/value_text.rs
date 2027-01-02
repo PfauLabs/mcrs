@@ -3,7 +3,7 @@ use core::fmt::{self, Display, Formatter, Write};
 use mcrs_minecraft_entity::spawn::SpawnerData;
 use mcrs_minecraft_registries::{Named, Ref};
 use mcrs_minecraft_snbt::{java_double, java_float};
-use mcrs_minecraft_text_flatten::{NoHost, TextHost, plain_text};
+use mcrs_minecraft_text_flatten::{NoHost, plain_text};
 use mcrs_minecraft_value_provider::IntProvider;
 
 use crate::attribute_value::{AttributeValue, PlainValue};
@@ -18,15 +18,14 @@ use mcrs_minecraft_environment_modifier::Operation;
 type NamedSound = mcrs_minecraft_sound::Sound<Named>;
 
 #[derive(Debug)]
-pub struct ValueText<'a, H> {
+pub struct ValueText<'a> {
     value: &'a AttributeValue,
-    host: &'a H,
 }
 
-impl<'a, H: TextHost> ValueText<'a, H> {
+impl<'a> ValueText<'a> {
     #[must_use]
-    pub fn new(value: &'a AttributeValue, host: &'a H) -> Self {
-        Self { value, host }
+    pub fn new(value: &'a AttributeValue) -> Self {
+        Self { value }
     }
 }
 
@@ -50,7 +49,7 @@ impl Display for ModifierText<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "{}(", self.operation.name())?;
         match self.argument {
-            Argument::Value(value) => ValueText::new(value, &NoHost).fmt(f)?,
+            Argument::Value(value) => ValueText::new(value).fmt(f)?,
             Argument::FloatBlend { value, alpha } => write!(
                 f,
                 "({}, alpha={})",
@@ -68,11 +67,11 @@ impl Display for ModifierText<'_> {
     }
 }
 
-impl<H: TextHost> Display for ValueText<'_, H> {
+impl Display for ValueText<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self.value {
             AttributeValue::Plain(value) => write_plain(f, *value),
-            AttributeValue::BedRule(rule) => write_bed_rule(f, rule, self.host),
+            AttributeValue::BedRule(rule) => write_bed_rule(f, rule),
             AttributeValue::Particle(particle) => f.write_str(particle.location()),
             AttributeValue::BackgroundMusic(music) => write_background_music(f, music),
             AttributeValue::AmbientSounds(sounds) => write_ambient_sounds(f, sounds),
@@ -208,7 +207,7 @@ fn condition_name(condition: BedRuleCondition) -> &'static str {
     }
 }
 
-fn write_bed_rule(f: &mut Formatter<'_>, rule: &BedRule, host: &impl TextHost) -> fmt::Result {
+fn write_bed_rule(f: &mut Formatter<'_>, rule: &BedRule) -> fmt::Result {
     write!(
         f,
         "sleep: {}, set spawn: {}, destroy on use: {}, destroy on leave: {}",
@@ -218,7 +217,7 @@ fn write_bed_rule(f: &mut Formatter<'_>, rule: &BedRule, host: &impl TextHost) -
         rule.destroy_on_leave
     )?;
     match &rule.error_message {
-        Some(message) => write!(f, ", error: {}", plain_text(host, message)),
+        Some(message) => write!(f, ", error: {}", plain_text(&NoHost, message)),
         None => Ok(()),
     }
 }

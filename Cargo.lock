@@ -13489,7 +13489,6 @@ dependencies = [
  "mcrs_minecraft_simulation",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_text",
- "mcrs_minecraft_text_flatten",
  "mcrs_minecraft_vanilla_command_set",
  "mcrs_minecraft_vanilla_falling_block",
  "mcrs_minecraft_vanilla_item_entity",
