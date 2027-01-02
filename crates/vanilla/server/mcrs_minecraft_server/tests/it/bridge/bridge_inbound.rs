@@ -375,7 +375,7 @@ fn disconnect_reason(state: ConnectionState, body: &[u8]) -> serde_json::Value {
                 .unwrap(),
         )
         .unwrap(),
-        ConnectionState::Handshaking | ConnectionState::Status => unreachable!(),
+        ConnectionState::Handshaking | ConnectionState::Status => panic!(),
     }
 }
 

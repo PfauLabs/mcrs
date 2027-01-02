@@ -1918,7 +1918,7 @@ fn enter_level_of_two_heights(world: &mut World, connection: Entity, heights: [i
     let mut loan = TransformLoan::of(0);
     connection.raw.lend_transform(&mut loan);
     let Transform::Translated(_, session, _) = loan.transform() else {
-        unreachable!("an older client has a translated session");
+        panic!("an older client has a translated session");
     };
     session
         .shared

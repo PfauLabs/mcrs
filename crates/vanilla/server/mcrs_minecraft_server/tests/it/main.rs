@@ -1,6 +1,5 @@
 #![cfg(test)]
 #![recursion_limit = "256"]
-#![expect(clippy::unreachable, reason = "a test reports a failure by panicking")]
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_types,

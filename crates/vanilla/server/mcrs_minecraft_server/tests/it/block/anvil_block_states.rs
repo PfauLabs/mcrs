@@ -74,7 +74,7 @@ fn section(y: i8, palette: Vec<Tag>) -> Tag {
 
 fn section_with_light(y: i8, palette: Vec<Tag>, sky: u8, block: u8) -> Tag {
     let Tag::Compound(mut section) = section(y, palette) else {
-        unreachable!()
+        panic!()
     };
     section.insert(
         "SkyLight",
@@ -360,7 +360,7 @@ fn overworld_sections_with_blocks(chunk: Chunk) -> Vec<i32> {
 fn a_record_without_y_pos_places_a_section_without_y_at_zero() {
     let stone = block_definitions().block("minecraft:stone").unwrap();
     let Tag::Compound(mut section) = section(5, vec![default_entry(stone)]) else {
-        unreachable!()
+        panic!()
     };
     section.retain(|name, _| name != "Y");
     let chunk =

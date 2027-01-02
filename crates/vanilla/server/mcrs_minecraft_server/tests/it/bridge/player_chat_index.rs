@@ -158,7 +158,7 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
     assert_eq!(after.shared_frames_total - before.shared_frames_total, 1);
     assert_eq!(after.framed_appends_total - before.framed_appends_total, 3);
     let PacketPayload::PlayerChat(chat) = chat_of(&line) else {
-        unreachable!("chat_of makes a PlayerChat");
+        panic!("chat_of makes a PlayerChat");
     };
     for (_, rx, index) in &mut clients {
         let mut decoder = PacketDecoder::new();
@@ -206,7 +206,7 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
     let threshold = CompressionThreshold(256);
     let packet_len = |content: &str| {
         let PacketPayload::PlayerChat(chat) = chat_of(content) else {
-            unreachable!("chat_of makes a PlayerChat");
+            panic!("chat_of makes a PlayerChat");
         };
         let mut out = Vec::new();
         ClientboundPlayerChat {
@@ -258,7 +258,7 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
     mock_connection::run_system(&mut world, dispatch_encode);
 
     let PacketPayload::PlayerChat(chat) = chat_of(&content) else {
-        unreachable!("chat_of makes a PlayerChat");
+        panic!("chat_of makes a PlayerChat");
     };
     for (rx, index) in &mut clients {
         let (frames, wire) = frames_of(rx);

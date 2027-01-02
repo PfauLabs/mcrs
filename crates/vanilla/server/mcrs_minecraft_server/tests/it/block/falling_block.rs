@@ -197,7 +197,7 @@ fn fbk_net_001_requested_sand_falls_to_a_viewer_and_lands_on_the_floor() {
     let seen = &viewer.seen;
     let add = falling_block_add(seen, start.bottom_centre());
     let Seen::Add { id, data, .. } = seen[add] else {
-        unreachable!("the position finds an add");
+        panic!("the position finds an add");
     };
     assert_eq!(
         data,
