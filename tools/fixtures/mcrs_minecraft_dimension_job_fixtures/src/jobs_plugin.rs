@@ -1,11 +1,14 @@
 use bevy_app::{App, First, Last, Plugin};
 use bevy_ecs::message::MessageUpdateSystems;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::world::World;
 use flume::Receiver;
 
 pub(crate) type Job = Box<dyn FnOnce(&mut World) + Send>;
+
+#[derive(SystemSet, Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct TickEndJobs;
 
 #[derive(Resource, Clone)]
 pub(crate) struct JobsPlugin {
@@ -17,7 +20,7 @@ impl Plugin for JobsPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(self.clone());
         app.add_systems(First, run_start_jobs.before(MessageUpdateSystems));
-        app.add_systems(Last, run_end_jobs);
+        app.add_systems(Last, run_end_jobs.in_set(TickEndJobs));
     }
 }
 

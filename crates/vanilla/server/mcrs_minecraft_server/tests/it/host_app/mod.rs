@@ -572,12 +572,7 @@ impl PlayServer {
 
     pub fn player_in(&mut self, dim: Entity, anchor: Entity) -> Option<Entity> {
         let session = self.session_of(anchor)?;
-        let world = self.world_in(dim);
-        world
-            .query_filtered::<(Entity, &Owner), With<Player>>()
-            .iter(world)
-            .find(|(_, owner)| owner.0 == session)
-            .map(|(player, _)| player)
+        player_of(self.world_in(dim), session)
     }
 
     pub fn session_of(&self, anchor: Entity) -> Option<PlayerSession> {
@@ -604,6 +599,14 @@ impl PlayServer {
         let _ = effects.add(effect, &mut Vec::new());
         self.world().entity_mut(player).insert(effects);
     }
+}
+
+pub fn player_of(world: &mut World, session: PlayerSession) -> Option<Entity> {
+    world
+        .query_filtered::<(Entity, &Owner), With<Player>>()
+        .iter(world)
+        .find(|(_, owner)| owner.0 == session)
+        .map(|(player, _)| player)
 }
 
 pub fn tick(app: &mut App) -> Vec<OutboundPlayerPacket> {

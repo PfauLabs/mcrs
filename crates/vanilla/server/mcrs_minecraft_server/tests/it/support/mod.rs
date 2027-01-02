@@ -400,8 +400,11 @@ pub fn write_block(world: &mut World, pos: BlockPos, state: BlockStateId, flags:
 }
 
 pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
-    server.ticks_all(n);
-    std::mem::take(&mut server.world().resource_mut::<Captured>().0)
+    server.ticks_all_to(n, take_captured).1
+}
+
+pub fn take_captured(world: &mut World) -> Vec<Out> {
+    std::mem::take(&mut world.resource_mut::<Captured>().0)
 }
 
 pub fn access_server(access: AccessPlugin) -> PlayServer {
@@ -611,9 +614,8 @@ pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
     .expect("the packet packs")
 }
 
-pub fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
+pub fn add_section(world: &mut World, dimension: Entity, pos: BlockPos) {
     let section_pos = SectionPos::from(pos);
-    let world = server.world();
     if world
         .get::<SectionIndex>(dimension)
         .unwrap()

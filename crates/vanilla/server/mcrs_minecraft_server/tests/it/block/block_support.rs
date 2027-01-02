@@ -28,7 +28,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use serde_json::{Value, json};
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::land_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::{add_section, replies, rows_hold, run_case, test_registries};
 
@@ -89,28 +89,32 @@ impl World {
         };
         let mut server = PlayServer::start(app, ops, 0);
         server.leave_missing_columns_unanswered(server.dim);
-        let (anchor, _) = server.join(Uuid::from_u128(1), "Watcher");
-        let player = server.player(anchor);
+        let anchor = server.admit(server.dim, Uuid::from_u128(1), "Watcher");
+        let session = server.session_of(anchor).unwrap();
+        let (_, dimension) = server.ticks_to(anchor, 3, move |world| {
+            let player = host_app::player_of(world, session).unwrap();
+            world.get::<InDimension>(player).unwrap().0
+        });
         if commands {
-            load_stone_column(&mut server);
+            server.at_tick_start(|world| land_stone_column(world, 0, 0));
         }
-        let world = server.world();
-        let dimension = world.get::<InDimension>(player).unwrap().0;
-        host_app::want_column(world, ColumnPos::from(P));
+        server.at_tick_start(|world| host_app::want_column(world, ColumnPos::from(P)));
         server.ticks_all(1);
-        let mut this = World {
+        let this = World {
             server,
             dimension,
             operator: anchor,
         };
         for y in [BELOW.y, ABOVE.y] {
-            add_section(&mut this.server, dimension, BlockPos::new(P.x, y, P.z));
+            this.server.at_tick_start(move |world| {
+                add_section(world, dimension, BlockPos::new(P.x, y, P.z));
+            });
         }
         this
     }
 
     pub(super) fn state(&mut self, block: &str, values: &[(&str, &str)]) -> BlockStateId {
-        let blocks = self.server.world().resource::<Blocks>();
+        let blocks = &standalone_corpus().0;
         let entry = blocks.block(block).unwrap();
         values
             .iter()
@@ -120,7 +124,8 @@ impl World {
     }
 
     pub(super) fn set(&mut self, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
-        write_block(self.server.world(), pos, state, flags);
+        self.server
+            .at_tick_start(move |world| write_block(world, pos, state, flags));
         self.server.ticks_all(2);
     }
 
@@ -145,25 +150,48 @@ impl World {
         block_at(&mut self.server, self.dimension, pos)
     }
 
+    fn blocks_at<const N: usize>(&mut self, positions: [BlockPos; N]) -> [BlockStateId; N] {
+        blocks_at(&mut self.server, self.dimension, positions)
+    }
+
     fn item_entities(&mut self) -> Vec<(Kind, u8)> {
-        self.server.ticks_all(1);
-        let world = self.server.world();
-        let mut items = world.query_filtered::<(&Kind, &Count), With<Dropped>>();
+        let (_, items) = self.server.ticks_all_to(1, |world| {
+            let mut items = world.query_filtered::<(&Kind, &Count), With<Dropped>>();
+            items
+                .iter(world)
+                .map(|(&kind, count)| (kind, count.get()))
+                .collect()
+        });
         items
-            .iter(world)
-            .map(|(&kind, count)| (kind, count.get()))
-            .collect()
     }
 }
 
 pub(super) fn block_at(server: &mut PlayServer, dimension: Entity, pos: BlockPos) -> BlockStateId {
-    server
-        .world()
-        .get::<SectionIndex>(dimension)
-        .unwrap()
-        .blocks(SectionPos::from(pos))
-        .unwrap()
-        .get_local(LocalPos::from(pos))
+    let [state] = blocks_at(server, dimension, [pos]);
+    state
+}
+
+fn blocks_at<const N: usize>(
+    server: &mut PlayServer,
+    dimension: Entity,
+    positions: [BlockPos; N],
+) -> [BlockStateId; N] {
+    let (_, states) = server.ticks_all_to(1, move |world| states_in(world, dimension, positions));
+    states
+}
+
+pub(super) fn states_in<const N: usize>(
+    world: &bevy_ecs::world::World,
+    dimension: Entity,
+    positions: [BlockPos; N],
+) -> [BlockStateId; N] {
+    let index = world.get::<SectionIndex>(dimension).unwrap();
+    positions.map(|pos| {
+        index
+            .blocks(SectionPos::from(pos))
+            .unwrap()
+            .get_local(LocalPos::from(pos))
+    })
 }
 
 fn one(item: Item) -> Vec<(Kind, u8)> {
@@ -219,14 +247,11 @@ fn sup_veg_002_both_parts_of_a_sunflower_go_with_its_base() {
     let lower = world.state("minecraft:sunflower", &[("half", "lower")]);
     let upper = world.state("minecraft:sunflower", &[("half", "upper")]);
     world.build(&[(BELOW, dirt), (P, lower), (ABOVE, upper)]);
-    assert_eq!([world.block_at(P), world.block_at(ABOVE)], [lower, upper]);
+    assert_eq!(world.blocks_at([P, ABOVE]), [lower, upper]);
 
     world.set(BELOW, BlockStateId::AIR, BlockUpdateFlags::ALL);
 
-    assert_eq!(
-        [world.block_at(P), world.block_at(ABOVE)],
-        [BlockStateId::AIR; 2]
-    );
+    assert_eq!(world.blocks_at([P, ABOVE]), [BlockStateId::AIR; 2]);
     assert_eq!(world.item_entities(), one(Item::Sunflower));
 }
 
@@ -294,15 +319,14 @@ fn sup_veg_002_a_side_neighbour_leaves_a_tall_plant() {
     world.set(P + IVec3::X, stone, BlockUpdateFlags::ALL);
     world.set(ABOVE + IVec3::X, stone, BlockUpdateFlags::ALL);
 
-    assert_eq!([world.block_at(P), world.block_at(ABOVE)], [lower, upper]);
+    assert_eq!(world.blocks_at([P, ABOVE]), [lower, upper]);
 }
 
 const COLUMN: i32 = 8;
 
-fn carpet_column(world: &mut World) -> Vec<BlockStateId> {
-    (0..COLUMN)
-        .map(|height| world.block_at(BlockPos::new(P.x, P.y + height, P.z)))
-        .collect()
+fn carpet_column(world: &mut World) -> [BlockStateId; COLUMN as usize] {
+    let positions = std::array::from_fn(|height| BlockPos::new(P.x, P.y + height as i32, P.z));
+    world.blocks_at(positions)
 }
 
 #[test]
@@ -321,21 +345,19 @@ fn sim_nbr_004_the_chain_limit_of_the_config_stops_a_support_cascade() {
         }
         assert_eq!(
             carpet_column(&mut world),
-            vec![carpet; COLUMN as usize],
+            [carpet; COLUMN as usize],
             "the column stands with {limit:?}"
         );
 
         world.set(BELOW, BlockStateId::AIR, BlockUpdateFlags::ALL);
 
-        let expected: Vec<BlockStateId> = (0..COLUMN)
-            .map(|height| {
-                if height < gone {
-                    BlockStateId::AIR
-                } else {
-                    carpet
-                }
-            })
-            .collect();
+        let expected: [BlockStateId; COLUMN as usize] = std::array::from_fn(|height| {
+            if (height as i32) < gone {
+                BlockStateId::AIR
+            } else {
+                carpet
+            }
+        });
         assert_eq!(
             carpet_column(&mut world),
             expected,
