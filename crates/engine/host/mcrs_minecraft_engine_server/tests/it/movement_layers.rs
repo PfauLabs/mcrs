@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use mcrs_minecraft_engine_server::{InboundRateLimit, ServerNetworkPlugin};
 use mcrs_minecraft_network::RawConnection;
@@ -13,12 +13,15 @@ use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::server::RunningServer;
 
+const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(60);
+
 async fn send_until_disconnected<P: Encode + Packet>(
     connection: &mut RawConnection,
     packet: &P,
     interval: Duration,
 ) -> Text {
-    loop {
+    let deadline = Instant::now() + DISCONNECT_TIMEOUT;
+    while Instant::now() < deadline {
         connection.write_packet_fallible(packet).unwrap();
         connection.flush().unwrap();
         while let Some(received) = connection.try_recv().unwrap() {
@@ -29,6 +32,7 @@ async fn send_until_disconnected<P: Encode + Packet>(
         }
         tokio::time::sleep(interval).await;
     }
+    panic!("no disconnect within {DISCONNECT_TIMEOUT:?}");
 }
 
 fn reason_of<P: Encode + Packet>(
@@ -39,12 +43,8 @@ fn reason_of<P: Encode + Packet>(
     let server = RunningServer::start(network);
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let reason = runtime.block_on(async {
-        tokio::time::timeout(Duration::from_secs(60), async {
-            let mut connection = server.join().await;
-            send_until_disconnected(&mut connection, packet, interval).await
-        })
-        .await
-        .expect("a disconnect within the timeout")
+        let mut connection = server.join().await;
+        send_until_disconnected(&mut connection, packet, interval).await
     });
     server.stop();
     reason
