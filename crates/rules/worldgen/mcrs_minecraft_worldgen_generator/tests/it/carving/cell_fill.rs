@@ -114,7 +114,7 @@ fn beard_at(beard: &Beard, at: IVec3) -> f32 {
         &mut out,
         &mut BeardBuffers::default(),
     );
-    out[0]
+    out.pop().expect("a grid of one point has one sample")
 }
 
 #[test]
