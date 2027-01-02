@@ -451,6 +451,27 @@ impl PlayServer {
         self.send_job(dim, JobPoint::TickEnd, job)
     }
 
+    pub fn on_player<R: Send + 'static>(
+        &self,
+        anchor: Entity,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        self.on_player_in(self.dim, anchor, job)
+    }
+
+    pub fn on_player_in<R: Send + 'static>(
+        &self,
+        dim: Entity,
+        anchor: Entity,
+        job: impl FnOnce(&mut World, Entity) -> R + Send + 'static,
+    ) -> JobAnswer<R> {
+        let session = self.session_of(anchor).expect("the anchor has a session");
+        self.at_tick_start_in(dim, move |world| {
+            let player = player_of(world, session).expect("the player is in the dimension");
+            job(world, player)
+        })
+    }
+
     pub fn join_to<R: Send + 'static>(
         &mut self,
         uuid: Uuid,
