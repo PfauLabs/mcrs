@@ -21,6 +21,7 @@ use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
+use mcrs_minecraft_worldgen_seed_map::StartBuffers;
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_seed_map::base_height;
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, StructureKind};
@@ -329,6 +330,8 @@ mod exhaustive {
             for (dimension_id, structures) in &entry.hardcoded {
                 let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
                     .expect("the structure index");
+                let mut buffers = StartBuffers::default();
+                let mut reader = index.reader(&mut buffers);
                 for structure in structures {
                     let id = frozen
                         .structure_id(&ResourceLocationBuf::read(&structure.id).unwrap())
@@ -341,7 +344,7 @@ mod exhaustive {
                     for case in &structure.cases {
                         let ColumnPos { x, z } = case.chunk;
                         let label = format!("seed {seed} {} at chunk ({x}, {z})", structure.id);
-                        let site = index.site(case.chunk, id);
+                        let site = reader.site(case.chunk, id);
                         assert_eq!(site.is_some(), case.site.is_some(), "{label}: present");
                         cases += 1;
                         let ok = check_site(&label, site, case.site);
@@ -366,6 +369,8 @@ mod exhaustive {
             for (dimension_id, sets) in &entry.selection {
                 let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
                     .expect("the structure index");
+                let mut buffers = StartBuffers::default();
+                let mut reader = index.reader(&mut buffers);
                 for dumped in sets {
                     let set = frozen
                         .set_id(&ResourceLocationBuf::read(&dumped.set).unwrap())
@@ -374,9 +379,9 @@ mod exhaustive {
                     for (chunk, expected) in &dumped.cases {
                         let ColumnPos { x, z } = *chunk;
                         let label = format!("seed {seed} {} at chunk ({x}, {z})", dumped.set);
-                        let ours = index
+                        let ours = reader
                             .selected(set, *chunk)
-                            .map(|id| frozen.structures()[id.0 as usize].id.to_string());
+                            .map(|(id, _)| frozen.structures()[id.0 as usize].id.to_string());
                         assert_eq!(ours, *expected, "{label}");
                         cases += 1;
                         selected += u32::from(ours.is_some());
@@ -397,6 +402,9 @@ mod exhaustive {
                 let index = build_index(&dimension, entry.seed).expect("the structure index");
                 let flipped = build_index(&dimension, entry.seed ^ (0xFFFF << 48))
                     .expect("the structure index");
+                let (mut buffers, mut flipped_buffers) = <(StartBuffers, StartBuffers)>::default();
+                let mut reader = index.reader(&mut buffers);
+                let mut flipped = flipped.reader(&mut flipped_buffers);
                 let mut checked = 0;
                 let hardcoded = entry
                     .hardcoded
@@ -421,7 +429,7 @@ mod exhaustive {
                     for case in structure.cases.iter().take(3) {
                         let label =
                             format!("seed {} {} at {:?}", entry.seed, structure.id, case.chunk);
-                        let expected = index.site(case.chunk, id).expect(&label).position;
+                        let expected = reader.site(case.chunk, id).expect(&label).position;
                         let actual = flipped.site(case.chunk, id).expect(&label).position;
                         assert_eq!(actual, expected, "{label}");
                         checked += 1;
