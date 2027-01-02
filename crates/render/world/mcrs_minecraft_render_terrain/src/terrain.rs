@@ -116,16 +116,6 @@ impl Terrain {
         TerrainDrawEntries::layout(path)
     }
 
-    #[must_use]
-    pub fn view_bind_group_layout(&self) -> &BindGroupLayoutDescriptor {
-        &self.binds.view_layout
-    }
-
-    #[must_use]
-    pub fn draw_bind_group_layout(&self) -> &BindGroupLayoutDescriptor {
-        &self.binds.draw_layout
-    }
-
     pub fn view_bind_group(&self) -> &BindGroup {
         &self.binds.view
     }
