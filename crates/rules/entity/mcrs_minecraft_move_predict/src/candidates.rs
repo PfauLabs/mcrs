@@ -1,7 +1,7 @@
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_collision_query::EntityColliders;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -38,8 +38,8 @@ pub(crate) struct Record {
     pub(crate) explored: bool,
 }
 
-pub(crate) struct Context<'a, W, B> {
-    pub(crate) view: View<'a, W, B>,
+pub(crate) struct Context<'a, W> {
+    pub(crate) view: View<'a, W, NoEntities>,
     pub(crate) pushers: &'a [Pusher],
     pub(crate) kept: &'a KeptChanges,
     pub(crate) limits: &'a Limits,
@@ -83,8 +83,8 @@ struct Trial {
     differs: u64,
 }
 
-pub(crate) fn run_tick<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
+pub(crate) fn run_tick<W: CollisionWorld>(
+    context: &Context<'_, W>,
     record: &mut Record,
     search: Search,
     steps: &mut u32,
@@ -99,8 +99,8 @@ pub(crate) fn run_tick<W: CollisionWorld, B: EntityColliders>(
     Ok(best)
 }
 
-fn run_trials<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
+fn run_trials<W: CollisionWorld>(
+    context: &Context<'_, W>,
     record: &Record,
     trials: &[Trial],
     search: Search,
@@ -155,8 +155,8 @@ struct Score {
     matches: bool,
 }
 
-fn run_trial<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
+fn run_trial<W: CollisionWorld>(
+    context: &Context<'_, W>,
     record: &Record,
     candidate: &mut Candidate,
     steps: &mut u32,
@@ -213,8 +213,8 @@ fn run_trial<W: CollisionWorld, B: EntityColliders>(
     })
 }
 
-fn push_bound<W, B>(
-    context: &Context<'_, W, B>,
+fn push_bound<W: CollisionWorld>(
+    context: &Context<'_, W>,
     tick: &ClientTick,
     start: &PlayerState,
     work: &mut Work,

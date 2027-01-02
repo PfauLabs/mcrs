@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_collision_query::EntityColliders;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::BlockOverlay;
 use mcrs_minecraft_collision_world::CollisionWorld;
@@ -119,9 +119,9 @@ impl Prediction {
         Outcome::default()
     }
 
-    pub fn tick<W: CollisionWorld, B: EntityColliders>(
+    pub fn tick<W: CollisionWorld>(
         &mut self,
-        view: View<'_, W, B>,
+        view: View<'_, W, NoEntities>,
         pushers: &[Pusher],
         tick: &ClientTick,
     ) -> Outcome {
@@ -173,9 +173,9 @@ impl Prediction {
         }
     }
 
-    fn follow<W: CollisionWorld, B: EntityColliders>(
+    fn follow<W: CollisionWorld>(
         &mut self,
-        view: View<'_, W, B>,
+        view: View<'_, W, NoEntities>,
         pushers: &[Pusher],
         tick: &ClientTick,
     ) {
@@ -197,9 +197,9 @@ impl Prediction {
         self.spare = record.start;
     }
 
-    fn predict<W: CollisionWorld, B: EntityColliders>(
+    fn predict<W: CollisionWorld>(
         &mut self,
-        view: View<'_, W, B>,
+        view: View<'_, W, NoEntities>,
         pushers: &[Pusher],
         tick: &ClientTick,
     ) -> Outcome {
@@ -240,9 +240,9 @@ impl Prediction {
         outcome
     }
 
-    fn drop_old_record<W: CollisionWorld, B: EntityColliders>(
+    fn drop_old_record<W: CollisionWorld>(
         &mut self,
-        view: View<'_, W, B>,
+        view: View<'_, W, NoEntities>,
         pushers: &[Pusher],
     ) {
         if self.records.len() <= self.limits.replay_depth {
@@ -340,9 +340,9 @@ impl Prediction {
         Outcome::from(Mode::Coarse)
     }
 
-    fn resync<W: CollisionWorld, B: EntityColliders>(
+    fn resync<W: CollisionWorld>(
         &mut self,
-        view: View<'_, W, B>,
+        view: View<'_, W, NoEntities>,
         tick: &ClientTick,
     ) -> Outcome {
         let Some(position) = tick.reported.position else {
@@ -441,8 +441,8 @@ fn reported_flags(flags: MoveFlags, reported: &Move) -> MoveFlags {
     }
 }
 
-fn replay<W: CollisionWorld, B: EntityColliders>(
-    context: &Context<'_, W, B>,
+fn replay<W: CollisionWorld>(
+    context: &Context<'_, W>,
     records: &mut VecDeque<Record>,
     steps: &mut u32,
     work: &mut Work,
