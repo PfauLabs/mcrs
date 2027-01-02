@@ -10,6 +10,7 @@ use mcrs_minecraft_noise::strata::{AXIS_Y, NO_AXES};
 use mcrs_minecraft_worldgen_density::bounds::{Bounds, node_bounds};
 use mcrs_minecraft_worldgen_density::density_node::{Node, NodeId};
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, SeededPlan, Workspace};
+use mcrs_minecraft_worldgen_density::program_error::ScheduleError;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Term {
@@ -34,7 +35,63 @@ impl ColumnBound {
         key: RouterKey,
         target: NodeId,
         cells: &CellBounds,
-    ) -> Option<Self> {
+    ) -> Result<Option<Self>, ScheduleError> {
+        let len = program.nodes().len();
+        let Some((terms, fixed)) = Self::classify(program, target) else {
+            return Ok(None);
+        };
+
+        let mut needed = vec![false; len];
+        if terms.get(target as usize) == Some(&Term::Exact)
+            && let Some(needed) = needed.get_mut(target as usize)
+        {
+            *needed = true;
+        }
+        for (id, _) in (0..=target)
+            .zip(&terms)
+            .filter(|(_, term)| **term == Term::Varying)
+        {
+            program.node(id).visit_inputs(&mut |dep| {
+                if let Some(needed) = needed.get_mut(dep as usize) {
+                    *needed = true;
+                }
+            });
+        }
+        let mut frontier = Vec::new();
+        let mut lifetimes = Vec::with_capacity(len);
+        for (id, ((term, &bound), &needed)) in (0..).zip(terms.iter().zip(&fixed).zip(&needed)) {
+            let lifetime = match term {
+                Term::Fixed => Lifetime::Fixed(bound),
+                Term::Exact if needed => {
+                    frontier.push(id);
+                    Lifetime::Seeded(frontier.len() - 1)
+                }
+                Term::Exact | Term::Unused => Lifetime::Fixed(Interval::NAI),
+                Term::Banded => Lifetime::Band,
+                Term::Varying => Lifetime::Evaluation,
+            };
+            lifetimes.push(lifetime);
+        }
+
+        let (gather, seeded) = if frontier.is_empty() {
+            (None, Vec::new())
+        } else {
+            let Some(gather) = program.gather(&frontier)? else {
+                return Ok(None);
+            };
+            let seeded = cells.seeded_plans(program, &gather)?;
+            (Some(gather), seeded)
+        };
+        Ok(Some(Self {
+            key,
+            target,
+            gather,
+            seeded: seeded.into_boxed_slice(),
+            lifetimes: lifetimes.into_boxed_slice(),
+        }))
+    }
+
+    fn classify(program: &Program, target: NodeId) -> Option<(Vec<Term>, Vec<Interval>)> {
         let len = program.nodes().len();
         let reached = Self::reached(program, target)?;
         let mut terms = vec![Term::Unused; len];
@@ -76,51 +133,7 @@ impl ColumnBound {
             }
             *terms.get_mut(id as usize)? = term;
         }
-
-        let mut needed = vec![false; len];
-        if terms.get(target as usize) == Some(&Term::Exact) {
-            *needed.get_mut(target as usize)? = true;
-        }
-        for (id, _) in (0..=target)
-            .zip(&terms)
-            .filter(|(_, term)| **term == Term::Varying)
-        {
-            program.node(id).visit_inputs(&mut |dep| {
-                if let Some(needed) = needed.get_mut(dep as usize) {
-                    *needed = true;
-                }
-            });
-        }
-        let mut frontier = Vec::new();
-        let mut lifetimes = Vec::with_capacity(len);
-        for (id, ((term, &bound), &needed)) in terms.iter().zip(&fixed).zip(&needed).enumerate() {
-            let lifetime = match term {
-                Term::Fixed => Lifetime::Fixed(bound),
-                Term::Exact if needed => {
-                    frontier.push(NodeId::try_from(id).ok()?);
-                    Lifetime::Seeded(frontier.len() - 1)
-                }
-                Term::Exact | Term::Unused => Lifetime::Fixed(Interval::NAI),
-                Term::Banded => Lifetime::Band,
-                Term::Varying => Lifetime::Evaluation,
-            };
-            lifetimes.push(lifetime);
-        }
-
-        let (gather, seeded) = if frontier.is_empty() {
-            (None, Vec::new())
-        } else {
-            let gather = program.gather(&frontier)?;
-            let seeded = cells.seeded_plans(program, &gather)?;
-            (Some(gather), seeded)
-        };
-        Some(Self {
-            key,
-            target,
-            gather,
-            seeded: seeded.into_boxed_slice(),
-            lifetimes: lifetimes.into_boxed_slice(),
-        })
+        Some((terms, fixed))
     }
 
     fn reached(program: &Program, target: NodeId) -> Option<Vec<bool>> {
@@ -413,7 +426,7 @@ mod tests {
             .chain_input()
             .and_then(|input| {
                 let key = RouterKey::new(0);
-                ColumnBound::new(&mut program, key, input, &cells)
+                ColumnBound::new(&mut program, key, input, &cells).unwrap()
             })
             .map_or(top, |bound| {
                 bound.first_air_row(

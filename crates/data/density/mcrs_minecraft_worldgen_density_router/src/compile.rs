@@ -20,7 +20,7 @@ use mcrs_minecraft_worldgen_density::end_island::EndIslandParams;
 use mcrs_minecraft_worldgen_density::gradient::GradientParams;
 use mcrs_minecraft_worldgen_density::noise_node::{NoiseFunctionParams, SamplerId};
 use mcrs_minecraft_worldgen_density::program::{Program, drops_offset};
-use mcrs_minecraft_worldgen_density::program_shape_error::ProgramShapeError;
+use mcrs_minecraft_worldgen_density::program_error::{ProgramError, ScheduleError};
 use mcrs_minecraft_worldgen_density::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_worldgen_density_function::{
     BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, DistanceMetric,
@@ -57,7 +57,9 @@ pub enum CompileError {
     #[error("gradient from {from} to {to} has no extent at single precision")]
     GradientExtent { from: i32, to: i32 },
     #[error(transparent)]
-    ProgramShape(#[from] ProgramShapeError),
+    Program(#[from] ProgramError),
+    #[error(transparent)]
+    Schedule(#[from] ScheduleError),
 }
 
 pub(crate) struct Compiler<'a> {
@@ -115,7 +117,7 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    pub(crate) fn into_program(self, roots: Vec<NodeId>) -> Result<Program, ProgramShapeError> {
+    pub(crate) fn into_program(self, roots: Vec<NodeId>) -> Result<Program, ProgramError> {
         let (nodes, axes, ranges, roots) = prune(self.nodes, self.axes, self.node_ranges, roots);
         Program::new(nodes, axes, ranges, roots, self.sampler_table)
     }
