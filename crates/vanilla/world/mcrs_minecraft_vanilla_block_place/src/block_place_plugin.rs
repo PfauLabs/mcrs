@@ -38,7 +38,7 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::PlaceWrite;
 use mcrs_minecraft_swing::SwingAnimation;
-use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Color, Style, Text, TranslateArg};
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
 use mcrs_minecraft_volume::{BlockVolume, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -332,8 +332,8 @@ fn height_message(
     } else {
         ("build.tooLow", *heights.start())
     };
-    let text: Text =
-        Text::translate_args(key, vec![TranslateArg::Number(Tag::Int(limit))]).color(Color::RED);
+    let text: Text = Text::translate_args(key, vec![TranslateArg::Number(Tag::Int(limit))])
+        .styled(Style::new().color(Color::RED));
     to(
         session,
         PacketPayload::SystemChat {

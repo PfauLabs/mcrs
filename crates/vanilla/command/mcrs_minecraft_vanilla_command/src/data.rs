@@ -16,7 +16,7 @@ use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_snbt::{java_double, text_form};
-use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, DimensionView, EntitySnapshot, EntityView, SelectionBuffers, VanillaContext,
     VanillaNodesExt, select,
@@ -202,7 +202,7 @@ fn report(
 
 impl Holder {
     fn query(self, data: TagRef<'_>) -> Text {
-        let data = text_form(data).into_text();
+        let data = Text::text(text_form(data));
         match self {
             Self::Entity(name) => Text::translate("commands.data.entity.query", vec![name, data]),
             Self::Block([x, y, z]) => Text::translate_args(

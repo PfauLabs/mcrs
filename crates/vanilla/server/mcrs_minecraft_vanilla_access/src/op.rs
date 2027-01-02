@@ -8,7 +8,7 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback,
 use mcrs_minecraft_engine_channel::edit_ops;
 use mcrs_minecraft_engine_shared::{EditOps, OpList, OpListEntry};
 use mcrs_minecraft_profile::offline_player_uuid;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 struct OpChange<'a> {
@@ -85,7 +85,7 @@ fn run(
     };
     output.success(
         call.invocation,
-        Text::translate(success, vec![entry.name.into_text()]),
+        Text::translate(success, vec![Text::text(entry.name)]),
         Feedback::SourceAndOperators,
     );
     output.effect(&mut edits, edit);

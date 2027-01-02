@@ -518,7 +518,7 @@ mod tests {
     use mcrs_minecraft_gui_fixtures::gui_test_app::{hold, press};
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_gui_screen::ScreenReplace;
-    use mcrs_minecraft_text::IntoText;
+    use mcrs_minecraft_text::{HoverEvent, Style};
 
     #[test]
     fn trimmed_events_keep_the_scroll_and_stay_bounded() {
@@ -529,7 +529,9 @@ mod tests {
         let open = Some(chat_view::per_page(ChatFocus::Focused));
         for tick in 0..30 {
             log.push(
-                Text::text(format!("m{tick}")).on_hover_show_text("tip"),
+                Text::text(format!("m{tick}")).styled(Style::new().hover(HoverEvent::ShowText {
+                    value: "tip".into(),
+                })),
                 tick,
                 None,
             );
@@ -542,7 +544,9 @@ mod tests {
         assert_eq!(scroll, 5);
         for tick in 30..330 {
             log.push(
-                Text::text(format!("m{tick}")).on_hover_show_text("tip"),
+                Text::text(format!("m{tick}")).styled(Style::new().hover(HoverEvent::ShowText {
+                    value: "tip".into(),
+                })),
                 tick,
                 None,
             );

@@ -4,6 +4,7 @@
 - State: published
 - Labels: crate, text
 - Amended by: RFD 21 (determinations 1, 3, 7 and 9), RFD 52 (the open recursion of determinations 2 and 8, in discussion)
+- Superseded in part by: RFD 92 (the trait `IntoText`)
 
 This RFD splits `mcrs_minecraft_text` into three crates in layer 2 (`wire`). The text node, its
 content and its events stop naming each other. A type parameter carries the recursion instead.
@@ -188,6 +189,9 @@ The maintainer decided these points after the objections review.
 
 ### Crate map
 
+**Superseded in part** by [RFD 92](0092-wire-codecs.md), section "The style of a text": `IntoText` and
+the file `into_text` go away.
+
 | Crate | Files | Public items | Dependencies |
 |---|---|---|---|
 | `mcrs_minecraft_text_content` | 7: `lib`, `text_content`, `translate_arg`, `data_source`, `scoreboard_value_content`, `object_info`, `discriminator` | `TextContent<T>`, `TranslateArg<T>`, `ContentField`, `DataSource`, `ScoreboardValueContent`, `ObjectInfo` | `core`, `nbt`, `profile`, `resource`, `serde` |
@@ -237,6 +241,9 @@ items, entities and dialogs.
   `Serialize`, the hand-written `Deserialize` and `collapse_to_string` of `TextNode` take
   `T` with the bounds above. `text_node.rs` then names no item of `text.rs`.
 
+**Superseded in part** by [RFD 92](0092-wire-codecs.md), section "The style of a text": `IntoText` and
+the file `into_text` go away. `From` makes a text from a string.
+
 The module `into_text` uses `text`, and `text` stops using `into_text`. Three changes do this.
 `Add` and `AddAssign` on `Text` bind `T: Into<Text<I>>`, not `T: IntoText<I>`. The blanket
 implementation of `IntoText` covers each `T: Into<Text<I>>`, so the accepted types do not
@@ -245,6 +252,9 @@ change. `Add` pushes `rhs.into()` to `extra` directly. It does not call
 `From<Cow<'static, str>>` for `Text` move from `into_text.rs` to `text.rs`.
 
 ### Public API changes
+
+**Superseded in part** by [RFD 92](0092-wire-codecs.md), section "The style of a text": the crate does
+not export `IntoText`.
 
 - `TextContent<I>` becomes `TextContent<T>`. `TextContent::map` becomes public.
 - `TranslateArg<I>` becomes `TranslateArg<T>`. A caller writes `TranslateArg<Text>`, not

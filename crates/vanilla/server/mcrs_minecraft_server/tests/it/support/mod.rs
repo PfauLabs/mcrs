@@ -79,7 +79,6 @@ use mcrs_minecraft_server::{
     VanillaItemEntityPlugin,
 };
 use mcrs_minecraft_simulation::CellWrite;
-use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
@@ -445,7 +444,7 @@ pub fn temp_file(prefix: &str, test: &str) -> PathBuf {
 }
 
 pub fn named(key: &'static str, name: &str) -> Text<Named> {
-    Text::translate(key, vec![name.to_owned().into_text()])
+    Text::translate(key, vec![Text::text(name.to_owned())])
 }
 
 pub fn unwrapped(reply: &Text<Named>) -> &Text<Named> {
@@ -520,16 +519,18 @@ pub fn block_definitions() -> &'static BlockDefinitions {
 }
 
 pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
-    use mcrs_minecraft_text::{HoverEvent, IntoText};
-    let mut text = player
-        .to_owned()
-        .into_text()
-        .on_click_suggest_command(format!("/tell {player} "))
-        .insertion(player.to_owned());
+    use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style};
+    let mut text = Text::text(player.to_owned()).styled(
+        Style::new()
+            .click(ClickEvent::SuggestCommand {
+                command: format!("/tell {player} ").into(),
+            })
+            .insertion(player.to_owned()),
+    );
     text.style.hover_event = Some(HoverEvent::ShowEntity {
         id: ResourceKeyBuf::from_location(ResourceLocationBuf::new("minecraft", "player").unwrap()),
         uuid,
-        name: Some(player.to_owned().into_text()),
+        name: Some(Text::text(player.to_owned())),
     });
     text
 }

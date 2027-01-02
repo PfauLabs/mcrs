@@ -19,7 +19,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::{Color, Style};
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRequestsPlugin};
 
@@ -225,12 +225,11 @@ fn a_console_run_reaches_each_operator_with_the_server_name(
         [Text::translate(
             "chat.type.admin",
             vec![
-                "Server".into_text(),
+                Text::text("Server"),
                 difficulty_text("commands.difficulty.success", Difficulty::Hard),
             ],
         )
-        .color(Color::GRAY)
-        .italic()]
+        .styled(Style::new().color(Color::GRAY).italic())]
     );
     assert_eq!(to(guest), []);
 }

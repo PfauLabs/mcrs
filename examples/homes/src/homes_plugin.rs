@@ -26,7 +26,7 @@ use mcrs_minecraft_engine_player_state::{Arrival, TeleportRefusal};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 pub(crate) type Places = BTreeMap<String, DVec3>;
@@ -178,7 +178,7 @@ async fn write_places(file: &Path, places: &Places) -> std::io::Result<()> {
 }
 
 fn failure(text: &str) -> CommandFailure {
-    CommandFailure(text.to_owned().into_text())
+    CommandFailure(Text::text(text.to_owned()))
 }
 
 fn player_of(invocation: &Invocation) -> Result<PlayerSession, CommandFailure> {
@@ -257,7 +257,7 @@ fn set_home(
     };
     saves.get(home)?;
     homes.forget([player]);
-    let message = format!("Home {name} is set").into_text();
+    let message = Text::text(format!("Home {name} is set"));
     output.success(call.invocation, message, Feedback::Source);
     Ok(1)
 }
@@ -346,7 +346,7 @@ fn create_arena(
             });
         }
     }
-    let message = format!("Arena {name} is here").into_text();
+    let message = Text::text(format!("Arena {name} is here"));
     output.success(call.invocation, message, Feedback::SourceAndOperators);
     Ok(1)
 }

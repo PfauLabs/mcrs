@@ -6,7 +6,7 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTarge
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_engine_access::{EditWhitelist, Whitelist, WhitelistEntry};
 use mcrs_minecraft_engine_channel::edit_whitelist;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 #[derive(Clone, Copy)]
@@ -115,7 +115,7 @@ fn change_member(
     };
     output.success(
         call.invocation,
-        Text::translate(success, vec![entry.name.into_text()]),
+        Text::translate(success, vec![Text::text(entry.name)]),
         Feedback::SourceAndOperators,
     );
     output.effect(&mut edits, edit);

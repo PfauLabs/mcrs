@@ -186,7 +186,7 @@ pub fn row_texts(rows: &[Vec<Span>]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_text::{IntoText, TranslateArg};
+    use mcrs_minecraft_text::{ClickEvent, HoverEvent, Style, TranslateArg};
     use mcrs_minecraft_text_flatten::MAX_UNITS;
 
     #[test]
@@ -206,7 +206,10 @@ mod tests {
 
     #[test]
     fn many_runs_under_one_event_store_its_payload_once() {
-        let text = Text::text("§lX".repeat(1000)).on_hover_show_text("tip");
+        let text =
+            Text::text("§lX".repeat(1000)).styled(Style::new().hover(HoverEvent::ShowText {
+                value: "tip".into(),
+            }));
         let mut events = SpanEvents::default();
         let spans =
             text_spans_with_events(&text, &ClientLanguage::default(), 0xFFFF_FFFF, &mut events);
@@ -216,11 +219,15 @@ mod tests {
 
     #[test]
     fn click_event_and_insertion_pass_to_children_and_survive_wrapping() {
-        let text = Text::text("ab")
-            .on_click_suggest_command("/help")
-            .insertion("ins");
-        let mut text = text;
-        text.extra.push(Text::text("cd").insertion("own"));
+        let mut text = Text::text("ab").styled(
+            Style::new()
+                .click(ClickEvent::SuggestCommand {
+                    command: "/help".into(),
+                })
+                .insertion("ins"),
+        );
+        text.extra
+            .push(Text::text("cd").styled(Style::new().insertion("own")));
         let mut events = SpanEvents::default();
         let spans =
             text_spans_with_events(&text, &ClientLanguage::default(), 0xFFFF_FFFF, &mut events);
@@ -240,9 +247,11 @@ mod tests {
 
     #[test]
     fn italic_style_propagates_from_text_and_prevents_span_merging() {
-        let mut text = Text::text("a").italic();
+        let mut text = Text::text("a").styled(Style::new().italic());
         text.extra.push(Text::text("b"));
-        text.extra.push(Text::text("c").not_italic());
+        let mut upright = Text::text("c");
+        upright.style.italic = Some(false);
+        text.extra.push(upright);
         let spans = text_spans(&text, &ClientLanguage::default(), 0xFFFF_FFFF);
         assert_eq!(spans.len(), 3);
         assert_eq!(spans[0].style.slant, Slant::Italic);

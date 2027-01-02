@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: crate, text
+- Superseded in part by: RFD 92 (the trait `IntoText`)
 
 This RFD replaces the crate cut of RFD 12. `mcrs_minecraft_text` stays one crate. Nine small
 files move into the file of the type that uses them, `color.rs` moves into `style.rs`, and `src/`
@@ -358,6 +359,9 @@ line. `mcrs_minecraft_text` does not re-export `RawText` (RFD 12, determination 
   it.
 - **A crate for `IntoText`.** It is an upper part, and 20 crates hold `Text` without it. It is
   one extension trait. A crate for one helper is not allowed.
+
+**Superseded in part** by [RFD 92](0092-wire-codecs.md), section "The style of a text": the crate has
+no `IntoText`, so the two options above about this trait do not apply.
 
 ## Open questions
 

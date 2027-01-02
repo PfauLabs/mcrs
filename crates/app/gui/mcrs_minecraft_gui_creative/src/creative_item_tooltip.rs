@@ -14,7 +14,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{Color, Style, Text};
 
 use crate::creative_screen_draw::{CreativeLayer, ENTRY_SIZE};
 use crate::creative_screen_state::CreativeScreenState;
@@ -141,15 +141,15 @@ fn push_added_parts(
     if added == AddedParts::None {
         return;
     }
-    let tabs = content
-        .tabs_holding(stack)
-        .map(|tab| Text::translate(tab.title_key(), Vec::new()).color(Color::BLUE));
+    let tabs = content.tabs_holding(stack).map(|tab| {
+        Text::translate(tab.title_key(), Vec::new()).styled(Style::new().color(Color::BLUE))
+    });
     parts.extend(tabs);
     if let AddedParts::TabsAndTags { entry } = added {
         let query = SearchQuery::new(search_text);
-        let tags = content
-            .search_tags(entry, &query)
-            .map(|tag| Text::text(format!("#{tag}")).color(Color::DARK_PURPLE));
+        let tags = content.search_tags(entry, &query).map(|tag| {
+            Text::text(format!("#{tag}")).styled(Style::new().color(Color::DARK_PURPLE))
+        });
         parts.extend(tags);
     }
 }

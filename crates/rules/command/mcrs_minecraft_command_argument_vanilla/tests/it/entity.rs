@@ -11,7 +11,7 @@ use mcrs_minecraft_command_argument_vanilla::{
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use uuid::Uuid;
 
 fn parsed(argument: &EntityArgument, input: &str) -> Result<(), SyntaxError<EntityError>> {
@@ -337,7 +337,7 @@ fn a_search_fails_for_a_missing_predicate_or_a_source_without_selectors() {
         error.text("@e[predicate=x]"),
         Text::translate(
             "argument.resource.not_found",
-            vec!["minecraft:x".into_text(), "minecraft:predicate".into_text()],
+            vec![Text::text("minecraft:x"), Text::text("minecraft:predicate")],
         )
     );
     assert!(out.is_empty());

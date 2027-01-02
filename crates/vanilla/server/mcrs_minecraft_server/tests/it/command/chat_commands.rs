@@ -10,7 +10,7 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::{Color, Style};
 
 #[derive(Debug, PartialEq)]
 enum Outcome {
@@ -192,7 +192,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             client = SignedClient::join();
         }
         let replies = chats(&sent);
-        let refused = replies.contains(&reply(SIGNATURE).color(Color::RED));
+        let refused = replies.contains(&reply(SIGNATURE).styled(Style::new().color(Color::RED)));
         let runs = sent.iter().any(|packet| {
             matches!(
                 packet,

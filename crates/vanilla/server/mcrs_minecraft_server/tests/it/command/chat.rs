@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChat, ServerboundChatSessionUpdate,
 };
 use mcrs_minecraft_registries::{CurrentRegistries, Named};
-use mcrs_minecraft_text::{IntoText, TextContent};
+use mcrs_minecraft_text::TextContent;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -112,7 +112,7 @@ fn a_chat_line_of_an_unlisted_player_names_no_profile() {
             _ => None,
         })
         .collect();
-    assert_eq!(heard, ["hello".to_owned().into_text()]);
+    assert_eq!(heard, [Text::text("hello".to_owned())]);
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
     struct Speaker(Option<Entity>);
     fn censor(mut event: On<ChatEvent>, mut commands: Commands) {
         commands.insert_resource(Speaker(event.player));
-        event.content = "***".to_owned().into_text();
+        event.content = "***".into();
     }
     let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
@@ -140,7 +140,7 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
             (chat.content.as_str(), shown)
         })
         .collect();
-    assert_eq!(heard, [("hello", Some("***".to_owned().into_text()))]);
+    assert_eq!(heard, [("hello", Some(Text::text("***".to_owned())))]);
     let player = server.player(sender);
     assert_eq!(server.world().resource::<Speaker>().0, Some(player));
 }

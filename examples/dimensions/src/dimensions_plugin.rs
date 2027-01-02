@@ -27,7 +27,7 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries, ResolveError, Resolver};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_save::Autosave;
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
@@ -67,7 +67,7 @@ impl Plugin for DimensionsPlugin {
 struct Visitor(PlayerSession);
 
 fn failure(text: &str) -> CommandFailure {
-    CommandFailure(text.to_owned().into_text())
+    CommandFailure(Text::text(text.to_owned()))
 }
 
 fn visit_island(
@@ -282,7 +282,7 @@ fn tell_answer(answer: On<DimensionAnswer>, asked: Query<&AskedBy>, mut reply: C
     };
     match &answer.result {
         Ok(outcome) => {
-            let message = format!("{}: {outcome:?}", answer.key).into_text();
+            let message = Text::text(format!("{}: {outcome:?}", answer.key));
             reply.success(invocation, message, Feedback::Source);
         }
         Err(error) => reply.fail(invocation, failure(&format!("{}: {error}", answer.key))),

@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::{Color, HoverEvent, Style};
 
 use crate::chat::{
     ChatInput, ChatMessage, ChatOptions, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer,
@@ -159,8 +159,7 @@ pub(crate) fn on_player_chat(
         messages.write(ChatMessage {
             text: decorate(
                 Text::translate("chat.validation_error", vec![])
-                    .color(Color::RED)
-                    .italic(),
+                    .styled(Style::new().color(Color::RED).italic()),
             ),
             tag: Some(Tag::Error),
             origin: MessageOrigin::Player,
@@ -178,7 +177,7 @@ pub(crate) fn on_player_chat(
             };
             unsigned
         }
-        (_, None) => packet.body.content.0.to_owned().into_text(),
+        (_, None) => Text::text(packet.body.content.0.to_owned()),
     };
     messages.write(ChatMessage {
         text: decorate(content),
@@ -196,14 +195,19 @@ fn filtered(body: &str, mask: &FilterMask) -> Text<Named> {
         if run.is_empty() {
             return;
         }
-        let part = std::mem::take(run).into_text();
+        let part = Text::text(std::mem::take(run));
         let part = if hidden {
-            part.color(Color::DARK_GRAY)
-                .on_hover_show_text(Text::translate("chat.filtered", vec![]))
+            part.styled(
+                Style::new()
+                    .color(Color::DARK_GRAY)
+                    .hover(HoverEvent::ShowText {
+                        value: Text::translate("chat.filtered", vec![]),
+                    }),
+            )
         } else {
             part
         };
-        *text = std::mem::take(text).add_child(part);
+        *text = std::mem::take(text).child(part);
     };
     for c in body.chars() {
         let units = c.len_utf16();

@@ -4,7 +4,7 @@ use mcrs_minecraft_command::{
     ErrorText, ResourceError, identifier_text, snbt_text, span_text, string_text,
 };
 use mcrs_minecraft_snbt::SnbtError;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
@@ -81,7 +81,7 @@ impl ErrorText for EntityError {
             SelectorMissing => Text::translate("argument.entity.selector.missing", vec![]),
             SelectorUnknown(kind) => Text::translate(
                 "argument.entity.selector.unknown",
-                vec![format!("@{kind}").into_text()],
+                vec![Text::text(format!("@{kind}"))],
             ),
             EntityInvalid => Text::translate("argument.entity.invalid", vec![]),
             OptionsUnknown(name) => Text::translate(

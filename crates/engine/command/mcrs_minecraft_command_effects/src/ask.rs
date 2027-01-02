@@ -6,7 +6,7 @@ use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_command::{WireArgument, text_matches};
 use mcrs_minecraft_command_context::{Handler, Invocation, NotLoaded};
 use mcrs_minecraft_keys::command_argument_type as parser;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
 use std::convert::Infallible;
 
@@ -154,12 +154,12 @@ impl<'a, T: Input> Ask<'a, T> {
         self.push(text.as_ref(), || None);
     }
 
-    pub fn suggest_with<D: IntoText>(
+    pub fn suggest_with<D: Into<Text>>(
         &mut self,
         text: impl AsRef<str>,
         tooltip: impl FnOnce() -> D,
     ) {
-        self.push(text.as_ref(), || Some(tooltip().into_text()));
+        self.push(text.as_ref(), || Some(tooltip().into()));
     }
 
     pub fn suggest_all(&mut self, texts: impl IntoIterator<Item = impl AsRef<str>>) {

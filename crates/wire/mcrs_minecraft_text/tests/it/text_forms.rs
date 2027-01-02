@@ -1,8 +1,6 @@
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::{encode_wire, to_nbt_tag};
-use mcrs_minecraft_text::{
-    Color, IntoText, NamedColor, RgbColor, ScoreboardValueContent, Text, TextContent,
-};
+use mcrs_minecraft_text::{Color, NamedColor, RgbColor, ScoreboardValueContent, Text, TextContent};
 use mcrs_minecraft_wire::Decode;
 
 fn coloured(text: &'static str, color: Color) -> Text {
@@ -95,10 +93,10 @@ fn every_way_to_add_a_child_appends_it_after_the_others() {
     assigned += "c";
     assert_eq!(assigned, children(&["a", "b", "c"]));
 
-    let chained: Text = assigned.add_child("d");
+    let chained: Text = assigned.child("d");
     assert_eq!(chained, children(&["a", "b", "c", "d"]));
 
-    let from_str: Text = "root".add_child(Text::text("a"));
+    let from_str: Text = Text::from("root").child(Text::text("a"));
     assert_eq!(from_str, children(&["a"]));
 }
 

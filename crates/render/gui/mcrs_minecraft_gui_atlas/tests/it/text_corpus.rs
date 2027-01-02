@@ -1,6 +1,6 @@
 use mcrs_minecraft_font::{Span, Wrap, row_texts, text_spans, wrap};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::{Color, Style};
 
 use crate::corpus::{corpus_font, corpus_language};
 
@@ -8,9 +8,12 @@ use crate::corpus::{corpus_font, corpus_language};
 fn a_translation_takes_the_colour_of_its_component_and_its_arguments_keep_theirs() {
     let text = Text::translate(
         "chat.type.text",
-        vec!["Alex".color(Color::GOLD), "hi".into_text()],
+        vec![
+            Text::from("Alex").styled(Style::new().color(Color::GOLD)),
+            Text::text("hi"),
+        ],
     )
-    .color(Color::GRAY);
+    .styled(Style::new().color(Color::GRAY));
     let spans = text_spans(&text, corpus_language().unwrap(), 0xFFFF_FFFF);
     assert_eq!(
         spans,

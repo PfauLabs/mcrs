@@ -13,7 +13,7 @@ use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_text::Color;
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::Style;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text::TranslateArg;
 
@@ -25,13 +25,13 @@ pub(crate) fn advanced_parts(visible: &Visible<'_>, parts: &mut Vec<Text>) {
     }
     let view = visible.view;
     if let Some(item) = view.table().name(view.kind().0) {
-        parts.push(Text::text(item.to_string()).color(Color::DARK_GRAY));
+        parts.push(Text::text(item.to_string()).styled(Style::new().color(Color::DARK_GRAY)));
     }
     let components = effective_components(view);
     if components > 0 {
         let count = i64::try_from(components).unwrap_or(i64::MAX);
         let part = Text::translate_args("item.components", vec![TranslateArg::from(count)]);
-        parts.push(part.color(Color::DARK_GRAY));
+        parts.push(part.styled(Style::new().color(Color::DARK_GRAY)));
     }
 }
 

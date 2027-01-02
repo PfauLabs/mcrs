@@ -7,7 +7,7 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input};
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_engine_tick::{PaceEdit, TICK_SAMPLES, TickState, TickTiming};
-use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
 const RUN_TIME: TimeArgument = TimeArgument {
@@ -98,26 +98,26 @@ pub(crate) fn query_messages(pace: TickState, timing: TickTiming) -> [Text; 3] {
         Text::translate(
             "commands.tick.query.rate.sprinting",
             vec![
-                rate_text(pace.rate()).into_text(),
-                millis_text(average).into_text(),
+                Text::text(rate_text(pace.rate())),
+                Text::text(millis_text(average)),
             ],
         )
     } else {
         Text::translate(
             "commands.tick.query.rate.running",
             vec![
-                rate_text(pace.rate()).into_text(),
-                millis_text(average).into_text(),
-                millis_text(pace.target_nanos()).into_text(),
+                Text::text(rate_text(pace.rate())),
+                Text::text(millis_text(average)),
+                Text::text(millis_text(pace.target_nanos())),
             ],
         )
     };
     let percentiles = Text::translate_args(
         "commands.tick.query.percentiles",
         vec![
-            TranslateArg::Text(millis_text(timing.median_nanos).into_text()),
-            TranslateArg::Text(millis_text(timing.p95_nanos).into_text()),
-            TranslateArg::Text(millis_text(timing.p99_nanos).into_text()),
+            TranslateArg::Text(Text::text(millis_text(timing.median_nanos))),
+            TranslateArg::Text(Text::text(millis_text(timing.p95_nanos))),
+            TranslateArg::Text(Text::text(millis_text(timing.p99_nanos))),
             i32::try_from(TICK_SAMPLES).unwrap_or(i32::MAX).into(),
         ],
     );
@@ -147,7 +147,7 @@ fn resolve(change: TickChange, pace: TickState) -> Result<Change, CommandFailure
             edit: ServerEdit::Pace(PaceEdit::TickRate { rate }),
             message: Text::translate(
                 "commands.tick.rate.success",
-                vec![rate_text(rate).into_text()],
+                vec![Text::text(rate_text(rate))],
             ),
             result: rate as i32,
         }),
@@ -241,7 +241,7 @@ mod tests {
     fn texts(values: &[&str]) -> Vec<mcrs_minecraft_text::TranslateArg> {
         values
             .iter()
-            .map(|value| TranslateArg::Text(value.to_string().into_text()))
+            .map(|value| TranslateArg::Text(Text::text(value.to_string())))
             .collect()
     }
 

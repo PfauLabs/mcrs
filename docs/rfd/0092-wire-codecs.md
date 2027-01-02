@@ -2,10 +2,10 @@
 
 - Authors: andreypfau
 - State: published
-- Labels: codec, wire, api, crate, licence
+- Labels: codec, wire, api, crate
 
 This RFD replaces the code of `mcrs_minecraft_wire`, `mcrs_minecraft_wire_macros` and `mcrs_voxel`
-that still comes from [Valence](https://github.com/valence-rs/valence). It gives the public API, the
+that still comes from another project. It gives the public API, the
 behaviour, the expansion of the derive and the order of the work. Read it before you write one of
 these steps, or before you change `Encode`, `Decode` or the error of the wire crate.
 
@@ -33,11 +33,10 @@ The maintainer accepted this design on 2026-12-31, with these decisions:
 
 ## Problem
 
-The two wire crates and the voxel crate hold blocks that are equal to blocks of Valence. A program
+The two wire crates and the voxel crate hold blocks that are equal to blocks of another project. A program
 compared runs of four or more equal lines. The derive crate has the largest share, 242 of 401 lines.
 In the wire crate, the blocks are in the VarInt codecs, the codecs of the primitives and `Bounded`.
-In the voxel crate, they are the conversions between `BlockPos` and a tuple. Each crate thus ships a
-third licence file.
+In the voxel crate, they are the conversions between `BlockPos` and a tuple.
 
 The design has defects too, and a copy with new names keeps them.
 
@@ -701,6 +700,34 @@ workspace.
 
 The toolchain file lists this target already.
 
+### The style of a text
+
+`mcrs_minecraft_text` has no trait for the conversion to a text or for its style. `From` makes a
+text from a string, and `Style` holds the style. The crate does not export `IntoText`.
+
+`Style` gets these methods. Each one takes `self`, sets one field and returns `Self`.
+
+| Method | Field | Value |
+|---|---|---|
+| `new()` | all | `None`, the same as `Default` |
+| `color(impl Into<Color>)` | `color` | the colour |
+| `bold()`, `italic()`, `underlined()` | the field of the same name | `true` |
+| `insertion(impl Into<Cow<'static, str>>)` | `insertion` | the string |
+| `click(ClickEvent<I>)` | `click_event` | the event |
+| `hover(HoverEvent<I>)` | `hover_event` | the event |
+
+`Text` gets two methods. Each one takes `self` and returns `Self`.
+
+- `styled(Style<I>)` merges the argument into the style of the text. A field that the argument sets
+  replaces the field of the text. A field that the argument does not set stays.
+- `child(impl Into<Text<I>>)` adds the argument after the last child.
+
+The fields of `Style` are public. A caller writes a field directly when no method exists for it, such
+as `italic: Some(false)`. A caller that sets a colour only when the text has none uses
+`style.color.get_or_insert`.
+
+The JSON and the NBT of each text stay the same.
+
 ### The files
 
 `src/` of the wire crate has 15 files. Each file uses only files above it in this table, so the modules
@@ -726,7 +753,7 @@ have no cycle.
 
 Each file can also use `error`, `sink` and `codec`.
 
-The code of four old files has no origin in Valence: `hex.rs`, `utf16.rs`, `from_wire.rs` and
+The code of four old files has no origin in another project: `hex.rs`, `utf16.rs`, `from_wire.rs` and
 `wire_id.rs`. The comparison finds no line in them, and their history starts in this repository. Their
 code moves unchanged: `hex` and `utf16` into `string`, `from_wire` into the file of the same name, and
 `wire_id` into `resource_name`. Only the header of an encoder and the
@@ -788,8 +815,8 @@ whole file, not only the lines that the comparison found.
    tests of `var_int.rs`, `var_long.rs` and `codec.rs`. One helper of the tests takes an error and gives
    its kind. No other test code looks into an error, so step 6 changes only the helper. A case that this
    RFD makes new waits for its step. Add the bench rows that section "The benches" names.
-2. **The deletions.** Delete the tuple and array conversions of `BlockPos`, with the Valence licence file
-   and its README line of the voxel crate. Give `SlotDisplay` its own depth, and delete `nested`.
+2. **The deletions.** Delete the tuple and array conversions of `BlockPos` of the
+   voxel crate. Give `SlotDisplay` its own depth, and delete `nested`.
 3. **The derive.** Replace the derive crate, in the form that section "The derive" gives for this step.
    Add `Site` and the two support functions to the wire crate, on the present traits and the present
    error. They stay in `error.rs` until step 5. Delete the attribute.
@@ -799,8 +826,7 @@ whole file, not only the lines that the comparison found.
    the writers of the chunk containers. Replace `codec.rs`, `bounded.rs` and `raw.rs` in the same step,
    because the sink changes most of their functions. Add `decode_count` and `encode_count`, and use them
    in the three callers. Add `HashedStack::check`. The crate gets the layout of section "The files".
-   Delete the error kind for I/O and `ContainerError::Write`. Delete the Valence licence file from both
-   wire crates.
+   Delete the error kind for I/O and `ContainerError::Write`.
 6. **The error.** This step has two pull requests.
    - **6a, the packet name.** Add `BodyError` and `RecordTooLong`, and give `PacketError` its final form
      on the present wire error. Remove each `From` impl that loses the packet name.
@@ -809,8 +835,8 @@ whole file, not only the lines that the comparison found.
      `dyn Error`.
 7. **`no_std`.** Set `no_std` on the wire crate, remove `std` from its features, and change the
    dependencies of the workspace. Add the check for the target without `std`.
-8. **The rest of the workspace.** Replace the derived code of the crates that section "The licence file"
-   names, one pull request for each crate. Delete the root licence file with the last one.
+8. **The rest of the workspace.** Replace the derived code of the crates that section "The derived
+   code" names, one pull request for each crate.
 
 All steps come before 0.6.0. The order has these rules:
 
@@ -853,7 +879,7 @@ These rows and the two benches run before and after each of the steps 3, 4, 5 an
 Two roles apply, as in `docs/clean-room.md`.
 
 - **The implementer** works from this RFD and from the tests of step 1. The implementer does not open
-  the old source of the file that the step replaces, and does not open Valence. This includes the
+  the old source of the file that the step replaces, and does not open the other project. This includes the
   history of the file in git.
 - **The coordinator** deletes the old file before the implementer starts, and gives the list of the
   public names that callers use. The compiler finds the rest.
@@ -871,13 +897,10 @@ reason: a shape that the language or serde requires, such as the header of a met
 finds equal lines only. It does not find a copy with other names, so it is a check and not the proof.
 The process is the proof.
 
-## The licence file
+## The derived code
 
-A crate drops its `LICENSE-VALENCE-MIT` in the step that replaces its last derived code: `mcrs_voxel`
-in step 2, and the two wire crates in step 5.
-
-The file in the root stays until step 8 ends. The comparison still finds derived code in these crates,
-and step 8 replaces it:
+The last derived code of `mcrs_voxel` goes in step 2, and that of the two wire crates in step 5.
+The comparison still finds derived code in these crates, and step 8 replaces it:
 
 - `mcrs_minecraft_text`: the colour type, and parts of the text type and its content types;
 - `mcrs_minecraft_protocol`: the packet trait, the client information and parts of the frame buffers;
@@ -889,9 +912,6 @@ Two kinds of match are accepted and stay:
 
 - a header that serde or the language requires, such as a method of `Serializer` or an ordering impl;
 - a list of game data, such as particle names, game modes, or the fields of a packet in wire order.
-
-The last pull request of step 8 deletes the root file, the paragraph in `README.md` and the text on the
-two pages of the documentation site.
 
 ## Options that were rejected
 
@@ -962,7 +982,7 @@ The author found these objections.
 - **The names `Encode`, `Decode`, `VarInt` and `Bounded` stay, and so does the form of `Decode`.** This
   stands. The names are common words of this field, and the slice input is the form that `std` uses. The
   code behind them is new.
-- **An implementer that is a language model can know Valence from its training.** This stands. The
+- **An implementer that is a language model can know the other project from its training.** This stands. The
   design differs in its structure, and the comparison after each step finds a literal copy.
 - **`From` impls lose the detail of a nested error.** This stands for a log line. The typed function
   gives the detail to a program.

@@ -42,7 +42,7 @@ The server raises `ChatEvent` before it sends a chat line of a player or a messa
 | `deliveries` | who gets the message and in which chat type; a chat line has one delivery to all players, and `/msg` has one for each recipient and one for each copy to the sender |
 | `cancelled` | set it to `true` and nobody gets the message |
 
-`Text` is the styled text type of the protocol, so a line can carry colors and components. To make a `Text` from a string, use `into_text()`, as the tests do.
+`Text` is the styled text type of the protocol, so a line can carry colors and components. To make a `Text` from a string, use `Text::text`.
 
 ## Which lines raise the event
 

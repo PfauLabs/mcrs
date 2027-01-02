@@ -10,7 +10,7 @@ use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_equipment::ModifierDisplay;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_text::Color;
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::Style;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text::TranslateArg;
 use serde::Deserialize;
@@ -37,7 +37,7 @@ pub(crate) fn attribute_parts(
         if shown.peek().is_some() {
             parts.push(Text::default());
             let header = format!("item.modifiers.{}", group.name());
-            parts.push(Text::translate(header, Vec::new()).color(Color::GRAY));
+            parts.push(Text::translate(header, Vec::new()).styled(Style::new().color(Color::GRAY)));
         }
         for modifier in shown {
             if let ModifierDisplay::Override(tape) = modifier.display {
@@ -61,7 +61,11 @@ fn default_part(modifier: &AttributeModifier<'_>, attack: AttackBases) -> Option
     );
     if base.is_some() {
         let equals = line("equals", operation, shown, name);
-        return Some(Text::text(" ").color(Color::DARK_GREEN).add_child(equals));
+        return Some(
+            Text::text(" ")
+                .styled(Style::new().color(Color::DARK_GREEN))
+                .child(equals),
+        );
     }
     let (kind, number, change) = if value > 0.0 {
         ("plus", shown, Change::Increase)
@@ -70,7 +74,10 @@ fn default_part(modifier: &AttributeModifier<'_>, attack: AttackBases) -> Option
     } else {
         return None;
     };
-    Some(line(kind, operation, number, name).color(change_color(attribute, change)))
+    Some(
+        line(kind, operation, number, name)
+            .styled(Style::new().color(change_color(attribute, change))),
+    )
 }
 
 fn line(kind: &str, operation: u8, number: f64, name: Text) -> Text {

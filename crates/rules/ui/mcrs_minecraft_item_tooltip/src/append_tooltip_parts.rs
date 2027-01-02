@@ -17,7 +17,7 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Color;
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::Style;
 use mcrs_minecraft_text::Text;
 use serde::Deserialize;
 
@@ -63,9 +63,8 @@ pub fn append_tooltip_parts(
     if visible.shows(LORE) {
         parts.extend(lore_lines(&visible.view).map(|line| {
             Text::default()
-                .color(Color::DARK_PURPLE)
-                .italic()
-                .add_child(line)
+                .styled(Style::new().color(Color::DARK_PURPLE).italic())
+                .child(line)
         }));
     }
     if let Some(modifiers) = visible.held::<AttributeModifiers<'_>>() {
@@ -73,13 +72,17 @@ pub fn append_tooltip_parts(
     }
     let unbreakable: Option<Unbreakable> = visible.held();
     if unbreakable.is_some() {
-        parts.push(Text::translate("item.unbreakable", Vec::new()).color(Color::BLUE));
+        parts.push(
+            Text::translate("item.unbreakable", Vec::new()).styled(Style::new().color(Color::BLUE)),
+        );
     }
     if inputs.detail == TooltipDetail::Advanced {
         advanced_parts(&visible, parts);
     }
     if inputs.availability == ItemAvailability::Disabled {
-        parts.push(Text::translate("item.disabled", Vec::new()).color(Color::RED));
+        parts.push(
+            Text::translate("item.disabled", Vec::new()).styled(Style::new().color(Color::RED)),
+        );
     }
 }
 
@@ -140,10 +143,10 @@ fn head_name(view: StackWithTable<'_, ItemTable>) -> Option<Text> {
 pub(crate) fn name_part(stack: &ItemStack, items: &ItemTable) -> Text {
     let view = StackWithTable::new(stack, items);
     let part = Text::default()
-        .color(rarity_color(view))
-        .add_child(item_name(stack, items).unwrap_or_default());
+        .styled(Style::new().color(rarity_color(view)))
+        .child(item_name(stack, items).unwrap_or_default());
     match view.value(CUSTOM_NAME) {
-        Some(_) => part.italic(),
+        Some(_) => part.styled(Style::new().italic()),
         None => part,
     }
 }
@@ -210,8 +213,10 @@ fn profile_part(view: &StackWithTable<'_, ItemTable>) -> Option<Text> {
         ValueView::of(record.field(2).ok()?),
         Ok(ValueView::Elements(elements)) if elements.len() == 0
     );
-    (no_properties && name != id)
-        .then(|| Text::translate("component.profile.dynamic", Vec::new()).color(Color::GRAY))
+    (no_properties && name != id).then(|| {
+        Text::translate("component.profile.dynamic", Vec::new())
+            .styled(Style::new().color(Color::GRAY))
+    })
 }
 
 const PAINTING: ResourceLocation<'static> = rl!("minecraft:painting");
@@ -223,5 +228,7 @@ pub(crate) fn random_painting_part(visible: &Visible<'_>) -> Option<Text> {
         && visible.shows(ComponentType(
             DataComponentType::PaintingVariant.id().number(),
         ));
-    random.then(|| Text::translate("painting.random", Vec::new()).color(Color::GRAY))
+    random.then(|| {
+        Text::translate("painting.random", Vec::new()).styled(Style::new().color(Color::GRAY))
+    })
 }

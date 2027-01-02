@@ -7,7 +7,7 @@ use mcrs_minecraft_command_coordinate::{ColumnCoordinates, ColumnPosArgument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, ColumnTicket};
 use mcrs_minecraft_engine_player_state::MAX_XZ_BLOCKS;
-use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
 use mcrs_voxel::{ColumnPos, SectionPos};
 use std::collections::BTreeSet;
@@ -115,7 +115,7 @@ impl ColumnRange {
 }
 
 fn chunk_text(column: ColumnPos) -> TranslateArg {
-    TranslateArg::Text(format!("[{}, {}]", column.x, column.z).into_text())
+    TranslateArg::Text(Text::text(format!("[{}, {}]", column.x, column.z)))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -193,15 +193,14 @@ struct Site {
 
 fn site(context: &VanillaContext, invocation: &Invocation) -> Result<Site, CommandFailure> {
     let source = context.source(&invocation.source)?;
-    let dimension = TranslateArg::Text(
+    let dimension = TranslateArg::Text(Text::text(
         context
             .targets()
             .dimensions
             .get(source.dimension)
             .map(|entry| entry.key.location().to_string())
-            .unwrap_or_default()
-            .into_text(),
-    );
+            .unwrap_or_default(),
+    ));
     Ok(Site {
         position: source.position,
         dimension,
@@ -301,14 +300,14 @@ fn list_message(forced: &ForcedColumns, dimension: TranslateArg) -> (Text, i32) 
         0 => Text::translate_args("commands.forceload.added.none", vec![dimension]),
         1 => Text::translate_args(
             "commands.forceload.list.single",
-            vec![dimension, TranslateArg::Text(list.into_text())],
+            vec![dimension, TranslateArg::Text(Text::text(list))],
         ),
         _ => Text::translate_args(
             "commands.forceload.list.multiple",
             vec![
                 count.into(),
                 dimension,
-                TranslateArg::Text(list.into_text()),
+                TranslateArg::Text(Text::text(list)),
             ],
         ),
     };

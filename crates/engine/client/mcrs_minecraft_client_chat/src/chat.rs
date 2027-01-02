@@ -19,7 +19,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggesti
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::{Color, Style};
 
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_world::GuiTick;
@@ -44,13 +44,12 @@ impl DebugFeedback {
     #[must_use]
     pub fn text(self) -> Text<Named> {
         Text::text("")
-            .add_child(
+            .child(
                 Text::translate("debug.prefix", vec![])
-                    .color(Color::YELLOW)
-                    .bold(),
+                    .styled(Style::new().color(Color::YELLOW).bold()),
             )
-            .add_child(" ".into_text())
-            .add_child(Text::translate(self.0, vec![]))
+            .child(Text::text(" "))
+            .child(Text::translate(self.0, vec![]))
     }
 }
 

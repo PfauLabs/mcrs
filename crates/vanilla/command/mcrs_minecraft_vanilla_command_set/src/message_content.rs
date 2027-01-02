@@ -2,7 +2,7 @@ use crate::{DeadPlayers, SelectionBuffers, VanillaContext, select};
 use mcrs_minecraft_command_argument_vanilla::{MessagePart, MessageText, PartError, Selector};
 use mcrs_minecraft_command_context::{CommandFailure, Invocation};
 use mcrs_minecraft_engine_channel::SourceState;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::{Color, Style, Text};
 
 pub fn join_names(mut names: impl ExactSizeIterator<Item = Text>) -> Text {
     if names.len() == 1
@@ -13,9 +13,9 @@ pub fn join_names(mut names: impl ExactSizeIterator<Item = Text>) -> Text {
     let mut joined = Text::text("");
     for (index, name) in names.enumerate() {
         if index > 0 {
-            joined = joined.add_child(", ".color(Color::GRAY));
+            joined = joined.child(Text::from(", ").styled(Style::new().color(Color::GRAY)));
         }
-        joined = joined.add_child(name);
+        joined = joined.child(name);
     }
     joined
 }
@@ -47,11 +47,11 @@ pub fn message_content(
             content = Some(match (content.take(), part) {
                 (None, MessagePart::Text(text)) => Text::text(text.to_owned()),
                 (Some(content), MessagePart::Text(text)) => {
-                    content.add_child(Text::text(text.to_owned()))
+                    content.child(Text::text(text.to_owned()))
                 }
                 (content, MessagePart::Selector(selector)) => content
                     .unwrap_or_else(|| Text::text(""))
-                    .add_child(selected_names(context, &call.source, selector, found)?),
+                    .child(selected_names(context, &call.source, selector, found)?),
             });
             Ok(())
         })

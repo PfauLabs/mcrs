@@ -3,7 +3,7 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_command_context::{CommandResult, CommandTargets, PlayerEntry};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_login::login::JoinLimits;
-use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaNodesExt, join_names};
 
 #[derive(Clone, Copy)]
@@ -27,8 +27,8 @@ fn name_and_uuid(player: &PlayerEntry) -> Text {
     Text::translate(
         "commands.list.nameAndId",
         vec![
-            player.name.clone().into_text(),
-            player.uuid.hyphenated().to_string().into_text(),
+            Text::text(player.name.clone()),
+            Text::text(player.uuid.hyphenated().to_string()),
         ],
     )
 }

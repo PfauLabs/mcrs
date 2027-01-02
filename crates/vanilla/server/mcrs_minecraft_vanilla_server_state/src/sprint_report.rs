@@ -2,7 +2,7 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::{SprintReport, TickPace, TickState};
-use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 
 fn report_message(report: SprintReport, pace: TickState) -> Text {
     let target_millis = pace.target_nanos() as f64 / 1.0e6;
@@ -10,7 +10,10 @@ fn report_message(report: SprintReport, pace: TickState) -> Text {
         "commands.tick.sprint.report",
         vec![
             report.ticks_per_second().into(),
-            TranslateArg::Text(format!("{:.2}", report.millis_per_tick(target_millis)).into_text()),
+            TranslateArg::Text(Text::text(format!(
+                "{:.2}",
+                report.millis_per_tick(target_millis)
+            ))),
         ],
     )
 }
@@ -41,7 +44,7 @@ mod tests {
             ticks: 200,
             nanos: 1_234_567_890,
         };
-        let expected = vec![162.into(), TranslateArg::Text("6.17".into_text())];
+        let expected = vec![162.into(), TranslateArg::Text(Text::text("6.17"))];
         assert_eq!(
             report_message(report, pace),
             Text::translate_args("commands.tick.sprint.report", expected)

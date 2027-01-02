@@ -4,7 +4,7 @@ use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_tab_list::{SkinId, TextId};
-use mcrs_minecraft_text::{IntoText, RawText, Text};
+use mcrs_minecraft_text::{RawText, Text};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -249,9 +249,7 @@ impl TabTexts {
         let id = match prefix {
             None => self.add(name, names),
             Some(prefix) => {
-                let joined = Text::text("")
-                    .add_child(prefix.clone())
-                    .add_child(name.clone());
+                let joined = Text::text("").child(prefix.clone()).child(name.clone());
                 self.add(&joined, names)
             }
         };
