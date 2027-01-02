@@ -29,6 +29,6 @@ pub use attribute_modifier::AttributeModifier;
 pub use fold::fold;
 pub use home_slot::HomeSlot;
 pub use modifier::Modifier;
-pub use modifier_operation::{ModifierOperation, UnknownOperation};
+pub use modifier_operation::ModifierOperation;
 pub use unknown_attribute::UnknownAttribute;
 pub use value_range::ValueRange;

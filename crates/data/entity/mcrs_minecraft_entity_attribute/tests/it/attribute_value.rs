@@ -43,7 +43,7 @@ fn each_value_has_the_bits_of_the_game() {
                     let modifier = InstanceModifier::new(
                         ResourceLocationBuf::read(id).unwrap(),
                         bits(amount),
-                        ModifierOperation::try_from(*operation).unwrap(),
+                        ModifierOperation::from_id(*operation).unwrap(),
                         ModifierKind::Permanent,
                     );
                     match set.add_modifier(bases, attribute, modifier) {
