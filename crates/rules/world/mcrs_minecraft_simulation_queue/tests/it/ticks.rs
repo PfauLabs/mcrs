@@ -4,6 +4,7 @@ use mcrs_minecraft_simulation_queue::{
     CollectScratch, Collected, OrderingPolicy, PositionedTick, Queued, SavedTick, SemanticOrder,
     TickQueue, VanillaOrder,
 };
+use mcrs_test_alloc::allocations;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 pub(crate) const BUDGET: u32 = 65_536;
@@ -128,14 +129,13 @@ fn a_pending_position_and_type_rejects_a_second_tick_until_collected() {
     };
     assert_eq!(queue.schedule(other_type), Queued::Accepted);
     assert!(queue.contains(p, A) && queue.contains(p, B));
-    assert_eq!(queue.len(), 2);
 
     assert_eq!(
         Policy::Vanilla.sequences(&mut queue, 104, BUDGET),
         [0_i64; 0]
     );
     assert_eq!(Policy::Vanilla.sequences(&mut queue, 110, BUDGET), [2, 0]);
-    assert!(queue.is_empty() && !queue.contains(p, A));
+    assert!(!queue.contains(p, A) && !queue.contains(p, B));
     assert_eq!(queue.schedule(normal(p, 111, 3)), Queued::Accepted);
     assert_eq!(Policy::Vanilla.sequences(&mut queue, 111, BUDGET), [3]);
 }
@@ -348,7 +348,7 @@ fn an_ineligible_section_keeps_its_ticks_and_runs_them_overdue_once_eligible() {
         let ran = Policy::Vanilla
             .collect_within(&mut queue, now, BUDGET, |section| section != held_section);
         assert_eq!(sequences(&ran), [now], "tick {now}");
-        assert_eq!(queue.next_due(), Some(GameTick(1)));
+        assert!(queue.contains(held, A), "tick {now}");
     }
     assert_eq!(Policy::Vanilla.positions(&mut queue, 4), [held]);
 }
@@ -369,19 +369,27 @@ fn sections_far_beyond_any_vanilla_extent_keep_their_positions() {
 }
 
 #[test]
-fn next_due_follows_heads_scheduled_ahead_of_the_current_one() {
+fn collection_follows_heads_scheduled_ahead_of_the_current_one() {
     let mut queue = TickQueue::new();
     queue.schedule(normal(BlockPos::new(16, 0, 0), 2000, 0));
     for i in 0..=70 {
         queue.schedule(normal(BlockPos::new(0, i, 0), 1000 - i64::from(i), 0));
     }
-    assert_eq!(queue.next_due(), Some(GameTick(930)));
-    assert_eq!(Policy::Vanilla.collect(&mut queue, 965).len(), 36);
-    assert_eq!(queue.next_due(), Some(GameTick(966)));
-    assert_eq!(Policy::Vanilla.collect(&mut queue, 1000).len(), 35);
-    assert_eq!(queue.next_due(), Some(GameTick(2000)));
-    assert_eq!(Policy::Vanilla.collect(&mut queue, 2000).len(), 1);
-    assert_eq!(queue.next_due(), None);
+    for (now, ran) in [
+        (929, 0),
+        (965, 36),
+        (965, 0),
+        (1000, 35),
+        (1999, 0),
+        (2000, 1),
+        (i64::MAX, 0),
+    ] {
+        assert_eq!(
+            Policy::Vanilla.collect(&mut queue, now).len(),
+            ran,
+            "at {now}"
+        );
+    }
 }
 
 #[test]
@@ -404,62 +412,55 @@ fn a_collection_into_reused_buffers_returns_only_its_own_ticks() {
 
 #[test]
 fn queue_memory_follows_pending_ticks_and_not_head_churn() {
-    let mut queue = TickQueue::new();
-    queue.schedule(normal(BlockPos::new(0, 0, 0), 1_000_000_000, 0));
-    let mut after_warm_up = 0;
-    for now in 0..20_000 {
-        queue.schedule(normal(BlockPos::new(0, 1, 0), now, now as u32));
-        assert_eq!(Policy::Vanilla.collect(&mut queue, now).len(), 1);
-        if now == 199 {
-            after_warm_up = queue.heap_bytes();
+    for policy in POLICIES {
+        let mut queue = TickQueue::new();
+        queue.schedule(normal(BlockPos::new(0, 0, 0), 1_000_000_000, 0));
+        let mut scratch = CollectScratch::default();
+        let mut out = Vec::new();
+        let mut after_warm_up = 0;
+        for now in 0..20_000 {
+            queue.schedule(normal(BlockPos::new(0, 1, 0), now, now as u32));
+            policy.collect_into(&mut queue, now, BUDGET, |_| true, &mut scratch, &mut out);
+            assert_eq!(out.len(), 1, "{policy:?}");
+            if now == 199 {
+                after_warm_up = allocations();
+            }
         }
+        assert_eq!(allocations(), after_warm_up, "{policy:?}");
     }
-    assert!(queue.heap_bytes() <= after_warm_up);
-    for x in 0..1000 {
-        queue.schedule(normal(BlockPos::new(x, 2, 0), 1_000_000_000, 0));
-    }
-    assert!(queue.heap_bytes() > after_warm_up);
 }
 
 #[test]
-fn a_section_moved_between_queues_keeps_its_order_and_de_duplication() {
+fn a_taken_section_leaves_the_queue_with_all_its_ticks() {
     let section = SectionPos::new(2, -1, 3);
     let inside = |x, z| BlockPos::new(32 + x, -16, 48 + z);
-    let mut source = TickQueue::new();
+    let outside = BlockPos::new(0, 0, 0);
+    let mut queue = TickQueue::new();
     for (sequence, x) in [(3, 1), (1, 2), (2, 3)] {
-        source.schedule(normal(inside(x, 0), 5, sequence));
+        queue.schedule(normal(inside(x, 0), 5, sequence));
     }
-    source.schedule(normal(BlockPos::new(0, 0, 0), 9, 0));
-    source.hold_saved(saved(inside(9, 9), A, 0, rs(0, 1)));
-    assert_eq!(source.next_due(), Some(GameTick(5)));
+    queue.schedule(normal(outside, 9, 0));
+    queue.hold_saved(saved(inside(9, 9), A, 0, rs(0, 1)));
 
-    let ticks = source.take_section(section).expect("the section has ticks");
-    assert_eq!((ticks.as_ref().len(), source.len()), (4, 1));
-    assert!(!source.contains(inside(1, 0), A));
-    assert_eq!(source.next_due(), Some(GameTick(9)));
-
-    let mut target = TickQueue::new();
-    target.schedule(normal(inside(5, 5), 9, 7));
-    let refused = target
-        .put_section(ticks)
-        .expect_err("the target already queues this section");
-    assert_eq!(target.len(), 1);
-    let ticks = refused.ticks;
-
-    let mut target = TickQueue::new();
-    target.put_section(ticks).expect("an empty target");
-    assert_eq!(target.len(), 4);
-    for pos in [inside(2, 0), inside(9, 9)] {
-        assert_eq!(
-            target.schedule(normal(pos, 1, 9)),
-            Queued::Duplicate,
-            "{pos}"
-        );
+    let taken = queue.take_section(section).expect("the section has ticks");
+    assert_eq!(
+        (
+            taken.as_ref().active().count(),
+            taken.as_ref().held().count()
+        ),
+        (3, 1)
+    );
+    for pos in [inside(1, 0), inside(9, 9)] {
+        assert!(!queue.contains(pos, A), "{pos}");
     }
-    assert_eq!(target.next_due(), Some(GameTick(5)));
-    assert_eq!(Policy::Vanilla.sequences(&mut target, 5, BUDGET), [1, 2, 3]);
-    target.activate(section, GameTick(5));
-    assert_eq!(Policy::Vanilla.positions(&mut target, 5), [inside(9, 9)]);
+    assert!(queue.section_ticks(section).is_none());
+    queue.activate(section, GameTick(5));
+    assert!(Policy::Vanilla.positions(&mut queue, 5).is_empty());
+    assert_eq!(queue.schedule(normal(inside(1, 0), 7, 4)), Queued::Accepted);
+    assert_eq!(
+        Policy::Vanilla.positions(&mut queue, 9),
+        [outside, inside(1, 0)]
+    );
 }
 
 #[test]
@@ -569,7 +570,9 @@ fn saved_ticks_are_pending_until_activation_and_then_run_in_list_order() {
         assert_eq!(policy.positions(&mut queue, 50), [u, v], "{policy:?}");
         assert!(policy.positions(&mut queue, 52).is_empty(), "{policy:?}");
         assert_eq!(policy.positions(&mut queue, 53), [late], "{policy:?}");
-        assert!(queue.is_empty());
+        for pos in [u, v, late] {
+            assert!(!queue.contains(pos, A), "{policy:?}: {pos}");
+        }
     }
 }
 
@@ -606,21 +609,4 @@ fn duplicate_restored_ticks_both_run_and_hold_the_position_until_the_last_one() 
     assert_eq!(Policy::Vanilla.sequences(&mut queue, 1, 1), [-1]);
     assert!(!queue.contains(p, A));
     assert_eq!(queue.schedule(normal(p, 2, 0)), Queued::Accepted);
-}
-
-#[test]
-fn only_an_emptied_section_is_released() {
-    let pos = BlockPos::new(7, 7, 7);
-    let section = SectionPos::from(pos);
-    let mut queue = TickQueue::new();
-    queue.schedule(normal(pos, 1, 0));
-    queue.hold_saved(saved(pos, B, 1, rs(0, 1)));
-    assert!(!queue.release_empty(section));
-    assert_eq!(Policy::Vanilla.sequences(&mut queue, 1, BUDGET), [0]);
-    assert!(queue.holds(section) && !queue.release_empty(section));
-    queue.activate(section, GameTick(1));
-    assert_eq!(Policy::Vanilla.sequences(&mut queue, 2, BUDGET), [-1]);
-    assert!(!queue.holds(section));
-    assert!(queue.release_empty(section));
-    assert_eq!(queue.sections().count(), 0);
 }

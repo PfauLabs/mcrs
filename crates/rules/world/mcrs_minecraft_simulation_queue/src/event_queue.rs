@@ -1,4 +1,4 @@
-use crate::section::{SectionOrder, bytes, section_order, table_bytes};
+use crate::section::{SectionOrder, section_order};
 use crate::tick_queue::Queued;
 use mcrs_minecraft_random_tick::SubTick;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
@@ -7,7 +7,6 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 use std::fmt::Debug;
 use std::hash::Hash;
-use std::mem::take;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockEvent<B> {
@@ -151,38 +150,6 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         Drained::Done(end)
     }
 
-    pub fn absorb(&mut self, other: EventQueue<B>) {
-        let deferred = merge(
-            in_order(take(&mut self.deferred)),
-            in_order(other.deferred),
-            Pending::order,
-        );
-        let pending = merge(
-            sorted(take(&mut self.pending)),
-            sorted(other.pending),
-            Pending::order,
-        );
-        self.undelivered.clear();
-        self.next_queued = 0;
-        let deferred = deferred
-            .into_iter()
-            .map(|pending| (Waiting::Deferred, pending));
-        let pending = pending
-            .into_iter()
-            .map(|pending| (Waiting::Pending, pending));
-        for (waiting, mut pending) in merge(deferred, pending, |(_, pending)| pending.order()) {
-            if !self.undelivered.insert(pending.event.event) {
-                continue;
-            }
-            pending.queued = self.next_queued;
-            self.next_queued = self.next_queued.saturating_add(1);
-            match waiting {
-                Waiting::Deferred => self.deferred.push(pending),
-                Waiting::Pending => self.pending.push(Reverse(pending)),
-            }
-        }
-    }
-
     fn renumber(&mut self) {
         self.deferred.sort_unstable();
         self.taken
@@ -206,104 +173,4 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         self.next_queued = queued;
         self.pending.extend(self.taken.drain(..).map(Reverse));
     }
-
-    pub fn split_off<M>(&mut self, mut moves: M) -> EventQueue<B>
-    where
-        M: FnMut(SectionPos) -> bool,
-    {
-        let mut split = EventQueue::new();
-        split.next_queued = self.next_queued;
-        let undelivered = &mut self.undelivered;
-        let mut moved = Vec::new();
-        let mut keep = |pending: &Pending<B>| {
-            if !moves(pending.event.section()) {
-                return true;
-            }
-            undelivered.remove(&pending.event.event);
-            split.undelivered.insert(pending.event.event);
-            moved.push(*pending);
-            false
-        };
-        let deferred = self.deferred.len();
-        self.deferred.retain(&mut keep);
-        let moved_deferred = deferred.saturating_sub(self.deferred.len());
-        self.pending.retain(|Reverse(pending)| keep(pending));
-        split.pending = moved
-            .drain(moved_deferred.min(moved.len())..)
-            .map(Reverse)
-            .collect();
-        split.deferred = moved;
-        split
-    }
-
-    pub fn take_section(&mut self, section: SectionPos, out: &mut Vec<QueuedEvent<B>>) {
-        let undelivered = &mut self.undelivered;
-        let taken = &mut self.taken;
-        let mut keep = |pending: &Pending<B>| {
-            if pending.event.section() != section {
-                return true;
-            }
-            undelivered.remove(&pending.event.event);
-            taken.push(*pending);
-            false
-        };
-        self.deferred.retain(&mut keep);
-        self.pending.retain(|Reverse(pending)| keep(pending));
-        self.taken.sort_unstable();
-        out.extend(self.taken.drain(..).map(|pending| pending.event));
-    }
-
-    pub fn len(&self) -> usize {
-        self.pending.len().saturating_add(self.deferred.len())
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.pending.is_empty() && self.deferred.is_empty()
-    }
-
-    pub fn heap_bytes(&self) -> usize {
-        [
-            bytes::<Reverse<Pending<B>>>(self.pending.capacity()),
-            bytes::<Pending<B>>(self.deferred.capacity()),
-            bytes::<Pending<B>>(self.taken.capacity()),
-            table_bytes::<BlockEvent<B>>(self.undelivered.capacity()),
-        ]
-        .into_iter()
-        .fold(0, usize::saturating_add)
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Waiting {
-    Deferred,
-    Pending,
-}
-
-fn in_order<B>(mut deferred: Vec<Pending<B>>) -> Vec<Pending<B>> {
-    deferred.sort_unstable();
-    deferred
-}
-
-fn sorted<B>(pending: BinaryHeap<Reverse<Pending<B>>>) -> impl Iterator<Item = Pending<B>> {
-    pending
-        .into_sorted_vec()
-        .into_iter()
-        .rev()
-        .map(|Reverse(pending)| pending)
-}
-
-fn merge<T, K, L, R, O>(a: L, b: R, order: O) -> impl Iterator<Item = T>
-where
-    K: Ord,
-    L: IntoIterator<Item = T>,
-    R: IntoIterator<Item = T>,
-    O: Fn(&T) -> K,
-{
-    let mut a = a.into_iter().peekable();
-    let mut b = b.into_iter().peekable();
-    std::iter::from_fn(move || match (a.peek(), b.peek()) {
-        (Some(x), Some(y)) if order(y) < order(x) => b.next(),
-        (Some(_), _) => a.next(),
-        (None, _) => b.next(),
-    })
 }

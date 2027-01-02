@@ -10,12 +10,15 @@ use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, Serial,
     ShardId, Spread, StreamSeed,
 };
+use mcrs_minecraft_scheduled_tick::TickKind;
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
     BlockShard, BlockWrite, Env, KernelConfig, Phase, StepAt, StepOutput, StepState, TileRun,
     TileScratch,
 };
-use mcrs_minecraft_simulation_queue::{BlockEvent, SemanticOrder, TickQueue};
+use mcrs_minecraft_simulation_queue::{
+    BlockEvent, CollectScratch, OrderingPolicy, PositionedTick, SemanticOrder, TickQueue,
+};
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use proptest::prelude::*;
@@ -386,24 +389,8 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             },
         );
     }
-    let mut block_ticks: Vec<_> = {
-        let queue = &block_queue;
-        queue
-            .sections()
-            .filter_map(|section| queue.section_ticks(section))
-            .flat_map(|ticks| ticks.active().collect::<Vec<_>>())
-            .collect()
-    };
-    block_ticks.sort_by_key(|tick| tick.key);
-    let mut fluid_ticks: Vec<_> = {
-        let queue = &fluid_queue;
-        queue
-            .sections()
-            .filter_map(|section| queue.section_ticks(section))
-            .flat_map(|ticks| ticks.active().collect::<Vec<_>>())
-            .collect()
-    };
-    fluid_ticks.sort_by_key(|tick| tick.key);
+    let block_ticks = active_ticks(&block_queue);
+    let fluid_ticks = active_ticks(&fluid_queue);
     let mut delivered = StepOutput::default();
     env.step(
         StepState {
@@ -434,6 +421,29 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         reruns: out.report.random_reruns,
         writes: out.writes,
     }
+}
+
+fn active_ticks<T: TickKind>(queue: &TickQueue<T>) -> Vec<PositionedTick<T>> {
+    let mut drained = Vec::new();
+    SemanticOrder.collect_due(
+        &mut queue.clone(),
+        GameTick(i64::MAX),
+        u32::MAX,
+        |_| true,
+        &mut CollectScratch::default(),
+        &mut drained,
+    );
+    let sections: HashSet<SectionPos> = drained
+        .iter()
+        .map(|tick| SectionPos::from(tick.pos))
+        .collect();
+    let mut ticks: Vec<_> = sections
+        .into_iter()
+        .filter_map(|section| queue.section_ticks(section))
+        .flat_map(|ticks| ticks.active().collect::<Vec<_>>())
+        .collect();
+    ticks.sort_by_key(|tick| tick.key);
+    ticks
 }
 
 struct Reference<'a> {

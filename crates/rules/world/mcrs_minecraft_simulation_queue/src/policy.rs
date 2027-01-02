@@ -1,4 +1,4 @@
-use crate::section::{SectionOrder, bytes, section_at, section_order};
+use crate::section::{SectionOrder, section_at, section_order};
 use crate::tick_queue::{Collected, TickQueue};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
@@ -6,6 +6,8 @@ use mcrs_minecraft_scheduled_tick::{TickKind, TickUrgency};
 use mcrs_voxel::SectionPos;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::collections::binary_heap::PeekMut;
+use std::mem::swap;
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,22 +87,12 @@ type Candidate = Reverse<(TickUrgency, SubTick, usize)>;
 pub struct CollectScratch {
     sections: Vec<SectionPos>,
     slots: Vec<Slot>,
+    heads: BinaryHeap<Reverse<Slot>>,
     runs: Vec<Range<usize>>,
     candidates: BinaryHeap<Candidate>,
 }
 
 impl CollectScratch {
-    pub fn heap_bytes(&self) -> usize {
-        [
-            bytes::<SectionPos>(self.sections.capacity()),
-            bytes::<Slot>(self.slots.capacity()),
-            bytes::<Range<usize>>(self.runs.capacity()),
-            bytes::<Candidate>(self.candidates.capacity()),
-        ]
-        .into_iter()
-        .fold(0, usize::saturating_add)
-    }
-
     fn fill<T: TickKind, E>(&mut self, queue: &mut TickQueue<T>, now: GameTick, eligible: E)
     where
         E: FnMut(SectionPos) -> bool,
@@ -113,20 +105,6 @@ impl CollectScratch {
                 .filter_map(|&section| due_slot(queue, now, section_order(section))),
         );
     }
-
-    fn collect_in_section_order<T: TickKind>(
-        &mut self,
-        queue: &mut TickQueue<T>,
-        now: GameTick,
-        budget: usize,
-        out: &mut Vec<Collected<T>>,
-    ) {
-        self.slots.sort_unstable();
-        while out.len() < budget && !self.slots.is_empty() {
-            let len = collect_root(queue, now, &mut self.slots, out);
-            self.slots.truncate(len);
-        }
-    }
 }
 
 fn due_slot<T: TickKind>(queue: &TickQueue<T>, now: GameTick, order: SectionOrder) -> Option<Slot> {
@@ -136,48 +114,14 @@ fn due_slot<T: TickKind>(queue: &TickQueue<T>, now: GameTick, order: SectionOrde
         .map(|key| Slot { key, order })
 }
 
-fn sift_down(heap: &mut [Slot], mut at: usize) {
-    loop {
-        let left = at.saturating_mul(2).saturating_add(1);
-        let mut best = at;
-        for child in [left, left.saturating_add(1)] {
-            if let (Some(candidate), Some(current)) = (heap.get(child), heap.get(best))
-                && candidate < current
-            {
-                best = child;
-            }
-        }
-        if best == at {
-            return;
-        }
-        heap.swap(at, best);
-        at = best;
+fn sink_front(mut run: &mut [Slot]) {
+    while let Some((front, rest)) = run.split_first_mut() {
+        let Some(next) = rest.first_mut().filter(|next| **next < *front) else {
+            break;
+        };
+        swap(front, next);
+        run = rest;
     }
-}
-
-fn collect_root<T: TickKind>(
-    queue: &mut TickQueue<T>,
-    now: GameTick,
-    run: &mut [Slot],
-    out: &mut Vec<Collected<T>>,
-) -> usize {
-    let Some(root) = run.first().copied() else {
-        return 0;
-    };
-    out.extend(queue.collect_head(section_at(root.order)));
-    let mut len = run.len();
-    if let Some(next) = due_slot(queue, now, root.order) {
-        if let Some(slot) = run.first_mut() {
-            *slot = next;
-        }
-    } else {
-        len = len.saturating_sub(1);
-        run.swap(0, len);
-    }
-    if let Some(heap) = run.get_mut(..len) {
-        sift_down(heap, 0);
-    }
-    len
 }
 
 fn merge_key(slot: &Slot) -> (TickUrgency, SubTick) {
@@ -193,7 +137,22 @@ impl OrderingPolicy for SemanticOrder {
         scratch: &mut CollectScratch,
         out: &mut Vec<Collected<T>>,
     ) {
-        scratch.collect_in_section_order(queue, now, budget, out);
+        let CollectScratch { slots, heads, .. } = scratch;
+        heads.clear();
+        heads.extend(slots.drain(..).map(Reverse));
+        while out.len() < budget {
+            let Some(mut head) = heads.peek_mut() else {
+                break;
+            };
+            let Reverse(slot) = *head;
+            out.extend(queue.collect_head(section_at(slot.order)));
+            match due_slot(queue, now, slot.order) {
+                Some(next) => *head = Reverse(next),
+                None => {
+                    PeekMut::pop(head);
+                }
+            }
+        }
     }
 }
 
@@ -237,8 +196,16 @@ impl OrderingPolicy for VanillaOrder {
                 .peek()
                 .map(|Reverse((priority, sequence, _))| (*priority, *sequence));
             while let Some(run) = slots.get_mut(range.clone()) {
-                let len = collect_root(queue, now, run, out);
-                range.end = range.start.saturating_add(len);
+                let Some(front) = run.first_mut() else {
+                    break;
+                };
+                out.extend(queue.collect_head(section_at(front.order)));
+                if let Some(slot) = due_slot(queue, now, front.order) {
+                    *front = slot;
+                    sink_front(run);
+                } else {
+                    range.start = range.start.saturating_add(1);
+                }
                 let Some(next) = slots.get(range.clone()).and_then(<[Slot]>::first) else {
                     break;
                 };

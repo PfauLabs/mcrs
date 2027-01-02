@@ -10,11 +10,3 @@ pub(crate) fn section_at(order: SectionOrder) -> SectionPos {
     let (x, z, y) = order;
     SectionPos::new(x, y, z)
 }
-
-pub(crate) fn bytes<E>(capacity: usize) -> usize {
-    capacity.saturating_mul(size_of::<E>())
-}
-
-pub(crate) fn table_bytes<E>(capacity: usize) -> usize {
-    capacity.saturating_mul(size_of::<E>().saturating_add(1))
-}

@@ -8,8 +8,7 @@ mod tick_queue;
 pub use event_queue::{BlockEvent, DrainEnd, Drained, EventQueue, QueuedEvent};
 pub use policy::{ChainOrder, CollectScratch, OrderingPolicy, SemanticOrder, VanillaOrder};
 pub use tick_queue::{
-    Collected, PositionedTick, Queued, SavedTick, SectionOccupied, SectionTicks, SectionTicksRef,
-    TickQueue,
+    Collected, PositionedTick, Queued, SavedTick, SectionTicks, SectionTicksRef, TickQueue,
 };
 
 #[cfg(test)]

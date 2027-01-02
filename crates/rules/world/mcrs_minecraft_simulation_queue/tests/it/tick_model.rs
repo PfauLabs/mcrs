@@ -4,7 +4,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation_queue::{Collected, PositionedTick, Queued, SavedTick, TickQueue};
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use std::collections::HashMap;
 
 type Key3 = (i32, i32, i32);
@@ -114,7 +114,6 @@ impl Generator {
 struct Run {
     generator: Generator,
     queue: TickQueue<u16>,
-    spare: TickQueue<u16>,
     model: Model,
     activations: Vec<(i64, Key3)>,
     counter: u32,
@@ -217,20 +216,53 @@ impl Run {
         }
     }
 
-    fn move_a_section_away_and_back(&mut self) {
-        let mut sections: Vec<_> = self.queue.sections().map(|s| (s.x, s.y, s.z)).collect();
+    fn take_a_section_away(&mut self, context: &str) {
+        let mut sections: Vec<Key3> = self
+            .model
+            .active
+            .iter()
+            .map(|tick| section_key(tick.pos))
+            .chain(self.model.held.keys().copied())
+            .collect();
         sections.sort_unstable();
+        sections.dedup();
         if sections.is_empty() {
             return;
         }
-        let (x, y, z) = sections[self.generator.below(sections.len() as i32) as usize];
-        let section = SectionPos::new(x, y, z);
-        let ticks = self.queue.take_section(section).expect("a listed section");
-        self.spare
-            .put_section(ticks)
-            .expect("the spare queue is empty");
-        let ticks = self.spare.take_section(section).expect("just put");
-        self.queue.put_section(ticks).expect("just taken");
+        let key = sections[self.generator.below(sections.len() as i32) as usize];
+        let (x, y, z) = key;
+        let taken = self
+            .queue
+            .take_section(SectionPos::new(x, y, z))
+            .expect("a section with ticks");
+        let (mut active, rest): (Vec<Pending>, Vec<Pending>) = self
+            .model
+            .active
+            .iter()
+            .partition(|tick| section_key(tick.pos) == key);
+        active.sort_by_key(|tick| {
+            let local = LocalPos::from(tick.pos).index();
+            (tick.key.sequence, local, tick.kind)
+        });
+        let active: Vec<_> = active
+            .iter()
+            .map(|tick| PositionedTick {
+                pos: tick.pos,
+                kind: tick.kind,
+                key: tick.key,
+            })
+            .collect();
+        let held = self.model.held.remove(&key).unwrap_or_default();
+        assert_eq!(
+            taken.as_ref().active().collect::<Vec<_>>(),
+            active,
+            "{context}"
+        );
+        assert_eq!(taken.as_ref().held().collect::<Vec<_>>(), held, "{context}");
+        self.model.active = rest;
+        self.model
+            .pairs
+            .retain(|&(pos, _), _| section_key(pos) != key);
     }
 
     fn collect_and_check(&mut self, policy: Policy, now: i64, context: &str) {
@@ -269,9 +301,9 @@ impl Run {
                 .any(|tick| tick.key.due.0 <= now && eligible(SectionPos::from(tick.pos)));
             assert!(!left_due, "{context}: a due tick was left behind");
         }
-        assert_eq!(self.queue.len(), self.model.len(), "{context}");
-        let next_due = self.model.active.iter().map(|tick| tick.key.due).min();
-        assert_eq!(self.queue.next_due(), next_due, "{context}");
+        for &(pos, kind) in self.model.pairs.keys() {
+            assert!(self.queue.contains(pos, kind), "{context}: {pos}");
+        }
     }
 }
 
@@ -329,7 +361,6 @@ fn random_collections_keep_the_observable_rules(seed: u64, phases: i64) {
                 recent: Vec::new(),
             },
             queue: TickQueue::new(),
-            spare: TickQueue::new(),
             model: Model::default(),
             activations: Vec::new(),
             counter: 0,
@@ -350,7 +381,7 @@ fn random_collections_keep_the_observable_rules(seed: u64, phases: i64) {
                 run.activate(now, key);
             }
             if run.generator.below(10) == 0 {
-                run.move_a_section_away_and_back();
+                run.take_a_section_away(&context);
             }
             if run.generator.below(40) == 0 {
                 run.churn_one_head(now, &context);
@@ -363,7 +394,7 @@ fn random_collections_keep_the_observable_rules(seed: u64, phases: i64) {
         }
         let rest = policy.collect(&mut run.queue, phases + 256);
         assert_eq!(rest.len(), run.model.len(), "{policy:?} seed {seed}");
-        assert!(run.queue.is_empty());
+        assert!(policy.collect(&mut run.queue, i64::MAX).is_empty());
     }
 }
 

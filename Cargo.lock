@@ -12884,9 +12884,9 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_scheduled_tick",
+ "mcrs_test_alloc",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
- "thiserror 2.0.18",
 ]
 
 [[package]]
