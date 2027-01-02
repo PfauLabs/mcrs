@@ -34,7 +34,6 @@ pub enum WireError {
     },
     UnnamedId(NameTable),
     SavedValueOnly,
-    RemovalInCost,
     TooDeep,
     QuotaExceeded,
 }
@@ -97,7 +96,6 @@ impl WireError {
             Self::SavedValueOnly => {
                 "the patch holds an undecoded saved component, which has no wire form"
             }
-            Self::RemovalInCost => "an item cost has no form for a removal of a component",
             Self::TooDeep => "the saved form of the stack is nested too deep",
             Self::QuotaExceeded => "the network NBT exceeds its budget",
         }

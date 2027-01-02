@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 pub use mcrs_minecraft_structure_piece::piece::SavedPiece;
 
 use glam::IVec3;
@@ -516,12 +516,6 @@ impl IglooTemplate {
             IglooTemplate::Middle => rl!("minecraft:igloo/middle"),
             IglooTemplate::Bottom => rl!("minecraft:igloo/bottom"),
         }
-    }
-
-    pub fn from_location(location: &ResourceLocationBuf) -> Option<Self> {
-        [Self::Top, Self::Middle, Self::Bottom]
-            .into_iter()
-            .find(|template| template.location() == *location)
     }
 
     pub fn id(self, frozen: &FrozenStructures) -> Option<TemplateId> {

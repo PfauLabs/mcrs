@@ -41,7 +41,7 @@ mod tests {
     use mcrs_minecraft_noise::sample_grid::GridStep;
 
     fn run(params: &DistanceParams, ext: SampleGrid) -> Vec<f32> {
-        let mut out = vec![0.0; ext.len()];
+        let mut out = vec![0.0; ext.point_count()];
         params.eval(&mut out, &ext);
         out
     }

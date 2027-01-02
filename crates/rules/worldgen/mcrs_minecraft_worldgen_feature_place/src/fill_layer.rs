@@ -29,9 +29,8 @@ pub fn place_fill_layer<W: WorldGenVolume>(
 mod tests {
     use super::*;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{
-        BoxRegion, DeniedAccesses, WorldStates, mask_of,
-    };
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, WorldStates, mask_of};
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const AIR: VoxelId = VoxelId(0);
     const STONE: VoxelId = VoxelId(1);

@@ -150,8 +150,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::{BoxRegion, with_site};
 
     const BASALT: VoxelId = VoxelId(4);
     const STONE: VoxelId = VoxelId(5);

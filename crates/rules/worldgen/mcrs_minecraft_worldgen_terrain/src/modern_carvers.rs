@@ -32,7 +32,6 @@ use std::sync::Arc;
 
 pub struct CarverBiomeTable {
     biomes: SourceBiomes,
-    width: Divisor<NonZeroU32>,
 }
 
 enum SourceBiomes {
@@ -163,14 +162,41 @@ pub struct CarverRegionPos {
     pub z: i32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RegionSlot {
-    pub region: CarverRegionPos,
-    pub slot: usize,
+pub(crate) struct RegionSlot {
+    pub(crate) region: CarverRegionPos,
+    pub(crate) slot: usize,
 }
 
-pub const REGION_WIDTH: i32 = 2;
+const REGION_WIDTH: i32 = 2;
 const REGION_CELLS: Divisor<NonZeroU32> = Divisor::positive(REGION_WIDTH).unwrap();
+const REGION_SIDE: NonZeroUsize = NonZeroUsize::new(REGION_WIDTH as usize).unwrap();
+const REGION_SLOTS: usize = REGION_SIDE.get() * REGION_SIDE.get();
+
+impl CarverRegionPos {
+    pub(crate) fn holding(column: ColumnPos) -> RegionSlot {
+        let cells = REGION_CELLS;
+        RegionSlot {
+            region: CarverRegionPos {
+                x: cells.floor_div(column.x),
+                z: cells.floor_div(column.z),
+            },
+            slot: usize::try_from(
+                cells.floor_mod(column.x) * REGION_WIDTH + cells.floor_mod(column.z),
+            )
+            .unwrap_or_default(),
+        }
+    }
+
+    pub(crate) fn columns(self) -> ColumnSpan {
+        let (min_x, min_z) = (self.x * REGION_WIDTH, self.z * REGION_WIDTH);
+        ColumnSpan {
+            min_x,
+            min_z,
+            max_x: min_x + REGION_WIDTH - 1,
+            max_z: min_z + REGION_WIDTH - 1,
+        }
+    }
+}
 
 impl CarverBiomeTable {
     pub fn entry_count(&self) -> usize {
@@ -196,7 +222,6 @@ impl CarverBiomeTable {
         });
         CarverBiomeTable {
             biomes: SourceBiomes::Climate(Box::new(values)),
-            width: REGION_CELLS,
         }
     }
 
@@ -217,7 +242,6 @@ impl CarverBiomeTable {
             .collect();
         Ok(CarverBiomeTable {
             biomes: SourceBiomes::Climate(Box::new(ParameterList::try_new(values)?)),
-            width: REGION_CELLS,
         })
     }
 
@@ -227,47 +251,6 @@ impl CarverBiomeTable {
                 biomes: biomes.clone(),
                 land: biomes.land().into_iter().map(lookup).collect(),
             },
-            width: Divisor::ONE,
-        }
-    }
-
-    #[must_use]
-    pub fn with_region(mut self, width: i32) -> Option<Self> {
-        let climate = matches!(self.biomes, SourceBiomes::Climate(_));
-        if !climate || !(1..=Region::MAX_WIDTH).contains(&width) {
-            return None;
-        }
-        self.width = Divisor::positive(width)?;
-        Some(self)
-    }
-
-    #[must_use]
-    pub fn width(&self) -> i32 {
-        self.width.get()
-    }
-
-    #[must_use]
-    pub fn region_of(&self, column: ColumnPos) -> RegionSlot {
-        let cells = self.width;
-        let width = cells.get();
-        RegionSlot {
-            region: CarverRegionPos {
-                x: cells.floor_div(column.x),
-                z: cells.floor_div(column.z),
-            },
-            slot: usize::try_from(cells.floor_mod(column.x) * width + cells.floor_mod(column.z))
-                .unwrap_or_default(),
-        }
-    }
-
-    #[must_use]
-    pub fn region_columns(&self, region: CarverRegionPos) -> ColumnSpan {
-        let width = self.width.get();
-        ColumnSpan {
-            min_x: region.x * width,
-            min_z: region.z * width,
-            max_x: region.x * width + width - 1,
-            max_z: region.z * width + width - 1,
         }
     }
 
@@ -293,7 +276,7 @@ impl CarverBiomeTable {
             IVec3::new(key.x * TILE * 16, 0, key.z * TILE * 16),
             SOURCE_TILE_STEP,
         );
-        let points = volume.len();
+        let points = volume.point_count();
         let mut slots = [0u16; TILE_SLOTS];
         match &self.biomes {
             SourceBiomes::Climate(table) => {
@@ -451,13 +434,9 @@ pub(crate) fn carve_region(
     window: &SourceWindow,
     height: HeightContext,
 ) -> Box<[CarvingMask]> {
-    let width = biomes.width();
-    let columns = biomes.region_columns(region);
-    let mut masks: Box<[CarvingMask]> = (0..width * width).map(|_| carving_mask(height)).collect();
-    let Some(mut target) = usize::try_from(width)
-        .ok()
-        .and_then(NonZeroUsize::new)
-        .and_then(|side| Region::new(columns.min_x, columns.min_z, side, &mut masks))
+    let columns = region.columns();
+    let mut masks: Box<[CarvingMask]> = (0..REGION_SLOTS).map(|_| carving_mask(height)).collect();
+    let Some(mut target) = Region::new(columns.min_x, columns.min_z, REGION_SIDE, &mut masks)
     else {
         return masks;
     };

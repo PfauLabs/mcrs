@@ -5,7 +5,6 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::CLIMATE_ROOTS;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 
 #[test]
 fn one_shared_climate_plan_fills_each_root_as_its_own_plan_does() {
@@ -29,12 +28,12 @@ fn one_shared_climate_plan_fills_each_root_as_its_own_plan_does() {
     ];
     let mut ws = Workspace::new();
     let routers = [rl!("minecraft:overworld"), rl!("minecraft:nether")]
-        .map(|settings| dimension_router(&settings.to_buf(), 845, RouterBuild::default()));
+        .map(|settings| dimension_router(&settings.to_buf(), 845));
     for (router, volume) in routers
         .iter()
         .flat_map(|router| shapes.iter().map(move |volume| (router, volume)))
     {
-        let mut alone = vec![0.0f32; CLIMATE_ROOTS.len() * volume.len()];
+        let mut alone = vec![0.0f32; CLIMATE_ROOTS.len() * volume.point_count()];
         router.fill_roots(&mut ws, volume, &CLIMATE_ROOTS, &mut alone);
         let mut shared = vec![0.0f32; alone.len()];
         router.fill_climate(&mut ws, volume, &mut shared);

@@ -81,8 +81,8 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const STEM: VoxelId = VoxelId(3);
     const TIP: VoxelId = VoxelId(4);

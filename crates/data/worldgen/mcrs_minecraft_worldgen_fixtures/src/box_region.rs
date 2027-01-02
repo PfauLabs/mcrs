@@ -1,8 +1,3 @@
-#![expect(
-    clippy::expect_used,
-    reason = "test support reports a failure by panicking"
-)]
-
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_scheduled_tick::{PendingTick, ScheduleTicks};
 use mcrs_minecraft_volume::{
@@ -18,7 +13,7 @@ use mcrs_minecraft_block_entity::SavedBlockEntity;
 
 use std::collections::HashMap;
 
-use super::{
+use mcrs_minecraft_worldgen_feature::placer::{
     DeniedAccesses, GenerationKinds, Site, StateCount, WorldGenVolume, WorldStates, mask_of,
     set_held,
 };

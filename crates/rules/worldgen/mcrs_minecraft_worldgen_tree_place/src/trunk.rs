@@ -1199,7 +1199,7 @@ pub(crate) mod harness {
     use super::{TreeBuffers, TreeContext, TreeStates};
     use crate::provider::StateProvider;
     use mcrs_minecraft_block::StateMask;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_voxel::BlockPos;
 
     pub const AIR: VoxelId = VoxelId(0);
@@ -1460,7 +1460,7 @@ mod tests {
         let states = states();
         let trunk = StateProvider::Simple(LOG);
         let mut volume =
-            mcrs_minecraft_worldgen_feature::placer::BoxRegion::arena_with([((0, 0, 0), DIRT)]);
+            mcrs_minecraft_worldgen_fixtures::BoxRegion::arena_with([((0, 0, 0), DIRT)]);
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
         let mut rng = WorldgenRandom::new(0);

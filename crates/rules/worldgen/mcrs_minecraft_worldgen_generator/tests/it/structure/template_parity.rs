@@ -28,11 +28,12 @@ use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf, rl};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_volume::{BoxVolume, Volume, VoxelStore};
 use mcrs_minecraft_worldgen_feature::compile::CompiledPlacedFeature;
-use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::proto::{
     Feature, PlacedFeature, ProcessorRule, StructureProcessor, processor_list,
 };
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
+use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_template_place::{
     ChainKind, EntitySpawning, Placement, SettingsRandom, compile_chain, place_template,

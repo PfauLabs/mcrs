@@ -17,7 +17,6 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::GeneratorSpawn;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator::world_tables::{
     DimensionInputs, StructureSource, WorldStructures, WorldTables,
@@ -126,7 +125,6 @@ pub(crate) fn plan(
         registries,
         blocks,
         seed: recipe.seed.cast_unsigned(),
-        build: RouterBuild::default(),
     };
     let worldgen =
         DimensionWorldgen::build(&terrain_inputs, &world_tables, &inputs, &tables.support)

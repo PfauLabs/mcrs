@@ -787,7 +787,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_value_provider::DispatchedFloatProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const DRIPSTONE: VoxelId = VoxelId(2);

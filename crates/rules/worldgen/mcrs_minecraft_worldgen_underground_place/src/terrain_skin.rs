@@ -279,7 +279,7 @@ mod tests {
     use mcrs_minecraft_value_provider::{DispatchedIntProvider, IntProvider};
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const DIRT: VoxelId = VoxelId(1);
     const CLAY: VoxelId = VoxelId(2);

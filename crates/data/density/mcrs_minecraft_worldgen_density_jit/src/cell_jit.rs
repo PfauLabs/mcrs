@@ -123,7 +123,7 @@ impl CellJit {
     ) -> Option<()> {
         let first_row = self.first_row(volume)?;
         let rows = usize::try_from(volume.size().y).ok()?;
-        let count = NonZeroUsize::new(volume.len())?;
+        let count = NonZeroUsize::new(volume.point_count())?;
         if out.len() != self.kernels.len().checked_mul(count.get())? {
             return None;
         }

@@ -95,7 +95,7 @@ impl BlockJit {
             && min.x.checked_rem_euclid(geometry.cell_xz) == Some(0)
             && min.y.checked_rem_euclid(geometry.cell_y) == Some(0)
             && min.z.checked_rem_euclid(geometry.cell_xz) == Some(0);
-        if !one_cell || out.len() != volume.len() {
+        if !one_cell || out.len() != volume.point_count() {
             return false;
         }
         let Some(corners) = program.cell_corners(ws, volume, self.root, &self.cells) else {

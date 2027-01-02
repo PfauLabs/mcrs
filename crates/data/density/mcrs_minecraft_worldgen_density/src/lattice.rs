@@ -49,7 +49,7 @@ impl Lattice {
         self.direct = direct;
         self.pinned = false;
         self.values.clear();
-        self.values.resize(lattice.len(), 0.0);
+        self.values.resize(lattice.point_count(), 0.0);
         fill(&lattice, &mut self.values);
     }
 

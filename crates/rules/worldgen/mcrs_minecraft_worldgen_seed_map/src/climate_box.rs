@@ -352,7 +352,7 @@ impl BoxLayout {
 
     fn reset_ids(&self, ids: &mut Vec<u8>) {
         ids.clear();
-        ids.resize(self.volume.len(), 0);
+        ids.resize(self.volume.point_count(), 0);
     }
 
     fn quarts(columns: u8) -> usize {
@@ -400,7 +400,7 @@ impl BoxLayout {
         roots: &'b mut Vec<f32>,
     ) -> Roots<'b> {
         roots.clear();
-        roots.resize(CLIMATE_ROOTS.len() * self.volume.len(), 0.0);
+        roots.resize(CLIMATE_ROOTS.len() * self.volume.point_count(), 0.0);
         noise_router.fill_climate(ws, &self.volume, roots);
         Roots {
             values: roots,

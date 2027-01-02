@@ -47,10 +47,6 @@ impl Orientation {
         }
     }
 
-    pub fn from_data_2d(value: i32) -> Option<Self> {
-        Self::ALL.get(usize::try_from(value).ok()?).copied()
-    }
-
     pub const fn data_2d(self) -> i32 {
         self as i32
     }
@@ -234,9 +230,7 @@ mod tests {
             .map(|_| horizontal[replay.next_i32_bound(4) as usize])
             .collect();
         assert_eq!(picked, expected);
-        assert_eq!(Orientation::from_data_2d(2), Some(Orientation::North));
         assert_eq!(Orientation::East.data_2d(), 3);
-        assert_eq!(Orientation::from_data_2d(-1), None);
     }
 
     #[test]

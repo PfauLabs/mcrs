@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
 use mcrs_minecraft_worldgen_density_router::{
     CellBounds, CellLattice, ColumnSeeds, CompileError, JitBuffers, NoiseRouter, RouterBlocks,
-    RouterBuild, RouterBuilder,
+    RouterBuilder,
 };
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
@@ -37,7 +37,6 @@ fn router(seed: u64) -> Result<NoiseRouter, CompileError> {
         &corpus::registry("density_function"),
         &corpus::registry("noise"),
         seed,
-        RouterBuild::default(),
     )
     .and_then(|builder| builder.build(BLOCKS))
     .map(|terrain| terrain.router)
@@ -57,7 +56,6 @@ fn material_router(seed: u64) -> Result<(NoiseRouter, MaterialProgram), CompileE
         &corpus::registry("density_function"),
         &corpus::registry("noise"),
         seed,
-        RouterBuild::default(),
         BLOCKS,
         &inputs,
     )
@@ -135,7 +133,7 @@ fn check_root(
                     continue;
                 };
                 let dense = SampleGrid::dense(cell, origin);
-                let mut density = vec![0.0f32; dense.len()];
+                let mut density = vec![0.0f32; dense.point_count()];
                 router.fill_roots(&mut ws, &dense, &[root], &mut density);
                 for (i, &value) in density.iter().enumerate() {
                     assert!(

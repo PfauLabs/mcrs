@@ -5,11 +5,9 @@ use glam::IVec3;
 use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Rotation;
-use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_nbt::TagRef;
-use mcrs_minecraft_nbt_serde::{from_file_seed, to_nbt_compound, write_file};
+use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
@@ -26,10 +24,9 @@ use mcrs_minecraft_worldgen_structure::piece::{
     JungleTemplePiece, MineshaftKind, MineshaftPiece, MonumentChild, MonumentRoom,
     MonumentRoomKind, OceanMonumentPiece, Piece, StrongholdKind, StrongholdPiece,
 };
-use mcrs_minecraft_worldgen_structure::piece_nbt::{PieceContext, PieceSeed};
+use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
 use mcrs_minecraft_worldgen_structure::{MineshaftType, Structure, TerrainAdaptation};
 use mcrs_voxel::{BlockPos, BoundingBox};
-use serde::de::DeserializeSeed;
 
 fn frozen(liquid_settings: LiquidSettings) -> FrozenStructures {
     let mut frozen = FrozenStructures::default();
@@ -116,61 +113,121 @@ fn piece(element: u32, projection: Projection) -> Piece {
     })
 }
 
-fn round_trip(context: &PieceContext<'_>, piece: &Piece) -> Piece {
-    let mut bytes = Vec::new();
-    write_file(&context.saved(piece).unwrap(), &mut bytes).unwrap();
-    from_file_seed(PieceSeed(*context), &bytes, &mut Budget::unlimited()).unwrap()
+fn written(context: &PieceContext<'_>, piece: &Piece) -> Tag {
+    let saved = context.saved(piece).unwrap();
+    sorted(Tag::Compound(to_nbt_compound(&saved).unwrap()))
+}
+
+fn compound<'a>(fields: impl IntoIterator<Item = (&'a str, Tag)>) -> Tag {
+    let mut compound = Compound::new();
+    for (key, value) in fields {
+        compound.insert(key, value);
+    }
+    sorted(Tag::Compound(compound))
+}
+
+fn text(value: &str) -> Tag {
+    Tag::from(value.to_owned())
+}
+
+fn house(element_type: &str, projection: &str, liquid_settings: Option<&str>) -> Tag {
+    let mut element = vec![
+        ("element_type", text(element_type)),
+        ("location", text("minecraft:village/plains/houses/house_1")),
+        ("processors", text("minecraft:empty")),
+        ("projection", text(projection)),
+    ];
+    element.extend(liquid_settings.map(|settings| ("override_liquid_settings", text(settings))));
+    compound(element)
+}
+
+fn saved_jigsaw(pool_element: Tag, liquid_settings: Option<&str>) -> Tag {
+    let junction = compound([
+        ("source_x", Tag::Int(-16)),
+        ("source_ground_y", Tag::Int(65)),
+        ("source_z", Tag::Int(1033)),
+        ("delta_y", Tag::Int(-2)),
+        ("dest_proj", text("terrain_matching")),
+    ]);
+    let mut fields = vec![
+        ("id", text("minecraft:jigsaw")),
+        ("BB", Tag::from(vec![-25, 63, 1030, -17, 90, 1041])),
+        ("O", Tag::Int(-1)),
+        ("GD", Tag::Int(0)),
+        ("PosX", Tag::Int(-17)),
+        ("PosY", Tag::Int(64)),
+        ("PosZ", Tag::Int(1030)),
+        ("ground_level_delta", Tag::Int(1)),
+        ("pool_element", pool_element),
+        ("rotation", text("CLOCKWISE_90")),
+        ("junctions", Tag::from(vec![junction])),
+    ];
+    fields.extend(liquid_settings.map(|settings| ("liquid_settings", text(settings))));
+    compound(fields)
 }
 
 #[test]
-fn a_jigsaw_piece_round_trips_through_nbt_as_the_reference_writes_it() {
-    let frozen = frozen(LiquidSettings::ApplyWaterlogging);
-    let context = PieceContext {
-        frozen: &frozen,
-        structure: StructureId(0),
-    };
-    for (element, projection) in [
-        (0, Projection::Rigid),
-        (1, Projection::Rigid),
-        (2, Projection::Rigid),
-        (3, Projection::TerrainMatching),
+fn a_jigsaw_piece_is_written_as_the_reference_writes_it() {
+    let single = || house("minecraft:single_pool_element", "rigid", None);
+    let legacy = || house("minecraft:legacy_single_pool_element", "rigid", None);
+    let list = compound([
+        ("element_type", text("minecraft:list_pool_element")),
+        ("elements", Tag::from(vec![legacy()])),
+        ("projection", text("rigid")),
+    ]);
+    let terrain_matching = house(
+        "minecraft:single_pool_element",
+        "terrain_matching",
+        Some("ignore_waterlogging"),
+    );
+    for (settings, element, projection, pool_element, liquid_settings) in [
+        (
+            LiquidSettings::ApplyWaterlogging,
+            0,
+            Projection::Rigid,
+            single(),
+            None,
+        ),
+        (
+            LiquidSettings::IgnoreWaterlogging,
+            0,
+            Projection::Rigid,
+            single(),
+            Some("ignore_waterlogging"),
+        ),
+        (
+            LiquidSettings::ApplyWaterlogging,
+            1,
+            Projection::Rigid,
+            legacy(),
+            None,
+        ),
+        (
+            LiquidSettings::ApplyWaterlogging,
+            2,
+            Projection::Rigid,
+            list,
+            None,
+        ),
+        (
+            LiquidSettings::ApplyWaterlogging,
+            3,
+            Projection::TerrainMatching,
+            terrain_matching,
+            None,
+        ),
     ] {
-        let piece = piece(element, projection);
-        assert_eq!(round_trip(&context, &piece), piece);
+        let frozen = frozen(settings);
+        let context = PieceContext {
+            frozen: &frozen,
+            structure: StructureId(0),
+        };
+        assert_eq!(
+            written(&context, &piece(element, projection)),
+            saved_jigsaw(pool_element, liquid_settings),
+            "element {element}"
+        );
     }
-
-    let tag = to_nbt_compound(&context.saved(&piece(1, Projection::Rigid)).unwrap()).unwrap();
-    assert_eq!(tag.get_str("id").as_deref(), Some("minecraft:jigsaw"));
-    assert_eq!(
-        tag.get("BB"),
-        Some(Tag::from(vec![-25, 63, 1030, -17, 90, 1041]).view())
-    );
-    assert_eq!(tag.get("O"), Some(TagRef::Int(-1)));
-    assert_eq!(tag.get("GD"), Some(TagRef::Int(0)));
-    assert_eq!(tag.get("PosX"), Some(TagRef::Int(-17)));
-    assert_eq!(tag.get("ground_level_delta"), Some(TagRef::Int(1)));
-    assert_eq!(tag.get_str("rotation").as_deref(), Some("CLOCKWISE_90"));
-    assert!(tag.get_str("liquid_settings").as_deref().is_none());
-    let element = tag.get_compound("pool_element").unwrap();
-    assert_eq!(
-        element.get_str("element_type").as_deref(),
-        Some("minecraft:legacy_single_pool_element")
-    );
-    assert_eq!(
-        element.get_str("location").as_deref(),
-        Some("minecraft:village/plains/houses/house_1")
-    );
-    assert_eq!(
-        element.get_str("processors").as_deref(),
-        Some("minecraft:empty")
-    );
-    assert_eq!(element.get_str("projection").as_deref(), Some("rigid"));
-    let junction = tag.get_list("junctions").unwrap().get_compound(0).unwrap();
-    assert_eq!(junction.get("source_ground_y"), Some(TagRef::Int(65)));
-    assert_eq!(
-        junction.get_str("dest_proj").as_deref(),
-        Some("terrain_matching")
-    );
 }
 
 #[derive(Clone, Copy)]
@@ -181,23 +238,32 @@ enum Field {
     Ints(&'static [i32]),
 }
 
+impl From<Field> for Tag {
+    fn from(field: Field) -> Self {
+        match field {
+            Field::Int(value) => Tag::Int(value),
+            Field::Byte(value) => Tag::Byte(value),
+            Field::Str(value) => text(value),
+            Field::Ints(value) => Tag::from(value.to_vec()),
+        }
+    }
+}
+
 type Fields = &'static [(&'static str, Field)];
 
 struct Case {
-    liquid_settings: LiquidSettings,
     structure: StructureId,
     piece: Piece,
     fields: Vec<(&'static str, Field)>,
-    child_count: Option<usize>,
+    entrances: Option<Tag>,
 }
 
 fn case(piece: Piece, fields: &[(&'static str, Field)]) -> Case {
     Case {
-        liquid_settings: LiquidSettings::ApplyWaterlogging,
         structure: StructureId(0),
         piece,
         fields: fields.to_vec(),
-        child_count: None,
+        entrances: None,
     }
 }
 
@@ -208,79 +274,67 @@ fn case(piece: Piece, fields: &[(&'static str, Field)]) -> Case {
 fn cases() -> Vec<Case> {
     use Field::*;
     let mut cases = vec![
-        Case {
-            child_count: Some(12),
-            ..case(
-                Piece::JungleTemple(JungleTemplePiece {
-                    bounds: PieceBox {
-                        min: BlockPos::new(-32, 64, 48),
-                        max: BlockPos::new(-18, 73, 59),
-                    },
-                    orientation: Orientation::East,
-                    height_position: 70,
-                }),
-                &[
-                    ("id", Str("minecraft:tejp")),
-                    ("O", Int(3)),
-                    ("GD", Int(0)),
-                    ("Width", Int(12)),
-                    ("Height", Int(10)),
-                    ("Depth", Int(15)),
-                    ("HPos", Int(70)),
-                    ("placedMainChest", Byte(0)),
-                    ("placedTrap2", Byte(0)),
-                ],
-            )
-        },
-        Case {
-            child_count: Some(4),
-            ..case(
-                Piece::BuriedTreasure(BuriedTreasurePiece {
-                    bounds: PieceBox::new(BoundingBox::from_corners(
-                        BlockPos::new(-23, 90, 41),
-                        BlockPos::new(-23, 90, 41),
-                    )),
-                }),
-                &[
-                    ("id", Str("minecraft:btp")),
-                    ("BB", Ints(&[-23, 90, 41, -23, 90, 41])),
-                    ("O", Int(-1)),
-                    ("GD", Int(0)),
-                ],
-            )
-        },
-        Case {
-            child_count: Some(9),
-            ..case(
-                Piece::Igloo(IglooPiece {
-                    template: IglooTemplate::Middle,
-                    position: IVec3::new(-30, 84, 52),
-                    rotation: Rotation::Counterclockwise90,
-                    bounds: PieceBox {
-                        min: BlockPos::new(-30, 84, 52),
-                        max: BlockPos::new(-28, 86, 54),
-                    },
-                    height: 57,
-                }),
-                &[
-                    ("id", Str("minecraft:iglu")),
-                    ("O", Int(2)),
-                    ("GD", Int(0)),
-                    ("TPX", Int(-30)),
-                    ("TPY", Int(57)),
-                    ("TPZ", Int(52)),
-                    ("Template", Str("minecraft:igloo/middle")),
-                    ("Rot", Str("COUNTERCLOCKWISE_90")),
-                ],
-            )
-        },
-        Case {
-            liquid_settings: LiquidSettings::IgnoreWaterlogging,
-            ..case(
-                piece(0, Projection::Rigid),
-                &[("liquid_settings", Str("ignore_waterlogging"))],
-            )
-        },
+        case(
+            Piece::JungleTemple(JungleTemplePiece {
+                bounds: PieceBox {
+                    min: BlockPos::new(-32, 64, 48),
+                    max: BlockPos::new(-18, 73, 59),
+                },
+                orientation: Orientation::East,
+                height_position: 70,
+            }),
+            &[
+                ("id", Str("minecraft:tejp")),
+                ("BB", Ints(&[-32, 64, 48, -18, 73, 59])),
+                ("O", Int(3)),
+                ("GD", Int(0)),
+                ("Width", Int(12)),
+                ("Height", Int(10)),
+                ("Depth", Int(15)),
+                ("HPos", Int(70)),
+                ("placedMainChest", Byte(0)),
+                ("placedHiddenChest", Byte(0)),
+                ("placedTrap1", Byte(0)),
+                ("placedTrap2", Byte(0)),
+            ],
+        ),
+        case(
+            Piece::BuriedTreasure(BuriedTreasurePiece {
+                bounds: PieceBox::new(BoundingBox::from_corners(
+                    BlockPos::new(-23, 90, 41),
+                    BlockPos::new(-23, 90, 41),
+                )),
+            }),
+            &[
+                ("id", Str("minecraft:btp")),
+                ("BB", Ints(&[-23, 90, 41, -23, 90, 41])),
+                ("O", Int(-1)),
+                ("GD", Int(0)),
+            ],
+        ),
+        case(
+            Piece::Igloo(IglooPiece {
+                template: IglooTemplate::Middle,
+                position: IVec3::new(-30, 84, 52),
+                rotation: Rotation::Counterclockwise90,
+                bounds: PieceBox {
+                    min: BlockPos::new(-30, 84, 52),
+                    max: BlockPos::new(-28, 86, 54),
+                },
+                height: 57,
+            }),
+            &[
+                ("id", Str("minecraft:iglu")),
+                ("BB", Ints(&[-30, 84, 52, -28, 86, 54])),
+                ("O", Int(2)),
+                ("GD", Int(0)),
+                ("TPX", Int(-30)),
+                ("TPY", Int(57)),
+                ("TPZ", Int(52)),
+                ("Template", Str("minecraft:igloo/middle")),
+                ("Rot", Str("COUNTERCLOCKWISE_90")),
+            ],
+        ),
     ];
 
     let fortress_bounds = PieceBox {
@@ -353,7 +407,7 @@ fn cases() -> Vec<Case> {
             SmallDoor::IronDoor,
             "minecraft:shs",
             "IRON_DOOR",
-            &[],
+            &[("Left", Byte(1)), ("Right", Byte(0))],
         ),
         (
             StrongholdKind::PrisonHall,
@@ -400,7 +454,12 @@ fn cases() -> Vec<Case> {
             SmallDoor::Grates,
             "minecraft:sh5c",
             "GRATES",
-            &[("leftLow", Byte(1)), ("rightLow", Byte(0))],
+            &[
+                ("leftLow", Byte(1)),
+                ("leftHigh", Byte(0)),
+                ("rightLow", Byte(0)),
+                ("rightHigh", Byte(1)),
+            ],
         ),
         (
             StrongholdKind::ChestCorridor,
@@ -414,7 +473,7 @@ fn cases() -> Vec<Case> {
             SmallDoor::IronDoor,
             "minecraft:shli",
             "IRON_DOOR",
-            &[],
+            &[("Tall", Byte(1))],
         ),
         (
             StrongholdKind::PortalRoom,
@@ -436,6 +495,7 @@ fn cases() -> Vec<Case> {
             ("id", Str(id)),
             ("O", Int(0)),
             ("GD", Int(3)),
+            ("BB", Ints(&[1234, 24, -80, 1238, 28, -74])),
             ("EntryDoor", Str(door)),
         ];
         fields.extend_from_slice(extra);
@@ -484,7 +544,12 @@ fn cases() -> Vec<Case> {
             4,
             "minecraft:mscorridor",
             1,
-            &[],
+            &[
+                ("hr", Byte(1)),
+                ("sc", Byte(0)),
+                ("hps", Byte(0)),
+                ("Num", Int(3)),
+            ],
         ),
         (
             MineshaftKind::Crossing { two_floored: true },
@@ -504,10 +569,19 @@ fn cases() -> Vec<Case> {
         ),
     ];
     for (kind, direction, gen_depth, id, orientation, extra) in mineshaft {
-        let mut fields = vec![("id", Str(id)), ("O", Int(orientation)), ("MST", Int(1))];
+        let mut fields = vec![
+            ("id", Str(id)),
+            ("BB", Ints(&[18, 25, -40, 29, 33, -30])),
+            ("O", Int(orientation)),
+            ("GD", Int(gen_depth)),
+            ("MST", Int(1)),
+        ];
         fields.extend_from_slice(extra);
+        let entrances = matches!(kind, MineshaftKind::Room { .. })
+            .then(|| Tag::from(vec![Tag::from(vec![20, 26, -40, 22, 28, -39])]));
         cases.push(Case {
             structure: StructureId(1),
+            entrances,
             ..case(
                 Piece::Mineshaft(MineshaftPiece {
                     kind,
@@ -523,34 +597,26 @@ fn cases() -> Vec<Case> {
 }
 
 #[test]
-fn pieces_round_trip_through_nbt_as_the_reference_writes_them() {
+fn pieces_are_written_as_the_reference_writes_them() {
+    let frozen = frozen(LiquidSettings::ApplyWaterlogging);
     for Case {
-        liquid_settings,
         structure,
         piece,
         fields,
-        child_count,
+        entrances,
     } in cases()
     {
-        let frozen = frozen(liquid_settings);
         let context = PieceContext {
             frozen: &frozen,
             structure,
         };
-        assert_eq!(round_trip(&context, &piece), piece);
-        let tag = to_nbt_compound(&context.saved(&piece).unwrap()).unwrap();
-        for (key, field) in fields {
-            let written = match field {
-                Field::Int(value) => tag.get(key) == Some(TagRef::Int(value)),
-                Field::Byte(value) => tag.get(key) == Some(TagRef::Byte(value)),
-                Field::Str(value) => tag.get_str(key).as_deref() == Some(value),
-                Field::Ints(value) => tag.get(key) == Some(Tag::from(value.to_vec()).view()),
-            };
-            assert!(written, "{key} of {piece:?}");
-        }
-        if let Some(count) = child_count {
-            assert_eq!(tag.len(), count, "{piece:?}");
-        }
+        let fields = fields.into_iter().map(|(key, field)| (key, field.into()));
+        let entrances = entrances.map(|entrances| ("Entrances", entrances));
+        assert_eq!(
+            written(&context, &piece),
+            compound(fields.chain(entrances)),
+            "{piece:?}"
+        );
     }
 }
 
@@ -569,7 +635,7 @@ fn mineshaft_entrance() -> PieceBox {
 }
 
 #[test]
-fn the_monument_building_round_trips_with_its_room_graph() {
+fn the_monument_building_is_written_with_its_room_graph() {
     let frozen = frozen(LiquidSettings::ApplyWaterlogging);
     let context = PieceContext {
         frozen: &frozen,
@@ -598,66 +664,33 @@ fn the_monument_building_round_trips_with_its_room_graph() {
             )),
         }],
     });
-    let tag = to_nbt_compound(&context.saved(&piece).unwrap()).unwrap();
-    assert_eq!(tag.get_str("id").as_deref(), Some("minecraft:omb"));
-    assert_eq!(tag.get("O"), Some(TagRef::Int(3)));
-    assert_eq!(tag.get("GD"), Some(TagRef::Int(0)));
-    assert_eq!(tag.len(), 6);
-    let Piece::OceanMonument(loaded) = round_trip(&context, &piece) else {
-        panic!("not a monument");
-    };
-    let Piece::OceanMonument(expected) = piece else {
-        panic!("not a monument");
-    };
-    assert_eq!(loaded, expected);
+    let room = compound([
+        ("index", Tag::Int(10)),
+        ("openings", Tag::ByteArray(vec![0, 1, 1, 0, 0, 1].into())),
+        ("connections", Tag::from(vec![-1, 1, 2, -1, -1, 3])),
+    ]);
+    let child = compound([
+        ("kind", text("simple")),
+        ("bounds", Tag::from(vec![-20, 39, -7, -20, 39, -7])),
+        ("room", Tag::Int(0)),
+        ("design", Tag::Int(2)),
+    ]);
+    assert_eq!(
+        written(&context, &piece),
+        compound([
+            ("id", text("minecraft:omb")),
+            ("BB", Tag::from(vec![-29, 39, -29, 28, 61, 28])),
+            ("O", Tag::Int(3)),
+            ("GD", Tag::Int(0)),
+            ("mcrs:rooms", Tag::from(vec![room])),
+            ("mcrs:children", Tag::from(vec![child])),
+        ])
+    );
 }
 
 #[test]
-fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
-    let frozen = frozen(LiquidSettings::ApplyWaterlogging);
-    let context = PieceContext {
-        frozen: &frozen,
-        structure: StructureId(0),
-    };
-    let piece = Piece::OceanMonument(OceanMonumentPiece {
-        bounds: PieceBox::new(BoundingBox::from_corners(
-            BlockPos::new(1, 2, 3),
-            BlockPos::new(1, 2, 3),
-        )),
-        orientation: Orientation::North,
-        rooms: vec![MonumentRoom {
-            index: 10,
-            has_opening: [true; 6],
-            connections: [Some(0); 6],
-        }],
-        children: vec![MonumentChild {
-            kind: MonumentRoomKind::Penthouse,
-            bounds: PieceBox::new(BoundingBox::from_corners(
-                BlockPos::new(1, 2, 3),
-                BlockPos::new(1, 2, 3),
-            )),
-        }],
-    });
-    let mut tag = to_nbt_compound(&context.saved(&piece).unwrap()).unwrap();
-    tag.retain(|name, _| name != "mcrs:rooms" && name != "mcrs:children");
-    let mut bytes = Vec::new();
-    write_file(&mcrs_minecraft_nbt::Tag::Compound(tag), &mut bytes).unwrap();
-    let loaded = from_file_seed(PieceSeed(context), &bytes, &mut Budget::unlimited()).unwrap();
-    let Piece::OceanMonument(loaded) = loaded else {
-        panic!("not a monument");
-    };
-    assert!(loaded.rooms.is_empty());
-    assert!(loaded.children.is_empty());
-}
-
-#[test]
-fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
-    let frozen = frozen(LiquidSettings::ApplyWaterlogging);
-    let mesa = PieceContext {
-        frozen: &frozen,
-        structure: StructureId(1),
-    };
-    let room = Piece::Mineshaft(MineshaftPiece {
+fn a_moved_mineshaft_room_moves_its_entrances() {
+    let mut room = Piece::Mineshaft(MineshaftPiece {
         kind: MineshaftKind::Room {
             entrances: vec![mineshaft_entrance()],
         },
@@ -665,59 +698,15 @@ fn a_mineshaft_room_carries_its_entrances_and_its_mineshaft_type() {
         direction: None,
         gen_depth: 0,
     });
-    let tag = to_nbt_compound(&mesa.saved(&room).unwrap()).unwrap();
-    let entrances = tag.get_list("Entrances").unwrap();
-    assert_eq!(
-        entrances.get(0),
-        Some(Tag::from(vec![20, 26, -40, 22, 28, -39]).view())
-    );
-    let mut moved = room.clone();
-    moved.move_by(IVec3::new(0, 5, 0));
+    room.move_by(IVec3::new(0, 5, 0));
     let Piece::Mineshaft(MineshaftPiece {
         kind: MineshaftKind::Room { entrances },
         ..
-    }) = &moved
+    }) = &room
     else {
         panic!("the moved piece is a mineshaft room")
     };
     assert_eq!(entrances[0].min.y, 31);
-
-    let normal = PieceContext {
-        frozen: &frozen,
-        structure: StructureId(0),
-    };
-    let mut bytes = Vec::new();
-    write_file(&mesa.saved(&room).unwrap(), &mut bytes).unwrap();
-    assert!(
-        from_file_seed(PieceSeed(normal), &bytes, &mut Budget::unlimited()).is_err(),
-        "a mesa piece does not load into a normal mineshaft"
-    );
-}
-
-#[test]
-fn a_piece_the_frozen_set_cannot_resolve_is_refused() {
-    let frozen = frozen(LiquidSettings::ApplyWaterlogging);
-    let context = PieceContext {
-        frozen: &frozen,
-        structure: StructureId(0),
-    };
-    let jigsaw = |element: &str| {
-        format!(
-            r#"{{"id":"minecraft:jigsaw","BB":[0,0,0,1,1,1],"O":-1,"GD":0,"PosX":0,"PosY":0,"PosZ":0,"ground_level_delta":1,"pool_element":{element},"rotation":"NONE","junctions":[]}}"#
-        )
-    };
-    for json in [
-        jigsaw(
-            r#"{"element_type":"minecraft:single_pool_element","location":"minecraft:nowhere","processors":"minecraft:empty","projection":"rigid"}"#,
-        ),
-        jigsaw(
-            r#"{"element_type":"minecraft:single_pool_element","location":"minecraft:village/plains/houses/house_1","processors":"minecraft:mossify_10_percent","projection":"rigid"}"#,
-        ),
-        r#"{"id":"minecraft:iglu","BB":[0,0,0,1,1,1],"O":2,"GD":0,"TPX":0,"TPY":0,"TPZ":0,"Template":"minecraft:igloo/roof","Rot":"NONE"}"#.to_owned(),
-    ] {
-        let mut deserializer = serde_json::Deserializer::from_str(&json);
-        assert!(PieceSeed(context).deserialize(&mut deserializer).is_err(), "{json}");
-    }
 }
 
 fn saved_piece(id: &str, keys: Vec<(&str, Tag)>) -> Compound {

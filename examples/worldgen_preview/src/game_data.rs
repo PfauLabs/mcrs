@@ -25,7 +25,6 @@ use mcrs_minecraft_world_preset::dimension::{DimensionEntries, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_feature::template::decode_template;
 use mcrs_minecraft_worldgen_generator::stages::{DimensionWorldgen, FeatureDecoration};
 use mcrs_minecraft_worldgen_generator::structures::Templates;
@@ -123,7 +122,6 @@ impl GameData {
             registries: &registries,
             blocks: &blocks,
             seed: arguments.seed,
-            build: RouterBuild::default(),
         };
         let DimensionWorldgen {
             terrain,

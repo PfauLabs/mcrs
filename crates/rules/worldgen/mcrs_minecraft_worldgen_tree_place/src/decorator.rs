@@ -670,9 +670,9 @@ mod tests {
     use super::*;
     use crate::tree_tables::TreePalette;
     use crate::trunk::TreeStates;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, SetOrder, WorldStates};
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const LOG: VoxelId = VoxelId(1);
     const DIRT: VoxelId = VoxelId(3);

@@ -890,11 +890,12 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_feature::placer::{
-        BlockLayout, BoxRegion, DeniedAccesses, PropertyLayout, mask_of,
+        BlockLayout, DeniedAccesses, PropertyLayout, mask_of,
     };
     use mcrs_minecraft_worldgen_feature::template::{
         FrozenBlock, FrozenPalette, Template, TemplateBlock,
     };
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const AIR: VoxelId = VoxelId(0);
     const STRUCTURE_BLOCK: VoxelId = VoxelId(1);

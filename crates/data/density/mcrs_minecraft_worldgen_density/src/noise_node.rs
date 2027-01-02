@@ -238,7 +238,7 @@ mod tests {
         zs: &[f32],
     ) -> Vec<f32> {
         let axes = |run: &[f32]| if run.len() == 1 { NO_AXES } else { AXIS_Y };
-        let mut out = vec![0.0f32; ext.len()];
+        let mut out = vec![0.0f32; ext.point_count()];
         p.eval_shifted(
             n,
             &mut out,
@@ -280,7 +280,7 @@ mod tests {
             IVec3::new(-9, -8, 13),
             GridStep::of(IVec3::new(2, 4, 3)).unwrap(),
         );
-        let mut box_out = vec![0.0f32; ext.len()];
+        let mut box_out = vec![0.0f32; ext.point_count()];
         p.eval_plain(&n, &mut box_out, &ext, &mut ShiftedBuffers::default());
 
         for iz in 0..2 {
@@ -328,10 +328,10 @@ mod tests {
             GridStep::of(IVec3::splat(4)).unwrap(),
         );
         let shift = |k: usize| (k as f32 * 0.37).sin() * 3.0;
-        let xs: Vec<f32> = (0..ext.len()).map(shift).collect();
-        let zs: Vec<f32> = (0..ext.len()).map(|k| shift(k + 11)).collect();
+        let xs: Vec<f32> = (0..ext.point_count()).map(shift).collect();
+        let zs: Vec<f32> = (0..ext.point_count()).map(|k| shift(k + 11)).collect();
         let plane = AXIS_X | AXIS_Z;
-        let mut out = vec![0.0f32; ext.len()];
+        let mut out = vec![0.0f32; ext.point_count()];
         p.eval_shifted(
             &n,
             &mut out,

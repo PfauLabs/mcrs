@@ -322,7 +322,7 @@ mod tests {
             IVec3::new(7, -32, -13),
             GridStep::of(IVec3::new(3, 4, 5)).unwrap(),
         );
-        let mut whole = vec![0.0f32; ext.len()];
+        let mut whole = vec![0.0f32; ext.point_count()];
         params.eval(&mut whole, &ext, &mut BlendedBuffers::default());
 
         for iz in 0..2 {
@@ -384,7 +384,7 @@ mod tests {
             IVec3::new(-74, -64, -82),
             GridStep::of(IVec3::new(37, 8, 41)).unwrap(),
         );
-        let mut out = vec![0.0f32; ext.len()];
+        let mut out = vec![0.0f32; ext.point_count()];
         params.eval(&mut out, &ext, &mut BlendedBuffers::default());
         for v in out {
             assert!(v.abs() <= 2.1670623, "{v} escapes the published bound");
@@ -402,7 +402,7 @@ mod tests {
         );
         let mut buffers = ColumnBuffers::default();
         let mut fill = |stack: &NoiseStack<SmearedPerlinNoise>, xz: f64, y: f64| {
-            let mut column = vec![0.0f32; ext.len()];
+            let mut column = vec![0.0f32; ext.point_count()];
             stack.fill_column_at(&mut column, 0, 0, &ext, xz, y, &mut buffers);
             column
         };
@@ -435,7 +435,7 @@ mod tests {
             "the column must hold a fractional factor"
         );
 
-        let mut run = vec![0.0f32; ext.len()];
+        let mut run = vec![0.0f32; ext.point_count()];
         params.eval(&mut run, &ext, &mut BlendedBuffers::default());
         for (row, &value) in run.iter().enumerate() {
             let expected = match alphas[row] {

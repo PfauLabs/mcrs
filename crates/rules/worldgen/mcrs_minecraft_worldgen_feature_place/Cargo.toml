@@ -31,7 +31,6 @@ mcrs_minecraft_worldgen_template_place.workspace = true
 mcrs_minecraft_worldgen_tree_place.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_worldgen_feature = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_worldgen_fixtures.workspace = true
 
 [features]

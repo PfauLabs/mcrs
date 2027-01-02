@@ -64,8 +64,8 @@ mod tests {
     use mcrs_minecraft_value_provider::DispatchedIntProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const GLOWSTONE: VoxelId = VoxelId(1);
     const AT: BlockPos = BlockPos::new(0, 80, 0);

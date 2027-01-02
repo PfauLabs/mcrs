@@ -156,7 +156,11 @@ impl Beard {
     }
 
     pub fn fill(&self, grid: &SampleGrid, out: &mut [f32], buffers: &mut BeardBuffers) {
-        assert_eq!(out.len(), grid.len(), "the buffer must cover the grid");
+        assert_eq!(
+            out.len(),
+            grid.point_count(),
+            "the buffer must cover the grid"
+        );
         let Some(affected) = self.affected.filter(|_| self.intersects(grid)) else {
             return;
         };
@@ -659,7 +663,7 @@ mod tests {
 
         let grid = SampleGrid::dense(IVec3::new(16, 384, 16), IVec3::new(0, -64, 0));
         assert!(!far.intersects(&grid));
-        let mut out = vec![1.5; grid.len()];
+        let mut out = vec![1.5; grid.point_count()];
         far.fill(&grid, &mut out, &mut BeardBuffers::default());
         assert!(out.iter().all(|&v| v == 1.5));
         assert_eq!(filled_at(&far, 0, 0, 0), 0.0);
@@ -696,7 +700,7 @@ mod tests {
             IVec3::new(0, -64, 0),
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
-        let mut out = vec![-0.0f32; grid.len()];
+        let mut out = vec![-0.0f32; grid.point_count()];
         beard.fill(&grid, &mut out, &mut BeardBuffers::default());
         let written: Vec<_> = (0..5)
             .flat_map(|z| (0..5).flat_map(move |x| (0..49).map(move |y| (x, y, z))))
@@ -732,7 +736,7 @@ mod tests {
             IVec3::new(-4, -64, -4),
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
-        let mut out = vec![0.0f32; grid.len()];
+        let mut out = vec![0.0f32; grid.point_count()];
         beard.fill(&grid, &mut out, &mut BeardBuffers::default());
         for z in 0..5 {
             for x in 0..5 {

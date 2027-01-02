@@ -207,8 +207,8 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_minecraft_worldgen_tree_place::tables::DoublePlant;
 
     const FLOWER: VoxelId = VoxelId(5);
@@ -374,9 +374,8 @@ mod carpet_tests {
     use mcrs_minecraft_block::side_height::SideHeight;
     use mcrs_minecraft_chunk::VoxelId;
 
-    use mcrs_minecraft_worldgen_feature::placer::{
-        BoxRegion, DeniedAccesses, WorldStates, mask_of,
-    };
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, WorldStates, mask_of};
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, SHAPE_COUNT};
     use rustc_hash::FxHashMap as HashMap;
 

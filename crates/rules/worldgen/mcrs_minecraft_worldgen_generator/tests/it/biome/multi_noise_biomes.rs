@@ -441,7 +441,7 @@ fn column_quarts_sampled_alone(
         GridStep::of(IVec3::splat(4)).or_fault("the step is positive")?,
     );
     let roots = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
-    let points = volume.len();
+    let points = volume.point_count();
     let mut values = vec![0.0f32; roots.len() * points];
     router.fill_roots(&mut Workspace::new(), &volume, &roots, &mut values);
     let mut cursor = table.cursor();
@@ -569,7 +569,6 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     use mcrs_minecraft_biome::climate::ParameterRange;
     use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
     use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, RouterFunctions};
-    use mcrs_minecraft_worldgen_density_router::RouterBuild;
 
     let at = |temperature: f64| ClimateParameters {
         temperature: ParameterRange::Point(temperature),
@@ -619,7 +618,6 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         &mcrs_minecraft_worldgen_fixtures::registry("density_function"),
         &mcrs_minecraft_worldgen_fixtures::registry("noise"),
         0,
-        RouterBuild::default(),
     )
     .and_then(|builder| {
         builder.build(

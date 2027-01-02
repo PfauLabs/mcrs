@@ -185,10 +185,11 @@ mod tests {
     use mcrs_minecraft_core::Rotation;
     use mcrs_minecraft_nbt::Compound;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, StateCount};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, StateCount};
     use mcrs_minecraft_worldgen_feature::template::{
         DataMarker, FrozenBlock, FrozenBlockEntity, FrozenPalette,
     };
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_minecraft_worldgen_structure::piece_box::PieceBox;
     use mcrs_voxel::BoundingBox;
 

@@ -349,7 +349,8 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
 mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const AIR: VoxelId = VoxelId(0);
     const STONE: VoxelId = VoxelId(1);

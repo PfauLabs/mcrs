@@ -3,7 +3,8 @@ use std::rc::Rc;
 
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, FeatureBuffers, Site};
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, FeatureBuffers, Site};
+use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 use mcrs_voxel::BlockPos;
 
 use super::counting_rng::CountingRng;

@@ -90,16 +90,7 @@ pub struct Workspace {
     nested: Option<Box<Workspace>>,
     shifted: ShiftedBuffers,
     blended: BlendedBuffers,
-    #[cfg(any(test, feature = "eval-count"))]
-    count: EvalCount,
     corners: Vec<f32>,
-}
-
-#[cfg(any(test, feature = "eval-count"))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct EvalCount {
-    pub evaluated: u64,
-    pub skipped: u64,
 }
 
 impl Program {
@@ -201,17 +192,13 @@ impl Program {
         }
     }
 
-    pub fn len(&self) -> usize {
-        self.nodes.len()
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
     }
 
     #[must_use]
     pub fn sampler(&self, id: SamplerId) -> Option<&NoiseStack<Octave>> {
         self.samplers.get(id.index())
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.nodes.is_empty()
     }
 
     pub fn with_roots(&self, roots: Vec<NodeId>) -> Program {
@@ -262,7 +249,7 @@ impl Program {
         target: NodeId,
         out: &mut [f32],
     ) {
-        debug_assert_eq!(out.len(), volume.len());
+        debug_assert_eq!(out.len(), volume.point_count());
         if self.run_plan(ws, volume, target) {
             self.copy_node(ws, volume, target, out);
         }
@@ -333,7 +320,7 @@ impl Program {
         seed: &Seed<'_>,
         out: &mut [f32],
     ) -> bool {
-        debug_assert_eq!(out.len(), volume.len());
+        debug_assert_eq!(out.len(), volume.point_count());
         let Some(plan) = self.plans.get(seeded.plan as usize) else {
             return false;
         };
@@ -356,7 +343,7 @@ impl Program {
         gather: &Gather,
         out: &mut [f32],
     ) {
-        let Some(n) = NonZeroUsize::new(volume.len()) else {
+        let Some(n) = NonZeroUsize::new(volume.point_count()) else {
             return;
         };
         debug_assert_eq!(
@@ -485,7 +472,7 @@ impl Program {
                     windows.push(Window::column(volume, x, z, rows));
                 });
             }
-            if kept_rows == window.grid.len() {
+            if kept_rows == window.grid.point_count() {
                 windows.truncate(first);
                 windows.push(window);
             }
@@ -530,15 +517,17 @@ impl Program {
     ) {
         let inner = slice_volume(volume, self.axes_of(input), axis, coordinate);
         let len = extent(self.axes_of(id), volume);
-        debug_assert_eq!(inner.len(), len, "a slice drops exactly the pinned axis");
+        debug_assert_eq!(
+            inner.point_count(),
+            len,
+            "a slice drops exactly the pinned axis"
+        );
 
         let mut nested = ws.nested.take().unwrap_or_default();
         let mut sliced = std::mem::take(&mut ws.sliced);
         sliced.clear();
         sliced.resize(len, 0.0);
         self.fill_node(&mut nested, &inner, input, &mut sliced);
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
         ws.nested = Some(nested);
 
         let off = ws.offset_of(id);
@@ -1041,8 +1030,8 @@ impl Plan {
     }
 
     fn prepare(&self, program: &Program, ws: &mut Workspace, volume: &SampleGrid) {
-        if ws.offset.len() < program.len() {
-            ws.offset.resize(program.len(), 0);
+        if ws.offset.len() < program.nodes().len() {
+            ws.offset.resize(program.nodes().len(), 0);
         }
 
         let mut base = [0u32; 8];
@@ -1097,8 +1086,6 @@ impl Plan {
                 },
             );
         }
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
         ws.nested = Some(nested);
     }
 
@@ -1110,7 +1097,7 @@ impl Plan {
         seed: &Seed<'_>,
         origin: IVec3,
     ) {
-        let count = seed.plane.len();
+        let count = seed.plane.point_count();
         for (k, &id) in self.given.iter().enumerate() {
             let axes = program.axes_of(id);
             let strip = stratum(axes, volume);
@@ -1160,10 +1147,6 @@ impl Plan {
             match *next {
                 Step::Eval { end } => {
                     let end = end as usize;
-                    #[cfg(any(test, feature = "eval-count"))]
-                    {
-                        ws.count.evaluated += (end - k) as u64;
-                    }
                     for &id in self.order.get(k..end).unwrap_or_default() {
                         program.eval_over(id, ws, volume, active.clone());
                     }
@@ -1184,12 +1167,7 @@ impl Plan {
                     } else {
                         kept..ws.windows.len()
                     };
-                    if coverage == Coverage::Nothing {
-                        #[cfg(any(test, feature = "eval-count"))]
-                        {
-                            ws.count.skipped += (skip_to as usize - k) as u64;
-                        }
-                    } else {
+                    if coverage != Coverage::Nothing {
                         self.run_steps(
                             program,
                             ws,
@@ -1281,8 +1259,6 @@ impl Descent<'_> {
             let mut pinned = [0.0f32];
             let at_zero = SampleGrid::point(IVec3::new(bx, 0, bz));
             program.fill_node(&mut nested, &at_zero, upper_bound, &mut pinned);
-            #[cfg(any(test, feature = "eval-count"))]
-            ws.absorb(&mut nested);
             ws.nested = Some(nested);
             let [upper] = pinned;
             upper
@@ -1338,8 +1314,6 @@ impl Descent<'_> {
             }
             probe_y = min_y - cell_height;
         }
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
         ws.nested = Some(nested);
         ws.probe = probe;
         ws.given = given;
@@ -1350,18 +1324,6 @@ impl Descent<'_> {
 impl Workspace {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    #[cfg(any(test, feature = "eval-count"))]
-    pub fn take_count(&mut self) -> EvalCount {
-        std::mem::take(&mut self.count)
-    }
-
-    #[cfg(any(test, feature = "eval-count"))]
-    fn absorb(&mut self, nested: &mut Workspace) {
-        let inner = nested.take_count();
-        self.count.evaluated += inner.evaluated;
-        self.count.skipped += inner.skipped;
     }
 
     pub fn pin_lattice(&mut self, cell: usize, volume: &SampleGrid, values: &[f32]) {
@@ -1459,7 +1421,7 @@ mod tests {
 
     fn run(program: &Program, volume: &SampleGrid, root: usize) -> Vec<f32> {
         let mut ws = Workspace::new();
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut ws, volume, root, &mut out);
         out
     }
@@ -1706,11 +1668,17 @@ mod tests {
             .expect("one axis set and one range per node")
     }
 
-    fn run_counting(program: &Program, volume: &SampleGrid, root: usize) -> (Vec<f32>, EvalCount) {
+    fn run_tracing(program: &Program, volume: &SampleGrid, root: usize) -> (Vec<f32>, Vec<f32>) {
         let mut ws = Workspace::new();
-        let mut out = vec![0.0; volume.len()];
+        let mut out = vec![0.0; volume.point_count()];
         program.fill(&mut ws, volume, root, &mut out);
-        (out, ws.take_count())
+        (out, ws.values)
+    }
+
+    fn assert_never_computed(values: &[f32], skipped: &[f32]) {
+        for value in skipped {
+            assert!(!values.contains(value), "a skipped node computed {value}");
+        }
     }
 
     #[test]
@@ -1734,17 +1702,13 @@ mod tests {
         let axes = vec![AXIS_X, AXIS_Z, AXIS_Z, AXIS_Z, AXIS_X | AXIS_Z];
         let p = program(nodes, axes, vec![4]);
         let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(
             out,
             vec![0.0, 0.0, 2.5, 2.5],
             "every position takes when_out"
         );
-        assert_eq!(
-            (count.evaluated, count.skipped),
-            (3, 2),
-            "the selector, the taken arm and the choice; the other arm's two nodes go"
-        );
+        assert_never_computed(&values, &[50.0, -50.0]);
     }
 
     #[test]
@@ -1766,9 +1730,9 @@ mod tests {
         let axes = vec![AXIS_X, AXIS_Z, AXIS_Z, AXIS_Z, AXIS_X | AXIS_Z];
         let p = program(nodes, axes, vec![4]);
         let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(out, vec![-0.0, -0.0, -50.0, -50.0]);
-        assert_eq!((count.evaluated, count.skipped), (4, 1));
+        assert_never_computed(&values, &[2.5]);
     }
 
     #[test]
@@ -1805,13 +1769,9 @@ mod tests {
         ];
         let p = program(nodes, axes, vec![6]);
         let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(out, vec![9.0; 4], "the selector never reaches 100");
-        assert_eq!(
-            (count.evaluated, count.skipped),
-            (3, 4),
-            "only the outer selector, the constant and the choice survive"
-        );
+        assert_never_computed(&values, &[50.0, 1.0, 1.5, 3.0, 3.5]);
     }
 
     fn min_over_a_disjoint_right(right: Interval) -> Program {
@@ -1842,16 +1802,16 @@ mod tests {
     #[test]
     fn a_min_whose_left_run_never_reaches_the_right_skips_it() {
         let v = SampleGrid::dense(IVec3::new(2, 1, 1), IVec3::ZERO);
-        let (proved, count) = run_counting(
+        let (proved, values) = run_tracing(
             &min_over_a_disjoint_right(Interval::of(100.0, 200.0)),
             &v,
             0,
         );
-        let (computed, plain) = run_counting(&min_over_a_disjoint_right(Interval::INFINITE), &v, 0);
+        let (computed, plain) = run_tracing(&min_over_a_disjoint_right(Interval::INFINITE), &v, 0);
         assert_eq!(proved, computed, "the skip is value-identical");
         assert_eq!(proved, vec![0.0, 5.0]);
-        assert_eq!((count.evaluated, count.skipped), (1, 3));
-        assert_eq!((plain.evaluated, plain.skipped), (4, 0));
+        assert_never_computed(&values, &[50.0, 100.0]);
+        assert!(plain.contains(&100.0), "the unproved right is computed");
     }
 
     #[test]
@@ -1873,9 +1833,9 @@ mod tests {
         ];
         let p = program_with_ranges(nodes, axes, ranges, vec![2]);
         let v = SampleGrid::dense(IVec3::new(1, 1, 1), IVec3::ZERO);
-        let (out, count) = run_counting(&p, &v, 0);
+        let (out, values) = run_tracing(&p, &v, 0);
         assert!(out[0] == 0.0 && out[0].is_sign_negative());
-        assert_eq!((count.evaluated, count.skipped), (1, 2));
+        assert_never_computed(&values, &[-5.0]);
     }
 
     #[test]

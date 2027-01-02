@@ -42,7 +42,7 @@ impl CellBounds {
     pub(crate) fn new(program: &Program, root: NodeId) -> Self {
         let is_wrapper = |id: NodeId| matches!(program.node(id), Node::Interpolated { .. });
 
-        let mut reached = vec![false; program.len()];
+        let mut reached = vec![false; program.nodes().len()];
         let mut pending = Vec::new();
         if let Some(reached) = reached.get_mut(root as usize) {
             *reached = true;
@@ -60,7 +60,7 @@ impl CellBounds {
             });
         }
 
-        let terms: Vec<NodeId> = (0..program.len() as NodeId)
+        let terms: Vec<NodeId> = (0..program.nodes().len() as NodeId)
             .zip(&reached)
             .filter_map(|(id, &reached)| reached.then_some(id))
             .collect();
@@ -88,7 +88,7 @@ impl CellBounds {
             .all(|g| Some(g) == first)
             .then(|| first.unwrap_or(DEFAULT_CELL));
 
-        let mut slot = vec![NO_SLOT; program.len()];
+        let mut slot = vec![NO_SLOT; program.nodes().len()];
         for (index, &id) in terms.iter().enumerate() {
             if let Some(slot) = slot.get_mut(id as usize) {
                 *slot = index as u32;
@@ -258,7 +258,7 @@ impl CellBounds {
 fn upper_chain(program: &Program, root: NodeId, wrappers: &[NodeId]) -> Option<UpperChain> {
     let mut links = Vec::new();
     let mut id = root;
-    for _ in 0..program.len() {
+    for _ in 0..program.nodes().len() {
         if let Some(wrapper) = wrappers.iter().position(|&w| w == id) {
             links.reverse();
             return Some(UpperChain {

@@ -35,7 +35,7 @@ impl ColumnBound {
         target: NodeId,
         cells: &CellBounds,
     ) -> Option<Self> {
-        let len = program.len();
+        let len = program.nodes().len();
         let reached = Self::reached(program, target)?;
         let mut terms = vec![Term::Unused; len];
         let mut fixed = vec![Interval::NAI; len];
@@ -124,7 +124,7 @@ impl ColumnBound {
     }
 
     fn reached(program: &Program, target: NodeId) -> Option<Vec<bool>> {
-        let mut reached = vec![false; program.len()];
+        let mut reached = vec![false; program.nodes().len()];
         *reached.get_mut(target as usize)? = true;
         for id in (0..=target).rev() {
             if reached.get(id as usize) != Some(&true) {
@@ -358,7 +358,6 @@ fn term_bound(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::router_key::RouterBuild;
     use mcrs_minecraft_core::Axis;
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::strata::ALL_AXES;
@@ -413,7 +412,7 @@ mod tests {
         let first_air = cells
             .chain_input()
             .and_then(|input| {
-                let key = RouterKey::new(RouterBuild::new(0), 0);
+                let key = RouterKey::new(0);
                 ColumnBound::new(&mut program, key, input, &cells)
             })
             .map_or(top, |bound| {

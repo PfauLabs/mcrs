@@ -18,8 +18,6 @@ use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 
 use mcrs_minecraft_worldgen_density_router::RouterBlocks;
 
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
-
 use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
@@ -44,7 +42,6 @@ pub fn build_settings_router(settings_name: &str, seed: u64) -> anyhow::Result<N
         &registry("density_function"),
         &registry("noise"),
         seed,
-        RouterBuild::default(),
     )
     .and_then(|builder| builder.build(blocks))
     .map_err(|e| anyhow::anyhow!("{settings_name}: {e}"))
@@ -91,7 +88,6 @@ pub fn material_router(
         &registry("density_function"),
         &registry("noise"),
         seed,
-        RouterBuild::default(),
         blocks,
         &inputs,
     )

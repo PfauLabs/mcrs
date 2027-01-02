@@ -61,7 +61,7 @@ The edges inside the crate come from the `use crate::` and `use super::` lines.
 - `template.rs` names only `template_pool_keys::EMPTY` inside the crate, as the default pool of a jigsaw block.
 - `placer/modifier.rs` names `placement`. `column.rs` names `placer`.
 - `sort.rs` has one caller, `compile.rs`. No other crate names it.
-- `BoxRegion` in `placer/` is behind `cfg(any(test, feature = "test-support"))`.
+- `BoxRegion` was in `placer/` behind `cfg(any(test, feature = "test-support"))`. It is now in `worldgen_fixtures`, and the feature does not exist.
 
 The modules that each production crate names (`grep` of `worldgen_feature::` in `src/`):
 

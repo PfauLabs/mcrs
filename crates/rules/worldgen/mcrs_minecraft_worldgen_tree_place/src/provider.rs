@@ -360,8 +360,8 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, PropertyLayout};
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_fixtures::AIR;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const A: VoxelId = VoxelId(11);
     const B: VoxelId = VoxelId(22);

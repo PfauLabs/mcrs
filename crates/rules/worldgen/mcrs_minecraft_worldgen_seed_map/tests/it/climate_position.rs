@@ -2,7 +2,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_dev_machine::workspace_root;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, SpawnTargetPoint};
-use mcrs_minecraft_worldgen_density_router::{RouterBlocks, RouterBuild, RouterBuilder};
+use mcrs_minecraft_worldgen_density_router::{RouterBlocks, RouterBuilder};
 use mcrs_minecraft_worldgen_fixtures::{read, registry};
 use mcrs_minecraft_worldgen_seed_map::climate_position;
 use mcrs_voxel::ColumnPos;
@@ -57,7 +57,6 @@ fn searched(case: &StartColumn) -> StartColumn {
         &registry("density_function"),
         &registry("noise"),
         case.seed.cast_unsigned(),
-        RouterBuild::default(),
     )
     .and_then(|builder| {
         builder.build(RouterBlocks {

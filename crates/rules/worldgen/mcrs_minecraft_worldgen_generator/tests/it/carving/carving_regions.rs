@@ -18,7 +18,6 @@ use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_registry_fixtures::corpus;
-use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
@@ -28,7 +27,8 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_rout
 use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::{
-    CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, carve_sources, whole_climate_space,
+    CarverBiomeTable, CarverRegionPos, ColumnSpan, ModernCarverBlockIds, carve_sources,
+    whole_climate_space,
 };
 use mcrs_minecraft_worldgen_terrain::{
     ColumnCarving, ColumnPlan, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs, PlanJob,
@@ -36,14 +36,14 @@ use mcrs_minecraft_worldgen_terrain::{
 };
 use mcrs_minecraft_worldgen_terrain::{ColumnGenerator, fill_pooled};
 
-fn table(preset: Preset, width: i32) -> Checked<CarverBiomeTable> {
+fn table(preset: Preset) -> Checked<CarverBiomeTable> {
     let list = preset.parameter_list();
     for &biome in list.values() {
         carvers_of(biome)?;
     }
-    CarverBiomeTable::from_climate(list, |biome| carvers_of(biome).unwrap_or_default())
-        .with_region(width)
-        .or_fault("a modern table takes a region width")
+    Ok(CarverBiomeTable::from_climate(list, |biome| {
+        carvers_of(biome).unwrap_or_default()
+    }))
 }
 
 fn inputs<'a>(
@@ -124,7 +124,6 @@ fn land() -> Checked<NoiseRouter> {
 #[test]
 fn a_region_is_keyed_by_floor_and_reach_built_once_and_evicted_out_of_reach() -> Checked {
     let router = land()?;
-    a_column_below_zero_belongs_to_the_region_below_zero(&router)?;
     a_source_past_a_columns_reach_does_not_carve_it_through_a_shared_region(&router)?;
     a_region_asked_for_by_each_of_its_columns_is_built_once(&router)?;
     retain_drops_the_regions_no_wanted_column_reaches(&router)?;
@@ -133,42 +132,10 @@ fn a_region_is_keyed_by_floor_and_reach_built_once_and_evicted_out_of_reach() ->
         &build_settings_router("overworld", 845)?.router,
     )?;
     a_reset_planner_carves_another_height_like_a_fresh_one(&router)?;
-    a_job_of_an_old_context_keeps_the_new_pending_request(&router)?;
-    a_region_of_one_column_equals_the_column_carved_alone(&router)
+    a_job_of_an_old_context_keeps_the_new_pending_request(&router)
 }
 
-fn a_column_below_zero_belongs_to_the_region_below_zero(router: &NoiseRouter) -> Checked {
-    let height = extent(router);
-    let regional = table(Preset::Overworld, 3)?;
-    let alone = table(Preset::Overworld, 1)?;
-    let mut planner = GenerationPlanner::default();
-
-    let mut carved = 0;
-    let mut ask = |x: i32, z: i32| -> Checked<_> {
-        let slot = planned_mask(&mut planner, router, &regional, height, (x, z))?;
-        let expected = per_column(router, &alone, height, (x, z))?;
-        assert!(slot == expected, "column ({x}, {z})");
-        let mut any = false;
-        expected.visit(|_, _, _, _| any = true);
-        carved += usize::from(any);
-        Ok(regional.region_of(ColumnPos::new(x, z)).region)
-    };
-
-    let below = ask(-1, 0)?;
-    let first_below = ask(-3, 0)?;
-    let above = ask(0, 0)?;
-    let last_above = ask(2, 2)?;
-    let beside = ask(0, -1)?;
-
-    assert_eq!(below, first_below);
-    assert_eq!(above, last_above);
-    assert_ne!(below, above);
-    assert_ne!(above, beside);
-    assert!(carved > 0, "every column compared was empty");
-    Ok(())
-}
-
-fn long_canyon_table(width: i32) -> Checked<CarverBiomeTable> {
+fn long_canyon_table() -> Checked<CarverBiomeTable> {
     let mut canyon: CarverConfig =
         mcrs_minecraft_worldgen_fixtures::read("carver", &rl!("minecraft:canyon").to_buf());
     let CarverConfig::Canyon {
@@ -181,23 +148,22 @@ fn long_canyon_table(width: i32) -> Checked<CarverBiomeTable> {
     shape.distance_factor = FloatProvider::Constant(5.0);
     let entries: Vec<(ParameterPoint, String)> =
         vec![(whole_climate_space(), "minecraft:plains".to_owned())];
-    CarverBiomeTable::from_entries(entries, move |_| Arc::from([canyon.clone()]))?
-        .with_region(width)
-        .or_fault("a modern table takes a region width")
+    Ok(CarverBiomeTable::from_entries(entries, move |_| {
+        Arc::from([canyon.clone()])
+    })?)
 }
 
 fn a_source_past_a_columns_reach_does_not_carve_it_through_a_shared_region(
     router: &NoiseRouter,
 ) -> Checked {
     let height = extent(router);
-    let regional = long_canyon_table(4)?;
-    let alone = long_canyon_table(1)?;
+    let table = long_canyon_table()?;
     let mut planner = GenerationPlanner::default();
 
     let mut carved = 0;
     for (x, z) in square(0, 0, 4) {
-        let slot = planned_mask(&mut planner, router, &regional, height, (x, z))?;
-        let expected = per_column(router, &alone, height, (x, z))?;
+        let slot = planned_mask(&mut planner, router, &table, height, (x, z))?;
+        let expected = per_column(router, &table, height, (x, z))?;
         assert!(
             slot == expected,
             "column ({x}, {z}) was carved by a source outside its own source radius"
@@ -212,13 +178,14 @@ fn a_source_past_a_columns_reach_does_not_carve_it_through_a_shared_region(
 
 fn a_region_asked_for_by_each_of_its_columns_is_built_once(router: &NoiseRouter) -> Checked {
     let height = extent(router);
-    let shared = table(Preset::Overworld, 4)?;
+    let shared = table(Preset::Overworld)?;
     let inputs = inputs(router, PlanCarving::Regions(&shared), height);
-    let columns = square(0, 0, 4);
+    let mut columns = square(0, 0, 2);
+    columns.extend([(-1, 0), (-2, 1), (0, -1)]);
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
     let mut plans = HashMap::new();
-    let mut builds = 0;
+    let mut regions = Vec::new();
     while plans.len() < columns.len() {
         let mut jobs = Vec::new();
         for &(x, z) in &columns {
@@ -237,16 +204,18 @@ fn a_region_asked_for_by_each_of_its_columns_is_built_once(router: &NoiseRouter)
             plans.len(),
             columns.len()
         );
-        builds += jobs
-            .iter()
-            .filter(|job| matches!(job.key(), PlanKey::Region(_)))
-            .count();
+        regions.extend(jobs.iter().filter_map(|job| match job.key() {
+            PlanKey::Region(region) => Some((region.x, region.z)),
+            _ => None,
+        }));
         for job in jobs {
             planner.accept(job.run(&inputs, &mut buffers));
         }
     }
 
-    assert_eq!(builds, 1);
+    regions.sort_unstable();
+    assert_eq!(regions, [(-1, 0), (0, -1), (0, 0)]);
+    let mut carved = 0;
     for (column, plan) in &plans {
         let ColumnCarving::Mask(mask) = &plan.carving else {
             return Err(Fault::new(format!("column {column:?} has no mask")));
@@ -255,13 +224,17 @@ fn a_region_asked_for_by_each_of_its_columns_is_built_once(router: &NoiseRouter)
             *mask == per_column(router, &shared, height, *column)?,
             "column {column:?}"
         );
+        let mut any = false;
+        mask.visit(|_, _, _, _| any = true);
+        carved += usize::from(any);
     }
+    assert!(carved > 0, "every column compared was empty");
     Ok(())
 }
 
 fn retain_drops_the_regions_no_wanted_column_reaches(router: &NoiseRouter) -> Checked {
     let height = extent(router);
-    let kept = table(Preset::Overworld, 2)?;
+    let kept = table(Preset::Overworld)?;
     let inputs = inputs(router, PlanCarving::Regions(&kept), height);
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
@@ -303,7 +276,7 @@ fn retain_drops_the_regions_no_wanted_column_reaches(router: &NoiseRouter) -> Ch
         .collect();
     assert_eq!(
         keys,
-        [PlanKey::Region(kept.region_of(ColumnPos::new(6, 0)).region)],
+        [PlanKey::Region(CarverRegionPos { x: 3, z: 0 })],
         "an evicted region is built again from the source tiles still held"
     );
     Ok(())
@@ -313,23 +286,22 @@ fn a_reset_planner_carves_another_seed_like_a_fresh_one(
     first: &NoiseRouter,
     second: &NoiseRouter,
 ) -> Checked {
-    let shared = table(Preset::Overworld, 2)?;
-    let alone = table(Preset::Overworld, 1)?;
+    let table = table(Preset::Overworld)?;
     let mut planner = GenerationPlanner::default();
     for router in [first, second, first] {
         planner.reset();
         let seed = router.world_seed;
         let height = extent(router);
         for (x, z) in square(0, 0, 2) {
-            let slot = planned_mask(&mut planner, router, &shared, height, (x, z))?;
-            let expected = per_column(router, &alone, height, (x, z))?;
+            let slot = planned_mask(&mut planner, router, &table, height, (x, z))?;
+            let expected = per_column(router, &table, height, (x, z))?;
             assert!(slot == expected, "seed {seed} column ({x}, {z})");
         }
     }
     let mut differing = 0;
     for column in square(0, 0, 2) {
-        let a = per_column(first, &alone, extent(first), column)?;
-        let b = per_column(second, &alone, extent(second), column)?;
+        let a = per_column(first, &table, extent(first), column)?;
+        let b = per_column(second, &table, extent(second), column)?;
         differing += usize::from(a != b);
     }
     assert!(differing > 0, "the two seeds carve the same columns alike");
@@ -343,14 +315,13 @@ fn a_reset_planner_carves_another_height_like_a_fresh_one(router: &NoiseRouter) 
         depth: 256,
         sea_level: 63,
     };
-    let shared = table(Preset::Overworld, 2)?;
-    let alone = table(Preset::Overworld, 1)?;
+    let table = table(Preset::Overworld)?;
     let mut planner = GenerationPlanner::default();
     for height in [tall, short, tall] {
         planner.reset();
         for (x, z) in square(0, 0, 2) {
-            let slot = planned_mask(&mut planner, router, &shared, height, (x, z))?;
-            let expected = per_column(router, &alone, height, (x, z))?;
+            let slot = planned_mask(&mut planner, router, &table, height, (x, z))?;
+            let expected = per_column(router, &table, height, (x, z))?;
             assert_eq!(slot.min_y(), expected.min_y());
             assert_eq!(slot.max_y(), expected.max_y());
             assert!(slot == expected, "{height:?} column ({x}, {z})");
@@ -360,7 +331,7 @@ fn a_reset_planner_carves_another_height_like_a_fresh_one(router: &NoiseRouter) 
 }
 
 fn a_job_of_an_old_context_keeps_the_new_pending_request(router: &NoiseRouter) -> Checked {
-    let shared = table(Preset::Overworld, 4)?;
+    let shared = table(Preset::Overworld)?;
     let inputs = inputs(router, PlanCarving::Regions(&shared), extent(router));
     let column = ColumnPos::new(0, 0);
     let mut planner = GenerationPlanner::default();
@@ -398,27 +369,6 @@ fn a_job_of_an_old_context_keeps_the_new_pending_request(router: &NoiseRouter) -
     Ok(())
 }
 
-fn a_region_of_one_column_equals_the_column_carved_alone(router: &NoiseRouter) -> Checked {
-    let height = extent(router);
-    let single = table(Preset::Overworld, 1)?;
-    let mut planner = GenerationPlanner::default();
-    for (x, z) in square(-2, -2, 4) {
-        let slot = planned_mask(&mut planner, router, &single, height, (x, z))?;
-        let expected = per_column(router, &single, height, (x, z))?;
-        assert!(slot == expected, "column ({x}, {z})");
-    }
-    Ok(())
-}
-
-#[test]
-fn a_beta_table_refuses_a_region() {
-    let (source, _) = build_beta_biome_source().unwrap();
-    assert!(
-        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::beta_carver_table(&source)
-            .with_region(4)
-            .is_none()
-    );
-}
 fn overworld_context(seed: u64) -> Checked<DimensionWorldgen> {
     let (registry, ids) = overworld_biome_registry();
     let (terrain, material) = overworld_material_router(seed, &ids);
@@ -460,20 +410,35 @@ fn fill(context: &DimensionWorldgen, (x, z): (i32, i32), plan: ColumnPlan) -> Ch
     Ok(blocks)
 }
 
+#[derive(Clone, Copy)]
+enum Masks {
+    Regions,
+    PerColumn,
+}
+
 fn generate(
     context: &DimensionWorldgen,
+    table: &CarverBiomeTable,
+    masks: Masks,
     order: &[(i32, i32)],
     threads: usize,
 ) -> Checked<HashMap<(i32, i32), Vec<u16>>> {
-    let inputs = context.terrain.plan_inputs(&context.structures);
+    let inputs = PlanInputs {
+        carving: PlanCarving::Regions(table),
+        ..context.terrain.plan_inputs(&context.structures)
+    };
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
     let planned: Checked<Vec<_>> = order
         .iter()
         .map(|&(x, z)| {
-            let plan = planner
+            let mut plan = planner
                 .plan_now(&inputs, ColumnPos::new(x, z), &mut buffers)
                 .or_fault("a column is planned")?;
+            if let Masks::PerColumn = masks {
+                plan.carving =
+                    ColumnCarving::Mask(per_column(inputs.router, table, inputs.height, (x, z))?);
+            }
             Ok(((x, z), plan))
         })
         .collect();
@@ -504,21 +469,11 @@ fn generate(
 
 #[derive(Clone, Copy)]
 enum Order {
-    AsGiven,
     Reversed,
     Strided,
 }
 
-type Configuration = (i32, Order, usize);
-
-const EVERY_CONFIGURATION: [Configuration; 6] = [
-    (4, Order::AsGiven, 1),
-    (4, Order::Reversed, 1),
-    (3, Order::Strided, 1),
-    (8, Order::Strided, 1),
-    (4, Order::AsGiven, 4),
-    (3, Order::Reversed, 4),
-];
+type Configuration = (Order, usize);
 
 fn assert_blocks_independent_of_region_order_and_cache(
     seed: u64,
@@ -545,26 +500,19 @@ fn assert_blocks_independent_of_region_order_and_cache(
     if !surfaced {
         context.terrain.material = None;
     }
-    let with = |context: &mut DimensionWorldgen, width| -> Checked {
-        context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, width)?));
-        Ok(())
-    };
-
-    with(&mut context, 1)?;
-    let expected = generate(&context, columns, 1)?;
+    let table = table(Preset::Overworld)?;
+    let expected = generate(&context, &table, Masks::PerColumn, columns, 1)?;
     assert!(
         expected.values().any(|blocks| blocks.contains(&0)),
         "the baseline generated no air at all"
     );
 
-    for &(width, order, threads) in configurations {
+    for &(order, threads) in configurations {
         let order = match order {
-            Order::AsGiven => columns,
             Order::Reversed => &reversed,
             Order::Strided => &strided,
         };
-        with(&mut context, width)?;
-        let got = generate(&context, order, threads)?;
+        let got = generate(&context, &table, Masks::Regions, order, threads)?;
         for column in columns {
             let (Some(got_blocks), Some(expected_blocks)) = (got.get(column), expected.get(column))
             else {
@@ -572,8 +520,8 @@ fn assert_blocks_independent_of_region_order_and_cache(
             };
             assert!(
                 got_blocks == expected_blocks,
-                "seed {seed} surfaced {surfaced}: column {column:?} differs at width {width}, \
-                 {threads} thread(s)"
+                "seed {seed} surfaced {surfaced}: column {column:?} differs on {threads} \
+                 thread(s)"
             );
         }
     }
@@ -586,6 +534,6 @@ fn a_columns_blocks_do_not_depend_on_the_region_the_order_or_the_cache() -> Chec
         12345,
         true,
         &square(-2, -2, 3),
-        &[EVERY_CONFIGURATION[2], EVERY_CONFIGURATION[5]],
+        &[(Order::Strided, 1), (Order::Reversed, 4)],
     )
 }

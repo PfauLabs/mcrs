@@ -23,7 +23,6 @@ use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_density_router::CellBounds;
 use mcrs_minecraft_worldgen_density_router::CompileError;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, RouterBlocks};
 use std::collections::{BTreeMap, HashMap};
@@ -333,7 +332,6 @@ pub fn build_router_and_material<BlockFn, BiomeFn>(
     registry: &BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
     noises: &BTreeMap<ResourceLocationBuf, NoiseParam>,
     seed: u64,
-    build: RouterBuild,
     blocks: RouterBlocks,
     inputs: &MaterialInputs<'_, BlockFn, BiomeFn>,
 ) -> Result<(NoiseTerrain, MaterialProgram), CompileError>
@@ -342,7 +340,7 @@ where
     BiomeFn:
         ?Sized + Fn(&KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>) -> Option<Vec<u16>>,
 {
-    let router = RouterBuilder::new(settings, registry, noises, seed, build)?;
+    let router = RouterBuilder::new(settings, registry, noises, seed)?;
     let mut builder = Builder {
         router,
         inputs,
@@ -918,7 +916,6 @@ pub(crate) mod tests {
             &registry("density_function"),
             &registry("noise"),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )
@@ -1156,7 +1153,6 @@ pub(crate) mod tests {
             &registry("density_function"),
             &registry("noise"),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )
@@ -1231,7 +1227,6 @@ pub(crate) mod tests {
             &registry("density_function"),
             &BTreeMap::new(),
             42,
-            RouterBuild::default(),
             TEST_BLOCKS,
             &inputs,
         )

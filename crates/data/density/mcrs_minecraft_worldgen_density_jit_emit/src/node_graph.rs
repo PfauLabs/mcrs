@@ -23,9 +23,9 @@ impl<'a> NodeGraph<'a> {
             program,
             target,
             sorted: Vec::new(),
-            axes: vec![NO_AXES; program.len()],
+            axes: vec![NO_AXES; program.nodes().len()],
         };
-        let mut visited = vec![false; program.len()];
+        let mut visited = vec![false; program.nodes().len()];
         graph.visit(target, &mut visited);
         graph
     }

@@ -212,7 +212,7 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
     use mcrs_minecraft_worldgen_tree_place::tables::Waterlogging;
     use rustc_hash::FxHashMap as HashMap;
 

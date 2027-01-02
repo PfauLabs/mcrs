@@ -11,6 +11,7 @@
 )]
 
 mod air;
+mod box_region;
 mod built_json;
 mod corpus_path;
 mod dump_placements;
@@ -20,6 +21,7 @@ mod registry;
 mod templates;
 
 pub use air::AIR;
+pub use box_region::{BoxRegion, with_site};
 pub use corpus_path::{packs, vanilla_file, vanilla_files};
 pub use dump_placements::{dump_placements, dump_string};
 pub use files_with_extension::json_files;

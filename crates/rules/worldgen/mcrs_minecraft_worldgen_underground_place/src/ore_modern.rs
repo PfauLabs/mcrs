@@ -313,7 +313,8 @@ fn is_adjacent_to_air<W: WorldGenVolume>(site: &mut Site<'_, W>, pos: BlockPos) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, single_state};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const DEBRIS: VoxelId = VoxelId(2);
@@ -415,9 +416,8 @@ mod replace_single_block_tests {
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{
-        BoxRegion, DeniedAccesses, Rule, WorldStates, mask_of,
-    };
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Rule, WorldStates, mask_of};
+    use mcrs_minecraft_worldgen_fixtures::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const DEEPSLATE: VoxelId = VoxelId(2);
