@@ -62,7 +62,7 @@ fn online_or_offline(targets: &CommandTargets, name: &str) -> (Uuid, String) {
 
 pub(crate) fn reason_text(reason: Option<&str>) -> Text {
     match reason {
-        Some(reason) => Text::text(reason.to_owned()),
+        Some(reason) => Text::plain(reason.to_owned()),
         None => Text::translate(DEFAULT_REASON, vec![]),
     }
 }
@@ -88,7 +88,7 @@ fn pardon_player(
         call.invocation,
         Text::translate(
             "commands.pardon.success",
-            vec![Text::text(entry.name.clone())],
+            vec![Text::plain(entry.name.clone())],
         ),
         Feedback::SourceAndOperators,
     );
@@ -118,7 +118,7 @@ fn banish(
         call.invocation,
         Text::translate(
             "commands.ban.success",
-            vec![Text::text(name.clone()), reason_text(reason.as_deref())],
+            vec![Text::plain(name.clone()), reason_text(reason.as_deref())],
         ),
         Feedback::SourceAndOperators,
     );
@@ -150,8 +150,8 @@ fn list(call: Call, bans: Res<BanList>, mut output: CommandOutput) -> CommandRes
             Text::translate(
                 "commands.banlist.entry",
                 vec![
-                    Text::text(entry.name.clone()),
-                    Text::text(entry.source.clone()),
+                    Text::plain(entry.name.clone()),
+                    Text::plain(entry.source.clone()),
                     reason_text(entry.reason.as_deref()),
                 ],
             ),

@@ -76,7 +76,7 @@ fn handle_chat(
             uuid: Some(profile.id),
             name: player_display_name(&profile.username, profile.id),
         },
-        content: Text::text(msg.to_owned()),
+        content: Text::plain(msg.to_owned()),
         body: Some(PlayerBody {
             text: msg.to_owned(),
             timestamp: clock.unix_millis,

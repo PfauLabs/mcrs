@@ -114,7 +114,7 @@ fn a_chat_line_of_an_unlisted_player_names_no_profile() {
             _ => None,
         })
         .collect();
-    assert_eq!(heard, [Text::text("hello".to_owned())]);
+    assert_eq!(heard, [Text::plain("hello".to_owned())]);
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
             (chat.content.as_str(), shown)
         })
         .collect();
-    assert_eq!(heard, [("hello", Some(Text::text("***".to_owned())))]);
+    assert_eq!(heard, [("hello", Some(Text::plain("***".to_owned())))]);
     assert_eq!(speaker, Some(server.seen(sender).entity));
 }
 

@@ -10,7 +10,7 @@ pub fn join_names(mut names: impl ExactSizeIterator<Item = Text>) -> Text {
     {
         return name;
     }
-    let mut joined = Text::text("");
+    let mut joined = Text::plain("");
     for (index, name) in names.enumerate() {
         if index > 0 {
             joined = joined.child(Text::from(", ").styled(Style::new().color(Color::GRAY)));
@@ -45,12 +45,12 @@ pub fn message_content(
     message
         .parts(&source, |part| {
             content = Some(match (content.take(), part) {
-                (None, MessagePart::Text(text)) => Text::text(text.to_owned()),
+                (None, MessagePart::Text(text)) => Text::plain(text.to_owned()),
                 (Some(content), MessagePart::Text(text)) => {
-                    content.child(Text::text(text.to_owned()))
+                    content.child(Text::plain(text.to_owned()))
                 }
                 (content, MessagePart::Selector(selector)) => content
-                    .unwrap_or_else(|| Text::text(""))
+                    .unwrap_or_else(|| Text::plain(""))
                     .child(selected_names(context, &call.source, selector, found)?),
             });
             Ok(())

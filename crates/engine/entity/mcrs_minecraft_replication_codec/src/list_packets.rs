@@ -280,7 +280,7 @@ mod tests {
                 .unwrap()
             })
             .collect();
-        let name: Text = Text::text("A name");
+        let name: Text = Text::plain("A name");
         let name = raw_text(&name).expect("the text encodes");
         let rows: Vec<ListedRow<'_>> = profiles
             .iter()

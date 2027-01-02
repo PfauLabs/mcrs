@@ -521,7 +521,7 @@ fn greet_steve_and_hide_guest(mut join: On<JoinAnnouncement>, profiles: Query<&G
         return;
     };
     if profile.id == STEVE {
-        join.message = Some(Text::text("Welcome, Steve"));
+        join.message = Some(Text::plain("Welcome, Steve"));
         join.audience = PacketTarget::PlayerSet(SmallVec::new());
     } else if profile.id == GUEST {
         join.message = None;
@@ -560,7 +560,7 @@ fn an_observer_changes_or_removes_the_join_and_leave_messages() {
             STEVE,
             Some((
                 PacketTarget::PlayerSet(SmallVec::new()),
-                Text::text("Welcome, Steve"),
+                Text::plain("Welcome, Steve"),
             )),
             Some(line("multiplayer.player.left", "Steve", STEVE)),
         ),
@@ -1459,7 +1459,7 @@ fn fwd_chk_001_a_refused_forwarding_answer_ends_the_login_with_its_reason() {
         (
             None,
             None,
-            serde_json::to_value(Text::<ItemHover>::text(
+            serde_json::to_value(Text::<ItemHover>::plain(
                 "This server requires you to connect with Velocity.",
             ))
             .unwrap(),
@@ -1467,7 +1467,7 @@ fn fwd_chk_001_a_refused_forwarding_answer_ends_the_login_with_its_reason() {
         (
             None,
             Some(&flipped),
-            serde_json::to_value(Text::<ItemHover>::text("Unable to verify player details"))
+            serde_json::to_value(Text::<ItemHover>::plain("Unable to verify player details"))
                 .unwrap(),
         ),
     ];

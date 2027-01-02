@@ -463,13 +463,14 @@ fn client_parses_the_tree(joined: &[PacketPayload]) {
 
 pub(crate) fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
     use mcrs_minecraft_text::Color;
-    let mut context = Text::text("");
+    let mut context = Text::plain("");
     if !before.is_empty() {
         context = context.child(before.to_owned());
     }
     if !rest.is_empty() {
-        context = context
-            .child(Text::text(rest.to_owned()).styled(Style::new().color(Color::RED).underlined()));
+        context = context.child(
+            Text::plain(rest.to_owned()).styled(Style::new().color(Color::RED).underlined()),
+        );
     }
     context = context.child(
         Text::translate("command.context.here", vec![])
@@ -779,19 +780,19 @@ pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {
     Text::translate(
         key,
         with.iter()
-            .map(|&text| Text::text(text.to_owned()))
+            .map(|&text| Text::plain(text.to_owned()))
             .collect::<Vec<Text<Named>>>(),
     )
 }
 
 pub(crate) fn moved_to(player: Text<Named>, at: [&str; 3]) -> Text<Named> {
     let mut with = vec![player];
-    with.extend(at.map(|axis| Text::text(axis.to_owned())));
+    with.extend(at.map(|axis| Text::plain(axis.to_owned())));
     Text::translate("commands.teleport.success.location.single", with)
 }
 
 pub(crate) fn red(text: Text<Named>) -> Text<Named> {
-    Text::text("")
+    Text::plain("")
         .child(text)
         .styled(Style::new().color(mcrs_minecraft_text::Color::RED))
 }
@@ -805,7 +806,7 @@ fn fill_tells_the_player_that_a_world_without_block_simulation_does_not_change()
     queue_stone_column(&server, 0, 0);
     assert_eq!(
         crate::support::replies(&mut server, op, "fill 1 64 1 1 64 1 minecraft:stone"),
-        [red(Text::text(
+        [red(Text::plain(
             "The blocks of this world cannot change: the server has no block simulation"
         ))]
     );

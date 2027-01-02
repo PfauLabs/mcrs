@@ -72,7 +72,7 @@ impl fmt::Debug for AccessToken {
 
 fn login_failed(failure: &JoinFailure) -> Text {
     let argument = match failure {
-        JoinFailure::Other(text) => Text::text(text.clone()),
+        JoinFailure::Other(text) => Text::plain(text.clone()),
         known => Text::translate(known.argument().to_owned(), Vec::new()),
     };
     Text::translate("disconnect.loginFailedInfo", [argument])
@@ -231,7 +231,7 @@ pub async fn log_in<S: ByteStream>(
                 .reason
                 .0
                 .parse()
-                .unwrap_or_else(|_| Text::text(packet.reason.0.to_owned()));
+                .unwrap_or_else(|_| Text::plain(packet.reason.0.to_owned()));
             return Err(JoinError::Refused(reason));
         } else if id == ClientboundKey::ID {
             if io.cipher_inbound_is_on() || keys.is_some() {

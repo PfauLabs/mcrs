@@ -542,7 +542,7 @@ pub fn upscale_biomes(
                     }
                 }
             }
-            BiomePalette::from_cube(cube)
+            BiomePalette::from_cube(&cube)
         })
         .collect()
 }

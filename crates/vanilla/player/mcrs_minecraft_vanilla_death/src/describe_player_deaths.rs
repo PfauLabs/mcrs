@@ -44,13 +44,13 @@ pub(crate) fn describe_player_deaths(
         let Ok(profile) = players.get(death.target) else {
             continue;
         };
-        let victim = Text::text(profile.username.clone());
+        let victim = Text::plain(profile.username.clone());
         let damage_type = damage_types.and_then(|registry| registry.get(death.source.damage_type));
         let cause = death.source.cause;
         let name = |uuid: EntityUuid| {
             let entity = index.get(uuid)?;
             if let Ok(profile) = players.get(entity) {
-                return Some(Text::text(profile.username.clone()));
+                return Some(Text::plain(profile.username.clone()));
             }
             let (name, &entity_type) = mobs.get(entity).ok()?;
             Some(mob_name(name, entity_type))

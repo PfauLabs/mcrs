@@ -12,7 +12,7 @@ fn encoded(value: &impl Encode) -> Vec<u8> {
 #[test]
 fn every_decoder_stops_after_its_own_bytes() {
     {
-        let content = Text::text("hello");
+        let content = Text::plain("hello");
         let packet = ClientboundSystemChatPacket {
             content: raw_text(&content).expect("the text encodes"),
             overlay: true,

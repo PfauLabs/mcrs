@@ -251,7 +251,7 @@ mod tests {
     fn nested_translations_stop_at_the_piece_bound() {
         let language = Language::from_json(br#"{"grow":"%1$s%1$s%1$s%1$s"}"#).expect("valid JSON");
         for (leaf, expected) in [("ab", MAX_PIECES), ("", 0)] {
-            let mut text: Text<ItemHover> = Text::text(leaf);
+            let mut text: Text<ItemHover> = Text::plain(leaf);
             for _ in 0..16 {
                 text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
             }
@@ -271,7 +271,7 @@ mod tests {
             for _ in 0..levels {
                 text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
             }
-            text.extra.push(Text::text("!"));
+            text.extra.push(Text::plain("!"));
             let mut out = String::new();
             flatten(&language, &text, Projection::Plain, |run, _| {
                 out.push_str(run);
@@ -288,7 +288,7 @@ mod tests {
             for _ in 0..8 {
                 text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
             }
-            text.extra.push(Text::text("!"));
+            text.extra.push(Text::plain("!"));
             let mut out = String::new();
             flatten(&language, &text, Projection::Plain, |run, _| {
                 out.push_str(run);

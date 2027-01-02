@@ -337,7 +337,10 @@ fn a_search_fails_for_a_missing_predicate_or_a_source_without_selectors() {
         error.text("@e[predicate=x]"),
         Text::translate(
             "argument.resource.not_found",
-            vec![Text::text("minecraft:x"), Text::text("minecraft:predicate")],
+            vec![
+                Text::plain("minecraft:x"),
+                Text::plain("minecraft:predicate")
+            ],
         )
     );
     assert!(out.is_empty());

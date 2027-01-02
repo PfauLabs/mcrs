@@ -52,7 +52,7 @@ fn get(
     attributes.clock_ticks(&clocks, &mut ticks);
     let trace = attributes.trace(attribute, &EnvironmentContext { ticks: &ticks });
     for line in lines(attribute, &trace) {
-        output.success(call.invocation, Text::text(line), Feedback::Source);
+        output.success(call.invocation, Text::plain(line), Feedback::Source);
     }
     Ok(1)
 }

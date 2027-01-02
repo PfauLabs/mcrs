@@ -441,7 +441,7 @@ impl<'a> PackedWords<'a> {
         for (cell, &entry) in cells.iter_mut().zip(entries.iter()) {
             *cell = value(entry)?;
         }
-        Ok(PalettedContainer::from_cube(cube))
+        Ok(PalettedContainer::from_cube(&cube))
     }
 
     fn ids(self) -> impl Iterator<Item = u16> + use<'a> {

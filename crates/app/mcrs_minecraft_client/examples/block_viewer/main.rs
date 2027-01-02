@@ -12,11 +12,6 @@
 //! Drag with the left mouse button to orbit, scroll to zoom, press `F` to drop the block onto a
 //! floor of neighbours — ambient occlusion is invisible on a block floating in open air, because
 //! every neighbour sample is then unoccluded.
-#![expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "an example has no caller to return an error to"
-)]
 
 use bevy::asset::RenderAssetUsages;
 use bevy::color::LinearRgba;
@@ -284,16 +279,13 @@ fn build_mesh(
     for (pos, quad, slot, ao) in baked_quads {
         let base = positions.len() as u32;
         let normal = quad.face.direction.normal().as_vec3().to_array();
-        for i in 0..4 {
-            positions.push((quad.face.positions[i] + pos.as_vec3()).to_array());
+        for ((position, [u, v]), ao) in quad.face.positions.iter().zip(quad.face.uvs).zip(ao) {
+            positions.push((*position + pos.as_vec3()).to_array());
             normals.push(normal);
-            uvs.push([
-                quad.face.uvs[i][0],
-                (slot as f32 + quad.face.uvs[i][1]) / slots,
-            ]);
+            uvs.push([u, (slot as f32 + v) / slots]);
             // Vanilla's shade byte is sRGB; Bevy consumes vertex colours as linear.
             let c = smooth_light::shade_byte(
-                ao[i],
+                ao,
                 FaceShade::Direction(quad.face.shade_face.unwrap_or(quad.face.direction))
                     .factor(CardinalLight::Default),
             );
@@ -330,10 +322,10 @@ fn build_atlas(pack: &ResourceSet, sprites: &[String]) -> Result<Image, String> 
         let width = image.width as usize;
         // An animated sprite is a vertical strip of square frames; take the first one.
         let frame = width * width * 4;
-        if data.len() < frame {
+        let Some(cell) = data.get(..frame) else {
             return Err(format!("{path} is smaller than one square frame"));
-        }
-        cells.push((width, data[..frame].to_vec()));
+        };
+        cells.push((width, cell.to_vec()));
     }
 
     let size = cells.first().map_or(16, |(w, _)| *w);

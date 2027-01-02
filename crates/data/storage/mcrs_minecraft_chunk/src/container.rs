@@ -207,7 +207,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         let Some((value_count, original_count)) =
             NonZeroU16::new(value_count as u16).zip(NonZeroU16::new(original_count as u16))
         else {
-            return Self::from_cube(Box::new(*cube));
+            return Self::from_cube(cube);
         };
         let value = PaletteEntry {
             value,
@@ -234,11 +234,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         }))
     }
 
-    #[expect(
-        clippy::boxed_local,
-        reason = "callers fill the cube in place on the heap, not on the stack"
-    )]
-    pub fn from_cube(cube: Box<AbstractCube<V, DIM>>) -> Self {
+    pub fn from_cube(cube: &AbstractCube<V, DIM>) -> Self {
         let mut entries: Vec<PaletteEntry<V>> = Vec::new();
         let mut index: FxHashMap<V, usize> = FxHashMap::default();
 
@@ -290,7 +286,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         let ([cube], []) = planes.as_chunks::<DIM>() else {
             return None;
         };
-        Some(Self::from_cube(Box::new(*cube)))
+        Some(Self::from_cube(cube))
     }
 
     pub fn from_indices(bits: Bits, words: &[i64], palette: &[V]) -> Result<Self, RemapError>
@@ -306,7 +302,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         }
         let mut cube = Box::new([[[V::default(); DIM]; DIM]; DIM]);
         packed.remap_into(palette, cube.as_flattened_mut().as_flattened_mut())?;
-        Ok(Self::from_cube(cube))
+        Ok(Self::from_cube(&cube))
     }
 
     pub fn get(&self, x: usize, y: usize, z: usize) -> Option<V> {
@@ -458,7 +454,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
                 };
                 let cube = Box::new(data.cube.map(|plane| plane.map(|row| row.map(&mut mapped))));
                 if index.len() != entries.len() {
-                    return PalettedContainer::from_cube(cube);
+                    return PalettedContainer::from_cube(&cube);
                 }
                 PalettedContainer::Heterogeneous(Box::new(HeterogeneousPaletteData {
                     cube: *cube,

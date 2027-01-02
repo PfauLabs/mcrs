@@ -136,7 +136,7 @@ impl ErrorText for ArgumentError {
             ArgumentError::Block(error) => error.text(input),
             ArgumentError::Time(error) => error.text(input),
             ArgumentError::Nbt(error) => snbt_text(input, *error),
-            ArgumentError::NbtPath(error) => Text::text(error.to_string()),
+            ArgumentError::NbtPath(error) => Text::plain(error.to_string()),
             ArgumentError::Loot(error) => loot_text(input, *error),
             ArgumentError::Message(error) => error.text(input),
         }
@@ -149,12 +149,12 @@ fn loot_text(input: &str, error: LootError) -> Text {
             "argument.resource_or_id.no_such_element",
             vec![
                 identifier_text(input, span),
-                Text::text(registry.to_string()),
+                Text::plain(registry.to_string()),
             ],
         ),
         LootError::FailedToParse(cause) => Text::translate(
             "argument.resource_or_id.failed_to_parse",
-            vec![Text::text(cause)],
+            vec![Text::plain(cause)],
         ),
         LootError::ValidationFailed => {
             Text::translate("argument.resource.validation_failed", vec![])

@@ -214,7 +214,7 @@ fn one<'c>(
 }
 
 fn entity_stays_in_its_dimension() -> CommandFailure {
-    CommandFailure(Text::text(
+    CommandFailure(Text::plain(
         "teleport does not move an entity that is not a player to another dimension yet",
     ))
 }
@@ -306,7 +306,7 @@ fn destination(
 }
 
 fn coordinate(value: f64) -> Text {
-    Text::text(format!("{value:.6}"))
+    Text::plain(format!("{value:.6}"))
 }
 
 fn teleport_victims(
@@ -371,7 +371,7 @@ fn success_message(first: Text, moved: usize, at: DVec3, to_entity: Option<Text>
     let subject = if single {
         first
     } else {
-        Text::text(moved.to_string())
+        Text::plain(moved.to_string())
     };
     match to_entity {
         Some(entity) => Text::translate(

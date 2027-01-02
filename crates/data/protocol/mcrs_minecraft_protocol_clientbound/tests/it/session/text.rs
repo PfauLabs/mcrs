@@ -25,7 +25,7 @@ fn non_object_data_types() {
         assert!(err.contains("a text component data type"), "{input}: {err}");
     }
     let txt: Text<Named> = serde_json::from_str(r#"["foo", "true"]"#).unwrap();
-    assert_eq!(txt, Text::text("foo") + "true");
+    assert_eq!(txt, Text::plain("foo") + "true");
 }
 
 #[derive(Deserialize)]
@@ -108,7 +108,7 @@ fn vanilla_rejections() {
         let err = Text::from_str(input).unwrap_err().to_string();
         assert!(err.contains(message), "{input}: {err}");
     }
-    let mut open_file = Text::text("x");
+    let mut open_file = Text::plain("x");
     open_file.style.click_event = Some(ClickEvent::OpenFile { path: "/x".into() });
     assert!(serde_json::to_string(&open_file).is_err());
     let mut int_tag: &[u8] = &[mcrs_minecraft_nbt::INT_ID, 0, 0, 0, 1];
@@ -216,7 +216,7 @@ fn vanilla_stream_codec_bytes_decode_and_re_encode() {
 
 #[test]
 fn an_int_array_below_a_list_stays_an_int_array() {
-    let mut hover = Text::text("x");
+    let mut hover = Text::plain("x");
     hover.style.hover_event = Some(HoverEvent::ShowEntity {
         id: ResourceKeyBuf::from_location(rl!("minecraft:pig").into()),
         uuid: Uuid::from_u128(0x00000001_00000002_00000003_00000004),

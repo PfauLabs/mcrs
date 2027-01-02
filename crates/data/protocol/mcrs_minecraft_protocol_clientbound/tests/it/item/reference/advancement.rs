@@ -30,7 +30,7 @@ fn root() -> Advancement {
         parent: None,
         display: Some(DisplayInfo {
             icon: item("apple", 1, "{}"),
-            title: Text::text("Root"),
+            title: Text::plain("Root"),
             description: Text::translate("adv.desc", vec![]),
             background: Some(id("minecraft:gui/advancements/backgrounds/stone")),
             frame: AdvancementType::Challenge,
@@ -48,8 +48,8 @@ fn child() -> Advancement {
         parent: Some(id("mcrs:root")),
         display: Some(DisplayInfo {
             icon: item("diamond_sword", 2, r#"{"max_stack_size":16}"#),
-            title: Text::text("Child"),
-            description: Text::text("hidden one"),
+            title: Text::plain("Child"),
+            description: Text::plain("hidden one"),
             background: None,
             frame: AdvancementType::Goal,
             show_toast: false,

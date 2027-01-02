@@ -24,21 +24,21 @@ fn damage_type(message_id: &str, death_message_type: DeathMessageType) -> Damage
 }
 
 fn victim() -> Text {
-    Text::text("victim")
+    Text::plain("victim")
 }
 
 fn bug_report_link() -> Text {
-    let mut link = Text::text("[");
+    let mut link = Text::plain("[");
     link.extra.push(Text::translate(
         "death.attack.badRespawnPoint.link",
         Vec::new(),
     ));
-    link.extra.push(Text::text("]"));
+    link.extra.push(Text::plain("]"));
     link.style.click_event = Some(ClickEvent::OpenUrl {
         url: Cow::Borrowed("https://bugs.mojang.com/browse/MCPE-28723"),
     });
     link.style.hover_event = Some(HoverEvent::ShowText {
-        value: Text::text("MCPE-28723"),
+        value: Text::plain("MCPE-28723"),
     });
     link
 }
@@ -62,7 +62,10 @@ fn the_death_message_follows_the_damage_type_and_the_resolved_attacker() {
             name: "PLD-MSG-002 step 2: the attacker",
             damage_type: Some(("arrow", DeathMessageType::Default)),
             attacker: Some("skeleton"),
-            expected: Text::translate("death.attack.arrow", vec![victim(), Text::text("skeleton")]),
+            expected: Text::translate(
+                "death.attack.arrow",
+                vec![victim(), Text::plain("skeleton")],
+            ),
         },
         Case {
             name: "PLD-MSG-001 step 2: intentional_game_design",
@@ -82,7 +85,7 @@ fn the_death_message_follows_the_damage_type_and_the_resolved_attacker() {
             death_message_text(
                 victim(),
                 damage_type.as_ref(),
-                case.attacker.map(Text::text),
+                case.attacker.map(Text::plain),
             ),
             case.expected,
             "{}",

@@ -474,7 +474,7 @@ mod tests {
 
         fn hi_lines() -> crate::chat_input::ChatLines {
             let mut log = ChatLog::default();
-            log.push(Text::<Named>::text("hi"), 0, None);
+            log.push(Text::<Named>::plain("hi"), 0, None);
             let mut lines = crate::chat_input::ChatLines::default();
             lines.lines.sync(&log, None, |text, _, rows| {
                 rows.push(text_spans(text, corpus_language(), WHITE));
@@ -586,7 +586,7 @@ mod tests {
             use mcrs_minecraft_gui_hud::HudVisibilityPlugin;
 
             let mut overlay = Overlay::default();
-            overlay.set(Text::<Named>::text("bar"), 0);
+            overlay.set(Text::<Named>::plain("bar"), 0);
             let mut app = chat_draw_app(hi_lines(), overlay);
             app.add_plugins((bevy::input::InputPlugin, HudVisibilityPlugin))
                 .init_resource::<ClientLanguage>()

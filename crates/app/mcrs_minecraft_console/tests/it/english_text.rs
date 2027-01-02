@@ -7,7 +7,7 @@ use crate::embedded_server::ENGLISH;
 fn a_renamed_key_answers_with_its_new_text() {
     let given: Text = Text::translate(
         "commands.effect.give.success.single",
-        vec![Text::text("1"), Text::text("Alice")],
+        vec![Text::plain("1"), Text::plain("Alice")],
     );
 
     assert_eq!(

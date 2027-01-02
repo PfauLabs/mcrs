@@ -35,7 +35,7 @@ fn chat_of(content: &str) -> PacketPayload {
         timestamp: 0,
         unsigned_content: None,
         chat_type: ChatTypeId(0),
-        sender_name: Text::text("A"),
+        sender_name: Text::plain("A"),
         target_name: None,
     }))
 }

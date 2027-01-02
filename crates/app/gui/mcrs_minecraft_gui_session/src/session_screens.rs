@@ -365,7 +365,7 @@ mod tests {
             end(
                 app,
                 session,
-                ConnectionEnd::JoinFailed(Text::text("Connection refused")),
+                ConnectionEnd::JoinFailed(Text::plain("Connection refused")),
             );
             assert_eq!(
                 shown(app),

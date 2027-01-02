@@ -232,7 +232,7 @@ fn answer(In((result, invocation)): In<(TurnResult, Invocation)>, mut reply: Com
             return;
         }
         Err(TurnError::NotRun(NotRun::NoSimulation)) => {
-            let failure = CommandFailure(Text::text(
+            let failure = CommandFailure(Text::plain(
                 "The blocks of this world cannot change: the server has no block simulation",
             ));
             reply.fail(&invocation, failure);

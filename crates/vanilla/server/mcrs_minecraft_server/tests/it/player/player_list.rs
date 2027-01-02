@@ -308,7 +308,7 @@ fn a_departure_reaches_every_dimension_and_removes_the_entity_and_the_entry_once
     let (joiner, _) = lobby.join();
     let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
     let end = host_app::label_of(&lobby.server.app, "minecraft:the_end");
-    let last_line = Text::text("The last line of the player");
+    let last_line = Text::plain("The last line of the player");
     for receiver in [far, near] {
         let line = system_message(receiver, &last_line);
         lobby.server.at_tick_start_in(end, move |world| {
@@ -606,7 +606,10 @@ fn chat_to_all_after_login(mut packets: ResMut<Messages<OutboundPlayerPacket>>) 
         .iter_current_update_messages()
         .any(|packet| matches!(packet.data, PacketPayload::PlayerLogin(_)));
     if logged_in {
-        packets.write(announce_to(PacketTarget::AllPlayers, &Text::text("to all")));
+        packets.write(announce_to(
+            PacketTarget::AllPlayers,
+            &Text::plain("to all"),
+        ));
     }
 }
 
@@ -627,7 +630,7 @@ fn a_chat_to_all_after_a_login_reaches_the_joiner_after_its_list() {
         seen(packets),
         [
             entries(&[FAR, NEAR, JOINER]),
-            Seen::Message(Text::text("to all")),
+            Seen::Message(Text::plain("to all")),
             Seen::Added(NEAR),
         ],
         "PLIST-JOIN-002"
@@ -731,12 +734,12 @@ fn vanilla_row(uuid: Uuid) -> Row {
 fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() {
     let mut lobby = Lobby::start();
     let (far, near) = (lobby.session(lobby.far), lobby.session(lobby.near));
-    let red = Text::text("[A] ").styled(Style::new().color(Color::RED));
+    let red = Text::plain("[A] ").styled(Style::new().color(Color::RED));
     let look = (
         TabPrefix(red.clone()),
-        TabName(Text::text("Neo")),
+        TabName(Text::plain("Neo")),
         TabOrder(5),
-        TabHeader(Text::text("top")),
+        TabHeader(Text::plain("top")),
     );
     lobby.server.on_player(lobby.near, move |world, player| {
         world.entity_mut(player).insert(look);
@@ -752,7 +755,7 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
     assert_eq!(
         *changed,
         [Row {
-            name: Some(Text::text("").child(red).child(Text::text("Neo"))),
+            name: Some(Text::plain("").child(red).child(Text::plain("Neo"))),
             order: shown.order,
             ..vanilla_row(NEAR)
         }]
@@ -760,7 +763,7 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
     assert_eq!(rows(near, &packets), far_rows);
     assert_eq!(
         headers(near, &packets),
-        [(Text::text("top"), Text::text(""))]
+        [(Text::plain("top"), Text::plain(""))]
     );
     assert_eq!(headers(far, &packets), []);
 
@@ -790,7 +793,10 @@ fn a_tab_look_reaches_every_client_and_goes_with_the_player_until_its_removal() 
         rows(far, &packets),
         [(NAME | ORDER, vec![vanilla_row(NEAR)])]
     );
-    assert_eq!(headers(near, &packets), [(Text::text(""), Text::text(""))]);
+    assert_eq!(
+        headers(near, &packets),
+        [(Text::plain(""), Text::plain(""))]
+    );
 }
 
 #[test]
@@ -800,11 +806,11 @@ fn a_look_of_an_unlisted_player_reaches_the_others_only_with_its_new_entry() {
     lobby.mark(lobby.near, Listing::Unlisted);
     lobby.server.ticks_all(1);
 
-    let name = Text::text("Neo");
+    let name = Text::plain("Neo");
     let look = (
         TabName(name.clone()),
         TabPing(77),
-        TabFooter(Text::text("bottom")),
+        TabFooter(Text::plain("bottom")),
     );
     lobby.server.on_player(lobby.near, move |world, player| {
         world.entity_mut(player).insert(look);

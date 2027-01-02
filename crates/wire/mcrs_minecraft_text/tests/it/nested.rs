@@ -29,7 +29,7 @@ fn a_text_nested_to_depth_200_decodes_to_the_text_built_in_code() {
                 map([("text", string("a")), ("hover_event", hover)])
             },
             |value| {
-                let mut text = Text::text("a");
+                let mut text = Text::plain("a");
                 text.style.hover_event = Some(HoverEvent::ShowText { value });
                 text
             },
@@ -40,12 +40,12 @@ fn a_text_nested_to_depth_200_decodes_to_the_text_built_in_code() {
                 let extra = Tag::from(vec![child]);
                 map([("text", string("a")), ("extra", extra)])
             },
-            |child| Text::text("a") + child,
+            |child| Text::plain("a") + child,
         ),
     ];
     for (key, nest_tag, nest_text) in rows {
         let tag = (0..DEPTH).fold(string("bottom"), |tag, _| nest_tag(tag));
-        let built = (0..DEPTH).fold(Text::text("bottom"), |text, _| nest_text(text));
+        let built = (0..DEPTH).fold(Text::plain("bottom"), |text, _| nest_text(text));
         let mut bytes = Vec::new();
         encode_wire(&tag, &mut bytes).unwrap();
         let read = Text::decode(&mut bytes.as_slice()).unwrap();

@@ -139,7 +139,7 @@ fn spawn_holograms(
         TextDisplay,
         still_entity(uuid(), place(0.0, 2.5, 5.0), facing_player),
         Age::default(),
-        DisplayText(Text::text("Hologram")),
+        DisplayText(Text::plain("Hologram")),
         Billboard::Center,
         TextShadow(true),
         Brightness::Fixed {
@@ -199,7 +199,7 @@ fn spawn_holograms(
         NoBasePlate(true),
         RightArmPose(Vec3::new(-110.0, 0.0, 0.0)),
         CustomName(Some(
-            Text::text("Guide").styled(Style::new().color(NamedColor::Gold)),
+            Text::plain("Guide").styled(Style::new().color(NamedColor::Gold)),
         )),
         NameVisible(true),
     ));
@@ -209,7 +209,7 @@ fn spawn_holograms(
         Hologram,
         Pig,
         still_entity(uuid(), place(-3.0, 0.0, 5.0), facing_player),
-        CustomName(Some(Text::text("Statue"))),
+        CustomName(Some(Text::plain("Statue"))),
         NameVisible(true),
         FrozenTicks(140),
     ));
@@ -286,7 +286,7 @@ fn count_seconds(mut commands: Commands, texts: Query<(Entity, &Age), With<TextD
             let text = format!("Hologram: {} s", age.0);
             commands
                 .entity(entity)
-                .insert(DisplayText(Text::text(text)));
+                .insert(DisplayText(Text::plain(text)));
         }
     }
 }

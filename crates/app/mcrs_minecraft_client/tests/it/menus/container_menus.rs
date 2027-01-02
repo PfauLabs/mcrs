@@ -134,7 +134,7 @@ fn a_server_container_menu_is_held_clicked_and_closed_by_the_client() {
     );
     assert_eq!(
         world.get::<MenuTitle>(menu),
-        Some(&MenuTitle(Text::text("Chest"))),
+        Some(&MenuTitle(Text::plain("Chest"))),
         "the title of open_screen"
     );
     let mut expected: Vec<Option<Stack>> = (0..MENU_ENTRIES).map(|_| None).collect();
@@ -335,7 +335,7 @@ fn open_chest_for_player(
         MenuLayout::of(MenuType::Generic9x3).unwrap(),
         MenuParts::new([chest, player]).unwrap(),
         MenuButtons::default(),
-        MenuTitle(Text::text("Chest")),
+        MenuTitle(Text::plain("Chest")),
     );
 }
 

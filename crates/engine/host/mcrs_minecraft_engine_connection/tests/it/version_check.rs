@@ -34,7 +34,7 @@ fn a_login_under_another_protocol_version_is_refused_with_the_reason_of_its_age(
         for (protocol_version, key) in cases {
             assert_eq!(
                 refusal(address, protocol_version, HOST, intent),
-                Text::translate(key, vec![Text::text(supported_range(&selector))]),
+                Text::translate(key, vec![Text::plain(supported_range(&selector))]),
                 "{intent:?} {protocol_version}"
             );
         }

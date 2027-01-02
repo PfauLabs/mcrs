@@ -1272,7 +1272,7 @@ mod tests {
 
     #[test]
     fn a_value_that_changes_alone_leaves_the_records_of_a_full_rewrite() {
-        let upside_down = CustomName(Some(Text::text("Grumm")));
+        let upside_down = CustomName(Some(Text::plain("Grumm")));
         let look_down = PhysicsTransform::default().with_rotation(Rotation::new(0.0, 30.0));
         let mut walking = Living::default();
         walking.walk.speed.current = 0.4;

@@ -192,7 +192,7 @@ fn smithing_entry() -> RecipeBookEntry {
                 material: Box::new(item("netherite_ingot")),
                 pattern: Ref::Inline(Arc::new(TrimPattern {
                     asset_id: rl!("mcrs:wave").to_buf(),
-                    description: Text::text("Wave"),
+                    description: Text::plain("Wave"),
                     decal: true,
                 })),
             },

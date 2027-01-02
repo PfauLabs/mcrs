@@ -56,7 +56,7 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
         .spawn((
             TextDisplay,
             still_entity(uuid, position, OrientationState::facing(90.0, 15.0)),
-            DisplayText(Text::text("Lobby")),
+            DisplayText(Text::plain("Lobby")),
             TextShadow(true),
             TextAlignment::Left,
             TrackingRange(4),
@@ -82,7 +82,7 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
                 },
                 look: SpawnLook::Custom { data: 0 },
                 entries: vec![
-                    entry(23, MetaDataValue::Text(wire(&Text::text("Lobby")))),
+                    entry(23, MetaDataValue::Text(wire(&Text::plain("Lobby")))),
                     entry(27, MetaDataValue::Byte(0x09)),
                 ],
             })
@@ -93,12 +93,12 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
 
     app.world_mut()
         .entity_mut(hologram)
-        .insert(DisplayText(Text::text("Arena")));
+        .insert(DisplayText(Text::plain("Arena")));
     assert_eq!(
         events(&mut app),
         entries(vec![entry(
             23,
-            MetaDataValue::Text(wire(&Text::text("Arena")))
+            MetaDataValue::Text(wire(&Text::plain("Arena")))
         )])
     );
 

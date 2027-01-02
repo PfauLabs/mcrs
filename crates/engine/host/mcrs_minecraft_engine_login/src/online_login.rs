@@ -181,7 +181,7 @@ const KEY_EXCHANGE_FAILED: &str = "key exchange failed";
 pub(crate) fn internal_exception(detail: impl fmt::Display) -> Text {
     Text::translate(
         "disconnect.genericReason",
-        [Text::text(format!("Internal Exception: {detail}"))],
+        [Text::plain(format!("Internal Exception: {detail}"))],
     )
 }
 

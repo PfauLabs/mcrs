@@ -789,7 +789,7 @@ fn kick() -> OutboundPlayerPacket {
         target: PacketTarget::AllPlayers,
         data: PacketPayload::Disconnect {
             cause: DisconnectCause::Kicked,
-            reason: Text::text("Goodbye."),
+            reason: Text::plain("Goodbye."),
         },
     }
 }
@@ -797,7 +797,7 @@ fn kick() -> OutboundPlayerPacket {
 fn queued_kick() -> QueuedPacket {
     let mut scratch = Vec::new();
     let reason =
-        write_text(&<Text>::text("Goodbye."), &NoNames, &mut scratch).expect("the reason encodes");
+        write_text(&<Text>::plain("Goodbye."), &NoNames, &mut scratch).expect("the reason encodes");
     QueuedPacket::Disconnect {
         cause: DisconnectCause::Kicked,
         reason: Some(Bytes::copy_from_slice(reason.as_bytes())),
@@ -883,7 +883,7 @@ fn a_text_that_does_not_encode_leaves_its_packet_with_an_empty_text() {
         target: PacketTarget::SinglePlayer(session),
         data: PacketPayload::PlayerCombatKill {
             player_id: VarInt(7),
-            message: Text::text("a".repeat(70_000)),
+            message: Text::plain("a".repeat(70_000)),
         },
     });
 

@@ -10,7 +10,7 @@ fn report_message(report: SprintReport, pace: TickState) -> Text {
         "commands.tick.sprint.report",
         vec![
             report.ticks_per_second().into(),
-            TranslateArg::Text(Text::text(format!(
+            TranslateArg::Text(Text::plain(format!(
                 "{:.2}",
                 report.millis_per_tick(target_millis)
             ))),
@@ -44,7 +44,7 @@ mod tests {
             ticks: 200,
             nanos: 1_234_567_890,
         };
-        let expected = vec![162.into(), TranslateArg::Text(Text::text("6.17"))];
+        let expected = vec![162.into(), TranslateArg::Text(Text::plain("6.17"))];
         assert_eq!(
             report_message(report, pace),
             Text::translate_args("commands.tick.sprint.report", expected)

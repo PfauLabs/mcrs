@@ -158,7 +158,7 @@ pub(crate) fn collect_joins(
             Ok(outcome) => outcome,
             Err(oneshot::error::TryRecvError::Empty) => continue,
             Err(oneshot::error::TryRecvError::Closed) => Err(ConnectionEnd::JoinFailed(
-                Text::text("the join stopped without an outcome"),
+                Text::plain("the join stopped without an outcome"),
             )),
         };
         let Joined {
@@ -195,7 +195,7 @@ fn join_end(error: JoinError) -> ConnectionEnd {
         JoinError::Refused(reason) => ConnectionEnd::JoinFailed(reason),
         JoinError::Kicked(reason) => ConnectionEnd::Kicked(reason),
         JoinError::Configuration(error) => configuration_end(error),
-        error => ConnectionEnd::JoinFailed(Text::text(error.to_string())),
+        error => ConnectionEnd::JoinFailed(Text::plain(error.to_string())),
     }
 }
 

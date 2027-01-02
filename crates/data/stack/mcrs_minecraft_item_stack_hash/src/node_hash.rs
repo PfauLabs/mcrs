@@ -1,11 +1,3 @@
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "no component type of this crate has a node of each kind yet"
-    )
-)]
-
 use core::fmt;
 
 use mcrs_minecraft_nbt_serde::ArrayKind;
@@ -20,11 +12,6 @@ pub(crate) struct MapEntry {
 }
 
 impl NodeHash {
-    #[must_use]
-    pub(crate) fn absent() -> Self {
-        Checksum::tagged(0x01).finish()
-    }
-
     #[must_use]
     pub(crate) fn byte(value: i8) -> Self {
         Checksum::tagged(0x06).push(&value.to_le_bytes()).finish()
@@ -89,42 +76,6 @@ impl NodeHash {
     #[must_use]
     pub(crate) fn boolean(value: bool) -> Self {
         Checksum::tagged(0x0D).push(&[u8::from(value)]).finish()
-    }
-
-    #[must_use]
-    pub(crate) fn byte_array(values: &[i8]) -> Self {
-        let mut array = ArrayHash::new(ArrayKind::Byte);
-        for value in values {
-            array = array.push(&value.to_le_bytes());
-        }
-        array.finish()
-    }
-
-    #[must_use]
-    pub(crate) fn int_array(values: &[i32]) -> Self {
-        let mut array = ArrayHash::new(ArrayKind::Int);
-        for value in values {
-            array = array.push(&value.to_le_bytes());
-        }
-        array.finish()
-    }
-
-    #[must_use]
-    pub(crate) fn long_array(values: &[i64]) -> Self {
-        let mut array = ArrayHash::new(ArrayKind::Long);
-        for value in values {
-            array = array.push(&value.to_le_bytes());
-        }
-        array.finish()
-    }
-
-    #[must_use]
-    pub(crate) fn list(elements: impl IntoIterator<Item = Self>) -> Self {
-        let mut list = ListHash::new();
-        for element in elements {
-            list = list.push(element);
-        }
-        list.finish()
     }
 
     #[must_use]
@@ -270,9 +221,15 @@ mod tests {
         Map(&'static [(&'static str, Node)]),
     }
 
+    fn array<const N: usize>(kind: ArrayKind, elements: impl Iterator<Item = [u8; N]>) -> NodeHash {
+        elements
+            .fold(ArrayHash::new(kind), |array, element| array.push(&element))
+            .finish()
+    }
+
     fn hash(node: &Node) -> NodeHash {
         match node {
-            Node::Absent => NodeHash::absent(),
+            Node::Absent => Checksum::tagged(0x01).finish(),
             Node::Byte(value) => NodeHash::byte(*value),
             Node::Short(value) => NodeHash::short(*value),
             Node::Int(value) => NodeHash::int(*value),
@@ -281,10 +238,23 @@ mod tests {
             Node::Double(value) => NodeHash::double(*value),
             Node::Text(value) => NodeHash::string(value),
             Node::Boolean(value) => NodeHash::boolean(*value),
-            Node::ByteArray(values) => NodeHash::byte_array(values),
-            Node::IntArray(values) => NodeHash::int_array(values),
-            Node::LongArray(values) => NodeHash::long_array(values),
-            Node::List(elements) => NodeHash::list(elements.iter().map(hash)),
+            Node::ByteArray(values) => array(
+                ArrayKind::Byte,
+                values.iter().map(|value| value.to_le_bytes()),
+            ),
+            Node::IntArray(values) => array(
+                ArrayKind::Int,
+                values.iter().map(|value| value.to_le_bytes()),
+            ),
+            Node::LongArray(values) => array(
+                ArrayKind::Long,
+                values.iter().map(|value| value.to_le_bytes()),
+            ),
+            Node::List(elements) => elements
+                .iter()
+                .map(hash)
+                .fold(ListHash::new(), ListHash::push)
+                .finish(),
             Node::Map(fields) => {
                 let mut entries: Vec<MapEntry> = fields
                     .iter()

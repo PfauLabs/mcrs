@@ -81,7 +81,7 @@ fn install(world: &mut World) -> Result<(), String> {
     let loaded =
         load_items(&asset_server, &registries, &definitions).map_err(|error| error.to_string())?;
     let (items, item_table) = (loaded.definitions, loaded.table);
-    tracing::info!(items = items.len(), "loaded item definitions");
+    tracing::info!(items = items.iter().count(), "loaded item definitions");
     install_registries(
         world,
         registries,

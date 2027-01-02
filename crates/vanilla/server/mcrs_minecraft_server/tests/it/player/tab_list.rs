@@ -51,9 +51,9 @@ struct Table {
 impl Table {
     fn of(rows: &[&'static str]) -> Self {
         Self {
-            header: Text::text(""),
-            footer: Text::text(""),
-            columns: vec![rows.iter().map(|&row| Text::text(row)).collect()],
+            header: Text::plain(""),
+            footer: Text::plain(""),
+            columns: vec![rows.iter().map(|&row| Text::plain(row)).collect()],
         }
     }
 }
@@ -187,14 +187,14 @@ impl Client {
         listed.sort_by_key(|entry| (Reverse(entry.order), &entry.username));
         let columns = listed.len().div_ceil(20).max(1);
         let height = listed.len().div_ceil(columns).max(1);
-        let blank = Text::text("");
+        let blank = Text::plain("");
         listed
             .chunks(height)
             .map(|column| {
                 let mut texts: Vec<Text> = column
                     .iter()
                     .map(|entry| {
-                        let username = || Text::text(entry.username.clone());
+                        let username = || Text::plain(entry.username.clone());
                         entry.name.clone().unwrap_or_else(username)
                     })
                     .collect();
@@ -290,7 +290,7 @@ fn arena_of_strangers(lobby: &mut Lobby) -> JobAnswer<Entity> {
 }
 
 fn row(text: &'static str) -> TabText {
-    TabText(Text::text(text))
+    TabText(Text::plain(text))
 }
 
 fn vanilla() -> Table {
@@ -306,14 +306,14 @@ fn a_default_list_gives_the_columns_and_the_header_of_its_author() {
         .on_player(watched.lobby.near, |world, near| {
             world
                 .entity_mut(near)
-                .insert(TabHeader(Text::text("Near only")));
+                .insert(TabHeader(Text::plain("Near only")));
         });
-    let star = Text::text("* ");
+    let star = Text::plain("* ");
     watched.lobby.server.app.world_mut().spawn((
         TabList,
         DefaultTabList,
-        TabHeader(Text::text("Server")),
-        TabFooter(Text::text("mc.example.org")),
+        TabHeader(Text::plain("Server")),
+        TabFooter(Text::plain("mc.example.org")),
         children![
             (TabColumn, children![row("Players"), TabPlayers::Everyone]),
             (
@@ -327,15 +327,15 @@ fn a_default_list_gives_the_columns_and_the_header_of_its_author() {
         ],
     ));
 
-    let texts = |rows: &[&'static str]| rows.iter().map(|&row| Text::text(row)).collect();
-    let starred = |name| Text::text("").child(star.clone()).child(Text::text(name));
+    let texts = |rows: &[&'static str]| rows.iter().map(|&row| Text::plain(row)).collect();
+    let starred = |name| Text::plain("").child(star.clone()).child(Text::plain(name));
     let table = Table {
-        header: Text::text("Server"),
-        footer: Text::text("mc.example.org"),
+        header: Text::plain("Server"),
+        footer: Text::plain("mc.example.org"),
         columns: vec![
             texts(&["Players", "Far", "Joiner", "Near"]),
             vec![
-                Text::text("Stars"),
+                Text::plain("Stars"),
                 starred("Far"),
                 starred("Joiner"),
                 starred("Near"),
@@ -344,7 +344,7 @@ fn a_default_list_gives_the_columns_and_the_header_of_its_author() {
         ],
     };
     let of_near = Table {
-        header: Text::text("Near only"),
+        header: Text::plain("Near only"),
         ..table.clone()
     };
     assert_eq!(watched.tables(), [table.clone(), of_near, table]);
@@ -359,12 +359,12 @@ fn a_header_that_does_not_encode_shows_the_header_of_the_list() {
         .on_player(watched.lobby.near, |world, near| {
             world
                 .entity_mut(near)
-                .insert(TabHeader(Text::text("a".repeat(70_000))));
+                .insert(TabHeader(Text::plain("a".repeat(70_000))));
         });
     watched.lobby.server.app.world_mut().spawn((
         TabList,
         DefaultTabList,
-        TabHeader(Text::text("Server")),
+        TabHeader(Text::plain("Server")),
         children![(TabColumn, children![row("Players"), TabPlayers::Everyone])],
     ));
 
@@ -373,7 +373,7 @@ fn a_header_that_does_not_encode_shows_the_header_of_the_list() {
         .into_iter()
         .map(|table| table.header)
         .collect();
-    assert_eq!(headers, vec![Text::text("Server"); 3]);
+    assert_eq!(headers, vec![Text::plain("Server"); 3]);
 }
 
 #[test]
@@ -640,7 +640,7 @@ fn a_cell_for_one_viewer_keeps_the_columns_of_all_viewers_in_line() {
 
     let table = |first: &[&'static str]| Table {
         columns: [first, &["Players", "Far", "Joiner", "Near"]]
-            .map(|column| column.iter().map(|&row| Text::text(row)).collect())
+            .map(|column| column.iter().map(|&row| Text::plain(row)).collect())
             .into(),
         ..Table::of(&[])
     };
@@ -694,7 +694,7 @@ fn a_skin_and_a_game_mode_of_the_tab_list_leave_the_entry_of_the_entity() {
             listed: true,
             game_mode: GameMode::Spectator,
             ping: 0,
-            name: Some(Text::text("Near")),
+            name: Some(Text::plain("Near")),
             order: 0,
             textures: Some("skin".to_owned()),
         };
@@ -726,7 +726,7 @@ fn a_limit_keeps_the_first_players_that_each_viewer_can_see() {
         DefaultTabList,
         children![
             offline[0],
-            (offline[1], TabName(Text::text("Friend"))),
+            (offline[1], TabName(Text::plain("Friend"))),
             (TabPlayers::Everyone, TabLimit(2)),
         ],
     ));

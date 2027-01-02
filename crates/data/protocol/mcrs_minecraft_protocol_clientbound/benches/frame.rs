@@ -39,7 +39,7 @@ fn blocks(distinct: u32) -> PalettedContainer<VoxelId, { Blocks::SIZE }> {
     for (index, cell) in (0..).zip(cube.as_flattened_mut().as_flattened_mut()) {
         *cell = VoxelId(scatter(index, distinct) as u16);
     }
-    PalettedContainer::from_cube(cube)
+    PalettedContainer::from_cube(&cube)
 }
 
 fn biomes(distinct: u32) -> PalettedContainer<u8, { Biomes::SIZE }> {
@@ -47,7 +47,7 @@ fn biomes(distinct: u32) -> PalettedContainer<u8, { Biomes::SIZE }> {
     for (index, cell) in (0..).zip(cube.as_flattened_mut().as_flattened_mut()) {
         *cell = scatter(index, distinct) as u8;
     }
-    PalettedContainer::from_cube(cube)
+    PalettedContainer::from_cube(&cube)
 }
 
 fn column_blob() -> anyhow::Result<Vec<u8>> {

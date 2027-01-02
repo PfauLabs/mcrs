@@ -255,7 +255,7 @@ fn survival_player_drowns_after_320_ticks_and_refills_out_of_water() {
         kills(&death_packets),
         vec![Kill {
             id: entity_id,
-            message: Text::translate("death.attack.drown", vec![Text::text("diver")]),
+            message: Text::translate("death.attack.drown", vec![Text::plain("diver")]),
         }]
     );
     arena.server.queue(

@@ -1,7 +1,7 @@
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack_wire::{WireItemCost, WireStack, WireTemplate};
+use mcrs_minecraft_item_stack_wire::{WireItemCost, WireStack};
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol_clientbound::advancement::{
@@ -636,7 +636,7 @@ fn location(path: &str) -> ResourceLocationBuf {
 
 fn template(item: i32, count: i32) -> ItemValue<Wire> {
     let bytes = [var_int(item), var_int(count), vec![0, 0]].concat();
-    ItemValue(WireTemplate::decode(&mut &bytes[..]).unwrap())
+    ItemValue::decode(&mut &bytes[..]).unwrap()
 }
 
 fn merchant_offers() -> Vec<u8> {

@@ -148,7 +148,7 @@ pub(crate) fn frame_packet(frame: Frame, texts: &TabTexts) -> Option<PacketPaylo
     let text = |id: Option<TextId>| -> Option<RawText<'static>> {
         match id.and_then(|id| texts.get(id)) {
             Some(text) => Some(text.clone()),
-            None => encoded(&Text::text(""), &NoNames, &mut Vec::new()),
+            None => encoded(&Text::plain(""), &NoNames, &mut Vec::new()),
         }
     };
     Some(PacketPayload::TabList(ClientboundTabList {

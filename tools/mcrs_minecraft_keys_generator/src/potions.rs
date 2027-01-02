@@ -55,7 +55,6 @@ pub fn potion_effects_impl(json: &str) -> Result<String, KeysError> {
         "\nuse crate::PotionEffect;\n\
          use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;\n\n\
          impl Potion {\n\
-         #[expect(clippy::too_many_lines, reason = \"one arm per potion the game ships\")]\n\
          pub const fn effects(self) -> &'static [PotionEffect] {\n\
          match self {\n",
     );
@@ -75,24 +74,26 @@ fn push_effects_arm(
     let mut effects = String::new();
     for effect in &definition.effects {
         let kind = variant(MOB_EFFECT, &effect.id)?;
-        let _ = write!(
-            effects,
-            "PotionEffect {{\n\
-             effect: MobEffect::{kind},\n\
-             amplifier: {},\n\
-             duration: {},\n\
-             ambient: {},\n\
-             show_particles: {},\n\
-             show_icon: {},\n\
-             }},\n",
-            effect.amplifier,
-            effect.duration,
-            effect.ambient,
-            effect.show_particles,
-            effect.show_icon,
+        let built = format!(
+            "PotionEffect::new(MobEffect::{kind}, {}, {})",
+            effect.amplifier, effect.duration
         );
+        let overrides: String = [
+            ("ambient", effect.ambient, false),
+            ("show_particles", effect.show_particles, true),
+            ("show_icon", effect.show_icon, true),
+        ]
+        .into_iter()
+        .filter(|(_, stated, default)| stated != default)
+        .map(|(field, stated, _)| format!("{field}: {stated}, "))
+        .collect();
+        let _ = if overrides.is_empty() {
+            write!(effects, "{built}, ")
+        } else {
+            write!(effects, "PotionEffect {{ {overrides}..{built} }}, ")
+        };
     }
-    let _ = writeln!(out, "Self::{potion} => &[{effects}],");
+    let _ = writeln!(out, "Self::{potion} => const {{ &[{effects}] }},");
     Ok(())
 }
 

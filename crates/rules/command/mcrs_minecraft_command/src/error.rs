@@ -44,11 +44,11 @@ pub fn string_text(input: &str, string: StringSpan) -> Text {
 }
 
 pub fn span_text(input: &str, span: Span) -> Text {
-    Text::text(span.text(input).to_owned())
+    Text::plain(span.text(input).to_owned())
 }
 
 pub fn identifier_text(input: &str, span: Span) -> Text {
-    Text::text(identifier_string(input, span))
+    Text::plain(identifier_string(input, span))
 }
 
 pub fn identifier_string(input: &str, span: Span) -> String {
@@ -96,7 +96,7 @@ fn library_text(input: &str, error: LibraryError) -> Text {
         LongTooHigh { value, max } => bound("argument.long.big", Tag::Long(max), Tag::Long(value)),
         ExpectedEndOfQuote => Text::translate("parsing.quote.expected.end", vec![]),
         InvalidEscape(c) => {
-            Text::translate("parsing.quote.escape", vec![Text::text(c.to_string())])
+            Text::translate("parsing.quote.escape", vec![Text::plain(c.to_string())])
         }
         InvalidBool(text) => {
             Text::translate("parsing.bool.invalid", vec![string_text(input, text)])
@@ -116,17 +116,17 @@ fn library_text(input: &str, error: LibraryError) -> Text {
             Text::translate("parsing.float.invalid", vec![span_text(input, token)])
         }
         ExpectedFloat => Text::translate("parsing.float.expected", vec![]),
-        ExpectedSymbol(c) => Text::translate("parsing.expected", vec![Text::text(c.to_string())]),
+        ExpectedSymbol(c) => Text::translate("parsing.expected", vec![Text::plain(c.to_string())]),
         UnknownCommand => Text::translate("command.unknown.command", vec![]),
         UnknownArgument => Text::translate("command.unknown.argument", vec![]),
         ExpectedSeparator => Text::translate("command.expected.separator", vec![]),
-        _ => Text::text(error.to_string()),
+        _ => Text::plain(error.to_string()),
     }
 }
 
 impl ErrorText for ResourceError {
     fn text(&self, input: &str) -> Text {
-        let registry = |registry: ResourceLocation<'static>| Text::text(registry.to_string());
+        let registry = |registry: ResourceLocation<'static>| Text::plain(registry.to_string());
         match *self {
             ResourceError::IdInvalid => Text::translate("argument.id.invalid", vec![]),
             ResourceError::ResourceNotFound { span, registry: r } => Text::translate(
@@ -145,7 +145,7 @@ pub fn snbt_text(input: &str, error: SnbtError) -> Text {
     let mut with = Vec::new();
     let mut argument = String::new();
     if error.kind.write_argument(input, &mut argument).is_ok() && !argument.is_empty() {
-        with.push(Text::text(argument));
+        with.push(Text::plain(argument));
     }
     Text::translate(error.kind.key(), with)
 }
@@ -185,23 +185,24 @@ pub fn parse_error_line<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> Te
         "command.context.parse_error",
         vec![
             message,
-            Text::text(position.to_string()),
-            Text::text(context),
+            Text::plain(position.to_string()),
+            Text::plain(context),
         ],
     )
 }
 
 fn error_context(input: &str, position: usize) -> Text {
     let position = input.floor_char_boundary(position);
-    let mut context = Text::text("");
+    let mut context = Text::plain("");
     for part in <[&str; 2]>::from(context_parts(input, position)) {
         if !part.is_empty() {
             context = context.child(part.to_owned());
         }
     }
     if let Some(rest) = input.get(position..).filter(|rest| !rest.is_empty()) {
-        context = context
-            .child(Text::text(rest.to_owned()).styled(Style::new().color(Color::RED).underlined()));
+        context = context.child(
+            Text::plain(rest.to_owned()).styled(Style::new().color(Color::RED).underlined()),
+        );
     }
     context
         .child(
@@ -219,7 +220,7 @@ fn error_context(input: &str, position: usize) -> Text {
 
 #[must_use]
 pub fn failure_line(text: Text) -> Text {
-    Text::text("")
+    Text::plain("")
         .child(text)
         .styled(Style::new().color(Color::RED))
 }

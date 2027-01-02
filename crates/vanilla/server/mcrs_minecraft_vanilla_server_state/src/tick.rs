@@ -98,26 +98,26 @@ pub(crate) fn query_messages(pace: TickState, timing: TickTiming) -> [Text; 3] {
         Text::translate(
             "commands.tick.query.rate.sprinting",
             vec![
-                Text::text(rate_text(pace.rate())),
-                Text::text(millis_text(average)),
+                Text::plain(rate_text(pace.rate())),
+                Text::plain(millis_text(average)),
             ],
         )
     } else {
         Text::translate(
             "commands.tick.query.rate.running",
             vec![
-                Text::text(rate_text(pace.rate())),
-                Text::text(millis_text(average)),
-                Text::text(millis_text(pace.target_nanos())),
+                Text::plain(rate_text(pace.rate())),
+                Text::plain(millis_text(average)),
+                Text::plain(millis_text(pace.target_nanos())),
             ],
         )
     };
     let percentiles = Text::translate_args(
         "commands.tick.query.percentiles",
         vec![
-            TranslateArg::Text(Text::text(millis_text(timing.median_nanos))),
-            TranslateArg::Text(Text::text(millis_text(timing.p95_nanos))),
-            TranslateArg::Text(Text::text(millis_text(timing.p99_nanos))),
+            TranslateArg::Text(Text::plain(millis_text(timing.median_nanos))),
+            TranslateArg::Text(Text::plain(millis_text(timing.p95_nanos))),
+            TranslateArg::Text(Text::plain(millis_text(timing.p99_nanos))),
             i32::try_from(TICK_SAMPLES).unwrap_or(i32::MAX).into(),
         ],
     );
@@ -147,7 +147,7 @@ fn resolve(change: TickChange, pace: TickState) -> Result<Change, CommandFailure
             edit: ServerEdit::Pace(PaceEdit::TickRate { rate }),
             message: Text::translate(
                 "commands.tick.rate.success",
-                vec![Text::text(rate_text(rate))],
+                vec![Text::plain(rate_text(rate))],
             ),
             result: rate as i32,
         }),
@@ -241,7 +241,7 @@ mod tests {
     fn texts(values: &[&str]) -> Vec<mcrs_minecraft_text::TranslateArg> {
         values
             .iter()
-            .map(|value| TranslateArg::Text(Text::text(value.to_string())))
+            .map(|value| TranslateArg::Text(Text::plain(value.to_string())))
             .collect()
     }
 

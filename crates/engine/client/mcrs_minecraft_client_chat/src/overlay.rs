@@ -32,7 +32,7 @@ mod tests {
 
     #[test]
     fn the_overlay_shows_for_three_seconds_and_fades_in_the_last() {
-        let text = Text::text("a");
+        let text = Text::plain("a");
         let mut overlay = Overlay::default();
         overlay.set(text.clone(), 5);
         assert_eq!(overlay.shown(45), Some((&text, 255)));

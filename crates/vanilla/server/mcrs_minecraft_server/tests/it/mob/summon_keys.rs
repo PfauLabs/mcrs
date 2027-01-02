@@ -390,7 +390,7 @@ fn each_kind_of_entity_reads_the_common_keys(server: &mut PlayServer, operator: 
         let [TranslateArg::Text(name)] = with.as_slice() else {
             panic!("one name: {reply:?}");
         };
-        let bob = Text::<Named>::text("Bob");
+        let bob = Text::<Named>::plain("Bob");
         assert_eq!(name.content, bob.content, "{line}");
 
         let (rotation, velocity, tags, custom_name) =

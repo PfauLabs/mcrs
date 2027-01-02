@@ -119,7 +119,7 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
         container_id: VarInt(1),
         menu_type: *MenuType::ALL.last().unwrap(),
         title: raw_text(
-            &mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text("Chest"),
+            &mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::plain("Chest"),
         )
         .expect("the text encodes"),
     };

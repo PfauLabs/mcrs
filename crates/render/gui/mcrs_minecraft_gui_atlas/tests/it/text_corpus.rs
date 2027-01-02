@@ -10,7 +10,7 @@ fn a_translation_takes_the_colour_of_its_component_and_its_arguments_keep_theirs
         "chat.type.text",
         vec![
             Text::from("Alex").styled(Style::new().color(Color::Named(NamedColor::Gold))),
-            Text::text("hi"),
+            Text::plain("hi"),
         ],
     )
     .styled(Style::new().color(Color::GRAY));
