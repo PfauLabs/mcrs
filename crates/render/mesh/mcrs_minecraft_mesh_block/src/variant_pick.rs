@@ -35,7 +35,7 @@ impl VariantPick {
     }
 
     #[must_use]
-    pub fn choice(&self, position: [i32; 3]) -> u32 {
+    pub(crate) fn choice(&self, position: [i32; 3]) -> u32 {
         let mut choice = 0u32;
         let mut scale = 1u32;
         let mut parts = self.weights.iter();

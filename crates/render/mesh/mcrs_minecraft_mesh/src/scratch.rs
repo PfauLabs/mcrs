@@ -102,7 +102,7 @@ pub(super) enum Columns {
 }
 
 impl Scratch {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             states: Box::new([0; BORDER_VOLUME]),
             choices: Box::new([0; BORDER_VOLUME]),

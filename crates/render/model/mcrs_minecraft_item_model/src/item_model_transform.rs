@@ -24,7 +24,7 @@ pub enum Quaternion {
 }
 
 impl Quaternion {
-    pub fn quat(&self) -> Quat {
+    fn quat(&self) -> Quat {
         match self {
             Self::Components([x, y, z, w]) => Quat::from_xyzw(*x, *y, *z, *w).normalize(),
             Self::AxisAngle { angle, axis } => {
@@ -35,7 +35,7 @@ impl Quaternion {
 }
 
 impl Transformation {
-    pub fn matrix(&self) -> Mat4 {
+    fn matrix(&self) -> Mat4 {
         match self {
             Self::Record {
                 translation,
@@ -53,7 +53,7 @@ impl Transformation {
     }
 }
 
-pub fn compose(parent: Mat4, child: Option<&Transformation>) -> Mat4 {
+pub(crate) fn compose(parent: Mat4, child: Option<&Transformation>) -> Mat4 {
     match child {
         Some(child) => parent * child.matrix(),
         None => parent,

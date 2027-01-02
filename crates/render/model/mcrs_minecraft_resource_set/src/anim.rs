@@ -16,7 +16,7 @@ struct File {
 }
 
 #[derive(Deserialize)]
-pub struct Animation {
+pub(crate) struct Animation {
     #[serde(default = "one_tick")]
     frametime: NonZero<u32>,
     #[serde(default)]
@@ -53,7 +53,7 @@ impl Frame {
     }
 }
 
-pub fn read(pack: &ResourceSet, png: &str) -> Result<Option<Animation>, SpriteError> {
+pub(crate) fn read(pack: &ResourceSet, png: &str) -> Result<Option<Animation>, SpriteError> {
     let files = pack.files();
     let Some(metadata) = files.metadata(png) else {
         return Ok(None);
@@ -142,7 +142,7 @@ impl Animation {
 }
 
 #[derive(Default)]
-pub struct Unrolled {
+pub(crate) struct Unrolled {
     pub frames: Vec<u32>,
     pub frametime: u32,
     pub absent: Vec<u32>,

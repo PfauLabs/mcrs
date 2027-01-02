@@ -18,7 +18,7 @@ pub struct IconQuad {
 
 impl IconQuad {
     #[must_use]
-    pub fn color(&self, tints: &[u32]) -> [u8; 4] {
+    pub(crate) fn color(&self, tints: &[u32]) -> [u8; 4] {
         let tint = self
             .tint
             .and_then(|index| tints.get(usize::try_from(index).ok()?).copied())
@@ -34,7 +34,7 @@ impl IconQuad {
     }
 }
 
-pub fn icon_quads(model: &BakedItemModel) -> impl Iterator<Item = IconQuad> + '_ {
+pub(crate) fn icon_quads(model: &BakedItemModel) -> impl Iterator<Item = IconQuad> + '_ {
     let matrix = gui_matrix(model);
     let normals = Mat3::from_mat4(matrix).inverse().transpose();
     let lights = light_directions(model.gui_light);

@@ -20,7 +20,7 @@ impl UvOrientation {
     }
 
     #[must_use]
-    pub fn apply(self, [u, v]: [f32; 2]) -> [f32; 2] {
+    fn apply(self, [u, v]: [f32; 2]) -> [f32; 2] {
         let [mut u, mut v] = if self.0 & SWAP != 0 { [v, u] } else { [u, v] };
         if self.0 & FLIP_U != 0 {
             u = 1.0 - u;
