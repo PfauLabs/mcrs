@@ -53,7 +53,7 @@ impl PieceContext<'_> {
         }
     }
 
-    pub fn template_name(&self, template: TemplateId) -> Option<ResourceLocationBuf> {
+    fn template_name(&self, template: TemplateId) -> Option<ResourceLocationBuf> {
         self.frozen
             .template_ids
             .iter()

@@ -36,9 +36,9 @@ pub struct DesertPyramidPiece {
 
 impl DesertPyramidPiece {
     pub const WIDTH: i32 = 21;
-    pub const HEIGHT: i32 = 15;
+    pub(crate) const HEIGHT: i32 = 15;
     pub const DEPTH: i32 = 21;
-    pub const LAYOUT_FLOOR: i32 = 64;
+    pub(crate) const LAYOUT_FLOOR: i32 = 64;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,9 +50,9 @@ pub struct JungleTemplePiece {
 
 impl JungleTemplePiece {
     pub const WIDTH: i32 = 12;
-    pub const HEIGHT: i32 = 10;
+    pub(crate) const HEIGHT: i32 = 10;
     pub const DEPTH: i32 = 15;
-    pub const LAYOUT_FLOOR: i32 = 64;
+    pub(crate) const LAYOUT_FLOOR: i32 = 64;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,10 +63,10 @@ pub struct SwampHutPiece {
 }
 
 impl SwampHutPiece {
-    pub const WIDTH: i32 = 7;
-    pub const HEIGHT: i32 = 7;
-    pub const DEPTH: i32 = 9;
-    pub const LAYOUT_FLOOR: i32 = 64;
+    pub(crate) const WIDTH: i32 = 7;
+    pub(crate) const HEIGHT: i32 = 7;
+    pub(crate) const DEPTH: i32 = 9;
+    pub(crate) const LAYOUT_FLOOR: i32 = 64;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,10 +75,10 @@ pub struct BuriedTreasurePiece {
 }
 
 impl BuriedTreasurePiece {
-    pub const LAYOUT_Y: i32 = 90;
-    pub const CHUNK_OFFSET: i32 = 9;
+    const LAYOUT_Y: i32 = 90;
+    const CHUNK_OFFSET: i32 = 9;
 
-    pub fn in_chunk(chunk: ColumnPos) -> Self {
+    pub(crate) fn in_chunk(chunk: ColumnPos) -> Self {
         let corner = chunk.min_block(Self::LAYOUT_Y);
         let offset = BlockPos::new(
             corner.x + Self::CHUNK_OFFSET,
@@ -162,7 +162,7 @@ pub struct ShipwreckPiece {
 }
 
 impl ShipwreckPiece {
-    pub const LAYOUT_FLOOR: i32 = 90;
+    pub(crate) const LAYOUT_FLOOR: i32 = 90;
     pub const PIVOT: IVec3 = IVec3::new(4, 0, 15);
 
     pub fn placed_position(&self) -> IVec3 {
@@ -183,7 +183,7 @@ pub struct OceanRuinPiece {
 }
 
 impl OceanRuinPiece {
-    pub const LAYOUT_FLOOR: i32 = 90;
+    pub(crate) const LAYOUT_FLOOR: i32 = 90;
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -206,11 +206,11 @@ pub struct MonumentRoom {
 
 impl MonumentRoom {
     pub const GRID_FLOOR: i32 = 25;
-    pub const LEFT_WING: i32 = 1001;
-    pub const RIGHT_WING: i32 = 1002;
-    pub const ROOF: i32 = 1003;
+    pub(crate) const LEFT_WING: i32 = 1001;
+    pub(crate) const RIGHT_WING: i32 = 1002;
+    pub(crate) const ROOF: i32 = 1003;
 
-    pub fn is_special(&self) -> bool {
+    pub(crate) fn is_special(&self) -> bool {
         self.index >= 75
     }
 
@@ -218,7 +218,7 @@ impl MonumentRoom {
         face(&self.connections, direction).map(usize::from)
     }
 
-    pub fn set_connection(&mut self, direction: Direction, room: u8) {
+    pub(crate) fn set_connection(&mut self, direction: Direction, room: u8) {
         *face_mut(&mut self.connections, direction) = Some(room);
     }
 
@@ -226,7 +226,7 @@ impl MonumentRoom {
         face(&self.has_opening, direction)
     }
 
-    pub fn set_opening(&mut self, direction: Direction, open: bool) {
+    pub(crate) fn set_opening(&mut self, direction: Direction, open: bool) {
         *face_mut(&mut self.has_opening, direction) = open;
     }
 }
@@ -285,10 +285,10 @@ pub struct OceanMonumentPiece {
 }
 
 impl OceanMonumentPiece {
-    pub const WIDTH: i32 = 58;
-    pub const HEIGHT: i32 = 23;
-    pub const DEPTH: i32 = 58;
-    pub const FLOOR: i32 = 39;
+    pub(crate) const WIDTH: i32 = 58;
+    pub(crate) const HEIGHT: i32 = 23;
+    pub(crate) const DEPTH: i32 = 58;
+    pub(crate) const FLOOR: i32 = 39;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -324,7 +324,7 @@ pub struct EndCityPiece {
     pub gen_depth: i32,
 }
 
-pub const END_CITY_TEMPLATE_PREFIX: &str = "end_city/";
+pub(crate) const END_CITY_TEMPLATE_PREFIX: &str = "end_city/";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StrongholdKind {
@@ -376,7 +376,7 @@ pub struct WoodlandMansionPiece {
 }
 
 impl WoodlandMansionPiece {
-    pub const TEMPLATE_PREFIX: &'static str = "woodland_mansion/";
+    pub(crate) const TEMPLATE_PREFIX: &'static str = "woodland_mansion/";
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -510,7 +510,7 @@ pub enum IglooTemplate {
 }
 
 impl IglooTemplate {
-    pub const fn location(self) -> ResourceLocation<'static> {
+    pub(crate) const fn location(self) -> ResourceLocation<'static> {
         match self {
             IglooTemplate::Top => rl!("minecraft:igloo/top"),
             IglooTemplate::Middle => rl!("minecraft:igloo/middle"),
@@ -530,7 +530,7 @@ impl IglooTemplate {
         }
     }
 
-    pub const fn offset(self) -> IVec3 {
+    pub(crate) const fn offset(self) -> IVec3 {
         match self {
             IglooTemplate::Top => IVec3::ZERO,
             IglooTemplate::Middle => IVec3::new(2, -3, 4),

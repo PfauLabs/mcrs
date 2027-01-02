@@ -31,7 +31,7 @@ impl Interval {
         Self { min, max }
     }
 
-    pub fn symmetric(range: f32) -> Self {
+    pub(crate) fn symmetric(range: f32) -> Self {
         Self::of(-range, range)
     }
 

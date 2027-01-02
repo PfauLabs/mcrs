@@ -15,12 +15,12 @@ pub enum NoiseHolder {
     Owned(NoiseParam),
 }
 
-pub const MIN_BASE_OCTAVE: i32 = -32;
-pub const MAX_BASE_OCTAVE: i32 = 32;
-pub const MIN_OCTAVE_COUNT: usize = 1;
-pub const MAX_OCTAVE_COUNT: usize = 32;
-pub const MAX_AMPLITUDE: f64 = 1_000_000.0;
-pub const MIN_BASE_AMPLITUDE: f64 = 1.0e-5f32 as f64;
+const MIN_BASE_OCTAVE: i32 = -32;
+const MAX_BASE_OCTAVE: i32 = 32;
+const MIN_OCTAVE_COUNT: usize = 1;
+const MAX_OCTAVE_COUNT: usize = 32;
+const MAX_AMPLITUDE: f64 = 1_000_000.0;
+const MIN_BASE_AMPLITUDE: f64 = 1.0e-5f32 as f64;
 
 const TARGET_DEVIATION: f64 = 0.3333333333333333;
 const PERLIN_STANDARD_DEVIATION: f64 = 0.2702247831245211;
@@ -152,13 +152,13 @@ impl NoiseParam {
         }
     }
 
-    pub fn octave_amplitudes(&self) -> Vec<f64> {
+    pub(crate) fn octave_amplitudes(&self) -> Vec<f64> {
         (0..self.octave_count)
             .map(|i| self.amplitude_modifiers.get(i).map_or(1.0, |m| m.0))
             .collect()
     }
 
-    pub fn octaves(&self) -> Octaves {
+    pub(crate) fn octaves(&self) -> Octaves {
         let modifiers = self.octave_amplitudes();
         let count = modifiers.len() as i32;
         let base_amplitude = self.base_amplitude.0;
@@ -200,7 +200,7 @@ impl NoiseParam {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Octaves {
+pub(crate) struct Octaves {
     pub amplitudes: Vec<Option<f64>>,
     pub factor: f64,
     pub target_amplitude: f64,

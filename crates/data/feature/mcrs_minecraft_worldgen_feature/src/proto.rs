@@ -31,7 +31,7 @@ pub enum PlacedFeatureSet {
 }
 
 impl PlacedFeatureSet {
-    pub fn listed(&self) -> &[Holder<PlacedFeature>] {
+    fn listed(&self) -> &[Holder<PlacedFeature>] {
         match self {
             PlacedFeatureSet::Tag(_) => &[],
             PlacedFeatureSet::List(entries) => entries,
@@ -190,7 +190,7 @@ impl mcrs_minecraft_resource::RegistryValue for PlacedFeature {
 }
 
 impl PlacedFeature {
-    pub fn xz_domain(&self) -> std::ops::RangeInclusive<i32> {
+    pub(crate) fn xz_domain(&self) -> std::ops::RangeInclusive<i32> {
         self.placement
             .iter()
             .fold(0..=0, |domain, modifier| modifier.xz_domain(domain))

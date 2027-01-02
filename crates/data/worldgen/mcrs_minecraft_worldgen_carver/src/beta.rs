@@ -110,7 +110,7 @@ fn beta_shape(thickness: f32, y_scale: f64) -> TunnelShape {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::carve_ellipsoid;
+    use crate::target::carve_ellipsoid;
 
     #[test]
     fn the_ellipsoid_marks_only_its_own_interior() {

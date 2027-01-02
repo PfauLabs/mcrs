@@ -67,7 +67,7 @@ impl<'de> Deserialize<'de> for ParameterRange {
     }
 }
 
-pub fn quantize_coord(coord: f32) -> i64 {
+pub(crate) fn quantize_coord(coord: f32) -> i64 {
     (coord * 10000.0) as i64
 }
 
@@ -90,19 +90,19 @@ impl Parameter {
         }
     }
 
-    pub fn union(self, other: Parameter) -> Self {
+    pub(crate) fn union(self, other: Parameter) -> Self {
         Parameter {
             min: self.min.min(other.min),
             max: self.max.max(other.max),
         }
     }
 
-    pub fn overlaps(self, other: Parameter) -> bool {
+    fn overlaps(self, other: Parameter) -> bool {
         self == other || self.min.max(other.min) < self.max.min(other.max)
     }
 
     #[inline]
-    pub fn distance(self, target: i64) -> i64 {
+    fn distance(self, target: i64) -> i64 {
         target
             .saturating_sub(self.max)
             .saturating_add(1)
@@ -152,7 +152,7 @@ impl ParameterPoint {
 }
 
 impl ParameterPoint {
-    pub fn indistinguishable_from(&self, other: &ParameterPoint) -> bool {
+    pub(crate) fn indistinguishable_from(&self, other: &ParameterPoint) -> bool {
         self.offset == other.offset
             && self.temperature.overlaps(other.temperature)
             && self.humidity.overlaps(other.humidity)
@@ -1075,7 +1075,7 @@ pub struct ParameterList<T> {
 }
 
 impl<T: Clone> ParameterList<T> {
-    pub fn new(first: (ParameterPoint, T), rest: Vec<(ParameterPoint, T)>) -> Self {
+    pub(crate) fn new(first: (ParameterPoint, T), rest: Vec<(ParameterPoint, T)>) -> Self {
         Self::build(Run {
             head: first,
             tail: rest,

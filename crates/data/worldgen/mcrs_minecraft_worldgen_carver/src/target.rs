@@ -14,7 +14,7 @@ pub enum CarveShape<'a> {
     },
 }
 
-pub fn carve_ellipsoid(
+pub(crate) fn carve_ellipsoid(
     chunk_x: i32,
     chunk_z: i32,
     x: f64,
@@ -94,7 +94,7 @@ pub fn carve_ellipsoid(
 
 pub const SOURCE_RADIUS: i32 = 8;
 
-pub fn can_reach(
+fn can_reach(
     chunk_x: i32,
     chunk_z: i32,
     x: f64,

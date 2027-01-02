@@ -13,7 +13,7 @@ use crate::site::{Context, Site, SiteWorld, Stub};
 
 const BIOME_RANGE_CHECK: i32 = 29;
 
-pub fn site(
+pub(crate) fn site(
     surrounding: &BiomeMask,
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
@@ -28,7 +28,7 @@ pub fn site(
     ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)
 }
 
-pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
+pub(crate) fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     start_piece(&mut site.rng, ctx.chunk)
         .map(Piece::OceanMonument)
         .into_iter()

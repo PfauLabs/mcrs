@@ -18,7 +18,7 @@ const MAX_DEPTH: i32 = 8;
 const REACH: i32 = 80;
 const START_Y: i32 = 50;
 
-pub fn site(
+pub(crate) fn site(
     mineshaft_type: MineshaftType,
     ctx: &mut Context<'_, impl SiteWorld>,
     rng: &mut LegacyRandom,
@@ -52,7 +52,7 @@ pub fn site(
     Some((start + IVec3::new(0, dy, 0), Stub::Mineshaft(pieces)))
 }
 
-pub fn layout(
+pub(crate) fn layout(
     _mineshaft_type: MineshaftType,
     ctx: &mut Context<'_, impl SiteWorld>,
     site: Site,

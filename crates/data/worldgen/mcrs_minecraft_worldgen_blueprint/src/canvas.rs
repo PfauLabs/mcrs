@@ -229,7 +229,7 @@ impl Canvas {
             .insert((at[0], at[1], at[2]), chest(loot_table));
     }
 
-    pub fn block_entity(&mut self, at: [i32; 3], data: Fields) {
+    fn block_entity(&mut self, at: [i32; 3], data: Fields) {
         let data = BlockData::Fixed(compound(data));
         self.block_data.insert((at[0], at[1], at[2]), data);
     }
@@ -251,7 +251,7 @@ impl Canvas {
         }
     }
 
-    pub fn cells(&self) -> Result<BTreeMap<Pos, PaletteState>, BlueprintError> {
+    pub(crate) fn cells(&self) -> Result<BTreeMap<Pos, PaletteState>, BlueprintError> {
         if let Some(fault) = &self.fault {
             return Err(fault.clone());
         }

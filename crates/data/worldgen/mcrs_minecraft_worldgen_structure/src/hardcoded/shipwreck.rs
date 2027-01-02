@@ -13,7 +13,7 @@ use crate::site::{Context, Site, SiteWorld, Stub};
 
 const REGION_FIT: i32 = 32;
 
-pub fn heightmap(is_beached: bool) -> HeightmapName {
+pub(crate) fn heightmap(is_beached: bool) -> HeightmapName {
     if is_beached {
         HeightmapName::WorldSurfaceWg
     } else {
@@ -21,7 +21,7 @@ pub fn heightmap(is_beached: bool) -> HeightmapName {
     }
 }
 
-pub fn site(
+pub(crate) fn site(
     is_beached: bool,
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
@@ -29,7 +29,7 @@ pub fn site(
     ctx.on_top_of_chunk_centre(heightmap(is_beached))
 }
 
-pub fn layout(
+pub(crate) fn layout(
     is_beached: bool,
     templates: &[TemplateId],
     ctx: &mut Context<'_, impl SiteWorld>,

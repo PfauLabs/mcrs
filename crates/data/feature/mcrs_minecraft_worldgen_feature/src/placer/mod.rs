@@ -81,7 +81,7 @@ pub trait WorldGenVolume:
     fn survives(&self, state: VoxelId, p: BlockPos, get: impl FnMut(BlockPos) -> VoxelId) -> bool;
 }
 
-pub fn column_height<W: WorldGenVolume + ?Sized>(
+pub(crate) fn column_height<W: WorldGenVolume + ?Sized>(
     volume: &W,
     kind: HeightmapName,
     x: i32,

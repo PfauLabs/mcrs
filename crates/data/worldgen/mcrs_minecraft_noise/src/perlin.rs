@@ -26,7 +26,7 @@ impl PerlinNoise {
         &self.0
     }
 
-    pub fn legacy_fill(
+    pub(crate) fn legacy_fill(
         &self,
         out: &mut [f32],
         offset: [f64; 3],
@@ -134,7 +134,7 @@ impl Noise for LegacyPerlin2dNoise {
 }
 
 impl SmearedPerlinNoise {
-    pub fn from_random<T: Random>(random: &mut T, fudge_y_scale: f64) -> Self {
+    pub(crate) fn from_random<T: Random>(random: &mut T, fudge_y_scale: f64) -> Self {
         Self {
             base: GradientNoise::from_random(random),
             fudge_y_scale,

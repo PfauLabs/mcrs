@@ -32,7 +32,7 @@ const FAT_TOWER_BASE: ResourceLocation<'static> = rl!("minecraft:end_city/fat_to
 const FAT_TOWER_MIDDLE: ResourceLocation<'static> = rl!("minecraft:end_city/fat_tower_middle");
 const FAT_TOWER_TOP: ResourceLocation<'static> = rl!("minecraft:end_city/fat_tower_top");
 
-pub const TEMPLATES: &[ResourceLocation<'static>] = &[
+pub(crate) const TEMPLATES: &[ResourceLocation<'static>] = &[
     BASE_FLOOR,
     BASE_ROOF,
     SECOND_FLOOR_1,
@@ -70,7 +70,7 @@ const FAT_TOWER_BRIDGES: [(Rotation, IVec3); 4] = [
     (Rotation::Clockwise180, IVec3::new(8, -1, 12)),
 ];
 
-pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, site: Site) -> Vec<Piece> {
+pub(crate) fn layout(ctx: &mut Context<'_, impl SiteWorld>, site: Site) -> Vec<Piece> {
     let Stub::Rotated(rotation) = site.stub else {
         return Vec::new();
     };

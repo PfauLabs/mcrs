@@ -12,7 +12,7 @@ const fn tunnel_length() -> i32 {
     (RANGE * 2 - 1) * 16
 }
 
-pub fn is_start_chunk<R: Random>(config: &CarverConfig, rng: &mut R) -> bool {
+fn is_start_chunk<R: Random>(config: &CarverConfig, rng: &mut R) -> bool {
     config
         .probability()
         .is_none_or(|probability| rng.next_f32() <= probability)
@@ -45,7 +45,7 @@ pub fn carve_source_into<T: CarveTarget>(
     true
 }
 
-pub fn carve_caves_into<T: CarveTarget, R: Random>(
+fn carve_caves_into<T: CarveTarget, R: Random>(
     config: &CarverConfig,
     context: HeightContext,
     target: &mut T,
@@ -352,7 +352,7 @@ mod tests {
             CarveShape::Cave { floor_level: -0.7 },
         );
         let mut centred = empty_mask();
-        crate::carve_ellipsoid(
+        crate::target::carve_ellipsoid(
             0,
             0,
             8.0,

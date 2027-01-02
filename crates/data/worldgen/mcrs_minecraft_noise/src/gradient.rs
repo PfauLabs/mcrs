@@ -2,7 +2,7 @@ use crate::jmath::{lerp, mul_add, mul_add64};
 use crate::sample_grid::SampleGrid;
 use mcrs_minecraft_random::Random;
 
-pub trait NoiseFloat:
+pub(crate) trait NoiseFloat:
     Copy + std::ops::Add<Output = Self> + std::ops::Sub<Output = Self> + std::ops::Mul<Output = Self>
 {
     const GRAD_FLAT: [Self; 64];
@@ -102,11 +102,11 @@ impl GradientNoise {
         &self.perms
     }
 
-    pub fn from_random<T: Random>(random: &mut T) -> Self {
+    pub(crate) fn from_random<T: Random>(random: &mut T) -> Self {
         Self::from_random_scaled(random, 256.0)
     }
 
-    pub fn from_random_scaled<T: Random>(random: &mut T, offset_scale: f64) -> Self {
+    pub(crate) fn from_random_scaled<T: Random>(random: &mut T, offset_scale: f64) -> Self {
         let offset_x = random.next_f64() * offset_scale;
         let offset_y = random.next_f64() * offset_scale;
         let offset_z = random.next_f64() * offset_scale;
@@ -123,7 +123,11 @@ impl GradientNoise {
         }
     }
 
-    pub fn octaves<T>(random: &mut T, first_octave: i32, amplitudes: &[f64]) -> Vec<Option<Self>>
+    pub(crate) fn octaves<T>(
+        random: &mut T,
+        first_octave: i32,
+        amplitudes: &[f64],
+    ) -> Vec<Option<Self>>
     where
         T: Random + Clone,
     {
@@ -230,7 +234,7 @@ impl GradientNoise {
 }
 
 #[inline(always)]
-pub fn wrap(value: f64) -> f64 {
+pub(crate) fn wrap(value: f64) -> f64 {
     const FACTOR: f64 = 3.3554432E7;
     const HALF: f64 = 1.6777216E7;
     if (-HALF..HALF).contains(&value) {
@@ -430,7 +434,7 @@ impl GradientNoise {
 }
 
 impl GradientNoise {
-    pub fn legacy_fill(
+    pub(crate) fn legacy_fill(
         &self,
         out: &mut [f32],
         offset: [f64; 3],

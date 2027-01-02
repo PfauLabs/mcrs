@@ -16,7 +16,7 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub const ALL: [Preset; 2] = [Preset::Overworld, Preset::Nether];
+    const ALL: [Preset; 2] = [Preset::Overworld, Preset::Nether];
 
     pub fn name(self) -> ResourceLocation<'static> {
         match self {

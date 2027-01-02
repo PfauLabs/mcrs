@@ -29,7 +29,7 @@ pub fn vanilla_noises() -> BTreeMap<ResourceLocationBuf, NoiseParam> {
     noises::noises()
 }
 
-pub fn beta_noises() -> BTreeMap<ResourceLocationBuf, NoiseParam> {
+pub(crate) fn beta_noises() -> BTreeMap<ResourceLocationBuf, NoiseParam> {
     beta::noises().collect()
 }
 
@@ -40,7 +40,7 @@ pub fn vanilla_density_functions()
     Ok(functions.0)
 }
 
-pub fn beta_density_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
+pub(crate) fn beta_density_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
     let mut functions = Functions::default();
     beta::define(&mut functions);
     functions.0
@@ -50,7 +50,7 @@ pub fn vanilla_noise_settings() -> BTreeMap<ResourceLocationBuf, NoiseGeneratorS
     settings::noise_settings()
 }
 
-pub fn beta_noise_settings() -> BTreeMap<ResourceLocationBuf, NoiseGeneratorSettings> {
+pub(crate) fn beta_noise_settings() -> BTreeMap<ResourceLocationBuf, NoiseGeneratorSettings> {
     BTreeMap::from([beta::noise_settings()])
 }
 

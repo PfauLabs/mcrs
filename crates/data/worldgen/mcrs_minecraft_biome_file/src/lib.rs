@@ -37,7 +37,7 @@ impl mcrs_minecraft_resource::RegistryValue for BiomeFile {
     type Registry = mcrs_minecraft_worldgen_key::registry_keys::Biome;
 }
 
-pub trait ListForm {
+trait ListForm {
     fn serialize_listed<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error>;
 }
 
