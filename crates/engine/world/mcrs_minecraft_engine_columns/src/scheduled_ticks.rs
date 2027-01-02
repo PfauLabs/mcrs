@@ -6,15 +6,16 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_random_tick::{GameTick, SubTick};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_scheduled_tick::TickKind;
+use mcrs_minecraft_scheduled_tick::{Kinds, TickKind};
+use mcrs_minecraft_simulation::{BlockShard, StepState};
 use mcrs_minecraft_simulation_queue::{SavedTick, SectionTicksRef, TickQueue};
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 #[derive(Resource, Default)]
 pub struct ScheduledTicks {
-    pub block_ticks: TickQueue<Id<Block>>,
-    pub fluid_ticks: TickQueue<Id<Fluid>>,
+    pub(crate) block_ticks: TickQueue<Id<Block>>,
+    pub(crate) fluid_ticks: TickQueue<Id<Fluid>>,
     held: FxHashSet<SectionPos>,
     recorded: FxHashMap<ColumnPos, usize>,
 }
@@ -38,6 +39,17 @@ fn recorded_len(ticks: &ColumnTicks) -> usize {
 }
 
 impl ScheduledTicks {
+    pub fn step_state<'a, K>(&'a mut self, shard: &'a mut BlockShard<K>) -> StepState<'a, K>
+    where
+        K: Kinds<Block = Id<Block>, Fluid = Id<Fluid>>,
+    {
+        StepState {
+            shard,
+            block_ticks: &mut self.block_ticks,
+            fluid_ticks: &mut self.fluid_ticks,
+        }
+    }
+
     pub(crate) fn hold(&mut self, ticks: &ColumnTicks) {
         let Self {
             block_ticks,
