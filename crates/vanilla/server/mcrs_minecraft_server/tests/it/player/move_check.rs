@@ -83,7 +83,7 @@ impl Client {
         let anchor = host_app::admit(&mut server.app, dim, &arrival);
         server.ticks(anchor, 3);
         let player = server.player(anchor);
-        server.set_game_mode(player, GameMode::Survival);
+        crate::support::set_game_mode(&server, player, GameMode::Survival);
         server.load(anchor);
         let mut client = Self {
             server,
