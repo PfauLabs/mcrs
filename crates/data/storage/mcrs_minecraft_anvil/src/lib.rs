@@ -20,4 +20,4 @@ pub use retrogen::RetroGen;
 pub use stored_column::{StoredColumn, StoredSection, section_row, stored_column};
 pub use structures::{ChunkStructures, DroppedStructure, StructureStart};
 pub use ticks::{SavedBlockTick, SavedFluidTick, SavedTick};
-pub use write::{PaletteId, PaletteNames, write_chunk};
+pub use write::{PaletteNames, write_chunk};
