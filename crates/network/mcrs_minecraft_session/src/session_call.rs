@@ -110,6 +110,7 @@ mod tests {
     use mcrs_minecraft_protocol::uuid::Uuid;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
+    use std::sync::mpsc;
     use std::thread::{self, JoinHandle};
 
     const ID: &str = "11223344556677889900aabbccddeeff";
@@ -217,10 +218,11 @@ mod tests {
     fn a_connection_that_closes_or_stalls_did_not_complete_and_is_not_retried() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
+        let (joined, ended) = mpsc::channel();
         let handle = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             read_request(&mut stream);
-            thread::sleep(Duration::from_millis(250));
+            ended.recv().unwrap();
             listener.set_nonblocking(true).unwrap();
             listener.accept().is_ok()
         });
@@ -229,6 +231,7 @@ mod tests {
             call.join(&join_request(&url)),
             Err(JoinFailure::ServersUnavailable)
         );
+        joined.send(()).unwrap();
         assert!(!handle.join().unwrap(), "a second connection means a retry");
     }
 }
