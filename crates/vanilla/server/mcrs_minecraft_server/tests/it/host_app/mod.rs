@@ -655,6 +655,16 @@ impl PlayServer {
         self.ticks(anchor, 2)
     }
 
+    pub fn send_to<P: Packet + Encode, R: Send + 'static>(
+        &mut self,
+        anchor: Entity,
+        packet: &P,
+        job: impl FnOnce(&mut World) -> R + Send + 'static,
+    ) -> (Vec<PacketPayload>, R) {
+        self.queue(anchor, packet);
+        self.ticks_to(anchor, 2, job)
+    }
+
     pub fn player(&mut self, anchor: Entity) -> Entity {
         self.player_in(self.dim, anchor)
             .expect("the player is in the dimension")

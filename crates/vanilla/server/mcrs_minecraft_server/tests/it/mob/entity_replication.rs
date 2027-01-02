@@ -209,12 +209,10 @@ impl Scene {
     }
 
     fn place(&mut self, index: usize, translation: DVec3) {
-        let player = self.server.player(self.anchors[index]);
         self.server
-            .world()
-            .get_mut::<Transform>(player)
-            .unwrap()
-            .translation = translation;
+            .on_player(self.anchors[index], move |world, player| {
+                world.get_mut::<Transform>(player).unwrap().translation = translation;
+            });
     }
 
     fn place_second(&mut self, translation: DVec3) {

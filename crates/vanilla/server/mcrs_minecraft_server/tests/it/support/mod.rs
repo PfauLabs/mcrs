@@ -435,6 +435,10 @@ pub fn give_effect(
     });
 }
 
+pub fn game_mode_of(world: &mut World, player: Entity) -> GameMode {
+    world.get::<PlayerGameMode>(player).unwrap().0
+}
+
 #[derive(Clone, Copy)]
 pub struct Pose {
     pub position: DVec3,

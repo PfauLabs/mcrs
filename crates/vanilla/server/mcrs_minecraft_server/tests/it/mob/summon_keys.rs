@@ -25,7 +25,7 @@ use mcrs_minecraft_wire::Bounded;
 use serde_json::{Map, Value, json};
 
 use crate::host_app::PlayServer;
-use crate::mob::item_summon::{reply_to, run};
+use crate::mob::item_summon::{reply_to_with, run, run_to};
 use crate::mob::mob_loot::{Observing, start};
 use crate::packet_viewer::PacketViewer;
 use crate::support::{dropped, unwrapped};
@@ -189,11 +189,11 @@ fn a_death_drops_what_the_loot_keys_select(server: &mut PlayServer, operator: En
         assert_eq!(run(server, operator, &summon), "commands.summon.success");
         server.ticks(operator, 2);
         run(server, operator, &damage);
-        server.ticks(operator, 2);
+        let (_, stacks) = server.ticks_to(operator, 2, dropped);
 
         let mut expected = row["drops"].as_array().expect("the drops").clone();
         let random = expected.iter().any(|drop| drop["count"] == "random");
-        let mut found: Vec<Value> = dropped(server.world_in(server.dim))
+        let mut found: Vec<Value> = stacks
             .into_iter()
             .map(|stack| {
                 let count = if random {
@@ -305,11 +305,18 @@ fn each_key_of_a_falling_block_sets_its_value_or_the_default(
     server: &mut PlayServer,
     operator: Entity,
 ) {
-    let rows = falling_block_rows(server.world().resource::<Blocks>());
+    let rows = falling_block_rows(&crate::support::standalone_corpus().0);
     for (row, uuid) in rows.into_iter().zip(1000..) {
         let keys = row.keys;
         let line = format!("summon falling_block 8 100 8 {{UUID:[I;0,0,0,{uuid}],{keys}}}");
-        let reply = reply_to(server, operator, &line);
+        let (reply, found) = reply_to_with(server, operator, &line, move |world| {
+            let entity = (world.resource::<EntityIndex>()).get(EntityUuid::from_u128(uuid))?;
+            let (falling, age) = world
+                .entity(entity)
+                .get_components::<(&Falling, &Age)>()
+                .expect("the components of a falling block");
+            Some((falling.fall, falling.age(*age)))
+        });
         let TextContent::Translate {
             translate, with, ..
         } = &unwrapped(&reply).content
@@ -324,27 +331,19 @@ fn each_key_of_a_falling_block_sets_its_value_or_the_default(
         let expected = Text::translate("entity.minecraft.falling_block_type", vec![block]);
         assert_eq!(name.content, expected.content, "{keys}");
 
-        let world = server.world_in(server.dim);
-        let entity = (world.resource::<EntityIndex>())
-            .get(EntityUuid::from_u128(uuid))
-            .unwrap_or_else(|| panic!("no falling block for {keys}"));
-        let (falling, age) = world
-            .entity(entity)
-            .get_components::<(&Falling, &Age)>()
-            .expect("the components of a falling block");
-        assert_eq!(
-            (falling.fall, falling.age(*age)),
-            (row.fall, row.age + TICKS_OF_A_COMMAND),
-            "{keys}"
-        );
+        let found = found.unwrap_or_else(|| panic!("no falling block for {keys}"));
+        assert_eq!(found, (row.fall, row.age + TICKS_OF_A_COMMAND), "{keys}");
     }
 
     let oldest = "summon falling_block 8 100 8 {UUID:[I;0,0,0,999],Time:2147483647}";
-    assert_eq!(run(server, operator, oldest), "commands.summon.success");
-    let index = server.world_in(server.dim).resource::<EntityIndex>();
+    let (reply, found) = run_to(server, operator, oldest, |world| {
+        world
+            .resource::<EntityIndex>()
+            .get(EntityUuid::from_u128(999))
+    });
+    assert_eq!(reply, "commands.summon.success");
     assert_eq!(
-        index.get(EntityUuid::from_u128(999)),
-        None,
+        found, None,
         "the maximum age ends the fall at the greatest age"
     );
 }
@@ -368,7 +367,19 @@ fn each_kind_of_entity_reads_the_common_keys(server: &mut PlayServer, operator: 
         let line = format!(
             r#"summon {kind} 8 100 8 {{UUID:[I;0,0,0,{uuid}],{keys},Rotation:[90f,10f],OnGround:0b,CustomName:"Bob",Tags:["a","b"]}}"#
         );
-        let reply = reply_to(server, operator, &line);
+        let (reply, found) = reply_to_with(server, operator, &line, move |world| {
+            let entity = (world.resource::<EntityIndex>()).get(EntityUuid::from_u128(uuid))?;
+            let (placed, velocity, tags, custom_name) = world
+                .entity(entity)
+                .get_components::<(&Transform, &Velocity, &Tags, &CustomName)>()
+                .expect("the components of the common keys");
+            Some((
+                placed.rotation,
+                *velocity,
+                tags.clone(),
+                custom_name.clone(),
+            ))
+        });
         let TextContent::Translate {
             translate, with, ..
         } = &unwrapped(&reply).content
@@ -382,20 +393,13 @@ fn each_kind_of_entity_reads_the_common_keys(server: &mut PlayServer, operator: 
         let bob = Text::<Named>::text("Bob");
         assert_eq!(name.content, bob.content, "{line}");
 
-        let world = server.world_in(server.dim);
-        let entity = (world.resource::<EntityIndex>())
-            .get(EntityUuid::from_u128(uuid))
-            .unwrap_or_else(|| panic!("no entity for {line}"));
-        let (placed, velocity, tags, custom_name) = world
-            .entity(entity)
-            .get_components::<(&Transform, &Velocity, &Tags, &CustomName)>()
-            .expect("the components of the common keys");
-        let rotation = placed.rotation;
+        let (rotation, velocity, tags, custom_name) =
+            found.unwrap_or_else(|| panic!("no entity for {line}"));
         assert_eq!((rotation.yaw(), rotation.pitch()), (90.0, 10.0), "{line}");
         assert!((velocity.0.x - speed).abs() < 1e-6, "{velocity:?} {line}");
         assert_eq!(velocity.0.z, 0.0, "{line}");
-        assert_eq!(*tags, Tags(vec!["a".into(), "b".into()]), "{line}");
-        assert_eq!(*custom_name, CustomName(Some(bob)), "{line}");
+        assert_eq!(tags, Tags(vec!["a".into(), "b".into()]), "{line}");
+        assert_eq!(custom_name, CustomName(Some(bob)), "{line}");
     }
     run(server, operator, "kill @e[tag=a]");
 }
@@ -464,8 +468,7 @@ fn trk_sum_005_each_key_sets_its_value_or_the_default() {
             "commands.summon.success",
             "{command}"
         );
-        server.ticks(operator, 1);
-        let found = values_of(server.world(), uuid);
+        let (_, found) = server.ticks_to(operator, 1, move |world| values_of(world, uuid));
         let expected = expected.as_object().expect("the values").iter();
         for (key, value) in expected {
             if let Some(found) = found.get(key) {
