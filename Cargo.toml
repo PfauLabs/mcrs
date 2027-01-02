@@ -370,6 +370,7 @@ mcrs_minecraft_vanilla_environment_damage = { path = "crates/vanilla/world/mcrs_
 mcrs_minecraft_vanilla_attributes = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_attributes" }
 mcrs_minecraft_vanilla_inventory = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_inventory" }
 mcrs_minecraft_vanilla_inventory_persistence = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_inventory_persistence" }
+mcrs_minecraft_vanilla_move_check = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_move_check" }
 mcrs_minecraft_vanilla_swing = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_swing" }
 mcrs_minecraft_vanilla_player_attack = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_player_attack" }
 mcrs_minecraft_vanilla_respawn = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_respawn" }
@@ -620,6 +621,7 @@ mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_metrics.workspace = true
 mcrs_minecraft_engine_mob_debug.workspace = true
+mcrs_minecraft_vanilla_move_check.workspace = true
 mcrs_metrics.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_shared.workspace = true

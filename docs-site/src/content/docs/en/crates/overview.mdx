@@ -234,6 +234,7 @@ sources:
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/Cargo.toml
+  - crates/vanilla/player/mcrs_minecraft_vanilla_move_check/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_swing/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise/Cargo.toml
@@ -767,6 +768,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_vanilla_player_attack` | The melee attack of a player on an entity: the damage amount, the hit request from the attack packet and the knockback of the hit |
 | `mcrs_minecraft_vanilla_respawn` | Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules |
 | `mcrs_minecraft_vanilla_server_state` | The vanilla rules of the server-wide state: the rule advance_time, the count of the clear weather and the sprint report, and the commands time, gamerule, weather, tick and list |
+| `mcrs_minecraft_vanilla_move_check` | The movement observer: the removable plugin that predicts the client ticks of each player and writes the mismatches to the log |
 | `mcrs_minecraft_vanilla_swing` | Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components |
 | `mcrs_minecraft_vanilla_worldgen` | The vanilla world generation plugins: the worldgen registries, the noise generator and the structures with their templates |
 | `mcrs_minecraft_vanilla_worldgen_flat` | The plugin that generates the columns of each flat dimension |

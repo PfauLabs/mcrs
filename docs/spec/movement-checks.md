@@ -1385,7 +1385,7 @@ catches a speed that comes from a forbidden sprint.
 | Mode | Checks | Accepted state after the tick |
 |------|--------|-------------------------------|
 | predicted | all checks | MVC-PRED-009 or MVC-PRED-010 |
-| coarse | collision, coarse speed, tick rate, packet | the reported position, with an unknown velocity |
+| coarse | collision, coarse speed, tick rate, packet | the reported position and the reported flags, with an unknown velocity |
 | resync | collision, coarse speed, tick rate, packet | the reported position, with the velocity of MVC-MODE-004 |
 | exempt | tick rate, packet | no change |
 
