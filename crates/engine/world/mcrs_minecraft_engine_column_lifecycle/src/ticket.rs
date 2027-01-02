@@ -232,11 +232,13 @@ pub fn spawn_chunks(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::column_loading::LOADING_RINGS;
     use crate::simulation::SectionSimulation;
     use bevy_ecs::message::Messages;
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_engine_section::{SectionStates, Ticking};
     use mcrs_voxel::{BlockStateId, ColumnPos};
+    use rustc_hash::FxHashSet;
     use std::ops::RangeInclusive;
 
     fn app_with_dimension(section_y: RangeInclusive<i32>) -> (App, Entity) {
@@ -251,6 +253,26 @@ mod tests {
             ))
             .id();
         (app, dim)
+    }
+
+    fn section_positions(app: &mut App) -> FxHashSet<SectionPos> {
+        let world = app.world_mut();
+        world
+            .query_filtered::<&SectionPos, With<SectionStage>>()
+            .iter(world)
+            .copied()
+            .collect()
+    }
+
+    fn sections_around(column: ColumnPos, section_y: RangeInclusive<i32>) -> FxHashSet<SectionPos> {
+        column
+            .square(LOADING_RINGS)
+            .flat_map(|column| {
+                section_y
+                    .clone()
+                    .map(move |y| SectionPos::new(column.x, y, column.z))
+            })
+            .collect()
     }
 
     fn section_index(app: &App, dim: Entity) -> &SectionIndex {
@@ -290,22 +312,20 @@ mod tests {
     #[test]
     fn a_loading_ticket_loads_every_section_of_its_column_and_two_rings_past_it() {
         let (mut app, dim) = app_with_dimension(-1..=1);
-        app.world_mut()
-            .write_message(ColumnTicket::Raise(ColumnPos::new(0, 0)));
+        let column = ColumnPos::new(0, 0);
+        app.world_mut().write_message(ColumnTicket::Raise(column));
 
         app.world_mut().run_schedule(FixedUpdate);
 
+        let loaded = section_positions(&mut app);
+        assert_eq!(loaded.len(), 5 * 5 * 3, "five columns across, three high");
+        assert_eq!(loaded, sections_around(column, -1..=1));
         let index = section_index(&app, dim);
-        assert!(index.get(SectionPos::new(2, -1, -2)).is_some());
+        assert!(loaded.iter().all(|&pos| index.get(pos).is_some()));
         assert!(index.get(SectionPos::new(3, 0, 0)).is_none());
         assert!(
             index.get(SectionPos::new(0, 2, 0)).is_none(),
             "nothing past the dimension's top"
-        );
-        assert_eq!(
-            index.len(),
-            5 * 5 * 3,
-            "five columns across, three sections high"
         );
     }
 
@@ -319,7 +339,13 @@ mod tests {
         app.world_mut().write_message(ColumnTicket::Lower(column));
         app.world_mut().run_schedule(FixedUpdate);
 
-        assert!(section_index(&app, dim).is_empty());
+        assert_eq!(section_positions(&mut app), FxHashSet::default());
+        let index = section_index(&app, dim);
+        assert!(
+            sections_around(column, -1..=1)
+                .iter()
+                .all(|&pos| index.get(pos).is_none())
+        );
     }
 
     #[test]

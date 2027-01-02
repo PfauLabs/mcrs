@@ -19,6 +19,7 @@ mcrs_minecraft_engine_bridge.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }

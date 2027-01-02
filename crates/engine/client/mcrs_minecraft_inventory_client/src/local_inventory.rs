@@ -139,7 +139,7 @@ impl LocalInventory<'_, '_> {
             return;
         };
         let index = usize::from(slot.index);
-        if index >= slots.len() {
+        if !slots.has_slot(index) {
             return;
         }
         let occupant = slots.get(index);

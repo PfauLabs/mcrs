@@ -39,14 +39,6 @@ impl ColumnLoading {
         }
     }
 
-    #[must_use]
-    pub fn with_tickets(mut self, columns: impl IntoIterator<Item = ColumnPos>) -> Self {
-        for column in columns {
-            self.add_ticket(column, |_| {});
-        }
-        self
-    }
-
     pub(crate) fn shift_area(
         &mut self,
         old: Option<HotTicket>,

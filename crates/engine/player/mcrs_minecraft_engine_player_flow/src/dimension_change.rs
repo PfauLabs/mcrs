@@ -10,8 +10,6 @@ pub enum DimensionChangeError {
     NoArrivalState,
     #[error("the world does not take hits")]
     NoHitQueue,
-    #[error("the world does not take swings")]
-    NoSwings,
     #[error("{0}")]
     Teleport(TeleportRefusal),
 }

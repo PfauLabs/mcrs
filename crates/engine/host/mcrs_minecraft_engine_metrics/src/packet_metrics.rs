@@ -8,7 +8,9 @@ use mcrs_metrics::{Histogram, Page};
 use mcrs_minecraft_engine_bridge::{BridgeFrames, OutboundQueue};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_edge::{EdgeStats, MuxerLink};
+use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_network::{PoolWork, PoolWorkKind};
+use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile};
 
 use crate::exporter::{CollectMetrics, add_page};
 
@@ -29,6 +31,7 @@ impl Plugin for PacketMetricsPlugin {
             Last,
             (
                 write_telemetry,
+                write_refused_packets,
                 write_frame_cache,
                 write_queues,
                 write_columns,
@@ -190,6 +193,34 @@ fn write_telemetry(telemetry: Option<Res<BridgeTelemetry>>, mut page: ResMut<Pag
         ),
     ] {
         page.counter(name, help).value(count);
+    }
+}
+
+fn write_refused_packets(packets: Option<Res<PacketDispatcher>>, mut page: ResMut<Page>) {
+    let Some(packets) = packets else {
+        return;
+    };
+    let mut family = page.counter(
+        "mcrs_refused_packets_total",
+        "Packets that the server could not read, each of which ends its connection.",
+    );
+    for refused in packets.refused() {
+        let state = match refused.state {
+            ConnectionState::Handshaking => "handshaking",
+            ConnectionState::Status => "status",
+            ConnectionState::Login => "login",
+            ConnectionState::Configuration => "configuration",
+            ConnectionState::Game => "game",
+        };
+        let version = refused
+            .login_profile
+            .map_or("", EndpointProfile::last_release);
+        let labels = [
+            ("version", version),
+            ("state", state),
+            ("packet", refused.packet),
+        ];
+        family.sample(&labels, refused.count);
     }
 }
 

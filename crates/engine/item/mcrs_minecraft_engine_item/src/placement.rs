@@ -71,7 +71,8 @@ pub(crate) fn swap(world: &mut World, stack: Entity, other: Entity) {
 }
 
 pub(crate) fn put_at(world: &mut World, stack: Entity, holder: Entity, index: u16) {
-    let exists = (world.get::<Slots>(holder)).is_some_and(|slots| usize::from(index) < slots.len());
+    let exists =
+        (world.get::<Slots>(holder)).is_some_and(|slots| slots.has_slot(usize::from(index)));
     if exists {
         Placement::Slot(InSlot::new_raw(holder, index)).apply_raw(world, stack);
     }

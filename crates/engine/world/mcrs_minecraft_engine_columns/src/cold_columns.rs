@@ -213,6 +213,7 @@ fn is_unchanged(column: &ColumnSections, marks: &Query<SectionMarks>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stored_columns_landing::tests::loading_around;
     use bevy_app::App;
     use bevy_ecs::lifecycle::{Discard, Insert};
     use bevy_ecs::prelude::resource_exists;
@@ -358,7 +359,7 @@ mod tests {
             let heightmaps =
                 ColumnHeightmapSet::new(ColumnLayout::new(0, 1).expect("a column extent"));
             let entity = app.world_mut().spawn((column_sections, heightmaps)).id();
-            let loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
+            let loading = loading_around(column);
             let mut index = ColumnIndex::default();
             index.insert(column, ColumnSlot { entity });
             app.world_mut()

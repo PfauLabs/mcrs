@@ -77,16 +77,6 @@ impl SectionIndex {
         self.0.remove(&pos).map(|section| section.entity)
     }
 
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     pub fn blocks(&self, pos: SectionPos) -> Option<&ChunkBlocks> {
         self.0.get(&pos)?.blocks.as_ref()
     }

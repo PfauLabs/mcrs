@@ -51,7 +51,7 @@ fn build(blocks: &BlockDefinitions) -> LightRegistry {
 
     tracing::info!(
         states = state_count,
-        shapes = shapes.len(),
+        shapes = interned.len(),
         "built block light registry"
     );
 

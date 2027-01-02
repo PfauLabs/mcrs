@@ -28,16 +28,6 @@ impl ShapeRegistry {
         self.entries.push(leaked);
         leaked
     }
-
-    #[inline]
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.entries.len() <= 2
-    }
 }
 
 fn shapes_equal(a: &VoxelShape, b: &VoxelShape) -> bool {

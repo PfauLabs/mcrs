@@ -181,7 +181,7 @@ fn plan_request(
     let load = |slot: SlotRef| {
         let (slots, policy) = holders.get(slot.holder).ok()?;
         let index = usize::from(slot.index);
-        if index >= slots.len() {
+        if !slots.has_slot(index) {
             return None;
         }
         let stack = (slots.get(index)).and_then(|stack| planned(&stacks, stack));

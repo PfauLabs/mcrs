@@ -9,13 +9,9 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::{
     PlayerSwingBroadcastPlugin, PlayerTrackerPlugin, Replicated, Visibility,
 };
-use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerFlowPlugin, PlayerOrder, SwingOrder};
 use mcrs_minecraft_engine_player_state::PlayerFileState;
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
-use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
-use mcrs_minecraft_engine_shared::{
-    InboundPlayerDespawn, InboundPlayerSpawn, RowSight, TileEvents,
-};
+use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, RowSight, TileEvents};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -85,24 +81,19 @@ fn run_and_take_swings(app: &mut App) -> Vec<EmittedSwing> {
 }
 
 #[test]
-fn player_order_swing_wires_into_player_swing_pipeline_and_shares_cooldown() {
+fn a_command_swing_reaches_a_spectator_itself_and_shares_the_cooldown() {
     let (mut app, player) = test_app();
-    app.add_plugins(PlayerFlowPlugin)
-        .add_message::<InboundPlayerSpawn>();
-    let player_session = PlayerSession(1);
-    app.world_mut()
-        .resource_mut::<DimPlayerIndex>()
-        .0
-        .insert(player_session, player);
-
     app.world_mut()
         .get_mut::<PlayerGameMode>(player)
         .expect("player mode")
         .set_if_neq(PlayerGameMode(GameMode::Spectator));
-    app.world_mut().write_message(OrderedPlayer {
-        session: player_session,
-        order: PlayerOrder::Swing(SwingOrder::new(Hand::Off, SwingAnimationKind::Stab, 8)),
-    });
+    app.world_mut().trigger(SwingPlayer::new(
+        player,
+        SwingSource::Command,
+        Hand::Off,
+        SwingAnimationKind::Stab,
+        8,
+    ));
     assert_eq!(
         run_and_take_swings(&mut app),
         vec![EmittedSwing {
@@ -111,7 +102,7 @@ fn player_order_swing_wires_into_player_swing_pipeline_and_shares_cooldown() {
             duration: 8,
             recipients: Recipients::SelfAndObservers,
         }],
-        "CMD-SWG-006: PlayerOrder::Swing publishes self-included swing for spectators"
+        "CMD-SWG-006: a command swing of a spectator includes the spectator"
     );
 
     app.world_mut().insert_resource(BirthClock(14));

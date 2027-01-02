@@ -182,7 +182,9 @@ mod tests {
     use crate::column_generation::{GenerationAnswer, GenerationOutcome};
     use crate::column_store::ColumnStoreOutput;
     use crate::stored_columns_landing::land_stored_columns;
-    use crate::stored_columns_landing::tests::{empty_chunk, empty_column, landing_world};
+    use crate::stored_columns_landing::tests::{
+        empty_chunk, empty_column, landing_world, loading_around,
+    };
 
     fn store_world() -> World {
         let mut world = landing_world();
@@ -454,7 +456,7 @@ mod tests {
     fn a_refused_column_in_the_loaded_area_leaves_no_production_work() {
         let column = ColumnPos::new(0, 0);
         let mut world = store_world();
-        let loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
+        let loading = loading_around(column);
         world.spawn((
             loading,
             ColumnIndex::default(),

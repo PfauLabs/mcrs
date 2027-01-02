@@ -83,19 +83,6 @@ impl<J: WriteJob> BackgroundWriter<J> {
         .detach();
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn running(task: Task<J::Output>) -> Self {
-        Self {
-            pending: None,
-            writing: Some(task),
-        }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn has_pending(&self) -> bool {
-        self.pending.is_some()
-    }
-
     fn start(&mut self, mut sink: impl FnMut(J::Output)) {
         if self.writing.is_some() {
             return;
