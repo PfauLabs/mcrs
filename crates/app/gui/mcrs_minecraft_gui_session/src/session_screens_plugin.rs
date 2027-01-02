@@ -96,7 +96,7 @@ fn on_code_of_conduct(event: On<Received<ClientboundCodeOfConduct<'static>>>, co
     close_connection_later(
         commands,
         event.entity,
-        ConnectionEnd::JoinFailed(Text::text(
+        ConnectionEnd::JoinFailed(Text::plain(
             "This server asks you to accept its code of conduct, and this client cannot show it.",
         )),
     );

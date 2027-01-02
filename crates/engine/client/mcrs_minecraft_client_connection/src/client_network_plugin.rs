@@ -287,7 +287,7 @@ mod tests {
         served(&mut app, &listener, |server| {
             server
                 .send(&ConfigurationDisconnect {
-                    reason: raw_text(&<Text>::text("You are banned")).expect("the text encodes"),
+                    reason: raw_text(&<Text>::plain("You are banned")).expect("the text encodes"),
                 })
                 .unwrap();
         });
@@ -299,7 +299,7 @@ mod tests {
             }
         };
         assert!(
-            matches!(&end[..], [ConnectionEnd::Kicked(reason)] if *reason == Text::text("You are banned")),
+            matches!(&end[..], [ConnectionEnd::Kicked(reason)] if *reason == Text::plain("You are banned")),
             "the client shows the reason of the server: {end:?}"
         );
     }
