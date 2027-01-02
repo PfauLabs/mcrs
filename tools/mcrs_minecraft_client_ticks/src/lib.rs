@@ -1,6 +1,5 @@
 mod click;
 mod content;
-mod error;
 mod event;
 mod fields;
 mod recording;
@@ -9,7 +8,6 @@ mod slot_change;
 pub use click::ChangedSlot;
 pub use click::Click;
 pub use content::Content;
-pub use error::ParseError;
 pub use event::Abilities;
 pub use event::Attribute;
 pub use event::BlockChange;
