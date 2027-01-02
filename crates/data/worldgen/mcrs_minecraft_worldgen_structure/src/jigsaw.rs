@@ -74,7 +74,7 @@ struct Assembly<'a, W> {
     queue: PriorityQueue,
 }
 
-pub fn layout(
+pub(crate) fn layout(
     ctx: &mut Context<'_, impl SiteWorld>,
     config: &JigsawConfig,
     site: Site,
@@ -393,7 +393,7 @@ impl<W: SiteWorld> Assembly<'_, W> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PlacedJigsaw<'a> {
+struct PlacedJigsaw<'a> {
     pub block: &'a JigsawBlock,
     pub pos: IVec3,
     pub front: Direction,
@@ -538,7 +538,7 @@ fn resolve_aliases(
     }
 }
 
-pub fn shuffled_jigsaws<'a>(
+fn shuffled_jigsaws<'a>(
     frozen: &'a FrozenStructures,
     element: ElementId,
     position: IVec3,
@@ -595,7 +595,7 @@ pub fn shuffled_jigsaws<'a>(
     jigsaws
 }
 
-pub fn element_bounds(
+fn element_bounds(
     frozen: &FrozenStructures,
     element: ElementId,
     position: IVec3,

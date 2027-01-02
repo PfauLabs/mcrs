@@ -63,7 +63,7 @@ impl BetaBiomes {
     }
 
     #[inline]
-    pub fn biome_at(&self, temperature: f32, rain: f32) -> u8 {
+    pub(crate) fn biome_at(&self, temperature: f32, rain: f32) -> u8 {
         let [
             ice_desert,
             tundra,

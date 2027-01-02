@@ -40,7 +40,7 @@ impl GradientParams {
         })
     }
 
-    pub fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
+    pub(crate) fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
         let coordinate: fn(&SampleGrid, i32) -> i32 = match self.axis {
             Axis::X => SampleGrid::block_x,
             Axis::Y => SampleGrid::block_y,
@@ -50,7 +50,11 @@ impl GradientParams {
     }
 
     #[inline]
-    pub fn eval_coordinates<const N: usize>(&self, out: &mut [f32; N], coordinates: [i32; N]) {
+    pub(crate) fn eval_coordinates<const N: usize>(
+        &self,
+        out: &mut [f32; N],
+        coordinates: [i32; N],
+    ) {
         self.fill(out, |i| coordinates.get(i).copied().unwrap_or_default());
     }
 

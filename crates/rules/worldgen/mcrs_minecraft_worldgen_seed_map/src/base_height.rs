@@ -84,12 +84,12 @@ pub fn base_height(
         .map_or(min_y, |index| min_y + index as i32 + 1)
 }
 
-pub struct ColumnStates {
+pub(crate) struct ColumnStates {
     pub min_y: i32,
     pub states: Vec<VoxelId>,
 }
 
-pub fn base_column(
+pub(crate) fn base_column(
     terrain: &NoiseTerrain,
     probe: &mut HeightProbe,
     x: i32,

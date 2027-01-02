@@ -20,7 +20,7 @@ pub struct SpawnContext {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Condition {
+enum Condition {
     Structure(IdSet),
     Biome(IdSet),
     MoonBrightness(MinMaxBounds<f64>),

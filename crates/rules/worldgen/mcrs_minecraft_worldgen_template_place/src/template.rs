@@ -518,7 +518,7 @@ fn run_processor<W: WorldGenVolume>(
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Processed {
+struct Processed {
     pub world_pos: IVec3,
     pub template_pos: IVec3,
     pub state: VoxelId,

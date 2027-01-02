@@ -32,7 +32,7 @@ impl Default for FillCache {
 }
 
 impl FillCache {
-    pub fn with_capacity(columns: usize) -> Self {
+    pub(crate) fn with_capacity(columns: usize) -> Self {
         Self {
             owner: None,
             planes: LatticePlanes::with_capacity(columns),
@@ -41,7 +41,7 @@ impl FillCache {
         }
     }
 
-    pub fn retarget(&mut self, router: &NoiseRouter) {
+    fn retarget(&mut self, router: &NoiseRouter) {
         let owner = router.key();
         if self.owner != Some(owner) {
             self.owner = Some(owner);
@@ -85,7 +85,7 @@ impl FillCache {
         })
     }
 
-    pub fn fill_column_blocks<'a>(
+    pub(crate) fn fill_column_blocks<'a>(
         &mut self,
         column: &mut ColumnBlocks,
         section_x: i32,
@@ -329,7 +329,7 @@ fn fill_blocks(
     }
 }
 
-pub struct FilledBlocks<'a> {
+pub(crate) struct FilledBlocks<'a> {
     pub tops: [i32; 256],
     pub fluid: FluidField<'a>,
 }

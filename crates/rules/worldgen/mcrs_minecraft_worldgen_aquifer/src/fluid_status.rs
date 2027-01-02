@@ -17,7 +17,7 @@ impl FluidStatus {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Window {
+pub(crate) struct Window {
     pub lmax: i32,
     pub lmin: i32,
     pub one_type: Option<VoxelId>,

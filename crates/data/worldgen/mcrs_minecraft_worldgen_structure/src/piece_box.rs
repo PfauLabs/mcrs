@@ -29,11 +29,11 @@ impl PieceBox {
         }
     }
 
-    pub fn height(self) -> i32 {
+    pub(crate) fn height(self) -> i32 {
         self.max.y - self.min.y + 1
     }
 
-    pub fn with_height(self, height: i32) -> Self {
+    pub(crate) fn with_height(self, height: i32) -> Self {
         Self {
             min: self.min,
             max: BlockPos::new(self.max.x, self.min.y + height - 1, self.max.z),

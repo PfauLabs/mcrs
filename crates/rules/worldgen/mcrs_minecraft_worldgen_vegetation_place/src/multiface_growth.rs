@@ -21,11 +21,11 @@ pub struct MultifaceStates {
 }
 
 impl MultifaceStates {
-    pub fn faces_of(&self, state: VoxelId) -> Option<(u8, bool)> {
+    pub(crate) fn faces_of(&self, state: VoxelId) -> Option<(u8, bool)> {
         self.of_state.get(&state.0).copied()
     }
 
-    pub fn state_with(&self, faces: u8, waterlogged: bool) -> Option<VoxelId> {
+    pub(crate) fn state_with(&self, faces: u8, waterlogged: bool) -> Option<VoxelId> {
         let [dry, wet] = &self.by_faces;
         let table = if waterlogged { wet } else { dry };
         table.get(usize::from(faces)).copied()
@@ -40,7 +40,7 @@ impl MultifaceStates {
             .is_some_and(|(faces, _)| faces & face_bit(direction) != 0)
     }
 
-    pub fn state_for_placement<W: WorldGenVolume>(
+    pub(crate) fn state_for_placement<W: WorldGenVolume>(
         &self,
         site: &mut Site<'_, W>,
         old_state: VoxelId,

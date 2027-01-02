@@ -322,7 +322,7 @@ impl MaxDistance {
         }
     }
 
-    pub fn vertical(&self) -> i32 {
+    pub(crate) fn vertical(&self) -> i32 {
         match &self.0 {
             Either::Left(both) => both.0,
             Either::Right(full) => full.vertical.0,
@@ -343,14 +343,14 @@ pub struct DimensionPaddingFull {
 }
 
 impl DimensionPadding {
-    pub fn bottom(&self) -> i32 {
+    pub(crate) fn bottom(&self) -> i32 {
         match &self.0 {
             Either::Left(both) => both.0,
             Either::Right(full) => full.bottom.0,
         }
     }
 
-    pub fn top(&self) -> i32 {
+    pub(crate) fn top(&self) -> i32 {
         match &self.0 {
             Either::Left(both) => both.0,
             Either::Right(full) => full.top.0,

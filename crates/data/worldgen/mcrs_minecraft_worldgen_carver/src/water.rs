@@ -57,7 +57,7 @@ fn y_band(low: i32, high: i32) -> u128 {
     }
 }
 
-pub fn water_abort_scan(
+pub(crate) fn water_abort_scan(
     water: &WaterMask,
     x_min: i32,
     x_max: i32,

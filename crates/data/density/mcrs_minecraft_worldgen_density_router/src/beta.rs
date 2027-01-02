@@ -36,7 +36,7 @@ fn simplex_fbm<R: Random>(
     stack.build()
 }
 
-pub struct BetaClimateNoises {
+pub(crate) struct BetaClimateNoises {
     pub temperature: NoiseStack<Octave>,
     pub vegetation: NoiseStack<Octave>,
     pub detail: NoiseStack<Octave>,
@@ -76,7 +76,7 @@ pub struct BetaTerrainNoises {
 }
 
 impl BetaTerrainNoises {
-    pub fn new(seed: u64) -> Self {
+    pub(crate) fn new(seed: u64) -> Self {
         let mut rng = LegacyRandom::new(seed);
         let _low = lattices(&mut rng, 16);
         let _high = lattices(&mut rng, 16);

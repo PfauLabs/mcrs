@@ -18,8 +18,8 @@ pub enum Tag {
 pub type Fields = &'static [(&'static str, Tag)];
 
 impl Tag {
-    pub fn to_nbt(&self) -> mcrs_minecraft_nbt::Tag {
-        match *self {
+    pub(crate) fn to_nbt(self) -> mcrs_minecraft_nbt::Tag {
+        match self {
             Tag::Byte(value) => mcrs_minecraft_nbt::Tag::Byte(value),
             Tag::Short(value) => mcrs_minecraft_nbt::Tag::Short(value),
             Tag::Int(value) => mcrs_minecraft_nbt::Tag::Int(value),
@@ -28,7 +28,7 @@ impl Tag {
             Tag::Double(value) => mcrs_minecraft_nbt::Tag::Double(value),
             Tag::String(value) => mcrs_minecraft_nbt::Tag::from(value.to_owned()),
             Tag::List(items) => {
-                mcrs_minecraft_nbt::Tag::List(items.iter().map(Tag::to_nbt).collect())
+                mcrs_minecraft_nbt::Tag::List(items.iter().copied().map(Tag::to_nbt).collect())
             }
             Tag::Compound(fields) => mcrs_minecraft_nbt::Tag::Compound(compound(fields)),
             Tag::IntArray(ints) => mcrs_minecraft_nbt::Tag::from(ints.to_vec()),

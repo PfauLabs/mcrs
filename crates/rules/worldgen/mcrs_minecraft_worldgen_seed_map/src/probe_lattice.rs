@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 #[derive(Default)]
-pub struct ProbeLattice {
+pub(crate) struct ProbeLattice {
     owner: Option<RouterKey>,
     columns: HashMap<(i32, i32), Box<[f32]>>,
     lattice: CellLattice,

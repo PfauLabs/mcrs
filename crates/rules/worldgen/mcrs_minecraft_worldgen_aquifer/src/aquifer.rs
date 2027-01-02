@@ -341,7 +341,7 @@ impl<'a> FluidField<'a> {
         2.0 * (noise_value + gradient)
     }
 
-    pub fn volume(&mut self, anchor: IVec3) -> Window {
+    pub(crate) fn volume(&mut self, anchor: IVec3) -> Window {
         if self.config.is_none() {
             return Window::of(self.global.sea);
         }

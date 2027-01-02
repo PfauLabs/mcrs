@@ -6,7 +6,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_value_provider::HeightContext;
 
-pub fn carve_canyon_into<T: CarveTarget, R: Random>(
+pub(crate) fn carve_canyon_into<T: CarveTarget, R: Random>(
     config: &CarverConfig,
     context: HeightContext,
     target: &mut T,
@@ -337,7 +337,7 @@ mod tests {
             &mut rng,
         );
         let mut cave = empty_mask();
-        crate::carve_ellipsoid(
+        crate::target::carve_ellipsoid(
             0,
             0,
             8.0,

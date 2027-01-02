@@ -14,7 +14,7 @@ impl DistanceParams {
         Self { x, y, z, metric }
     }
 
-    pub fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
+    pub(crate) fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
         let size = ext.size();
         let metric = self.metric;
         let mut i = 0usize;

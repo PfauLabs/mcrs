@@ -25,7 +25,7 @@ pub fn ignore_structure_and_air(
     ignore_blocks(blocks, &[Block::StructureBlock, Block::Air])
 }
 
-pub fn seed_container_loot<W: WorldGenVolume>(
+pub(crate) fn seed_container_loot<W: WorldGenVolume>(
     site: &mut Site<'_, W>,
     pos: BlockPos,
     loot_table: ResourceKey<'static, mcrs_minecraft_loot::registry_keys::LootTable>,

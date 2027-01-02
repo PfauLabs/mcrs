@@ -33,8 +33,8 @@ impl Validate for VerticalAnchor {
 impl VerticalAnchor {
     const PACKED_Y_BITS: u32 = 12;
     const Y_SIZE: i32 = (1 << Self::PACKED_Y_BITS) - 32;
-    pub const MAX_OFFSET: i32 = (Self::Y_SIZE >> 1) - 1;
-    pub const MIN_OFFSET: i32 = Self::MAX_OFFSET - Self::Y_SIZE + 1;
+    const MAX_OFFSET: i32 = (Self::Y_SIZE >> 1) - 1;
+    const MIN_OFFSET: i32 = Self::MAX_OFFSET - Self::Y_SIZE + 1;
 
     pub fn resolve_y(self, context: HeightContext) -> i32 {
         match self {

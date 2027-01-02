@@ -16,7 +16,7 @@ use mcrs_minecraft_structure_piece::piece::{PortalPlacement, PortalProperties};
 const GIANT_PORTAL_PROBABILITY: f32 = 0.05;
 const MIN_Y_INDEX: i32 = 15;
 
-pub fn site(
+pub(crate) fn site(
     setups: &[RuinedPortalSetup],
     portals: &[TemplateId],
     giant_portals: &[TemplateId],
@@ -157,7 +157,7 @@ fn within_interval(rng: &mut LegacyRandom, min_preferred: i32, max: i32) -> i32 
     }
 }
 
-pub fn layout(
+pub(crate) fn layout(
     setups: &[RuinedPortalSetup],
     ctx: &mut Context<'_, impl SiteWorld>,
     site: Site,

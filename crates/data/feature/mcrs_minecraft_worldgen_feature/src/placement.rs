@@ -109,7 +109,7 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
 }
 
 impl<P> PlacementModifier<P> {
-    pub fn xz_domain(&self, domain: RangeInclusive<i32>) -> RangeInclusive<i32> {
+    pub(crate) fn xz_domain(&self, domain: RangeInclusive<i32>) -> RangeInclusive<i32> {
         use PlacementModifier::{
             Biome, BlockPredicateFilter, Count, CountOnEveryLayer, Cuboid, EnvironmentScan,
             FixedPlacement, HeightRange, Heightmap, InSquare, NoiseBasedCount, NoiseThresholdCount,
@@ -158,7 +158,7 @@ impl<P> PlacementModifier<P> {
         }
     }
 
-    pub fn try_map<Q, E>(
+    pub(crate) fn try_map<Q, E>(
         &self,
         f: &mut impl FnMut(&P) -> Result<Q, E>,
     ) -> Result<PlacementModifier<Q>, E> {

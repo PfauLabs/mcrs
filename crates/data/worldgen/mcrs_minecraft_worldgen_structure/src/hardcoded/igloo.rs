@@ -11,7 +11,7 @@ use crate::piece::{IglooPiece, IglooTemplate, Piece};
 use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 
-pub const TEMPLATES: &[ResourceLocation<'static>] = &[
+pub(crate) const TEMPLATES: &[ResourceLocation<'static>] = &[
     IglooTemplate::Top.location(),
     IglooTemplate::Middle.location(),
     IglooTemplate::Bottom.location(),
@@ -19,14 +19,14 @@ pub const TEMPLATES: &[ResourceLocation<'static>] = &[
 
 const LAYOUT_HEIGHT: i32 = 90;
 
-pub fn site(
+pub(crate) fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
     ctx.on_top_of_chunk_centre(HeightmapName::WorldSurfaceWg)
 }
 
-pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
+pub(crate) fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     let start = ctx.chunk.min_block(LAYOUT_HEIGHT).as_ivec3();
     let rotation = random_rotation(&mut site.rng);
     let entrance = start

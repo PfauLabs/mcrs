@@ -221,7 +221,7 @@ impl<W: WorldGenVolume, C: Fn(u8) -> bool> TreeSink<W> for TreeRun<'_, '_, '_, C
 }
 
 impl Nested {
-    pub fn place<W: WorldGenVolume>(
+    pub(crate) fn place<W: WorldGenVolume>(
         &self,
         run: &mut Run,
         site: &mut Site<'_, W>,

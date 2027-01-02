@@ -8,7 +8,7 @@ use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-pub const KERNEL_RADIUS: i32 = 12;
+const KERNEL_RADIUS: i32 = 12;
 const KERNEL_SIZE: i32 = KERNEL_RADIUS * 2;
 pub const KERNEL_LEN: usize = (KERNEL_SIZE * KERNEL_SIZE * KERNEL_SIZE) as usize;
 const PIECE_REACH: i32 = 12;
@@ -376,7 +376,7 @@ pub enum BeardifierPlacement {
     Misplaced,
 }
 
-pub fn beardifier_placement(
+pub(crate) fn beardifier_placement(
     final_density: &DensityFunctionHolder,
     registry: &BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
 ) -> BeardifierPlacement {

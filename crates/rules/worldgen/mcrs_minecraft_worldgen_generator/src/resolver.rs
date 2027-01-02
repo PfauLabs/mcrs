@@ -412,7 +412,7 @@ impl ShapeMasks {
 }
 
 impl<'a> Resolver<'a> {
-    pub fn blocks(&self) -> &'a BlockDefinitions {
+    pub(crate) fn blocks(&self) -> &'a BlockDefinitions {
         self.blocks
     }
 
@@ -599,7 +599,7 @@ impl<'a> Resolver<'a> {
         })
     }
 
-    pub fn block_of(&self, block: Id<Block>) -> Compiled<&BlockEntry> {
+    pub(crate) fn block_of(&self, block: Id<Block>) -> Compiled<&BlockEntry> {
         missing(self.blocks.entry(block), block.number())
     }
 
@@ -607,23 +607,23 @@ impl<'a> Resolver<'a> {
         resolve_state(self, state)
     }
 
-    pub fn mask(&self, query: StateQuery<'_>) -> Compiled<StateMask> {
+    pub(crate) fn mask(&self, query: StateQuery<'_>) -> Compiled<StateMask> {
         states_of(self, query)
     }
 
-    pub fn tag_mask(&self, tag: TagKey<'static, Block>) -> Compiled<StateMask> {
+    pub(crate) fn tag_mask(&self, tag: TagKey<'static, Block>) -> Compiled<StateMask> {
         self.mask(StateQuery::Blocks(&block_tag(tag)))
     }
 
-    pub fn default_state_of(&self, block: Id<Block>) -> VoxelId {
+    pub(crate) fn default_state_of(&self, block: Id<Block>) -> VoxelId {
         VoxelId::from(self.blocks.default_state_of(block).number())
     }
 
-    pub fn state_mask(&self, keep: impl Fn(&BlockStateData) -> bool) -> StateMask {
+    fn state_mask(&self, keep: impl Fn(&BlockStateData) -> bool) -> StateMask {
         state_mask(self.blocks, keep)
     }
 
-    pub fn freezing_biomes(&self) -> BiomeMask {
+    pub(crate) fn freezing_biomes(&self) -> BiomeMask {
         let mut mask: FixedBitSet = (0..self.climate.len())
             .filter(|&slot| self.climate[slot].base_temperature < 0.15)
             .collect();
@@ -631,15 +631,15 @@ impl<'a> Resolver<'a> {
         Arc::new(mask)
     }
 
-    pub fn flag_mask(&self, flag: BlockStateFlags) -> StateMask {
+    fn flag_mask(&self, flag: BlockStateFlags) -> StateMask {
         flag_mask(self.blocks, flag)
     }
 
-    pub fn block_mask(&self, block: &ResourceLocationBuf) -> Compiled<StateMask> {
+    pub(crate) fn block_mask(&self, block: &ResourceLocationBuf) -> Compiled<StateMask> {
         self.mask(StateQuery::Block(block))
     }
 
-    pub fn block_set_defaults(&self, set: &KeySet<Block>) -> Option<Vec<VoxelId>> {
+    pub(crate) fn block_set_defaults(&self, set: &KeySet<Block>) -> Option<Vec<VoxelId>> {
         self.resolved(set)?
             .ids(&self.tags)
             .map(|id| {

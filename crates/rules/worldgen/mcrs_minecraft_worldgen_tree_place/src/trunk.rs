@@ -46,7 +46,7 @@ impl TreeStates {
         }
     }
 
-    pub fn with_waterlogged(&self, state: VoxelId, waterlogged: bool) -> VoxelId {
+    fn with_waterlogged(&self, state: VoxelId, waterlogged: bool) -> VoxelId {
         match self.waterlogged.get(&state.0) {
             Some(&[_, wet]) if waterlogged => wet,
             Some(&[dry, _]) => dry,
@@ -55,7 +55,7 @@ impl TreeStates {
     }
 }
 
-pub struct TreeContext<'a> {
+pub(crate) struct TreeContext<'a> {
     states: &'a TreeStates,
     trunk_provider: &'a StateProvider,
     foliage_provider: &'a StateProvider,
@@ -291,7 +291,7 @@ pub struct Trunk {
 }
 
 impl Trunk {
-    pub fn base(&self) -> (i32, i32, i32) {
+    pub(crate) fn base(&self) -> (i32, i32, i32) {
         use TrunkPlacer::{
             Bending, Cherry, DarkOak, Fancy, Forking, Giant, MegaJungle, Poplar, Straight,
             UpwardsBranching,
@@ -355,12 +355,12 @@ impl Trunk {
         }
     }
 
-    pub fn tree_height(&self, rng: &mut WorldgenRandom) -> i32 {
+    pub(crate) fn tree_height(&self, rng: &mut WorldgenRandom) -> i32 {
         let (base_height, height_rand_a, height_rand_b) = self.base();
         base_height + rng.next_i32_bound(height_rand_a + 1) + rng.next_i32_bound(height_rand_b + 1)
     }
 
-    pub fn valid_tree_pos<W: WorldGenVolume>(
+    pub(crate) fn valid_tree_pos<W: WorldGenVolume>(
         &self,
         cx: &mut TreeContext<'_>,
         site: &mut Site<'_, W>,
@@ -373,7 +373,7 @@ impl Trunk {
                 .is_some_and(|mask| site.holds(mask, pos))
     }
 
-    pub fn is_free<W: WorldGenVolume>(
+    pub(crate) fn is_free<W: WorldGenVolume>(
         &self,
         cx: &mut TreeContext<'_>,
         site: &mut Site<'_, W>,
@@ -407,7 +407,7 @@ impl Trunk {
         }
     }
 
-    pub fn place_trunk<W: WorldGenVolume>(
+    pub(crate) fn place_trunk<W: WorldGenVolume>(
         &self,
         cx: &mut TreeContext<'_>,
         site: &mut Site<'_, W>,

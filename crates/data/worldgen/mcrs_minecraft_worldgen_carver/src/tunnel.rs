@@ -5,7 +5,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig::Sine;
 
 #[derive(Clone, Copy)]
-pub struct TunnelShape {
+pub(crate) struct TunnelShape {
     pub thickness: f32,
     pub y_scale: f64,
     pub horizontal_radius_multiplier: f64,
@@ -14,18 +14,18 @@ pub struct TunnelShape {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum TunnelKind {
+pub(crate) enum TunnelKind {
     Corridor,
     Room,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum SplitSeeding {
+pub(crate) enum SplitSeeding {
     FromTunnel,
     FromParent,
 }
 
-pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
+pub(crate) fn walk_tunnel_into<T: CarveTarget, R: Random>(
     target: &mut T,
     mut live: T::Live,
     mut x: f64,

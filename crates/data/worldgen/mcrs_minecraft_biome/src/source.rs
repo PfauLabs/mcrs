@@ -22,7 +22,7 @@ pub enum BetaLandBiome {
     Rainforest = 10,
 }
 
-pub fn beta_get_biome(temp: f32, rain: f32) -> BetaLandBiome {
+fn beta_get_biome(temp: f32, rain: f32) -> BetaLandBiome {
     let rain = rain * temp;
     if temp < 0.1 {
         return BetaLandBiome::IceDesert;

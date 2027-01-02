@@ -178,7 +178,7 @@ impl<N: Noise> NoiseStack<N> {
         }
     }
 
-    pub fn fill_column_at(
+    pub(crate) fn fill_column_at(
         &self,
         out: &mut [f32],
         block_x: i32,
@@ -367,7 +367,7 @@ impl<N: Noise> Builder<N> {
         }
     }
 
-    pub fn build_with_range(self, range: Interval) -> NoiseStack<N> {
+    pub(crate) fn build_with_range(self, range: Interval) -> NoiseStack<N> {
         NoiseStack {
             layers: self.0.into_boxed_slice(),
             range,

@@ -39,11 +39,11 @@ impl LeafDistances {
         );
     }
 
-    pub fn distance_at(&self, state: VoxelId) -> Option<u8> {
+    pub(crate) fn distance_at(&self, state: VoxelId) -> Option<u8> {
         self.entries.get(&state.0).map(|entry| entry.distance)
     }
 
-    pub fn with_distance(&self, state: VoxelId, distance: u8) -> VoxelId {
+    pub(crate) fn with_distance(&self, state: VoxelId, distance: u8) -> VoxelId {
         match self.entries.get(&state.0) {
             Some(entry) => usize::from(distance)
                 .checked_sub(1)

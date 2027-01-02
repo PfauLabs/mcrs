@@ -15,10 +15,8 @@ mod spline;
 mod tiling;
 
 pub use args::{
-    BlendedNoiseArguments, GradientArguments, MAX_BLENDED_NOISE_SCALE, MAX_SMEAR_SCALE_MULTIPLIER,
-    MAX_SURFACE_LOWER_BOUND, MIN_BLENDED_NOISE_SCALE, MIN_SMEAR_SCALE_MULTIPLIER,
-    MIN_SURFACE_LOWER_BOUND, ScaleValue, SmearScaleMultiplier, SurfaceLowerBound, UpscaleAxis,
-    UpscaleMode,
+    BlendedNoiseArguments, GradientArguments, ScaleValue, SmearScaleMultiplier, SurfaceLowerBound,
+    UpscaleAxis, UpscaleMode,
 };
 pub use build::Functions;
 pub use constant_value::ConstantValue;

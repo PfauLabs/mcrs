@@ -62,7 +62,7 @@ pub struct StartTile {
 const _: () = assert!(StartTile::SIDE == 2 * MAX_STRUCTURE_DISTANCE);
 
 impl StartTile {
-    pub const SIDE: i32 = 16;
+    const SIDE: i32 = 16;
     const SIDE_STEP: Divisor<NonZeroU32> = Divisor::positive(Self::SIDE).unwrap();
 
     pub fn containing(chunk: ColumnPos) -> StartTile {

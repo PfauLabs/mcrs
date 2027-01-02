@@ -17,13 +17,13 @@ use mcrs_voxel::{BlockPos, BoundingBox};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AirPolicy {
+pub(crate) enum AirPolicy {
     Place,
     Skip,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Containment {
+pub(crate) enum Containment {
     Free,
     Inside,
 }
@@ -35,7 +35,7 @@ pub struct ChestStates {
 }
 
 impl ChestStates {
-    pub fn facing(&self, facing: Direction) -> Option<VoxelId> {
+    pub(crate) fn facing(&self, facing: Direction) -> Option<VoxelId> {
         let [north, east, south, west] = self.facing;
         match facing {
             Direction::North => Some(north),
@@ -46,7 +46,7 @@ impl ChestStates {
         }
     }
 
-    pub fn compile(blocks: &impl BlockResolver) -> Result<Self, FeatureCompileError> {
+    pub(crate) fn compile(blocks: &impl BlockResolver) -> Result<Self, FeatureCompileError> {
         let facing = |name| state(blocks, Block::Chest, &[("facing", name)]);
         Ok(ChestStates {
             facing: [
@@ -60,7 +60,7 @@ impl ChestStates {
     }
 }
 
-pub fn replaceable_by_structures(
+pub(crate) fn replaceable_by_structures(
     blocks: &impl BlockResolver,
     world: &WorldStates,
 ) -> Result<StateMask, FeatureCompileError> {
@@ -86,7 +86,7 @@ pub struct PieceCanvas<'a, W: WorldGenVolume, R = WorldgenRandom> {
 }
 
 impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
-    pub fn world_pos(&self, x: i32, y: i32, z: i32) -> BlockPos {
+    pub(crate) fn world_pos(&self, x: i32, y: i32, z: i32) -> BlockPos {
         world_pos(self.orientation, self.bounds, IVec3::new(x, y, z))
     }
 
@@ -94,7 +94,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         state.get(self.orientation.unwrap_or(Orientation::North))
     }
 
-    pub fn place(&mut self, state: &Oriented, x: i32, y: i32, z: i32) {
+    pub(crate) fn place(&mut self, state: &Oriented, x: i32, y: i32, z: i32) {
         let pos = self.world_pos(x, y, z);
         if self.clip.is_inside(pos) && !self.keep.is_some_and(|keep| self.site.holds(keep, pos)) {
             let state = self.oriented(state);
@@ -102,7 +102,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    pub fn get(&mut self, x: i32, y: i32, z: i32) -> VoxelId {
+    pub(crate) fn get(&mut self, x: i32, y: i32, z: i32) -> VoxelId {
         let pos = self.world_pos(x, y, z);
         if self.clip.is_inside(pos) {
             self.site.get(pos)
@@ -116,7 +116,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         self.site.states.air_states.contains(state.0 as usize)
     }
 
-    pub fn generate_box(
+    pub(crate) fn generate_box(
         &mut self,
         min: [i32; 3],
         max: [i32; 3],
@@ -173,11 +173,11 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
             .then_some((low, high))
     }
 
-    pub fn solid(&mut self, state: &Oriented, min: [i32; 3], max: [i32; 3]) {
+    pub(crate) fn solid(&mut self, state: &Oriented, min: [i32; 3], max: [i32; 3]) {
         self.generate_box(min, max, state, state, AirPolicy::Place);
     }
 
-    pub fn generate_selected_box<'s>(
+    pub(crate) fn generate_selected_box<'s>(
         &mut self,
         min: [i32; 3],
         max: [i32; 3],
@@ -200,7 +200,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    pub fn generate_maybe_box(
+    pub(crate) fn generate_maybe_box(
         &mut self,
         probability: f32,
         min: [i32; 3],
@@ -228,7 +228,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    pub fn maybe_generate_block(
+    pub(crate) fn maybe_generate_block(
         &mut self,
         probability: f32,
         x: i32,
@@ -241,7 +241,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    pub fn upper_half_sphere(
+    pub(crate) fn upper_half_sphere(
         &mut self,
         min: [i32; 3],
         max: [i32; 3],
@@ -275,7 +275,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    pub fn fill_column_down(
+    pub(crate) fn fill_column_down(
         &mut self,
         replaceable: &StateMask,
         state: VoxelId,
@@ -294,13 +294,13 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    pub fn is_interior(&mut self, x: i32, y: i32, z: i32) -> bool {
+    pub(crate) fn is_interior(&mut self, x: i32, y: i32, z: i32) -> bool {
         let pos = self.world_pos(x, y + 1, z);
         self.clip.is_inside(pos)
             && pos.y < self.site.height(HeightmapName::OceanFloorWg, pos.x, pos.z)
     }
 
-    pub fn create_chest(
+    pub(crate) fn create_chest(
         &mut self,
         chest: &ChestStates,
         x: i32,
@@ -320,7 +320,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         true
     }
 
-    pub fn create_dispenser(
+    pub(crate) fn create_dispenser(
         &mut self,
         dispenser: &Oriented,
         dispenser_states: &StateMask,

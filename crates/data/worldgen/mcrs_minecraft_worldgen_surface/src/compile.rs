@@ -31,7 +31,7 @@ use std::num::NonZeroU32;
 pub const CLAY_BAND_COUNT: usize = 192;
 const CLAY_BANDS: Divisor<NonZeroU32> = Divisor::positive(CLAY_BAND_COUNT as i32).unwrap();
 
-pub const SURFACE_NOISE_NAMES: [ResourceKey<'static, registry_keys::NoiseParam>; 9] = [
+const SURFACE_NOISE_NAMES: [ResourceKey<'static, registry_keys::NoiseParam>; 9] = [
     mcrs_minecraft_noise::noise_keys::SURFACE,
     mcrs_minecraft_noise::noise_keys::SURFACE_SECONDARY,
     mcrs_minecraft_noise::noise_keys::CLAY_BANDS_OFFSET,
@@ -56,14 +56,14 @@ pub struct OreVein {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tri {
+pub(crate) enum Tri {
     Never,
     Maybe,
     Always,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct BiomeMask(Box<[u64]>);
+pub(crate) struct BiomeMask(Box<[u64]>);
 
 impl BiomeMask {
     fn new(ids: &[u16]) -> Self {
@@ -128,7 +128,7 @@ pub struct MaterialProgram {
 
 impl MaterialProgram {
     #[inline]
-    pub fn op(&self, pc: usize) -> Option<Op> {
+    pub(crate) fn op(&self, pc: usize) -> Option<Op> {
         self.tape.get(pc).copied()
     }
 
@@ -138,16 +138,16 @@ impl MaterialProgram {
     }
 
     #[inline]
-    pub fn condition(&self, condition: CondId) -> Option<&CompiledCondition> {
+    pub(crate) fn condition(&self, condition: CondId) -> Option<&CompiledCondition> {
         self.conditions.get(condition as usize)
     }
 
-    pub fn condition_count(&self) -> usize {
+    pub(crate) fn condition_count(&self) -> usize {
         self.conditions.len()
     }
 
     #[inline]
-    pub fn biome_set(&self, set: BiomeMaskId) -> Option<&BiomeMask> {
+    pub(crate) fn biome_set(&self, set: BiomeMaskId) -> Option<&BiomeMask> {
         self.biome_sets.get(set as usize)
     }
 
@@ -219,7 +219,7 @@ impl MaterialProgram {
         self.vein_column
     }
 
-    pub fn noise<'p>(
+    pub(crate) fn noise<'p>(
         &self,
         router: &'p NoiseRouter,
         noise: NoiseId,
@@ -227,7 +227,7 @@ impl MaterialProgram {
         router.sampler(*self.noises.get(noise as usize)?)
     }
 
-    pub fn noise_count(&self) -> usize {
+    pub(crate) fn noise_count(&self) -> usize {
         self.noises.len()
     }
 
@@ -241,7 +241,7 @@ impl MaterialProgram {
         self.random_ids.get(name).copied()
     }
 
-    pub fn surface_noise(&self, noise: SurfaceNoise) -> NoiseId {
+    pub(crate) fn surface_noise(&self, noise: SurfaceNoise) -> NoiseId {
         self.surface(noise).noise
     }
 
@@ -285,7 +285,7 @@ impl MaterialProgram {
             .copied()
     }
 
-    pub fn random_at(&self, random: RandomId, pos: IVec3) -> Option<RandomSource> {
+    pub(crate) fn random_at(&self, random: RandomId, pos: IVec3) -> Option<RandomSource> {
         self.randoms
             .get(random as usize)
             .map(|random| random.at(pos))

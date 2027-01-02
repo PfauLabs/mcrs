@@ -118,7 +118,7 @@ pub enum FrozenElement {
 }
 
 impl FrozenElement {
-    pub fn projection(&self) -> Option<Projection> {
+    pub(crate) fn projection(&self) -> Option<Projection> {
         match self {
             FrozenElement::Single { projection, .. }
             | FrozenElement::List { projection, .. }
@@ -160,7 +160,7 @@ impl FrozenStructures {
         self.manifests.get(id.0 as usize).map(Arc::as_ref)
     }
 
-    pub fn template_id(&self, name: ResourceLocation<'_>) -> Option<TemplateId> {
+    pub(crate) fn template_id(&self, name: ResourceLocation<'_>) -> Option<TemplateId> {
         self.template_ids.get(&name).copied()
     }
 

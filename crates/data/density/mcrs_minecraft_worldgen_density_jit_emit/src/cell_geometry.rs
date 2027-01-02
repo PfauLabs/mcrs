@@ -31,7 +31,7 @@ impl CellGeometry {
     }
 
     #[inline]
-    pub fn row_y(self, row: i32) -> i32 {
+    pub(crate) fn row_y(self, row: i32) -> i32 {
         self.min_y + self.cell_y * row
     }
 }

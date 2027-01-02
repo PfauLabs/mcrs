@@ -16,7 +16,7 @@ const START_Y: i32 = 64;
 const REACH: i32 = 112;
 const SEA_LEVEL_OFFSET: i32 = 10;
 
-pub fn site(
+pub(crate) fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
@@ -68,7 +68,7 @@ struct Layout {
     start_min: IVec3,
 }
 
-pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> {
+pub(crate) fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> {
     use StrongholdKind::{
         ChestCorridor, FiveCrossing, LeftTurn, Library, PortalRoom, PrisonHall, RightTurn,
         RoomCrossing, StairsDown, Start, Straight, StraightStairsDown,
