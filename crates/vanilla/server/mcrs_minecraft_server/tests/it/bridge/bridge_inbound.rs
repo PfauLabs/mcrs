@@ -1,4 +1,5 @@
 use crate::mock_connection;
+use crate::routed_inputs::routed_serverbound;
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
@@ -185,11 +186,9 @@ fn a_rate_above_the_limit_ends_the_connection() {
     );
 }
 
-fn delivered_payloads(world: &World, dim: Entity) -> Vec<bytes::Bytes> {
-    world
-        .resource::<DimInputs>()
-        .serverbound(dim)
-        .iter()
+fn delivered_payloads(world: &mut World, dim: Entity) -> Vec<bytes::Bytes> {
+    routed_serverbound(world, dim)
+        .into_iter()
         .map(|packet| packet.data.clone())
         .collect()
 }
@@ -221,14 +220,14 @@ fn packets_wait_until_in_the_dimension(before_entry: fn(Entity) -> Place) {
         tx.try_send(make_received_packet(0)).is_err(),
         "the full queue of the socket holds the peer back"
     );
-    assert!(delivered_payloads(&world, dim).is_empty());
+    assert!(delivered_payloads(&mut world, dim).is_empty());
 
     world
         .get_mut::<SessionPlacement>(player)
         .unwrap()
         .set(Place::InDim(dim));
     run_inbound(&mut world);
-    assert_eq!(delivered_payloads(&world, dim), payloads);
+    assert_eq!(delivered_payloads(&mut world, dim), payloads);
     assert!(world.get_entity(socket).is_ok());
 }
 
@@ -772,10 +771,8 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
     InboundPass {
         ends: ends.filter(|&(_, count)| count > 0).collect(),
         malformed: game_counts(&world).failures_total(),
-        routed: world
-            .resource::<DimInputs>()
-            .serverbound(dim)
-            .iter()
+        routed: routed_serverbound(&mut world, dim)
+            .into_iter()
             .map(|packet| format!("{packet:?}"))
             .collect(),
         unread: sockets

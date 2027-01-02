@@ -69,7 +69,10 @@ fn assert_consistent(world: &mut World) {
         for (index, stack) in slots.iter().enumerate() {
             let Some(stack) = stack else { continue };
             let slot = world.get::<InSlot>(stack).unwrap();
-            assert_eq!((slot.holder(), usize::from(slot.index())), (holder, index));
+            assert_eq!(
+                (slot.holder(), usize::from(slot.slot_ref().index)),
+                (holder, index)
+            );
         }
         assert_eq!(slots.occupied().count(), slots.iter().flatten().count());
         let first_empty = slots.iter().position(|stack| stack.is_none());
@@ -78,7 +81,7 @@ fn assert_consistent(world: &mut World) {
     let mut stacks = world.query::<(Entity, &InSlot, Option<&Dropped>)>();
     for (stack, slot, dropped) in stacks.iter(world) {
         let slots = world.get::<Slots>(slot.holder()).unwrap();
-        assert_eq!(slots.get(usize::from(slot.index())), Some(stack));
+        assert_eq!(slots.get(usize::from(slot.slot_ref().index)), Some(stack));
         assert!(dropped.is_none(), "a stack has at most one placement");
     }
 }

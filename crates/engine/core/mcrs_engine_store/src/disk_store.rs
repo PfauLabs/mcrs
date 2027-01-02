@@ -67,16 +67,6 @@ pub enum DiskRead<C> {
     Recovered(VersionedChunk<C>),
 }
 
-impl<C> DiskRead<C> {
-    #[must_use]
-    pub fn chunk(self) -> Option<VersionedChunk<C>> {
-        match self {
-            Self::Missing => None,
-            Self::Found(chunk) | Self::Recovered(chunk) => Some(chunk),
-        }
-    }
-}
-
 #[derive(Debug)]
 pub struct BatchRecord<'a, K, E> {
     pub key: K,

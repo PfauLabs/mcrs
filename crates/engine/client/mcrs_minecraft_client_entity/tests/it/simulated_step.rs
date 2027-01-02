@@ -261,7 +261,10 @@ fn the_client_removes_a_spent_entity_in_the_tick_that_its_type_ends_it() {
             entity.is_some_and(|entity| client.app.world().get_entity(entity).is_err()),
             "{name}: removed"
         );
-        assert!(client.app.world().resource::<NetworkEntities>().is_empty());
+        assert_eq!(
+            *client.app.world().resource::<NetworkEntities>(),
+            NetworkEntities::default()
+        );
     }
 }
 

@@ -12,6 +12,7 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
+use mcrs_minecraft_physics_fixtures::parsed_modifiers;
 use mcrs_minecraft_physics_fixtures::set_attribute;
 use mcrs_minecraft_physics_fixtures::set_effect;
 use mcrs_minecraft_physics_fixtures::teleport_of;
@@ -76,7 +77,7 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
     let mut input = PlayerInput::default();
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
-    for (tick, events) in recording.ticks().enumerate() {
+    for (tick, events) in ticks(recording).enumerate() {
         let mut sent = None;
         for event in events {
             match event {
@@ -97,7 +98,7 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
                         &mut state,
                         &attribute.name,
                         attribute.base,
-                        attribute.parsed_modifiers(),
+                        parsed_modifiers(attribute),
                     );
                 }
                 Event::Effect(effect) => {
@@ -154,4 +155,11 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+fn ticks(recording: &Recording) -> impl Iterator<Item = &[Event]> {
+    recording
+        .events
+        .split_inclusive(|event| *event == Event::TickEnd)
+        .filter(|tick| tick.last() == Some(&Event::TickEnd))
 }

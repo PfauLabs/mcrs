@@ -1,3 +1,4 @@
+use crate::routed_inputs::routed_control;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -151,10 +152,17 @@ fn take_control(app: &mut App, label: Entity) -> Vec<InboundPlayerSpawn> {
         .0
         .remove(&label)
         .unwrap_or_default();
-    let mut inputs = app.world_mut().resource_mut::<DimInputs>();
-    control.extend(inputs.control(label).iter().filter_map(cloned_spawn));
-    inputs.remove(label);
-    inputs.insert(label);
+    app.world_mut()
+        .resource_mut::<Messages<RoutedInput>>()
+        .clear();
+    control.extend(
+        routed_control(app.world_mut(), label)
+            .into_iter()
+            .filter_map(cloned_spawn),
+    );
+    app.world_mut()
+        .resource_mut::<Messages<RoutedInput>>()
+        .clear();
     control
 }
 

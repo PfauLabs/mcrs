@@ -1,3 +1,4 @@
+use mcrs_engine_store::{DiskRead, VersionedChunk};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -646,4 +647,11 @@ pub fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
         dimension,
         SectionStage::Loaded,
     ));
+}
+
+pub fn found<C>(read: DiskRead<C>) -> Option<VersionedChunk<C>> {
+    match read {
+        DiskRead::Missing => None,
+        DiskRead::Found(chunk) | DiskRead::Recovered(chunk) => Some(chunk),
+    }
 }

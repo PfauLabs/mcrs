@@ -21,6 +21,7 @@ use mcrs_minecraft_move_predict::Pusher;
 use mcrs_minecraft_move_report::Move;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
+use mcrs_minecraft_physics_fixtures::parsed_modifiers;
 use mcrs_minecraft_physics_fixtures::set_attribute;
 use mcrs_minecraft_physics_fixtures::set_effect;
 use mcrs_minecraft_physics_fixtures::teleport_of;
@@ -213,7 +214,7 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
     let mut sends = timed
         .iter()
         .enumerate()
-        .filter(|(_, (_, event))| event.is_clientbound())
+        .filter(|(_, (_, event))| is_clientbound(event))
         .peekable();
     let mut tally = Tally::default();
     let mut ticks = 0;
@@ -223,7 +224,7 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
         {
             server.send(sent)?;
         }
-        let outcome = if event.is_clientbound() {
+        let outcome = if is_clientbound(event) {
             server.apply(event)?
         } else if *event == Event::TickEnd {
             ticks += 1;
@@ -271,7 +272,7 @@ impl Server {
                     &mut self.stats,
                     &attribute.name,
                     attribute.base,
-                    attribute.parsed_modifiers(),
+                    parsed_modifiers(attribute),
                 );
                 Change::Attributes {
                     attributes: self.stats.attributes,
@@ -370,4 +371,21 @@ impl Server {
             _ => {}
         }
     }
+}
+
+fn is_clientbound(event: &Event) -> bool {
+    !matches!(
+        event,
+        Event::Input(_)
+            | Event::Sprinting(_)
+            | Event::Command(_)
+            | Event::Interact(_)
+            | Event::UseItem
+            | Event::ReleaseUseItem
+            | Event::Action(_)
+            | Event::Click(_)
+            | Event::Removed(_)
+            | Event::Move(_)
+            | Event::TickEnd
+    )
 }

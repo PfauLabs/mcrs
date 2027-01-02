@@ -29,7 +29,7 @@ fn dim_sub_apps_are_isolated_worlds_that_come_and_go() {
     host_app::enqueue_spawn(&mut app, "minecraft:overworld", "minecraft:overworld");
     host_app::enqueue_spawn(&mut app, "minecraft:the_nether", "minecraft:the_nether");
     crate::host_app::spawn_enqueued(&mut app);
-    assert_eq!(app.world().resource::<DimCells>().len(), 2);
+    assert_eq!(app.world().resource::<DimCells>().labels().count(), 2);
 
     let host_dimensions = app
         .world_mut()
@@ -77,9 +77,9 @@ fn dim_sub_apps_are_isolated_worlds_that_come_and_go() {
     app.world_mut().despawn(handles[0]);
     close_dimensions(&mut app);
     let cells = app.world().resource::<DimCells>();
-    assert_eq!(cells.len(), 1);
+    assert_eq!(cells.labels().count(), 1);
     assert!(
-        cells.contains(handles[1]),
+        cells.labels().any(|label| label == handles[1]),
         "only the despawned dimension's world is removed"
     );
 }

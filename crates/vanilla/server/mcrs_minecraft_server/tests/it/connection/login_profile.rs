@@ -1,3 +1,5 @@
+use crate::mock_connection::placed_at;
+use crate::routed_inputs::routed_control;
 use crate::support::{test_item_table, test_registries};
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
@@ -37,7 +39,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::{Compound, TagRef};
+use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
@@ -243,11 +245,9 @@ fn dimension(app: &mut App) -> Entity {
     dim
 }
 
-fn last_despawn(app: &App, dim: Entity) -> Option<InboundPlayerDespawn> {
-    app.world()
-        .resource::<DimInputs>()
-        .control(dim)
-        .iter()
+fn last_despawn(app: &mut App, dim: Entity) -> Option<InboundPlayerDespawn> {
+    routed_control(app.world_mut(), dim)
+        .into_iter()
         .rev()
         .find_map(|message| match message {
             ToDim::Despawn(despawn) => Some(despawn.clone()),
@@ -460,7 +460,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
     enter_play(&mut app, &mut first);
     app.world_mut()
         .entity_mut(first_anchor)
-        .insert(SessionPlacement::new(Place::InDim(dim)));
+        .insert(placed_at(Place::InDim(dim)));
 
     let mut second = connect(&mut app);
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());
@@ -470,7 +470,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
         duplicate_login()
     );
     assert!(!connected(&app, &first));
-    let Some(despawn) = last_despawn(&app, dim) else {
+    let Some(despawn) = last_despawn(&mut app, dim) else {
         panic!("the first player's dimension is not told to let it go");
     };
     assert_eq!(despawn.session, first_session);
@@ -630,12 +630,12 @@ fn a_login_that_times_out_leaves_the_next_one_waiting_for_the_same_save() {
     enter_play(&mut app, &mut first);
     app.world_mut()
         .entity_mut(first_anchor)
-        .insert(SessionPlacement::new(Place::InDim(dim)));
+        .insert(placed_at(Place::InDim(dim)));
 
     let mut second = connect(&mut app);
     send_hello(&mut app, &second, "Steve", Uuid::new_v4());
     run_pending_flush(app.world_mut());
-    assert!(last_despawn(&app, dim).is_some());
+    assert!(last_despawn(&mut app, dim).is_some());
 
     for _ in 0..600 {
         server_tick(&mut app);
@@ -778,11 +778,8 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         duplicate_login()
     );
     app.update();
-    let spawned: Vec<PlayerSession> = app
-        .world()
-        .resource::<DimInputs>()
-        .control(dim)
-        .iter()
+    let spawned: Vec<PlayerSession> = routed_control(app.world_mut(), dim)
+        .into_iter()
         .filter_map(|message| match message {
             ToDim::Spawn(spawn) => Some(spawn.session),
             _ => None,
@@ -805,20 +802,14 @@ fn finish_file_read(app: &mut App) {
     app.update();
 }
 
-fn spawned_health(app: &App, dim: Entity, session: PlayerSession) -> Option<f32> {
-    let snapshot = app
-        .world()
-        .resource::<DimInputs>()
-        .control(dim)
-        .iter()
+fn spawned_health(app: &mut App, dim: Entity, session: PlayerSession) -> Option<f32> {
+    let snapshot = routed_control(app.world_mut(), dim)
+        .into_iter()
         .find_map(|message| match message {
             ToDim::Spawn(spawn) if spawn.session == session => Some(&spawn.snapshot),
             _ => None,
         })?;
-    match snapshot.get("Health")? {
-        TagRef::Float(health) => Some(health),
-        _ => None,
-    }
+    snapshot.get_as::<f32>(&["Health"]).unwrap()
 }
 
 #[test]
@@ -839,7 +830,7 @@ fn login_join_004_a_session_enters_with_the_file_that_a_session_before_it_saved(
 
     send(&mut app, &first, &ServerboundFinishConfiguration);
     app.update();
-    assert_eq!(spawned_health(&app, dim, first_session), Some(5.0));
+    assert_eq!(spawned_health(&mut app, dim, first_session), Some(5.0));
 
     app.world_mut().despawn(first.connection);
     app.update();
@@ -857,7 +848,7 @@ fn login_join_004_a_session_enters_with_the_file_that_a_session_before_it_saved(
     app.update();
     finish_file_read(&mut app);
 
-    let entered = spawned_health(&app, dim, second_session);
+    let entered = spawned_health(&mut app, dim, second_session);
     let _ = std::fs::remove_dir_all(save);
     assert_eq!(entered, Some(9.0));
 }

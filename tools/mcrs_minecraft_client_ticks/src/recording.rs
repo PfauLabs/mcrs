@@ -30,14 +30,6 @@ pub struct Fill {
     pub state: String,
 }
 
-impl Recording {
-    pub fn ticks(&self) -> impl Iterator<Item = &[Event]> {
-        self.events
-            .split_inclusive(|event| *event == Event::TickEnd)
-            .filter(|tick| tick.last() == Some(&Event::TickEnd))
-    }
-}
-
 impl fmt::Display for Fill {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let [x0, y0, z0] = self.min;

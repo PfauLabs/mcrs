@@ -1,3 +1,4 @@
+use crate::support::found;
 use mcrs_engine_store::ChunkVersion;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -398,7 +399,10 @@ fn an_inventory_crosses_a_dimension_change() {
         .resource::<PersistedRegistry>()
         .capture_file(world, arrived, CaptureCause::Autosave)
         .unwrap();
-    assert_eq!(saved.get("Inventory"), Some(Tag::from(items).view()));
+    assert_eq!(
+        saved.into_compound().get("Inventory"),
+        Some(Tag::from(items).view())
+    );
 }
 
 static CAPTURED: Mutex<Vec<(WorldId, CaptureCause)>> = Mutex::new(Vec::new());
@@ -585,7 +589,10 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
         .resource::<PersistedRegistry>()
         .capture_file(world, arrived, CaptureCause::Autosave)
         .unwrap();
-    assert_eq!(saved.get(SCORE_KEYS[0]), Some(TagRef::Int(42)));
+    assert_eq!(
+        saved.into_compound().get(SCORE_KEYS[0]),
+        Some(TagRef::Int(42))
+    );
     drop(server);
     let _ = std::fs::remove_dir_all(save_dir);
 }
@@ -856,10 +863,7 @@ fn a_kept_entry_leaves_the_save_only_when_another_block_replaces_its_block() {
 
     let cases = kept_entry_cases(stone, chest, turned, &copper_states(&blocks));
 
-    let mut stored = disk
-        .read_column(column)
-        .unwrap()
-        .chunk()
+    let mut stored = found(disk.read_column(column).unwrap())
         .expect("the column is saved")
         .chunk;
     let section =
@@ -885,12 +889,13 @@ fn a_kept_entry_leaves_the_save_only_when_another_block_replaces_its_block() {
     }
     save(&mut second, AppExit::Success);
 
-    let written = overworld_disk(&second, &save_dir)
-        .read_column(column)
-        .unwrap()
-        .chunk()
-        .expect("the column is saved")
-        .chunk;
+    let written = found(
+        overworld_disk(&second, &save_dir)
+            .read_column(column)
+            .unwrap(),
+    )
+    .expect("the column is saved")
+    .chunk;
     let mut failed = Vec::new();
     for case in &cases {
         row(&mut failed, case.name, || {
@@ -926,11 +931,7 @@ fn save_monument_without_rooms(
     column: ColumnPos,
     generated: &OceanMonumentPiece,
 ) {
-    let mut stored = disk
-        .read_column(column)
-        .unwrap()
-        .chunk()
-        .expect("the column is saved");
+    let mut stored = found(disk.read_column(column).unwrap()).expect("the column is saved");
     stored.chunk.structures.starts.insert(
         ResourceLocationBuf::minecraft("monument").unwrap(),
         StructureStart {
@@ -961,11 +962,7 @@ fn monument_was_saved_with_its_rooms(
     column: ColumnPos,
     generated: &OceanMonumentPiece,
 ) {
-    let stored = disk
-        .read_column(column)
-        .unwrap()
-        .chunk()
-        .expect("the column is saved");
+    let stored = found(disk.read_column(column).unwrap()).expect("the column is saved");
     let start =
         &stored.chunk.structures.starts[&ResourceLocationBuf::minecraft("monument").unwrap()];
     let saved = match &start.pieces[..] {

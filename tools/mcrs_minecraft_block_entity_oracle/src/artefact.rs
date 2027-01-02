@@ -114,21 +114,4 @@ impl Artefacts {
             })
             .unwrap_or_else(|| panic!("the pose artefact has no {case_name} for {model} / {layer}"))
     }
-
-    pub fn placement(&self, shape_name: &str, state_name: &str) -> [[f64; 4]; 4] {
-        self.poses
-            .cases
-            .iter()
-            .find_map(|case| match case {
-                PoseCase::Placement {
-                    shape,
-                    state,
-                    matrix,
-                } if shape == shape_name && state == state_name => Some(*matrix),
-                _ => None,
-            })
-            .unwrap_or_else(|| {
-                panic!("the pose artefact has no placement {shape_name} {state_name}")
-            })
-    }
 }

@@ -104,7 +104,10 @@ fn the_end_of_a_session_leaves_no_entity_and_the_normal_tick_rate() {
     let world = client.app.world_mut();
     let left = world.query::<&ClientEntity>().iter(world).count();
     assert_eq!(left, 0);
-    assert!(world.resource::<NetworkEntities>().is_empty());
+    assert_eq!(
+        *world.resource::<NetworkEntities>(),
+        NetworkEntities::default()
+    );
     assert_eq!(client.ticking(), ServerTicking::default());
 }
 

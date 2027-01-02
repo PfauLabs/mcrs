@@ -1,4 +1,5 @@
 use crate::mock_connection;
+use crate::routed_inputs::routed_control;
 use crate::support::session_count;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
@@ -137,13 +138,13 @@ fn connection_removal_despawns_the_session_and_routes_despawn_via_lifecycle() {
         "the username names no session after cleanup",
     );
 
-    let despawn_msgs = app.world().resource::<DimInputs>().control(current_dim);
+    let despawn_msgs = routed_control(app.world_mut(), current_dim);
     assert_eq!(
         despawn_msgs.len(),
         1,
         "exactly one despawn routed to control channel",
     );
-    match &despawn_msgs[0] {
+    match despawn_msgs[0] {
         mcrs_minecraft_engine_channel::ToDim::Despawn(InboundPlayerDespawn { session: sess }) => {
             assert_eq!(
                 *sess, session,

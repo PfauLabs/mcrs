@@ -61,18 +61,6 @@ impl DimInputs {
         }
     }
 
-    pub fn control(&self, dim: Entity) -> &[ToDim] {
-        self.0
-            .get(&dim)
-            .map_or(&[], |pending| pending.input.control.as_slice())
-    }
-
-    pub fn serverbound(&self, dim: Entity) -> &[InboundPlayerPacket] {
-        self.0
-            .get(&dim)
-            .map_or(&[], |pending| pending.input.serverbound.as_slice())
-    }
-
     pub fn set_unobserved(&mut self, dim: Entity, unobserved: PacketIds) {
         if let Some(pending) = self.0.get_mut(&dim) {
             pending.unobserved = unobserved;

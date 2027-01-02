@@ -1,6 +1,7 @@
 use bevy_app::{App, AppExit, Plugin, Startup};
 use bevy_ecs::message::Messages;
-use mcrs_minecraft_engine_server::{run_server_loop, spawn_server_thread};
+use mcrs_minecraft_engine_server::run_server_loop;
+use mcrs_minecraft_engine_world::spawn_server_thread;
 use std::sync::mpsc;
 use std::time::Duration;
 

@@ -902,12 +902,6 @@ fn report_released(world: &mut World) {
     }
 }
 
-pub fn write_player(world: &mut World, player: Entity, cause: CaptureCause) {
-    let file = player_file(world, player, cause);
-    queue_player_file(world, player, file, None);
-    flush_player_saves(world);
-}
-
 pub fn autosave_players(world: &mut World) {
     let players: Vec<Entity> = world
         .query_filtered::<Entity, With<Player>>()
@@ -998,6 +992,12 @@ pub(crate) mod tests {
         }
     }
 
+    pub(crate) fn write_player(world: &mut World, player: Entity) {
+        let file = player_file(world, player, CaptureCause::Autosave);
+        queue_player_file(world, player, file, None);
+        flush_player_saves(world);
+    }
+
     #[test]
     fn a_plugin_component_survives_a_save_and_a_load() {
         let dir = temp_world_dir().unwrap();
@@ -1013,7 +1013,7 @@ pub(crate) mod tests {
                 PlayerFlying(true),
             ))
             .id();
-        write_player(saving.world_mut(), player, CaptureCause::Autosave);
+        write_player(saving.world_mut(), player);
 
         let mut loading = persistence_test_app(&dir);
         let player = loading.world_mut().spawn(test_profile()).id();
@@ -1047,7 +1047,7 @@ pub(crate) mod tests {
                 TeleportSync::default(),
             ))
             .id();
-        write_player(app.world_mut(), player, CaptureCause::Autosave);
+        write_player(app.world_mut(), player);
 
         let dat = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
         assert_eq!(dat.pos(), Some([1.0, 2.0, 3.0]));
@@ -1160,7 +1160,7 @@ pub(crate) mod tests {
             .world_mut()
             .spawn((test_profile(), Transform::default(), client_info(8)))
             .id();
-        write_player(saving.world_mut(), player, CaptureCause::Autosave);
+        write_player(saving.world_mut(), player);
 
         let mut loading = persistence_test_app(&dir);
         let mut live = TeleportSync::default();
@@ -1201,7 +1201,7 @@ pub(crate) mod tests {
             load_player_file(app.world_mut(), player, &dir);
             assert!(app.world().get::<UnreadablePlayerDat>(player).is_some());
 
-            write_player(app.world_mut(), player, CaptureCause::Autosave);
+            write_player(app.world_mut(), player);
             let unchanged = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
             assert_eq!(unchanged.get(key), Some(Tag::from("value").view()));
             let _ = std::fs::remove_dir_all(dir);

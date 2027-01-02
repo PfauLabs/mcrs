@@ -9,8 +9,9 @@ use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_co
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop_with};
+use mcrs_minecraft_engine_server::run_server_loop_with;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
 use mcrs_minecraft_lang::Language;
@@ -159,7 +160,7 @@ impl EmbeddedServer {
         });
         let address = app.world().resource::<BoundAddress>().0;
         let (finished_send, finished) = mpsc::channel();
-        let thread = mcrs_minecraft_engine_server::spawn_server_thread(app, move |app| {
+        let thread = mcrs_minecraft_engine_world::spawn_server_thread(app, move |app| {
             run_server_loop_with(app, log_console_answers);
             finished_send.send(()).ok();
         })

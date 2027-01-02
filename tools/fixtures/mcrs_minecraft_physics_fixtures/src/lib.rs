@@ -1,6 +1,7 @@
 mod listed_entities;
 mod motion_rows;
 mod movement_speeds;
+mod recorded_modifiers;
 mod recorded_ticks;
 mod test_fixture;
 mod test_world;
@@ -12,6 +13,7 @@ pub use motion_rows::falling_block_row;
 pub use motion_rows::item_row;
 pub use motion_rows::primed_tnt_row;
 pub use motion_rows::zombie_row;
+pub use recorded_modifiers::parsed_modifiers;
 pub use recorded_ticks::TestStateError;
 pub use recorded_ticks::set_attribute;
 pub use recorded_ticks::set_effect;

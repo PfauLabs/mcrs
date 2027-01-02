@@ -122,4 +122,6 @@ mod host_app;
 mod mock_connection;
 #[path = "common/packet_viewer.rs"]
 mod packet_viewer;
+#[path = "common/routed_inputs.rs"]
+mod routed_inputs;
 mod support;

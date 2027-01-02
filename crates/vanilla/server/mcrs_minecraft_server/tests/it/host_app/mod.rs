@@ -1,3 +1,4 @@
+use crate::mock_connection::placed_at;
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
@@ -294,7 +295,7 @@ pub fn join(
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::Joining(label)),
+            placed_at(Place::Joining(label)),
         ));
     let sent = app.world_mut().resource_mut::<DimInputs>().send_control(
         label,
@@ -604,8 +605,8 @@ pub fn admit_with_file(
     file: &PersistedSnapshot,
 ) -> Entity {
     let mut snapshot = file.clone();
-    for (key, tag) in joining_snapshot(arrival).iter() {
-        snapshot.insert(key, tag.to_tag());
+    for (key, tag) in joining_snapshot(arrival) {
+        snapshot.insert(key, tag);
     }
     admit_snapshot(app, dim, arrival, snapshot)
 }
@@ -682,7 +683,7 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
                 username: arrival.name.into(),
                 properties: ProfileProperties::default(),
             },
-            SessionBundle::placed(session, SessionPlacement::new(place)),
+            SessionBundle::placed(session, placed_at(place)),
         ))
         .id();
     app.world_mut().spawn(HostAnchorRef(anchor));

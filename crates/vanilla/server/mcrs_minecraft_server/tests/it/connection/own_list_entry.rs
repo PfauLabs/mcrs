@@ -1,5 +1,6 @@
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection;
+use crate::mock_connection::placed_at;
 
 use bevy_math::{DVec3, Vec2};
 use mcrs_minecraft_engine_bridge::{
@@ -7,7 +8,7 @@ use mcrs_minecraft_engine_bridge::{
 };
 use mcrs_minecraft_engine_bus::to;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, PlayerSession};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
 use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::ConnectionState;
@@ -34,7 +35,7 @@ fn own_properties(
     let anchor = world
         .spawn((
             profile.clone(),
-            SessionBundle::placed(session, SessionPlacement::new(Place::Joining(dim))),
+            SessionBundle::placed(session, placed_at(Place::Joining(dim))),
         ))
         .id();
     world.spawn(HostAnchorRef(anchor));

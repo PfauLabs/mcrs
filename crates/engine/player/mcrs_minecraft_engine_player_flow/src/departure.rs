@@ -129,8 +129,9 @@ impl CarriedPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::persistence::PlayerPersistencePlugin;
     use crate::persistence::tests::load_player_file;
-    use crate::persistence::{PlayerPersistencePlugin, write_player};
+    use crate::persistence::tests::write_player;
     use crate::player_dimension_change::place;
     use bevy_app::App;
     use bevy_ecs::component::Component;
@@ -280,7 +281,7 @@ mod tests {
             .spawn((Player, EntityUuid(Uuid::nil()), Transform::default()))
             .id();
         carried.insert_into(world, arrived);
-        write_player(world, arrived, CaptureCause::Autosave);
+        write_player(world, arrived);
 
         assert_eq!(std::fs::read(&path).unwrap(), b"not a player file");
         let _ = std::fs::remove_dir_all(dir);
@@ -308,7 +309,7 @@ mod tests {
             .id();
         carried.insert_into(world, arrived);
         assert!(world.get::<UnreadablePlayerDat>(arrived).is_some());
-        write_player(world, arrived, CaptureCause::Autosave);
+        write_player(world, arrived);
 
         assert!(!path.exists());
         let _ = std::fs::remove_dir_all(dir);
