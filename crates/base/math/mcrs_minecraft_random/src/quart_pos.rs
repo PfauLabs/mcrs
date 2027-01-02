@@ -8,7 +8,7 @@ pub struct QuartPos {
 }
 
 impl QuartPos {
-    pub const BITS: usize = 2;
+    const BITS: usize = 2;
     pub const SIZE: usize = 1 << Self::BITS;
 
     pub const fn new(x: i32, y: i32, z: i32) -> Self {

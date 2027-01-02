@@ -516,7 +516,7 @@ impl<I: TextTypes> Style<I> {
         self
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         *self == Style::default()
     }
 
