@@ -22,10 +22,11 @@ use mcrs_minecraft_entity_visual::TickRun;
 use mcrs_minecraft_entity_visual_frame::{RenderInputs, RenderInputsQuery};
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundAddEntity;
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use mcrs_minecraft_server_ticking::ServerTicking;
+use mcrs_minecraft_wire::{Encode, VarInt};
 use uuid::Uuid;
 
 pub struct Client {

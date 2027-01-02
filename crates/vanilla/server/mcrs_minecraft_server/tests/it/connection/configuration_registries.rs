@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, Packet};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet};
 use mcrs_minecraft_registries::{
     ClientPacks, CurrentRegistries, NetworkSnapshot, Origin, Registries,
 };
@@ -24,6 +24,7 @@ use mcrs_minecraft_registry_fixtures::{test_network, test_registries, test_regis
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_wire::{Decode, Encode};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

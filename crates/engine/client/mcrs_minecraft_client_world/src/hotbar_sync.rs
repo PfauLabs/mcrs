@@ -144,7 +144,7 @@ mod tests {
     use mcrs_minecraft_client_player::{ClientPlayerPlugin, player_at};
     use mcrs_minecraft_client_session_fixtures::{TestSession, login};
     use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_protocol::VarInt;
+    use mcrs_minecraft_wire::VarInt;
 
     fn slots(session: &TestSession) -> (u8, u8) {
         let world = session.app.world();

@@ -6,14 +6,15 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
-use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, LightData, SectionDirectBits,
     encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use tracing::warn;
 
@@ -206,10 +207,10 @@ mod tests {
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
     use mcrs_minecraft_nbt::Compound;
-    use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
     use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_minecraft_wire::Decode;
     use mcrs_voxel::{BlockPos, LocalPos};
 
     use super::*;
@@ -230,8 +231,8 @@ mod tests {
 
     #[test]
     fn the_chunk_packet_carries_the_three_client_heightmaps() {
-        use mcrs_minecraft_protocol::Encode;
         use mcrs_minecraft_protocol_clientbound::chunk::ChunkData;
+        use mcrs_minecraft_wire::Encode;
         use std::borrow::Cow;
 
         let mut surface = SurfaceHeightmap(ColumnHeights::new(

@@ -4,14 +4,13 @@ A protocol library for _Minecraft: Java Edition_.
 
 `mcrs_minecraft_protocol` defines the framing of Minecraft's network packets, the process for encoding and decoding them, and the packets that carry no game data: handshake, status, login, configuration, and the play packets that keep the connection alive or change its state. The play packets with game data are in `mcrs_minecraft_protocol_game`. To encode and decode packets, use the [`PacketEncoder`] and [`PacketDecoder`] types.
 
-The `Encode` and `Decode` traits, the variable-length integers and the codecs for primitives come from `mcrs_minecraft_wire`, and this crate re-exports them. Each vocabulary crate implements the traits for its own types, so a crate that needs only the codec does not depend on this crate.
+The `Encode` and `Decode` traits, the variable-length integers and the codecs for primitives come from `mcrs_minecraft_wire`. Each vocabulary crate implements the traits for its own types, so a crate that needs only the codec does not depend on this crate.
 
 ```rust
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::bytes::BytesMut;
-use mcrs_minecraft_protocol::{
-    CompressionThreshold, Decode, Packet, PacketDecoder, PacketEncoder, VarInt,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, PacketDecoder, PacketEncoder};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 let uncompressed = CompressionThreshold::default();
 

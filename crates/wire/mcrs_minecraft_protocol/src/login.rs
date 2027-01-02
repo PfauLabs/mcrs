@@ -1,9 +1,10 @@
+use crate::RawBytes;
 use crate::common::CookieResponse;
-use crate::{Bounded, RawBytes, VarInt};
 use bitfield_struct::bitfield;
 use derive_more::Into;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use mcrs_minecraft_wire::{Decode, Encode};
 
 use std::borrow::Cow;

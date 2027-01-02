@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::VarInt;
 
 #[must_use]
 pub fn wire_id(subject: EntityId) -> VarInt {

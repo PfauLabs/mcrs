@@ -1,4 +1,5 @@
-use crate::{Bounded, ConnectionState, Packet, PacketSide, VarInt};
+use crate::{ConnectionState, Packet, PacketSide};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use mcrs_minecraft_wire::{Decode, Encode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]

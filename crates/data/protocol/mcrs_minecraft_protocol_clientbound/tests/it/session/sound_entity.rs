@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSoundEntity;
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::common::encoded;
 

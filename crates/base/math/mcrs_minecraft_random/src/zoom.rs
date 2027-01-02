@@ -10,12 +10,6 @@ pub fn obfuscate_seed(seed: i64) -> i64 {
     i64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7])
 }
 
-pub fn quart_cell(zoom_seed: i64, pos: BlockPos) -> QuartPos {
-    pick_corner(pos.x, pos.y, pos.z, |cx, cy, cz| {
-        corner_fiddles(zoom_seed, cx, cy, cz)
-    })
-}
-
 pub fn upscale_at<B: Copy>(
     zoom_seed: i64,
     pos: BlockPos,
@@ -40,68 +34,6 @@ pub fn cell_corners<B>(pos: BlockPos, mut corner: impl FnMut(QuartPos) -> B) -> 
         corner(QuartPos::new(x + 1, y + 1, z)),
         corner(QuartPos::new(x + 1, y + 1, z + 1)),
     ]
-}
-
-fn pick_corner(
-    x: i32,
-    y: i32,
-    z: i32,
-    mut fiddles: impl FnMut(i32, i32, i32) -> [f64; 3],
-) -> QuartPos {
-    let (abs_x, abs_y, abs_z) = (x - 2, y - 2, z - 2);
-    let (parent_x, parent_y, parent_z) = (abs_x >> 2, abs_y >> 2, abs_z >> 2);
-    let fract_x = f64::from(abs_x & 3) / 4.0;
-    let fract_y = f64::from(abs_y & 3) / 4.0;
-    let fract_z = f64::from(abs_z & 3) / 4.0;
-
-    let mut best = 0;
-    let mut best_distance = f64::INFINITY;
-    for i in 0..8 {
-        let (corner_x, distance_x) = if i & 4 == 0 {
-            (parent_x, fract_x)
-        } else {
-            (parent_x + 1, fract_x - 1.0)
-        };
-        let (corner_y, distance_y) = if i & 2 == 0 {
-            (parent_y, fract_y)
-        } else {
-            (parent_y + 1, fract_y - 1.0)
-        };
-        let (corner_z, distance_z) = if i & 1 == 0 {
-            (parent_z, fract_z)
-        } else {
-            (parent_z + 1, fract_z - 1.0)
-        };
-        let [fiddle_x, fiddle_y, fiddle_z] = fiddles(corner_x, corner_y, corner_z);
-        let (dz, dy, dx) = (
-            distance_z + fiddle_z,
-            distance_y + fiddle_y,
-            distance_x + fiddle_x,
-        );
-        let next = dz * dz + dy * dy + dx * dx;
-        if best_distance > next {
-            best = i;
-            best_distance = next;
-        }
-    }
-
-    QuartPos::new(
-        if best & 4 == 0 {
-            parent_x
-        } else {
-            parent_x + 1
-        },
-        if best & 2 == 0 {
-            parent_y
-        } else {
-            parent_y + 1
-        },
-        if best & 1 == 0 {
-            parent_z
-        } else {
-            parent_z + 1
-        },
-    )
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -321,7 +253,7 @@ mod tests {
                         x: cx,
                         y: cy,
                         z: cz,
-                    } = quart_cell(seed, BlockPos::new(x, y, z));
+                    } = upscale_at(seed, BlockPos::new(x, y, z), |corner| corner);
                     let (px, py, pz) = ((x - 2) >> 2, (y - 2) >> 2, (z - 2) >> 2);
                     assert!(cx == px || cx == px + 1, "x {x} -> {cx}, parent {px}");
                     assert!(cy == py || cy == py + 1, "y {y} -> {cy}, parent {py}");
@@ -334,7 +266,9 @@ mod tests {
     #[test]
     fn a_cell_away_from_the_origin_matches_the_transcription() {
         assert_eq!(
-            quart_cell(obfuscate_seed(42), BlockPos::new(100, 64, -37)),
+            upscale_at(obfuscate_seed(42), BlockPos::new(100, 64, -37), |corner| {
+                corner
+            }),
             QuartPos::new(24, 15, -10)
         );
     }
@@ -343,7 +277,7 @@ mod tests {
     fn quart_cell_centre_picks_the_low_corner() {
         let seed = obfuscate_seed(42);
         assert_eq!(
-            quart_cell(seed, BlockPos::new(2, 2, 2)),
+            upscale_at(seed, BlockPos::new(2, 2, 2), |corner| corner),
             QuartPos::new(0, 0, 0)
         );
 
@@ -368,6 +302,74 @@ mod tests {
 
     mod exhaustive {
         use super::*;
+
+        fn quart_cell(zoom_seed: i64, pos: BlockPos) -> QuartPos {
+            pick_corner(pos.x, pos.y, pos.z, |cx, cy, cz| {
+                corner_fiddles(zoom_seed, cx, cy, cz)
+            })
+        }
+
+        fn pick_corner(
+            x: i32,
+            y: i32,
+            z: i32,
+            mut fiddles: impl FnMut(i32, i32, i32) -> [f64; 3],
+        ) -> QuartPos {
+            let (abs_x, abs_y, abs_z) = (x - 2, y - 2, z - 2);
+            let (parent_x, parent_y, parent_z) = (abs_x >> 2, abs_y >> 2, abs_z >> 2);
+            let fract_x = f64::from(abs_x & 3) / 4.0;
+            let fract_y = f64::from(abs_y & 3) / 4.0;
+            let fract_z = f64::from(abs_z & 3) / 4.0;
+
+            let mut best = 0;
+            let mut best_distance = f64::INFINITY;
+            for i in 0..8 {
+                let (corner_x, distance_x) = if i & 4 == 0 {
+                    (parent_x, fract_x)
+                } else {
+                    (parent_x + 1, fract_x - 1.0)
+                };
+                let (corner_y, distance_y) = if i & 2 == 0 {
+                    (parent_y, fract_y)
+                } else {
+                    (parent_y + 1, fract_y - 1.0)
+                };
+                let (corner_z, distance_z) = if i & 1 == 0 {
+                    (parent_z, fract_z)
+                } else {
+                    (parent_z + 1, fract_z - 1.0)
+                };
+                let [fiddle_x, fiddle_y, fiddle_z] = fiddles(corner_x, corner_y, corner_z);
+                let (dz, dy, dx) = (
+                    distance_z + fiddle_z,
+                    distance_y + fiddle_y,
+                    distance_x + fiddle_x,
+                );
+                let next = dz * dz + dy * dy + dx * dx;
+                if best_distance > next {
+                    best = i;
+                    best_distance = next;
+                }
+            }
+
+            QuartPos::new(
+                if best & 4 == 0 {
+                    parent_x
+                } else {
+                    parent_x + 1
+                },
+                if best & 2 == 0 {
+                    parent_y
+                } else {
+                    parent_y + 1
+                },
+                if best & 1 == 0 {
+                    parent_z
+                } else {
+                    parent_z + 1
+                },
+            )
+        }
 
         #[test]
         fn the_cell_terms_pick_the_corner_the_plain_zoom_picks() {

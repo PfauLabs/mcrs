@@ -10,13 +10,13 @@ use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{row, rows_hold};

@@ -43,9 +43,7 @@ pub use endpoint_profile::{
     PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, PROTOCOL_26_2, PROTOCOL_26_3, SwitchMode,
 };
 pub use frame::CompressionThreshold;
-pub use mcrs_minecraft_wire::{
-    Bounded, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
-};
+pub use mcrs_minecraft_wire::RawBytes;
 pub use packet::{ConnectionState, EncodedBody, Packet, PacketSide};
 pub use packet_error::{BodyError, PacketError, RecordTooLong};
 pub use {bytes, mcrs_minecraft_nbt as nbt, mcrs_minecraft_wire as wire, uuid};

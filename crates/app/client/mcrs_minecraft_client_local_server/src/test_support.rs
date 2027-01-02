@@ -26,7 +26,6 @@ use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
@@ -37,6 +36,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::Bounded;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ServerAnswers {

@@ -1,10 +1,10 @@
 use anyhow::Context;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_protocol::table::row_of;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound_key::registry_keys::SOUND_EVENT;
+use mcrs_minecraft_wire::{Decode, VarInt};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 

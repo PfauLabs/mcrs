@@ -1,7 +1,8 @@
-use mcrs_minecraft_protocol::{ConnectionState, VarInt};
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundEntityPositionSync, PositionPath,
 };
+use mcrs_minecraft_wire::VarInt;
 use std::time::Instant;
 
 use bevy_ecs::entity::Entity;
@@ -183,10 +184,9 @@ fn spawn_bots(
                 .id();
             let player = world.spawn_empty().id();
             let session = world.resource_mut::<PlayerSessionCounter>().next(|_| false);
-            world.entity_mut(player).insert(SessionBundle::placed(
-                session,
-                SessionPlacement::new(Place::InDim(dim)),
-            ));
+            world
+                .entity_mut(player)
+                .insert(SessionBundle::placed(session, placed_at(Place::InDim(dim))));
             world.entity_mut(socket).insert(HostAnchorRef(player));
             (player, socket, session)
         })
@@ -259,9 +259,15 @@ fn transfer_bots(
             let Some(&new_dim) = dim_entities.get((idx + 1) % dim_entities.len()) else {
                 continue;
             };
-            *placement = SessionPlacement::new(Place::InDim(new_dim));
+            *placement = placed_at(Place::InDim(new_dim));
             transfers += 1;
         }
     }
     transfers
+}
+
+fn placed_at(place: Place) -> SessionPlacement {
+    let mut placement = SessionPlacement::default();
+    placement.set(place);
+    placement
 }

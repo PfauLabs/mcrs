@@ -3,10 +3,10 @@ use std::borrow::Cow;
 use bitfield_struct::bitfield;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
-use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_field::player::ChatSession;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::{Decode, Encode, Sink};
+use mcrs_minecraft_wire::{Result, VarInt};
 use uuid::Uuid;
 
 #[bitfield(u8)]

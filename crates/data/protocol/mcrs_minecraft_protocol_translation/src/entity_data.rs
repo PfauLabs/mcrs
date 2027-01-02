@@ -1,13 +1,14 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide, VarInt, VarLong};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_field::EntityDataValue;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, HopContext, MALFORMED, Records, Remap, Schema, SessionState, TranslateError,
 };
+use mcrs_minecraft_wire::{Decode, Encode, VarInt, VarLong};
 
 use mcrs_minecraft_protocol_translation_rules::{hop_type, native_type};
 

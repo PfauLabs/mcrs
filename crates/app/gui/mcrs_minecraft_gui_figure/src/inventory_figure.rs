@@ -183,8 +183,8 @@ mod tests {
     use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession};
     use mcrs_minecraft_entity_visual::HURT_TICKS;
     use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry, ScreenReplace};
-    use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDamageEvent;
+    use mcrs_minecraft_wire::VarInt;
 
     #[test]
     fn the_figure_view_follows_the_figure_of_the_top_screen() {

@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
+use mcrs_minecraft_wire::{Encode, VarInt};
 use mcrs_voxel::BlockPos;
 
 #[test]

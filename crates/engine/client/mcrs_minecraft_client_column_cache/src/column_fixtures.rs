@@ -1,9 +1,9 @@
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkSection, LightChunk, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume};
+use mcrs_minecraft_wire::Encode;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_change::ColumnChange;

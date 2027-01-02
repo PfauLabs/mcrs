@@ -7,8 +7,8 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::split_frame;
 use mcrs_minecraft_protocol::table::Decoded;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::mock_connection::{build_bridge_world, make_mock_raw_connection, register_session};
 

@@ -2,18 +2,18 @@ use bevy_ecs::entity::Entity;
 use mcrs_command::Limits;
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundSetTime, ClockUpdate};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{TextContent, TranslateArg};
+use mcrs_minecraft_wire::VarLong;
 
 use crate::host_app::{PlayServer, sent_to};
 use crate::support::chats;

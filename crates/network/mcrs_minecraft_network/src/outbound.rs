@@ -9,10 +9,11 @@ use mcrs_minecraft_protocol::frame::{
     PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
-    PacketError, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3,
-    record_packets, translate_records, write_headed_record, write_raw_record, write_record,
+    CompressionThreshold, ConnectionState, EndpointProfile, Packet, PacketEncoder, PacketError,
+    RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
+    translate_records, write_headed_record, write_raw_record, write_record,
 };
+use mcrs_minecraft_wire::Encode;
 use tokio::io::AsyncWrite;
 use tokio::sync::oneshot;
 use tracing::warn;
@@ -441,17 +442,6 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn take_inbound_fact(&mut self) -> Option<T::InboundFact> {
         self.transform.take_inbound_fact()
-    }
-
-    pub(crate) fn append_records(
-        &mut self,
-        records: Bytes,
-        buffers: &mut FrameBuffers<T>,
-    ) -> Result<usize, TransformFault> {
-        let records = buffers.translate_records(&mut self.transform, records, Subjects::Any)?;
-        let count = record_packets(&records).count();
-        self.append_translated_records(records);
-        Ok(count)
     }
 
     pub(crate) fn append_prepared(
@@ -1408,7 +1398,7 @@ mod tests {
 
     fn configuration_close()
     -> mcrs_minecraft_protocol::configuration::ClientboundDisconnect<'static> {
-        use mcrs_minecraft_protocol::Decode;
+        use mcrs_minecraft_wire::Decode;
         let mut nbt = Vec::new();
         mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::from("closed")
             .encode(&mut nbt)
@@ -1620,12 +1610,6 @@ mod tests {
         );
         assert_eq!(
             queue
-                .append_records(entity_records(2, 2), &mut FrameBuffers::default())
-                .unwrap(),
-            4
-        );
-        assert_eq!(
-            queue
                 .append_deferred(
                     entity_records(4, 1),
                     &mut SharedBlocks::default(),
@@ -1649,7 +1633,7 @@ mod tests {
         let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
 
         let mut expected = PacketEncoder::new();
-        for payload in [1, 2, 3, 5, 4] {
+        for payload in [1, 5, 4] {
             for _ in 0..4 {
                 expected
                     .append_packet(&keep_alive(payload), CompressionThreshold(-1))

@@ -4,7 +4,7 @@ use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_random::QuartPos;
-use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, quart_cell};
+use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, upscale_at};
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
 use mcrs_minecraft_volume::ColumnLayout;
@@ -194,7 +194,7 @@ fn the_stored_read_equals_the_clamped_zoom_at_every_block() {
     let min = column.grid.volume.min_block();
     let rows = column.grid.volume.size().y;
     let expected = |pos: BlockPos| {
-        let quart = quart_cell(column.zoom_seed, pos);
+        let quart = upscale_at(column.zoom_seed, pos, |corner| corner);
         column.grid.get(
             quart.x - (min.x >> 2),
             (quart.y - (min.y >> 2)).clamp(0, rows - 1),

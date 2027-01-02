@@ -112,7 +112,7 @@ mod tests {
             &mut app,
             connection,
             &ClientboundTickingStep {
-                steps: mcrs_minecraft_protocol::VarInt(2),
+                steps: mcrs_minecraft_wire::VarInt(2),
             },
         )
         .unwrap();

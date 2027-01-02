@@ -32,7 +32,6 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{OnGround, Transform};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockDestruction, ClientboundBlockUpdate, ClientboundLevelEvent,
 };
@@ -42,6 +41,7 @@ use mcrs_minecraft_simulation::{Broken, BrokenPart};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_minecraft_wire::BlockStateNumber;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 use rustc_hash::FxHashMap;
 

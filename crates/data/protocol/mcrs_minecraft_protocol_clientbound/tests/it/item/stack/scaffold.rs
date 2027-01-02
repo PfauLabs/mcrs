@@ -6,9 +6,9 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_item_stack_wire::HashedStack;
-use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_minecraft_registries::{IdSet, Resolved};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
 
 use crate::item::harness::{entry, json_of, list_set, lookup, one_set, registries, tag_set};
 
@@ -149,7 +149,7 @@ fn a_holder_id_below_zero_is_an_error_not_a_panic() {
     let error = Sound::decode_checked(&lookup, &mut &min_var_int[..]).unwrap_err();
     assert_eq!(
         error
-            .downcast_ref::<mcrs_minecraft_protocol::Error>()
+            .downcast_ref::<mcrs_minecraft_wire::Error>()
             .map(|error| error.kind),
         Some(ErrorKind::OutOfRange {
             what: "holder id",

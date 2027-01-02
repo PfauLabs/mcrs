@@ -5,9 +5,10 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::Changed;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
+use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::join::{
     Configuration, ConfigurationStep, VanillaPack, client_information,
@@ -26,9 +27,10 @@ use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
-use mcrs_minecraft_protocol::{Bounded, Decode, Packet, RawBytes, VarInt};
+use mcrs_minecraft_protocol::{Packet, RawBytes};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_wire::{Bounded, Decode, VarInt};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -86,7 +88,7 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
         }
     });
     let address = app.world().resource::<BoundAddress>().0;
-    let server = mcrs_minecraft_engine_server::spawn_server_thread(app, |app| {
+    let server = mcrs_minecraft_engine_world::spawn_server_thread(app, |app| {
         run_server_loop(app);
     })
     .expect("the server thread starts");

@@ -4,7 +4,7 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::nbt::Budget;
-use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
@@ -12,6 +12,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down, up};
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema, Settings, TranslateError};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::wire_names;
 
@@ -19,7 +20,7 @@ pub type Packet = (i32, Vec<u8>);
 
 pub fn var_int(value: i32) -> Vec<u8> {
     let mut out = Vec::new();
-    mcrs_minecraft_protocol::Encode::encode(&VarInt(value), &mut out).unwrap();
+    mcrs_minecraft_wire::Encode::encode(&VarInt(value), &mut out).unwrap();
     out
 }
 

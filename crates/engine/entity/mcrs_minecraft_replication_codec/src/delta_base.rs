@@ -1,11 +1,12 @@
 use bytes::BytesMut;
 use glam::DVec3;
-use mcrs_minecraft_protocol::{PacketError, VarInt, write_record};
+use mcrs_minecraft_protocol::{PacketError, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundRotateHead, PositionPath, VecDelta,
 };
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_field::position_delta;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::move_choice::{Contact, Due, MoveChoice, Resync};
 use mcrs_minecraft_replication::Pose;

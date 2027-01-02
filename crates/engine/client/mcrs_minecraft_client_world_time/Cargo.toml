@@ -36,6 +36,7 @@ bevy = { version = "0.20.1", default-features = false, features = ["multi_thread
 bevy = { version = "0.20.1", default-features = false, features = ["web"] }
 
 [dev-dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_client_session_fixtures.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_protocol.workspace = true

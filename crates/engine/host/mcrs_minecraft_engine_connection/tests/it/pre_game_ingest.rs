@@ -15,9 +15,9 @@ use mcrs_minecraft_engine_connection::{
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::{InboundSender, Instant, RawConnection, ReceivedPacket};
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::EndpointProfile;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::common::Brand;
@@ -31,7 +31,8 @@ use mcrs_minecraft_protocol::game;
 use mcrs_minecraft_protocol::login::{ServerboundHello, ServerboundLoginAcknowledged};
 use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Encode, Packet};
+use mcrs_minecraft_wire::Bounded;
+use mcrs_minecraft_wire::Encode;
 use std::sync::OnceLock;
 
 fn spawn_connection(world: &mut World, state: ConnectionState) -> (Entity, InboundSender) {

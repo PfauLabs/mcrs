@@ -18,12 +18,11 @@ use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Packet, PacketDecoder, VarInt,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, PacketDecoder};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::{Text, TextContent};
+use mcrs_minecraft_wire::{Bounded, Decode, VarInt};
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
 
@@ -94,7 +93,7 @@ pub fn register_player_at(
     }
     let session = world.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = world
-        .spawn(SessionBundle::placed(session, SessionPlacement::new(place)))
+        .spawn(SessionBundle::placed(session, placed_at(place)))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
     (anchor, session)
@@ -110,10 +109,7 @@ pub fn write_packet(world: &mut World, target: PacketTarget, seq: u32) {
 pub fn register_session(world: &mut World, session: PlayerSession, socket: Entity) {
     let dim = Entity::from_raw_u32(9998).expect("nonzero");
     let anchor = world
-        .spawn(SessionBundle::placed(
-            session,
-            SessionPlacement::new(Place::InDim(dim)),
-        ))
+        .spawn(SessionBundle::placed(session, placed_at(Place::InDim(dim))))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
 }
@@ -217,4 +213,10 @@ pub fn disconnect_key(outgoing: &mut OutboundReceiver) -> Option<String> {
             }
         })
         .last()
+}
+
+pub fn placed_at(place: Place) -> SessionPlacement {
+    let mut placement = SessionPlacement::default();
+    placement.set(place);
+    placement
 }

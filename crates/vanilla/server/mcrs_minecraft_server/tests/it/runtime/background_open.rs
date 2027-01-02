@@ -1,3 +1,5 @@
+use crate::mock_connection::placed_at;
+use crate::support::found;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -21,7 +23,7 @@ use mcrs_minecraft_engine_dimensions::{
 };
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_server::{close_dimensions, open_dimensions, take_dim_outputs};
-use mcrs_minecraft_engine_session::{Place, SessionPlacement};
+use mcrs_minecraft_engine_session::Place;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 use mcrs_minecraft_region_disk::RegionDisk;
@@ -77,7 +79,7 @@ impl Visible {
         Self {
             labels,
             running,
-            cells: world.resource::<DimCells>().len(),
+            cells: world.resource::<DimCells>().labels().count(),
         }
     }
 }
@@ -674,10 +676,7 @@ fn a_call_that_waits_behind_its_own_key_leaves_the_folders_to_later_calls() {
     ask_open(&mut app, BLOCKED);
     tick_until_answered(&mut app);
     let label = host_app::label_of(&app, BLOCKED);
-    let visitor = app
-        .world_mut()
-        .spawn(SessionPlacement::new(Place::InDim(label)))
-        .id();
+    let visitor = app.world_mut().spawn(placed_at(Place::InDim(label))).id();
 
     host_app::order_dimension(&mut app, BLOCKED, DimensionAction::Evict);
     host_app::order_dimension(&mut app, BLOCKED, DimensionAction::Open);
@@ -742,7 +741,7 @@ fn an_opening_waits_for_the_columns_that_the_earlier_close_of_its_folder_writes(
         (**app.world().resource::<CurrentRegistries>()).clone(),
     );
     for column in columns() {
-        let read = disk.read_column(column).unwrap().chunk();
+        let read = found(disk.read_column(column).unwrap());
         assert_eq!(
             read.map(|read| read.chunk.inhabited_time),
             Some(7),

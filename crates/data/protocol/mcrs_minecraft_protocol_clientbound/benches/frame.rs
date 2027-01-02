@@ -9,9 +9,7 @@ use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_nbt_serde::encode_wire;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::PacketHead;
-use mcrs_minecraft_protocol::{
-    CompressionThreshold, Decode, Encode, PacketDecoder, PacketEncoder, VarInt,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder, PacketEncoder};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, LightChunk, SectionDirectBits, encode_section,
 };
@@ -21,7 +19,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::{ChunkData, LightData};
 use mcrs_minecraft_protocol_field::ByteAngle;
-use mcrs_minecraft_text::{Color, RgbColor};
+use mcrs_minecraft_text::{Color, NamedColor, RgbColor};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 const BLOCK_STATE_COUNT: usize = 40_000;
@@ -276,7 +275,7 @@ fn bench_codec(c: &mut Criterion) {
         b.iter(|| BlockPos::from(black_box(position)));
     });
     for (name, color) in [
-        ("named_color_encode", Color::GOLD),
+        ("named_color_encode", Color::Named(NamedColor::Gold)),
         ("rgb_color_encode", rgb),
     ] {
         group.bench_function(name, |b| {

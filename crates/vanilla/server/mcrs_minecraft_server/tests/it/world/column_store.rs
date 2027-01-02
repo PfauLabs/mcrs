@@ -15,11 +15,11 @@ use mcrs_minecraft_engine_section::{ColumnIndex, SectionStage};
 use mcrs_minecraft_engine_session::{PlayerSession, SentChunkView};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, RowLight, unpack_light_data};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_wire::{Decode, VarInt};
 use mcrs_voxel::{BlockPos, ColumnPos};
 use rustc_hash::FxHashMap;
 

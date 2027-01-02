@@ -27,13 +27,13 @@ use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::*;
 use mcrs_minecraft_protocol_clientbound::trade::MerchantOffer;
 use mcrs_minecraft_protocol_serverbound::serverbound::*;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text as ItemText;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 use mcrs_voxel::BlockPos;
 
 static ITEMS: LazyLock<ItemTable> = LazyLock::new(test_item_table);

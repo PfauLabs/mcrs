@@ -12,8 +12,9 @@ use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, VarInt, WritePacket};
+use mcrs_minecraft_protocol::{CompressionThreshold, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use tokio::time::MissedTickBehavior;
 
 use crate::crowd::{Crowd, Order};

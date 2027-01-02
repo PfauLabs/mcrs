@@ -18,7 +18,6 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_file_fixtures::temp_world_dir;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -32,6 +31,7 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, Arrival, PlayServer};

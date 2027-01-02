@@ -1,10 +1,10 @@
 use anyhow::Context as _;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::VarInt;
 
 pub const OWN_PLAYER: i32 = 7;
 

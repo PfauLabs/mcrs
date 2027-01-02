@@ -6,13 +6,13 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::OptGameMode;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::*;
 use mcrs_minecraft_protocol_field::GlobalPos;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::BlockPos;
 
 static GOLDEN: LazyLock<String> =

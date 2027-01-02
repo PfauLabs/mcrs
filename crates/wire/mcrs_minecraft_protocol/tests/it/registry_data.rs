@@ -1,7 +1,7 @@
 use mcrs_minecraft_nbt::Compound;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::Decode;
 
 use crate::encoded;
 

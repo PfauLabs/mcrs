@@ -87,8 +87,8 @@ impl From<TruncatedRecord> for TranslateError {
     }
 }
 
-impl From<mcrs_minecraft_protocol::Error> for TranslateError {
-    fn from(_: mcrs_minecraft_protocol::Error) -> Self {
+impl From<mcrs_minecraft_wire::Error> for TranslateError {
+    fn from(_: mcrs_minecraft_wire::Error) -> Self {
         MALFORMED
     }
 }

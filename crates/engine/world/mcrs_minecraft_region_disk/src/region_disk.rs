@@ -603,7 +603,7 @@ mod tests {
     use super::*;
     use crate::column_decoder::stored;
     use crate::column_encoder::{chunk_of, heightmaps_of, intern_biomes, intern_blocks};
-    use mcrs_engine_store::{ChunkVersion, DiskStore};
+    use mcrs_engine_store::{ChunkVersion, DiskRead, DiskStore, VersionedChunk};
     use mcrs_minecraft_anvil::{Chunk, PaletteNames, StoredSection, StoredTick};
     use mcrs_minecraft_biome_file::BiomeFile;
     use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
@@ -619,6 +619,13 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
     use mcrs_voxel::{BlockPos, LocalPos};
     use std::path::Path;
+
+    fn found<C>(read: DiskRead<C>) -> Option<VersionedChunk<C>> {
+        match read {
+            DiskRead::Missing => None,
+            DiskRead::Found(chunk) | DiskRead::Recovered(chunk) => Some(chunk),
+        }
+    }
 
     fn temp_dir(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("mcrs-region-disk-{}-{name}", std::process::id()))
@@ -641,7 +648,7 @@ mod tests {
     }
 
     fn read_back(disk: &mut RegionDisk, key: ColumnPos) -> StoredColumn {
-        disk.read_column(key).unwrap().chunk().unwrap().chunk
+        found(disk.read_column(key).unwrap()).unwrap().chunk
     }
 
     fn full_maps() -> ColumnHeightmapSet {
@@ -749,12 +756,7 @@ mod tests {
             neighbour.sections[0].blocks.get_cell(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Dirt.id()))
         );
-        assert!(
-            disk.read_column(ColumnPos::new(0, 0))
-                .unwrap()
-                .chunk()
-                .is_none()
-        );
+        assert!(found(disk.read_column(ColumnPos::new(0, 0)).unwrap()).is_none());
         let _ = std::fs::remove_dir_all(Path::new(&dir));
     }
 
@@ -1174,11 +1176,11 @@ mod tests {
         drop(file);
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read_column(pos).unwrap().chunk().is_none());
+        assert!(found(disk.read_column(pos).unwrap()).is_none());
         let attempt = dir.join("quarantine/r.0.0/attempt-1");
         assert!(attempt.join("r.0.0.mca").is_file());
         assert!(attempt.join("report.txt").is_file());
-        assert!(disk.read_column(pos).unwrap().chunk().is_none());
+        assert!(found(disk.read_column(pos).unwrap()).is_none());
         assert!(!dir.join("quarantine/r.0.0/attempt-2").exists());
 
         write(
@@ -1226,7 +1228,7 @@ mod tests {
             .unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read_column(pos).unwrap().chunk().is_none());
+        assert!(found(disk.read_column(pos).unwrap()).is_none());
         assert!(dir.join("quarantine/r.0.0/attempt-1/r.0.0.mca").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1246,7 +1248,7 @@ mod tests {
         let saved = std::fs::read(&region).unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read_column(pos).unwrap().chunk().is_none());
+        assert!(found(disk.read_column(pos).unwrap()).is_none());
         assert!(!dir.join("quarantine").exists());
         write(
             &mut disk,
@@ -1295,8 +1297,8 @@ mod tests {
             .unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read_column(bad).unwrap().chunk().is_none());
-        assert!(disk.read_column(good).unwrap().chunk().is_some());
+        assert!(found(disk.read_column(bad).unwrap()).is_none());
+        assert!(found(disk.read_column(good).unwrap()).is_some());
         assert!(!dir.join("quarantine/r.0.0/attempt-2").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1351,7 +1353,7 @@ mod tests {
         )
         .unwrap();
         let mut disk = disk_in(dir.clone());
-        assert!(disk.read_column(failed).unwrap().chunk().is_some());
+        assert!(found(disk.read_column(failed).unwrap()).is_some());
         let mut bytes = std::fs::read(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir(&path).unwrap();
@@ -1395,7 +1397,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("region")).unwrap();
         std::fs::write(dir.join("region/r.0.0.mca"), [0u8; 2]).unwrap();
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read_column(pos).unwrap().chunk().is_none());
+        assert!(found(disk.read_column(pos).unwrap()).is_none());
         assert!(!dir.join("quarantine").exists());
 
         write(
@@ -1491,7 +1493,7 @@ mod tests {
         );
         disk.begin_flush();
         assert!(
-            disk.read_column(pos).unwrap().chunk().is_none(),
+            found(disk.read_column(pos).unwrap()).is_none(),
             "a flush ends the pause of the copy"
         );
         assert!(dir.join("quarantine/r.0.0/attempt-1/r.0.0.mca").is_file());
@@ -1546,12 +1548,7 @@ mod tests {
             .unwrap();
         }
         for x in 0..=i32::try_from(OPEN_REGIONS).unwrap() {
-            assert!(
-                disk.read_column(ColumnPos::new(x * 32, 0))
-                    .unwrap()
-                    .chunk()
-                    .is_some()
-            );
+            assert!(found(disk.read_column(ColumnPos::new(x * 32, 0)).unwrap()).is_some());
             assert!(disk.open_regions() <= OPEN_REGIONS);
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -1561,12 +1558,7 @@ mod tests {
         let dir = temp_dir("missing");
         let _ = std::fs::remove_dir_all(&dir);
         let mut disk = disk_with_quarantine(&dir);
-        assert!(
-            disk.read_column(ColumnPos::new(0, 0))
-                .unwrap()
-                .chunk()
-                .is_none()
-        );
+        assert!(found(disk.read_column(ColumnPos::new(0, 0)).unwrap()).is_none());
         assert!(!dir.join("quarantine").exists());
     }
 
@@ -1576,7 +1568,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut disk = disk_with_quarantine(&dir);
         let key = ColumnPos::new(3, 4);
-        assert!(disk.read_column(key).unwrap().chunk().is_none());
+        assert!(found(disk.read_column(key).unwrap()).is_none());
         let others =
             (1..=i32::try_from(OPEN_REGIONS).unwrap()).map(|region| ColumnPos::new(32 * region, 0));
         for written in std::iter::once(key).chain(others) {
@@ -1591,7 +1583,7 @@ mod tests {
             .unwrap();
         }
         assert!(
-            disk.read_column(key).unwrap().chunk().is_some(),
+            found(disk.read_column(key).unwrap()).is_some(),
             "a region that the disk created is present after its handle closes"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -1605,7 +1597,7 @@ mod tests {
         for (name, reads_again) in [("read and write", false), ("two reads", true)] {
             let mut disk = disk_with_quarantine(&dir);
             assert!(
-                disk.read_column(read_first).unwrap().chunk().is_none(),
+                found(disk.read_column(read_first).unwrap()).is_none(),
                 "{name}"
             );
             write(
@@ -1615,7 +1607,7 @@ mod tests {
             )
             .unwrap();
             if reads_again {
-                assert!(disk.read_column(saved).unwrap().chunk().is_some(), "{name}");
+                assert!(found(disk.read_column(saved).unwrap()).is_some(), "{name}");
             }
             write(
                 &mut disk,
@@ -1625,11 +1617,7 @@ mod tests {
             .unwrap();
             for key in [saved, written] {
                 assert!(
-                    disk_with_quarantine(&dir)
-                        .read_column(key)
-                        .unwrap()
-                        .chunk()
-                        .is_some(),
+                    found(disk_with_quarantine(&dir).read_column(key).unwrap()).is_some(),
                     "{name}: the column {key:?} is lost"
                 );
             }
@@ -1653,12 +1641,7 @@ mod tests {
         std::fs::write(region_dir.join("c.0.0.mcc"), b"not a compressed chunk").unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(
-            disk.read_column(ColumnPos::new(0, 0))
-                .unwrap()
-                .chunk()
-                .is_none()
-        );
+        assert!(found(disk.read_column(ColumnPos::new(0, 0)).unwrap()).is_none());
         let attempt = dir.join("quarantine/r.0.0/attempt-1");
         assert!(attempt.join("r.0.0.mca").is_file());
         assert!(attempt.join("c.0.0.mcc").is_file());
@@ -1666,10 +1649,7 @@ mod tests {
         std::fs::remove_file(region_dir.join("c.0.0.mcc")).unwrap();
         let mut disk = disk_with_quarantine(&dir);
         assert!(
-            disk.read_column(ColumnPos::new(0, 0))
-                .unwrap()
-                .chunk()
-                .is_none(),
+            found(disk.read_column(ColumnPos::new(0, 0)).unwrap()).is_none(),
             "an absent external file leaves nothing to copy"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -1832,7 +1812,7 @@ mod tests {
         write(&mut disk, key, at_version(2, Block::Stone)).unwrap();
         write(&mut disk, key, at_version(1, Block::Dirt)).unwrap();
 
-        let read = disk.read_column(key).unwrap().chunk().unwrap();
+        let read = found(disk.read_column(key).unwrap()).unwrap();
 
         assert_eq!(read.version, ChunkVersion(2));
         assert_eq!(

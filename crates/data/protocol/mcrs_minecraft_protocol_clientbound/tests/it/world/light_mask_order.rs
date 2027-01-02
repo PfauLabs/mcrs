@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::LightData;
+use mcrs_minecraft_wire::Decode;
 
 use crate::common::encoded;
 

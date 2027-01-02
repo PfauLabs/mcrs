@@ -7,9 +7,9 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use std::str::FromStr;
 
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::*;
+use mcrs_minecraft_wire::{Decode, Encode};
 use serde::Deserialize;
 use uuid::Uuid;
 

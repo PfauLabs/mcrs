@@ -64,6 +64,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 bevy_state.workspace = true
 mcrs_minecraft_key_exchange.workspace = true

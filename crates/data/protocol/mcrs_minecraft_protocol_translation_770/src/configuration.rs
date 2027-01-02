@@ -1,9 +1,9 @@
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
     AddedTag, Ctx, Handled, RegistryEntry, no_before, registry_data,
 };
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_wire::Decode;
 
 use crate::body;
 use crate::state::State;

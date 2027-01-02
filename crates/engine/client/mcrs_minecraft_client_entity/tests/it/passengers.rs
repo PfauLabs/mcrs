@@ -13,7 +13,6 @@ use mcrs_minecraft_entity_visual::{ClientEntity, Living};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::{Transform, Velocity};
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRemoveEntities, ClientboundRespawn, ClientboundSetPassengers,
@@ -22,6 +21,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::{Client, add_entity};
 

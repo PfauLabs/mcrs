@@ -11,10 +11,10 @@ use mcrs_minecraft_entity_visual::Motion;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::{OnGround, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_player_motion_state::MoveRules;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerAbilities, ClientboundSetHealth, ClientboundUpdateAttributes,
 };
+use mcrs_minecraft_wire::VarInt;
 
 fn logged_in(position: DVec3, game_mode: GameMode) -> Option<TestSession> {
     let mut session = session(position);

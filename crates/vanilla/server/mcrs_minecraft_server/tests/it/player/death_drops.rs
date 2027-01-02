@@ -26,7 +26,6 @@ use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand,
     ServerboundContainerClick,
@@ -40,6 +39,7 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, Arrival, PlayServer};

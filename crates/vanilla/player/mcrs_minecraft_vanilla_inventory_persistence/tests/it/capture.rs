@@ -41,8 +41,9 @@ fn inv_cls_003_a_leave_folds_the_cursor_and_the_craft_grid_into_the_inventory() 
             Some(by_key(&slotted(0, "stone", 64))),
             "{reason:?}: the cursor fills the alike stack of the slot 0"
         );
+        let keys = written.into_compound();
         assert!(
-            written.get("mcrs:cursor").is_none() && written.get("mcrs:craft_grid").is_none(),
+            keys.get("mcrs:cursor").is_none() && keys.get("mcrs:craft_grid").is_none(),
             "{reason:?}: the close leaves nothing to carry"
         );
         assert_eq!(

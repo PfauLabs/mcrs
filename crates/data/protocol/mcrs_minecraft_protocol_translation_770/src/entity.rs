@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::{RawBytes, VarInt};
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, EntityHead, Frame, HopContext, Part, TranslateError, removed_entities,
@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     self as rules, Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, Stacks, Walks,
     entity_ref, filter_entity_data, map_added_entity, map_entity_value, map_particle,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::stack;
 use crate::state::{Ghast, State};

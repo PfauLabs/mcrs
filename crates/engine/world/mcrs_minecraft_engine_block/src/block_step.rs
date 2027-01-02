@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_section::{BlockEntities, RandomListing, WorldViewMut};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::{Footprints, GameTick, RandomPicks, ShardId, Spread, StreamSeed};
@@ -36,6 +35,7 @@ use mcrs_minecraft_simulation::{
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, VanillaOrder};
 use mcrs_minecraft_volume::BlockVolume;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::block_turn::BlockBreak;

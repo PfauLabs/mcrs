@@ -354,23 +354,6 @@ impl DimCells {
     }
 
     #[cfg(feature = "world-access")]
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.dims.len()
-    }
-
-    #[cfg(feature = "world-access")]
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.dims.is_empty()
-    }
-
-    #[must_use]
-    pub fn contains(&self, label: Entity) -> bool {
-        self.dims.contains_key(&label)
-    }
-
-    #[cfg(feature = "world-access")]
     pub fn labels(&self) -> impl Iterator<Item = Entity> + '_ {
         self.dims.keys().copied()
     }

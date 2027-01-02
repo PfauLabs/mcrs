@@ -1,3 +1,4 @@
+use crate::mock_connection::placed_at;
 use bevy_app::{App, TaskPoolPlugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -9,7 +10,7 @@ use mcrs_minecraft_engine_bridge::SessionBundle;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_server::take_dim_outputs;
-use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -63,7 +64,7 @@ fn play_login_targets_host_anchor() {
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::Joining(dim_label)),
+            placed_at(Place::Joining(dim_label)),
         ));
 
     {

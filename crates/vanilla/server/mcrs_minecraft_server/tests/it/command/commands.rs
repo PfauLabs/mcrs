@@ -24,7 +24,6 @@ use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
@@ -37,6 +36,7 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNodesExt};
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use crate::support::test_item_table;
 use mcrs_minecraft_block_entity::TypedBlockEntity;
@@ -44,13 +44,14 @@ use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundGameEvent, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_text::{ClickEvent, Style, TextContent, TranslateArg};
+use mcrs_minecraft_wire::Decode;
 
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection::drain_queue;

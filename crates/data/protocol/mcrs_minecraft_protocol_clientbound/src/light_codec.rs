@@ -1,6 +1,6 @@
 use crate::chunk::{LightChunk, LightData};
 use mcrs_minecraft_protocol::wire::Site;
-use mcrs_minecraft_protocol::{Error, Result};
+use mcrs_minecraft_wire::{Error, Result};
 use std::slice;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -228,12 +228,12 @@ mod tests {
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundPlayerAbilities, ClientboundRespawn, ClientboundUpdateAttributes,
     };
     use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_minecraft_wire::VarInt;
 
     fn movement_speed(base: f64, sprinting: bool) -> AttributeSnapshot<'static> {
         AttributeSnapshot {

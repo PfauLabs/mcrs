@@ -8,7 +8,8 @@ use mcrs_minecraft_client_session::{
     ChunkCacheCenter, ChunkCacheRadius, CurrentDimension, JoinedGame,
 };
 use mcrs_minecraft_engine_channel::ShutdownRequest;
-use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin, WorldFolder};
+use mcrs_minecraft_engine_connection::BoundAddress;
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder};
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries, Registries};
@@ -185,7 +186,7 @@ fn a_joined_client_holds_the_session_and_a_shutdown_request_saves_and_stops_the_
         },
     );
     let (exited_send, exited) = mpsc::channel();
-    let server_thread = mcrs_minecraft_engine_server::spawn_server_thread(server, move |app| {
+    let server_thread = mcrs_minecraft_engine_world::spawn_server_thread(server, move |app| {
         exited_send
             .send(mcrs_minecraft_engine_server::run_server_loop(app))
             .ok();

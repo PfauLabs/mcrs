@@ -117,8 +117,7 @@ mod tests {
     };
     use mcrs_minecraft_protocol::CompressionThreshold;
     use mcrs_minecraft_protocol::ConnectionState;
-    use mcrs_minecraft_protocol::Decode;
-    use mcrs_minecraft_protocol::VarInt;
+    use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
     use mcrs_minecraft_protocol::configuration::Entry;
     use mcrs_minecraft_protocol::configuration::KnownPack;
@@ -133,9 +132,11 @@ mod tests {
     use mcrs_minecraft_protocol::game::{
         ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
     };
-    use mcrs_minecraft_protocol::{Encode, Packet};
     use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation, rl};
     use mcrs_minecraft_text::Text;
+    use mcrs_minecraft_wire::Decode;
+    use mcrs_minecraft_wire::Encode;
+    use mcrs_minecraft_wire::VarInt;
     use std::net::TcpListener;
     use tokio::sync::oneshot;
 

@@ -32,12 +32,14 @@ use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
 use mcrs_metrics::Label;
 use mcrs_minecraft_engine_cells::DimCells;
+use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_section::ColumnIndex;
-use mcrs_minecraft_engine_server::{BoundAddress, runner};
+use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_engine_world::WorldPlacement;
-use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use common::{Answered, TICK};
 
@@ -137,7 +139,7 @@ fn main() -> anyhow::Result<()> {
     let started = Instant::now();
     let counts = Arc::new(Counts::new(bots, started));
     let server_counts = counts.clone();
-    let server = mcrs_minecraft_engine_server::spawn_server_thread(app, move |app| {
+    let server = mcrs_minecraft_engine_world::spawn_server_thread(app, move |app| {
         times_send
             .send(run_timed(app, &server_stop, &server_counts))
             .ok();

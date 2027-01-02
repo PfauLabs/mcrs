@@ -25,16 +25,6 @@ impl TileEvents {
         self.count = self.count.saturating_add(1);
     }
 
-    pub fn append(&mut self, tile: TileKey, mut events: Vec<SubjectEvent<ReplicationData>>) {
-        self.count = self.count.saturating_add(events.len());
-        let held = self.tiles.entry(tile).or_default();
-        if held.is_empty() {
-            *held = events;
-        } else {
-            held.append(&mut events);
-        }
-    }
-
     pub fn take(&mut self) -> TileDeltas<ReplicationData> {
         let tick = self.tick;
         self.tick = self.tick.wrapping_add(1);

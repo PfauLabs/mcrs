@@ -13,13 +13,14 @@ use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_text::{Color, Style};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_world::GuiTick;

@@ -1,3 +1,4 @@
+use crate::mock_connection::placed_at;
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
@@ -71,15 +72,14 @@ use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    CompressionThreshold, Decode, Encode, Packet, VarInt, record_packets,
-};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_save::StartDimension;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::ColumnPos;
 
 pub fn add_assets(app: &mut App) {
@@ -294,7 +294,7 @@ pub fn join(
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::Joining(label)),
+            placed_at(Place::Joining(label)),
         ));
     let sent = app.world_mut().resource_mut::<DimInputs>().send_control(
         label,
@@ -604,8 +604,8 @@ pub fn admit_with_file(
     file: &PersistedSnapshot,
 ) -> Entity {
     let mut snapshot = file.clone();
-    for (key, tag) in joining_snapshot(arrival).iter() {
-        snapshot.insert(key, tag.to_tag());
+    for (key, tag) in joining_snapshot(arrival) {
+        snapshot.insert(key, tag);
     }
     admit_snapshot(app, dim, arrival, snapshot)
 }
@@ -682,7 +682,7 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
                 username: arrival.name.into(),
                 properties: ProfileProperties::default(),
             },
-            SessionBundle::placed(session, SessionPlacement::new(place)),
+            SessionBundle::placed(session, placed_at(place)),
         ))
         .id();
     app.world_mut().spawn(HostAnchorRef(anchor));

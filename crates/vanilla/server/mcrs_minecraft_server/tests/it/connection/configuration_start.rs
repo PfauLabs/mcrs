@@ -10,13 +10,13 @@ use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_login::configuration::{ServerBrand, start_configuration};
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundCustomPayload, ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
 };
 use mcrs_minecraft_resource::EnabledFeatures;
+use mcrs_minecraft_wire::Decode;
 
 #[test]
 fn a_connection_that_reaches_configuration_while_loading_waits_for_the_registries() {

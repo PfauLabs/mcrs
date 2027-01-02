@@ -39,14 +39,6 @@ impl Literal {
             Literal::Boolean(value) => value.to_string(),
         }
     }
-
-    pub fn text(&self) -> String {
-        match self {
-            Literal::Text(text) => (*text).to_owned(),
-            Literal::Number(number) => number.to_string(),
-            Literal::Boolean(value) => value.to_string(),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

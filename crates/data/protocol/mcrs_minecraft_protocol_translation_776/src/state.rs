@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use glam::DVec3;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {

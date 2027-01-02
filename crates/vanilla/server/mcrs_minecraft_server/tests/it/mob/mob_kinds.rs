@@ -8,11 +8,11 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_wire::Decode;
 
 use crate::command::commands::load_stone_column_at;
 use crate::host_app::PlayServer;
@@ -20,8 +20,8 @@ use crate::mob::mob_ai::start_with;
 use crate::mob::mob_replication::mob_entities;
 use crate::packet_viewer::PacketViewer;
 use crate::support::{chats, failed};
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_wire::Bounded;
 
 const HEALTH: u8 = 9;
 const FLOOR: f64 = 64.0;

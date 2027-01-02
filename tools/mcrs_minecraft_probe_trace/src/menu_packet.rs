@@ -4,13 +4,14 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundContainerClose, ClientboundContainerSetContent, ClientboundContainerSetData,
     ClientboundContainerSetSlot, ClientboundOpenScreen, ClientboundSetCursorItem,
     ClientboundSetHeldSlot, ClientboundSetPlayerInventory,
 };
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::Decode;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

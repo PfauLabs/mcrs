@@ -36,7 +36,6 @@ use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,
@@ -48,6 +47,7 @@ use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::Launch;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column;

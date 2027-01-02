@@ -1,7 +1,7 @@
 use mcrs_minecraft_chunk::{BLOCK_EVENT_HEAD, POSITION_BYTES};
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::VarInt;
 
-use mcrs_minecraft_protocol::{Decode, VarLong};
+use mcrs_minecraft_wire::{Decode, VarLong};
 use mcrs_voxel::{SectionPos, SectionUpdate};
 
 use mcrs_minecraft_protocol_translation_core::{

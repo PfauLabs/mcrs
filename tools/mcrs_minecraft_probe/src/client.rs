@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol::login::{
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::Sink;
-use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Encode, Packet, VarInt, WritePacket};
+use mcrs_minecraft_protocol::{CompressionThreshold, Packet, WritePacket};
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockChangedAck, ClientboundBlockUpdate,
@@ -51,6 +51,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundUseItemOn,
 };
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Bounded, Encode, VarInt};
 use mcrs_voxel::BlockPos;
 use std::collections::VecDeque;
 use std::io;
@@ -501,7 +502,7 @@ impl Packet for PunchWithExtraByte {
 }
 
 impl Encode for PunchWithExtraByte {
-    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_protocol::Result<()> {
+    fn encode(&self, out: &mut impl Sink) -> mcrs_minecraft_wire::Result<()> {
         out.put(&[0x01]);
         Ok(())
     }

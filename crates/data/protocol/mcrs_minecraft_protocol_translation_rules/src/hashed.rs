@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack_wire::MAX_HASHED_ENTRIES;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame};
 

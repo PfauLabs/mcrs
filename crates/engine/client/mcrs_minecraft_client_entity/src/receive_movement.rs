@@ -449,8 +449,8 @@ fn tick_count(wire: i32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_clientbound::clientbound::DeltaStep;
+    use mcrs_minecraft_wire::VarInt;
 
     #[test]
     fn stepped_deltas_chain_from_the_previous_step() {

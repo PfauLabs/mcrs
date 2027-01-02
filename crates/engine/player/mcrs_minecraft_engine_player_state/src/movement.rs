@@ -491,9 +491,9 @@ mod tests {
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_engine_bus::PacketTarget;
     use mcrs_minecraft_engine_session::PlayerSession;
-    use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_protocol::table::Row;
     use mcrs_minecraft_protocol_serverbound::Position;
+    use mcrs_minecraft_wire::Encode;
 
     #[test]
     fn server_move_sends_one_position_with_the_next_teleport_id() {

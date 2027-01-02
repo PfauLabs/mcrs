@@ -10,11 +10,11 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform};
 use mcrs_minecraft_player_motion_state::{DimensionChange, Teleport, teleported};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerLookAt, ClientboundPlayerPosition,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_resource::ResourceKeyBuf;
 

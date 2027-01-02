@@ -1,6 +1,6 @@
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::UUID_BYTES;
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Profile<'a> {

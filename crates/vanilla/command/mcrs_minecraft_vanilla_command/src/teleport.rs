@@ -28,7 +28,6 @@ use mcrs_minecraft_motion_state::{Rotation, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::{
     DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
 };
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_text::Text;
@@ -36,6 +35,7 @@ use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
     VanillaNodesExt, select, targets_or_self,
 };
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Teleport {

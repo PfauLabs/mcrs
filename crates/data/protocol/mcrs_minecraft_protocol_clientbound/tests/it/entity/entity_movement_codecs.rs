@@ -1,11 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,
     ClientboundMoveEntityRot, DeltaStep, PositionPath, PositionStep, VecDelta,
 };
 use mcrs_minecraft_protocol_field::ByteAngle;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 fn round_trip<'a, P: Encode + Decode<'a> + std::fmt::Debug>(packet: &P, buf: &'a mut Vec<u8>) -> P {
     packet.encode(&mut *buf).expect("encode");

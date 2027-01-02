@@ -2,7 +2,6 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
     ClientboundHurtAnimation, ClientboundMoveEntityPos, ClientboundRemoveEntities,
@@ -11,6 +10,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
+use mcrs_minecraft_wire::VarInt;
 
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};
@@ -104,7 +104,10 @@ fn the_end_of_a_session_leaves_no_entity_and_the_normal_tick_rate() {
     let world = client.app.world_mut();
     let left = world.query::<&ClientEntity>().iter(world).count();
     assert_eq!(left, 0);
-    assert!(world.resource::<NetworkEntities>().is_empty());
+    assert_eq!(
+        *world.resource::<NetworkEntities>(),
+        NetworkEntities::default()
+    );
     assert_eq!(client.ticking(), ServerTicking::default());
 }
 

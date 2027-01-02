@@ -50,11 +50,12 @@ mod tests {
     use mcrs_minecraft_engine_health::{Dying, Health, InitialHealth, spawn_health};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_item_stack_fixtures::raw_text;
-    use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
+    use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ClientCommandAction, ServerboundClientCommand,
     };
+    use mcrs_minecraft_wire::{Decode, VarInt};
 
     use crate::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_client_player::{ClientPlayerPlugin, FoodLevel, RespawnScreen, player_at};

@@ -1,7 +1,7 @@
 use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, NumberRange, ParserProperties};
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::Decode;
 
 #[test]
 fn an_argument_reads_the_properties_of_its_parser() {

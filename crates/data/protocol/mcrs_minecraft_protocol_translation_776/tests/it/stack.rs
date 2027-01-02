@@ -7,9 +7,6 @@ use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::{SHAPES_776, SHAPES_777};
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
@@ -21,6 +18,9 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::driver::id;
 

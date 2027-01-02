@@ -7,10 +7,6 @@ pub struct ColumnAnswers {
 }
 
 impl ColumnAnswers {
-    pub fn push(&mut self, answer: GenerationAnswer) {
-        self.answers.push(answer);
-    }
-
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.answers.is_empty()

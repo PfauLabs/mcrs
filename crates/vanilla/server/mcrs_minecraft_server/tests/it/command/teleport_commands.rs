@@ -11,10 +11,10 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Transform, Velocity};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundChatCommand,
 };
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use serde_json::{Value, json};
 
 use mcrs_minecraft_protocol_clientbound::clientbound::LookAtEntity;
@@ -223,8 +223,8 @@ fn a_move_is_ignored_until_the_accept(server: &mut PlayServer) {
 }
 
 fn a_command_starts_from_the_teleported_position(server: &mut PlayServer) {
-    use mcrs_minecraft_protocol::Bounded;
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+    use mcrs_minecraft_wire::Bounded;
     let (op, _) = server.join(CHAINED, "Chained");
     for line in ["tp 0.5 64 20.5", "tp ~ ~ ~5"] {
         server.queue(

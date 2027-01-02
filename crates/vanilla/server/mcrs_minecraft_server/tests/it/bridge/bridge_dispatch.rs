@@ -1,8 +1,8 @@
 use crate::mock_connection::{self, build_bridge_world, received_frames, spawn_mock_connection};
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockEvent, ClientboundBlockUpdate,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::support::{packed, sand_as_tag_and_as_members};
 use crate::support::{test_item_table, test_registries};
@@ -50,8 +50,8 @@ use mcrs_minecraft_protocol::frame::{
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
+use mcrs_minecraft_protocol::write_raw_record;
+use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder};
 use mcrs_minecraft_protocol::{ConnectionState, PackedPacket, Packet, PacketUnpacker};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -71,6 +71,8 @@ use mcrs_minecraft_replication::{
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::{Bounded, Encode};
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
@@ -253,9 +255,9 @@ fn coalesce_single_write_per_tick() {
 
 #[test]
 fn section_blocks_update_encodes() {
-    use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSectionBlocksUpdate;
+    use mcrs_minecraft_wire::Encode;
     use mcrs_voxel::SectionPos;
 
     let packet = ClientboundSectionBlocksUpdate {

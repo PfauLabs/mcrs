@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-pub const SINE_TABLE_LEN: usize = 65536;
+pub(crate) const SINE_TABLE_LEN: usize = 65536;
 
 pub(crate) const ENTRIES_PER_RADIAN: f64 = 10430.378350470453;
 
@@ -28,11 +28,6 @@ static CURRENT: LazyLock<Box<[f32; SINE_TABLE_LEN]>> = LazyLock::new(|| {
     }
     entries
 });
-
-#[must_use]
-pub fn sine_table() -> &'static [f32; SINE_TABLE_LEN] {
-    &CURRENT
-}
 
 #[inline]
 pub(crate) fn current_entry(index: u16) -> f32 {

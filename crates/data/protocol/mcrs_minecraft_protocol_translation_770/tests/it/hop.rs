@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_770::{HOP, State};
@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 const NEWER: i32 = 771;
 const OLDER: i32 = 770;

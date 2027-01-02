@@ -8,8 +8,8 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Died;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::DeathMessage;
 

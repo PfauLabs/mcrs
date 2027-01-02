@@ -38,10 +38,10 @@ use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_wire::Bounded;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::click_request_id::ClickPurpose;
 use crate::click_request_id::ClickSource;

@@ -11,7 +11,7 @@ use mcrs_minecraft_biome::climate::{ClimateParameters, TargetPoint};
 use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
 use mcrs_minecraft_biome::parameter_list::{MultiNoiseBiomeSourceParameterList, Preset};
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
-use mcrs_minecraft_random::zoom::{obfuscate_seed, quart_cell};
+use mcrs_minecraft_random::zoom::{obfuscate_seed, upscale_at};
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -372,7 +372,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     let origin = IVec3::new(min.x >> 2, min.y >> 2, min.z >> 2);
     let (first_row, last_row) = (first * 4, sections.max_section_y() * 4 + 3);
     let plain_pick = |block: BlockPos| {
-        let quart = quart_cell(zoom_seed, block);
+        let quart = upscale_at(zoom_seed, block, |corner| corner);
         let row = quart.y.clamp(first_row, last_row) - origin.y;
         grid.get(quart.x - origin.x, row, quart.z - origin.z)
     };

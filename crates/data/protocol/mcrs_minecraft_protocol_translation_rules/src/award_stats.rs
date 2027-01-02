@@ -1,6 +1,6 @@
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, TranslateError};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::{Ctx, Handled};
 

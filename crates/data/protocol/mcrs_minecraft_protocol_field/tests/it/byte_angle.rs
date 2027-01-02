@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_field::ByteAngle;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 #[test]
 fn an_angle_wraps_at_a_full_turn_and_saturates_outside_the_integers() {

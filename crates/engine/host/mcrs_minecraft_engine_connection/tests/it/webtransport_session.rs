@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::status::StatusRequest;
 use mcrs_minecraft_protocol::status::StatusResponse;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use std::time::Duration;
 use wtransport::endpoint::endpoint_side::Client;
 use wtransport::stream::BiStream;

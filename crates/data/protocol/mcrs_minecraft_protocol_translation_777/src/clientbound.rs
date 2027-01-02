@@ -1,7 +1,7 @@
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

@@ -8,9 +8,9 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::outbox::Outbox;
 use crate::outbox::Outgoing;

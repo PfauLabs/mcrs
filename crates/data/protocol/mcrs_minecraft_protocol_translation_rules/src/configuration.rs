@@ -1,12 +1,12 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::Tag;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::Encode;
 
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::{

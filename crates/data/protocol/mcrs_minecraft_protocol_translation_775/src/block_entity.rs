@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_protocol::nbt::Compound;
 use mcrs_voxel::BlockPos;

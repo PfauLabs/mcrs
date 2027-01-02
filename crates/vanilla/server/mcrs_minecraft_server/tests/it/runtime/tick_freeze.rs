@@ -9,7 +9,6 @@ use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundTickingState, ClientboundTickingStep,
@@ -20,6 +19,7 @@ use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

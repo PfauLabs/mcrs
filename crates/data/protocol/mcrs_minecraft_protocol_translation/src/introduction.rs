@@ -1,6 +1,6 @@
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{EntityHead, Frame, RecentEntities, split_id};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 const ABOUT_ONE_ENTITY: [i32; 6] = [
     play_clientbound::SET_ENTITY_DATA,

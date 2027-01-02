@@ -3,8 +3,9 @@ use std::{fmt, io};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, CloseClass, FrameError, TransformFault};
 use mcrs_minecraft_protocol::{
-    BodyError, ConnectionState, Encode, Packet, PacketError, record_packets, write_raw_record,
+    BodyError, ConnectionState, Packet, PacketError, record_packets, write_raw_record,
 };
+use mcrs_minecraft_wire::Encode;
 
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -7,9 +7,10 @@ use crate::held_scenery::{HeldScenery, ReleasedPart, SceneryKind, SceneryPlace};
 use crate::queued_packet::QueuedPacket;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_network::PacketKey;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::frame::PacketHead;
-use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
+use mcrs_minecraft_wire::VarInt;
 
 const PACKETS_KEPT_WHILE_IDLE: usize = 4;
 

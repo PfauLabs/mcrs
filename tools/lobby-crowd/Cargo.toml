@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 mcrs_process_usage.workspace = true
 anyhow.workspace = true
 bevy_math.workspace = true

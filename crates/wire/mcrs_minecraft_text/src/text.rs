@@ -179,34 +179,6 @@ impl<I: TextTypes> Text<I> {
         })
     }
 
-    pub fn selector(selector: impl Into<Cow<'static, str>>, separator: Option<Text<I>>) -> Self {
-        Self::with_content(TextContent::EntityNames {
-            selector: selector.into(),
-            separator,
-        })
-    }
-
-    pub fn keybind(keybind: impl Into<Cow<'static, str>>) -> Self {
-        Self::with_content(TextContent::Keybind {
-            keybind: keybind.into(),
-        })
-    }
-
-    pub fn nbt(
-        source: DataSource,
-        nbt: impl Into<Cow<'static, str>>,
-        interpret: bool,
-        separator: Option<Text<I>>,
-    ) -> Self {
-        Self::with_content(TextContent::Nbt {
-            nbt: nbt.into(),
-            interpret,
-            plain: false,
-            separator,
-            source,
-        })
-    }
-
     #[must_use]
     pub fn styled(mut self, style: Style<I>) -> Self {
         let Style {

@@ -1,5 +1,4 @@
 use mcrs_minecraft_command_tree::ArgumentForm;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::registry_ids::v776::command_argument_type as older;
 use mcrs_minecraft_protocol_layout::registry_ids::v777::command_argument_type::{
     CONTEXT_FLOAT_PROVIDER, CONTEXT_INT_PROVIDER, FEATURE, SLOT_SOURCE, SWING_ANIMATION,
@@ -10,6 +9,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{
     argument_id, argument_value, resource_argument, resource_id, resource_location_id,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::configuration::{CONFIGURED_FEATURE, renamed_registry, without_counterpart};
 

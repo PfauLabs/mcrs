@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::game::ClientboundKeepAlive;
 use mcrs_minecraft_protocol::game::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundChunkBatchFinished, ClientboundPing, ClientboundPlayerPosition,
 };
@@ -26,6 +26,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundMovePlayerPos, ServerboundPong,
 };
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_wire::Decode;
 
 pub const TICK: Duration = Duration::from_millis(50);
 /// A server on a loopback port that the OS picks, where every player joins in creative mode.

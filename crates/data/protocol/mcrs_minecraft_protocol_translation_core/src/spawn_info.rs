@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::translate_error::{MALFORMED, TranslateError};
 

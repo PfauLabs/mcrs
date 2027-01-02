@@ -18,8 +18,6 @@ use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::table::game_clientbound;
 use mcrs_minecraft_protocol::table::game_serverbound;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
@@ -45,6 +43,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerStatu
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerCommand;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerInput;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::names::Names;
 use crate::stack_text::hashed_stack_text;

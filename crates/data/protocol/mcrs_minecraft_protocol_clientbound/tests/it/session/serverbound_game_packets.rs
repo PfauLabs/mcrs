@@ -12,12 +12,12 @@ use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::CookieResponse;
 use mcrs_minecraft_protocol::common::ResourcePackStatus;
 use mcrs_minecraft_protocol::common::{CustomClickAction, Pong, ResourcePack, ServerboundPayload};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_protocol_serverbound::Position;
 use mcrs_minecraft_protocol_serverbound::serverbound::*;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_wire::Bounded;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use uuid::Uuid;
 
 static GOLDEN: LazyLock<String> = LazyLock::new(|| fixture("serverbound_game_packets").text());

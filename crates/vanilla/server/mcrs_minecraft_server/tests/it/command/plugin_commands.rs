@@ -25,13 +25,13 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_motion_state::{OnGround, Transform};
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNode, VanillaNodesExt};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 use std::convert::Infallible;
 use std::time::Duration as Span;
 use tokio::sync::watch;

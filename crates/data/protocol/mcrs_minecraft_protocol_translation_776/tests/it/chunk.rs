@@ -2,10 +2,11 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
+use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::driver::hop_down;
 use mcrs_minecraft_protocol_translation_core::Edits;

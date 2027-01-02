@@ -16,7 +16,8 @@ use mcrs_minecraft_protocol::game::{
     ClientboundBundleDelimiter, ClientboundKeepAlive as GameKeepAlive,
 };
 use mcrs_minecraft_protocol::table::Row;
-use mcrs_minecraft_protocol::{Encode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Packet, WritePacket};
+use mcrs_minecraft_wire::Encode;
 use tracing::warn;
 
 #[derive(Component)]

@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_health::HurtTimerCountPlugin;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
-use mcrs_minecraft_engine_player_flow::write_player;
+use mcrs_minecraft_engine_player_flow::save_player;
 use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerFileState, PlayerFood};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying,
@@ -349,6 +349,11 @@ fn the_player_file_round_trips_and_refuses_keys_outside_the_layout() {
     an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key();
 }
 
+fn save(app: &mut App, dir: &std::path::Path, player: Entity) {
+    let dat = save_player(app.world_mut(), player, CaptureCause::Autosave).unwrap();
+    write_player_dat(dir, test_profile().id, &dat).unwrap();
+}
+
 fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     let dir = temp_world_dir().unwrap();
     let written = vanilla_player();
@@ -364,7 +369,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     assert_eq!(world.get::<Slots>(player).unwrap().occupied().count(), 5);
     assert_eq!(world.get::<EnderItems>(player).unwrap().0.len(), 1);
 
-    write_player(app.world_mut(), player, CaptureCause::Autosave);
+    save(&mut app, &dir, player);
     let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
 
     assert_eq!(
@@ -427,7 +432,7 @@ fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
             .as_deref(),
         Some("red")
     );
-    write_player(app.world_mut(), player, CaptureCause::Autosave);
+    save(&mut app, &dir, player);
 
     let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
     assert!(rewritten.get("Team").is_none());

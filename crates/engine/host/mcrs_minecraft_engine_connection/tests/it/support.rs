@@ -6,11 +6,10 @@ use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::{Handshake, Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::StatusRequest;
-use mcrs_minecraft_protocol::{
-    Bounded, Decode, Encode, EncodedBody, EndpointProfile, Packet, VarInt,
-};
+use mcrs_minecraft_protocol::{EncodedBody, EndpointProfile, Packet};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Bounded, Decode, Encode, VarInt};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::time::Duration;
 

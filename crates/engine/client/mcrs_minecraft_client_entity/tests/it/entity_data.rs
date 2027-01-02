@@ -7,7 +7,6 @@ use mcrs_minecraft_entity_value::{
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{
@@ -18,6 +17,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 };
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
 use crate::{Client, add_entity};

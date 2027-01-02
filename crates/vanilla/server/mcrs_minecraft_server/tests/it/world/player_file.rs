@@ -2,7 +2,7 @@ use std::path::Path;
 
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_dimension::WorldSave;
-use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, write_player};
+use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, save_player};
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, PlayerFlying};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
@@ -66,7 +66,8 @@ pub(crate) fn a_vanilla_player_file_writes_back_equal(world: &mut World, dir: &P
         world.get::<UnreadablePlayerDat>(player).is_none(),
         "the load rejected the file"
     );
-    write_player(world, player, CaptureCause::Autosave);
+    let dat = save_player(world, player, CaptureCause::Autosave).unwrap();
+    write_player_dat(dir, id, &dat).unwrap();
     world.despawn(player);
     let output = read_player_dat(dir, id).unwrap().unwrap();
 

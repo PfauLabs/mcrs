@@ -604,7 +604,7 @@ mod tests {
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_random::QuartPos;
-    use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, quart_cell};
+    use mcrs_minecraft_random::zoom::{FiddleCache, obfuscate_seed, upscale_at};
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::BlockPos;
 
@@ -650,7 +650,7 @@ mod tests {
                             container
                                 .get_cell(x as usize, y as usize, z as usize)
                                 .unwrap(),
-                            biome(quart_cell(zoom_seed, pos)),
+                            biome(upscale_at(zoom_seed, pos, |corner| corner)),
                             "block {x},{y},{z} of section {section_y}"
                         );
                     }
@@ -699,7 +699,7 @@ mod tests {
             (0..16).any(|z| {
                 (0..16).any(|x| {
                     let pos = BlockPos::new(min.x + 4 + x, sections[0] * 16 + y, min.z + 4 + z);
-                    read(quart_cell(zoom_seed, pos), 0, rows - 1) == MARGIN
+                    read(upscale_at(zoom_seed, pos, |corner| corner), 0, rows - 1) == MARGIN
                 })
             })
         });

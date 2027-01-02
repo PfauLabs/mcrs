@@ -32,7 +32,6 @@ use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_motion_state::{BodyState, OnGround, Transform, Velocity};
 use mcrs_minecraft_nbt::Tag;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -48,6 +47,7 @@ use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsP
 use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::command::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, Kill, PlayServer, health_updates, kills, sent_to};

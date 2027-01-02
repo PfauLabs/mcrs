@@ -3,10 +3,10 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_table::DefaultItems;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};

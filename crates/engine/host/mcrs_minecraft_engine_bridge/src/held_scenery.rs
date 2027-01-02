@@ -1,10 +1,11 @@
 use bevy_ecs::message::Message;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundMapItemData, ClientboundPing, ClientboundRemoveEntities,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 use mcrs_voxel::ColumnPos;
 
 use crate::queued_packet::QueuedPacket;

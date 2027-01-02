@@ -1,10 +1,10 @@
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_chunk::{BIT_SET_WORD_BYTES, LIGHT_BIT_SETS, POSITION_BYTES};
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::{Compound, Tag};
+use mcrs_minecraft_wire::Decode;
 
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;

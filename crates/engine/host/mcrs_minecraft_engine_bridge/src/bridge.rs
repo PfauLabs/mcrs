@@ -105,10 +105,9 @@ use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_network::{MadeFrames, PacketKey, PlannedForms, SharedFrames, SharedFramesSize};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
-use mcrs_minecraft_protocol::{
-    Encode, Packet, PacketError, WritePacket, write_raw_record, write_record,
-};
+use mcrs_minecraft_protocol::{Packet, PacketError, WritePacket, write_raw_record, write_record};
 use mcrs_minecraft_protocol_translation::{Introduction, Transform};
+use mcrs_minecraft_wire::Encode;
 use std::iter::Peekable;
 use std::mem;
 use std::slice;

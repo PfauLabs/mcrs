@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_wire.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 glam.workspace = true
@@ -25,7 +26,6 @@ mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_mob_ai = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_numeric.workspace = true
-mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_replication.workspace = true

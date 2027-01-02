@@ -1,10 +1,6 @@
 use mcrs_minecraft_core::Look;
 use std::fmt;
 
-use mcrs_minecraft_attribute_key::AttributeModifier;
-use mcrs_minecraft_attribute_key::ModifierOperation;
-use mcrs_minecraft_resource::ResourceLocation;
-
 use crate::Click;
 use crate::Content;
 use crate::SlotChange;
@@ -61,18 +57,6 @@ pub struct Attribute {
     pub name: String,
     pub base: f64,
     pub modifiers: Vec<Modifier>,
-}
-
-impl Attribute {
-    pub fn parsed_modifiers(&self) -> impl Iterator<Item = AttributeModifier<'_>> + Clone {
-        self.modifiers.iter().filter_map(|modifier| {
-            Some(AttributeModifier {
-                id: ResourceLocation::read(&modifier.id).ok()?,
-                amount: modifier.amount,
-                operation: ModifierOperation::try_from(modifier.operation).ok()?,
-            })
-        })
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -266,24 +250,6 @@ impl fmt::Display for Event {
 }
 
 impl Event {
-    #[must_use]
-    pub fn is_clientbound(&self) -> bool {
-        !matches!(
-            self,
-            Self::Input(_)
-                | Self::Sprinting(_)
-                | Self::Command(_)
-                | Self::Interact(_)
-                | Self::UseItem
-                | Self::ReleaseUseItem
-                | Self::Action(_)
-                | Self::Click(_)
-                | Self::Removed(_)
-                | Self::Move(_)
-                | Self::TickEnd
-        )
-    }
-
     pub(crate) fn parse(line: &str) -> Result<Self, String> {
         let mut fields = Fields::new(line);
         let direction = fields.word("direction")?;

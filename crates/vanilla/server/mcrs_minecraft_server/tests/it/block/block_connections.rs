@@ -11,13 +11,13 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::test_registries_with;
 use mcrs_minecraft_registry_load::RegistryAdditions;
+use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use super::block_place::{Placer, on_the_ground, placer_in, use_on};

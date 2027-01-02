@@ -1,7 +1,7 @@
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::LightData;
 use mcrs_minecraft_protocol_clientbound::chunk::LightChunk;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
+use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 use std::borrow::Cow;
 
 const EMPTY_FIXTURE: &[u8] = include_bytes!("../../fixtures/clientbound_light_update_empty.bin");

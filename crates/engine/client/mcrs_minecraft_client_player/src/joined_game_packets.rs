@@ -117,7 +117,6 @@ mod tests {
     use mcrs_minecraft_particle::{BlockParticle, ParticleOptions};
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::ConnectionState;
-    use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, POSE};
     use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
@@ -126,6 +125,7 @@ mod tests {
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_resource_id::Id;
     use mcrs_minecraft_wire::BlockStateNumber;
+    use mcrs_minecraft_wire::{Encode, VarInt};
 
     fn name(text: &str) -> ResourceLocationBuf {
         ResourceLocationBuf::read(text).unwrap()

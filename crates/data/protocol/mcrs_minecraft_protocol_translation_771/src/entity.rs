@@ -1,10 +1,10 @@
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, DataEntry, DataPacket, Handled};
 use mcrs_minecraft_protocol_translation_rules::{
     Walks, map_entity_data, map_entity_value, map_particle,
 };
+use mcrs_minecraft_wire::VarInt;
 
 use crate::stack;
 

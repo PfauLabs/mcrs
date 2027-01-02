@@ -38,11 +38,6 @@ impl ShapeRegistry {
     pub fn is_empty(&self) -> bool {
         self.entries.len() <= 2
     }
-
-    #[inline]
-    pub fn entries(&self) -> &[&'static VoxelShape] {
-        &self.entries
-    }
 }
 
 fn shapes_equal(a: &VoxelShape, b: &VoxelShape) -> bool {

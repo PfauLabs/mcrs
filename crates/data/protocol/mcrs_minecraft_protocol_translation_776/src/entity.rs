@@ -1,13 +1,12 @@
 use mcrs_minecraft_protocol::RawBytes;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     CUSHION_HEIGHT_INDEX, CUSHION_RESPONSE_INDEX, CUSHION_WIDTH_INDEX,
 };
 use mcrs_minecraft_protocol_translation_core::POSITION_BYTES;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_wire::VarInt;
 
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_translation_core::{
@@ -16,6 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{
     DataEntry, DataPacket, Walks, map_entity_data, map_entity_value,
 };
+use mcrs_minecraft_wire::Decode;
 
 use crate::particle::particle;
 use crate::stack;

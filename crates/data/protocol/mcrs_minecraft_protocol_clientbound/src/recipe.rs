@@ -1,8 +1,8 @@
-use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_recipe::Ingredient;
 use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
+use mcrs_minecraft_wire::Result;
 
 use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -12,9 +12,9 @@ use mcrs_minecraft_wire::{Decode, Encode, Sink, reserved_vec};
 
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::wire::{ErrorKind, MAX_NESTING, decode_count};
 use mcrs_minecraft_protocol_field::entity::OptionalUnsignedInt;
+use mcrs_minecraft_wire::VarInt;
 
 #[derive(Clone, Debug, PartialEq, FromWire)]
 pub enum SlotDisplay<M: Refs = Resolved> {
@@ -72,7 +72,7 @@ impl<M: Refs> SlotDisplay<M> {
     }
 }
 
-impl mcrs_minecraft_protocol::Encode for SlotDisplay<Wire> {
+impl mcrs_minecraft_wire::Encode for SlotDisplay<Wire> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         self.kind().encode(out)?;
         match self {
@@ -110,7 +110,7 @@ impl mcrs_minecraft_protocol::Encode for SlotDisplay<Wire> {
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for SlotDisplay<Wire> {
+impl mcrs_minecraft_wire::Decode<'_> for SlotDisplay<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         decode_slot_display(r, MAX_NESTING)
     }
@@ -132,13 +132,13 @@ fn decode_slot_display(r: &mut &[u8], depth: u32) -> Result<SlotDisplay<Wire>> {
             component: DataComponentType::decode(r)?,
         },
         SlotDisplayType::Item => SlotDisplay::Item {
-            item: mcrs_minecraft_protocol::Decode::decode(r)?,
+            item: mcrs_minecraft_wire::Decode::decode(r)?,
         },
         SlotDisplayType::ItemStack => SlotDisplay::ItemStack {
             item: ItemValue::decode(r)?,
         },
         SlotDisplayType::Tag => SlotDisplay::Tag {
-            tag: mcrs_minecraft_protocol::Decode::decode(r)?,
+            tag: mcrs_minecraft_wire::Decode::decode(r)?,
         },
         SlotDisplayType::Dyed => SlotDisplay::Dyed {
             dye: boxed(r)?,
@@ -147,7 +147,7 @@ fn decode_slot_display(r: &mut &[u8], depth: u32) -> Result<SlotDisplay<Wire>> {
         SlotDisplayType::SmithingTrim => SlotDisplay::SmithingTrim {
             base: boxed(r)?,
             material: boxed(r)?,
-            pattern: mcrs_minecraft_protocol::Decode::decode(r)?,
+            pattern: mcrs_minecraft_wire::Decode::decode(r)?,
         },
         SlotDisplayType::WithRemainder => SlotDisplay::WithRemainder {
             input: boxed(r)?,
@@ -238,10 +238,9 @@ impl<M: Refs> RecipeDisplay<M> {
     }
 }
 
-impl mcrs_minecraft_protocol::Encode for RecipeDisplay<Wire> {
+impl mcrs_minecraft_wire::Encode for RecipeDisplay<Wire> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        self.check()
-            .map_err(mcrs_minecraft_protocol::Error::invalid)?;
+        self.check().map_err(mcrs_minecraft_wire::Error::invalid)?;
         self.kind().encode(out)?;
         match self {
             Self::CraftingShapeless {
@@ -307,7 +306,7 @@ impl mcrs_minecraft_protocol::Encode for RecipeDisplay<Wire> {
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for RecipeDisplay<Wire> {
+impl mcrs_minecraft_wire::Decode<'_> for RecipeDisplay<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let slot = |r: &mut &[u8]| SlotDisplay::decode(r);
         let display = match RecipeDisplayType::decode(r)? {
@@ -346,7 +345,7 @@ impl mcrs_minecraft_protocol::Decode<'_> for RecipeDisplay<Wire> {
         };
         display
             .check()
-            .map_err(mcrs_minecraft_protocol::Error::invalid)?;
+            .map_err(mcrs_minecraft_wire::Error::invalid)?;
         Ok(display)
     }
 }
@@ -361,7 +360,7 @@ pub struct RecipeBookEntry<M: Refs = Resolved> {
     pub flags: u8,
 }
 
-impl mcrs_minecraft_protocol::Encode for RecipeBookEntry<Wire> {
+impl mcrs_minecraft_wire::Encode for RecipeBookEntry<Wire> {
     fn encode(&self, out: &mut impl Sink) -> Result<()> {
         self.id.encode(out)?;
         self.display.encode(out)?;
@@ -372,7 +371,7 @@ impl mcrs_minecraft_protocol::Encode for RecipeBookEntry<Wire> {
     }
 }
 
-impl mcrs_minecraft_protocol::Decode<'_> for RecipeBookEntry<Wire> {
+impl mcrs_minecraft_wire::Decode<'_> for RecipeBookEntry<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(RecipeBookEntry {
             id: VarInt::decode(r)?,

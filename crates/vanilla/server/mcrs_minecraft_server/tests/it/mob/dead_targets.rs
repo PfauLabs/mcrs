@@ -4,7 +4,6 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::Tag;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
@@ -14,6 +13,7 @@ use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::command::commands::{load_stone_column, moved_to};
 use crate::host_app::{self, PlayServer};

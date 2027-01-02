@@ -8,13 +8,12 @@ use mcrs_minecraft_chunk::{
 };
 use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LONG_ARRAY_ID};
 use mcrs_minecraft_protocol::nbt::{Compound, Tag, TagRef};
-use mcrs_minecraft_protocol::{
-    ConnectionState, Decode, Encode, PacketSide, RawBytes, VarInt, VarLong,
-};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide, RawBytes};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Records, Remap, Schema, SessionState, TranslateError,
 };
+use mcrs_minecraft_wire::{Decode, Encode, VarInt, VarLong};
 use mcrs_voxel::{LocalPos, SectionPos, SectionUpdate};
 
 const PROPERTIES: &str = "Properties";

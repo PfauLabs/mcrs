@@ -1,7 +1,7 @@
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_stack_fixtures::raw_text;
-use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 fn encoded(value: &impl Encode) -> Vec<u8> {
     let mut buf = Vec::new();

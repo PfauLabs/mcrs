@@ -15,7 +15,6 @@ use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
 use mcrs_minecraft_dimension_environment::dimension_type::{DimensionTypeFile, dimension_type_of};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::Instant;
-use mcrs_minecraft_protocol::{Decode, Error};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockEntityData, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundChunksBiomes,
@@ -24,6 +23,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, unpack_light_data};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_wire::{Decode, Error};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_store::KeptSquare;

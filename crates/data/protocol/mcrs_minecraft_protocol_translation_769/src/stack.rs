@@ -8,7 +8,6 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_protocol::nbt::Budget;
 use mcrs_minecraft_protocol::nbt::NetworkTag;
-use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, MALFORMED, Malformed, Part, Remap, Remaps, RepeatedIds, TranslateError,
     id_set, mapped_id_set,
@@ -19,6 +18,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     slot_display,
 };
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::body::NBT_RULES;
 use crate::component_form::{ingredient, property, template};

@@ -3,7 +3,8 @@ use derive_more::{From, Into};
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use thiserror::Error;
 
-use crate::{ConnectionState, Decode, EndpointProfile, VarInt};
+use crate::{ConnectionState, EndpointProfile};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 pub const MAX_FRAME_BODY: usize = 2_097_151;
 
@@ -736,8 +737,8 @@ mod tests {
     use rand::{RngExt, SeedableRng};
 
     use super::*;
-    use crate::Encode;
-    use crate::VarInt;
+    use mcrs_minecraft_wire::Encode;
+    use mcrs_minecraft_wire::VarInt;
 
     #[global_allocator]
     static GLOBAL: CountingAllocator = CountingAllocator;

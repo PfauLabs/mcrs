@@ -5,11 +5,12 @@ use mcrs_minecraft_client_fixtures::Server;
 use mcrs_minecraft_client_session_fixtures::{Joined, joined, login, receive};
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundSetCarriedItem,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 fn carried_items(server: &mut Server, ticks: usize) -> Option<Vec<Vec<u16>>> {
     let mut sent = vec![Vec::new()];

@@ -1,3 +1,4 @@
+use mcrs_engine_store::{DiskRead, VersionedChunk};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -63,7 +64,6 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_nbt::{Compound, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -82,6 +82,7 @@ use mcrs_minecraft_simulation::CellWrite;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::{self, PlayServer};
@@ -646,4 +647,11 @@ pub fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
         dimension,
         SectionStage::Loaded,
     ));
+}
+
+pub fn found<C>(read: DiskRead<C>) -> Option<VersionedChunk<C>> {
+    match read {
+        DiskRead::Missing => None,
+        DiskRead::Found(chunk) | DiskRead::Recovered(chunk) => Some(chunk),
+    }
 }

@@ -52,7 +52,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::login::ServerboundHello;
     use mcrs_minecraft_protocol::uuid::Uuid;
-    use mcrs_minecraft_protocol::{Bounded, Encode};
+    use mcrs_minecraft_wire::{Bounded, Encode};
 
     use std::net::IpAddr;
 

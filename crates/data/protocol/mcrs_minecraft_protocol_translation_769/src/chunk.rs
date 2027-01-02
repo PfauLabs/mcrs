@@ -1,12 +1,13 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_chunk::WordCount;
-use mcrs_minecraft_protocol::{RawBytes, VarInt};
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, section_biomes};
+use mcrs_minecraft_wire::VarInt;
 
 use crate::state::State;
 

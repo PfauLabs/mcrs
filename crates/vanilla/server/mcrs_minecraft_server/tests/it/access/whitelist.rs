@@ -3,11 +3,11 @@ use std::path::Path;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_access::{Whitelist, WhitelistEntry};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_vanilla_access::AccessPlugin;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::host_app::PlayServer;
 use crate::support::{ADMIN, GAMEMASTER, access_server, failed, named, replies, reply, temp_file};

@@ -1,5 +1,4 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_field::EntityDataKind;
@@ -15,6 +14,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, Walks, WindowEnd, add_entity,
     entity_ref, entity_type, hidden_window, map_entity_data, map_entity_value, map_particle,
 };
+use mcrs_minecraft_wire::{Decode, VarInt, VarLong};
 
 use crate::stack;
 use crate::state::{Anger, State};

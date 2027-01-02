@@ -1,6 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_serverbound::action_id::{ATTACK_774, INTERACT_774, INTERACT_AT_774};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
@@ -9,6 +7,8 @@ use mcrs_minecraft_protocol_translation_core::{
     Frame, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::state::{InteractAt, State};
 

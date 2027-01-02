@@ -24,7 +24,6 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::{BodyState, FallDistance, OnGround, Transform};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundSetEntityMotion,
 };
@@ -40,6 +39,7 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, HealthView, PlayServer, decoded, own_decoded, sent_to};

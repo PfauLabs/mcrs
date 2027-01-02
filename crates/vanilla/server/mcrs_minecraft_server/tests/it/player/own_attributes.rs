@@ -19,9 +19,9 @@ use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::{ListRef, TagRef};
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundSetEntityData, ClientboundUpdateAttributes,
 };
@@ -33,6 +33,7 @@ use mcrs_minecraft_save::{PlayerDat, read_player_dat};
 use mcrs_minecraft_server::{
     VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin, VanillaSprintAttributePlugin,
 };
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, own_body, replicated, sent_to};
 use crate::world::world_server::OVERWORLD;

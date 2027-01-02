@@ -71,7 +71,7 @@ pub struct ClientboundUpdateEnabledFeatures<'a> {
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct TagGroup<'a> {
     pub name: ResourceLocation<'a>,
-    pub entries: Vec<crate::VarInt>,
+    pub entries: Vec<mcrs_minecraft_wire::VarInt>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -115,7 +115,10 @@ pub struct ServerboundSelectKnownPacks<'a> {
 pub struct ServerboundCustomClickAction<'a>(pub CustomClickAction<'a>);
 
 impl ServerboundCustomClickAction<'_> {
-    pub(crate) fn charge_held_nbt(&self, budget: &mut crate::nbt::Budget) -> crate::Result<()> {
+    pub(crate) fn charge_held_nbt(
+        &self,
+        budget: &mut crate::nbt::Budget,
+    ) -> mcrs_minecraft_wire::Result<()> {
         if let Some(payload) = self.0.payload {
             payload.tag().charge(budget)?;
         }

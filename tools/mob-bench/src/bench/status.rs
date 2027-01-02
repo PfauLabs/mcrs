@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::status::StatusRequest;
 use mcrs_minecraft_protocol::status::StatusResponse;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_wire::{Bounded, VarInt};
 
 pub(crate) async fn answers(address: SocketAddr) -> bool {
     let request = async {

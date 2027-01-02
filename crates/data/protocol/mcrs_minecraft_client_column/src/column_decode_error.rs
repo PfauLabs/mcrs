@@ -1,7 +1,7 @@
 use std::fmt;
 
-use mcrs_minecraft_protocol::Error;
 use mcrs_minecraft_protocol_clientbound::chunk::SectionsError;
+use mcrs_minecraft_wire::Error;
 
 #[derive(Debug)]
 #[non_exhaustive]
