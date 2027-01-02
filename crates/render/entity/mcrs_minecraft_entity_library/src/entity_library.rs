@@ -296,16 +296,12 @@ impl EntityLibrary {
         let first_cuboid = (self.cuboids.len() / 32) as u32;
         let record = ModelRecord::new(geometry, &records.cuboids, first_bone, first_cuboid)?;
         for transform in geometry.model_transforms() {
-            let linear = transform.matrix3;
-            let translation = transform.translation;
-            self.rest_bones.push([0, 1, 2].map(|row| {
-                [
-                    linear.x_axis[row],
-                    linear.y_axis[row],
-                    linear.z_axis[row],
-                    translation[row],
-                ]
-            }));
+            let rows = transform.matrix3.transpose();
+            let [x, y, z] = transform.translation.to_array();
+            self.rest_bones.push(
+                [(rows.x_axis, x), (rows.y_axis, y), (rows.z_axis, z)]
+                    .map(|(row, translation)| row.extend(translation).to_array()),
+            );
         }
         for bone in &geometry.bones {
             let entry = palette

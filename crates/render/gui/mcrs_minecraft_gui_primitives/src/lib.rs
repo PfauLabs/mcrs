@@ -3,6 +3,7 @@ mod outlined_box;
 mod sprite_draw;
 mod text_draw;
 mod texture_tile;
+mod tile_corners;
 mod tooltip;
 
 pub use background_draw::draw_background;
