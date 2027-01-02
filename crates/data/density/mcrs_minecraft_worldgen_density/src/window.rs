@@ -1,5 +1,5 @@
 use core::ops::Range;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z, Axes, run_len};
 
@@ -23,7 +23,7 @@ impl Window {
 
     pub(crate) fn column(volume: &SampleGrid, x: usize, z: usize, rows: Range<usize>) -> Self {
         let grid = SampleGrid::new(
-            IVec3::new(1, rows.len().max(1) as i32, 1),
+            UVec3::new(1, rows.len().max(1) as u32, 1),
             IVec3::new(
                 volume.block_x(x as i32),
                 volume.block_y(rows.start as i32),

@@ -7,7 +7,7 @@ use crate::program_error::{ProgramError, ScheduleError};
 use crate::window::{Window, element};
 use core::num::{NonZeroU32, NonZeroUsize};
 use core::ops::Range;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::blended::BlendedBuffers;
 use mcrs_minecraft_noise::interval::Interval;
@@ -912,7 +912,7 @@ fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i
         Axis::Y => (size.y, min.y) = (1, coordinate),
         Axis::Z => (size.z, min.z) = (1, coordinate),
     }
-    SampleGrid::new(size, min, ext.step())
+    SampleGrid::new(size.as_uvec3(), min, ext.step())
 }
 
 impl Gather {
@@ -1305,7 +1305,7 @@ impl Descent<'_> {
             probe.clear();
             probe.resize(count, 0.0);
             let span = SampleGrid::new(
-                IVec3::new(1, count as i32, 1),
+                UVec3::new(1, count as u32, 1),
                 IVec3::new(bx, min_y, bz),
                 step,
             );
@@ -1442,7 +1442,7 @@ mod tests {
     #[test]
     fn a_constant_fills_the_whole_volume() {
         let p = program(vec![Node::Constant(3.5)], vec![NO_AXES], vec![0]);
-        let v = SampleGrid::dense(IVec3::new(2, 3, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 3, 2), IVec3::ZERO);
         assert_eq!(run(&p, &v, 0), vec![3.5; 12]);
     }
 
@@ -1453,7 +1453,7 @@ mod tests {
             vec![AXIS_Y],
             vec![0],
         );
-        let v = SampleGrid::dense(IVec3::new(2, 4, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 4, 2), IVec3::ZERO);
         let out = run(&p, &v, 0);
         for c in 0..4 {
             assert_eq!(&out[c * 4..c * 4 + 4], &[0.0, 1.0, 2.0, 3.0]);
@@ -1477,7 +1477,7 @@ mod tests {
             },
         ];
         let p = program(nodes, vec![AXIS_Y, AXIS_X, AXIS_X | AXIS_Y], vec![2]);
-        let v = SampleGrid::dense(IVec3::new(2, 4, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 4, 1), IVec3::ZERO);
         let out = run(&p, &v, 0);
         assert_eq!(&out[0..4], &[0.0, 1.0, 2.0, 3.0], "x = 0 adds nothing");
         assert_eq!(&out[4..8], &[10.0, 11.0, 12.0, 13.0], "x = 1 adds 10");
@@ -1547,7 +1547,7 @@ mod tests {
             },
         ];
         let p = program(nodes, vec![AXIS_Y, AXIS_Z, AXIS_Y | AXIS_Z], vec![2]);
-        let v = SampleGrid::dense(IVec3::new(1, 2, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(1, 2, 2), IVec3::ZERO);
         let out = run(&p, &v, 0);
         assert_eq!(&out[0..2], &[0.0, 1.0], "z = 0");
         assert_eq!(&out[2..4], &[50.0, 51.0], "z = 1 adds 50");
@@ -1574,7 +1574,7 @@ mod tests {
     fn a_volume_that_is_the_cell_lattice_passes_the_input_through() {
         let p = squared_gradient_interpolated(4);
         let v = SampleGrid::new(
-            IVec3::new(3, 1, 1),
+            UVec3::new(3, 1, 1),
             IVec3::ZERO,
             GridStep::of(IVec3::new(4, 4, 4)).unwrap(),
         );
@@ -1584,7 +1584,7 @@ mod tests {
     #[test]
     fn a_volume_off_the_cell_lattice_interpolates_between_corners() {
         let p = squared_gradient_interpolated(4);
-        let v = SampleGrid::dense(IVec3::new(5, 1, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(5, 1, 1), IVec3::ZERO);
         assert_eq!(
             run(&p, &v, 0),
             vec![0.0, 4.0, 8.0, 12.0, 16.0],
@@ -1614,7 +1614,7 @@ mod tests {
             vec![AXIS_X, AXIS_Z, AXIS_X | AXIS_Z, AXIS_Z],
             vec![3],
         );
-        let v = SampleGrid::dense(IVec3::new(2, 1, 4), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 4), IVec3::ZERO);
         let out = run(&p, &v, 0);
         assert_eq!(out, vec![30.0, 30.0, 31.0, 31.0, 32.0, 32.0, 33.0, 33.0]);
     }
@@ -1630,7 +1630,7 @@ mod tests {
             },
         ];
         let p = program(nodes, vec![AXIS_Z, AXIS_Z], vec![1]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 3), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 3), IVec3::ZERO);
         assert_eq!(run(&p, &v, 0), vec![0.0, 0.0, 1.0, 1.0, 2.0, 2.0]);
     }
 
@@ -1652,7 +1652,7 @@ mod tests {
     #[test]
     fn find_top_surface_descends_to_the_first_positive_density() {
         let p = top_surface(40.0, -64);
-        let v = SampleGrid::dense(IVec3::new(1, 3, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(1, 3, 1), IVec3::ZERO);
         assert_eq!(
             run(&p, &v, 0),
             vec![0.0; 3],
@@ -1714,7 +1714,7 @@ mod tests {
         ];
         let axes = vec![AXIS_X, AXIS_Z, AXIS_Z, AXIS_Z, AXIS_X | AXIS_Z];
         let p = program(nodes, axes, vec![4]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 2), IVec3::ZERO);
         let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(
             out,
@@ -1742,7 +1742,7 @@ mod tests {
         ];
         let axes = vec![AXIS_X, AXIS_Z, AXIS_Z, AXIS_Z, AXIS_X | AXIS_Z];
         let p = program(nodes, axes, vec![4]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 2), IVec3::ZERO);
         let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(out, vec![-0.0, -0.0, -50.0, -50.0]);
         assert_never_computed(&values, &[2.5]);
@@ -1781,7 +1781,7 @@ mod tests {
             AXIS_X | AXIS_Z,
         ];
         let p = program(nodes, axes, vec![6]);
-        let v = SampleGrid::dense(IVec3::new(2, 1, 2), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 2), IVec3::ZERO);
         let (out, values) = run_tracing(&p, &v, 0);
         assert_eq!(out, vec![9.0; 4], "the selector never reaches 100");
         assert_never_computed(&values, &[50.0, 1.0, 1.5, 3.0, 3.5]);
@@ -1814,7 +1814,7 @@ mod tests {
 
     #[test]
     fn a_min_whose_left_run_never_reaches_the_right_skips_it() {
-        let v = SampleGrid::dense(IVec3::new(2, 1, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 1, 1), IVec3::ZERO);
         let (proved, values) = run_tracing(
             &min_over_a_disjoint_right(Interval::of(100.0, 200.0)),
             &v,
@@ -1845,7 +1845,7 @@ mod tests {
             Interval::exact(0.0),
         ];
         let p = program_with_ranges(nodes, axes, ranges, vec![2]);
-        let v = SampleGrid::dense(IVec3::new(1, 1, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(1, 1, 1), IVec3::ZERO);
         let (out, values) = run_tracing(&p, &v, 0);
         assert!(out[0] == 0.0 && out[0].is_sign_negative());
         assert_never_computed(&values, &[-5.0]);
@@ -1884,7 +1884,7 @@ mod tests {
         ];
         let axes = vec![NO_AXES, AXIS_Y, AXIS_Y, AXIS_Y];
         let p = program(nodes, axes, vec![3]);
-        let v = SampleGrid::dense(IVec3::new(1, 4, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(1, 4, 1), IVec3::ZERO);
         assert_eq!(run(&p, &v, 0), vec![0.0, 1.0, 2.0, 3.0]);
     }
 
@@ -1944,7 +1944,7 @@ mod tests {
 
     #[test]
     fn a_guard_that_holds_on_part_of_a_column_runs_its_subgraph_on_exactly_those_rows() {
-        let v = SampleGrid::dense(IVec3::new(2, 8, 1), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 8, 1), IVec3::ZERO);
         let cases: [(Program, [f32; 16]); 2] = [
             (
                 choice_inside_a_band_of_rows(),

@@ -1226,7 +1226,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::router::RouterBlocks;
     use crate::router_builder::RouterBuilder;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z};
     use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -1580,7 +1580,7 @@ pub(crate) mod tests {
             .unwrap()
             .router;
 
-        let volume = SampleGrid::dense(IVec3::new(1, 32, 1), IVec3::new(-25, 0, -25));
+        let volume = SampleGrid::dense(UVec3::new(1, 32, 1), IVec3::new(-25, 0, -25));
         let mut out = vec![0.0; volume.point_count()];
         let mut ws = Workspace::new();
         router.fill_roots(&mut ws, &volume, &[EROSION], &mut out);
@@ -1593,7 +1593,7 @@ pub(crate) mod tests {
             "the slice pins y, so the column is one value: {out:?}"
         );
 
-        let volume = SampleGrid::dense(IVec3::new(8, 32, 8), IVec3::new(-32, 0, -32));
+        let volume = SampleGrid::dense(UVec3::new(8, 32, 8), IVec3::new(-32, 0, -32));
         let mut out = vec![0.0; volume.point_count()];
         router.fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut out);
         let solid = out.iter().filter(|v| **v > 0.0).count();

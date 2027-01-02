@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{
@@ -37,7 +37,7 @@ impl ProbeLattice {
             min_y,
             step.z.floor_div(z) * cell.z,
         );
-        let lattice = SampleGrid::new(IVec3::new(2, rows, 2), base, step);
+        let lattice = SampleGrid::new(UVec3::new(2, rows as u32, 2), base, step);
         router.reset_cell_lattice(&mut self.lattice, &lattice);
         if self.lattice.is_empty() {
             return;
@@ -53,7 +53,7 @@ impl ProbeLattice {
                 let column = match self.columns.entry((at.x, at.z)) {
                     Entry::Occupied(entry) => entry.into_mut(),
                     Entry::Vacant(entry) => {
-                        let nodes = SampleGrid::new(IVec3::new(1, rows, 1), at, step);
+                        let nodes = SampleGrid::new(UVec3::new(1, rows as u32, 1), at, step);
                         router.fill_cell_inputs(
                             ws,
                             &nodes,

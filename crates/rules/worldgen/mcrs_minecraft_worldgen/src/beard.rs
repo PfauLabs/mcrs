@@ -455,7 +455,7 @@ fn contains_beardifier(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_density_function::Df;
@@ -657,7 +657,7 @@ mod tests {
         assert_eq!(far, Beard::default());
         assert_eq!(collect(Vec::new()).affected, None);
 
-        let grid = SampleGrid::dense(IVec3::new(16, 384, 16), IVec3::new(0, -64, 0));
+        let grid = SampleGrid::dense(UVec3::new(16, 384, 16), IVec3::new(0, -64, 0));
         assert!(!far.intersects(&grid));
         let mut out = vec![1.5; grid.point_count()];
         far.fill(&grid, &mut out, &mut BeardBuffers::default());
@@ -692,7 +692,7 @@ mod tests {
             affected: Some(cube([5, -60, -3], [9, -50, 100])),
         };
         let grid = SampleGrid::new(
-            IVec3::new(5, 49, 5),
+            UVec3::new(5, 49, 5),
             IVec3::new(0, -64, 0),
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
@@ -728,7 +728,7 @@ mod tests {
             ],
         );
         let grid = SampleGrid::new(
-            IVec3::new(5, 49, 5),
+            UVec3::new(5, 49, 5),
             IVec3::new(-4, -64, -4),
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
@@ -781,7 +781,7 @@ mod tests {
         for x in affected.min.x..=affected.max.x {
             for y in affected.min.y..=affected.max.y {
                 for z in affected.min.z..=affected.max.z {
-                    let block = SampleGrid::dense(IVec3::ONE, IVec3::new(x, y, z));
+                    let block = SampleGrid::dense(UVec3::ONE, IVec3::new(x, y, z));
                     if scanned(&beard, x, y, z) != 0.0 {
                         assert!(beard.reaches(&block), "at ({x}, {y}, {z})");
                     } else if !beard.reaches(&block) {

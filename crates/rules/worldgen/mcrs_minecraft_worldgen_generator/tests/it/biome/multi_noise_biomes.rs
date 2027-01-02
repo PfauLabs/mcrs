@@ -19,7 +19,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 
 use crate::fault::Checked;
 use crate::fault::OrFault;
@@ -436,7 +436,7 @@ fn column_quarts_sampled_alone(
     let (first, last) = (sections.min_section_y(), sections.max_section_y());
     let height = (last - first + 1) * 4;
     let volume = SampleGrid::new(
-        IVec3::new(6, height, 6),
+        UVec3::new(6, height as u32, 6),
         IVec3::new(col.x * 16 - 4, first * 16, col.z * 16 - 4),
         GridStep::of(IVec3::splat(4)).or_fault("the step is positive")?,
     );

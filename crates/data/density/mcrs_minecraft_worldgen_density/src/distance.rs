@@ -37,7 +37,7 @@ impl DistanceParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::GridStep;
 
     fn run(params: &DistanceParams, ext: SampleGrid) -> Vec<f32> {
@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn the_extent_is_walked_y_fastest_then_x_then_z() {
         let p = DistanceParams::new(0, 0, 0, DistanceMetric::Manhattan);
-        let ext = SampleGrid::new(IVec3::new(2, 2, 2), IVec3::new(1, -1, 3), GridStep::ONE);
+        let ext = SampleGrid::new(UVec3::new(2, 2, 2), IVec3::new(1, -1, 3), GridStep::ONE);
         let got = run(&p, ext);
         let mut want = Vec::new();
         for z in 3..5 {
@@ -100,7 +100,7 @@ mod tests {
     fn a_run_walks_the_column_with_the_step() {
         let p = DistanceParams::new(0, 0, 0, DistanceMetric::Manhattan);
         let ext = SampleGrid::new(
-            IVec3::new(1, 4, 1),
+            UVec3::new(1, 4, 1),
             IVec3::new(2, -8, -3),
             GridStep::of(IVec3::new(1, 4, 1)).unwrap(),
         );

@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, bail};
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_anvil::{Chunk, Heightmaps, PaletteNames, Section, write_chunk};
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_heightmap::build_column_heightmaps;
@@ -248,7 +248,7 @@ pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow
         bail!("the climate step {} is not positive", grid.step);
     };
     let volume = SampleGrid::new(
-        IVec3::new(grid.nx, 1, grid.nz),
+        UVec3::new(grid.nx as u32, 1, grid.nz as u32),
         IVec3::new(grid.x0, router.sea_level, grid.z0),
         step,
     );

@@ -1,6 +1,6 @@
 use core::num::NonZeroU32;
 
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_numeric::Divisor;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,20 +49,20 @@ pub struct SampleGrid {
 }
 
 impl SampleGrid {
-    pub fn new(size: IVec3, min_block: IVec3, step: GridStep) -> Self {
+    pub fn new(size: UVec3, min_block: IVec3, step: GridStep) -> Self {
         Self {
-            size: size.max(IVec3::ZERO),
+            size: size.as_ivec3(),
             min_block,
             step,
         }
     }
 
-    pub fn dense(size: IVec3, min_block: IVec3) -> Self {
+    pub fn dense(size: UVec3, min_block: IVec3) -> Self {
         Self::new(size, min_block, GridStep::ONE)
     }
 
     pub fn point(pos: IVec3) -> Self {
-        Self::new(IVec3::ONE, pos, GridStep::ONE)
+        Self::new(UVec3::ONE, pos, GridStep::ONE)
     }
 
     #[inline]
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn index_is_y_fastest() {
-        let v = SampleGrid::dense(IVec3::new(2, 3, 4), IVec3::ZERO);
+        let v = SampleGrid::dense(UVec3::new(2, 3, 4), IVec3::ZERO);
         assert_eq!(v.index_unchecked(0, 0, 0), 0);
         assert_eq!(v.index_unchecked(0, 1, 0), 1, "Y is contiguous");
         assert_eq!(v.index_unchecked(1, 0, 0), 3);
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn index_of_block_dense() {
-        let v = SampleGrid::dense(IVec3::new(2, 3, 4), IVec3::new(10, -64, 5));
+        let v = SampleGrid::dense(UVec3::new(2, 3, 4), IVec3::new(10, -64, 5));
         assert_eq!(v.index_of_block(10, -64, 5), Some(0));
         assert_eq!(
             v.index_of_block(11, -62, 8),
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn index_of_block_rejects_off_lattice() {
         let v = SampleGrid::new(
-            IVec3::new(2, 2, 2),
+            UVec3::new(2, 2, 2),
             IVec3::ZERO,
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn index_of_block_handles_negative_relative_coords() {
         let v = SampleGrid::new(
-            IVec3::new(2, 1, 1),
+            UVec3::new(2, 1, 1),
             IVec3::new(0, 0, 0),
             GridStep::of(IVec3::new(4, 1, 1)).unwrap(),
         );

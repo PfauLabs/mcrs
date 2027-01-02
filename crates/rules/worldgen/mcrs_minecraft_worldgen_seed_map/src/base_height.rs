@@ -1,5 +1,5 @@
 use crate::height_probe::HeightProbe;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_heightmap::HeightmapKinds;
@@ -117,7 +117,7 @@ pub(crate) fn base_column(
             states: Vec::new(),
         };
     }
-    let volume = SampleGrid::dense(IVec3::new(1, height, 1), IVec3::new(x, min_y, z));
+    let volume = SampleGrid::dense(UVec3::new(1, height as u32, 1), IVec3::new(x, min_y, z));
     density.clear();
     density.resize(volume.point_count(), 0.0);
     lattice.pin(router, ws, x, z);

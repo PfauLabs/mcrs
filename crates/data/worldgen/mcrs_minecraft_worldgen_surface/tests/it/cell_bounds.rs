@@ -106,7 +106,7 @@ fn check_root(
     let cell = step.to_ivec3();
     let height = router.noise.height.get() as i32;
     let size = lattice_size(cell, height);
-    let volume = SampleGrid::new(size, IVec3::new(0, router.noise.min_y, 0), step);
+    let volume = SampleGrid::new(size.as_uvec3(), IVec3::new(0, router.noise.min_y, 0), step);
     let mut lattice = CellLattice::default();
     let mut ws = Workspace::new();
     let mut jit = JitBuffers::default();
@@ -132,7 +132,7 @@ fn check_root(
                 let Some(bounds) = eval(&corners, origin, origin + cell - 1) else {
                     continue;
                 };
-                let dense = SampleGrid::dense(cell, origin);
+                let dense = SampleGrid::dense(cell.as_uvec3(), origin);
                 let mut density = vec![0.0f32; dense.point_count()];
                 router.fill_roots(&mut ws, &dense, &[root], &mut density);
                 for (i, &value) in density.iter().enumerate() {

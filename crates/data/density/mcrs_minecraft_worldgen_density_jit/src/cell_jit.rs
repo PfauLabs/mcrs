@@ -1,7 +1,7 @@
 use crate::cell_kernel::CellKernel;
 use crate::jit_buffers::JitBuffers;
 use core::num::NonZeroUsize;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::density_node::{Node, NodeId};
@@ -185,7 +185,7 @@ fn vertical_inputs(
 ) -> Option<Vec<f32>> {
     let mut table = vec![0.0f32; layout.vertical.len() * padded_rows];
     let grid = SampleGrid::new(
-        IVec3::new(1, i32::try_from(padded_rows).ok()?, 1),
+        UVec3::new(1, u32::try_from(padded_rows).ok()?, 1),
         IVec3::new(0, geometry.min_y, 0),
         geometry.step(),
     );

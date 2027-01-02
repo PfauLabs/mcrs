@@ -3,7 +3,7 @@ use crate::cell_lattice::{CellLattice, interpolation_hull};
 use crate::column_seeds::ColumnSeeds;
 use crate::interval_memo::{DoneIntervals, Lifetime};
 use crate::router_key::RouterKey;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::strata::{AXIS_Y, NO_AXES};
@@ -168,7 +168,7 @@ impl ColumnBound {
         let size = lattice.size();
         let top = size.y - 1;
         let plane = SampleGrid::new(
-            IVec3::new(size.x, 1, size.z),
+            UVec3::new(size.x as u32, 1, size.z as u32),
             lattice.min_block(),
             lattice.step(),
         );
@@ -417,7 +417,7 @@ mod tests {
         .expect("one axis set and one range per node");
         let cells = CellBounds::new(&program, 5);
         let lattice = SampleGrid::new(
-            IVec3::new(2, 5, 2),
+            UVec3::new(2, 5, 2),
             IVec3::ZERO,
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );

@@ -104,7 +104,7 @@ impl GradientParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::IVec3;
+    use glam::{IVec3, UVec3};
     use mcrs_minecraft_noise::sample_grid::GridStep;
 
     fn gradient(
@@ -132,7 +132,7 @@ mod tests {
     fn the_run_walks_the_extent_step() {
         let g = gradient(Axis::Y, Tiling::ClampToEdge, 0.0, 8.0, 0.0, 8.0);
         let ext = SampleGrid::new(
-            IVec3::new(1, 6, 1),
+            UVec3::new(1, 6, 1),
             IVec3::new(0, -2, 0),
             GridStep::of(IVec3::new(1, 2, 1)).unwrap(),
         );
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn a_horizontal_gradient_walks_its_own_axis() {
         let g = gradient(Axis::X, Tiling::ClampToEdge, -8.0, 8.0, -1.0, 1.0);
-        let ext = SampleGrid::new(IVec3::new(4, 1, 1), IVec3::new(-3, 40, 0), GridStep::ONE);
+        let ext = SampleGrid::new(UVec3::new(4, 1, 1), IVec3::new(-3, 40, 0), GridStep::ONE);
         assert_eq!(run(&g, ext), vec![-0.375, -0.25, -0.125, 0.0]);
     }
 
@@ -187,11 +187,11 @@ mod tests {
         let min = IVec3::new(3, -21, -7);
         let full = run(
             &g,
-            SampleGrid::new(IVec3::new(1, 6, 1), min, GridStep::of(step).unwrap()),
+            SampleGrid::new(UVec3::new(1, 6, 1), min, GridStep::of(step).unwrap()),
         );
         let head = run(
             &g,
-            SampleGrid::new(IVec3::ONE, min, GridStep::of(step).unwrap()),
+            SampleGrid::new(UVec3::ONE, min, GridStep::of(step).unwrap()),
         );
         assert_eq!(head[0], full[0]);
     }

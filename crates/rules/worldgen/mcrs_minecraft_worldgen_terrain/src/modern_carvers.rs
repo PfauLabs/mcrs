@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::climate::{
     EmptyParameterList, ParameterList, ParameterPoint, TargetPoint,
 };
@@ -272,7 +272,7 @@ impl CarverBiomeTable {
         key: SourceTileKey,
     ) -> SourceTile {
         let volume = SampleGrid::new(
-            IVec3::new(TILE, 1, TILE),
+            UVec3::new(TILE as u32, 1, TILE as u32),
             IVec3::new(key.x * TILE * 16, 0, key.z * TILE * 16),
             SOURCE_TILE_STEP,
         );
@@ -876,7 +876,7 @@ mod tests {
 
     #[test]
     fn a_beta_source_runs_the_carvers_of_its_palette_biome() {
-        use glam::IVec3;
+        use glam::{IVec3, UVec3};
         use mcrs_minecraft_biome::source::{BiomeSource, beta_biome_from_climate};
         use mcrs_minecraft_noise::sample_grid::SampleGrid;
         use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
@@ -914,7 +914,7 @@ mod tests {
         for source_x in (-64..64).step_by(7) {
             for source_z in (-64..64).step_by(5) {
                 let volume = SampleGrid::new(
-                    IVec3::ONE,
+                    UVec3::ONE,
                     IVec3::new(source_x * 16, 0, source_z * 16),
                     GridStep::ONE,
                 );

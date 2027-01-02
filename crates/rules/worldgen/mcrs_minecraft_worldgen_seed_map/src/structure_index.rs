@@ -8,7 +8,7 @@ use std::num::NonZeroU32;
 use std::ops::Range;
 use std::sync::Arc;
 
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_biome::climate::TargetPoint;
 use mcrs_minecraft_chunk::VoxelId;
@@ -697,7 +697,7 @@ fn plane_admits(
 ) -> Vec<bool> {
     let cells = (side * side) as usize;
     let volume = SampleGrid::new(
-        IVec3::new(side, 1, side),
+        UVec3::new(side as u32, 1, side as u32),
         IVec3::new(quart_x * 4, 0, quart_z * 4),
         QUART_STEP,
     );
@@ -779,7 +779,7 @@ impl SiteWorld for View<'_> {
         };
         let cells = (max_quart_y - min_quart_y + 1) as usize;
         let volume = SampleGrid::new(
-            IVec3::new(1, cells as i32, 1),
+            UVec3::new(1, cells as u32, 1),
             IVec3::new((x >> 2) * 4, min_quart_y * 4, (z >> 2) * 4),
             QUART_STEP,
         );
@@ -817,7 +817,7 @@ impl SiteWorld for View<'_> {
         };
         let size = hi - lo + IVec3::ONE;
         let cells = (size.x * size.y * size.z) as usize;
-        let volume = SampleGrid::new(size, lo * 4, QUART_STEP);
+        let volume = SampleGrid::new(size.as_uvec3(), lo * 4, QUART_STEP);
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
             .terrain

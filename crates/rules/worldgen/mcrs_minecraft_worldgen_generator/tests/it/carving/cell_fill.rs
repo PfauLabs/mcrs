@@ -1,7 +1,7 @@
 use crate::bare_fill::fill_bare;
 use crate::fault::Checked;
 use crate::fault::OrFault;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_volume::ColumnLayout;
@@ -57,7 +57,7 @@ fn cell_elimination_matches_the_block_by_block_fill() {
 
     for section_y in layout.section_ys() {
         let volume = SampleGrid::dense(
-            IVec3::splat(16),
+            UVec3::splat(16),
             IVec3::new(section_x * 16, section_y * 16, section_z * 16),
         );
         let mut density = vec![0.0f32; volume.point_count()];
@@ -170,7 +170,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         let mut barrier = point_barrier(terrain, &mut barrier_ws);
         for section_y in layout.section_ys() {
             let volume = SampleGrid::dense(
-                IVec3::splat(16),
+                UVec3::splat(16),
                 IVec3::new(col.x * 16, section_y * 16, col.z * 16),
             );
             let mut density = vec![0.0f32; volume.point_count()];

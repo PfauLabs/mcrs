@@ -1,4 +1,4 @@
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -39,7 +39,7 @@ const COLUMNS: [(i32, i32); 3] = [(0, 0), (52, 36), (-118, -119)];
 
 fn column_volume(terrain: &NoiseTerrain, chunk_x: i32, chunk_z: i32) -> SampleGrid {
     SampleGrid::dense(
-        IVec3::new(16, terrain.router.noise.height.get() as i32, 16),
+        UVec3::new(16, terrain.router.noise.height.get(), 16),
         IVec3::new(chunk_x * 16, terrain.router.noise.min_y, chunk_z * 16),
     )
 }
@@ -57,7 +57,7 @@ fn a_surface_level_does_not_depend_on_the_volume_around_it() {
     let mut compared = 0usize;
     for (chunk_x, chunk_z) in COLUMNS {
         let grid = SampleGrid::new(
-            IVec3::new(27, 1, 19),
+            UVec3::new(27, 1, 19),
             IVec3::new(chunk_x * 16 - 48, 0, chunk_z * 16 - 16),
             GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
         );

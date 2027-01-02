@@ -5,7 +5,7 @@ use crate::op::{Op, VeinId};
 use crate::residual::{Fill, GradientFill, Residual, Segment};
 use crate::settled_state::SettledState;
 use crate::vein_grid::VeinGrid;
-use glam::IVec3;
+use glam::{IVec3, UVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -258,7 +258,7 @@ where
         program.fold_biomes(biomes, &mut scratch.folded);
         program.plan_folded_jumps(&scratch.folded, &mut scratch.folded_jumps);
 
-        let preliminary = SampleGrid::dense(IVec3::new(16, 1, 16), IVec3::new(block_x, 0, block_z));
+        let preliminary = SampleGrid::dense(UVec3::new(16, 1, 16), IVec3::new(block_x, 0, block_z));
         scratch.preliminary.clear();
         scratch.preliminary.resize(preliminary.point_count(), 0.0);
         router.fill_roots(
@@ -269,7 +269,7 @@ where
         );
 
         let veins = SampleGrid::dense(
-            IVec3::new(16, (top - min_y + 1).max(1), 16),
+            UVec3::new(16, (top - min_y + 1).max(1) as u32, 16),
             IVec3::new(block_x, min_y, block_z),
         );
         plan_veins(router, program, scratch, &veins);
@@ -1286,7 +1286,11 @@ where
         let cell_min = min + IVec3::new(cx, cy, cz) * layout.grid.cell();
         let cell_max = cell_min + layout.grid.cell() - 1;
 
-        let lattice = SampleGrid::new(layout.grid.size() + IVec3::ONE, min, layout.grid.step());
+        let lattice = SampleGrid::new(
+            (layout.grid.size() + IVec3::ONE).as_uvec3(),
+            min,
+            layout.grid.step(),
+        );
         self.pin_vein_lattice(vein, bounds, lattice);
         if self.vein_row_closed(layout, bounds, &lattice, cy) {
             if let Some(cell) = self.scratch.vein_cells.get_mut(slot) {
@@ -1412,7 +1416,11 @@ where
         cz: i32,
     ) {
         let dense = SampleGrid::dense(
-            IVec3::new(layout.grid.cell().x, rows, layout.grid.cell().z),
+            UVec3::new(
+                layout.grid.cell().x as u32,
+                rows as u32,
+                layout.grid.cell().z as u32,
+            ),
             cell_min,
         );
         self.scratch.cell_density.clear();
@@ -1837,7 +1845,7 @@ mod tests {
             let veins = (0..).map_while(|index| material.vein(index)).zip(&layouts);
             for ((vein, layout), seen) in veins.zip(&mut positive) {
                 let grid = SampleGrid::new(
-                    IVec3::new(8, height, 8),
+                    UVec3::new(8, height as u32, 8),
                     IVec3::new(block_x, min_y, block_z),
                     GridStep::of(IVec3::new(2, 1, 2)).unwrap(),
                 );
