@@ -1,7 +1,11 @@
+use std::sync::mpsc;
+
+use bevy_app::{App, Last, Plugin};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::With;
+use bevy_ecs::prelude::{Query, Res, Resource, With};
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
@@ -34,7 +38,23 @@ enum Ticking {
     Step(ClientboundTickingStep),
 }
 
-fn start() -> PlayServer {
+#[derive(Resource, Clone)]
+struct PigHeights(mpsc::Sender<f64>);
+
+impl Plugin for PigHeights {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.clone());
+        app.add_systems(Last, note_pig_height);
+    }
+}
+
+fn note_pig_height(pigs: Query<&Transform, With<Contacts>>, heights: Res<PigHeights>) {
+    if let Some(pig) = pigs.iter().next() {
+        let _ = heights.0.send(pig.translation.y);
+    }
+}
+
+fn start() -> (PlayServer, mpsc::Receiver<f64>) {
     let mut app = host_app::make_host_app();
     app.insert_resource(TickPace::new(20));
     app.add_plugins(ServerStateHostPlugin);
@@ -45,7 +65,9 @@ fn start() -> PlayServer {
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(ServerStateCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
-    PlayServer::start(app, &[(OPERATOR, 4)], 0)
+    let (sent, heights) = mpsc::channel();
+    app.add_dimension_plugin(PigHeights(sent));
+    (PlayServer::start(app, &[(OPERATOR, 4)], 0), heights)
 }
 
 fn ticks(server: &mut PlayServer, operator: Entity, count: usize) -> Vec<PacketPayload> {
@@ -90,21 +112,15 @@ fn ticking(packets: Vec<PacketPayload>) -> Vec<Ticking> {
         .collect()
 }
 
-fn snapshot(server: &mut PlayServer) -> (i64, f64) {
+fn snapshot(server: &PlayServer, heights: &mpsc::Receiver<f64>) -> (i64, f64) {
     let game_time = server.app.world().resource::<GameTime>().0;
-    let world = server.world();
-    let pig = world
-        .query_filtered::<&Transform, With<Contacts>>()
-        .iter(world)
-        .map(|transform| transform.translation.y)
-        .next()
-        .expect("the pig exists");
+    let pig = heights.try_iter().last().expect("the pig exists");
     (game_time, pig)
 }
 
 #[test]
 fn a_frozen_game_stops_time_and_mobs_until_a_step_runs_them() {
-    let mut server = start();
+    let (mut server, heights) = start();
     queue_stone_column(&server, 0, 0);
     let (operator, _) = server.join(OPERATOR, "op");
     run(&mut server, operator, "summon minecraft:pig 4 100 4");
@@ -147,9 +163,13 @@ fn a_frozen_game_stops_time_and_mobs_until_a_step_runs_them() {
         ],
         "a join receives the frozen state and the steps"
     );
-    let frozen = snapshot(&mut server);
+    let frozen = snapshot(&server, &heights);
     ticks(&mut server, operator, 5);
-    assert_eq!(snapshot(&mut server), frozen, "nothing moves while frozen");
+    assert_eq!(
+        snapshot(&server, &heights),
+        frozen,
+        "nothing moves while frozen"
+    );
 
     let (keys, packets) = run(&mut server, operator, "tick step 3");
     assert_eq!(keys, ["commands.tick.step.success"]);
@@ -158,7 +178,7 @@ fn a_frozen_game_stops_time_and_mobs_until_a_step_runs_them() {
         [Ticking::Step(ClientboundTickingStep { steps: VarInt(3) })]
     );
     ticks(&mut server, operator, 4);
-    let (game_time, pig) = snapshot(&mut server);
+    let (game_time, pig) = snapshot(&server, &heights);
     assert_eq!(game_time, frozen.0 + 3, "a step of 3 runs 3 ticks");
     assert!(pig < frozen.1, "the pig falls during the step");
 
@@ -185,7 +205,7 @@ fn a_frozen_game_stops_time_and_mobs_until_a_step_runs_them() {
         ]
     );
     run(&mut server, operator, "tick unfreeze");
-    let before = snapshot(&mut server).0;
+    let before = snapshot(&server, &heights).0;
     ticks(&mut server, operator, 2);
-    assert_eq!(snapshot(&mut server).0, before + 2, "time runs again");
+    assert_eq!(snapshot(&server, &heights).0, before + 2, "time runs again");
 }

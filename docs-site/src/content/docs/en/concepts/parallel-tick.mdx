@@ -117,7 +117,7 @@ The project sorts determinism into three tiers:[^367]
 | Independent of the scheduler | The same inputs give the same tick regardless of thread order | Everything else |
 | Free | Any order is allowed | Entities and systems that share no written data |
 
-Two checks hold this today. The first is the two tests of `tick_determinism.rs`. They tick one dimension for 46 ticks in each run. The world runs inline, on a thread of its own or on the pool, and each of these runs with `MCRS_DIMENSION_EXECUTOR=single` and with `multi`. Every run is compared with the inline `single` run. A test hashes selected section, column, light, block-entity and player-position state after every tick and fails at the first tick where the hashes differ.
+Two checks hold this today. The first is the two tests of `tick_determinism.rs`. They hash selected section, column, light, block-entity and player-position state of one dimension. Two inline runs of 46 ticks, one with `MCRS_DIMENSION_EXECUTOR=single` and one with `multi`, must give the same hash after every tick. On a thread of its own or on the pool, background work lands on different ticks, so those runs are compared with the inline `single` run after each group of actions, once the world has settled.
 
 The scene has one player who moves and a few block changes. It has no mob, no item, no death, no respawn and no falling block. The goal is the same result on any number of threads, and these tests do not show it for those parts.
 

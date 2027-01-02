@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::support::{give_effect, set_game_mode, test_item_table, test_registries};
-use bevy_app::FixedFirst;
+use bevy_app::{App, FixedFirst};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Res, ResMut, Resource};
 use bevy_math::DVec3;
@@ -11,6 +11,7 @@ use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_engine_bus::{ColumnRequest, ColumnVersion, PacketPayload, SubscriptionId};
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
@@ -65,6 +66,10 @@ struct ObservedSwing {
 }
 
 fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
+    start_in(swing_app(), dimensions)
+}
+
+fn swing_app() -> App {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.insert_resource(CommandLimits(Limits::default()));
@@ -84,6 +89,10 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
         VanillaSwingPlugin,
         VanillaCommandsPlugin,
     ));
+    app
+}
+
+fn start_in(app: App, dimensions: &[(&str, &str)]) -> PlayServer {
     let mut server = PlayServer::start_in(app, dimensions, &[(ALICE, 2)], 0);
     server.leave_missing_columns_unanswered(server.dim);
     queue_stone_column(&server, 0, 0);
@@ -474,10 +483,12 @@ fn note_subscriptions(requests: Res<ColumnRequests>, mut noted: ResMut<Subscript
 
 #[test]
 fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
-    let mut server = start_swing_server(&[("minecraft:overworld", "minecraft:overworld")]);
-    let sub_app = host_app::sub_app(&mut server.app, server.dim);
-    sub_app.init_resource::<Subscriptions>();
-    sub_app.add_systems(FixedFirst, note_subscriptions);
+    let mut app = swing_app();
+    app.add_dimension_plugin(|app: &mut App| {
+        app.init_resource::<Subscriptions>();
+        app.add_systems(FixedFirst, note_subscriptions);
+    });
+    let mut server = start_in(app, &[("minecraft:overworld", "minecraft:overworld")]);
     let pair = join_pair(&mut server);
     server.queue(pair.alice, &ServerboundPlayerLoaded);
     let dim = server.dim;

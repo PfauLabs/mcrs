@@ -168,6 +168,7 @@ mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_region_disk.workspace = true
+mcrs_minecraft_volume_paletted.workspace = true
 mcrs_engine_store.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }

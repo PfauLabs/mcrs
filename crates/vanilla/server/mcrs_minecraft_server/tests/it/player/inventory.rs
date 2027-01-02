@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crate::support::test_item_table;
-use bevy_app::{FixedUpdate, Update};
+use bevy_app::{App, FixedUpdate, Update};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
@@ -11,10 +11,11 @@ use bevy_math::DVec3;
 use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::Departing;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_columns::SaveRequest;
-use mcrs_minecraft_engine_dimension::WorldSave;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, WorldSave};
 use mcrs_minecraft_engine_inventory_menu::{HolderMenus, MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -41,6 +42,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };
+use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{PlayerDat, player_dat_path, read_player_dat};
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
@@ -94,6 +96,10 @@ const fn pick_up(slot: i16, button: u8) -> Sent {
 }
 
 fn start(dimensions: &[(&str, &str)]) -> PlayServer {
+    start_with(inventory_app(), dimensions)
+}
+
+fn inventory_app() -> App {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
@@ -101,6 +107,10 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
     ));
+    app
+}
+
+fn start_with(app: App, dimensions: &[(&str, &str)]) -> PlayServer {
     let server = PlayServer::start_in(app, dimensions, &[], 0);
     queue_stone_column(&server, 0, 0);
     server
@@ -627,8 +637,24 @@ enum AtClose {
 #[test]
 fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
     for at_close in [AtClose::Inside, AtClose::Arriving] {
-        let mut server = start(&[OVERWORLD, THE_END]);
         let uuid = Uuid::new_v4();
+        let save_dir = std::env::temp_dir().join(format!("mcrs-inventory-close-{uuid}"));
+        std::fs::create_dir_all(&save_dir).unwrap();
+        let closing = match at_close {
+            AtClose::Inside => OVERWORLD.0,
+            AtClose::Arriving => THE_END.0,
+        };
+        let mut app = inventory_app();
+        let save = WorldSave(save_dir.clone());
+        app.add_dimension_plugin_to(
+            closing
+                .parse::<ResourceKeyBuf<Dimension>>()
+                .expect("a valid dimension id"),
+            move |app: &mut App| {
+                app.insert_resource(save.clone());
+            },
+        );
+        let mut server = start_with(app, &[OVERWORLD, THE_END]);
         let anchor = join(&mut server, uuid, &file(&[at(0, Item::Stone, 5)]));
         send(&mut server, anchor, pick_up(36, 0));
         let (_, held) = server.ticks_to_player(anchor, 2, move |world, player| {
@@ -642,15 +668,7 @@ fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
         server.connect(anchor);
         assert_eq!(held, [at(0, Item::Stone, 5)]);
 
-        let closing = match at_close {
-            AtClose::Inside => server.dim,
-            AtClose::Arriving => label_of(&server.app, THE_END.0),
-        };
-        let save_dir = std::env::temp_dir().join(format!("mcrs-inventory-close-{uuid}"));
-        std::fs::create_dir_all(&save_dir).unwrap();
-        server
-            .world_in(closing)
-            .insert_resource(WorldSave(save_dir.clone()));
+        let closing = label_of(&server.app, closing);
         server.app.world_mut().despawn(closing);
 
         server.ticks_all(1);

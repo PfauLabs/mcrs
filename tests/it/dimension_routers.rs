@@ -1,10 +1,10 @@
-use bevy_app::{App, PluginGroup};
+use bevy_app::{App, Plugin, PluginGroup};
 use bevy_ecs::query::With;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
-use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_cells::DimSubAppHandle;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, RunningDimensions};
 use mcrs_minecraft_engine_dimensions::StartList;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, runner};
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -16,6 +16,7 @@ use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_worldgen_seed_map::SeedMap;
+use std::sync::mpsc;
 use std::time::Duration;
 
 fn start_list_is_open(app: &App) -> bool {
@@ -27,33 +28,47 @@ fn start_list_is_open(app: &App) -> bool {
 fn playing(plugins: impl PluginGroup) -> App {
     let mut app = App::new();
     app.add_plugins(plugins);
+    play(&mut app);
+    app
+}
+
+fn play(app: &mut App) {
     app.finish();
     app.cleanup();
 
     let mut reached_playing = false;
     for _ in 0..20_000 {
         app.update();
-        runner::between_ticks(&mut app);
+        runner::between_ticks(app);
         let plays = **app.world().resource::<State<AppState>>() == AppState::Playing;
-        if plays && start_list_is_open(&app) {
+        if plays && start_list_is_open(app) {
             reached_playing = true;
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
     }
     assert!(reached_playing, "the server never opened its start list");
-    app
 }
 
-fn assert_plans_without_structures(mut app: App) {
-    let mut cells = app.world_mut().resource_mut::<DimCells>();
-    let live: Vec<bool> = cells
-        .sub_apps_mut()
-        .map(|dimension| {
-            let seed_map = dimension.world().resource::<SeedMap>();
-            seed_map.index().has_live_sets()
-        })
-        .collect();
+#[derive(Clone)]
+struct ReportsLiveSets(mpsc::Sender<bool>);
+
+impl Plugin for ReportsLiveSets {
+    fn build(&self, _: &mut App) {}
+
+    fn cleanup(&self, app: &mut App) {
+        let seed_map = app.world().resource::<SeedMap>();
+        let _ = self.0.send(seed_map.index().has_live_sets());
+    }
+}
+
+fn assert_plans_without_structures(plugins: impl PluginGroup) {
+    let (report, live) = mpsc::channel();
+    let mut app = App::new();
+    app.add_plugins(plugins);
+    app.add_dimension_plugin(ReportsLiveSets(report));
+    play(&mut app);
+    let live: Vec<bool> = live.try_iter().collect();
     assert_eq!(live, [false; 3]);
 }
 
@@ -84,14 +99,14 @@ fn a_saved_world_without_structures_plans_none() {
         structures: StructureGeneration::On,
         ..Default::default()
     };
-    assert_plans_without_structures(playing(plugins));
+    assert_plans_without_structures(plugins);
     std::fs::remove_dir_all(world).unwrap();
 }
 
 #[test]
 fn a_server_without_the_structures_plugin_plans_none() {
     let plugins = MinecraftServerPlugins::embedded().build();
-    assert_plans_without_structures(playing(plugins.disable::<StructuresPlugin>()));
+    assert_plans_without_structures(plugins.disable::<StructuresPlugin>());
 }
 
 #[test]

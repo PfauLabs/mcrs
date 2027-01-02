@@ -4,11 +4,12 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
-use bevy_app::App;
+use bevy_app::{App, Last, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use bevy_state::state::State;
@@ -16,6 +17,7 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::{ChunkBlocks, SectionStates};
+use mcrs_minecraft_dimension_job_fixtures::TickEndJobs;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
@@ -367,7 +369,17 @@ pub enum Out {
 #[derive(Resource, Default)]
 pub struct Captured(pub Vec<Out>);
 
-pub fn capture(
+#[derive(Clone)]
+pub struct CapturePlugin;
+
+impl Plugin for CapturePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Captured>();
+        app.add_systems(Last, capture.before(TickEndJobs));
+    }
+}
+
+fn capture(
     mut packets: MessageReader<OutboundPlayerPacket>,
     mut changes: MessageReader<ColumnChange>,
     mut acks: MessageReader<BlockActionAck>,

@@ -1,11 +1,10 @@
 use crate::support::test_item_table;
 use crate::support::write_block;
-use bevy_app::{App, Last};
+use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Commands, ResMut};
 use bevy_ecs::world::World;
 use bevy_math::{DVec3, IVec3};
@@ -14,10 +13,11 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::BlockStateData;
 use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_dimension_job_fixtures::{JobAnswer, TickEndJobs};
+use mcrs_minecraft_dimension_job_fixtures::JobAnswer;
 use mcrs_minecraft_engine_block::{BlockBreak, BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
@@ -44,7 +44,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{
-    Captured, Out, WATCHER, add_section, capture, hears, rows_hold, run_case, standalone_corpus,
+    CapturePlugin, Out, WATCHER, add_section, hears, rows_hold, run_case, standalone_corpus,
     take_captured, ticks,
 };
 
@@ -67,13 +67,9 @@ pub(super) struct Breaker {
     pub(super) dimension: Entity,
 }
 
-fn start(app: App) -> PlayServer {
-    let mut server = PlayServer::start(app, &[], 0);
-    let dim = server.dim;
-    let sub_app = host_app::sub_app(&mut server.app, dim);
-    sub_app.init_resource::<Captured>();
-    sub_app.add_systems(Last, capture.before(TickEndJobs));
-    server
+fn start(mut app: App) -> PlayServer {
+    app.add_dimension_plugin(CapturePlugin);
+    PlayServer::start(app, &[], 0)
 }
 
 pub(super) fn server() -> PlayServer {

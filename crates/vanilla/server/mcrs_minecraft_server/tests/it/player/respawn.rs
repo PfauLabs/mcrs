@@ -1311,11 +1311,12 @@ fn a_dead_player_cannot_act_until_its_respawn_and_the_load_window_after_it() {
             VanillaEntityAttributesPlugin,
             VanillaRespawnPlugin::default(),
         ));
+        app.add_dimension_plugin(|app: &mut App| {
+            app.init_resource::<Acks>();
+            app.add_systems(Last, capture_acks.before(TickEndJobs));
+        });
         let mut server = PlayServer::start(app, &[(PLAYER, 2)], 0);
         queue_stone_column(&server, 0, 0);
-        let sub_app = host_app::sub_app(&mut server.app, server.dim);
-        sub_app.init_resource::<Acks>();
-        sub_app.add_systems(Last, capture_acks.before(TickEndJobs));
         let (anchor, _) = join_dying(&mut server, dying);
         let session = server.session_of(anchor).unwrap();
         let health = server.at_tick_start(move |world| {
