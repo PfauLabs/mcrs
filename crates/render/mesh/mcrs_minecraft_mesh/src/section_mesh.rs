@@ -1,7 +1,11 @@
-use crate::biome_tint::{BiomeTint, BlockColors};
+use crate::biome_tint::{BiomeTint, BlendLayers, BlockColors};
+use crate::cells::{Cells, Section, emits_nothing};
 use crate::connectivity::{self, Connectivity};
+use crate::fluid::FluidSurfaces;
+use crate::model::block_models;
+use crate::model_groups::ModelGroups;
 use crate::quad_sink::{PendingGroup, Sink, WORDS_PER_QUAD};
-use crate::scratch::{OutputSizes, Scratch};
+use crate::sweep::{FaceSource, Greedy};
 use mcrs_minecraft_client_options::BlendRadius;
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_block::block::BlockInfo;
@@ -36,7 +40,40 @@ impl SectionMesh {
     }
 }
 
+pub struct Scratch {
+    cells: Cells,
+    fluids: FluidSurfaces,
+    greedy: Greedy,
+    models: ModelGroups,
+    blend: BlendLayers,
+    output: OutputSizes,
+}
+
+#[derive(Copy, Clone, Default)]
+struct OutputSizes {
+    greedy: usize,
+    models: usize,
+    groups: usize,
+}
+
+impl Default for Scratch {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Scratch {
+    pub(crate) fn new() -> Self {
+        Self {
+            cells: Cells::new(),
+            fluids: FluidSurfaces::new(),
+            greedy: Greedy::new(),
+            models: ModelGroups::default(),
+            blend: BlendLayers::new(),
+            output: OutputSizes::default(),
+        }
+    }
+
     pub fn mesh_section(
         &mut self,
         world: &(impl BlockVolume + LightVolume + BiomeVolume),
@@ -51,9 +88,7 @@ impl Scratch {
         smooth_light: SmoothLight,
         shade: CardinalLight,
     ) -> SectionMesh {
-        self.smooth_light = smooth_light;
-        self.shade = shade;
-        if Self::emits_nothing(world, catalog, section) {
+        if emits_nothing(world, catalog, section) {
             return SectionMesh {
                 section,
                 greedy: Vec::new(),
@@ -65,7 +100,8 @@ impl Scratch {
                 connectivity: connectivity::OPEN,
             };
         }
-        self.load(world, catalog, section.map(|n| n * SECTION_SIZE as i32));
+        self.cells
+            .load(world, catalog, section.map(|n| n * SECTION_SIZE as i32));
 
         let hint = self.output;
         let mut sink = Sink {
@@ -75,23 +111,29 @@ impl Scratch {
             slot,
         };
 
-        let colors = BlockColors::new(
-            world,
-            biomes,
-            unknown_biome,
-            blend_radius,
-            SectionPos::new(section[0], section[1], section[2]),
-        );
-        self.section_faces.clear();
-        self.palette.clear();
+        let section_at = SectionPos::new(section[0], section[1], section[2]);
+        let input = Section {
+            cells: &self.cells,
+            catalog,
+            colors: BlockColors::new(world, biomes, unknown_biome, blend_radius, section_at),
+            smooth_light,
+            shade,
+        };
+        self.greedy.clear();
         self.blend.clear();
-        self.fluid_surfaces();
-        self.greedy_cubes(catalog, &colors, &mut sink);
-        self.greedy_fluids(catalog, &colors, &mut sink);
+        self.models.clear();
+        self.fluids.find(&self.cells);
+        for face in 0..6 {
+            self.greedy
+                .sweep(&input, &mut self.blend, &mut sink, FaceSource::Cubes, face);
+        }
+        self.fluids
+            .sweep(&input, &mut self.blend, &mut self.greedy, &mut sink);
 
-        self.block_models(catalog, &colors);
-        self.fluid_models(catalog, &colors);
-        self.emit_models(&mut sink);
+        block_models(&input, &mut self.blend, &mut self.models);
+        self.fluids
+            .models(&input, &mut self.blend, &mut self.models);
+        self.models.emit(&mut sink);
 
         let mut groups = Vec::with_capacity(sink.groups.len());
         let mut draws = [SectionDraw::default(); DrawKind::COUNT];
@@ -115,19 +157,15 @@ impl Scratch {
             models: sink.models.len(),
             groups: sink.groups.len(),
         };
-        let palette_faces = self.palette.face_count();
-        let mut faces = Vec::with_capacity(palette_faces + self.section_faces.len());
-        faces.extend(self.palette.faces());
-        faces.extend_from_slice(&self.section_faces);
         SectionMesh {
             section,
             greedy: sink.greedy,
-            faces,
-            palette_faces: palette_faces as u32,
+            faces: self.greedy.faces(),
+            palette_faces: self.greedy.palette_faces() as u32,
             models: sink.models,
             groups,
             draws,
-            connectivity: connectivity::connectivity(&self.occludes),
+            connectivity: connectivity::connectivity(&self.cells.occludes),
         }
     }
 }
@@ -360,7 +398,7 @@ mod tests {
     }
 
     fn unpack_bounds(bounds: u32) -> ([f32; 3], [f32; 3]) {
-        let get = |field: Field| field.get(u64::from(bounds)) as f32 - MODEL_OVERHANG;
+        let get = |field: Field<5>| field.get(u64::from(bounds)) as f32 - MODEL_OVERHANG;
         (
             [get(BOUNDS_LO_X), get(BOUNDS_LO_Y), get(BOUNDS_LO_Z)],
             [get(BOUNDS_HI_X), get(BOUNDS_HI_Y), get(BOUNDS_HI_Z)],
@@ -756,9 +794,9 @@ mod tests {
             .greedy
             .iter()
             .filter_map(|quad| {
-                let get = |field: Field| field.get(u64::from(quad[field.word as usize])) as i32;
-                let [n, n_positive, u, u_positive, v, v_positive] =
-                    face_axes(get(QUAD_FACE) as usize);
+                let get = |field: Field<5>| field.get(u64::from(quad[field.word as usize])) as i32;
+                let face = QUAD_FACE.get(u64::from(quad[QUAD_FACE.word as usize]));
+                let [n, n_positive, u, u_positive, v, v_positive] = face_axes(face as usize);
                 let mut block = [get(QUAD_X), get(QUAD_Y), get(QUAD_Z)];
                 block[usize::from(n)] -= i32::from(n_positive);
                 block[usize::from(u)] -= 1 - i32::from(u_positive);
@@ -790,7 +828,7 @@ mod tests {
             .fold(0, |color, vertex| {
                 let low = MODEL_TINT.get(u64::from(vertex[MODEL_TINT.word as usize]));
                 let high = MODEL_TINT_HIGH.get(u64::from(vertex[MODEL_TINT_HIGH.word as usize]));
-                color << 6 | (high << MODEL_TINT.bits | low) as u32
+                color << 6 | (high << MODEL_TINT.bits() | low) as u32
             })
     }
 }

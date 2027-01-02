@@ -1,14 +1,281 @@
-use crate::quad_sink::axis_mut;
+use crate::biome_tint::BlendLayers;
+use crate::cells::{AxisColumns, Cells, Section, cell, column_index, section_cell};
+use crate::cube::cube_face;
+use crate::fluid::{FluidSurfaces, group_face};
+use crate::quad_sink::{Sink, axis_mut};
+use crate::tint_palette::TintPalette;
 use mcrs_minecraft_mesh_block::block::face_axes;
-use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
-    QUAD_DROP, QUAD_FACE, QUAD_FACE_BASE, QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS, QUAD_X, QUAD_Y,
-    QUAD_Z,
+    FACE_TINT, FACE_WORDS, QUAD_DROP, QUAD_FACE, QUAD_FACE_BASE, QUAD_FLUID, QUAD_H, QUAD_W,
+    QUAD_WORDS, QUAD_X, QUAD_Y, QUAD_Z, SECTION_SIZE, Value,
 };
+use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_mesh_format::tint::Tint;
+use mcrs_minecraft_volume::BiomeVolume;
 
 pub(super) const PASS_KEY_BITS: u8 = 2;
-pub(super) const PASS_KEY: u8 = (1 << PASS_KEY_BITS) - 1;
+const PASS_KEY: u8 = (1 << PASS_KEY_BITS) - 1;
 pub(super) const FLUID_KEY: u8 = 1 << 7;
+
+const GRID: usize = SECTION_SIZE * SECTION_SIZE;
+
+pub(super) struct Face {
+    pub(super) key: u8,
+    pub(super) tint: Tint,
+    pub(super) tint_at: [i32; 3],
+    pub(super) words: [u32; FACE_WORDS],
+}
+
+#[derive(Copy, Clone)]
+pub(super) enum FaceSource<'a> {
+    Cubes,
+    Fluid {
+        surfaces: &'a FluidSurfaces,
+        kind: usize,
+    },
+}
+
+impl FaceSource<'_> {
+    fn visible(self, cells: &Cells, axis: usize, column: usize, n_positive: bool) -> u32 {
+        let along =
+            |columns: &AxisColumns| columns.get(axis).map_or(0, |columns| cell(columns, column));
+        let (own, blocker) = match self {
+            Self::Cubes => (along(&cells.cube_columns), along(&cells.occlude_columns)),
+            Self::Fluid { surfaces, kind } => (
+                surfaces.flat(kind).map_or(0, along),
+                cells.fluid_columns.get(kind).map_or(0, along),
+            ),
+        };
+        let front = if n_positive {
+            blocker >> 1
+        } else {
+            blocker << 1
+        };
+        let shown = match self {
+            Self::Cubes if axis == 1 && n_positive => {
+                !front | cell(&*cells.lowered_columns, column)
+            }
+            _ => !front,
+        };
+        own & shown
+    }
+
+    fn face<W>(self, section: &Section<W>, local: [i32; 3], face: usize) -> Option<Face> {
+        match self {
+            Self::Cubes => cube_face(section, local, face),
+            Self::Fluid { surfaces, .. } => surfaces.face(section, local, face),
+        }
+    }
+
+    fn group(self, face: usize) -> u64 {
+        match self {
+            Self::Cubes => face as u64,
+            Self::Fluid { kind, .. } => group_face(kind, face),
+        }
+    }
+}
+
+pub(super) struct Greedy {
+    visible: Box<[u32; GRID]>,
+    keys: Box<[u8; GRID]>,
+    attrs: Box<[[u32; FACE_WORDS]; GRID]>,
+    used: Box<[bool; GRID]>,
+    quads_by_pass: [Vec<[u32; QUAD_WORDS]>; Pass::COUNT],
+    faces: Vec<[u32; FACE_WORDS]>,
+    palette: TintPalette,
+}
+
+impl Greedy {
+    pub(super) fn new() -> Self {
+        Self {
+            visible: Box::new([0; GRID]),
+            keys: Box::new([0; GRID]),
+            attrs: Box::new([[0; FACE_WORDS]; GRID]),
+            used: Box::new([false; GRID]),
+            quads_by_pass: Default::default(),
+            faces: Vec::new(),
+            palette: TintPalette::new(),
+        }
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.faces.clear();
+        self.palette.clear();
+    }
+
+    pub(super) fn palette_faces(&self) -> usize {
+        self.palette.face_count()
+    }
+
+    pub(super) fn faces(&self) -> Vec<[u32; FACE_WORDS]> {
+        let mut faces = Vec::with_capacity(self.palette_faces() + self.faces.len());
+        faces.extend(self.palette.faces());
+        faces.extend_from_slice(&self.faces);
+        faces
+    }
+
+    #[inline]
+    fn open(&self, slot: usize) -> Option<u8> {
+        match (self.used.get(slot), self.keys.get(slot)) {
+            (Some(false), Some(&key)) => Some(key),
+            _ => None,
+        }
+    }
+
+    fn tinted_face(
+        &mut self,
+        section: &Section<impl BiomeVolume>,
+        blend: &mut BlendLayers,
+        source: FaceSource,
+        local: [i32; 3],
+        face: usize,
+    ) -> Option<Face> {
+        let mut found = source.face(section, local, face)?;
+        let cell = section_cell(local[0], local[1], local[2]);
+        let tint = self.palette.index(found.tint, cell, || {
+            section.colors.color(blend, found.tint, found.tint_at)
+        });
+        FACE_TINT.set(&mut found.words, tint);
+        Some(found)
+    }
+
+    pub(super) fn sweep(
+        &mut self,
+        section: &Section<impl BiomeVolume>,
+        blend: &mut BlendLayers,
+        sink: &mut Sink,
+        source: FaceSource,
+        face: usize,
+    ) {
+        for quads in &mut self.quads_by_pass {
+            quads.clear();
+        }
+        let [n_axis, n_positive, ..] = face_axes(face);
+        let n_positive = n_positive == 1;
+
+        let mut occupied = 0u32;
+        for gv in 0..SECTION_SIZE {
+            for gu in 0..SECTION_SIZE {
+                let mut local = [0i32; 3];
+                face_axis(face, &mut local, gu, gv);
+                let column = column_index(n_axis as usize, local[0], local[1], local[2]);
+                let visible = source.visible(section.cells, n_axis as usize, column, n_positive);
+                if let Some(faces) = self.visible.get_mut(gv * SECTION_SIZE + gu) {
+                    *faces = visible;
+                }
+                occupied |= visible;
+            }
+        }
+
+        for n in 0..SECTION_SIZE {
+            let bit = 1u32 << (n + 1);
+            if occupied & bit == 0 {
+                continue;
+            }
+            let mut any = false;
+            for gv in 0..SECTION_SIZE {
+                for gu in 0..SECTION_SIZE {
+                    let slot = gv * SECTION_SIZE + gu;
+                    let shown = self.visible.get(slot).is_some_and(|faces| faces & bit != 0);
+                    let found = if shown {
+                        let mut local = [0i32; 3];
+                        face_axis(face, &mut local, gu, gv);
+                        *axis_mut(&mut local, n_axis) = n as i32;
+                        self.tinted_face(section, blend, source, local, face)
+                    } else {
+                        None
+                    };
+                    let (Some(used), Some(pass), Some(attrs)) = (
+                        self.used.get_mut(slot),
+                        self.keys.get_mut(slot),
+                        self.attrs.get_mut(slot),
+                    ) else {
+                        continue;
+                    };
+                    match found {
+                        Some(Face { key, words, .. }) => {
+                            *used = false;
+                            *pass = key;
+                            *attrs = words;
+                            any = true;
+                        }
+                        None => *used = true,
+                    }
+                }
+            }
+            if any {
+                self.merge_slice(face, n);
+            }
+        }
+
+        for (pass, quads) in Pass::ALL.into_iter().zip(&self.quads_by_pass) {
+            sink.greedy(pass, source.group(face), quads);
+        }
+    }
+
+    fn merge_slice(&mut self, face: usize, n: usize) {
+        for gv in 0..SECTION_SIZE {
+            let mut gu = 0usize;
+            while gu < SECTION_SIZE {
+                let slot = gv * SECTION_SIZE + gu;
+                let Some(key) = self.open(slot) else {
+                    gu += 1;
+                    continue;
+                };
+                let mut w = 1;
+                while gu + w < SECTION_SIZE && self.open(slot + w) == Some(key) {
+                    w += 1;
+                }
+                let dropped_side = face >= 2 && drop_of(key) != 0;
+                let mut h = 1;
+                while !dropped_side
+                    && gv + h < SECTION_SIZE
+                    && (0..w).all(|i| self.open((gv + h) * SECTION_SIZE + gu + i) == Some(key))
+                {
+                    h += 1;
+                }
+                let base = self.faces.len() as u32;
+                for dv in 0..h {
+                    let row = (gv + dv) * SECTION_SIZE + gu;
+                    if let (Some(used), Some(attrs)) = (
+                        self.used.get_mut(row..row + w),
+                        self.attrs.get(row..row + w),
+                    ) {
+                        used.fill(true);
+                        self.faces.extend_from_slice(attrs);
+                    }
+                }
+                if let Some(quads) = self.quads_by_pass.get_mut((key & PASS_KEY) as usize)
+                    && let Some(quad) = pack_quad(face, n, [gu, gv], [w, h], base, key)
+                {
+                    quads.push(quad);
+                }
+                gu += w;
+            }
+        }
+    }
+}
+
+#[inline]
+fn drop_of(key: u8) -> u8 {
+    (key & !FLUID_KEY) >> PASS_KEY_BITS
+}
+
+#[inline]
+fn grid_to_local(grid: usize, positive: bool) -> i32 {
+    if positive {
+        grid as i32
+    } else {
+        (SECTION_SIZE - 1 - grid) as i32
+    }
+}
+
+#[inline]
+fn face_axis(face: usize, local: &mut [i32; 3], gu: usize, gv: usize) {
+    let [_, _, u_axis, u_positive, v_axis, v_positive] = face_axes(face);
+    *axis_mut(local, u_axis) = grid_to_local(gu, u_positive == 1);
+    *axis_mut(local, v_axis) = grid_to_local(gv, v_positive == 1);
+}
 
 #[inline]
 fn quad_anchor(face: usize, n: usize, gu: usize, gv: usize) -> [i32; 3] {
@@ -29,29 +296,26 @@ fn quad_anchor(face: usize, n: usize, gu: usize, gv: usize) -> [i32; 3] {
 }
 
 #[inline]
-pub(super) fn pack_quad(
+fn pack_quad(
     face: usize,
     n: usize,
-    gu: usize,
-    gv: usize,
-    w: usize,
-    h: usize,
+    [gu, gv]: [usize; 2],
+    [w, h]: [usize; 2],
     face_base: u32,
-    drop: u8,
-    fluid: bool,
-) -> [u32; QUAD_WORDS] {
-    let anchor = quad_anchor(face, n, gu, gv);
+    key: u8,
+) -> Option<[u32; QUAD_WORDS]> {
+    let [x, y, z] = quad_anchor(face, n, gu, gv);
     let mut words = [0u32; QUAD_WORDS];
-    QUAD_DROP.set(&mut words, u64::from(drop));
-    QUAD_FLUID.set(&mut words, u64::from(fluid));
-    QUAD_X.set(&mut words, anchor[0] as u64);
-    QUAD_Y.set(&mut words, anchor[1] as u64);
-    QUAD_Z.set(&mut words, anchor[2] as u64);
-    QUAD_FACE.set(&mut words, face as u64);
-    QUAD_W.set(&mut words, w as u64 - 1);
-    QUAD_H.set(&mut words, h as u64 - 1);
-    QUAD_FACE_BASE.set(&mut words, u64::from(face_base));
-    words
+    QUAD_DROP.set(&mut words, Value::new(u32::from(drop_of(key)))?);
+    QUAD_FLUID.set(&mut words, (key & FLUID_KEY != 0).into());
+    QUAD_X.set(&mut words, Value::new(x as u32)?);
+    QUAD_Y.set(&mut words, Value::new(y as u32)?);
+    QUAD_Z.set(&mut words, Value::new(z as u32)?);
+    QUAD_FACE.set(&mut words, Value::new(face as u32)?);
+    QUAD_W.set(&mut words, Value::new(w as u32 - 1)?);
+    QUAD_H.set(&mut words, Value::new(h as u32 - 1)?);
+    QUAD_FACE_BASE.set(&mut words, Value::new(face_base)?);
+    Some(words)
 }
 
 #[cfg(test)]
@@ -128,7 +392,7 @@ mod tests {
 
     #[test]
     fn a_packed_quad_round_trips_every_field() {
-        let words = pack_quad(3, 9, 3, 7, 12, 16, 24_575, 0, false);
+        let words = pack_quad(3, 9, [3, 7], [12, 16], 24_575, 0).expect("every value fits");
         let anchor = quad_anchor(3, 9, 3, 7);
         assert_eq!(
             QUAD_X.get(u64::from(words[QUAD_X.word as usize])),

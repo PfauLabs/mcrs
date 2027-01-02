@@ -1,3 +1,5 @@
+use mcrs_minecraft_mesh_format::pack::Value;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct UvOrientation(u8);
 
@@ -32,8 +34,8 @@ impl UvOrientation {
     }
 
     #[must_use]
-    pub const fn bits(self) -> u8 {
-        self.0
+    pub const fn bits(self) -> Value<3> {
+        Value::saturating(self.0 as u32)
     }
 }
 
