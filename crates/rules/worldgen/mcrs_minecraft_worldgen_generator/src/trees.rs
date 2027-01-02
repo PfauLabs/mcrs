@@ -56,13 +56,8 @@ pub(crate) fn build_tree_tables(resolver: &Resolver<'_>) -> Compiled<TreeTables>
         waterlogged: property_table(blocks, "waterlogged", ["false", "true"]),
     };
 
-    let vine_side = std::array::from_fn(|index| {
-        state_of(
-            blocks,
-            Block::Vine.id(),
-            &[(Direction::HORIZONTAL[index].name(), "true")],
-        )
-        .unwrap_or_default()
+    let vine_side = Direction::HORIZONTAL.map(|side| {
+        state_of(blocks, Block::Vine.id(), &[(side.name(), "true")]).unwrap_or_default()
     });
     let state = |block: Block, properties: &[(&str, &str)]| {
         missing(
@@ -96,14 +91,11 @@ fn aged_facings<const AGES: usize>(
     block: Id<Block>,
 ) -> [[VoxelId; 4]; AGES] {
     std::array::from_fn(|age| {
-        std::array::from_fn(|facing| {
+        Direction::HORIZONTAL.map(|facing| {
             state_of(
                 blocks,
                 block,
-                &[
-                    ("age", &age.to_string()),
-                    ("facing", Direction::HORIZONTAL[facing].name()),
-                ],
+                &[("age", &age.to_string()), ("facing", facing.name())],
             )
             .unwrap_or_default()
         })

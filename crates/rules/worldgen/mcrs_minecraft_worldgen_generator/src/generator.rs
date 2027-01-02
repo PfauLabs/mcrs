@@ -395,10 +395,10 @@ impl Generator {
                 else {
                     return false;
                 };
-                let half = |axis: usize| i32::from(template.size[axis]) / 2;
+                let [size_x, _, size_z] = template.size.map(i32::from);
                 let position = *at
-                    + rotation.rotate(Direction::West).normal() * half(0)
-                    + rotation.rotate(Direction::North).normal() * half(2);
+                    + rotation.rotate(Direction::West).normal() * (size_x / 2)
+                    + rotation.rotate(Direction::North).normal() * (size_z / 2);
                 if template.palettes.is_empty() {
                     return false;
                 }

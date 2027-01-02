@@ -377,7 +377,7 @@ impl Program {
         let buf = ws.read(self, target, volume);
         if axes == ALL_AXES {
             if let Some(buf) = buf.get(..out.len()) {
-                out.copy_from_slice(buf);
+                copy_values(out, buf);
             }
         } else {
             let size = volume.size();
@@ -391,7 +391,7 @@ impl Program {
                         continue;
                     };
                     if run.len() == sy {
-                        column.copy_from_slice(run);
+                        copy_values(column, run);
                     } else if let Some(&value) = run.first() {
                         column.fill(value);
                     }
@@ -532,7 +532,7 @@ impl Program {
 
         let off = ws.offset_of(id);
         if let Some(out) = ws.values.get_mut(off..off + len) {
-            out.copy_from_slice(&sliced);
+            copy_values(out, &sliced);
         }
         ws.sliced = sliced;
     }
@@ -1395,6 +1395,12 @@ fn xz_frontier(nodes: &[Node], axes: &[Axes], root: NodeId) -> Box<[NodeId]> {
     (0..nodes.len() as NodeId)
         .filter(|&id| frontier.get(id as usize) == Some(&true))
         .collect()
+}
+
+fn copy_values(out: &mut [f32], values: &[f32]) {
+    for (slot, &value) in out.iter_mut().zip(values) {
+        *slot = value;
+    }
 }
 
 #[cfg(test)]

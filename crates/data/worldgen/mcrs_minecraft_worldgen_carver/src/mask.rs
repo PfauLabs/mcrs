@@ -56,7 +56,8 @@ impl CarvingMask {
 
     #[inline]
     pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
-        self.index(x, y, z).is_some_and(|index| self.bits[index])
+        self.index(x, y, z)
+            .is_some_and(|index| self.bits.contains(index))
     }
 
     #[must_use]

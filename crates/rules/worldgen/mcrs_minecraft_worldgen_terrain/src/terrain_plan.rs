@@ -47,7 +47,7 @@ pub struct TerrainPlan {
     terrain: Arc<NoiseTerrain>,
     material: Arc<MaterialProgram>,
     blocks: Arc<BlockDefinitions>,
-    biome_source: Arc<BiomeSource>,
+    biome_source: BiomeSource,
     biomes: ColumnBiomes,
     predicates: HeightmapPredicates,
     carvers: Option<Arc<CarverBiomeTable>>,
@@ -154,7 +154,7 @@ impl TerrainPlan {
             terrain: Arc::new(terrain),
             material: Arc::new(material),
             blocks: Arc::clone(&inputs.blocks.0),
-            biome_source: Arc::new(generator.biome_source.clone()),
+            biome_source: generator.biome_source.clone(),
             biomes,
             predicates: tables.predicates.clone(),
             carvers: table.map(Arc::new),
@@ -177,7 +177,7 @@ impl TerrainPlan {
         let blocks = &self.blocks;
         let biome = &self.biome_source;
         let fill_ids = &self.fill_ids;
-        let generator = match biome.as_ref() {
+        let generator = match biome {
             BiomeSource::Beta { lookup, .. } => ColumnGenerator::Beta {
                 ids: BetaCaveBlockIds::resolve(blocks),
                 lookup: Arc::clone(lookup),
