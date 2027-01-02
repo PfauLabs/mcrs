@@ -1,7 +1,8 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
+use mcrs_minecraft_dimension_job_fixtures::{DimensionJobs, JobPoint};
+use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension};
 
 use crate::host_app;
@@ -75,15 +76,22 @@ impl Plugin for AddsCountTicks {
     }
 }
 
-fn world<'a>(app: &'a mut App, dimension: &str) -> &'a World {
-    let label = host_app::label_of(app, dimension);
-    host_app::world(app, label)
+struct Held {
+    every_tick: Option<u32>,
+    overworld_ticks: Option<u32>,
+    rate: u32,
+    dimensions_seen: Option<u32>,
+    messages: usize,
 }
 
-fn ticks<const ALL: bool>(app: &mut App, dimension: &str) -> Option<u32> {
-    world(app, dimension)
-        .get_resource::<Ticks<ALL>>()
-        .map(|ticks| ticks.0)
+fn held(world: &mut World) -> Held {
+    Held {
+        every_tick: world.get_resource::<Ticks<true>>().map(|ticks| ticks.0),
+        overworld_ticks: world.get_resource::<Ticks<false>>().map(|ticks| ticks.0),
+        rate: world.resource::<RateSet>().0,
+        dimensions_seen: world.get_resource::<DimensionsSeen>().map(|seen| seen.0),
+        messages: world.resource::<Messages<Ticked>>().len(),
+    }
 }
 
 #[test]
@@ -95,6 +103,9 @@ fn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key() {
         .add_dimension_plugin_to(OVERWORLD, AddsCountTicks)
         .add_dimension_plugin_to(OVERWORLD, CountTicks::<false>)
         .add_dimension_plugin_to(OVERWORLD, Rate(2));
+    for dimension in [OVERWORLD, THE_NETHER] {
+        DimensionJobs::add_to(&mut app, dimension.to_buf());
+    }
     host_app::materialise_sub_apps(
         &mut app,
         &[
@@ -102,36 +113,29 @@ fn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key() {
             ("minecraft:the_nether", "minecraft:the_nether"),
         ],
     );
+    let mut last = [None, None];
     for _ in 0..5 {
+        let jobs = app.world().resource::<DimensionJobs>();
+        let asked = [OVERWORLD, THE_NETHER].map(|dimension| {
+            jobs.send(&dimension.to_buf(), JobPoint::TickEnd, held)
+                .expect("the dimension runs the jobs of the test")
+        });
         app.update();
+        for (last, answer) in last.iter_mut().zip(asked) {
+            *last = answer.take().or(last.take());
+        }
     }
+    let [overworld, nether] = last.map(|held| held.expect("the dimension ran a tick"));
 
-    assert!(ticks::<true>(&mut app, "minecraft:overworld").is_some_and(|n| n > 0));
-    assert!(ticks::<true>(&mut app, "minecraft:the_nether").is_some_and(|n| n > 0));
-    assert!(ticks::<false>(&mut app, "minecraft:overworld").is_some_and(|n| n > 0));
-    assert_eq!(ticks::<false>(&mut app, "minecraft:the_nether"), None);
-    assert_eq!(
-        world(&mut app, "minecraft:overworld")
-            .resource::<RateSet>()
-            .0,
-        2
-    );
-    assert_eq!(
-        world(&mut app, "minecraft:the_nether")
-            .resource::<RateSet>()
-            .0,
-        1
-    );
-    assert_eq!(
-        world(&mut app, "minecraft:overworld")
-            .resource::<DimensionsSeen>()
-            .0,
-        1
-    );
-    for dimension in ["minecraft:overworld", "minecraft:the_nether"] {
-        let held = world(&mut app, dimension)
-            .resource::<Messages<Ticked>>()
-            .len();
+    assert!(overworld.every_tick.is_some_and(|n| n > 0));
+    assert!(nether.every_tick.is_some_and(|n| n > 0));
+    assert!(overworld.overworld_ticks.is_some_and(|n| n > 0));
+    assert_eq!(nether.overworld_ticks, None);
+    assert_eq!(overworld.rate, 2);
+    assert_eq!(nether.rate, 1);
+    assert_eq!(overworld.dimensions_seen, Some(1));
+    for (dimension, held) in [("overworld", overworld), ("nether", nether)] {
+        let held = held.messages;
         assert!(held <= 2, "{dimension} holds {held} messages of past ticks");
     }
 }
