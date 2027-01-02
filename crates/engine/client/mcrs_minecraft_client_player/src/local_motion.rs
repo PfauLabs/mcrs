@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_voxel::BlockPos;
 
-use crate::local_player::{LastSentInput, Sprint};
+use crate::local_player::{LastSentInput, LastSentMovement, Sprint};
 use mcrs_minecraft_client_session::{
     AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned, initial_entity_data,
 };
@@ -239,6 +239,7 @@ pub(crate) fn on_local_player_spawned(
             FallDistance::default(),
             FluidContact::default(),
             LastSentInput::default(),
+            LastSentMovement::default(),
         ));
         if !event.spawn.kept().entity_data() {
             player.insert(initial_entity_data());

@@ -314,6 +314,20 @@ fn a_cheat_reports_a_run() {
 }
 
 #[test]
+fn a_client_that_hides_a_change_of_its_flags_reports_a_run() {
+    let mut recording = recorded("conformance/c1_walk.txt");
+    recording.events.retain(|event| match event {
+        Event::Move(step) => step.position.is_some() || step.rotation.is_some(),
+        _ => true,
+    });
+    let phases = phases_of(observed_app(), &recording);
+    let Some(RunPhase::Started(first)) = phases.first() else {
+        panic!("the run has a start: {phases:?}");
+    };
+    assert_eq!(first.check, Check::OnGround, "{first:?}");
+}
+
+#[test]
 fn a_server_has_no_observer_by_default() {
     let plugins = MinecraftServerPlugins::default().build();
     assert!(!plugins.contains::<MoveCheckPlugin>());
