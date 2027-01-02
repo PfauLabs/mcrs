@@ -23,48 +23,8 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_item::saved_item::SavedItem",
-      "fingerprint": "306caa8fe065c465"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_item::saved_item::SavedItemError",
-      "fingerprint": "5ad6917049919bd1"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_physics_fixtures::test_world::TestSection",
       "fingerprint": "47581f72c6f7da23"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol::configuration::ClientboundShowDialog",
-      "fingerprint": "8d3c26aaf4d222a5"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol::configuration::ServerboundAcceptCodeOfConduct",
-      "fingerprint": "0437a4f0ae1ed69c"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol::configuration::ServerboundCookieResponse",
-      "fingerprint": "77d83002c1e6f125"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol::configuration::ServerboundPong",
-      "fingerprint": "e287e66096d8f806"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol::configuration::ServerboundResourcePack",
-      "fingerprint": "03fbbebebc8d6239"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_protocol::login::ServerboundCookieResponse",
-      "fingerprint": "9649feee9f3206d0"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -80,16 +40,6 @@
       "rule": "silent-error",
       "key": "mcrs_minecraft_item_shape::value_ref::ValueView::same",
       "fingerprint": "c534555c5814fd2d"
-    },
-    {
-      "rule": "time-in-test",
-      "key": "mcrs_minecraft_client_jar::native::tests::respond",
-      "fingerprint": "842d1af6bc6b4637"
-    },
-    {
-      "rule": "time-in-test",
-      "key": "mcrs_minecraft_network::packet_io::tests::peer_sending_after_drop_reads_last_packet_then_clean_close",
-      "fingerprint": "ee442b1d5fea385a"
     }
   ]
 }
