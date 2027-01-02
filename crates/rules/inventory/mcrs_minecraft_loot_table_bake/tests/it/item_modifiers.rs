@@ -401,7 +401,7 @@ fn named(name: &str) -> Id<LootTable> {
         .expect("an added table")
 }
 
-fn roll_named<W: LootWorld<()>>(
+fn roll_named<W: LootWorld<Entity = ()>>(
     name: &str,
     context: &LootContext<'_, ()>,
     world: &W,

@@ -9,10 +9,10 @@ use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 
-pub trait LootWorld<E>:
+pub trait LootWorld:
     LocationView
-    + EntityView<Entity = E>
-    + ScoreView<E>
+    + EntityView
+    + ScoreView<<Self as EntityView>::Entity>
     + StorageView
     + EnvironmentView
     + WeatherView
@@ -20,10 +20,10 @@ pub trait LootWorld<E>:
 {
 }
 
-impl<E, W> LootWorld<E> for W where
+impl<W> LootWorld for W where
     W: LocationView
-        + EntityView<Entity = E>
-        + ScoreView<E>
+        + EntityView
+        + ScoreView<<W as EntityView>::Entity>
         + StorageView
         + EnvironmentView
         + WeatherView
