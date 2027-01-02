@@ -39,13 +39,15 @@ fn run_frame(
     arena: &mut SlotArena,
     frame: &FrameUniform,
 ) -> (EntityFrameCounts, Vec<[u32; 2]>, Vec<[f32; 4]>) {
-    gpu.run_compute(entity_gpu, arena, frame);
+    support::run_compute(gpu, entity_gpu, arena, frame);
 
     let counts = EntityFrameCounts::of(bytemuck::cast_slice(
-        &gpu.read_rig(entity_gpu, RigBuffer::Counters),
+        &gpu.read_rig(entity_gpu, RigBuffer::Counters).unwrap(),
     ));
-    let visible = bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Visible)).to_vec();
-    let bones = bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::BoneMatrices)).to_vec();
+    let visible =
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Visible).unwrap()).to_vec();
+    let bones =
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::BoneMatrices).unwrap()).to_vec();
     (counts, visible, bones)
 }
 

@@ -430,11 +430,11 @@ pub(super) fn compare_with_cpu<'a>(
     slots: &HashMap<u32, Slot<'a>>,
 ) -> (usize, f32, BTreeMap<&'a str, Errors>) {
     let counters: Vec<u32> =
-        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Counters)).to_vec();
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Counters).unwrap()).to_vec();
     let visible: Vec<[u32; 2]> =
-        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Visible)).to_vec();
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Visible).unwrap()).to_vec();
     let bones: Vec<[f32; 4]> =
-        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::BoneMatrices)).to_vec();
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::BoneMatrices).unwrap()).to_vec();
     let mut seen = BTreeSet::new();
     let mut errors: BTreeMap<&str, Errors> = BTreeMap::new();
     let mut worst = 0.0f32;

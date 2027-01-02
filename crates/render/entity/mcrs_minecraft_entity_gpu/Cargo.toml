@@ -22,6 +22,7 @@ mcrs_minecraft_render_format.workspace = true
 wgpu = { version = "30", default-features = false, features = ["wgsl"] }
 
 [dev-dependencies]
+anyhow.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = ["std"] }
 criterion = { workspace = true }
 futures-lite = "2"
